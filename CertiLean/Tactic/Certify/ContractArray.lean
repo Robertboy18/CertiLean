@@ -74,7 +74,8 @@ open CertiLean.EmitC
 /-- The array tie at every count survives the allocation of an object whose payload is no array,
 in every memory that preserves the existing blocks of `memory` and every world that extends
 `allocation`. -/
-theorem ArrayTieAt.allocate {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
+theorem ArrayTieAt.allocate {reading : ObjectReading}
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
     {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory later : Memory.State}
@@ -97,7 +98,8 @@ theorem ArrayTieAt.allocate {count : CertiLean.Runtime.HeapObject → CertiLean.
 
 /-- The tie of the array route at every count survives the allocation of an object whose payload
 is neither an array, a string nor a forced thunk. -/
-theorem RouteTieAt.allocate {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
+theorem RouteTieAt.allocate {reading : ObjectReading}
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
     {strings : Prop} {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory later : Memory.State}
@@ -116,7 +118,7 @@ theorem RouteTieAt.allocate {count : CertiLean.Runtime.HeapObject → CertiLean.
       (tie.2 used).2.allocate relation preservation extension notThunk⟩⟩
 
 /-- The tie of the array route at every count survives the allocation of an MPZ object. -/
-theorem RouteTieAt.allocateMPZ
+theorem RouteTieAt.allocateMPZ {reading : ObjectReading}
     {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} {strings : Prop}
     {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}

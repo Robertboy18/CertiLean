@@ -65,16 +65,16 @@ theorem Call.lift {external : Clight.ExternalFunction} {arguments : List Value}
     (call : Call program base external arguments memory trace result finalMemory) :
     Call program (extend program base) external arguments memory trace result finalMemory := by
   cases call with
-  | exclusive external_eq arguments_eq length_eq call lookup type run silent trace_eq release =>
-    exact .exclusive external_eq arguments_eq length_eq call lookup type
+  | exclusive external_eq arguments_eq length_eq call release lookup type run silent trace_eq =>
+    exact .exclusive external_eq arguments_eq length_eq call release lookup type
       (Steps.ofRuntimeExtension (base := base) (externalCall := (extend program base).externalCall)
-        (fun h => Or.inl h) run) silent trace_eq release
-  | shared external_eq arguments_eq length_eq direct countRead notExclusive arityRead
-      fixedCountRead calleeRead loads increments lookup type run silent trace_eq release =>
-    exact .shared external_eq arguments_eq length_eq direct countRead notExclusive arityRead
-      fixedCountRead calleeRead loads increments lookup type
+        (fun h => Or.inl h) run) silent trace_eq
+  | shared external_eq arguments_eq length_eq direct countRead notExclusive tagRead arityRead
+      fixedCountRead calleeRead loads increments release lookup type run silent trace_eq =>
+    exact .shared external_eq arguments_eq length_eq direct countRead notExclusive tagRead
+      arityRead fixedCountRead calleeRead loads increments release lookup type
       (Steps.ofRuntimeExtension (base := base) (externalCall := (extend program base).externalCall)
-        (fun h => Or.inl h) run) silent trace_eq release
+        (fun h => Or.inl h) run) silent trace_eq
 
 /-- **The applications of the tower are rules one level down.** When `base` has no transition for
 `lean_apply_n` at any fixed arity (`ApplyPayload`), every call of `lean_apply_n` at level `n + 1`

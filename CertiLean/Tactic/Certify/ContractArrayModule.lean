@@ -58,7 +58,8 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- The read tie survives a step that keeps the heap: `GatedRouteTieAt.keepsJump` at the
 uncounted count and `thunks := True` (`RouteTieAt.eq_gated`). -/
-theorem ReadTie.keepsJump (strings : Prop) : KeepsJump (ReadTie strings) := by
+theorem ReadTie.keepsJump {reading : ObjectReading} (strings : Prop) :
+    KeepsJump (ReadTie strings) := by
   show KeepsJump (RouteTieAt (fun _ => .uncounted) strings)
   rw [RouteTieAt.eq_gated]
   exact GatedRouteTieAt.keepsJump _ strings True
@@ -347,7 +348,7 @@ contracts and list `natSelected` of kinds of the Nat arithmetic (`Nat.mod` inclu
 are in `input.program` (`sliced`, `natSliced`), links that name no operation of the table
 (`unlinked`), a program whose definitions at the operations are the externals of the table
 (`externals`) and that defines no operation of the table other than the reads and the owned
-reads `getInternal` and `uget` (`changes`, `ArrayCall.readOp`), and
+reads `getInternal`, `uget` and `thunkGet` (`changes`, `ArrayCall.readOp`), and
 every module `members` that declares no modeled extern and no operation of the table
 (`notExtern`, `notArray`, `membersNotArray`): if at the headed ghost of
 `MpzGhost.withMalloc entry entryHeap` of every entry world and entry heap every declaration of the

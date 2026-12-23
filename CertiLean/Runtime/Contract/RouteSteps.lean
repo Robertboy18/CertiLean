@@ -17,10 +17,10 @@ of the route (`KeepsRouteStep`), at both values of `scalars`:
   `countedErasedObjectSetRecursive`). The store keeps the scalar area of the object, so it needs
   nothing at `scalars = true`.
 * `KeepsRouteStep.setTag`: a `setTag` (`countedSetTagRecursive`), likewise.
-* `KeepsRouteStep.constructorLet`: a `let` of a constructor
-  (`countedReferenceConstructorLetRecursiveScalar`). The new object has a related scalar area when
-  it has no `size_t` field and fewer than eight scalar bytes: the area is then in the last word of
-  its block, which the allocation writes. The theorem asks for that at `scalars = true` only.
+* `KeepsRouteStep.keepsConstructor`: a `let` of a constructor (`KeepsConstructor`, the premise of
+  `CountedRun.letStep`). The new object has a related scalar area when it has no `size_t` field and
+  fewer than eight scalar bytes: the area is then in the last word of its block, which the
+  allocation writes. The theorem asks for that at `scalars = true` only.
 * `KeepsClosureAllocation.papLet`: a partial application (`countedPapLetRecursiveWith`). It gives
   what the allocation of a closure asks for (`FreshClosure`): the block of the new closure from the
   closures of the heap, and fewer than `2 ^ 16` fixed arguments from the arity of its callee.
@@ -105,35 +105,15 @@ end Store
 
 include keeps
 
-/-- **The tie survives a `let` of a constructor**, in the form of the premise `extraTransport` of
-`countedReferenceConstructorLetRecursiveScalar`, when at `scalars = true` the constructor has no
-`size_t` field and fewer than eight scalar bytes (`small`). -/
-theorem constructorLet {info : CtorInfo} {fvarId : FVarId}
-    {primitives : CertiLean.Runtime.Primitives}
-    (small : scalars = true → info.usize = 0 ∧ info.ssize < 8)
-    {allocation laterAllocation : BlockAllocation} {targetMemory laterMemory : Memory.State}
-    {sourceState evaluatedState : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value}
-    {value : CertiLean.Runtime.Value}
-    (allocated : sourceState.allocateConstructor info values = (evaluatedState, value))
-    (extension : allocation.Extends laterAllocation)
-    (frames : ∀ address found, sourceState.heap address = some found →
-      address < allocation.sourceNext ∧
-        targetMemory.PreservesReservedBlocks
-          (fun block => block = allocation.embedding address) laterMemory)
-    (related : ∃ reserved, AllocationStateRelation projectionIds reserved allocation sourceState
-      targetMemory)
-    (scalarHeap : info.usize = 0 → info.ssize < 8 →
-      EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap targetMemory →
-        EmbeddedConstructorScalarHeapRelation laterAllocation.embedding
-          ((CertiLean.Runtime.model primitives).write evaluatedState fvarId value).heap laterMemory)
-    (holds : good allocation sourceState targetMemory) :
-    good laterAllocation ((CertiLean.Runtime.model primitives).write evaluatedState fvarId value)
-      laterMemory := by
-  obtain ⟨_, relation⟩ := related
-  obtain ⟨rfl, rfl⟩ := Prod.ext_iff.mp allocated
-  exact keeps.allocateConstructor holds relation extension
-    (fun address object found => (frames address object found).2)
-    fun on => scalarHeap (small on).1 (small on).2
+/-- **The tie survives the allocation of a constructor** (`KeepsConstructor`, the premise of
+`CountedRun.letStep`), when at `scalars = true` the constructor has no `size_t` field and fewer than
+eight scalar bytes (`small`). -/
+theorem keepsConstructor {info : CtorInfo}
+    (small : scalars = true → info.usize = 0 ∧ info.ssize < 8) :
+    KeepsConstructor projectionIds good info :=
+  fun _ _ _ _ _ _ _ _ _ holds relation extension frames scalarHeap =>
+    keeps.allocateConstructor holds relation extension frames
+      fun on => scalarHeap (small on).1 (small on).2
 
 end KeepsRouteStep
 

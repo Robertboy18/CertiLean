@@ -53,9 +53,8 @@ The call route takes the first row (`Calls.instructionNodes`: a call of `lean_un
 a leaf of its call graph, by `Closing.Input.unsignedToNat_mem` and
 `Closing.Input.unsignedToNat_computes`); no route takes another row yet. The rows of the closure
 layers (`lean_alloc_closure`, `lean_closure_set`, `lean_apply_1`) name the model of this tree, which
-follows Lean 4.35's `lean_apply_1`: it frees or releases the closure after the call. Lean 4.37's
-`lean_apply_1` instead reads the function and the fixed arguments, frees the closure (or runs
-`lean_dec_ref` on it) and then makes the call, which these rows do not model.
+follows Lean 4.37's `lean_apply_1`: it reads the function and the fixed arguments, frees the closure
+(or runs `lean_dec_ref` on it) and then makes the call.
 -/
 
 namespace CertiLean.Tactic.Certify.InstructionRows
@@ -247,8 +246,8 @@ def instructionRows : List InstructionRow := [
     meaning := "the store of a fixed argument of a closure block"
     theorems := [``ClosureRuntimeLayer.Includes.setter, ``closureRuntimeIncludes_dispatcher] },
   { symbol := "lean_apply_1", source := .layer ``ClosureApplicationRuntimeLayer.Call false
-    meaning := "the run of the closure's function on its fixed arguments and the argument (the \
-      Lean 4.35 model of this tree)"
+    meaning := "the run of the closure's function on its fixed arguments and the argument, after \
+      the release of the closure"
     theorems := [``ClosureApplicationRuntimeLayer.exclusive_external,
       ``externalsFunctional_applyDispatcher] },
   { symbol := "lean_inc_ref", source := .layer ``RefCountRuntimeLayer.Call true

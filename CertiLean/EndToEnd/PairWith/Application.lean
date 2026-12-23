@@ -27,10 +27,10 @@ the rule of `ClosureApplicationRuntimeLayer` over it:
   pointer with offset zero to it resolves to `pairLowered.function` in every runtime, and
   `pairCode` sends `pair` to that pointer.
 * `closure_applyOne`: for a tagged natural `x`, the closure's construction runs in
-  `applyDispatcher`, and for every silent run of `pairLowered.function` in
-  `clightModel checked (dispatcher checked)` on the fixed argument and the applied one, from the
-  memory after the construction to a returning state that keeps the closure block, `lean_apply_1`
-  on the closure and the argument is an external call of `applyDispatcher` with the empty trace
+  `applyDispatcher`, the free of the closure block succeeds there, and for every silent run of
+  `pairLowered.function` in `clightModel checked (dispatcher checked)` on the fixed argument and
+  the applied one, from the memory after the free to a returning state, `lean_apply_1` on the
+  closure and the argument is an external call of `applyDispatcher` with the empty trace
   that returns the callee's result.
 
 The run of `pair`'s function and the Clight steps of `applyTo` and `pairWith` around the call are
@@ -151,17 +151,18 @@ theorem pairCode_pair {interface : Runtime.Interface} {functionBlock : Block}
 small-natural bound, every memory `memory` and every argument `argument`, in `applyDispatcher`
 with the code map `pairCode applyDispatcher`: `lean_alloc_closure(pairCode applyDispatcher pair,
 2, 1)` returns the fresh block `memory.nextBlock` and `lean_closure_set(p, 0, taggedWord payload)`
-stores `x` (both external calls with the empty trace), and for every run of `pairLowered.function`
-in `clightModel checked (dispatcher checked)` on `[taggedWord payload, argument]` from its calling
-state under the stop continuation in the memory after the setter, with only empty traces, to the
-returning state with `result` in a memory `returnMemory` that agrees with that memory on the
-closure block, `lean_apply_1(p, argument)` is an external call of `applyDispatcher` from the
-memory after the setter with the empty trace that returns `result`.
+stores `x` (both external calls with the empty trace), the free of the closure block takes the
+memory after the setter to `freedMemory`, and for every run of `pairLowered.function` in
+`clightModel checked (dispatcher checked)` on `[taggedWord payload, argument]` from its calling
+state under the stop continuation in `freedMemory`, with only empty traces, to the returning state
+with `result` in a memory `returnMemory`, `lean_apply_1(p, argument)` is an external call of
+`applyDispatcher` from the memory after the setter with the empty trace that returns `result` in
+`returnMemory`.
 -/
 theorem closure_applyOne (memory : Memory.State) {payload : Nat}
     (fits : payload < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64)
     (argument : Value) :
-    ∃ allocatedMemory finalMemory : Memory.State,
+    ∃ allocatedMemory finalMemory freedMemory : Memory.State,
       applyDispatcher.externalCall
           (ClosureRuntimeLayer.allocationExternal LP64ClightContext.context)
           [pairCode applyDispatcher ``pair, constructorNaturalValue 2, constructorNaturalValue 1]
@@ -169,35 +170,33 @@ theorem closure_applyOne (memory : Memory.State) {payload : Nat}
           allocatedMemory ∧
         ClosureRuntimeLayer.SetterCalls applyDispatcher memory.nextBlock 0
           [.long (taggedWord payload)] allocatedMemory finalMemory ∧
+        ApplyOneExclusiveRelease (.pointer memory.nextBlock Offset.zero) finalMemory freedMemory ∧
         ∀ {calleeTraces : List (clightModel checked (dispatcher checked)).Trace}
           {result : Value} {returnMemory : Memory.State},
           ClightSemantics.Steps (clightModel checked (dispatcher checked))
               (ClightSemantics.FunctionEntry1 (clightModel checked (dispatcher checked))
                 (allocator checked (dispatcher checked)))
               (.calling (.internal pairLowered.function) [.long (taggedWord payload), argument]
-                .stop finalMemory)
+                .stop freedMemory)
               calleeTraces (.returning result .stop returnMemory) →
             (∀ calleeTrace ∈ calleeTraces, calleeTrace = (dispatcher checked).emptyTrace) →
-            finalMemory.AgreesAt returnMemory memory.nextBlock →
-            ∃ exitMemory,
-              applyDispatcher.externalCall
-                (ClosureApplicationRuntimeLayer.applyOneExternal LP64ClightContext.context)
-                [.pointer memory.nextBlock Offset.zero, argument] finalMemory
-                applyDispatcher.emptyTrace result exitMemory := by
+            applyDispatcher.externalCall
+              (ClosureApplicationRuntimeLayer.applyOneExternal LP64ClightContext.context)
+              [.pointer memory.nextBlock Offset.zero, argument] finalMemory
+              applyDispatcher.emptyTrace result returnMemory := by
   obtain ⟨functionBlock, symbol⟩ := pair_symbol applyDispatcher
   obtain ⟨allocatedMemory, finalMemory, -, -, allocation, setters, _, call, release⟩ :=
     closure_applyOneCall closureRuntimeIncludes_applyDispatcher (pairCode_pair symbol) memory
       fits argument
-  refine ⟨allocatedMemory, finalMemory, allocation, setters, ?_⟩
-  intro calleeTraces result returnMemory run silent agreement
-  obtain ⟨exitMemory, freed⟩ := release returnMemory agreement
+  obtain ⟨freedMemory, freed⟩ := release finalMemory (Memory.State.AgreesAt.refl finalMemory _)
+  refine ⟨allocatedMemory, finalMemory, freedMemory, allocation, setters, freed, ?_⟩
+  intro calleeTraces result returnMemory run silent
   have lookup :
       (clightModel checked (dispatcher checked)).findFunction (pairCode applyDispatcher ``pair) =
         some (.internal pairLowered.function) := by
     rw [pairCode_pair symbol]
     exact pair_findFunction symbol
-  exact ⟨exitMemory,
-    ClosureApplicationRuntimeLayer.exclusive_external rfl call lookup pairLowered_functionType run
-      silent freed⟩
+  exact ClosureApplicationRuntimeLayer.exclusive_external rfl call freed lookup
+    pairLowered_functionType run silent
 
 end CertiLean.EndToEnd.PairWith

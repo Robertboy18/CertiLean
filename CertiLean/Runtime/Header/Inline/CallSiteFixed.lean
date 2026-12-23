@@ -219,12 +219,12 @@ open CertiLean.Runtime
 /-- **The shared `lean_apply_1` on an owned closure with tagged scalar fixed arguments.** Let the
 external calls of `runtime` contain the rules of `lean_apply_1` over `base` (`applies`: the
 application layer `ClosureApplicationRuntimeLayer.extend program base` itself, or its quiet
-runtime, at which the code of a closure that applies a closure runs). At a count above 1, the code
+runtime, at which the code of a closure that applies a closure runs). At a count above 1, the
+release of the closure block stores the count minus 1 (`ClosureObject.release`), and then the code
 `code` of the closure of arity `values.length + 1 ≤ closureMaxArgs` with the fixed arguments
 `values` (tagged scalar words), an internal function of the callee type that `Computes` `v` on
-`values ++ [argument]` at the quiet base runtime, runs, and the release of the closure block stores
-the count minus 1 (`ClosureObject.release`): the call returns `v` and keeps the closure object at
-the count `count'`. -/
+`values ++ [argument]` at the quiet base runtime, runs: the call returns `v` and keeps the closure
+object at the count `count'`. -/
 theorem CallsReturnOwned.applySharedFixedAt {program : CheckedProgram}
     {base runtime : Concrete.Runtime.Interface} {function calleeFunction : Clight.Function}
     {locals : LocalEnvironment (clightModel program runtime)} {owned : Concrete.Block → Prop}
@@ -269,26 +269,27 @@ theorem CallsReturnOwned.applySharedFixedAt {program : CheckedProgram}
       w :=
   .external target (fun memory _ _ hS => by
     obtain ⟨object, rfl, rfl⟩ := hS
-    obtain ⟨returnMemory, calleePreservation, calleeRun⟩ := hcallee memory
+    obtain ⟨callMemory, release, releasePreservation, released⟩ :=
+      object.release inside above next
+    obtain ⟨finalMemory, calleePreservation, calleeRun⟩ := hcallee callMemory
     obtain ⟨calleeTraces, calleeSteps⟩ := calleeRun .stop
     have quiet := Concrete.Steps.ofQuiet calleeSteps
-    obtain ⟨exitMemory, release, releasePreservation, exitObject⟩ :=
-      (object.preserved calleePreservation).release inside above next
     obtain ⟨trace, call⟩ := applies (.shared rfl rfl rfl withinMax object.countRead
-      (fun same => above (by subst same; decide)) object.arityRead object.fixedCountRead
+      (fun same => above (by subst same; decide)) object.tagRead
+      object.arityRead object.fixedCountRead
       object.functionRead object.argumentLoads
-      (ClosureApplicationRuntimeLayer.FixedIncrements.scalars tagged) lookup calleeType quiet.1
-      quiet.2 rfl release)
-    exact ⟨_, hargs memory, trace, exitMemory, v,
-      (calleePreservation.outside owned).trans releasePreservation, call, exitObject, rfl, rfl⟩)
-    hrest
+      (ClosureApplicationRuntimeLayer.FixedIncrements.scalars tagged) release lookup calleeType
+      quiet.1 quiet.2 rfl)
+    exact ⟨_, hargs memory, trace, finalMemory, v,
+      releasePreservation.trans (calleePreservation.outside owned), call,
+      released.preserved calleePreservation, rfl, rfl⟩) hrest
 
 /-- **The exclusive `lean_apply_1` on an owned closure with fixed arguments.** Let the external
 calls of `runtime` contain the rules of `lean_apply_1` over `base` (`applies`, as in
-`applySharedFixedAt`). At the count 1, the code `code` of the closure of arity
-`values.length + 1 ≤ closureMaxArgs` with the fixed arguments `values`, an internal function of
-the callee type that `Computes` `v` on `values ++ [argument]` at the quiet base runtime, runs, and
-the closure block is freed: the call returns `v`, from a memory of which nothing is kept. -/
+`applySharedFixedAt`). At the count 1, the closure block is freed, and then the code `code` of the
+closure of arity `values.length + 1 ≤ closureMaxArgs` with the fixed arguments `values`, an internal
+function of the callee type that `Computes` `v` on `values ++ [argument]` at the quiet base runtime,
+runs: the call returns `v`, from a memory of which nothing is kept. -/
 theorem CallsReturnOwned.applyExclusiveFixedAt {program : CheckedProgram}
     {base runtime : Concrete.Runtime.Interface} {function calleeFunction : Clight.Function}
     {locals : LocalEnvironment (clightModel program runtime)} {owned : Concrete.Block → Prop}
@@ -329,24 +330,23 @@ theorem CallsReturnOwned.applyExclusiveFixedAt {program : CheckedProgram}
       w :=
   .external target (fun memory _ _ hS => by
     obtain ⟨object, rfl, rfl⟩ := hS
-    obtain ⟨returnMemory, calleePreservation, calleeRun⟩ := hcallee memory
-    obtain ⟨calleeTraces, calleeSteps⟩ := calleeRun .stop
-    have quiet := Concrete.Steps.ofQuiet calleeSteps
-    have returned := object.preserved calleePreservation
     have freeing := Memory.State.mallocFree_eq_clearRange
-      (size := closureAllocationBytes values.length) returned.sizeWordRead
+      (size := closureAllocationBytes values.length) object.sizeWordRead
       (by simp only [closureAllocationBytes, closureArgumentOffset, Int.ofNat_eq_natCast]; omega)
       (by
         have fits : values.length + 1 ≤ 16 := withinMax
         simp only [closureAllocationBytes, closureArgumentOffset, Int.ofNat_eq_natCast]
         omega)
-      returned.freeable
+      object.freeable
+    obtain ⟨finalMemory, calleePreservation, calleeRun⟩ := hcallee _
+    obtain ⟨calleeTraces, calleeSteps⟩ := calleeRun .stop
+    have quiet := Concrete.Steps.ofQuiet calleeSteps
     obtain ⟨trace, call⟩ := applies (.exclusive rfl rfl rfl
-      (ClosureObject.applyOneExclusiveCall (argument := argument) object withinMax) lookup
-      calleeType quiet.1 quiet.2 rfl ⟨block, rfl, freeing⟩)
-    exact ⟨_, hargs memory, trace, _, v,
-      (calleePreservation.outside owned).mallocFree (.inr inside) freeing, call, trivial, rfl,
-      rfl⟩) hrest
+      (ClosureObject.applyOneExclusiveCall (argument := argument) object withinMax)
+      ⟨block, rfl, freeing⟩ lookup calleeType quiet.1 quiet.2 rfl)
+    exact ⟨_, hargs memory, trace, finalMemory, v,
+      ((Memory.State.PreservesBlocksOutside.refl owned memory).mallocFree (.inr inside)
+        freeing).trans (calleePreservation.outside owned), call, trivial, rfl, rfl⟩) hrest
 
 /-- The rules of `lean_apply_1` over `base` are calls of the application layer over `base`
 (`ClosureApplicationRuntimeLayer.call_external`): the premise `applies` of `applySharedFixedAt`
@@ -605,11 +605,11 @@ theorem tagged_cons {word : UInt64} {values : List Concrete.Value} (odd : word %
   | tail _ member => exact rest value member
 
 /-- **The shared `lean_apply_1` on an owned closure of arity 1 with no fixed argument.** At a
-count above 1, the code `code` of the closure, an internal function of the callee type that
-`Computes` `v` on `[argument]` at the quiet base runtime, runs, and the release of the closure
-block stores the count minus 1 (`ClosureObject.release`): the call returns `v` and keeps the
-closure object at the count `count'`: `applySharedFixedAt` at no fixed argument over the
-application layer (`applies_extend`). -/
+count above 1, the release of the closure block stores the count minus 1 (`ClosureObject.release`),
+and then the code `code` of the closure, an internal function of the callee type that `Computes` `v`
+on `[argument]` at the quiet base runtime, runs: the call returns `v` and keeps the closure object
+at the count `count'`: `applySharedFixedAt` at no fixed argument over the application layer
+(`applies_extend`). -/
 theorem CallsReturnOwned.applySharedAt {program : CheckedProgram}
     {base : Concrete.Runtime.Interface} {function calleeFunction : Clight.Function}
     {locals : LocalEnvironment
@@ -648,9 +648,9 @@ theorem CallsReturnOwned.applySharedAt {program : CheckedProgram}
     tagged_nil lookup calleeType hcallee hrest
 
 /-- **The exclusive `lean_apply_1` on an owned closure of arity 1 with no fixed argument.** At
-the count 1, the code `code` of the closure, an internal function of the callee type that
-`Computes` `v` on `[argument]` at the quiet base runtime, runs, and the closure block is freed:
-the call returns `v`, from a memory of which nothing is kept: `applyExclusiveFixedAt` at no fixed
+the count 1, the closure block is freed, and then the code `code` of the closure, an internal
+function of the callee type that `Computes` `v` on `[argument]` at the quiet base runtime, runs: the
+call returns `v`, from a memory of which nothing is kept: `applyExclusiveFixedAt` at no fixed
 argument over the application layer (`applies_extend`). -/
 theorem CallsReturnOwned.applyExclusiveAt {program : CheckedProgram}
     {base : Concrete.Runtime.Interface} {function calleeFunction : Clight.Function}

@@ -421,8 +421,6 @@ theorem scalarProjectionAssignment
   obtain ⟨bodyMemory, callMemory, calleeMemory, ⟨execution⟩, preservation⟩ :=
     ConstructorSetter.exists_scalarGetExecution program runtime certificate composites_eq
       (relation.runtime.heapBlockValid heapLookup) fit load canonical
-  obtain ⟨laterAllocation, extension, _sourceNext, laterRelation⟩ :=
-    relation.preserveTarget preservation
   let callee :=
     execution.callee
       (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
@@ -438,111 +436,15 @@ theorem scalarProjectionAssignment
   let resolution :=
     certificate.resolveInternal runtime (memory := memory) functionType_eq
       (getters.scalarGetMember fieldType) getterAbsent
-  have destinationByValue :
-      ClightSemantics.ByValueType destination.generatedLocal.binding.type := by
-    rw [destinationType]
-    exact ConstructorSetter.valueType_byValue fieldType
-  obtain ⟨finalMemory, assignResult⟩ :=
-    laterRelation.callerLocals.toStoresAvailable.scalar
-      (value := target)
-      destinationByValue destinationLookup
-  have concreteAssignment :
-      Memory.assign program.composites destination.generatedLocal.binding.type calleeMemory
-        destinationBlock (clightModel program runtime).zeroOffset
-        (clightModel program runtime).fullBitfield target finalMemory := by
-    simpa [clightModel] using assignResult
-  have canonicalDestination :
-      Scalar.CanonicalFor destination.generatedLocal.binding.type target := by
-    rw [destinationType]
-    exact canonical
-  have castResult :
-      (clightModel program runtime).cast target (ScalarSetHeaderClight.clightValueType fieldType)
-          destination.generatedLocal.binding.type calleeMemory =
-        some target := by
-    rw [destinationType]
-    have canonicalResult : Scalar.CanonicalFor (ScalarSetHeaderClight.clightValueType fieldType) target := by
-      exact canonical
-    simpa [clightModel] using
-      (Scalar.cast_canonical (memory := calleeMemory) (Memory.scalarContext program.composites)
-        canonicalResult)
-  have destinationExprType :
-      (ToClight.localExpr destination.generatedLocal.binding).typeOf =
-        destination.generatedLocal.binding.type := by
-    rw [ToClight.localExpr, destination.generatedLocal.kind]
-    rfl
-  have targetSteps :=
-    fun continuation : ClightSemantics.Continuation (clightModel program runtime) =>
-    ClightSemantics.Steps.sequence_skip_resolved_call_result_assign
-      (function := caller)
-      (result := fresh.identifier)
-      (functionExpression := Projection.scalarFunctionExpression ids.projection fieldType)
-      (arguments := arguments)
-      (argumentTypes := Projection.clightParameters ids.projection)
-      (resultType := ScalarSetHeaderClight.clightValueType fieldType)
-      (convention := Clight.defaultCallingConvention)
-      (calledFunction :=
-        .internal
-          (Clight1Header.scalarGetFunction ConstructorSetter.identifiers
-            (ScalarSetHeaderClight.clightValueType fieldType)))
-      (left := ToClight.localExpr destination.generatedLocal.binding)
-      (continuation := continuation)
-      (locals := locals)
-      (temps := temps)
-      (memory := memory)
-      (memory' := calleeMemory)
-      (memory'' := finalMemory)
-      (resultValue := target)
-      (converted := target)
-      (argumentValues :=
-        [.pointer (allocation.embedding address) Offset.zero,
-          constructorNaturalValue (8 * wordIndex + offset)])
-      (calleeTraces := callee.traces)
-      (block := destinationBlock)
-      (offset := (clightModel program runtime).zeroOffset)
-      (bitfield := (clightModel program runtime).fullBitfield)
+  obtain ⟨outcome, preserved, result_eq, steps⟩ :=
+    relation.readAssignment
       ⟨resolution.value, rfl, resolution.evaluation temps, argumentEvaluation,
-       resolution.findFunction, rfl⟩
-      (callee.execute caller _)
-      (by
-        simpa [ToClight.localExpr, destination.generatedLocal.kind] using
-          (ClightSemantics.EvalLValue.local
-            (temps := temps.set fresh.identifier target)
-            (memory := calleeMemory)
-            destinationLookup))
-      (by
-        rw [destinationExprType]
-        exact castResult)
-      (by
-        simpa [ToClight.localExpr, destination.generatedLocal.kind,
-          Clight.Expr.typeOf, clightModel] using assignResult)
-  have casted :
-      ClightSemantics.CastedValue (clightModel program runtime)
-        destination.generatedLocal.binding.type target := by
-    intro castMemory
-    simpa [clightModel] using
-      (Scalar.cast_canonical (Memory.scalarContext program.composites) canonicalDestination)
-  exact
-    ⟨rfl,
-      { resultValue := target
-        laterAllocation
-        callMemory := calleeMemory
-        finalMemory
-        block := destinationBlock
-        initialRelation := relation
-        allocationExtension := extension
-        frame := preservation.preservesReservedBlocks
-          (fun _ ⟨_, _, lookup⟩ => relation.callerLocals.blockValid lookup)
-        destinationLookup
-        assignment := concreteAssignment
-        valueRelated := BlockAllocation.ValueRelation.transport extension related
-        byValue := destinationByValue
-        casted
-        evaluatedRead_eq := fun _ => rfl
-        finalRelation :=
-          laterRelation.writeAssignLocal destinationLookup
-            declaration.fvarId (.scalar scalar) concreteAssignment },
-      preservation,
-      fun continuation => ⟨_, targetSteps continuation⟩⟩
+        resolution.findFunction, rfl⟩
+      (fun _ => ⟨_, callee.execute caller _⟩) preservation destination destinationLookup
+      (by rw [destinationType]; exact ConstructorSetter.valueType_byValue fieldType)
+      (fun castMemory => by rw [destinationType]; exact canonical.cast_eq castMemory)
+      related
+  exact ⟨rfl, outcome, preserved, by rw [result_eq]; exact steps⟩
 
 /--
 A source `let y := uproj[index] x` under the projection identifiers of the generated-main inline
@@ -631,8 +533,6 @@ theorem usizeProjectionAssignment
   obtain ⟨bodyMemory, callMemory, calleeMemory, ⟨execution⟩, preservation⟩ :=
     ConstructorSetter.exists_usizeGetExecution program runtime certificate composites_eq
       (relation.runtime.heapBlockValid heapLookup) fit load canonical
-  obtain ⟨laterAllocation, extension, _sourceNext, laterRelation⟩ :=
-    relation.preserveTarget preservation
   let callee :=
     execution.callee
       (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
@@ -643,105 +543,15 @@ theorem usizeProjectionAssignment
     certificate.resolveInternal runtime (memory := memory)
       (type := Projection.functionType ids.projection ProjectionHeaderClight.uint64Type) rfl
       getters.usizeGetMember getterAbsent
-  have destinationByValue :
-      ClightSemantics.ByValueType destination.generatedLocal.binding.type := by
-    rw [destinationType]
-    exact .long _ _
-  obtain ⟨finalMemory, assignResult⟩ :=
-    laterRelation.callerLocals.toStoresAvailable.scalar
-      (value := .long word)
-      destinationByValue destinationLookup
-  have concreteAssignment :
-      Memory.assign program.composites destination.generatedLocal.binding.type calleeMemory
-        destinationBlock (clightModel program runtime).zeroOffset
-        (clightModel program runtime).fullBitfield (.long word) finalMemory := by
-    simpa [clightModel] using assignResult
-  have canonicalDestination :
-      Scalar.CanonicalFor destination.generatedLocal.binding.type (.long word) := by
-    rw [destinationType]
-    exact canonical
-  have castResult :
-      (clightModel program runtime).cast (.long word) ProjectionHeaderClight.uint64Type
-          destination.generatedLocal.binding.type calleeMemory =
-        some (.long word) := by
-    rw [destinationType]
-    simpa [clightModel] using
-      (Scalar.cast_canonical (memory := calleeMemory) (Memory.scalarContext program.composites)
-        canonical)
-  have destinationExprType :
-      (ToClight.localExpr destination.generatedLocal.binding).typeOf =
-        destination.generatedLocal.binding.type := by
-    rw [ToClight.localExpr, destination.generatedLocal.kind]
-    rfl
-  have targetSteps :=
-    fun continuation : ClightSemantics.Continuation (clightModel program runtime) =>
-    ClightSemantics.Steps.sequence_skip_resolved_call_result_assign
-      (function := caller)
-      (result := fresh.identifier)
-      (functionExpression := Projection.usizeFunctionExpression ids.projection)
-      (arguments := arguments)
-      (argumentTypes := Projection.clightParameters ids.projection)
-      (resultType := ProjectionHeaderClight.uint64Type)
-      (convention := Clight.defaultCallingConvention)
-      (calledFunction := .internal (Clight1Header.usizeGetFunction ConstructorSetter.identifiers))
-      (left := ToClight.localExpr destination.generatedLocal.binding)
-      (continuation := continuation)
-      (locals := locals)
-      (temps := temps)
-      (memory := memory)
-      (memory' := calleeMemory)
-      (memory'' := finalMemory)
-      (resultValue := .long word)
-      (converted := .long word)
-      (argumentValues :=
-        [.pointer (allocation.embedding address) Offset.zero, constructorNaturalValue index])
-      (calleeTraces := callee.traces)
-      (block := destinationBlock)
-      (offset := (clightModel program runtime).zeroOffset)
-      (bitfield := (clightModel program runtime).fullBitfield)
+  obtain ⟨outcome, preserved, result_eq, steps⟩ :=
+    relation.readAssignment
       ⟨resolution.value, rfl, resolution.evaluation temps, argumentEvaluation,
-       resolution.findFunction, rfl⟩
-      (callee.execute caller _)
-      (by
-        simpa [ToClight.localExpr, destination.generatedLocal.kind] using
-          (ClightSemantics.EvalLValue.local
-            (temps := temps.set fresh.identifier (.long word))
-            (memory := calleeMemory)
-            destinationLookup))
-      (by
-        rw [destinationExprType]
-        exact castResult)
-      (by
-        simpa [ToClight.localExpr, destination.generatedLocal.kind,
-          Clight.Expr.typeOf, clightModel] using assignResult)
-  have casted :
-      ClightSemantics.CastedValue (clightModel program runtime)
-        destination.generatedLocal.binding.type (.long word) := by
-    intro castMemory
-    simpa [clightModel] using
-      (Scalar.cast_canonical (Memory.scalarContext program.composites) canonicalDestination)
-  exact
-    ⟨rfl,
-      { resultValue := .long word
-        laterAllocation
-        callMemory := calleeMemory
-        finalMemory
-        block := destinationBlock
-        initialRelation := relation
-        allocationExtension := extension
-        frame := preservation.preservesReservedBlocks
-          (fun _ ⟨_, _, lookup⟩ => relation.callerLocals.blockValid lookup)
-        destinationLookup
-        assignment := concreteAssignment
-        valueRelated := BlockAllocation.ValueRelation.transport extension related
-        byValue := destinationByValue
-        casted
-        evaluatedRead_eq := fun _ => rfl
-        finalRelation :=
-          laterRelation.writeAssignLocal destinationLookup
-            declaration.fvarId (.scalar (.usize word)) concreteAssignment },
-      preservation,
-      fun continuation => ⟨_, targetSteps continuation⟩⟩
+        resolution.findFunction, rfl⟩
+      (fun _ => ⟨_, callee.execute caller _⟩) preservation destination destinationLookup
+      (by rw [destinationType]; exact .long _ _)
+      (fun castMemory => by rw [destinationType]; exact canonical.cast_eq castMemory)
+      related
+  exact ⟨rfl, outcome, preserved, by rw [result_eq]; exact steps⟩
 
 end ScalarProjectionAssignment
 

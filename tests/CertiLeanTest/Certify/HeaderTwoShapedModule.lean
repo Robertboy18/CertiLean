@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Certify
 import CertiLeanCertify.Claim
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Members with object `cases` on several parameters, at no once read
@@ -18,9 +19,9 @@ member cases on (`Module.ShapedMember.others`), at the empty table of once cells
 - `eqDy` calls `instDecidableEqDy.decEq`, which cases on both values of `Dy`.
 - `eqPair` calls `instBEqPair.beq`, which cases on both values of `Pair` and calls the derived
   `BEq` of the structure `Mono`.
-- `isUnitPair` is rejected. It passes a once read of a closed `Pair` to `instBEqPair.beq`, and the
-  shape context of `isUnitPair` claims no shape for that local, so the shape checker would reject
-  the call. The rejection names the call and the local.
+- `isUnitPair` passes a once read of a closed `Pair` to `instBEqPair.beq`. Its shape
+  context gives no shape for the local, so the shaped route rejects the call.
+  The counted route accepts it.
 
 The claim is `EndToEnd.HeaderContractOnceShapedModuleCallRefines`, from
 `Closing.Input.CalleeEntryReady.contractOnceShapedModuleCallRefinesTied_linked`, for every value of
@@ -78,7 +79,15 @@ certilean CertiLeanTest.Certify.HeaderTwoShapedModule.eqPair
 
 /-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair (witness read (hole), without node checks): let _x.28 := CertiLeanTest.Certify.HeaderTwoShapedModule.instBEqPair.beq x.26 _uniq.27; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness hole of the member CertiLeanTest.Certify.HeaderTwoShapedModule.instBEqPair.beq has holes under the contract profile with node checks: cases on x.9 : tobj; the body validator takes a `cases` only on a discriminant of the type `UInt8` (`checkCases`), and a `cases` on an object is a node of the validator of bodies with object `cases` (`BodyModule.validateShaped`), which the route does not run; with the shaped validator: the call of CertiLeanTest.Certify.HeaderTwoShapedModule.instBEqPair.beq in the body of CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair passes the local _uniq.27 at a parameter whose shape the signature of the module claims, and the shape context of CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair claims no shape for that local, so the shape checker (`checkModule`) rejects the call (`argumentsFit`) -/
 #guard_msgs in
+certilean_before_passes CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair
+example := fun value typed => (CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair.certified.refines value typed :
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ false true)
 
 -- The claim of `eqDy` over the module of `eqDy` and `instDecidableEqDy.decEq`, at the
 -- inline-closure header, on the shapes of the signature of the module, at no cells.

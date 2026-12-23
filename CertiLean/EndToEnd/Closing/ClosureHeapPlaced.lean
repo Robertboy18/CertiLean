@@ -9,6 +9,7 @@ import CertiLean.Simulation.Concrete.Closure.Counts
 import CertiLean.Simulation.Concrete.Closure.Initialization
 import CertiLean.Simulation.Concrete.Closure.Return
 import CertiLean.Simulation.Concrete.Ctor.StoreFields
+import CertiLean.Simulation.Concrete.Heap.ScalarFieldStore
 
 /-!
 # The caller conditions of the closure claims at memories with placed closures
@@ -38,8 +39,12 @@ the certified calls, for every program:
   a constructor keep them, for every constructor within the runtime limits and every list of
   object fields related to their targets, and the returned pointer represents the new object, at
   every reserved set of valid blocks;
+* `ClosureCallerReady.setScalar`: a store into the scalar area of a constructor object
+  (`ScalarFieldStore`, the step of the setters of the scalar and `size_t` fields) keeps them, at
+  every reserved set;
 * `ClosureEntryReached` and `ClosureEntryReached.ready`: every memory reached from the initial
-  memory by emitted closure placements and constructor objects meets them;
+  memory by emitted closure placements and constructor objects, with any values set in their scalar
+  fields, meets them;
 * `ClosureCallerReady.call`: every `ClightCallRunAt` at these conditions (the conclusion of each
   closure claim) runs from every memory that meets them and returns to a memory that meets them;
 * `ClosureReachedRun` and `ClosureReachedRun.of_callRun`: such a run steps from every memory
@@ -188,7 +193,7 @@ theorem ClosureCallerReady.closureBlock {projectionIds : ProjectionHeaderClight.
     have block := closuresAfter _ _ function arity fixedArgs
       (CertiLean.Runtime.State.allocateClosure_lookup _ _ _ _) rfl
     obtain ⟨rc, read, encodes⟩ := block.rcRead
-    exact ⟨⟨rc, read, encodes⟩, encodes.incrementFits_zero, fun _ => block.countWritable⟩
+    exact ⟨⟨rc, read, encodes⟩, encodes.incrementFits_zero, block.countWritable⟩
   · have old : state.heap address = some object := by
       rwa [CertiLean.Runtime.State.allocateClosure,
         CertiLean.Runtime.State.allocate_preserves_lookup _ _ _ isNew] at lookup
@@ -359,22 +364,41 @@ theorem ClosureCallerReady.construct {projectionIds : ProjectionHeaderClight.Ide
         preservation.preservesReservedBlocks fun block same => by
           subst same; exact relation.heapBlockValid lookup
 
+/-- **A store into the scalar area of a constructor object keeps the caller conditions**, at the
+same world and the same reserved blocks: the object keeps its header and its object fields
+(`ScalarFieldStore.relation`), no count changes (`ScalarFieldStore.counts`), and the store is in the
+block of no closure (`EmbeddedClosureHeapRelation.keepsReplaceStore`). -/
+theorem ClosureCallerReady.setScalar {projectionIds : ProjectionHeaderClight.Identifiers}
+    {code : Name → Value} {reserved : Block → Prop} {allocation : BlockAllocation}
+    {state later : CertiLean.Runtime.State} {memory laterMemory : Memory.State}
+    (ready : ClosureCallerReady projectionIds code allocation state memory reserved)
+    (step : ScalarFieldStore allocation state memory later laterMemory) :
+    ClosureCallerReady projectionIds code allocation later laterMemory reserved :=
+  ⟨step.relation ready.1, step.counts ready.1 ready.2.1,
+    step.keeps (EmbeddedClosureHeapRelation.keepsReplaceStore code) ready.1 ready.2.2⟩
+
 /--
 `ClosureEntryReached program code allocation state memory`: the world, the source state and the
 memory are reached from the initial memory of `program` by emitted closure placements and
-constructor objects. The initial world of no statics (`GroundValueInitialWorld … [] [] []`) at the
-initial memory is reached (`initial`); from a reached world, source state and memory, the memory of
-the emitted `lean_alloc_closure(code function, arity, n)` (`closureAllocationMemory`) and of the `n`
-stores of the fixed-argument targets (`closureSetMemory`), for a function that `code` points to a
-block, an arity below `2 ^ 16` above `n` and fixed object arguments related to their targets, is
-reached with the source state of `state.allocateClosure function arity fixedArgs` in the extended
-world (`place`); from a reached world, source state and memory, the memory of the emitted
-`lean_alloc_ctor(info.cidx, info.size, …)` (`ConstructorAllocationMemory`) and of the stores of the
-field targets (`storeObjectFields`), for a constructor within the runtime limits and object fields
-of its arity related to their targets, is reached with the source state of
-`state.allocateConstructor info fields` in the extended world (`construct`). This is a restricted
-class of construction histories, not every memory an execution reaches: it has no reference-count
+constructor objects, whose scalar fields may be set to any values. The initial world of no statics
+(`GroundValueInitialWorld … [] [] []`) at the initial memory is reached (`initial`); from a reached
+world, source state and memory, the memory of the emitted `lean_alloc_closure(code function, arity,
+n)` (`closureAllocationMemory`) and of the `n` stores of the fixed-argument targets
+(`closureSetMemory`), for a function that `code` points to a block, an arity below `2 ^ 16` above
+`n` and fixed object arguments related to their targets, is reached with the source state of
+`state.allocateClosure function arity fixedArgs` in the extended world (`place`); from a reached
+world, source state and memory, the memory of the emitted `lean_alloc_ctor(info.cidx, info.size, …)`
+(`ConstructorAllocationMemory`) and of the stores of the field targets (`storeObjectFields`), for a
+constructor within the runtime limits and object fields of its arity related to their targets, is
+reached with the source state of `state.allocateConstructor info fields` in the extended world
+(`construct`), whose `size_t` fields and scalar bytes are zero; from a reached world, source state
+and memory, one store into the scalar area of a constructor object is reached, with any values of
+its scalar fields in the source state (`setScalar`, `ScalarFieldStore`). This is a restricted class
+of construction histories, not every memory an execution reaches: it has no reference-count
 increment, no call of other emitted code and no big-number, string or array allocation.
+`lean_alloc_ctor` leaves a scalar area of 8 bytes and more undefined, and the steps do not say that
+a scalar area is written or that it holds the values of the source object: a claim about a body that
+reads scalar fields asks for that beside (`ScalarHeapReady`).
 -/
 inductive ClosureEntryReached (program : CheckedProgram) (code : Name → Value) :
     BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop
@@ -418,13 +442,19 @@ inductive ClosureEntryReached (program : CheckedProgram) (code : Name → Value)
       ClosureEntryReached program code allocation.extend
         (state.allocateConstructor info fields).1
         (storeObjectFields memory.nextBlock 0 targets allocatedMemory)
+  | setScalar {allocation : BlockAllocation} {state later : CertiLean.Runtime.State}
+      {memory laterMemory : Memory.State}
+      (reached : ClosureEntryReached program code allocation state memory)
+      (step : ScalarFieldStore allocation state memory later laterMemory) :
+      ClosureEntryReached program code allocation later laterMemory
 
 /-- **Every reached memory meets the caller conditions.** Every world, source state and memory
 reached from the initial memory by emitted closure placements and constructor objects
 (`ClosureEntryReached`) meet `ClosureCallerReady` at every projection identifiers, for every
 program and code map: by induction, the initial world by `ClosureCallerReady.of_world`, each
 placement by `ClosureRuntimeLayer.closureInitialization_memory` and
-`ClosureCallerReady.closureBlock`, each constructor object by `ClosureCallerReady.construct`. -/
+`ClosureCallerReady.closureBlock`, each constructor object by `ClosureCallerReady.construct`, each
+store of a scalar field by `ClosureCallerReady.setScalar`. -/
 theorem ClosureEntryReached.ready {program : CheckedProgram} {code : Name → Value}
     {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
     (reached : ClosureEntryReached program code allocation state memory)
@@ -439,6 +469,7 @@ theorem ClosureEntryReached.ready {program : CheckedProgram} {code : Name → Va
       exact (ready.closureBlock numFixedFit objects fresh preservation frontier).1
   | construct _ readiness arity lengths related objects allocated ready =>
       exact (ready.construct readiness arity lengths related objects allocated).1
+  | setScalar _ step ready => exact ready.setScalar step
 
 /-- **A certified closure call keeps the caller conditions.** A `ClightCallRunAt` at the invariant
 of the closure claims (`WithCounts 0 …` of `EmbeddedClosureHeapRelation`, the conclusion of each

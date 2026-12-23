@@ -25,13 +25,15 @@ same way, and `certilean Float32.beq` its header row on the bits `Float32.toBits
 arguments. `certilean Float.toUInt8`, `certilean Float.toInt8`,
 `certilean Float32.toUInt8` and `certilean Float32.toInt32` take the header rows of
 `Tactic.Header.FloatCast` on the bits `Float.toBits` (`Float32.toBits`) of the argument.
-`UInt32.ofNat`, `Nat.add`, `Float.toUSize`, `Float.toISize`, `Float32.toUSize`,
-`Float32.toISize`, `Float.toFloat32` and `Float32.toFloat` are `@[extern]` functions whose C
-functions have no header row: they are rejected in R with the reason naming the missing row. The
-premises `first ≠ second` and `first ≠ result` of the row theorems hold of distinct identifiers
-(the `example`s on `UInt32.add.certified.computes`, `Float.add.certified.total`,
-`Float32.add.certified.total`, `Float32.beq.certified.computes`, `Float.toInt8.certified.computes` and
-`Float32.toInt32.certified.computes`).
+`UInt32.ofNat`, `Nat.add`, `Float.toUSize`, `Float32.toUSize`, `Float.toISize`, `Float32.toISize`,
+`Float.toFloat32` and `Float32.toFloat` have no header row but a row of `Tactic.Header.Inline`, and
+take it (`Certify/InlineRow.lean` tests these rows). `Float.sin` and `Float32.sin` are `@[extern]`
+functions of the C library, which has no body in `lean.h` and no row: they are rejected in R with
+the reason naming the missing row, and the rejection adds no theorem. The premises
+`first ≠ second` and `first ≠ result` of the row theorems hold of distinct identifiers (the
+`example`s on `UInt32.add.certified.computes`, `Float.add.certified.total`,
+`Float32.add.certified.total`, `Float32.beq.certified.computes`, `Float.toInt8.certified.computes`
+and `Float32.toInt32.certified.computes`).
 -/
 
 open CertiLean
@@ -260,21 +262,15 @@ example (program : CompCert.V318.Concrete.CheckedProgram)
   Float32.beq.certified.computes (program := program) (runtime := runtime) (first := .one)
     (second := .bit0 .one) (by decide)
 
-/--
-error: certilean: R (record): extern: implemented by the C function lean_float32_to_float; no header row of Float32.toFloat and lean_float32_to_float (`@[header_row Float32.toFloat "lean_float32_to_float"]`, `Tactic.Header.headerTheorem?`)
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Float32.toFloat
 
-/--
-error: certilean: R (record): extern: implemented by the C function lean_uint32_of_nat; no header row of UInt32.ofNat and lean_uint32_of_nat (`@[header_row UInt32.ofNat "lean_uint32_of_nat"]`, `Tactic.Header.headerTheorem?`)
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean UInt32.ofNat
 
-/--
-error: certilean: R (record): extern: implemented by the C function lean_nat_add; no header row of Nat.add and lean_nat_add (`@[header_row Nat.add "lean_nat_add"]`, `Tactic.Header.headerTheorem?`)
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Nat.add
 
@@ -306,9 +302,7 @@ example (program : CompCert.V318.Concrete.CheckedProgram)
       [.float a.toBits] (.int a.toUInt8.toUInt32) :=
   Float.toUInt8.certified.computes a
 
-/--
-error: certilean: R (record): extern: implemented by the C function lean_float_to_usize; no header row of Float.toUSize and lean_float_to_usize (`@[header_row Float.toUSize "lean_float_to_usize"]`, `Tactic.Header.headerTheorem?`)
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Float.toUSize
 
@@ -342,11 +336,15 @@ example (program : CompCert.V318.Concrete.CheckedProgram)
       [.float a.toBits] (.int a.toInt8.toUInt8.toUInt32) :=
   Float.toInt8.certified.computes (by decide) a
 
-/--
-error: certilean: R (record): extern: implemented by the C function lean_float_to_isize; no header row of Float.toISize and lean_float_to_isize (`@[header_row Float.toISize "lean_float_to_isize"]`, `Tactic.Header.headerTheorem?`)
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Float.toISize
+
+/--
+error: certilean: R (record): extern: implemented by the C function sin; no header row of Float.sin and sin (`@[header_row Float.sin "sin"]`, `Tactic.Header.headerTheorem?`)
+-/
+#guard_msgs in
+certilean Float.sin
 
 /-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -389,27 +387,29 @@ example (program : CompCert.V318.Concrete.CheckedProgram)
       [.single a.toBits] (.int a.toInt32.toUInt32) :=
   Float32.toInt32.certified.computes (by decide) a
 
-/--
-error: certilean: R (record): extern: implemented by the C function lean_float32_to_usize; no header row of Float32.toUSize and lean_float32_to_usize (`@[header_row Float32.toUSize "lean_float32_to_usize"]`, `Tactic.Header.headerTheorem?`)
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Float32.toUSize
 
-/--
-error: certilean: R (record): extern: implemented by the C function lean_float32_to_isize; no header row of Float32.toISize and lean_float32_to_isize (`@[header_row Float32.toISize "lean_float32_to_isize"]`, `Tactic.Header.headerTheorem?`)
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Float32.toISize
 
 /--
-error: certilean: R (record): extern: implemented by the C function lean_float_to_float32; no header row of Float.toFloat32 and lean_float_to_float32 (`@[header_row Float.toFloat32 "lean_float_to_float32"]`, `Tactic.Header.headerTheorem?`)
+error: certilean: R (record): extern: implemented by the C function sinf; no header row of Float32.sin and sinf (`@[header_row Float32.sin "sinf"]`, `Tactic.Header.headerTheorem?`)
 -/
+#guard_msgs in
+certilean Float32.sin
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Float.toFloat32
 
 /-- A rejection adds nothing. -/
 example : True := by
   run_tac do
-    if (← Lean.getEnv).contains `Nat.add.certified.computes then
-      throwError "Nat.add.certified.computes was added"
+    for function in [`Float.sin, `Float32.sin] do
+      for certificate in [`computes, `total, `refines] do
+        let name := function ++ `certified ++ certificate
+        if (← Lean.getEnv).contains name then throwError "{name} was added"
   trivial

@@ -135,6 +135,29 @@ theorem extractBitfield_otherByte_packedConstructorHeader
   extractBitfield_otherByte_setHeaderTagOther _ tag other otherFits
 
 /--
+A bit-field of the packed header reads the bits of the 32-bit word at byte 4 of the block, at every
+position and width that a field of an `unsigned int` can have and that C promotes to `int`.
+-/
+theorem dereference_headerField
+    {memory : Memory.State} {block : Block} {carrier : UInt32} {position width : Int}
+    (loaded : memory.load .int32 block 4 = some (.int carrier))
+    (rangeValid : Memory.bitfieldRangeValid .i32 position width = true)
+    (promoted : Memory.bitfieldValueSignedness .i32 .unsigned width = .signed) :
+    Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned position width)
+      (.int (Memory.extractBitfield .i32 .unsigned position width carrier)) := by
+  have packedOffset :
+      Int.ofNat (Offset.ofInt 4).toNat = 4 := by
+    apply Offset.intOfNat_toNat_ofInt <;> decide
+  have read : memory.load .int32 block (Int.ofNat Layout.packedHeaderOffset.toNat) =
+      some (.int carrier) := by
+    rw [Layout.packedHeaderOffset, packedOffset, loaded]
+  unfold Memory.dereference
+  simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
+    ProjectionHeaderClight.signedIntType, rangeValid, promoted, Memory.bitfieldCarrierChunk, read,
+    decide_true, Bool.and_self, ite_true]
+
+/--
 The unsigned 8-bit field at bit 16 of the packed header (`m_other`) of a block
 with a related header word reads `header.other`.
 -/
@@ -150,34 +173,9 @@ theorem ConstructorHeaderRelation.otherRead
     Memory.dereference ProjectionHeaderClight.signedIntType memory block
       Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8)
       (.int (UInt32.ofNat header.other)) := by
-  have loaded := relation.headerWordRead
-  unfold Memory.dereference
-  simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
-    ProjectionHeaderClight.signedIntType]
-  have rangeValid :
-      Memory.bitfieldRangeValid .i32 16 8 = true := by
-    decide
-  have valueSignedness :
-      Memory.bitfieldValueSignedness .i32 .unsigned 8 = .signed := by
-    decide
-  have packedOffset :
-      Int.ofNat (Offset.ofInt 4).toNat = 4 := by
-    apply Offset.intOfNat_toNat_ofInt <;> decide
-  simp [rangeValid, valueSignedness, Memory.bitfieldCarrierChunk,
-    Layout.packedHeaderOffset]
-  change
-    (match
-        memory.load .int32 block
-          (Int.ofNat (Offset.ofInt 4).toNat) with
-      | some (Value.int carrier) =>
-          some
-            (Value.int
-              (Memory.extractBitfield .i32 .unsigned 16 8 carrier))
-      | _ => none) =
-      some (Value.int (UInt32.ofNat header.other))
-  rw [packedOffset, loaded]
-  simp [extractBitfield_otherByte_packedConstructorHeader header.tag
-    header.other _ otherFits]
+  have read := dereference_headerField (position := 16) (width := 8) relation.headerWordRead
+    (by decide) (by decide)
+  rwa [extractBitfield_otherByte_packedConstructorHeader _ _ _ otherFits] at read
 
 /--
 The block size of a constructor with fewer than 256 object fields and fewer than 1024 bytes of

@@ -19,7 +19,7 @@ every source execution of the body under the closed calls of the module; `return
 reads off the returned byte. The examples instantiate them at concrete bytes,
 instantiate the generic self tail recursion `SelfTailFunction.closedRecursive` at `flipLoop`,
 instantiate the call knot `closedPrimitives_callsRefine` of the module `[declaration]` over the
-fixed runtime, instantiate the framed step of a self tail call `GeneratedCallee.selfTailFramed`
+fixed runtime, instantiate the framed step of a self tail call `JoinedCallee.selfTailFramed`
 at the self tail call of `flipLoop`, and check their axioms. The last example is the statement of
 the retired `casesReady`.
 -/
@@ -118,7 +118,7 @@ example (projectionIds : ProjectionHeaderClight.Identifiers)
   closedCall_run (runtime := dispatcher checked) typed call
 
 /-- The framed step of the self tail call of `flipLoop` at its site, over the closed calls of the
-module `[declaration]` (`GeneratedCallee.selfTailFramed`): its restarts are those of
+module `[declaration]` (`JoinedCallee.selfTailFramed`): its restarts are those of
 `SelfTailCallee.restart`, whose calls run from `_start` by `SelfTailCallee.startRunsWith` at
 the framed body `framedBody`. -/
 example {runtime : Concrete.Runtime.Interface}
@@ -230,7 +230,7 @@ example :
   SelfTailFunction.execution_closed_scalars SelfTailCallee.restart
   SelfTailCallee.moduleCallee moduleCallee closedPrimitives_callsRefine closedCall_run
   SelfTailCallee.startRunsWith SelfTailCallee.clightCallRun_of_startRuns
-  SelfTailCallee.function_body GeneratedCallee.selfTailFramed SelfTailCallee.startRunsOn
+  SelfTailCallee.function_body JoinedCallee.selfTailFramed SelfTailCallee.startRunsOn
   SelfTailCallee.moduleCalleeOfLocated CallsRefine.ofSplit
 
 end CertiLeanTest.EndToEnd.FlipLoop

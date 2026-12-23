@@ -57,7 +57,7 @@ applications, `reset` and `reuse` empty.
   (`IntOp.Result.frame`: the value represented, the state grown or the result incremented, the
   invariant and the locals kept; `IntOp.Result.unique`, `IntOp.Result.exists`).
 * `rowCall?`: the externs with a header row (`Source.rowOf?`, `Source.rowTable`), each by the
-  kernel function of its row on the words of its unboxed arguments (`ScalarKind.words?`).
+  kernel function of its row on the words of its unboxed arguments (`RowKind.words?`).
 * `Prim`, `prim`: the modeled externs, each defined by its kernel function, the header rows
   by one constructor (`Prim.row`, whose premise is `rfl` at every row and words), the `Int`
   comparisons `Int.decEq`, `Int.decLt` and `Int.decLe` on represented arguments
@@ -629,19 +629,34 @@ theorem ofBitVecNames_facts :
       name ∉ narrowToNatNames ∧ name ∉ ofNatNames ∧ name ∉ ofIntNames := by
   decide +kernel
 
+/-- The unboxed scalar of the word `w` of the row kind `kind`: that of a machine word
+(`ScalarKind.scalar`), or the `Float` or `Float32` of the bits `w`. -/
+def _root_.CertiLean.Source.RowKind.scalar : (kind : RowKind) → kind.Word → Scalar
+  | .word kind, w => kind.scalar w
+  | .float, w => .floatBits w
+  | .float32, w => .float32Bits w
+
+/-- The word of the row kind `kind` of the unboxed scalar `s`, `none` for a scalar of another
+kind. -/
+def _root_.CertiLean.Source.RowKind.word? : (kind : RowKind) → Scalar → Option kind.Word
+  | .word kind, s => kind.word? s
+  | .float, .floatBits w => some w
+  | .float32, .float32Bits w => some w
+  | _, _ => none
+
 /-- The words of the kinds `kinds` of the arguments `arguments`: one unboxed scalar of each kind,
-in order (`ScalarKind.word?`); `none` for every other list of arguments. -/
-def _root_.CertiLean.Source.ScalarKind.words? :
-    (kinds : List ScalarKind) → List Value → Option (ScalarKind.Words kinds)
+in order (`RowKind.word?`); `none` for every other list of arguments. -/
+def _root_.CertiLean.Source.RowKind.words? :
+    (kinds : List RowKind) → List Value → Option (RowKind.Words kinds)
   | [], [] => some ()
   | kind :: kinds, .scalar s :: arguments =>
-    (kind.word? s).bind fun w => (ScalarKind.words? kinds arguments).map fun ws => (w, ws)
+    (kind.word? s).bind fun w => (RowKind.words? kinds arguments).map fun ws => (w, ws)
   | _, _ => none
 
 /-- The call of the header row `row` on `arguments`: its kernel function `row.eval` on the words
-of the arguments (`ScalarKind.words?`), as an unboxed scalar of the result kind. -/
+of the arguments (`RowKind.words?`), as an unboxed scalar of the result kind. -/
 def _root_.CertiLean.Source.Row.call (row : Row) (arguments : List Value) : Option Value :=
-  (ScalarKind.words? row.arguments arguments).bind fun ws =>
+  (RowKind.words? row.arguments arguments).bind fun ws =>
     (row.eval ws).map fun w => .scalar (row.result.scalar w)
 
 /-- The call of the extern `name` on `arguments` by its header row (`rowOf?`, `Row.call`); `none`
@@ -660,7 +675,7 @@ unboxed scalar of the result kind. -/
 theorem rowCall?_eq_some {name : Name} {arguments : List Value} {r : Value}
     (h : rowCall? name arguments = some r) :
     ∃ row words w, rowOf? name = some row ∧
-      ScalarKind.words? row.arguments arguments = some words ∧ row.eval words = some w ∧
+      RowKind.words? row.arguments arguments = some words ∧ row.eval words = some w ∧
         r = .scalar (row.result.scalar w) := by
   obtain ⟨row, found, h⟩ := Option.bind_eq_some_iff.1 h
   obtain ⟨words, decoded, h⟩ := Option.bind_eq_some_iff.1 h
@@ -1156,6 +1171,15 @@ def prims : Primitives where
 
 /-- The calls of `prims` are the modeled externs. -/
 theorem prims_call : prims.call = Prim := rfl
+
+/-- The source model of a claim about a function with a `cases` on an object that has a default arm:
+at `small = true` a `cases` reads only tags below `2 ^ 32` (`Primitives.smallTags`), the tags that
+`lean_obj_tag` returns unchanged. At `small = false` it is `prims`, the model of every other
+claim (`primsAt_false`). -/
+abbrev primsAt (small : Bool) : Primitives := prims.withSmallTags small
+
+/-- Without the bound the model is `prims`. -/
+theorem primsAt_false : primsAt false = prims := rfl
 
 /-- The decrement and delete steps of `prims` are the concrete reference effects. -/
 theorem prims_decrementRefinement : DecrementRefinement prims where

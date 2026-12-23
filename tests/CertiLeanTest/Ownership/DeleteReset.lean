@@ -285,8 +285,9 @@ theorem fieldChain_not_decrementReady :
     · simp [middleCell] at stuck
     · simp only [middleCell, RefCount.singleThreaded.injEq] at single
       subst single
-      have edge := State.refsTo_le_heapRefsExcept (arrays := false) (cells := []) (address := 1)
-        fieldChain_heap_zero (show 0 < fieldChain.next by decide) List.not_mem_nil
+      have edge := State.refsTo_le_heapRefsExcept (arrays := false) (thunks := false)
+        (cells := []) (address := 1) fieldChain_heap_zero (show 0 < fieldChain.next by decide)
+        List.not_mem_nil
       have named : outerCell.payload.refsTo 1 = 1 := by decide
       have root : [Value.heap 1].count (.heap 1) = 1 := by decide
       omega

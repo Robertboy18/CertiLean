@@ -78,9 +78,4 @@ def natExternalsAt (programE : Expr) (evaluation : Evaluation) : TermElabM Expr 
       evaluation.lowered.definitions.any fun definition =>
         definition.1 == CertiLean.EmitC.LP64ClightContext.sourceIdentifier op.symbol
 
-/-- The proof of `NatExternal.Externals` of the program `programE`, at the table of the exported
-`Nat` runtime functions (`tableExternals`). -/
-def natExternals (programE : Expr) : TermElabM Expr :=
-  tableExternals ``Tactic.Header.NatExternal.Externals ``Source.Model.NatCallOp programE
-
 end CertiLean.Tactic.Certify.Verdict

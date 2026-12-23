@@ -386,21 +386,24 @@ private theorem transfer_sound {src : Memory.State} {b : Block} {i : Nat} {xs : 
 private def exclusivePush (m : Memory.State) (b : Block) (n c : Nat) (x : Value) :
     Option (Value × Memory.State) := do
   if n < c then return (.pointer b Offset.zero, ← arrayPushStores m b n x)
-  guard (arrayDataOffset + 8 * expandedCapacity c < UInt64.size)
-  let allocated ← arrayAllocationMemory m (expandedCapacity c)
+  guard (arrayDataOffset + 8 * pushCapacity n c < UInt64.size)
+  let allocated ← (← arrayAllocationMemory m (pushCapacity n c)).store .int64 m.nextBlock 8
+    (.long (UInt64.ofNat n))
   let copied ← copySlots m b false n 0 allocated
   let released ← copied.mallocFree b
   return (.pointer m.nextBlock Offset.zero, ← arrayPushStores released m.nextBlock n x)
 
-/-- Lean 4.37 keeps spare capacity on a shared copy when it exceeds twice the size. -/
+/-- An exclusive array with a free slot is changed in place. Every other array is copied at the
+capacity `pushCapacity`, which keeps the spare capacity of a shared array above twice its size. -/
 private def pushStep : Mutation := fun m b n c rc args => do
   let [x] := args | none
   let _ ← objectWord x
   if rc = 1 then return ← exclusivePush m b n c x
   guard (rc < 2^31)
-  let cap := if c < 2*n + 1 then expandedCapacity c else c
+  let cap := pushCapacity n c
   guard (arrayDataOffset + 8*cap < UInt64.size)
-  let allocated ← arrayAllocationMemory m cap
+  let allocated ← (← arrayAllocationMemory m cap).store .int64 m.nextBlock 8
+    (.long (UInt64.ofNat n))
   let mut mem ← copySlots m b true n 0 allocated
   if rc != 0 then
     guard (mem.load .int32 b 0 == some (.int rc))
@@ -443,7 +446,8 @@ theorem pushArray_result {B : Type} {E : MemRep B} {m out : Memory.State} {b : B
     simp only [exclusivePush, room, ↓reduceIte, guard] at run
     obtain ⟨_, fit, run⟩ := Option.bind_eq_some_iff.mp run
     split at fit
-    · obtain ⟨allocated, alloc, run⟩ := Option.bind_eq_some_iff.mp run
+    · obtain ⟨empty, alloc, run⟩ := Option.bind_eq_some_iff.mp run
+      obtain ⟨allocated, sized, run⟩ := Option.bind_eq_some_iff.mp run
       obtain ⟨copied, copy, run⟩ := Option.bind_eq_some_iff.mp run
       obtain ⟨released, free, run⟩ := Option.bind_eq_some_iff.mp run
       obtain ⟨_, stores, eq⟩ := Option.bind_eq_some_iff.mp run
@@ -451,9 +455,16 @@ theorem pushArray_result {B : Type} {E : MemRep B} {m out : Memory.State} {b : B
       have transfer : ArrayCopySlots m.nextBlock false 0 elements allocated copied :=
         transfer_sound (src := m) (b := b) (fun j h => by simpa [slotOffset] using slots j h)
           (by rw [size]; exact copy)
-      exact ArrayPushCopy.result_rep
-        ⟨b,n,n,x,elements,allocated,copied,released,rfl,valid,fields,slots,size,words element,
-          by assumption,alloc,.inl ⟨exclusive,rfl,transfer,free⟩,stores,rfl⟩ array element words keeps
+      have copies : ArrayCopies b (pushCapacity n n) elements m released :=
+        ⟨empty, allocated, copied, alloc, size ▸ sized, .inl ⟨exclusive, transfer, free⟩⟩
+      have free := lt_pushCapacity (Nat.le_refl n)
+      have fits : arrayDataOffset + 8 * pushCapacity n n < UInt64.size := by assumption
+      exact ArrayPushCopy.result_rep ⟨b, n, elements, [x], released, rfl, valid,
+          by rw [size]; exact fields, slots, by rw [size]; exact fits, fun _ => size,
+          by rw [size]; exact copies, _, n, _, x, rfl,
+          by simpa only [size] using copies.fields valid fits (by rw [size]; exact Nat.le_of_lt free),
+          free,
+          copies.one valid fits exclusive, words element, stores, rfl⟩ array element words keeps
     · cases fit
 
 /-- A dropped tagged object needs no decrement. Reject a missing slot or heap object. -/

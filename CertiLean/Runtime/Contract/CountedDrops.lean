@@ -943,7 +943,7 @@ are big numbers at the locals that it drops or passes on.**
 For a checked program assembled from `certified` (`checkedProgramInput`), a generated callee of a
 module `P` whose body is certified at `counted = true`, with no once read and no self tail call
 and at any `drops` (`bodyReady`; at `drops = true` it takes the checked decrements
-`CalleeBodyReadyWith.checkedDec`) and passes `ContractLine.checkCountedWith drops` (`line`),
+`BodyReadyWith.checkedDec`) and passes `ContractLine.checkCountedWith drops` (`line`),
 primitives that keep the big numbers (`primitivesKeep`), a module without `del` (`free`), a list
 `ids` of locals, a body whose `let`s evaluate to big numbers at the destinations that it drops or
 that `ids` names (`bigLets`, `BigLet`; `BigLet.of_fresh` for a destination that is neither), and a
@@ -1367,7 +1367,8 @@ theorem liftDrops
   | setTag x1 x2 x3 _ next => exact .setTag x1 x2 x3 next
   | objectSet x1 x2 x3 _ next => exact .objectSet x1 x2 x3 next
   | unboxNarrow x1 x2 x3 x4 x5 _ next => exact .unboxNarrow x1 x2 x3 x4 x5 next
-  | checkedDec allowed | mixedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | checkedDec allowed | mixedDec allowed | externalDec allowed | apply allowed =>
+      exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 _ next =>
       exact .ordinaryMemberCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 next
   | natCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 _ next =>

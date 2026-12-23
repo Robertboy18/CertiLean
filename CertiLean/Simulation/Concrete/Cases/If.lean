@@ -617,10 +617,7 @@ theorem scalarIfJoinsSimulationSelected
   have tag_eq : sourceTag = byte.toNat :=
     (Option.some.inj
       (tagRead.symm.trans
-        (rfl :
-          (Runtime.model primitives).tag (.scalar (.uint8 byte))
-              sourceState =
-            some byte.toNat)))
+        (Runtime.Value.readTag?_uint8 primitives.smallTags byte sourceState)))
   subst tag_eq
   rcases CasesLowering.ofChecked located.entry.checkedLowering with
     ⟨parentLowering⟩

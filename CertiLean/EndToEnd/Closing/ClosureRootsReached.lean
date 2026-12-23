@@ -117,7 +117,7 @@ theorem ReleaseReady.allocateClosure {state : State} {worklist fixedArgs : List 
         rcases reaches with equal | reached
         · exact absurd equal same
         · exact .inr (.closureField reached lookup holderSingle holderPayload member)
-    | arrayElement flag => cases flag
+    | element _ _ _ held => cases held
   have refs : ∀ target,
       (state.allocateClosure function arity fixedArgs).1.heapRefs target =
         state.heapRefs target + fixedArgs.count (.heap target) :=

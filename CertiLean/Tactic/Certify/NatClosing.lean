@@ -52,7 +52,7 @@ contracts of `Contract.NatCall.family`.
 
 Every program, every module, every input and every ghost of the route that meet the premises:
 the theorems are not about one example. A body certifies a call of the table with the constructor
-`CalleeBodyReadyWith.natCall`, which the body validator gives under `BodyProfile.natCall`.
+`BodyReadyWith.natCall`, which the body validator gives under `BodyProfile.natCall`.
 -/
 
 namespace CertiLean.EndToEnd

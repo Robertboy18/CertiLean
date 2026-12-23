@@ -37,6 +37,7 @@ def selection (evaluated : Evaluated) (selected? : Option (Except Rejection Body
         closeResidual?, memberRoots, callsFailure, evaluation, filtered, evaluationE, validName, checksName,
         holeRejection?, warmSelection?, warmFailure, .. } := evaluated
   let { closureHeader, joinDataHeader, .. } := flags
+  let applies := evaluated.applies
   -- S
   let selection ← match selected? with
     | some (.error rejection) =>
@@ -45,7 +46,7 @@ def selection (evaluated : Evaluated) (selected? : Option (Except Rejection Body
       if filtered && hasJoinPoint f evaluation then
         let attempt : TermElabM (Except Rejection BodySelection) :=
           ExceptT.run (selectBody spent f recording object evaluation (← lineAllowed evaluation)
-            (joinData := joinDataHeader))
+            (joinData := joinDataHeader) (applies := applies))
         match ← (ExceptT.lift attempt : DecisionM (Except Rejection BodySelection)) with
         | .ok joinSelection => pure (.ok joinSelection)
         | .error _ => pure (.error rejection)
@@ -56,7 +57,7 @@ def selection (evaluated : Evaluated) (selected? : Option (Except Rejection Body
       let joinCalls := filtered || (← candidate? evaluation).isNone
       let attempt : TermElabM (Except Rejection BodySelection) :=
         ExceptT.run (selectBody spent f recording object evaluation line (!memberRoots.isEmpty) joinCalls
-          joinDataHeader (joinShaped := flags.joinShaped?.isSome))
+          joinDataHeader (joinShaped := flags.joinShaped?.isSome) (applies := applies))
       (ExceptT.lift attempt : DecisionM (Except Rejection BodySelection))
   -- The reason of a failed call route, which the total of the line route after it reports.
   let mut callsReason? : Option String := none
@@ -107,7 +108,7 @@ def selection (evaluated : Evaluated) (selected? : Option (Except Rejection Body
           throwThe Rejection callsRejection
         before.restore
         let attempt : TermElabM (Except Rejection BodySelection) :=
-          ExceptT.run (selectBody spent f recording object evaluation true)
+          ExceptT.run (selectBody spent f recording object evaluation true (applies := applies))
         let .ok lineSelection ← (ExceptT.lift attempt : DecisionM (Except Rejection BodySelection))
           | throwThe Rejection callsRejection
         callsFailure.set (some callsRejection)

@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Runtime.Contract.PayloadPart
 import CertiLean.Runtime.Contract.RouteParts
 import CertiLean.Tactic.Certify.ByteArrayCall
 import CertiLean.Tactic.Certify.ContractArrayModule
@@ -22,14 +23,19 @@ each further part only when the switch of its nodes is set in `need : RouteNeeds
 | `scalars` | reads of scalar and `size_t` fields | `ScalarHeapReady` |
 | `arrays` | the tables of arrays, strings and thunks | `ReadTie strings` |
 | `bytes` | the reads of byte arrays | `PayloadTie ByteArrayHeld` |
+| `writes` | the writes of arrays, the operations that make one | `ArraysWritable` |
 
 * `ReadTie.routeKeeps`, `PayloadTie.routeKeeps`: the ties of the tables have the laws of the route.
 * `RouteTie.step`: at every `need` the tie survives every step of the route (`KeepsRouteStep`), so
   it has the law of every node.
 * `RouteTie.keeps`: without `scalars` it has the laws `RouteKeeps`. With `scalars` it does not
   (see `CertiLean.Runtime.Contract.RouteKeeps`).
-* `RouteTie.keepsAllocation`: at every `need` the tie survives the allocation of an object of any
-  kind that meets the condition of each part at its block (`RouteTie.Fresh`).
+* `RouteTie.keepsInsert`: at every `need` the tie survives a new object of any kind at an address of
+  the heap, when it meets the condition of each part at its block (`RouteTie.Fresh`). With
+  `containers` the object may be an array, a thunk or a reference that a release may free. So the
+  tie survives the allocation of such an object (`RouteTie.keepsAllocationWith`;
+  `RouteTie.keepsAllocation` is the case without `containers`) and the replacement of an object by
+  one, with writes into its block (`RouteTie.keepsReplacement`).
 * `RouteTie.releasedTie`, `RouteTie.mpzHeaders`: what a final decrement reads.
 
 The code map is a parameter, not an existential: an application must read the map that the partial
@@ -46,7 +52,7 @@ open CertiLean.EmitC
 /-- What the read tie asks of a new object at its block: an array has its size, its capacity and
 slots related to its elements there, and, when `strings` holds, a string has its bytes there and a
 forced thunk a word related to its value. An object of another kind meets it. -/
-def ReadTie.Fresh (strings : Prop) (allocation : BlockAllocation)
+def ReadTie.Fresh [ObjectReading] (strings : Prop) (allocation : BlockAllocation)
     (object : CertiLean.Runtime.HeapObject) (memory : Memory.State) (block : Block) : Prop :=
   (∀ size capacity elements, object.payload = .array size capacity elements →
     ∃ values : List Value, ArrayBlock memory block .uncounted size capacity values ∧
@@ -59,27 +65,25 @@ def ReadTie.Fresh (strings : Prop) (allocation : BlockAllocation)
     ∀ value closure, object.payload = .thunk (some value) closure →
       ∃ word, memory.load .int64 block 8 = some word ∧ allocation.ValueRelation value word)
 
+/-- The read tie survives a new object that it holds at its block: `GatedRouteTieAt.keepsInsert`
+without counts. -/
+theorem ReadTie.keepsInsert {reading : ObjectReading} (strings : Prop) :
+    KeepsInsert (ReadTie.Fresh strings) (ReadTie strings) := by
+  show KeepsInsert _ (RouteTieAt (fun _ => .uncounted) strings)
+  rw [RouteTieAt.eq_gated]
+  exact fun _ _ _ _ _ _ heap_eq isFresh => GatedRouteTieAt.keepsInsert _ strings True heap_eq
+    ⟨isFresh.1, fun used => ⟨(isFresh.2 used).1, fun _ => (isFresh.2 used).2⟩⟩
+
 /-- The read tie survives the allocation of an object that it holds at its block. -/
-theorem ReadTie.keepsAllocation (strings : Prop) :
+theorem ReadTie.keepsAllocation {reading : ObjectReading} (strings : Prop) :
     KeepsAllocation (ReadTie.Fresh strings) (ReadTie strings) :=
-  KeepsJumpUp.keepsAllocation (KeepsJump.up (ReadTie.keepsJump strings))
-    fun _ _ _ _ _ heap_eq isFresh tied => by
-      refine ⟨fun _ _ _ _ _ found payload => ?_, fun used =>
-        ⟨fun _ _ _ _ _ _ found payload => ?_, fun _ _ _ _ found payload => ?_⟩⟩
-      all_goals
-        rw [heap_eq] at found
-        rcases CertiLean.Runtime.Heap.insert_cases found with ⟨rfl, rfl⟩ | old
-      · exact isFresh.1 _ _ _ payload
-      · exact tied.1 _ _ _ _ _ old payload
-      · exact (isFresh.2 used).1 _ _ _ _ payload
-      · exact (tied.2 used).1 _ _ _ _ _ _ old payload
-      · exact (isFresh.2 used).2 _ _ payload
-      · exact (tied.2 used).2 _ _ _ _ old payload
+  (ReadTie.keepsInsert strings).keepsAllocation (KeepsJump.up (ReadTie.keepsJump strings))
 
 /-- The read tie has the laws of the route, at every code map: a new closure is neither an array, a
 string nor a thunk. -/
-theorem ReadTie.routeKeeps (strings : Prop) (projectionIds : ProjectionHeaderClight.Identifiers)
-    (code : Lean.Name → Value) : RouteKeeps projectionIds code (ReadTie strings) where
+theorem ReadTie.routeKeeps {reading : ObjectReading} (strings : Prop)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (code : Lean.Name → Value) :
+    RouteKeeps projectionIds code (ReadTie strings) where
   toDropsKeeps := ReadTie.dropsKeeps strings projectionIds
   closure := (ReadTie.keepsAllocation strings).mono fun _ _ _ _ isFresh => by
     obtain ⟨_, _, _, rfl, _⟩ := isFresh
@@ -108,18 +112,24 @@ theorem PayloadTie.keepsJump (agrees : HeldAgrees held) : KeepsJump (PayloadTie 
   rw [extension.toBlock_eq (relation.heapAddressBelow found)]
   exact agrees (tied address object found) (kept address object found)
 
+/-- The tie of `held` survives a new object whose payload is held at its block. -/
+theorem PayloadTie.keepsInsert :
+    KeepsInsert
+      (fun _ object memory block => held object.payload memory (.pointer block Offset.zero))
+      (PayloadTie held) :=
+  fun _ _ _ _ _ _ heap_eq isFresh tied _ _ found => by
+    rw [heap_eq] at found
+    rcases CertiLean.Runtime.Heap.insert_cases found with ⟨rfl, rfl⟩ | old
+    · exact isFresh
+    · exact tied _ _ old
+
 /-- The tie of a `held` that reads a block through its contents and permissions survives the
 allocation of an object whose payload is held at its block. -/
 theorem PayloadTie.keepsAllocation (agrees : HeldAgrees held) :
     KeepsAllocation
       (fun _ object memory block => held object.payload memory (.pointer block Offset.zero))
       (PayloadTie held) :=
-  KeepsJumpUp.keepsAllocation (KeepsJump.up (PayloadTie.keepsJump agrees))
-    fun _ _ _ _ _ heap_eq isFresh tied _ _ found => by
-      rw [heap_eq] at found
-      rcases CertiLean.Runtime.Heap.insert_cases found with ⟨rfl, rfl⟩ | old
-      · exact isFresh
-      · exact tied _ _ old
+  PayloadTie.keepsInsert.keepsAllocation (KeepsJump.up (PayloadTie.keepsJump agrees))
 
 end
 
@@ -169,19 +179,25 @@ structure RouteNeeds where
   arrays : Bool
   /-- Calls of the table of byte array reads. -/
   bytes : Bool := false
+  /-- Calls that write into an array in place. -/
+  writes : Bool := false
   deriving DecidableEq, Repr
 
 /-- **The tie of a counted body.** The big numbers of the heap are those of the ghost `ghost`
 (`mpz`), and each further part holds when its switch is set in `need`:
 
 * `released`, `scalarHeaders` (`drops`): every object is uncounted, stuck, or a single-threaded
-  constructor, closure, big number, string or scalar array, and every counted string and scalar
-  array has the header of its kind;
+  constructor, closure, big number, string, scalar array, array, thunk or reference, every counted
+  array, thunk and reference has its header and the words of its children at its block, and every
+  counted string and scalar array has the header of its kind;
 * `closureHeap` (`drops` or `closures`): the closures are related to their blocks at `code`;
 * `others` (`tags`): the block of every object other than a constructor holds its tag;
 * `scalarHeap` (`scalars`): the scalar area of every constructor object is related to its block;
-* `reads` (`arrays`): the read tie of the array route, with strings and thunks under `strings`;
-* `byteArrays` (`bytes`): every byte array is one of the memory. -/
+* `reads` (`arrays`): the read tie of the array route, with strings and thunks under `strings`, in
+  the reading that holds of the arrays and strings of closed terms (`ObjectReading.constant`: an
+  uncounted array may lie in read-only memory, and a string may have any `m_cs_sz`);
+* `byteArrays` (`bytes`): every byte array is one of the memory;
+* `arrayWrites` (`writes`): every array that has a count can be written at its block. -/
 structure RouteTie (need : RouteNeeds) (code : Name → Value) (strings : Prop) (ghost : MpzGhost)
     (entry allocation : BlockAllocation) (state : CertiLean.Runtime.State)
     (memory : Memory.State) : Prop where
@@ -193,8 +209,9 @@ structure RouteTie (need : RouteNeeds) (code : Name → Value) (strings : Prop) 
     EmbeddedClosureHeapRelation allocation.embedding code state.heap memory
   others : need.tags = true → OtherHeaders allocation.embedding state.heap memory
   scalarHeap : need.scalars = true → ScalarHeapReady allocation state memory
-  reads : need.arrays = true → ReadTie strings allocation state memory
+  reads : need.arrays = true → @ReadTie .constant strings allocation state memory
   byteArrays : need.bytes = true → PayloadTie ByteArrayHeld allocation state memory
+  arrayWrites : need.writes = true → ArraysWritable allocation state memory
 
 namespace RouteTie
 
@@ -224,7 +241,9 @@ theorem step (framed : ghost.Framed) :
         keep _ (CertiLean.Tactic.Certify.ArrayCall.ReadTie.routeKeeps strings projectionIds code)
           (tied.reads on)
       byteArrays := fun on => keep _ (byteArrayTie_routeKeeps projectionIds code)
-        (tied.byteArrays on) }
+        (tied.byteArrays on)
+      arrayWrites := fun on =>
+        keep _ (ArraysWritable.routeKeeps projectionIds code) (tied.arrayWrites on) }
 
 /-- **Without `scalars` the tie has the laws of the route.** -/
 theorem keeps (framed : ghost.Framed) (off : need.scalars = false) :
@@ -233,11 +252,13 @@ theorem keeps (framed : ghost.Framed) (off : need.scalars = false) :
 
 /-- **What the tie asks of a new object at its block**: the condition of each part, under the switch
 of the part. Every field but `released` is about the objects of some kinds only, and its default
-proves it for an object of another kind. -/
+proves it for an object of another kind. With `containers` (default `false`) the object may be an
+array, a thunk or a reference that a release may free, which has its words at the block
+(`ReleasedObjects.Fresh`). -/
 structure Fresh (need : RouteNeeds) (code : Name → Value) (strings : Prop) (ghost : MpzGhost)
     (allocation : BlockAllocation) (object : CertiLean.Runtime.HeapObject) (memory : Memory.State)
-    (block : Block) : Prop where
-  released : need.drops = true → object.Released true true true
+    (block : Block) (containers : Bool := false) : Prop where
+  released : need.drops = true → ReleasedObjects.Fresh allocation object memory block containers
   mpz : ∀ value, object.payload = .mpz value → ghost.mpzOf memory block = some value := by nofun
   scalarHeaders : need.drops = true → ∀ kind, object.payload.ScalarOf kind →
     object.header.references ≠ .uncounted → SpecialHeader kind memory block := by
@@ -255,41 +276,80 @@ structure Fresh (need : RouteNeeds) (code : Name → Value) (strings : Prop) (gh
     object.payload = .constructor objectFields usizeFields scalarBytes →
       ConstructorScalarRelation objectFields usizeFields scalarBytes memory block := by nofun
   reads : need.arrays = true →
-    CertiLean.Tactic.Certify.ArrayCall.ReadTie.Fresh strings allocation object memory block := by
+    @CertiLean.Tactic.Certify.ArrayCall.ReadTie.Fresh .constant strings allocation object memory
+      block := by
       exact fun _ => ⟨nofun, fun _ => ⟨nofun, nofun⟩⟩
   byteArrays : need.bytes = true →
     ByteArrayHeld object.payload memory (.pointer block Offset.zero) := by
       exact fun _ => .of_ne nofun
+  arrayWrites : need.writes = true → object.header.references ≠ .uncounted →
+    ArrayWrites object.payload memory block := by exact fun _ _ => nofun
 
-/-- **The tie survives the allocation of every object that meets its conditions**, at every
-`need`. -/
-theorem keepsAllocation (framed : ghost.Framed) :
-    KeepsAllocation (Fresh need code strings ghost) (RouteTie need code strings ghost entry) :=
-  fun _ _ _ _ _ _ _ _ _ relation heap_eq extension frontier agrees isFresh tied =>
-    { mpz := framed.keepsAllocation entry relation heap_eq extension frontier agrees isFresh.mpz
-        tied.mpz
+/-- **The tie survives a new object that meets its conditions**, at every address of the heap, every
+`need` and both values of the switch `containers` of the conditions. -/
+theorem keepsInsert (containers : Bool) :
+    KeepsInsert
+      (fun allocation object memory block =>
+        Fresh need code strings ghost allocation object memory block containers)
+      (RouteTie need code strings ghost entry) :=
+  fun _ _ _ _ _ _ heap_eq isFresh tied =>
+    { mpz := MpzTied.keepsInsert ghost entry heap_eq isFresh.mpz tied.mpz
       released := fun on =>
-        ReleasedObjects.keepsAllocation relation heap_eq extension frontier agrees
-          (isFresh.released on) (tied.released on)
+        ReleasedObjects.keepsInsert containers heap_eq (isFresh.released on) (tied.released on)
       scalarHeaders := fun on =>
-        PayloadHeaders.keepsAllocation relation heap_eq extension frontier agrees
+        PayloadHeaders.keepsInsert heap_eq
           (fun kind selected isCounted => isFresh.scalarHeaders on kind selected (isCounted rfl))
           (tied.scalarHeaders on)
       closureHeap := fun on =>
-        EmbeddedClosureHeapRelation.keepsAllocation code relation heap_eq extension frontier agrees
-          (isFresh.closureHeap on) (tied.closureHeap on)
-      others := fun on =>
-        OtherHeaders.keepsAllocation relation heap_eq extension frontier agrees (isFresh.others on)
-          (tied.others on)
+        EmbeddedClosureHeapRelation.keepsInsert code heap_eq (isFresh.closureHeap on)
+          (tied.closureHeap on)
+      others := fun on => OtherHeaders.keepsInsert heap_eq (isFresh.others on) (tied.others on)
       scalarHeap := fun on =>
-        ScalarHeapReady.keepsAllocation relation heap_eq extension frontier agrees
-          (isFresh.scalarHeap on) (tied.scalarHeap on)
+        ScalarHeapReady.keepsInsert heap_eq (isFresh.scalarHeap on) (tied.scalarHeap on)
       reads := fun on =>
-        CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsAllocation strings relation heap_eq
-          extension frontier agrees (isFresh.reads on) (tied.reads on)
+        CertiLean.Tactic.Certify.ArrayCall.ReadTie.keepsInsert strings heap_eq (isFresh.reads on)
+          (tied.reads on)
       byteArrays := fun on =>
-        PayloadTie.keepsAllocation byteArrayHeld_agrees relation heap_eq extension frontier agrees
-          (isFresh.byteArrays on) (tied.byteArrays on) }
+        PayloadTie.keepsInsert heap_eq (isFresh.byteArrays on) (tied.byteArrays on)
+      arrayWrites := fun on =>
+        PayloadPart.keepsInsert heap_eq (fun isCounted => isFresh.arrayWrites on (isCounted rfl))
+          (tied.arrayWrites on) }
+
+/-- The tie survives a jump. -/
+theorem keepsJump (framed : ghost.Framed) :
+    KeepsJumpUp (RouteTie need code strings ghost entry) :=
+  fun {ids _ _ _ _ _ _ _} relation => (step (projectionIds := ids) framed).jump relation
+
+/-- The tie survives the erasure of an object with no write. -/
+theorem keepsErase (framed : ghost.Framed) :
+    KeepsErase (RouteTie need code strings ghost entry) :=
+  fun {ids _ _ _ _ _ _} relation => (step (projectionIds := ids) framed).erase relation
+
+/-- **The tie survives the allocation of every object that meets its conditions**, at every `need`
+and at both values of the switch `containers` of the conditions. -/
+theorem keepsAllocationWith (framed : ghost.Framed) (containers : Bool) :
+    KeepsAllocation
+      (fun allocation object memory block =>
+        Fresh need code strings ghost allocation object memory block containers)
+      (RouteTie need code strings ghost entry) :=
+  (keepsInsert containers).keepsAllocation (keepsJump framed)
+
+/-- **The tie survives the replacement of an object by every object that meets its conditions**, at
+every `need` and at both values of the switch `containers` of the conditions: the step may write any
+bytes of the block of the object, and no other block of the heap. Each write of an array, a string
+or a scalar array in place is such a step. -/
+theorem keepsReplacement (framed : ghost.Framed) (containers : Bool) :
+    KeepsReplacement
+      (fun allocation object memory block =>
+        Fresh need code strings ghost allocation object memory block containers)
+      (RouteTie need code strings ghost entry) :=
+  (keepsInsert containers).keepsReplacement (keepsErase framed) (keepsJump framed)
+
+/-- `keepsAllocationWith` at an object that is no array, thunk or reference that a release may
+free. -/
+theorem keepsAllocation (framed : ghost.Framed) :
+    KeepsAllocation (Fresh need code strings ghost) (RouteTie need code strings ghost entry) :=
+  keepsAllocationWith framed false
 
 variable {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
 

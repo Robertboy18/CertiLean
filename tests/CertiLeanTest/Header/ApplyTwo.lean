@@ -36,7 +36,7 @@ abbrev arityTwo : ClosureApplicationHeaderClight.FixedArity := ⟨2, by decide, 
 /-- **The satisfiability instance of the rule `exclusive` at arity 2.** When `block` holds `first`
 and `allocated` is the memory after `lean_alloc_closure(first, 2, 0)` from `memory`, the call
 `lean_apply_2(t, a, b)` on the fresh closure `t` is an external call of `ownedRuntime` with the
-empty trace that returns `a`, in the memory where the closure block is freed. -/
+empty trace that returns `a`, whose callee runs from the memory where the closure block is freed. -/
 theorem applyTwo_external {block : Block}
     (found : (clightModel ownedProgram (dispatcher ownedProgram)).findFunction
       (.pointer block Offset.zero) = some (.internal firstFunction))
@@ -48,27 +48,21 @@ theorem applyTwo_external {block : Block}
       (ClosureApplicationRuntimeLayer.applyExternal LP64ClightContext.context arityTwo)
       [.pointer memory.nextBlock Offset.zero, .long fixed, .long applied] allocated
       (dispatcher ownedProgram).emptyTrace (.long fixed) finalMemory := by
-  have valid : allocated.validBlock memory.nextBlock :=
-    closureAllocationMemory_validBlock allocation
-  obtain ⟨returnMemory, calleePreservation, calleeRun⟩ :=
-    firstFunction_computes fixed applied allocated
+  have freeing := Memory.State.mallocFree_eq_clearRange (size := closureAllocationBytes 0)
+    (closureAllocationMemory_sizeWordRead allocation) (by decide) (by decide)
+    (closureAllocationMemory_freeable allocation)
+  obtain ⟨finalMemory, -, calleeRun⟩ := firstFunction_computes fixed applied _
   obtain ⟨calleeTraces, calleeSteps⟩ := calleeRun .stop
   have internal := Concrete.InternalSteps.ofSilent calleeSteps
-  have agrees := calleePreservation.agrees memory.nextBlock valid
-  exact ⟨_, ClosureApplicationRuntimeLayer.exclusive_external (fixedCount := 0) rfl
+  exact ⟨finalMemory, ClosureApplicationRuntimeLayer.exclusive_external (fixedCount := 0) rfl
     ⟨by simp only [List.length_cons, List.length_nil]; decide, memory.nextBlock, [], rfl,
       closureAllocationMemory_referenceCountRead allocation,
+      ⟨closureHeaderWord, closureAllocationMemory_headerRead allocation,
+        extractBitfield_closureHeaderWord⟩,
       closureAllocationMemory_arityRead allocation,
       closureAllocationMemory_fixedCountRead allocation,
       closureAllocationMemory_functionRead allocation, rfl, rfl⟩
-    found rfl internal.toSteps internal.traces_empty
-    ⟨memory.nextBlock, rfl,
-      Memory.State.mallocFree_eq_clearRange (size := closureAllocationBytes 0)
-        (by rw [← agrees.load .int64 (-8)]; exact closureAllocationMemory_sizeWordRead allocation)
-        (by decide) (by decide)
-        (by
-          rw [← agrees.rangePermission .current (-8) _ .freeable]
-          exact closureAllocationMemory_freeable allocation)⟩⟩
+    ⟨memory.nextBlock, rfl, freeing⟩ found rfl internal.toSteps internal.traces_empty⟩
 
 /-- The premises of `applyTwo_external` hold: from every memory, for some block holding `first`,
 `lean_alloc_closure(first, 2, 0)` gives a memory in which `lean_apply_2` on the fresh closure has

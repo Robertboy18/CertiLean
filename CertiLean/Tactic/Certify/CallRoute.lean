@@ -895,6 +895,7 @@ Calls of a single standalone table (`Body.ExternTable.ofHoles?`) in a body that 
 `ContractLine.check []` are left to the profile of that table (`Verdict.arrayAttempt`).
 The search reads the `let`s of the ground statics `staticNames` of the body's unit as `read` nodes
 (`Statics.staticReads`), which the ground route of the validator takes.
+With `applies` (the pass `Verdict.Last.applied`), a closure application is no hole.
 With `reasonOnly`, the result is only the reason why the holes are left (the part after the hole
 texts), for the rejection of a body whose residual stays open after K.
 -/
@@ -902,15 +903,16 @@ def uncheckedHoleRejection? (f : Name) (selection : BodySelection)
     (module : Option (Array (Option Name) × List (Code .impure)) := none)
     (headerNames : Array (Option Name) := #[]) (staticNames : Array Name := #[])
     (outside : Name → Option String := fun _ => none) (contract : Bool := true)
-    (reasonOnly : Bool := false) (moduleStaticNames : Array Name := #[]) :
+    (reasonOnly : Bool := false) (moduleStaticNames : Array Name := #[]) (applies : Bool := false) :
     MetaM (Option String) := do
   let .ok codeE := Quote.quoteCode selection.code | return none
   let unused := mkConst ``Unit.unit
   let context : Body.SearchContext :=
     { profile := unused, module := unused, P := unused, callee := unused,
-      targetNames := headerNames, checkNodes := false, counted := true, staticNames }
+      targetNames := headerNames, checkNodes := false, counted := true, applies, staticNames }
   if let some (targetNames, bodies) := module then
-    if ← Module.holeFreeAt true (targetNames ++ headerNames) (selection.code :: bodies) then
+    if ← Module.holeFreeAt true (targetNames ++ headerNames) (selection.code :: bodies)
+        (applies := applies) then
       return none
     -- The array module route: the same search with these call targets, reading the ground statics
     -- `staticNames` of the body and `moduleStaticNames` of the other members (which the route

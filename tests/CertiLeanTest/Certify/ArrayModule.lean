@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLeanTest.Certify.EarlierDecision
 import CertiLeanTest.Certify.Verdict
 
 /-!
@@ -28,7 +29,8 @@ has no plain claim: the route then certifies the bodies at `counted = true` and 
 `CountedArrayModuleCallRefines` (`Closing.countedArrayMembersCallRefines`), under the counts.
 `pairOf` pushes its argument twice (the copy increments it once), and `getPush` and `ugetPush`
 push an element that they read from the array. A module whose copy releases an array (`dec`)
-passes neither line check, and the route does not take it (`sizeOfPushed`).
+passes neither line check, and the route does not take it; the counted route certifies it
+(`sizeOfPushed`).
 
 `triple` is three copies of an element at any element type, whose copy calls `lean_mk_array`, an
 owned operation: the route certifies it under the counts, and the verdict notes that the source
@@ -132,9 +134,18 @@ example : ∃ P, CertiLean.EndToEnd.CountedArrayModuleCallRefines triple.certifi
 def sizeOfPushed {α : Type} (xs : Array α) (a : α) : Nat := (xs.push a).size
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayModule.sizeOfPushed (witness hole, without node checks): let _x.8 := CertiLeanTest.Certify.ArrayModule.sizeOfPushed._redArg xs.6 a.7; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayModule.sizeOfPushed (witness hole, without node checks): let _x.8 := CertiLeanTest.Certify.ArrayModule.sizeOfPushed._redArg xs.6 a.7; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``sizeOfPushed
+certilean_before_passes sizeOfPushed
+
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (drop warning, all) in
+certilean sizeOfPushed
+
+example := (sizeOfPushed.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
 
 end CertiLeanTest.Certify.ArrayModule

@@ -1083,7 +1083,8 @@ theorem Exec.heapRenamedOn {primitives : Primitives}
       intro result final same right renamed
       obtain ⟨right', run', rest⟩ := ih same renamed
       exact ⟨right', .cases (renamed.read hdiscr)
-        ((renamed.caseTag?_eq (renamed.read_support _ _ hdiscr)).trans htag) hselect run', rest⟩
+        ((Value.readTag?_congr (renamed.caseTag?_eq (renamed.read_support _ _ hdiscr)) _).trans
+          htag) hselect run', rest⟩
   | «return» hvalue =>
       intro result final same right renamed
       cases same

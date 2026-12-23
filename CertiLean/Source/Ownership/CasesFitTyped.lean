@@ -480,8 +480,10 @@ theorem CasesCasesFit.ofTypedWith :
         AltListCasesFit.ofTypedWith alts hj hcheck htc.2 state h hf⟩
       rcases htc.1 with hscalar' | hother'
       · exact hscalar _ _ _
-          (AltValue.ofCasesScalar h hscalar' alt hmem value tag hread htag hselect hcidx)
-      · exact hother _ _ _ hother' alt hmem value tag hread htag hselect hcidx
+          (AltValue.ofCasesScalar h hscalar' alt hmem value tag hread
+            (Value.caseTag?_of_readTag? htag) hselect hcidx)
+      · exact hother _ _ _ hother' alt hmem value tag hread (Value.caseTag?_of_readTag? htag)
+          hselect hcidx
   termination_by structural cs => cs
 /-- `CasesFit.ofTypedWith` of the alternatives in a list. -/
 theorem AltListCasesFit.ofTypedWith :

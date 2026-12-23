@@ -69,12 +69,13 @@ theorem natOf_of_natReps {ghost : MpzGhost} {allocation : BlockAllocation}
     cases reps with
     | cons rep reps => exact .cons (MpzGhost.natOf_of_natRep ties rep relatedX) (tail reps)
 
-/-- An invariant `good` of the world, the source state and the memory under which the calls of the
-table run, at the ghost `ghost` and the entry world `entry`: it gives the MPZ tie
+/-- An invariant `good` of the world, the source state and the memory under which the calls that
+build a number run, at the ghost `ghost` and the entry world `entry`: it gives the MPZ tie
 `MpzTied ghost entry` (`tie`), every step that keeps the source state and every existing block
-keeps it (`keeps`), and it grows with the fresh MPZ object of a number `n` at a later world one
-source address larger whose block the ghost reads as `n`, with the count 1 in a writable `m_rc`
-field (`grows`). The MPZ tie itself is one at every ghost of the route (`CallInvariant.mpzTied`). -/
+keeps it (`keeps`), and it grows with the fresh MPZ object of an integer `i` at a later world one
+source address larger whose block the ghost reads as `i`, with the count 1 in a writable `m_rc`
+field (`grows`). The object of a natural number `n` is the one of the integer `n`, by definition.
+The MPZ tie itself is one at every ghost of the route (`CallInvariant.mpzTied`). -/
 structure CallInvariant (projectionIds : ProjectionHeaderClight.Identifiers) (ghost : MpzGhost)
     (entry : BlockAllocation)
     (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop) : Prop where
@@ -88,21 +89,19 @@ structure CallInvariant (projectionIds : ProjectionHeaderClight.Identifiers) (gh
     AllocationStateRelation projectionIds reserved allocation state memory →
       good allocation state memory → allocation.Extends laterAllocation →
         memory.PreservesExistingBlocks laterMemory → good laterAllocation state laterMemory
-  /-- The allocation of the fresh MPZ object of a number keeps the invariant. -/
-  grows : ∀ ⦃n : Nat⦄ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+  /-- The allocation of the fresh MPZ object of an integer keeps the invariant. -/
+  grows : ∀ ⦃i : Int⦄ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
     ⦃state : CertiLean.Runtime.State⦄ ⦃memory laterMemory : Memory.State⦄,
     AllocationStateRelation projectionIds reserved allocation state memory →
       good allocation state memory → allocation.Extends laterAllocation →
         laterAllocation.sourceNext = allocation.sourceNext + 1 →
           memory.PreservesExistingBlocks laterMemory →
-            ghost.mpzOf laterMemory (laterAllocation.embedding allocation.sourceNext) =
-              some (n : Int) →
+            ghost.mpzOf laterMemory (laterAllocation.embedding allocation.sourceNext) = some i →
               DecRef.CountAt laterMemory (laterAllocation.embedding allocation.sourceNext)
                 Offset.zero 1 →
                 laterMemory.validAccess .int32 (laterAllocation.embedding allocation.sourceNext) 0
                   .writable = true →
-                  good laterAllocation
-                    (state.allocate (CertiLean.Runtime.HeapObject.initialMPZ n)).1 laterMemory
+                  good laterAllocation (state.allocate (Source.Model.intObject i)).1 laterMemory
 
 /-- **The MPZ tie is an invariant of the calls of the table** at every ghost of the route: it is
 kept by the steps that keep every existing block (`MpzTied.of_preservesExistingBlocks`) and grows
@@ -170,10 +169,11 @@ theorem callRunAt_of_domain {S : Type} {family : Contract.Family S Nat}
   obtain ⟨finalAllocation, rest⟩ := NatArithRun.literalReturn
     (fun _ _ _ _ _ relation holds extension preserved =>
       invariant.keeps relation holds extension preserved)
-    (fun _ _ allocates _ _ _ _ _ relation holds extension laterNext preserved reading count
+    (fun n _ allocates _ _ _ _ _ relation holds extension laterNext preserved reading count
         writable => by
       subst allocates
-      exact invariant.grows relation holds extension laterNext preserved reading count writable)
+      exact invariant.grows (i := n) relation holds extension laterNext preserved reading count
+        writable)
     evaluation typed relation holds valid
     (Memory.State.PreservesReservedBlocks.refl reserved memory) builds.preservesExistingBlocks
     builds.natOf fresh

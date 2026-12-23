@@ -48,9 +48,13 @@ rule itself:
   and skips scalars and never-freed fields, and then frees the block; on a
   closure (`ClosureRelease`) it runs the same `dec` on each fixed argument in
   order and frees the block; on an array (`ArrayRelease`) it runs the same `dec` on each
-  element in order and frees the block; on a big number (`MpzRelease`) it releases the
+  element in order and frees the block; on a thunk or a reference (`CellRelease`) it runs the
+  same `dec` on each of its words that is not null, the closure of a thunk before its value, and
+  frees the block; on a big number (`MpzRelease`) it releases the
   limbs, which lie outside the Clight memory, and frees the block; on a string or a scalar
-  array (`ScalarRelease`) it frees the block.
+  array (`ScalarRelease`) it frees the block. A string, an array and a scalar array are freed with
+  `mi_free_size`, whose size the C computes from the capacity word of the object, so their rules
+  ask that the word is there and that the block has this size (`SizedBlock`).
 
 The worklist links that `set_next` writes into header bytes 0..5 of a
 pushed block, and the count write of a thread-shared `-1` root, land in
@@ -63,13 +67,13 @@ it the C reads a link only to pop the worklist, never as a count or a header
 field: `Layers/RefCountLinked.lean` states the loop with its links
 (`LinkedColdRelease`: a push stores the address of the worklist head into
 header bytes 0..5, the pop decodes the next block from the stored link, and
-`mi_free` releases the `m_cs_sz` bytes held at entry), proves that each of
+`mi_free` releases the block up to the size word of `malloc`), proves that each of
 its runs is a `ColdRelease` run whose final memory has the same permissions
 and frontier and differs only in header bytes 0..5 of blocks it leaves
 without permission (`LinkedColdRelease.coldRelease`), and conversely that
 each `ColdRelease` run from a memory whose blocks with a readable count have
 writable 8-byte headers, sizes of at least 8 and addresses below `2 ^ 48` is
-such a run (`ColdRelease.linked`).  The
+such a run (`ColdRelease.linked`, `Layers/RefCountLinkReady.lean`).  The
 condition holds on heaps whose counts are sufficient for every pushed child,
 and `GeneratedFunctionStateRelation.exists_fieldDrops` derives it from
 the source heap relation (distinct source objects have distinct blocks) for
@@ -86,14 +90,16 @@ Increments are total: on the inline path Lean 4.37 `lean_internal_add_rc` adds i
 arithmetic (`lean.h:408-422`), so a single-threaded count past `INT_MAX` wraps to a word in
 `[INT_MIN, INT_MIN + LEAN_RC_INC_MAX)`, inside the sticky range at or below `LEAN_RC_STICKY`
 (`lean.h:671`), and `IncrementMemory` stores that word (`RcModel.incRefN`) for every count.
-One fact stays outside the layer:
+These cases stay outside the layer, so a release that reaches one of them has no transition:
 
-* `lean_del_core` on objects other than constructors and big numbers (`m_tag`
-  above `LeanMaxCtorTag`, which is 243 in Lean 4.37 `lean.h` and
-  `RuntimeLimits.lean64.maxCtorTag` here, other than 250, `LeanMPZ`; 244 is
-  `LeanPromise`) has no rule, so a release reaching such an object has no
-  transition; likewise `lean_del_object` on an object other than a
-  constructor has no rule (`ConstructorFree`).
+* `lean_del_core` on a task (`m_tag` 252): `deactivate_task` drops the value of a finished task
+  and frees the task. Without a task manager it does so directly; otherwise the task manager does it
+  under its lock, and cancels a task without a value, which the thread that runs it frees later;
+* `lean_del_core` on a promise (`m_tag` 244): `deactivate_promise` resolves it, which lets the
+  tasks that wait for it run;
+* `lean_del_core` on an external object (`m_tag` 254): it calls the finalizer of its class, a
+  foreign C function;
+* `lean_del_object` on an object other than a constructor (`ConstructorFree`).
 
 `coldRelease?` computes a `ColdRelease` transition on a concrete memory and the blocks it frees
 in order (`coldRelease?_sound`).
@@ -232,6 +238,25 @@ inductive FieldDrops (block : Block) :
       (rest : FieldDrops block (index + 1) count middle middleTodo later laterTodo) :
       FieldDrops block index (count + 1) memory todo later laterTodo
 
+/-- `dec` on a `fieldFresh` word writes at most the count of another block, so it keeps the contents
+and the permissions of `block`. -/
+theorem FieldDrop.agreesAt {block : Block} {memory later : Memory.State}
+    {todo laterTodo : List Block} {field : Value} (fresh : fieldFresh block todo field = true)
+    (drop : FieldDrop memory todo field later laterTodo) : memory.AgreesAt later block := by
+  cases drop with
+  | scalar | last | neverFreed => exact Memory.State.AgreesAt.refl _ _
+  | shared _ _ store | threaded _ _ _ _ store =>
+      exact Memory.State.store_agreesAt_of_ne (fieldFresh_pointer.mp fresh).1.symm store
+
+/-- The drops of the words of `block` keep its contents and permissions. -/
+theorem FieldDrops.agreesAt {block : Block} {index count : Nat} {memory later : Memory.State}
+    {todo laterTodo : List Block}
+    (drops : FieldDrops block index count memory todo later laterTodo) :
+    memory.AgreesAt later block := by
+  induction drops with
+  | done => exact Memory.State.AgreesAt.refl _ _
+  | next _ fresh drop _ rest => exact (drop.agreesAt fresh).trans rest
+
 /--
 `lean_del_core` of Lean 4.37 `object.cpp` on a constructor block (`m_tag ≤ LeanMaxCtorTag`,
 which is 243 in `lean.h`, `RuntimeLimits.lean64.maxCtorTag`), with the worklist `todo`: `dec`
@@ -242,8 +267,9 @@ value read, so that the rule is functional (`RefCountRuntimeLayer.ColdRelease.fu
 block is freed by CompCert's `free` (`Memory.State.mallocFree`, `extcall_free_sem`): it reads the
 size word at byte `-8` that `malloc` stored, below the header, which the `set_next` links do not
 write.  Big numbers are released by `MpzRelease`, closures by `ClosureRelease`, strings and
-scalar arrays by `ScalarRelease` and arrays by `ArrayRelease`; objects of the other kinds
-(thunks, references, tasks, promises at tag 244, external objects) have no rule.
+scalar arrays by `ScalarRelease`, arrays by `ArrayRelease` and thunks and references by
+`CellRelease`; objects of the other kinds (tasks, promises at tag 244, external objects) have no
+rule.
 -/
 inductive ConstructorRelease (memory : Memory.State) (block : Block) (todo : List Block) :
     Memory.State → List Block → Prop
@@ -281,14 +307,77 @@ inductive MpzRelease (memory : Memory.State) (block : Block) : Memory.State → 
       MpzRelease memory block finalMemory
 
 /--
+`SizedBlock kind memory block`: the size that `lean_del_core` of Lean 4.37 `object.cpp` passes to
+`mi_free_size` when it frees an object of the special kind `kind` at `block` can be read from the
+block, and it is the size of the block, the word at byte `-8` that `malloc` stored. The C computes
+the size in the 64-bit arithmetic of `size_t`:
+
+* a string: `32 + capacity` (`lean_string_byte_size`, `lean.h:1442`;
+  `lean_del_core_other.s:a73c-a740`);
+* an array: `24 + 8 * capacity` (`lean_array_byte_size`, `lean.h:1042`; `a825-a829`);
+* a scalar array: `24 + bytes * capacity` (`lean_sarray_byte_size`, `lean.h:1255`; `a856-a862`),
+  where `bytes`, the size of an element, is the 8-bit field `m_other` without the linearity mark at
+  its top bit.
+
+The capacity is the 64-bit word at byte 16 of the block. A block of 16 bytes has no such word, and
+the C would read behind its end: the condition excludes it. It asks nothing of an object of another
+kind: `mi_free_size` gets the size of a closure from `m_num_fixed`, which `ClosureRelease` reads,
+and the other kinds are freed by `mi_free`, which takes no size.
+-/
+def SizedBlock (kind : SpecialTag) (memory : Memory.State) (block : Block) : Prop :=
+  match kind with
+  | .string => ∃ capacity : UInt64, memory.load .int64 block 16 = some (.long capacity) ∧
+      memory.load .int64 block (-8) = some (.long (32 + capacity))
+  | .array => ∃ capacity : UInt64, memory.load .int64 block 16 = some (.long capacity) ∧
+      memory.load .int64 block (-8) = some (.long (24 + 8 * capacity))
+  | .scalarArray => ∃ (other : UInt32) (capacity : UInt64),
+      Memory.dereference ProjectionHeaderClight.signedIntType memory block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8) (.int other) ∧
+        memory.load .int64 block 16 = some (.long capacity) ∧
+          memory.load .int64 block (-8) =
+            some (.long (24 + (other &&& 0x7f).toUInt64 * capacity))
+  | _ => True
+
+/-- `SizedBlock` reads the size word, the capacity word of a string, an array or a scalar array, and
+the field `m_other` of a scalar array, so it holds in every memory that keeps these reads. -/
+theorem SizedBlock.of_eq {kind : SpecialTag} {memory later : Memory.State} {block : Block}
+    (other : kind = .scalarArray → ∀ bits : UInt32,
+      Memory.dereference ProjectionHeaderClight.signedIntType memory block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8) (.int bits) →
+        Memory.dereference ProjectionHeaderClight.signedIntType later block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8) (.int bits))
+    (capacity : kind = .string ∨ kind = .array ∨ kind = .scalarArray →
+      later.load .int64 block 16 = memory.load .int64 block 16)
+    (size : later.load .int64 block (-8) = memory.load .int64 block (-8))
+    (sized : SizedBlock kind memory block) : SizedBlock kind later block := by
+  cases kind with
+  | string | array =>
+      obtain ⟨words, capacityRead, sizeRead⟩ := sized
+      exact ⟨words, (capacity (by simp)).trans capacityRead, size.trans sizeRead⟩
+  | scalarArray =>
+      obtain ⟨bits, words, otherRead, capacityRead, sizeRead⟩ := sized
+      exact ⟨bits, words, other rfl bits otherRead, (capacity (by simp)).trans capacityRead,
+        size.trans sizeRead⟩
+  | _ => trivial
+
+/-- A change that keeps the contents and the permissions of the block keeps `SizedBlock`. -/
+theorem SizedBlock.of_agreesAt {kind : SpecialTag} {memory later : Memory.State} {block : Block}
+    (agreement : memory.AgreesAt later block) (sized : SizedBlock kind memory block) :
+    SizedBlock kind later block :=
+  sized.of_eq
+    (fun _ _ read => by
+      unfold Memory.dereference at read ⊢
+      rwa [← agreement.dereferenceLocation])
+    (fun _ => (agreement.load _ _).symm) (agreement.load _ _).symm
+
+/--
 `lean_del_core` of Lean 4.37 `object.cpp` on a string (`m_tag` is `LeanString`, 249,
 `SpecialTag.encode .string`) or a scalar array (`m_tag` is `LeanScalarArray`, 248,
 `SpecialTag.encode .scalarArray`): the machine code of the 4.37 `libleanrt.a` sends these tags to
 `lean_del_core_other`, whose jump table entries for them (`lean_del_core_other.s:a73c-a744` for a
-string, `a856-a866` for a scalar array) compute the size of the block from its capacity and call
-`mi_free_size` on the block (`a8d3`), and return the worklist unchanged (such an object names no
-object). The rule frees the block by CompCert's `free` (`Memory.State.mallocFree`) and reads no
-field, as `MpzRelease` does.
+string, `a856-a866` for a scalar array) compute the size of the block from its capacity word
+(`sized`) and call `mi_free_size` on the block (`a8d3`), and return the worklist unchanged (such an
+object names no object). The rule frees the block by CompCert's `free` (`Memory.State.mallocFree`).
 -/
 inductive ScalarRelease (memory : Memory.State) (block : Block) : Memory.State → Prop
   | intro {kind : SpecialTag} {finalMemory : Memory.State}
@@ -297,6 +386,7 @@ inductive ScalarRelease (memory : Memory.State) (block : Block) : Memory.State �
         Memory.dereference ProjectionHeaderClight.signedIntType memory block
           Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
           (.int (UInt32.ofNat (SpecialTag.encode kind))))
+      (sized : SizedBlock kind memory block)
       (freed : memory.mallocFree block = some finalMemory) :
       ScalarRelease memory block finalMemory
 
@@ -331,9 +421,9 @@ sends `m_tag` 246 to `lean_del_core_other`, whose jump table entry for it
 (`lean_del_core_other.s:a7c5-a831`) reads `m_size`, the 64-bit word at byte 8, runs `dec` on each
 of the `m_size` elements `m_data[i]` at byte `24 + 8 * i` in order (the `dec` of a constructor
 field, `FieldDrop`, with the same pushes: the 8-byte words from word 3 on, so `FieldDrops` from
-index 2), then (`a8d3`) calls `mi_free_size`, which releases the block as CompCert's `free` does
-(`Memory.State.mallocFree`), and returns the new worklist head. The capacity at byte 16 only
-gives the size argument of `mi_free_size`.
+index 2), then (`a825-a831`) computes the size of the block from the capacity word (`sized`, in the
+memory after the drops) and calls `mi_free_size` (`a8d3`), which releases the block as CompCert's
+`free` does (`Memory.State.mallocFree`), and returns the new worklist head.
 -/
 inductive ArrayRelease (memory : Memory.State) (block : Block) (todo : List Block) :
     Memory.State → List Block → Prop
@@ -344,8 +434,79 @@ inductive ArrayRelease (memory : Memory.State) (block : Block) (todo : List Bloc
           (.int (UInt32.ofNat (SpecialTag.encode .array))))
       (sizeRead : memory.load .int64 block 8 = some (.long size))
       (drops : FieldDrops block 2 size.toNat memory todo dropped laterTodo)
+      (sized : SizedBlock .array dropped block)
       (freed : dropped.mallocFree block = some finalMemory) :
       ArrayRelease memory block todo finalMemory laterTodo
+
+/--
+`NullableDrops block words memory todo later laterTodo`: `if (object * c = word) dec(c, todo);`
+for each word of the list `words`, in order. The word with index `index` is the 8-byte word at byte
+`8 + 8 * index` of `block`, read in the memory left by the previous one. A null word (`null`) is
+skipped, and on any other word (`drop`) `dec` runs as on one object field, under the worklist
+condition (`FieldDrops` with count 1). `FieldDrops` has no step on a null word
+(`FieldDrops.not_null`), so the two cases exclude each other.
+-/
+inductive NullableDrops (block : Block) :
+    List Nat → Memory.State → List Block → Memory.State → List Block → Prop
+  | done {memory : Memory.State} {todo : List Block} :
+      NullableDrops block [] memory todo memory todo
+  | null {index : Nat} {words : List Nat} {memory later : Memory.State}
+      {todo laterTodo : List Block}
+      (read : memory.load .int64 block (Int.ofNat (8 + 8 * index)) = some (.long 0))
+      (rest : NullableDrops block words memory todo later laterTodo) :
+      NullableDrops block (index :: words) memory todo later laterTodo
+  | drop {index : Nat} {words : List Nat} {memory middle later : Memory.State}
+      {todo middleTodo laterTodo : List Block}
+      (first : FieldDrops block index 1 memory todo middle middleTodo)
+      (rest : NullableDrops block words middle middleTodo later laterTodo) :
+      NullableDrops block (index :: words) memory todo later laterTodo
+
+/-- `dec` has no step on a null word: 0 is not a tagged scalar and not a pointer. -/
+theorem FieldDrops.not_null {block : Block} {index count : Nat} {memory later : Memory.State}
+    {todo laterTodo : List Block}
+    (drops : FieldDrops block index (count + 1) memory todo later laterTodo) :
+    memory.load .int64 block (Int.ofNat (8 + 8 * index)) ≠ some (.long 0) := by
+  intro null
+  cases drops with
+  | next read _ drop _ =>
+    cases Option.some.inj (null.symm.trans read)
+    cases drop with
+    | scalar odd => exact absurd odd (by decide)
+
+/--
+The words that `lean_del_core` drops unless they are null, in its order, for the two kinds of
+objects that hold their children in such words: for a thunk its closure `m_closure` (byte 16, the
+word 1 after the header) and then its value `m_value` (byte 8, the word 0); for a reference its
+value `m_value` (byte 8). The other kinds have none.
+-/
+def nullableWords : SpecialTag → Option (List Nat)
+  | .thunk => some [1, 0]
+  | .ref => some [0]
+  | _ => none
+
+/--
+`lean_del_core` of Lean 4.37 `object.cpp` on a thunk (`m_tag` is `LeanThunk`, 251,
+`SpecialTag.encode .thunk`) or a reference (`m_tag` is `LeanRef`, 253, `SpecialTag.encode .ref`),
+with the worklist `todo`: the machine code of the 4.37 `libleanrt.a` sends these tags to
+`lean_del_core_other`, whose jump table entries for them (`lean_del_core_other.s:a868-a8a5` for a
+thunk, `a70c-a728` for a reference) load the closure word at byte 16 (a thunk) and then the value
+word at byte 8 (both kinds), skip a null word, run `dec` on any other one (the `dec` of a
+constructor field, `FieldDrop`, with the same pushes), then call `mi_free` on the block (`a904`),
+which releases it as CompCert's `free` does (`Memory.State.mallocFree`), and return the new worklist
+head. The words and their order are `nullableWords`.
+-/
+inductive CellRelease (memory : Memory.State) (block : Block) (todo : List Block) :
+    Memory.State → List Block → Prop
+  | intro {kind : SpecialTag} {words : List Nat} {dropped finalMemory : Memory.State}
+      {laterTodo : List Block}
+      (cell : nullableWords kind = some words)
+      (tagRead :
+        Memory.dereference ProjectionHeaderClight.signedIntType memory block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+          (.int (UInt32.ofNat (SpecialTag.encode kind))))
+      (drops : NullableDrops block words memory todo dropped laterTodo)
+      (freed : dropped.mallocFree block = some finalMemory) :
+      CellRelease memory block todo finalMemory laterTodo
 
 /--
 The deletion loop of `lean_dec_ref_cold`: `lean_del_core` on the most recent block of the
@@ -381,6 +542,11 @@ inductive Cascade : Memory.State → List Block → Memory.State → Prop
       (release : ArrayRelease memory block todo middle laterTodo)
       (rest : Cascade middle laterTodo finalMemory) :
       Cascade memory (block :: todo) finalMemory
+  | cell {memory middle finalMemory : Memory.State} {block : Block}
+      {todo laterTodo : List Block}
+      (release : CellRelease memory block todo middle laterTodo)
+      (rest : Cascade middle laterTodo finalMemory) :
+      Cascade memory (block :: todo) finalMemory
 
 /--
 The memory effect of `lean_dec_ref_cold(o)` of Lean 4.37 `object.cpp` on the object at
@@ -392,7 +558,8 @@ The memory effect of `lean_dec_ref_cold(o)` of Lean 4.37 `object.cpp` on the obj
   is kept;
 * `released`: `RcModel.decRefCold rc = none` (a count of 1, or a thread-shared count of
   `-1`), and the deletion loop runs from the worklist `[block]` (`Cascade`), freeing every
-  constructor, closure, array, big number, scalar array and string whose count reaches zero.
+  constructor, closure, array, thunk, reference, big number, scalar array and string whose count
+  reaches zero.
   Every field drop satisfies the worklist condition `fieldFresh`, which fails on the undercounted
   heap of the module docstring.
 
@@ -1007,6 +1174,37 @@ theorem fieldDrops?_sound {block : Block} :
           · rename_i middle middleTodo drop
             exact .next read fresh (fieldDrop?_sound drop) (fieldDrops?_sound run)
         · cases run
+
+/-- `dec` on the words `words` of the block that are not null, as in `NullableDrops`. -/
+def nullableDrops? (block : Block) :
+    List Nat → Memory.State → List Block → Option (Memory.State × List Block)
+  | [], memory, todo => some (memory, todo)
+  | index :: words, memory, todo =>
+      if memory.load .int64 block (Int.ofNat (8 + 8 * index)) = some (.long 0) then
+        nullableDrops? block words memory todo
+      else
+        match fieldDrops? block index 1 memory todo with
+        | none => none
+        | some (middle, middleTodo) => nullableDrops? block words middle middleTodo
+
+/-- What `nullableDrops?` returns is a `NullableDrops` run. -/
+theorem nullableDrops?_sound {block : Block} :
+    ∀ {words : List Nat} {memory later : Memory.State} {todo laterTodo : List Block},
+      nullableDrops? block words memory todo = some (later, laterTodo) →
+        NullableDrops block words memory todo later laterTodo
+  | [], _, _, _, _, run => by
+      unfold nullableDrops? at run
+      cases run
+      exact .done
+  | index :: words, memory, later, todo, laterTodo, run => by
+      unfold nullableDrops? at run
+      split at run
+      · rename_i read
+        exact .null read (nullableDrops?_sound run)
+      · split at run
+        · cases run
+        · rename_i middle middleTodo first
+          exact .drop (fieldDrops?_sound first) (nullableDrops?_sound run)
 
 /-- The 8-bit or 16-bit field of the packed header word at `position`, as `lean_del_core`
 reads it. -/

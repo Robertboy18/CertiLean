@@ -191,7 +191,7 @@ from seven [Lean 4.37.0 test files](https://github.com/leanprover/lean4/tree/8ac
 Lean process of its own with ordinary `certified_decide`, at the default maxHeartbeats 200000
 and a recursion depth limit of 4,000. A goal counts as proved when Lean reports no error and the
 theorem depends on no axiom other than `propext`, `Classical.choice` and `Quot.sound`. The route
-is read from the proof term. The [result table](../audit/decide/results.md) is written by the
+is the one that the tactic recorded. The [result table](../audit/decide/results.md) is written by the
 runner.
 
 | Upstream file | Goals | Proved | Run route | Kernel route |
@@ -271,9 +271,11 @@ checker succeeds with the same number of rounds and the same result.
 Nested runtime applications and worklists have a separate budget, also 4,096 by default.
 Direct users of `Replay.check` count individual Clight transitions.
 
-For a longer execution, write `certified_decide (rounds := 8192)`, and `(runtime := n)` for
-the budget of the runtime handlers. For a larger call graph, `(links := 128)` raises the
-default of 64 linked functions of other modules. `set_option certified.replayFuel`,
+`certified_decide (share := n)` gives the first kernel decision `n` percent of `maxHeartbeats`
+(10 by default), and `(share := 0)` skips it, so that a proof is from certified C code.
+`set_option certified.kernelShare n` changes the default. For a longer execution of the C code,
+write `certified_decide (rounds := 8192)`, and `(runtime := n)` for the budget of the runtime
+handlers. For a larger call graph, `(links := 128)` raises the default of 64 linked functions of other modules. `set_option certified.replayFuel`,
 `certified.runtimeFuel` and `certified.linkLimit` change the defaults. Increasing a limit
 still requires a proof of every executed step.
 When a body check leaves a hole, the tactic tries replay before certifying callees individually

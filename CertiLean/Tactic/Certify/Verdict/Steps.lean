@@ -612,9 +612,10 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
           {if holeTexts.length == 1 then "1 hole" else s!"{holeTexts.length} holes"} \
           (witness {Body.witnessFormat arrayWitness}): {"; ".intercalate holeTexts}"
       let witnessE ← Body.witnessExpr arrayWitness
+      let joinedE ← Body.joinedCallee arrayCalleeE
       let valid ← if drops then
           mkAppM ``CompCert.V318.Concrete.Runtime.BodyModule.validateAtWith
-            #[arrayProfileE, moduleE, declarations, arrayCalleeE, toExpr true, toExpr true,
+            #[arrayProfileE, moduleE, declarations, joinedE, toExpr true, toExpr true,
               witnessE, codeE]
         else if counted then
           mkAppM ``CompCert.V318.Concrete.Runtime.BodyModule.validateAt
@@ -629,7 +630,7 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
       let type ← if drops then
           mkAppM ``CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith
             #[certificateE, programE, arrayRuntimeE, idsE, declarations, primitivesE,
-              functionsE, arrayCalleeE, toExpr true, noPointers,
+              functionsE, joinedE, toExpr true, noPointers,
               ← mkAppM ``CompCert.V318.Concrete.Runtime.BodyModule.cells #[moduleE],
               toExpr false, toExpr true, codeE]
         else if counted || staticsE?.isSome then
@@ -1078,20 +1079,53 @@ order: the shaped candidate at `fieldMembers` (`Shaped.candidate?`), the contrac
 the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry (`registry` of
 `routeFlagsWithRoots`), the contract route at the reads of the `Array` table widened at header
 rows, those conversions and a body that the array route leaves to the residual (`arrays` of
-`contractArrayOr`), and the counted route (`CountedRoute.build`). The decision without them is the one before them; a body that it rejects is
-decided again at each pass that it marked with a test that holds (`see`). -/
+`contractArrayOr`), the counted route (`counted`: `CountedRoute.build`), and the older counted route
+with closure applications between the other nodes of the bodies of a module (`applied`:
+`Counted.certifyApplied`, and the closure route of `Counted.certifyClosure` at calls after partial
+applications). The decision without them is the one before them; a body that it rejects is decided
+again at each pass that it marked with a test that holds (`see`). -/
 inductive Last where
-  | fieldMembers | registry | arrays | counted
+  | fieldMembers | registry | arrays | counted | applied
   deriving BEq
 
-/-- The passes that a decision marks, each with its test. -/
-abbrev Last.Seen := IO.Ref (List (Last × (Unit → Bool)))
+/-- The name of a last pass in the reports of certify. -/
+def Last.text : Last → String
+  | .fieldMembers => "fieldMembers"
+  | .registry => "registry"
+  | .arrays => "arrays"
+  | .counted => "counted"
+  | .applied => "applied"
 
-/-- Marks the pass `last` in `seen?` with the test `applies`, which is evaluated only after the
-decision before the last passes rejected the body. -/
-def Last.see (seen? : Option Last.Seen) (last : Last) (applies : Unit → Bool := fun _ => true) :
+/-- A pass that a decision marks, with its test, which is evaluated only after the decision before
+the last passes rejected the body, and once: none when the pass takes the body, else the reason why
+it does not, the empty text when the test gives none. -/
+abbrev Last.Mark := Last × Thunk (Option String)
+
+/-- Whether the test of a mark holds: its pass takes the body. -/
+def Last.Mark.holds (mark : Last.Mark) : Bool := mark.2.get.isNone
+
+/-- The passes that a decision marks. -/
+abbrev Last.Seen := IO.Ref (List Last.Mark)
+
+/-- Marks the pass `last` in `seen?` with a test that gives the reason why the pass does not take
+the body, if it does not. -/
+def Last.seeUnless (seen? : Option Last.Seen) (last : Last) (untaken? : Unit → Option String) :
     IO Unit := do
-  if let some seen := seen? then seen.modify ((last, applies) :: ·)
+  if let some seen := seen? then seen.modify ((last, Thunk.mk untaken?) :: ·)
+
+/-- Marks the pass `last` in `seen?` with the test `applies`, which gives no reason. -/
+def Last.see (seen? : Option Last.Seen) (last : Last) (applies : Unit → Bool := fun _ => true) :
+    IO Unit :=
+  Last.seeUnless seen? last fun _ => if applies () then none else some ""
+
+/-- The passes of `marks` that do not take the body, with the first reason that a test gives; no
+entry for a pass whose tests give none. -/
+def Last.untaken (marks : List Last.Mark) : Array PassRejection :=
+  (marks.map (·.1)).eraseDups.toArray.filterMap fun last => do
+    let marks := marks.filter (·.1 == last)
+    guard (!marks.any (·.holds))
+    let reason ← marks.findSome? fun mark => mark.2.get.filter (!·.isEmpty)
+    return { pass := last.text, phase := "S (selection)", reason }
 
 /--
 `let contractArrayOr` of `certifyRecordedCostingWithRoots`: The contract route at the reads of the

@@ -838,8 +838,7 @@ theorem Exec.resetSwitch_logical {primitives : Runtime.Primitives} {joins : Join
     change (state.write sw.check _).read sw.check = some _ at hdiscrRead
     simp only [State.read, State.write, ↓reduceIte] at hdiscrRead
     obtain rfl := Option.some.inj hdiscrRead
-    change some _ = some _ at htag
-    obtain rfl := Option.some.inj htag
+    obtain rfl := Option.some.inj ((Runtime.Value.readTag?_uint8 _ _ _).symm.trans htag)
     obtain rfl := Option.some.inj (hselect.symm.trans hslow)
     obtain ⟨decl', flag, atEntry, hjoin', hc, hbind, hbody'⟩ :=
       Exec.maskedFields_logical hmasked hbody

@@ -5,7 +5,10 @@ import CertiLean.Source.Claim.ByteArrayRead
 import CertiLean.Source.Claim.ByteWrite
 import CertiLean.Source.Claim.FloatRead
 import CertiLean.Source.Claim.IPCall
+import CertiLean.Source.Claim.NameCall
 import CertiLean.Source.Claim.NumberCall
+import CertiLean.Source.Claim.PanicCall
+import CertiLean.Source.Claim.ScalarExport
 
 /-!
 # Runtime call tables
@@ -26,9 +29,21 @@ inductive RuntimeTable where
   | writes
   | numbers
   | ip
+  | scalars
+  | names
+  | panics
   deriving DecidableEq
 
 namespace RuntimeTable
+
+/-- The runtime tables, in the order of the constructors. Everything that ranges over all tables reads
+this list. -/
+def kinds : List RuntimeTable :=
+  [.bytes, .floats, .writes, .numbers, .ip, .scalars, .names, .panics]
+
+/-- Every runtime table is in `kinds`. -/
+theorem mem_kinds (kind : RuntimeTable) : kind ∈ kinds := by
+  cases kind <;> simp [kinds]
 
 /-- The operations in one table. -/
 def Op : RuntimeTable → Type
@@ -37,6 +52,9 @@ def Op : RuntimeTable → Type
   | .writes => ByteWriteOp
   | .numbers => NumberOp
   | .ip => IPOp
+  | .scalars => ScalarOp
+  | .names => NameOp
+  | .panics => PanicOp
 
 /-- The source steps and their C presentations. -/
 def table : (kind : RuntimeTable) → CallTable kind.Op
@@ -45,6 +63,9 @@ def table : (kind : RuntimeTable) → CallTable kind.Op
   | .writes => ByteWriteOp.table
   | .numbers => NumberOp.table
   | .ip => IPOp.table
+  | .scalars => ScalarOp.table
+  | .names => NameOp.table
+  | .panics => PanicOp.table
 
 /-- The finite list used to resolve a declaration. -/
 def all : (kind : RuntimeTable) → List kind.Op
@@ -53,6 +74,9 @@ def all : (kind : RuntimeTable) → List kind.Op
   | .writes => ByteWriteOp.all
   | .numbers => NumberOp.all
   | .ip => IPOp.all
+  | .scalars => ScalarOp.all
+  | .names => NameOp.all
+  | .panics => PanicOp.all
 
 /-- Searching each list covers every operation of the corresponding table. -/
 theorem mem_all (kind : RuntimeTable) (op : kind.Op) : op ∈ kind.all := by
@@ -62,6 +86,9 @@ theorem mem_all (kind : RuntimeTable) (op : kind.Op) : op ∈ kind.all := by
   | writes => exact ByteWriteOp.mem_all op
   | numbers => exact NumberOp.mem_all op
   | ip => exact IPOp.mem_all op
+  | scalars => exact ScalarOp.mem_all op
+  | names => exact NameOp.mem_all op
+  | panics => exact PanicOp.mem_all op
 
 section Lookup
 
@@ -86,12 +113,17 @@ theorem name_outside (kind : RuntimeTable) (op : kind.Op) :
   | numbers =>
     change NumberOp at op
     cases op with
+    | toInt kind => cases kind <;> decide +kernel
+    | ofNatLT w => rcases w with (_ | _ | _ | _ | _) | _ | _ <;> decide +kernel
     | mixHash w => cases w <;> decide +kernel
     | _ => decide +kernel
   | ip =>
     change IPOp at op
     cases op with
     | parse p | render p => cases p <;> decide +kernel
+  | scalars => change ScalarOp at op; cases op <;> decide +kernel
+  | names => change NameOp at op; cases op <;> decide +kernel
+  | panics => change PanicOp at op; cases op; decide +kernel
 
 /-- Two tables that contain a declaration agree on its symbol, erasure mask
 and semantic step. Only immutable reads occur in both byte array tables. -/

@@ -508,7 +508,7 @@ theorem countedRecursiveAtWithin
   exact ready.leaves.recursiveAt compatibility keepsPreserve keepsLet (invariant := HeapInvariant)
     heapInvariant_altShapes
     (fun value shape _ => heapInvariant_letPreserves_fieldProjection value shape) tagRuns allocated
-    (fun lined => CalleeBodyReadyWith.emitJoinPoints_eq lined.1)
+    (fun lined => BodyReadyWith.emitJoinPoints_eq lined.1)
     (fun {_} {_} {executionContinuation} lined leafReturns => by
       obtain ⟨ready, line⟩ := lined
       have counted :=

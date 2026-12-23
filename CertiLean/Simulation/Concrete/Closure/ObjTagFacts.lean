@@ -123,43 +123,18 @@ def CallsReturnConstructors (call : Lean.Name → List CertiLean.Runtime.Value �
   ∀ ⦃function arguments state returnState result⦄,
     call function arguments state returnState result → ObjectTagDiscriminant returnState result
 
-/-- **The matched applications of calls that return constructor values return them.** An
-exclusive application leaves the closure object in place during the call, so the constructor
-object of the result is at another address, which the erasure of the closure keeps; a shared one
-ends with a non-final decrement of the closure object, a release, which keeps the payload of every
-object and leaves the closure object and every other object allocated. -/
+/-- **The matched applications of calls that return constructor values return them.** Both cases end
+with the call, so the result of the application is the result of the call in the same state. -/
 theorem MatchedApplyClosure.returnsConstructors
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (calls : CallsReturnConstructors call) :
     ApplicationsReturnConstructors (MatchedApplyClosure call) := by
-  intro _ _ state _ result applied
-  rcases applied with ⟨⟨address, _, _, _, returnState, rfl, lookup, -, payload, -, -, called,
-      rfl⟩, inPlace⟩ |
-    ⟨⟨address, _, _, _, _, _, rfl, -, -, -, -, -, -, called, release⟩, kept⟩
-  · have closureKept := inPlace address _ _ _ _ rfl called
-    refine ObjectTagDiscriminant.of_constructors (fun target found foundLookup constructor => ?_)
-      (calls called)
-    obtain ⟨_, _, _, isConstructor⟩ := constructor
-    have different : target ≠ address := by
-      intro same
-      rw [same, closureKept, lookup] at foundLookup
-      cases foundLookup
-      rw [payload] at isConstructor
-      cases isConstructor
-    show returnState.heap.erase address target = some found
-    rw [CertiLean.Runtime.Heap.erase_other _ _ _ different]
-    exact foundLookup
-  · refine ObjectTagDiscriminant.of_shapesOf release.shapesOf (fun target same => ?_)
-      (calls called)
-    by_cases closureTarget : target = address
-    · rw [closureTarget]
-      exact kept address rfl
-    · rw [release.heap_of_kept (kept address rfl) closureTarget]
-      have returned := calls called
-      subst same
-      cases returned with
-      | heap _ _ lookup' => simp [lookup']
+  intro _ _ _ _ _ applied
+  rcases applied with ⟨_, _, _, _, _, _, _, _, _, _, called⟩ |
+    ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, called⟩, _⟩
+  · exact calls called
+  · exact calls called
 
 /-- **Tagged locals apart from the owned ones survive the decrement of a shared local.** The
 decrement of `TaggedApart.decrement`, at a local `x` among the locals `shared` whose values are

@@ -14,8 +14,8 @@ import math
 from model import COLUMNS, COLUMN_TITLES
 
 WIDTH, NODE_H, LAYER_GAP, GAP, TRUNK, MARGIN = 6, 40, 82, 14, 4, 6
-COLOURS = {"green": "#2f8a5e", "assumed": "#8cc5a3", "conditional": "#d9a23a", "red": "#c4483c",
-           "impossible": "#4a545e", "unmeasured": "#c9d1d8"}
+COLOURS = {"green": "#2f8a5e", "initializers": "#687ac0", "assumed": "#8cc5a3", "conditional": "#d9a23a", "red": "#c4483c",
+           "unmeasured": "#c9d1d8"}
 FONT = "CL Sans, Noto Sans, Helvetica, Arial, sans-serif"
 
 

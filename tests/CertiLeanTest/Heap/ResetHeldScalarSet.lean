@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Reset blocks with a scalar or machine-word set before the reuse switch
@@ -34,7 +35,8 @@ join point. A `UInt8`, `UInt16` or `UInt32` box is a tagged scalar, not an alloc
 `checkCoveredJoinsOnAt true` of a call-free body that the checks without the box step reject, and
 the claim is `Closing.Input.coveredJoinsEntryRefinesAt` at `boxes = true`, whose box facts
 (`TaggedBoxFacts`) hold at the inline-closure header, for every program. A `UInt64` box allocates,
-so `setWord` below stays rejected. A pair update whose new flag is computed from the old pair, as
+so `setWord` below is outside these routes (`certilean_before_passes`), and the counted route, one of
+the last passes, certifies it. A pair update whose new flag is computed from the old pair, as
 `flip` below (`(p.1, !p.2)`), unboxes the flag and takes cases on it before the reset block, which
 only the scalar joins check takes: certify then asks `checkScalarCasesOnAt true`, which passes the
 box step on to the reset blocks of the arms, and the claim is
@@ -53,7 +55,7 @@ neither such a jump nor a join point with parameters; certify then asks, last, t
 `checkShapedJumpsOnAt` of a call-free body whose join points are reached by jumps, with the owned
 locals and the headroom of each join point that the route computes, and the claim of `flipBoth` is
 `Closing.Input.coveredJumpsEntryRefines` (stated in `CoveredScalarJoinsEntryRefines`), for every
-program. `setWord` stays rejected by that check too: its `UInt64` box allocates.
+program. That check rejects `setWord` too: its `UInt64` box allocates.
 
 The same update on references that carry a proof of a bound on the gate, as `BoundedPair.invert`
 below, takes the gate bound `n` as an implicit argument that the compiled body does not use. Lean
@@ -131,7 +133,13 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point resetjp.4 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes setWord
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean setWord
+example := (setWord.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- The pair `p` with its flag negated. -/
 def flip (p : Nat × Bool) : Nat × Bool := (p.1, !p.2)

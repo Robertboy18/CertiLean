@@ -46,8 +46,8 @@ def check (callee : GeneratedCallee program runtime) (table : Table program) :
     Code .impure → Bool
   | .let d (.let e (.inc _ _ _ true (.inc _ _ _ true (.let ret _)))) =>
     checkRead callee table d && checkRead callee table e &&
-      checkExternCall callee [callee.declaration] ret (.return ret.fvarId) ``Array.push
-        #[.erased, .fvar e.fvarId, .fvar d.fvarId] pushId (ArrayCall.callee .push)
+      checkExternCall callee.toJoinedCallee [callee.declaration] ret (.return ret.fvarId)
+        ``Array.push #[.erased, .fvar e.fvarId, .fvar d.fvarId] pushId (ArrayCall.callee .push)
         "lean_array_push" [true, false, false] none
   | _ => false
 

@@ -13,38 +13,47 @@ import re
 
 
 # The categories of census-match.py, in the order the site shows them, with their labels.
-CATEGORIES = ("green", "assumed", "conditional", "red", "nocode", "gone", "missing", "unreported")
+CATEGORIES = ("green", "initializers", "assumed", "conditional", "red", "missing", "unreported", "nocode", "gone", "libm")
+# The names that can never be proved: they are listed once, on their own page, and are in no other count.
+NEVER = ("nocode", "gone", "libm")
 SHORT = {
     "green": "green",
+    "initializers": "initializers",
     "assumed": "green under stated assumptions",
     "conditional": "conditional",
     "red": "red",
-    "nocode": "impossible to verify: no code of its own",
-    "gone": "impossible to verify: not in Lean {lean}",
+    "nocode": "can never be proved: no code of its own",
+    "gone": "can never be proved: not in Lean {lean}",
+    "libm": "can never be proved: a function of the C mathematics library",
     "missing": "not in its module's report",
     "unreported": "not measured",
 }
 LONG = {
-    "green": "certified, with no premise left",
-    "assumed": "certified, with no premise left but one or more stated assumptions",
+    "green": "certified with no remaining premise except that any closures passed in and called run correctly",
+    "initializers": "certified if the initializers of its once cells terminate",
+    "assumed": "certified under one or more registered assumptions",
     "conditional": "certified under premises that are left, or with an unclassified claim",
     "red": "not certified yet",
     "nocode": "the module's compiled code has no declaration of its own for it, so there is no C of its own to "
               "check; where it is inlined, its code is part of its callers' C",
     "gone": "the name does not exist in Lean {lean}, so there is nothing to check",
+    "libm": "the function is opaque in Lean, and its code is in the C mathematics library of the system (sin, exp, "
+            "floor and the like), so there is neither a Lean definition nor C from Lean to compare",
     "missing": "certify completed the module's report, and the name is not in it",
     "unreported": "the module's report is missing or went over the time limit",
 }
-# Columns of the tables: one per category, with the two impossible and the two unmeasured ones together.
-COLUMNS = (("green", ("green",)), ("assumed", ("assumed",)), ("conditional", ("conditional",)),
-           ("red", ("red",)), ("impossible", ("nocode", "gone")), ("unmeasured", ("missing", "unreported")))
-COLUMN_TITLES = {"green": "Green", "assumed": "Green under assumptions", "conditional": "Conditional", "red": "Red",
-                 "impossible": "Impossible to verify", "unmeasured": "Not measured"}
+# Columns of the tables: one per category that can be proved, with the two unmeasured ones together.
+COLUMNS = (("green", ("green",)), ("initializers", ("initializers",)),
+           ("assumed", ("assumed",)), ("conditional", ("conditional",)),
+           ("red", ("red",)), ("unmeasured", ("missing", "unreported")))
+COLUMN_TITLES = {"green": "Green", "initializers": "Initializers", "assumed": "Green under assumptions",
+                 "conditional": "Conditional", "red": "Red",
+                 "unmeasured": "Not measured"}
 # The December 19 categories (census-match.py maps done, premise and left to green, conditional and red).
 DEC19 = ("green", "conditional", "red", "noSource", "missing", "unreported")
 DEC19_LABELS = {"green": "green", "conditional": "conditional", "red": "red", "noSource": "no source module",
                 "missing": "not in its module's report", "unreported": "not measured",
-                "nocode": "no code of its own", "gone": "not in Lean {lean}", "assumed": "green under assumptions"}
+                "assumed": "green under assumptions"}
 NO_LEVEL3 = {"partial": "a partial definition", "opaque": "an opaque definition", "unsafe": "an unsafe definition"}
 FIELDS = ("module", "name", "dec19", "now", "level3", "nolevel3", "memory", "assumptions", "premises",
           "blockers", "calls", "reason")
@@ -64,6 +73,7 @@ class Row:
     blockers: tuple
     calls: tuple
     reason: str
+    given: str = ""
 
 
 def read_rows(path):
@@ -71,19 +81,22 @@ def read_rows(path):
     with open(path, encoding="utf-8", newline="") as stream:
         reader = csv.reader(stream, delimiter="\t", quoting=csv.QUOTE_NONE)
         header = next(reader)
-        if tuple(header) != FIELDS:
+        if tuple(header) not in (FIELDS, FIELDS + ("given",)):
             raise ValueError(f"{path}: expected the columns {' '.join(FIELDS)} (census-match.py --tsv)")
         rows = []
         for fields in reader:
-            if len(fields) != len(FIELDS):
+            if len(fields) != len(header):
                 raise ValueError(f"{path}: bad row {fields[:2]}")
-            f = dict(zip(FIELDS, fields))
+            f = dict(zip(header, fields))
+            given = f.get("given", "")
+            if given not in ("", "0", "1"):
+                raise ValueError(f"{path}: invalid given flag for {f['name']}")
             if f["now"] not in CATEGORIES:
                 raise ValueError(f"{path}: unknown category {f['now']} of {f['name']}")
             lists = {k: tuple(json.loads(f[k])) if f[k] else () for k in ("assumptions", "premises", "blockers",
                                                                            "calls")}
             rows.append(Row(f["module"], f["name"], f["dec19"], f["now"], f["level3"] == "1", f["nolevel3"],
-                            f["memory"] == "1", reason=f["reason"], **lists))
+                            f["memory"] == "1", reason=f["reason"], given=given, **lists))
     return rows
 
 
@@ -116,11 +129,14 @@ def column_counts(rows):
 
 
 class Census:
-    """The rows of one census, with every count the pages show in `facts`."""
+    """The rows of one census, with every count the pages show in `facts`. `rows` are the names that can be proved:
+    every count and percentage is of these. `never` are the others, counted per reason only."""
 
     def __init__(self, rows):
-        self.rows = rows
-        self.listed = sorted({r.module for r in rows if r.now != "gone"})
+        self.all = rows
+        self.never = [r for r in rows if r.now in NEVER]
+        self.rows = rows = [r for r in rows if r.now not in NEVER]
+        self.listed = sorted({r.module for r in rows})
         self.group_of = group_keys(self.listed)
         self.by_module = defaultdict(list)
         for r in rows:
@@ -146,15 +162,19 @@ class Census:
         rows = self.rows
         counts = Counter(r.now for r in rows)
         for c in CATEGORIES:
-            self._put(c, counts[c])
+            if c not in NEVER:
+                self._put(c, counts[c])
+        for c in NEVER:
+            self._put(c, sum(r.now == c for r in self.never))
+        self._put("never", len(self.never))
         for c, n in column_counts(rows).items():
             self._put(c, n)
         self._put("names", len(rows))
         self._put("modules", len({r.module for r in rows}))
-        self._put("modules:listed", len(self.listed))
         self._put("groups", len(self.groups))
+        flags = [r.given for r in rows if r.now == "green"]
+        self._put("given", flags.count("1") if "" not in flags else "unknown")
         self._put("greenall", counts["green"] + counts["assumed"])
-        self._put("withcode", len(rows) - counts["nocode"] - counts["gone"])
         self._put("level3", sum(r.level3 for r in rows))
         self._put("nolevel3", sum(bool(r.nolevel3) for r in rows))
         for k in NO_LEVEL3:
@@ -190,10 +210,10 @@ class Census:
                 for c, n in column_counts(part).items():
                     self._put(f"{scope}:{key}:{c}", n)
                 here = Counter(r.now for r in part)
-                for c in ("nocode", "gone", "missing", "unreported"):
+                for c in ("missing", "unreported"):
                     self._put(f"{scope}:{key}:{c}", here[c])
                 self._put(f"{scope}:{key}:level3", sum(r.level3 for r in part))
-        red =[r for r in rows if r.now == "red"]
+        red = [r for r in rows if r.now == "red"]
         only, listed = Counter(), Counter()
         for r in red:
             for b in r.blockers:
@@ -248,14 +268,19 @@ def decide_facts(repo):
     # A run with --resume writes its results as it goes: use them only when every goal has one.
     if goals and all(g["id"] in outcome for g in goals):
         proved = [g for g in goals if outcome.get(g["id"], {}).get("outcome") == "proved"]
-        impossible = [g for g in goals if g.get("expected") == "impossible"]
+        # A goal that can never be proved is in no count but its own.
+        never = [g for g in goals if g.get("expected") == "impossible"]
+        goals = [g for g in goals if g not in never]
+        proved = [g for g in proved if g in goals]
         files = Counter(g["file"] for g in goals)
         open_files = Counter(g["file"] for g in goals if g not in proved)
         return {"source": "audit/decide/results.json", "decide:goals": len(goals), "decide:proved": len(proved),
-                "decide:open": len(goals) - len(proved), "decide:impossible": len(impossible),
-                "decide:files": len(files), "decide:run": sum(outcome[g["id"]].get("route") == "run" for g in proved),
+                "decide:open": len(goals) - len(proved), "decide:never": len(never),
+                "decide:files": len(files),
+                "decide:decision": sum(outcome[g["id"]].get("route") == "decide" for g in proved),
+                "decide:run": sum(outcome[g["id"]].get("route") == "run" for g in proved),
                 "decide:kernel": sum(outcome[g["id"]].get("route") == "kernel" for g in proved),
-                "open_files": sorted(open_files), "reasons": sorted({g.get("reason", "") for g in impossible})}
+                "open_files": sorted(open_files), "reasons": sorted({g.get("reason", "") for g in never})}
     text = (repo / "docs/COVERAGE.md").read_text()
     for table in re.findall(r"((?:^\|.*\|[ \t]*\n)+)", text, re.M):
         lines = [[c.strip() for c in line.strip().strip("|").split("|")] for line in table.strip().splitlines()]

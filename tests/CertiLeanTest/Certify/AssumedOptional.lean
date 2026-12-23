@@ -99,10 +99,11 @@ def selects (f : Name) (heartbeats : Nat) : MetaM Bool :=
   withTheReader Core.Context ({ · with initHeartbeats := 0, maxHeartbeats := heartbeats }) <|
     Assumed.takesArrays f
 
--- A limit reached in the selection leaves the selection without it, and throws nothing.
-/-- info: (true, false) -/
+-- A limit reached in the selection throws nothing, and the answer is then `true`, so that no claim at
+-- reached memories is reported for want of an answer. `List.isEmpty` takes no array.
+/-- info: (true, false, true) -/
 #guard_msgs in
-#eval return (← selects ``Array.size 0, ← selects ``Array.size 1)
+#eval return (← selects ``Array.size 0, ← selects ``List.isEmpty 0, ← selects ``List.isEmpty 1)
 
 /-- `certilean f`, then the steps of the verdict (`Certified.costs`) from its audit on, a reason
 that names the limit of heartbeats shortened to `heartbeats`, and the axioms of the verdict. -/

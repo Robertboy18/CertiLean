@@ -251,7 +251,7 @@ theorem tagSelected_of_exec {primitives : Runtime.Primitives} {joins : JoinEnv}
   obtain ⟨found, tag, body, foundRead, tagRead, selection, _⟩ :=
     (Exec.cases_iff _ _ _ _ _).mp execution
   obtain rfl : found = value := Option.some.inj (foundRead.symm.trans read)
-  exact ⟨tag, body, tagRead, selection⟩
+  exact ⟨tag, body, Runtime.Value.caseTag?_of_readTag? tagRead, selection⟩
 
 /-- A simulation of `code` that may use the source execution it simulates as an entry premise is
 one without that premise: every simulation receives the execution. -/

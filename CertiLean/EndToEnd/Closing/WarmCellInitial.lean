@@ -273,6 +273,125 @@ def WarmModuleCellInitialRuns (program : CheckedProgram) (runtime : Concrete.Run
       WarmModuleCallRefinesFrom program runtime (tablesStored pointers cells stored) reserved
         allocation memory state P function declaration code
 
+/-- **The world of the initial memory, with its once cells cold.** For the table `pointers` of the
+names `names` with their LP64 Clight identifiers that passes the kernel's checks
+`Closing.Input.groundReadCheck` and `Closing.Input.groundValueCheck` (the world of
+`Closing.Input.groundValueInitialWorld`), and a table of once cells `cells` that passes
+`OnceStatics.cellsDefinedCheck` at chunks `chunk` and is apart from the statics (`apartChecked`): at
+the world of the initial memory, no block of an object of the world is a slot or cell block of the
+table (`OnceStatics.CellBlock`), every slot and cell block is a valid block of the memory, and no
+pointer block of the statics is one. For all values `cellValue`, every cell has its own value
+(`groundCellValue`), and when the chunks are at least as wide as the slot chunks of the values, the
+table is cold (`OnceStatics.ColdOrWarm` with no filled cell) at the pointer blocks of the statics
+and the slot and cell blocks (`groundCellReserved`). For every certify input and both tables. -/
+theorem Input.coldCellWorld {input : Input} {pointers : List (Name × Clight.Ident)}
+    {names : List (Name × String)}
+    (table : pointers =
+      names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2))
+    (read : input.groundReadCheck names = true) {strings : List (Name × String)}
+    (checked : input.groundValueCheck names strings = true)
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {chunk : Name → Clight.MemoryChunk}
+    (cellsChecked : OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions
+      (cells.map fun entry => (entry.1, entry.2.2)) chunk = true)
+    (apartChecked : input.cellsApartCheck names cells = true) :
+    ∃ memory, Global.initialMemory input.program.input = some memory ∧
+      ∃ (address : Name → SourceAddress) (allocation : BlockAllocation)
+        (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+        GroundValueInitialWorld input.program input.recording.internalized.declarations.toList
+            pointers strings memory address allocation objects ∧
+          (∀ source, source < allocation.sourceNext →
+            ¬ OnceStatics.CellBlock input.program.input
+              (cells.map fun entry => (entry.1, entry.2.2)) (allocation.embedding source)) ∧
+          (∀ block, OnceStatics.CellBlock input.program.input
+              (cells.map fun entry => (entry.1, entry.2.2)) block → memory.validBlock block) ∧
+          (∀ block, (GroundStatics.mk pointers address).PointerBlock input.program.input block →
+            ¬ OnceStatics.CellBlock input.program.input
+              (cells.map fun entry => (entry.1, entry.2.2)) block) ∧
+          ∀ cellValue : Name → SourceValue,
+            (∀ entry ∈ cells, groundCellValue pointers address cellValue entry.1 =
+              cellValue entry.1) ∧
+            ((∀ entry ∈ cells,
+              Memory.chunkSize (OnceStatics.slotChunk (cellValue entry.1)) ≤
+                Memory.chunkSize (chunk entry.1)) →
+              (OnceStatics.mk (cells.map fun entry => (entry.1, entry.2.2))
+                (groundCellValue pointers address cellValue)).ColdOrWarm input.program.input
+                (fun _ => none)
+                (groundCellReserved input.program.input pointers address cells) allocation
+                memory) := by
+  subst table
+  obtain ⟨memory, initialized, address, allocation, objects, world⟩ :=
+    Input.groundValueInitialWorld (input := input) rfl read checked
+  have apart := Input.of_cellsApartCheck apartChecked
+  have symbols := Global.ofProgram_symbolsDistinct input.program.input
+  -- The block of an identifier that is no slot or cell identifier of the table is no cell block.
+  have notCellOf : ∀ {identifier : Clight.Ident} {block : Block},
+      (Global.ofProgram input.program.input).findSymbol identifier = some block →
+      (∀ entry ∈ cells, identifier ≠ entry.2.2.1 ∧ identifier ≠ entry.2.2.2) →
+      ¬ OnceStatics.CellBlock input.program.input
+        (cells.map fun entry => (entry.1, entry.2.2)) block := by
+    intro identifier block symbol differs ⟨cellEntry, cellMember, found⟩
+    obtain ⟨entry, member, rfl⟩ := List.mem_map.mp cellMember
+    rcases found with found | found
+    · exact (differs entry member).1 (symbols.injective _ _ _ symbol found)
+    · exact (differs entry member).2 (symbols.injective _ _ _ symbol found)
+  -- The pointer blocks of the statics are no cell blocks.
+  have pointerNotCell : ∀ block, (GroundStatics.mk (names.map fun entry =>
+        (entry.1, LP64ClightContext.sourceIdentifier entry.2)) address).PointerBlock
+        input.program.input block →
+      ¬ OnceStatics.CellBlock input.program.input
+        (cells.map fun entry => (entry.1, entry.2.2)) block := by
+    intro block ⟨static, staticMember, symbol⟩
+    refine notCellOf symbol fun entry member => ?_
+    obtain ⟨named, namedMember, rfl⟩ := List.mem_map.mp staticMember
+    have differs := (apart entry member named namedMember).2
+    exact ⟨fun same => (differs _ (Or.inl rfl)).1 same.symm,
+      fun same => (differs _ (Or.inr rfl)).1 same.symm⟩
+  -- The blocks of the objects of the world are the globals the pointer globals point to, so they
+  -- are no cell blocks.
+  have pointerTargets := Input.findSymbol_pointerTarget (input := input) initialized world.1
+    (Input.of_groundReadCheck read).2
+  have objectNotCell : ∀ source, source < allocation.sourceNext →
+      ¬ OnceStatics.CellBlock input.program.input
+        (cells.map fun entry => (entry.1, entry.2.2)) (allocation.embedding source) := by
+    intro source below
+    obtain ⟨static, staticMember, rfl⟩ := world.2.2.2.2.2.2 source below
+    obtain ⟨named, namedMember, rfl⟩ := List.mem_map.mp staticMember
+    obtain ⟨target, pointer, symbol⟩ := pointerTargets named namedMember
+    refine notCellOf symbol fun entry member => ?_
+    have differs := (apart entry member named namedMember).2
+    exact ⟨fun same => ((differs _ (Or.inl rfl)).2 target pointer) same.symm,
+      fun same => ((differs _ (Or.inr rfl)).2 target pointer) same.symm⟩
+  refine ⟨memory, initialized, address, allocation, objects, world, objectNotCell,
+    fun block ⟨_, _, found⟩ => ?_, pointerNotCell, fun cellValue => ?_⟩
+  · rcases found with found | found <;>
+      exact Global.initialMemory_findSymbol_validBlock
+        input.programCertificate.definitionNamesNodup initialized found
+  -- A cell has no name of a static, so it has its own value.
+  have cellValueEq : ∀ entry ∈ cells,
+      groundCellValue (names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2))
+        address cellValue entry.1 = cellValue entry.1 := by
+    intro entry member
+    apply groundCellValue_of_apart
+    intro static staticMember
+    obtain ⟨named, namedMember, rfl⟩ := List.mem_map.mp staticMember
+    exact (apart entry member named namedMember).1
+  refine ⟨cellValueEq, fun fits => ?_⟩
+  have allCold := (input.onceInitialWorld initialized).2
+    (statics := ⟨cells.map fun entry => (entry.1, entry.2.2), groundCellValue
+      (names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2)) address
+      cellValue⟩) allocation
+    (fun entry member => by
+      obtain ⟨cell, cellMember, rfl⟩ := List.mem_map.mp member
+      dsimp only
+      rw [cellValueEq cell cellMember]
+      exact fits cell cellMember)
+    cellsChecked
+  intro entry member
+  obtain ⟨slot, cell, slotSymbol, -, cellSymbol, -, rest⟩ := allCold entry member
+  exact ⟨slot, cell, slotSymbol, Or.inr ⟨entry, member, Or.inl slotSymbol⟩, cellSymbol,
+    Or.inr ⟨entry, member, Or.inr cellSymbol⟩, rest⟩
+
 /-- **The once cells stored at the world of the initial memory.** For the table `pointers` of the
 names `names` with their LP64 Clight identifiers that passes the kernel's checks
 `Closing.Input.groundReadCheck` and `Closing.Input.groundValueCheck` (the world of
@@ -331,80 +450,11 @@ theorem Input.cellStores {input : Input} {pointers : List (Name × Clight.Ident)
             (StaticValues.mk pointers (groundCellValue pointers address cellValue)).Placed
               input.program.input (groundCellReserved input.program.input pointers address cells)
               allocation warmMemory := by
+  obtain ⟨memory, initialized, address, allocation, objects, world, objectNotCell, cellsValid,
+    pointerNotCell, values⟩ := Input.coldCellWorld table read checked cellsChecked apartChecked
+  obtain ⟨cellValueEq, cold⟩ := values cellValue
+  replace cold := cold fits
   subst table
-  obtain ⟨memory, initialized, address, allocation, objects, world⟩ :=
-    Input.groundValueInitialWorld (input := input) rfl read checked
-  have apart := Input.of_cellsApartCheck apartChecked
-  have symbols := Global.ofProgram_symbolsDistinct input.program.input
-  -- A cell has no name of a static, so it has its own value.
-  have cellValueEq : ∀ entry ∈ cells,
-      groundCellValue (names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2))
-        address cellValue entry.1 = cellValue entry.1 := by
-    intro entry member
-    apply groundCellValue_of_apart
-    intro static staticMember
-    obtain ⟨named, namedMember, rfl⟩ := List.mem_map.mp staticMember
-    exact (apart entry member named namedMember).1
-  -- The block of an identifier that is no slot or cell identifier of the table is no cell block.
-  have notCellOf : ∀ {identifier : Clight.Ident} {block : Block},
-      (Global.ofProgram input.program.input).findSymbol identifier = some block →
-      (∀ entry ∈ cells, identifier ≠ entry.2.2.1 ∧ identifier ≠ entry.2.2.2) →
-      ¬ OnceStatics.CellBlock input.program.input
-        (cells.map fun entry => (entry.1, entry.2.2)) block := by
-    intro identifier block symbol differs ⟨cellEntry, cellMember, found⟩
-    obtain ⟨entry, member, rfl⟩ := List.mem_map.mp cellMember
-    rcases found with found | found
-    · exact (differs entry member).1 (symbols.injective _ _ _ symbol found)
-    · exact (differs entry member).2 (symbols.injective _ _ _ symbol found)
-  -- The pointer blocks of the statics are no cell blocks.
-  have pointerNotCell : ∀ block, (GroundStatics.mk (names.map fun entry =>
-        (entry.1, LP64ClightContext.sourceIdentifier entry.2)) address).PointerBlock
-        input.program.input block →
-      ¬ OnceStatics.CellBlock input.program.input
-        (cells.map fun entry => (entry.1, entry.2.2)) block := by
-    intro block ⟨static, staticMember, symbol⟩
-    refine notCellOf symbol fun entry member => ?_
-    obtain ⟨named, namedMember, rfl⟩ := List.mem_map.mp staticMember
-    have differs := (apart entry member named namedMember).2
-    exact ⟨fun same => (differs _ (Or.inl rfl)).1 same.symm,
-      fun same => (differs _ (Or.inr rfl)).1 same.symm⟩
-  -- The blocks of the objects of the world are the globals the pointer globals point to, so they
-  -- are no cell blocks.
-  have pointerTargets := Input.findSymbol_pointerTarget (input := input) initialized world.1
-    (Input.of_groundReadCheck read).2
-  have objectNotCell : ∀ source, source < allocation.sourceNext →
-      ¬ OnceStatics.CellBlock input.program.input
-        (cells.map fun entry => (entry.1, entry.2.2)) (allocation.embedding source) := by
-    intro source below
-    obtain ⟨static, staticMember, rfl⟩ := world.2.2.2.2.2.2 source below
-    obtain ⟨named, namedMember, rfl⟩ := List.mem_map.mp staticMember
-    obtain ⟨target, pointer, symbol⟩ := pointerTargets named namedMember
-    refine notCellOf symbol fun entry member => ?_
-    have differs := (apart entry member named namedMember).2
-    exact ⟨fun same => ((differs _ (Or.inl rfl)).2 target pointer) same.symm,
-      fun same => ((differs _ (Or.inr rfl)).2 target pointer) same.symm⟩
-  -- The cells are cold at the initial memory, with the reserved blocks of the route.
-  have cold : (OnceStatics.mk (cells.map fun entry => (entry.1, entry.2.2))
-      (groundCellValue
-        (names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2))
-        address cellValue)).ColdOrWarm input.program.input (fun _ => none)
-      (groundCellReserved input.program.input
-        (names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2)) address
-        cells) allocation memory := by
-    have allCold := (input.onceInitialWorld initialized).2
-      (statics := ⟨cells.map fun entry => (entry.1, entry.2.2), groundCellValue
-        (names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2)) address
-        cellValue⟩) allocation
-      (fun entry member => by
-        obtain ⟨cell, cellMember, rfl⟩ := List.mem_map.mp member
-        dsimp only
-        rw [cellValueEq cell cellMember]
-        exact fits cell cellMember)
-      cellsChecked
-    intro entry member
-    obtain ⟨slot, cell, slotSymbol, -, cellSymbol, -, rest⟩ := allCold entry member
-    exact ⟨slot, cell, slotSymbol, Or.inr ⟨entry, member, Or.inl slotSymbol⟩, cellSymbol,
-      Or.inr ⟨entry, member, Or.inr cellSymbol⟩, rest⟩
   -- Storing the values of the cells makes them warm.
   obtain ⟨warmMemory, warm, warmNext, agrees⟩ := OnceStatics.warm_of_coldStores cold distinct
     fun entry member => by
@@ -435,11 +485,8 @@ theorem Input.cellStores {input : Input} {pointers : List (Name × Clight.Ident)
     dsimp only
     rw [groundCellValue_of_mem member]
     exact holds
-  refine ⟨memory, initialized, address, allocation, objects, world, cellValueEq, objectNotCell,
-    fun block ⟨_, _, found⟩ => ?_, warmMemory, warmNext, agrees, warm, placed⟩
-  rcases found with found | found <;>
-    exact Global.initialMemory_findSymbol_validBlock input.programCertificate.definitionNamesNodup
-      initialized found
+  exact ⟨memory, initialized, address, allocation, objects, world, cellValueEq, objectNotCell,
+    cellsValid, warmMemory, warmNext, agrees, warm, placed⟩
 
 /-- **The once cells stored at the world of the initial memory, with the world related.** Under
 the premises of `Input.cellStores`: at the world of the initial memory, every cell has its own value

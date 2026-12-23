@@ -184,7 +184,7 @@ passes `ContractLine.checkCountedWith drops excluded checked` (`lines`), the bod
 function that `functions` gives the name of a declaration of `P` refines its body from the calls of
 `deepSetsArguments P sets.deep` (`DeepSetsContractModuleCallRefinesOver`). It is
 `moduleCallRefinesOn` at the bodies of `MpzGhost.Framed.deepSetsModuleBodiesRefineOn`, where the
-C parameters of a member's function are its non-void parameters (`GeneratedCallee.parameters_length`
+C parameters of a member's function are its non-void parameters (`JoinedCallee.parameters_length`
 at the callees). It holds for every program, every framed ghost and every `sets`. -/
 theorem deepSetsModuleCallRefinesOver {base : MpzGhost → Runtime.Interface}
     {ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost}

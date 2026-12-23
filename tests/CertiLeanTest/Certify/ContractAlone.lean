@@ -10,6 +10,7 @@ import Std.Time.Duration
 import Std.Time.Format.Modifier
 import Std.Time.Time.PlainTime
 import Std.Time.Time.Unit.Hour
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Single declarations that release `Nat` temporaries on the contract module route
@@ -57,8 +58,8 @@ comparisons of the registry and the `Int` arithmetic of `lean.h` (`ContractModul
 `ofNatMod` (`Int.ofNat x % b`) and `modMod` (`a % b % a`, without `Int.ofNat`) call `Int.emod`, a
 remainder, whose call returns its first argument itself at a zero divisor: the route takes each at
 the same claim, the remainder with its program facts (`IntArithRun.SliceCore`). `ofNatAbs`
-(`(Int.ofNat x - b).natAbs`) stays rejected: `Int.natAbs` is a function of `Int` outside the table
-of the `Int` arithmetic, so its body stays at the dispatcher.
+(`(Int.ofNat x - b).natAbs`) also needs the `Int.natAbs` table. The counted route
+combines the arithmetic with that table.
 
 `fracClassify`, the body of `Std.Time.Fraction.classify`, releases its argument and returns a
 ground static (`some .nano`); `cellPick` releases its argument and returns a closed term through its
@@ -84,10 +85,9 @@ once cells and calls `Int.sub`, of the `Int` arithmetic of `lean.h`, beside `Int
 `Int.natAbs`: the route takes it alone with both tables at the claim with the calls of
 `lean_nat_abs`, `EndToEnd.CountedDropsNatAbsTablesModuleCallRefines`, over the function map
 `Closing.Input.contractModuleTableFunctionsNatAbs` with the `Int` arithmetic selected. This is an
-example: the route takes every such single declaration. `pairAbs` stays rejected: it releases its
-argument and reads a closed term through its once cell, but it converts its argument with
-`Int.ofNat` beside `Int.sub` and `Int.natAbs`, a conversion that the route with the calls of
-`lean_nat_abs` does not take.
+example: the route takes every such single declaration. The counted route takes `pairAbs`,
+which releases an argument, reads a closed term through its once cell and calls `Int.ofNat`,
+`Int.sub` and `Int.natAbs`.
 
 `durNanos`, the body of `Std.Time.Duration.toNanoseconds`, and `ptSecs`, that of
 `Std.Time.PlainTime.toSeconds`, project the `Int` fields of their structure argument, read closed
@@ -130,8 +130,8 @@ takes it alone at the ground statics: `f.certified.refines` is
 with no premise. This is an example: the route takes every single declaration that passes
 `ContractLine.check`, projects and unboxes no object, reads ground statics and no once cell, and
 whose calls are comparisons of the contract registry, one at least, and otherwise functions with a
-header row (`Source.rowOf?`). `zoneLength` stays rejected: it also calls `String.length`, which has
-no header row.
+header row (`Source.rowOf?`). The counted route takes `zoneLength`, which also calls
+`String.length`.
 -/
 
 namespace CertiLean.Tactic.ContractAloneTests
@@ -311,7 +311,15 @@ def ofNatAbs (x : Nat) (b : Int) : Nat := (Int.ofNat x - b).natAbs
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ContractAloneTests.ofNatAbs (witness hole, without node checks): let _x.3 := Int.ofNat x.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes ofNatAbs
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean ofNatAbs
+example := (ofNatAbs.certified.refines :
+  EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := false, scalars := false, arrays := false }
+    _ _ _ _ _ true)
 
 /-- The classification of a number of fractional digits, as `Std.Time.Fraction.classify`: at
 `nat = 9` it releases `nat` and returns the ground static `some .nano`. -/
@@ -496,7 +504,15 @@ def pairAbs (n : Nat) (b : Int) : Int × Nat :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ContractAloneTests.pairAbs (witness value (hole), without node checks): let _x.11 := Nat.decEq n.8 _uniq.10; the hole calls `Nat.decEq`, a comparison of the contract registry (`CallResultType.contractNames`): the lowered unit defines `lean_nat_dec_eq` (`ToClight.natCompareBodies`), but it has a call run only under the memory-reading invariant (`MpzTied`, `ClightCallRunAt`), and the contract route of the validator takes only bodies that pass `ContractLine.check` (lets of erased values, projections, literals other than strings and `Nat` literals at or above `2 ^ 63`, full applications of names that no declaration of the module has, constructors and the boxes of `UInt8`, `UInt16` and `UInt32`; persistent increments, byte cases lowered to an `if` or a `switch`, `return`s and `unreachable`s) or, in a body without a header comparison, cell read, `Nat` to `Int` call or `Int` arithmetic node, `ContractLine.checkCounted` (the same with increments of any count and scalar setters), which this body does not; the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pairAbs
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pairAbs
+example := fun value typed => (pairAbs.certified.refines value typed :
+  EndToEnd.HeaderRouteTablesModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ true)
 
 /-- A format in parentheses at precedences at or above `max_prec`, as `Repr.addAppParen`: it reads
 three closed terms through their once cells and builds the group. -/
@@ -675,6 +691,14 @@ def zoneLength (s : String) : Option Std.Time.ZoneName :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ContractAloneTests.zoneLength (witness hole): let _x.5 := String.length s.4; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLean.Tactic.ContractAloneTests.zoneLength.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ zoneLength.certified.holes → CompCert.V318.Concrete.Runtime.CalleeBodyReady zoneLength.certified.input.programCertificate zoneLength.certified.program (EndToEnd.dispatcher zoneLength.certified.program) EndToEnd.dispatcherIds [zoneLength.certified.declaration] (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [zoneLength.certified.declaration])) zoneLength.certified.input.functions (zoneLength.certified.ready.callee zoneLength.certified.program (EndToEnd.dispatcher zoneLength.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes zoneLength
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean zoneLength
+example := fun value typed => (zoneLength.certified.refines value typed :
+  EndToEnd.HeaderRouteTablesModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := false, arrays := true }
+    _ _ _ _ _ _ _ _ _ true)
 
 end CertiLean.Tactic.ContractAloneTests

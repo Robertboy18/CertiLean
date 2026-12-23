@@ -98,6 +98,59 @@ def Value.caseTag? : Value → State → Option Nat
   | .heap address, state => (state.heap address).map (·.header.tag)
   | .scalar value, _ => Scalar.caseTag? value
 
+/-- The tag that a `cases` on `value` reads: its case tag, and at `small = true` only below
+`2 ^ 32`. -/
+def Value.readTag? (small : Bool) (value : Value) (state : State) : Option Nat :=
+  match small with
+  | true => (value.caseTag? state).filter fun tag => decide (tag < 2 ^ 32)
+  | false => value.caseTag? state
+
+/-- Without the bound a `cases` reads the case tag. -/
+theorem Value.readTag?_false (value : Value) (state : State) :
+    value.readTag? false state = value.caseTag? state := rfl
+
+/-- The tag that a `cases` reads is the case tag of the value. -/
+theorem Value.caseTag?_of_readTag? {small : Bool} {value : Value} {state : State} {tag : Nat}
+    (read : value.readTag? small state = some tag) : value.caseTag? state = some tag := by
+  cases small
+  · exact read
+  · exact (Option.filter_eq_some_iff.mp read).1
+
+/-- With the bound (`on`) a `cases` reads only tags below `2 ^ 32`. -/
+theorem Value.lt_of_readTag? {small : Bool} {value : Value} {state : State} {tag : Nat}
+    (on : small = true) (read : value.readTag? small state = some tag) : tag < 2 ^ 32 := by
+  subst on
+  exact of_decide_eq_true (Option.filter_eq_some_iff.mp read).2
+
+/-- A `cases` reads the case tag of a value where it is below `2 ^ 32` or there is no bound. -/
+theorem Value.readTag?_of_caseTag? {small : Bool} {value : Value} {state : State} {tag : Nat}
+    (found : value.caseTag? state = some tag) (bound : small = true → tag < 2 ^ 32) :
+    value.readTag? small state = some tag := by
+  cases small
+  · exact found
+  · exact Option.filter_eq_some_iff.mpr ⟨found, decide_eq_true (bound rfl)⟩
+
+/-- A tag that a `cases` reads from one value it reads from every value with this case tag, also
+in a model without the bound (`weaker`). -/
+theorem Value.readTag?_transfer {small small' : Bool} {value other : Value} {state later : State}
+    {tag : Nat} (read : value.readTag? small state = some tag)
+    (weaker : small' = true → small = true)
+    (same : value.caseTag? state = some tag → other.caseTag? later = some tag) :
+    other.readTag? small' later = some tag :=
+  readTag?_of_caseTag? (same (caseTag?_of_readTag? read)) fun on => lt_of_readTag? (weaker on) read
+
+/-- Two values with the same case tag give the same tag to a `cases`. -/
+theorem Value.readTag?_congr {value other : Value} {state later : State}
+    (same : value.caseTag? state = other.caseTag? later) (small : Bool) :
+    value.readTag? small state = other.readTag? small later := by
+  unfold Value.readTag?
+  rw [same]
+
+/-- A `cases` on a `UInt8` reads its value, with the bound and without it. -/
+theorem Value.readTag?_uint8 (small : Bool) (byte : UInt8) (state : State) :
+    (Value.scalar (.uint8 byte)).readTag? small state = some byte.toNat :=
+  readTag?_of_caseTag? rfl fun _ => Nat.lt_trans byte.toNat_lt (by decide)
+
 /-- In a state well-formed for `RuntimeLimits.lean64`, the case tag of a heap value is at most 255.
 -/
 theorem State.WellFormed.heap_caseTag_le_byte
@@ -222,6 +275,20 @@ structure Primitives where
   unbox : Expr → Value → State → State → Value → Prop
   decrement : Value → Nat → Bool → Bool → Option Nat → State → State → Prop
   delete : Value → State → State → Prop
+  /-- Whether a `cases` reads only tags below `2 ^ 32` (`Value.readTag?`). The C code of a `cases`
+  on an object reads the tag with `lean_obj_tag`, whose result has 32 bits, while a boxed scalar can
+  hold a payload of 63 bits. At `true` there is no step of a `cases` on a boxed scalar of `2 ^ 32`
+  or more. -/
+  smallTags : Bool := false
+
+/-- The primitives `primitives` with the bound on the tags of a `cases` (`smallTags`) at
+`small = true` and without it at `small = false`. -/
+def Primitives.withSmallTags (primitives : Primitives) (small : Bool) : Primitives :=
+  { primitives with smallTags := small }
+
+/-- `Primitives.withSmallTags` sets the switch. -/
+theorem Primitives.withSmallTags_smallTags (primitives : Primitives) (small : Bool) :
+    (primitives.withSmallTags small).smallTags = small := rfl
 
 /--
 Deterministic constructor allocation in the concrete heap model. A constructor with no object,
@@ -494,7 +561,7 @@ def model (primitives : Primitives) : RuntimeModel where
   box := primitives.box
   unbox := primitives.unbox
   isShared := IsShared
-  tag := Value.caseTag?
+  tag := fun value => value.readTag? primitives.smallTags
   objectSet := ObjectSet
   usizeSet := USizeSet
   scalarSet := ScalarSet primitives.byteOrder

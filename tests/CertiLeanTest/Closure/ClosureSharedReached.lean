@@ -148,7 +148,7 @@ example (input : Closing.Input) (code : Name → Value) (function : Name) (block
   have kept := ClosureSharedReached.calledReady (extra := 0) (arguments := [.heap _]) (rest := _)
     (call := fun _ arguments state returnState result =>
       returnState = state ∧ arguments = [result])
-    (fun _ _ _ _ _ called _ _ _ ready => by obtain ⟨rfl, rfl⟩ := called; exact ready)
+    (fun _ _ _ _ _ called _ ready => by obtain ⟨rfl, rfl⟩ := called; exact ready)
     (function := function) applied ⟨rfl, rfl⟩ id (BlockAllocation.Extends.refl _) applied.ready
   have lookup :
       ((sharedState.allocateConstructor scalarPair []).1.allocateClosure function 1 []).1.heap
@@ -547,17 +547,15 @@ example {state : CertiLean.Runtime.State} (counts : HeapCountsAtMost 1 state) :
       ⟨1, rfl, by decide, by simp [CertiLean.Runtime.allObjectValues], rfl, rfl⟩)
     1 (Nat.le_refl 1) (by decide) counts
 
-/-- The body of `identity` keeps worklists ready with released closures (`BodyKeepsReady`), with
-an erased closure or none, at every primitives: it returns its one parameter
-(`BodyKeepsReady.returned`). -/
+/-- The body of `identity` keeps worklists ready with released closures (`BodyKeepsReady`),
+at every primitives: it returns its one parameter (`BodyKeepsReady.returned`). -/
 theorem identity_keepsReady (primitives : CertiLean.Runtime.Primitives) :
     BodyKeepsReady primitives (identity.params.toList.map Lean.Compiler.LCNF.Param.fvarId)
       (.return identityParam.fvarId) :=
   BodyKeepsReady.returned identityParam.fvarId
 
-/-- The body runs of `identity` keep worklists ready, with released closures and an erased
-closure or none: an instance of `RunCallTarget.bodyRuns_keepsReadyWith` at `identity_keepsReady`.
-For every primitives. -/
+/-- The body runs of `identity` keep worklists ready with released closures: an instance of
+`RunCallTarget.bodyRuns_keepsReadyWith` at `identity_keepsReady`. For every primitives. -/
 example (primitives : CertiLean.Runtime.Primitives) :
     CallsKeepReady (RunCallTarget.bodyRuns primitives identity (.return identityParam.fvarId)) :=
   RunCallTarget.bodyRuns_keepsReadyWith (identity_keepsReady primitives) (by decide)

@@ -18,19 +18,22 @@ points; `JoinLineReady` gives them for bodies that may also declare join points 
 them, store objects and tags into objects and free objects, as the reset blocks of Lean's
 `expandResetReuse` do.
 
-`JoinLineReady globals seen bound joins code` admits the nodes of `LineReady` (with
-`let` values that pass `lineValueCheck`), join declarations whose join point and parameters are
+`JoinLineReady values globals seen bound joins code` admits the nodes of `LineReady` (with
+`let` values that pass the test `values`), join declarations whose join point and parameters are
 not in `seen`, whose body is again such a body with the parameters bound and whose continuation
 may jump to the join point, jumps to a join point of `joins` with as many arguments as its
 parameters, object stores (`oset`) of an argument, tag stores (`setTag`) of a tag within the
 limits `RuntimeLimits.lean64` and frees (`del`), into variables of `bound`. Every `let` and join
-declaration binds a variable not in `seen`.
+declaration binds a variable not in `seen`. The line route uses the test `lineValueCheck globals`,
+which admits no partial application; the counted route also admits those
+(`Input.routeValueCheck`).
 
 * `joinLineCheck` decides it (`JoinLineReady.of_joinLineCheck`); the kernel evaluates it on a
   closed body.
 * `JoinLineReady.localPartialApplicationsReady` and `JoinLineReady.codeReady_parameters` are two
-  of the three facts; the third, that the self calls have ready arguments, is
-  `Closing.selfCallsCheck` (`selfCallsReady_of_selfCallsCheck`), as on the line route.
+  of the three facts, for a test `values` that gives them for one `let` value; the third, that the
+  self calls have ready arguments, is `Closing.selfCallsCheck` (`selfCallsReady_of_selfCallsCheck`),
+  as on the line route.
 * `joinLineGlobals context code` is the global table of a body: the arity of each function that
   `context` resolves with a supported signature, and the tags of the constructors of the
   `cases` blocks anywhere in the body, join bodies included (`joinLineConstructors`); `context`
@@ -121,7 +124,8 @@ theorem contextCoversGlobals_joinLineGlobals (context : Direct.Context) (code : 
 /--
 A body of the line route with join points, from the variables `seen` it may not bind, the
 variables `bound` it may read and the join points `joins` with their arities it may jump to:
-`let`s whose values pass `lineValueCheck globals` and bind variables not in `seen`; join
+`let`s whose values pass the test `values`, from the variables that they may read and the type of
+the `let`, and bind variables not in `seen`; join
 declarations whose join point and parameters (`joinParamsCheck`) are not in `seen`, whose body is
 again such a body with the parameters seen and bound, and whose continuation is one with the join
 point seen and added to `joins`; jumps to a join point of `joins` with as many arguments as its
@@ -132,76 +136,77 @@ scalar sets (`sset`) at a stored scalar type, `USize` sets (`uset`), object stor
 stores (`setTag`) of a tag within the limits and frees (`del`), on variables of `bound`; `return`
 of a variable of `bound`, and `unreachable`.
 -/
-inductive JoinLineReady (globals : GlobalInfo) :
+inductive JoinLineReady (values : List FVarId → Expr → LetValue .impure → Bool)
+    (globals : GlobalInfo) :
     List FVarId → List FVarId → List (FVarId × Nat) → Code .impure → Prop where
   | return {seen bound : List FVarId} {joins : List (FVarId × Nat)} {fvarId : FVarId}
       (member : fvarId ∈ bound) :
-      JoinLineReady globals seen bound joins (.return fvarId)
+      JoinLineReady values globals seen bound joins (.return fvarId)
   | unreachable {seen bound : List FVarId} {joins : List (FVarId × Nat)} {type : Expr} :
-      JoinLineReady globals seen bound joins (.unreach type)
+      JoinLineReady values globals seen bound joins (.unreach type)
   | letDecl {seen bound : List FVarId} {joins : List (FVarId × Nat)}
       {declaration : LetDecl .impure} {next : Code .impure}
       (fresh : seen.contains declaration.fvarId = false)
-      (value : lineValueCheck globals bound declaration.type declaration.value = true)
-      (nextReady : JoinLineReady globals (declaration.fvarId :: seen)
+      (value : values bound declaration.type declaration.value = true)
+      (nextReady : JoinLineReady values globals (declaration.fvarId :: seen)
         (declaration.fvarId :: bound) joins next) :
-      JoinLineReady globals seen bound joins (.let declaration next)
+      JoinLineReady values globals seen bound joins (.let declaration next)
   | joinPoint {seen bound : List FVarId} {joins : List (FVarId × Nat)}
       {declaration : FunDecl .impure} {next : Code .impure}
       (fresh : seen.contains declaration.fvarId = false)
       (parameters : joinParamsCheck (declaration.fvarId :: seen) declaration.params.toList = true)
-      (bodyReady : JoinLineReady globals
+      (bodyReady : JoinLineReady values globals
         (declaration.params.toList.map (·.fvarId) ++ seen)
         (declaration.params.toList.map (·.fvarId) ++ bound) joins declaration.value)
-      (nextReady : JoinLineReady globals (declaration.fvarId :: seen) bound
+      (nextReady : JoinLineReady values globals (declaration.fvarId :: seen) bound
         ((declaration.fvarId, declaration.params.size) :: joins) next) :
-      JoinLineReady globals seen bound joins (.jp declaration next)
+      JoinLineReady values globals seen bound joins (.jp declaration next)
   | jump {seen bound : List FVarId} {joins : List (FVarId × Nat)} {fvarId : FVarId}
       {arguments : Array (Arg .impure)}
       (declared : joinDeclared fvarId arguments.size joins = true)
       (argumentsReady : argumentsCheck bound arguments = true) :
-      JoinLineReady globals seen bound joins (.jmp fvarId arguments)
+      JoinLineReady values globals seen bound joins (.jmp fvarId arguments)
   | cases {seen bound : List FVarId} {joins : List (FVarId × Nat)} {cases : Cases .impure}
       (discriminant : cases.discr ∈ bound)
       (tags : CasesReady globals cases)
       (constructorsReady : ∀ alternative ∈ cases.alts.toList, ∀ info,
         AltConstructor alternative = some info → CtorReady RuntimeLimits.lean64 info)
       (arms : ∀ alternative ∈ cases.alts.toList,
-        JoinLineReady globals seen bound joins alternative.getCode) :
-      JoinLineReady globals seen bound joins (.cases cases)
+        JoinLineReady values globals seen bound joins alternative.getCode) :
+      JoinLineReady values globals seen bound joins (.cases cases)
   | increment {seen bound : List FVarId} {joins : List (FVarId × Nat)} {fvarId : FVarId}
       {count : Nat} {check persistent : Bool} {next : Code .impure} (member : fvarId ∈ bound)
-      (nextReady : JoinLineReady globals seen bound joins next) :
-      JoinLineReady globals seen bound joins (.inc fvarId count check persistent next)
+      (nextReady : JoinLineReady values globals seen bound joins next) :
+      JoinLineReady values globals seen bound joins (.inc fvarId count check persistent next)
   | decrement {seen bound : List FVarId} {joins : List (FVarId × Nat)} {fvarId : FVarId}
       {count : Nat} {check persistent : Bool} {objects : Option Nat} {next : Code .impure}
       (member : fvarId ∈ bound) (count_eq : count = 1)
-      (nextReady : JoinLineReady globals seen bound joins next) :
-      JoinLineReady globals seen bound joins
+      (nextReady : JoinLineReady values globals seen bound joins next) :
+      JoinLineReady values globals seen bound joins
         (.dec fvarId count check persistent objects next)
   | scalarSet {seen bound : List FVarId} {joins : List (FVarId × Nat)} {fvarId : FVarId}
       {index offset : Nat} {valueId : FVarId} {type : Expr} {next : Code .impure}
       (object : fvarId ∈ bound) (value : valueId ∈ bound) (stored : StoredScalarType type)
-      (nextReady : JoinLineReady globals seen bound joins next) :
-      JoinLineReady globals seen bound joins (.sset fvarId index offset valueId type next)
+      (nextReady : JoinLineReady values globals seen bound joins next) :
+      JoinLineReady values globals seen bound joins (.sset fvarId index offset valueId type next)
   | usizeSet {seen bound : List FVarId} {joins : List (FVarId × Nat)} {fvarId : FVarId}
       {index : Nat} {valueId : FVarId} {next : Code .impure} (object : fvarId ∈ bound)
-      (value : valueId ∈ bound) (nextReady : JoinLineReady globals seen bound joins next) :
-      JoinLineReady globals seen bound joins (.uset fvarId index valueId next)
+      (value : valueId ∈ bound) (nextReady : JoinLineReady values globals seen bound joins next) :
+      JoinLineReady values globals seen bound joins (.uset fvarId index valueId next)
   | objectSet {seen bound : List FVarId} {joins : List (FVarId × Nat)} {fvarId : FVarId}
       {index : Nat} {value : Arg .impure} {next : Code .impure} (object : fvarId ∈ bound)
       (valueReady : argumentsCheck bound #[value] = true)
-      (nextReady : JoinLineReady globals seen bound joins next) :
-      JoinLineReady globals seen bound joins (.oset fvarId index value next)
+      (nextReady : JoinLineReady values globals seen bound joins next) :
+      JoinLineReady values globals seen bound joins (.oset fvarId index value next)
   | setTag {seen bound : List FVarId} {joins : List (FVarId × Nat)} {fvarId : FVarId}
       {tag : Nat} {next : Code .impure} (object : fvarId ∈ bound)
       (tagReady : tag ≤ RuntimeLimits.lean64.maxCtorTag)
-      (nextReady : JoinLineReady globals seen bound joins next) :
-      JoinLineReady globals seen bound joins (.setTag fvarId tag next)
+      (nextReady : JoinLineReady values globals seen bound joins next) :
+      JoinLineReady values globals seen bound joins (.setTag fvarId tag next)
   | delete {seen bound : List FVarId} {joins : List (FVarId × Nat)} {fvarId : FVarId}
       {next : Code .impure} (member : fvarId ∈ bound)
-      (nextReady : JoinLineReady globals seen bound joins next) :
-      JoinLineReady globals seen bound joins (.del fvarId next)
+      (nextReady : JoinLineReady values globals seen bound joins next) :
+      JoinLineReady values globals seen bound joins (.del fvarId next)
 
 /-! ## The check -/
 
@@ -211,83 +216,88 @@ attribute [local instance high] EmitC.Utf8.FVarId.bytesBEq
 
 mutual
 
-/-- Whether a body is a body of the line route with join points (`JoinLineReady`). The variables
-are compared by the UTF-8 bytes of their names (`EmitC.Utf8.FVarId.bytesBEq`). -/
-def joinLineCheck (globals : GlobalInfo) :
+/-- Whether a body is a body of the line route with join points (`JoinLineReady`), with the test
+`values` of the `let` values. The variables are compared by the UTF-8 bytes of their names
+(`EmitC.Utf8.FVarId.bytesBEq`). -/
+def joinLineCheck (values : List FVarId → Expr → LetValue .impure → Bool) (globals : GlobalInfo) :
     List FVarId → List FVarId → List (FVarId × Nat) → Code .impure → Bool
   | _, bound, _, .return fvarId => bound.contains fvarId
   | _, _, _, .unreach _ => true
   | seen, bound, joins, .let declaration next =>
       !seen.contains declaration.fvarId &&
-        lineValueCheck globals bound declaration.type declaration.value &&
-        joinLineCheck globals (declaration.fvarId :: seen) (declaration.fvarId :: bound)
+        values bound declaration.type declaration.value &&
+        joinLineCheck values globals (declaration.fvarId :: seen) (declaration.fvarId :: bound)
           joins next
   | seen, bound, joins, .jp ⟨fvarId, _, params, _, value⟩ next =>
       !seen.contains fvarId && joinParamsCheck (fvarId :: seen) params.toList &&
-        joinLineCheck globals (params.toList.map (·.fvarId) ++ seen)
+        joinLineCheck values globals (params.toList.map (·.fvarId) ++ seen)
           (params.toList.map (·.fvarId) ++ bound) joins value &&
-        joinLineCheck globals (fvarId :: seen) bound ((fvarId, params.size) :: joins) next
+        joinLineCheck values globals (fvarId :: seen) bound ((fvarId, params.size) :: joins) next
   | _, bound, joins, .jmp fvarId arguments =>
       joinDeclared fvarId arguments.size joins && argumentsCheck bound arguments
   | seen, bound, joins, .cases (.mk typeName resultType discriminant alternatives) =>
       bound.contains discriminant &&
         casesCheck globals (.mk typeName resultType discriminant alternatives) &&
-        joinLineCheckAlternatives globals seen bound joins alternatives
+        joinLineCheckAlternatives values globals seen bound joins alternatives
   | seen, bound, joins, .inc fvarId _ _ _ next =>
-      bound.contains fvarId && joinLineCheck globals seen bound joins next
+      bound.contains fvarId && joinLineCheck values globals seen bound joins next
   | seen, bound, joins, .dec fvarId count _ _ _ next =>
-      bound.contains fvarId && decide (count = 1) && joinLineCheck globals seen bound joins next
+      bound.contains fvarId && decide (count = 1) &&
+        joinLineCheck values globals seen bound joins next
   | seen, bound, joins, .sset fvarId _ _ valueId type next =>
       bound.contains fvarId && bound.contains valueId && storedScalarType? type &&
-        joinLineCheck globals seen bound joins next
+        joinLineCheck values globals seen bound joins next
   | seen, bound, joins, .uset fvarId _ valueId next =>
       bound.contains fvarId && bound.contains valueId &&
-        joinLineCheck globals seen bound joins next
+        joinLineCheck values globals seen bound joins next
   | seen, bound, joins, .oset fvarId _ value next =>
       bound.contains fvarId && argumentsCheck bound #[value] &&
-        joinLineCheck globals seen bound joins next
+        joinLineCheck values globals seen bound joins next
   | seen, bound, joins, .setTag fvarId tag next =>
       bound.contains fvarId && decide (tag ≤ RuntimeLimits.lean64.maxCtorTag) &&
-        joinLineCheck globals seen bound joins next
+        joinLineCheck values globals seen bound joins next
   | seen, bound, joins, .del fvarId next =>
-      bound.contains fvarId && joinLineCheck globals seen bound joins next
+      bound.contains fvarId && joinLineCheck values globals seen bound joins next
   | _, _, _, .fun .. => false
 
 /-- Whether every alternative passes `joinLineCheckAlternative`. -/
-def joinLineCheckAlternatives (globals : GlobalInfo) (seen bound : List FVarId)
-    (joins : List (FVarId × Nat)) : Array (Alt .impure) → Bool
-  | ⟨alternatives⟩ => joinLineCheckAlternativeList globals seen bound joins alternatives
+def joinLineCheckAlternatives (values : List FVarId → Expr → LetValue .impure → Bool)
+    (globals : GlobalInfo) (seen bound : List FVarId) (joins : List (FVarId × Nat)) :
+    Array (Alt .impure) → Bool
+  | ⟨alternatives⟩ => joinLineCheckAlternativeList values globals seen bound joins alternatives
 
 /-- Whether every alternative of a list passes `joinLineCheckAlternative`. -/
-def joinLineCheckAlternativeList (globals : GlobalInfo)
-    (seen bound : List FVarId) (joins : List (FVarId × Nat)) : List (Alt .impure) → Bool
+def joinLineCheckAlternativeList (values : List FVarId → Expr → LetValue .impure → Bool)
+    (globals : GlobalInfo) (seen bound : List FVarId) (joins : List (FVarId × Nat)) :
+    List (Alt .impure) → Bool
   | [] => true
   | alternative :: alternatives =>
-      joinLineCheckAlternative globals seen bound joins alternative &&
-        joinLineCheckAlternativeList globals seen bound joins alternatives
+      joinLineCheckAlternative values globals seen bound joins alternative &&
+        joinLineCheckAlternativeList values globals seen bound joins alternatives
 
 /-- Whether an alternative names a constructor within the limits (`ctorCheck`), or is a default,
 and its arm passes `joinLineCheck`. -/
-def joinLineCheckAlternative (globals : GlobalInfo) (seen bound : List FVarId)
-    (joins : List (FVarId × Nat)) : Alt .impure → Bool
+def joinLineCheckAlternative (values : List FVarId → Expr → LetValue .impure → Bool)
+    (globals : GlobalInfo) (seen bound : List FVarId) (joins : List (FVarId × Nat)) :
+    Alt .impure → Bool
   | .alt .. => false
-  | .ctorAlt info code _ => ctorCheck info && joinLineCheck globals seen bound joins code
-  | .default code => joinLineCheck globals seen bound joins code
+  | .ctorAlt info code _ => ctorCheck info && joinLineCheck values globals seen bound joins code
+  | .default code => joinLineCheck values globals seen bound joins code
 
 end
 
 end ByteComparisons
 
-variable {globals : GlobalInfo} {seen bound : List FVarId}
-  {joins : List (FVarId × Nat)}
+variable {values : List FVarId → Expr → LetValue .impure → Bool} {globals : GlobalInfo}
+  {seen bound : List FVarId} {joins : List (FVarId × Nat)}
 
 /-- Every alternative of a list that passes `joinLineCheckAlternativeList` passes
 `joinLineCheckAlternative`. -/
 theorem joinLineCheckAlternativeList_mem :
     ∀ {alternatives : List (Alt .impure)},
-      joinLineCheckAlternativeList globals seen bound joins alternatives = true →
+      joinLineCheckAlternativeList values globals seen bound joins alternatives = true →
         ∀ alternative ∈ alternatives,
-          joinLineCheckAlternative globals seen bound joins alternative = true
+          joinLineCheckAlternative values globals seen bound joins alternative = true
   | [], _, _, member => nomatch member
   | _ :: _, checked, _, member => by
       simp only [joinLineCheckAlternativeList, Bool.and_eq_true] at checked
@@ -299,7 +309,7 @@ theorem joinLineCheckAlternativeList_mem :
 limits. -/
 theorem JoinLineReady.constructorReady_of_joinLineCheckAlternative :
     ∀ {alternative : Alt .impure},
-      joinLineCheckAlternative globals seen bound joins alternative = true →
+      joinLineCheckAlternative values globals seen bound joins alternative = true →
         ∀ info, AltConstructor alternative = some info → CtorReady RuntimeLimits.lean64 info
   | .alt .., checked, _, _ => by simp [joinLineCheckAlternative] at checked
   | .ctorAlt _ _ _, checked, _, named => by
@@ -313,8 +323,8 @@ mutual
 /-- `joinLineCheck` is sound. -/
 theorem JoinLineReady.of_joinLineCheck :
     ∀ {seen bound : List FVarId} {joins : List (FVarId × Nat)} {code : Code .impure},
-      joinLineCheck globals seen bound joins code = true →
-        JoinLineReady globals seen bound joins code
+      joinLineCheck values globals seen bound joins code = true →
+        JoinLineReady values globals seen bound joins code
   | _, _, _, .return _, checked => by
       simp only [joinLineCheck, EmitC.Utf8.FVarId.contains_bytesBEq] at checked
       exact .return (List.contains_iff_mem.mp checked)
@@ -378,9 +388,9 @@ of the route. -/
 theorem JoinLineReady.of_joinLineCheckAlternativeList {seen bound : List FVarId}
     {joins : List (FVarId × Nat)} :
     ∀ {alternatives : List (Alt .impure)},
-      joinLineCheckAlternativeList globals seen bound joins alternatives = true →
+      joinLineCheckAlternativeList values globals seen bound joins alternatives = true →
         ∀ alternative ∈ alternatives,
-          JoinLineReady globals seen bound joins alternative.getCode
+          JoinLineReady values globals seen bound joins alternative.getCode
   | [], _ => fun _ member => nomatch member
   | head :: tail, checked => by
       simp only [joinLineCheckAlternativeList, Bool.and_eq_true] at checked
@@ -395,8 +405,8 @@ theorem JoinLineReady.of_joinLineCheckAlternativeList {seen bound : List FVarId}
 theorem JoinLineReady.of_joinLineCheckAlternative {seen bound : List FVarId}
     {joins : List (FVarId × Nat)} :
     ∀ {alternative : Alt .impure},
-      joinLineCheckAlternative globals seen bound joins alternative = true →
-        JoinLineReady globals seen bound joins alternative.getCode
+      joinLineCheckAlternative values globals seen bound joins alternative = true →
+        JoinLineReady values globals seen bound joins alternative.getCode
   | .alt .., checked => by simp [joinLineCheckAlternative] at checked
   | .ctorAlt _ code _, checked => by
       simp only [joinLineCheckAlternative, Bool.and_eq_true] at checked
@@ -411,18 +421,24 @@ namespace JoinLineReady
 
 variable {code : Code .impure}
 
-/-- A body of the route has no function-local partial-application obligation. -/
+/-- A body of the route meets the function-local partial-application obligations when each `let`
+value that passes the test `values` does. -/
 theorem localPartialApplicationsReady {directContext : Direct.Context}
     {clightContext : ToClight.Context} {function : Clight.Function}
-    (ready : JoinLineReady globals seen bound joins code) :
+    (valuesReady : ∀ {bound : List FVarId} {type : Expr} {value : LetValue .impure},
+      values bound type value = true →
+        Nonempty (PartialApplicationLocalReadiness.LetValueReady directContext clightContext
+          function value))
+    (ready : JoinLineReady values globals seen bound joins code) :
     Nonempty (PartialApplicationLocalReadiness.CodeReady directContext
       clightContext function code) := by
   induction ready with
   | «return» => exact ⟨.return⟩
   | unreachable => exact ⟨.unreachable⟩
   | letDecl _ value _ next =>
+      obtain ⟨value⟩ := valuesReady value
       obtain ⟨rest⟩ := next
-      exact ⟨.letDecl (localPartialApplicationReady_of_lineValueCheck value) rest⟩
+      exact ⟨.letDecl value rest⟩
   | joinPoint _ _ _ _ body next =>
       obtain ⟨body⟩ := body
       obtain ⟨rest⟩ := next
@@ -445,8 +461,12 @@ theorem localPartialApplicationsReady {directContext : Direct.Context}
 
 /-- A body of the route is ready for the compiler in every scope whose used variables are in
 `seen`, that has the variables of `bound` and that declares the join points of `joins` with their
-arities. -/
-theorem codeReady (ready : JoinLineReady globals seen bound joins code) :
+arities, when each `let` value that passes the test `values` is ready in such a scope. -/
+theorem codeReady
+    (valuesReady : ∀ {scope : Scope} {bound : List FVarId} {type : Expr} {value : LetValue .impure},
+      (∀ fvarId ∈ bound, scope.variables fvarId) → values bound type value = true →
+        LetReady globals RuntimeLimits.lean64 scope type value)
+    (ready : JoinLineReady values globals seen bound joins code) :
     ∀ {scope : Scope}, (∀ fvarId, scope.used fvarId → fvarId ∈ seen) →
       (∀ fvarId ∈ bound, scope.variables fvarId) →
       (∀ join ∈ joins, scope.joins join.1 join.2) →
@@ -460,7 +480,7 @@ theorem codeReady (ready : JoinLineReady globals seen bound joins code) :
       exact .unreachable
   | @letDecl seen bound joins declaration next fresh value _ nextReady =>
       intro scope used variables joinsHold
-      refine .letDecl (letReady_of_lineValueCheck variables value)
+      refine .letDecl (valuesReady variables value)
         (fun usedFresh =>
           Bool.eq_false_iff.mp fresh (List.contains_iff_mem.mpr (used _ usedFresh))) ?_
       refine nextReady ?_ ?_ joinsHold
@@ -543,10 +563,13 @@ theorem codeReady (ready : JoinLineReady globals seen bound joins code) :
 /-- A body of the route from the parameters, with no join point declared, is ready for the
 compiler in the scope of the parameters. -/
 theorem codeReady_parameters {parameters : List (Param .impure)}
-    (ready : JoinLineReady globals (parameters.map (·.fvarId))
+    (valuesReady : ∀ {scope : Scope} {bound : List FVarId} {type : Expr} {value : LetValue .impure},
+      (∀ fvarId ∈ bound, scope.variables fvarId) → values bound type value = true →
+        LetReady globals RuntimeLimits.lean64 scope type value)
+    (ready : JoinLineReady values globals (parameters.map (·.fvarId))
       (parameters.map (·.fvarId)) [] code) :
     CodeReady globals RuntimeLimits.lean64 (Scope.empty.addParams parameters) code :=
-  ready.codeReady
+  ready.codeReady valuesReady
     (fun _ used => (Scope.addParams_used used).resolve_right id)
     (fun _ member => Scope.addParams_variables (.inl member))
     (fun _ member => nomatch member)
@@ -569,8 +592,9 @@ the callee route hold.
 -/
 def joinLineCalleeCheck : Bool :=
   input.isCode &&
-    joinLineCheck (joinLineGlobals input.directContext input.code)
-      (input.cParameters.map (·.fvarId)) (input.cParameters.map (·.fvarId)) [] input.code &&
+    joinLineCheck (lineValueCheck (joinLineGlobals input.directContext input.code))
+      (joinLineGlobals input.directContext input.code) (input.cParameters.map (·.fvarId))
+      (input.cParameters.map (·.fvarId)) [] input.code &&
     selfCallsCheck input.directContext.currentFunction
       input.directContext.currentParameters.toList input.code &&
     input.functionCheck && input.calleeEntryCheck && input.namesCheck && input.localNamesCheck &&
@@ -585,8 +609,9 @@ parameters of the current function of the emitter context.
 -/
 structure JoinLineCalleeReady : Prop extends input.CalleeEntryReady where
   body :
-    JoinLineReady (joinLineGlobals input.directContext input.code)
-      (input.cParameters.map (·.fvarId)) (input.cParameters.map (·.fvarId)) [] input.code
+    JoinLineReady (lineValueCheck (joinLineGlobals input.directContext input.code))
+      (joinLineGlobals input.directContext input.code) (input.cParameters.map (·.fvarId))
+      (input.cParameters.map (·.fvarId)) [] input.code
   selfCalls :
     Readiness.CodeSelfCallsReady input.directContext.currentFunction
       input.directContext.currentParameters.toList input.code
@@ -630,12 +655,14 @@ noncomputable def JoinLineCalleeReady.joinedCallee (ready : input.JoinLineCallee
   ready.toCalleeEntryReady.joinedCallee
     ready.selfCalls
     (PartialApplicationLocalReadiness.Environment.empty
-      ready.body.localPartialApplicationsReady)
+      (ready.body.localPartialApplicationsReady fun value =>
+        ⟨localPartialApplicationReady_of_lineValueCheck value⟩))
     (joinLineGlobals input.directContext input.code)
     (contextCoversGlobals_joinLineGlobals _ _)
     (by
       rw [← input.cParameters_eq]
-      exact ready.body.codeReady_parameters)
+      exact ready.body.codeReady_parameters fun variables value =>
+        letReady_of_lineValueCheck variables value)
     program runtime
 
 end Input

@@ -54,7 +54,8 @@ theorem falseExecution {primitives : CertiLean.Runtime.Primitives} {joins : Join
     Exec (CertiLean.Runtime.model primitives) joins state
       (loopCode trueArm) (.returned value state) :=
   .cases (tag := 0) (body := .return (uniqFVarId 2))
-    (show state.read (uniqFVarId 1) = _ from bRead) rfl rfl
+    (show state.read (uniqFVarId 1) = _ from bRead)
+    (CertiLean.Runtime.Value.readTag?_uint8 primitives.smallTags 0 state) rfl
     (.return xRead)
 
 end CertiLean.EndToEnd.LoopParameters

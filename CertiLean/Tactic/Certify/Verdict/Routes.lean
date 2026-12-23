@@ -254,14 +254,16 @@ that this route may take (`runCandidateWith true`) is evaluated under `Config.lp
 A candidate of the contract module route sets `contractSeen?`; without `contractModule` the body is
 no candidate of that route, and the routes below it decide it (`certifyRecordedCostingWithMembers`). So does a
 reader of a closed small `Int` literal for `intInitSeen?` and `intInit`. At a last pass of the
-decision (`last?`, `Last`) a body is the candidate of that pass or rejected at once: at
-`.fieldMembers` the candidate of `Shaped.candidate?` at `fieldMembers`, at `.registry` a module that
-only the conversions of the registry make a candidate of the contract module route (`registry`).
-Without `last?`, a body with no shaped candidate that is the candidate at `fieldMembers`
-(`fieldMembersSeen?` of `Shaped.candidate?`) marks `.fieldMembers` in `seen?`, and a body evaluated
-under `Config.lp64` while the contract module route is on marks `.registry` with the test that only
-the conversions make its module a candidate, which runs only after the decision before the last
-passes rejected the body. -/
+decision (`last?`, `Last`) other than `.arrays` and `.applied` a body is the candidate of that pass
+or rejected at once: at `.fieldMembers` the candidate of `Shaped.candidate?` at `fieldMembers`, at
+`.registry` a module that only the conversions of the registry make a candidate of the contract
+module route (`registry`). Without `last?`, a body with no shaped candidate that is the candidate at
+`fieldMembers` (`fieldMembersSeen?` of `Shaped.candidate?`) marks `.fieldMembers` in `seen?`, and a
+body evaluated under `Config.lp64` while the contract module route is on marks `.registry` with the
+test that only the conversions make its module a candidate, which runs only after the decision
+before the last passes rejected the body. A body whose module applies a closure
+(`Counted.moduleApplies`) marks `.applied`, at which the flags of the counted route also take calls
+after partial applications. -/
 def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluation)) (f : Name)
     (candidate? : Evaluation → MetaM (Option Nat)) (recording : Recording) (casesLast : IO.Ref Bool)
     (taken : IO.Ref Bool) (spent : IO.Ref (Nat × Array StepCost)) (object : Bool)
@@ -271,6 +273,10 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
     (intInit : Bool := true) (intInitSeen? : Option (IO.Ref Bool) := none)
     (last? : Option Last := none) (seen? : Option Last.Seen := none) :
     DecisionM RouteFlags := do
+  -- At the pass `Last.applied`, calls of members after partial applications and closure
+  -- applications at the other positions are the counted route's.
+  let applies := last? == some .applied
+  let afterPaps := if applies then Counted.afterPaps else id
   -- At the pass `Last.registry`, the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry
   -- (`Contract.callsRegistry`) make a module a candidate of the contract module route while that
   -- route is on and the call route at the dispatcher may not take the body: the call route may not
@@ -289,6 +295,13 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
           !Calls.bodiesCallDispatcher evaluation (some (← getEnv)) do
         reject "S (selection)" "the call route at the dispatcher may take the body"
     else if contractModule then Last.see seen? .registry conversions
+    -- The pass `Last.applied` is for a module with a closure application in a body.
+    let applied : Unit → Bool := fun _ =>
+      match evaluation.definitions.findIdx? (·.declaration.name == f) with
+      | some index =>
+        Counted.moduleApplies evaluation ((Module.members? evaluation index true).getD [index])
+      | none => false
+    if memberRoots.isEmpty && !object then Last.see seen? .applied applied
   | _ => if registry then reject "S (selection)" "no evaluation under Config.lp64"
   unless memberRoots.isEmpty do
     unless contractModule && !object do
@@ -413,12 +426,19 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
       let .code code := definition.declaration.value | pure false
       let alone := !ContractHeader.candidate lp64Compiled? f
       let some (_, bodies) := Module.memberBodies? evaluation index alone | pure false
+      let headerNames := ((← Calls.lineHeaders evaluation index (mkConst ``Unit.unit)).map
+        fun header => some header.row.function).toArray
+      -- At the pass `Last.applied`, also the bodies of the functions that the module partially
+      -- applies and that join it as members (`Counted.builtMembers`).
+      let bodies ← if !applies then pure bodies else do
+        let members := (Module.members? evaluation index true).getD [index]
+        pure (Counted.memberCodes evaluation
+          (← Counted.builtMembers evaluation members headerNames (header := true)).tail)
       if !(code :: bodies).any Module.projects || (← candidate? evaluation).isSome then
         pure false
       else
-        let headerNames := ((← Calls.lineHeaders evaluation index (mkConst ``Unit.unit)).map
-          fun header => some header.row.function).toArray
         Counted.takesCalls evaluation index code headerNames alone (header := true)
+          (applies := applies)
     | _, _, _ => pure false
   -- The run-check route at the inline-closure header (`RunCheck.candidate`): a body that no route
   -- above takes, with a nonpersistent decrement, whose nodes the run check takes, beside the
@@ -675,7 +695,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
                 ((evaluation.definitions.findIdx? (·.declaration.name == f)).map
                   (CoveredRoute.objectCasesTop evaluation)).getD false) then
               pure (← candidate? evaluation).isNone
-            else if Counted.takesClosureCall evaluation code fun callee =>
+            else if Counted.takesClosureCall evaluation (afterPaps code) fun callee =>
                 Counted.takesClosure callee || releasesBeforePap false callee ||
                   releasesBeforePapCases callee then
               pure true
@@ -736,7 +756,8 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
         pure false
       else
         let attempt : TermElabM (Except Rejection BodySelection) :=
-          ExceptT.run (selectBody spent f recording object evaluation (← lineAllowed evaluation))
+          ExceptT.run (selectBody spent f recording object evaluation (← lineAllowed evaluation)
+            (applies := applies))
         pure ((← (ExceptT.lift attempt : DecisionM _)) matches .error _)
     | _ => pure false
   if joinDataHeader then taken.set true
@@ -783,7 +804,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
           | .code code =>
             if Counted.releasesClosure code || releasesBeforePap false code ||
                 releasesBeforePapCases code ||
-                Counted.takesClosureCall evaluation code Counted.releasesClosure ||
+                Counted.takesClosureCall evaluation (afterPaps code) Counted.releasesClosure ||
                 (Counted.contractTail? code).any
                   (Counted.releasesClosure (natApplies := natClosure)) then
               pure (natClosure || (← candidate? evaluation).isNone)
@@ -792,8 +813,19 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
         | none => pure false
     | _, _, _ => pure false
   if closureReleases then taken.set true
+  -- At the pass `Last.applied`, a body of the closure route (`closureHeader`), evaluated at that
+  -- header too, whose first call after its partial applications is of a definition whose body
+  -- applies closures.
+  let closurePassed := applies && closureHeader && match lp64Compiled? with
+    | some (.ok evaluation) =>
+      (evaluation.definitions.find? (·.declaration.name == f)).any fun definition =>
+        match definition.declaration.value with
+        | .code code => Counted.takesClosureCall evaluation (Counted.afterPaps code)
+            fun callee => (Counted.closureTail? true callee).isSome
+        | .extern _ => false
+    | _ => false
   -- From here on, the counted route at the inline-closure header includes these bodies.
-  let countedHeader := countedHeader || closureCounted || closureReleases
+  let countedHeader := countedHeader || closureCounted || closureReleases || closurePassed
   -- With `runCases`, a body of object `cases` that the run-check route with `cases` may take is
   -- evaluated under the inline-closure header, whose `Closing.Input.inlineClosure` that route
   -- needs, also when no flag above holds for it.
@@ -1049,14 +1081,15 @@ callee route body whose calls the module route may take (`Module.takesCalls`, wi
 targets `Calls.lineHeaders`), the counted route on the module route (`Counted.takesCalls`) or the
 counted closure route at its header (`Counted.takesClosure`, `Counted.natClosure`), and every body
 at the run-check or covered header, is selected again with the line route first when it passes
-the line route's checks and `residual` (no closing tactic) holds; `roots` is whether members are
-requested. A body that S rejects goes on to the kernel steps with its rejection when the call
-route may take it or the counted route with join points (`CountedJoins.candidate`); otherwise the
-rejection stops the decision. -/
+the line route's checks and `residual` (no closing tactic) holds; `applies` is the pass
+`Last.applied`; `roots` is whether members are requested. A body that S rejects goes on to the
+kernel steps with its rejection when the call route may take it or the counted route with join
+points (`CountedJoins.candidate`); otherwise the rejection stops the decision. -/
 def selectCompiled (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : Recording)
     (object : Bool) (compiled : Except Evaluation.Error Evaluation) (configName : Name)
     (flags : RouteFlags) (lineAllowed : Evaluation → MetaM Bool)
-    (candidate? : Evaluation → MetaM (Option Nat)) (roots residual : Bool) :
+    (candidate? : Evaluation → MetaM (Option Nat)) (roots residual : Bool)
+    (applies : Bool := false) :
     DecisionM (Option (Except Rejection BodySelection)) :=
   match compiled with
   | .ok evaluation => do
@@ -1067,7 +1100,7 @@ def selectCompiled (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recordin
       let joinCalls := (← candidate? evaluation).isNone
       let attempt : TermElabM (Except Rejection BodySelection) :=
         ExceptT.run (selectBody spent f recording object evaluation line roots joinCalls
-          flags.joinDataHeader (joinShaped := flags.joinShaped?.isSome))
+          flags.joinDataHeader (joinShaped := flags.joinShaped?.isSome) (applies := applies))
       match ← (ExceptT.lift attempt : DecisionM (Except Rejection BodySelection)) with
       | .ok selection =>
         let headerNames := ((← Calls.lineHeaders evaluation selection.index
@@ -1075,7 +1108,8 @@ def selectCompiled (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recordin
         if line && selection.callee && !selection.line && residual && (flags.runHeader ||
             flags.coveredHeader ||
             (← Module.takesCalls evaluation selection.index selection.code headerNames) ||
-              (← Counted.takesCalls evaluation selection.index selection.code headerNames) ||
+              (← Counted.takesCalls evaluation selection.index selection.code headerNames
+                (applies := applies)) ||
               -- A single borrowed projection can pass the callee fragment first.
               -- The inline header proof requires the line fragment's readiness.
               (flags.countedHeader && Module.projects selection.code) ||
@@ -1083,7 +1117,7 @@ def selectCompiled (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recordin
               (flags.countedHeader && Counted.natClosure selection.code)) then
           let lineAttempt : TermElabM (Except Rejection BodySelection) :=
             ExceptT.run (selectBody spent f recording object evaluation line true joinCalls
-              flags.joinDataHeader (joinShaped := flags.joinShaped?.isSome))
+              flags.joinDataHeader (joinShaped := flags.joinShaped?.isSome) (applies := applies))
           pure (some (← (ExceptT.lift lineAttempt : DecisionM _)))
         else pure (some (.ok selection))
       | .error rejection =>

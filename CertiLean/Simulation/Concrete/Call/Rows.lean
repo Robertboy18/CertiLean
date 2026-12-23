@@ -10,6 +10,7 @@ import CertiLean.Tactic.Header.UInt32
 import CertiLean.Tactic.Header.UInt64
 import CertiLean.Tactic.Header.USize
 import CertiLean.Tactic.Header.Bool
+import CertiLean.Tactic.Header.FloatCast
 import CertiLean.Tactic.Header.SignedWord
 
 /-!
@@ -19,8 +20,9 @@ Each header row of the source model (`Source.rowTable`) is paired here with the 
 definition of its `lean.h` function (`UIntHeaderClight`) and the header theorem of that function
 (`Tactic.Header.*`, a `Runtime.Header.Inline.Computes` statement):
 
-* `scalarValue kind w`, `scalarValues kinds words`: the Clight values of scalar words (an `int`
-  for `uint8_t`, `uint16_t` and `uint32_t`, a `long` for `uint64_t` and `size_t`).
+* `scalarValue kind w`: the Clight value of a machine word (an `int` for `uint8_t`, `uint16_t` and
+  `uint32_t`, a `long` for `uint64_t` and `size_t`). `rowValue kind w`, `rowValues kinds words`: the
+  same for a word of a row kind, which can also be a `double` or a `float` with the bits `w`.
 * `RowComputes row function`: for every program, runtime and injective naming of the C names by
   Clight identifiers, the words on which `row.eval` has a result make `function` compute the value
   of that result.
@@ -30,9 +32,10 @@ definition of its `lean.h` function (`UIntHeaderClight`) and the header theorem 
   computes from the `USize` values `UInt64.toUSize a` (the rows of `USize` and `UInt64.toUSize`
   evaluate to `none` unless `System.Platform.numBits = 64`, a family of rows for 64-bit targets
   only).
-* `rowBodies`: the 210 table bodies (those of the signed comparisons, bitwise operations,
+* `rowBodies`: the 268 table bodies (those of the signed comparisons, bitwise operations,
   shifts, `abs`, `div` and `mod` and of `ISize` as the 64-bit word generated,
-  `signed_compare_row_bodies%`, `signed_bitwise_row_bodies%` and `isize_word_row_bodies%`), with
+  `signed_compare_row_bodies%`, `signed_bitwise_row_bodies%` and `isize_word_row_bodies%`, and
+  those of the functions on floats, `float_row_bodies%`), with
   `rowBodies_rows`: their rows are `Source.rowTable`
   (by `rfl`), and `rowBodyOf? name`, the body of an extern, with `rowBodyOf?_row`: its row is
   `Source.rowOf? name`.
@@ -56,23 +59,30 @@ def scalarValue : (kind : Source.ScalarKind) → kind.Word → Value
   | .uint64, w => .long w
   | .usize, w => .long w
 
-/-- The Clight values of the words `words` of the kinds `kinds` (`scalarValue`), in order. -/
-def scalarValues : (kinds : List Source.ScalarKind) → Source.ScalarKind.Words kinds → List Value
+/-- The Clight value of the word `w` of the row kind `kind`: the value of a machine word
+(`scalarValue`), or the `double` or `float` of the bits `w`. -/
+def rowValue : (kind : Source.RowKind) → kind.Word → Value
+  | .word kind, w => scalarValue kind w
+  | .float, w => .float w
+  | .float32, w => .single w
+
+/-- The Clight values of the words `words` of the kinds `kinds` (`rowValue`), in order. -/
+def rowValues : (kinds : List Source.RowKind) → Source.RowKind.Words kinds → List Value
   | [], _ => []
-  | kind :: kinds, words => scalarValue kind words.1 :: scalarValues kinds words.2
+  | kind :: kinds, words => rowValue kind words.1 :: rowValues kinds words.2
 
 /-- `RowComputes row function`: for every program, runtime and injective naming `ident` of the C
 names of the parameters and temporaries by Clight identifiers, the words `words` on which
 `row.eval` has the result `result` make `function ident` compute (`Computes`) the Clight value of
-`result` from the Clight values of `words` (`scalarValues`, `scalarValue`). -/
+`result` from the Clight values of `words` (`rowValues`, `rowValue`). -/
 def RowComputes (row : Source.Row) (function : (String → Clight.Ident) → Clight.Function) :
     Prop :=
   ∀ (program : CheckedProgram) (runtime : Runtime.Interface) (ident : String → Clight.Ident),
     Function.Injective ident →
-    ∀ (words : Source.ScalarKind.Words row.arguments) (result : row.result.Word),
+    ∀ (words : Source.RowKind.Words row.arguments) (result : row.result.Word),
       row.eval words = some result →
         Computes program runtime (function ident)
-          (scalarValues row.arguments words) (scalarValue row.result result)
+          (rowValues row.arguments words) (rowValue row.result result)
 
 /-- A table body: a header row, the Clight function of its `lean.h` function over a naming `ident`
 of its C names (`UIntHeaderClight.Definition`), and its `RowComputes` proof. -/
@@ -256,6 +266,21 @@ macro_rules
       let body ← row.body (← row.names.toArray.mapM fun c => `($ident $(quote c)))
       `(RowBody.mk $(mkCIdent (`CertiLean.Source.Rows ++ row.rowName)) (fun $ident => $body)
           (by row_computes $header))
+    `([$entries,*])
+
+/-- `float_row_bodies%` is the list of the table bodies of the functions on `double` and `float`, in
+the order of `float_rows%`: each row of `Tactic.Header.Generate.floatRows` with the body
+`FloatRow.body` over a naming `ident` of the names `FloatRow.names` and the `RowComputes` proof
+from its header theorem `FloatRow.header`, which holds for every bit pattern (`row_computes`). -/
+syntax "float_row_bodies%" : term
+
+macro_rules
+  | `(float_row_bodies%) => do
+    let ident := mkIdent `ident
+    let entries ← Tactic.Header.Generate.floatRows.toArray.mapM fun row => do
+      let body ← row.body (← row.names.toArray.mapM fun c => `($ident $(quote c)))
+      `(RowBody.mk $(mkCIdent (`CertiLean.Source.Rows ++ row.rowName)) (fun $ident => $body)
+          (by row_computes $(mkCIdent row.header)))
     `([$entries,*])
 
 /-- The table bodies: each header row of `Source.rowTable`, in the order of the table, with the
@@ -637,10 +662,10 @@ def rowBodies : List RowBody :=
     ⟨Source.Rows.boolToISize,
       fun ident => BoolHeaderClight.toSigned (.long .signed Clight.noAttr) .usize (ident "a"),
       by row_computes Tactic.Header.Bool.computes_toISize⟩] ++ signed_compare_row_bodies% ++
-    signed_bitwise_row_bodies% ++ isize_word_row_bodies%
+    signed_bitwise_row_bodies% ++ isize_word_row_bodies% ++ float_row_bodies%
 
 -- The `rfl` unfolds one `List.map` step per row, past the default recursion depth at 143 rows
--- (210 now).
+-- (268 now).
 set_option maxRecDepth 4096 in
 /-- The rows of the table bodies are the header rows of the source model. -/
 theorem rowBodies_rows : rowBodies.map RowBody.row = Source.rowTable := rfl

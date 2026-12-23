@@ -106,5 +106,8 @@ theorem RuntimeTable.step_unique {a b : RuntimeTable} {p : a.Op} {q : b.Op}
   | writes => exact ByteWriteOp.Step.unique (op := p) left right
   | numbers => exact NumberOp.Step.unique (op := p) left right
   | ip => exact IPOp.Step.unique (op := p) left right
+  | scalars => exact ScalarOp.Step.unique (op := p) left right
+  | names => exact NameOp.Step.unique (op := p) left right
+  | panics => exact PanicOp.Step.unique (op := p) left right
 
 end CertiLean.Source.Model

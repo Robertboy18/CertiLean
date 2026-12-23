@@ -33,10 +33,9 @@ Rejections: the validator computes `false` for wrong witnesses and for a mutated
 missing profile fact or call target leaves the nodes that need it as the open goals `hole1`,
 `hole2`, ..., which a second `body_ready` closes.
 
-Extern calls (`ExternGuard`): `BodyProfile.dispatcher` and `BodyProfile.header`, the
-profiles of the top-half primitives, whose call step is the relation of the modeled externs
-`Source.Model.Prim`, have the extern steps, and under every profile `CallTarget.checkExtern` is
-`false` for the externs `UInt32.toFloat` and `Nat.pow`, which have no row of the header table.
+Extern calls (`ExternGuard`). The dispatcher and header profiles have extern steps.
+The result check accepts `UInt32.toFloat` with result `Float` and rejects `Float32`.
+The dispatcher rejects `Float.toUSize` and `Nat.pow` for every target and result type.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -375,10 +374,9 @@ section ExternGuard
 
 The call step of `Source.Model.prims` is the relation of the modeled externs
 `Source.Model.Prim`, so `BodyProfile.dispatcher` and `BodyProfile.header` have the extern
-steps (`externCalls`). Under every profile, `CallTarget.checkExtern`, the check of every extern
-call, is `false` for an extern without a row of the header table that is not a `Nat`
-comparison of the contract registry (`CallResultType.contractNames`)
-(`CallTarget.checkExtern_eq_false`): `UInt32.toFloat` and `Nat.pow`.
+steps (`externCalls`). The header row of `UInt32.toFloat` fixes its result type. For
+`Float.toUSize` and `Nat.pow` neither a header row nor the other result tables give a type,
+so `CallTarget.checkExtern_eq_false` rules out both calls.
 -/
 
 /-- `BodyProfile.dispatcher` has the extern steps, for every program and table of arities. -/
@@ -402,18 +400,24 @@ theorem header_externCalls
     (BodyProfile.header certified imports headerBuilt globals).externCalls.isSome = true :=
   rfl
 
-/-- Under `BodyProfile.dispatcher`, the profile of the validator route of `certify`, the extern
-call check of `UInt32.toFloat`, which has no row of the header table, is `false` for every call
+-- The conversion returns a double. A single-precision result would give the wrong C type.
+example :
+    CallResultType.checkExtern [] ``UInt32.toFloat (.const ``Float []) = true ∧
+    CallResultType.checkExtern [] ``UInt32.toFloat (.const ``Float32 []) = false := by
+  decide +kernel
+
+/-- The dispatcher rejects `Float.toUSize`, which has no result row, for every call
 target, emitter context, module, arguments, types, function information and C name. -/
-theorem dispatcher_checkExtern_toFloat (program : CheckedProgram) (globals : GlobalInfo)
+theorem dispatcher_checkExtern_toUSize (program : CheckedProgram) (globals : GlobalInfo)
     {functions : Name → Option Clight.Function} (target : CallTarget program functions)
     (directContext : Direct.Context) (P : List (Decl .impure))
     (arguments : Array (Arg .impure)) (type : Expr) (resultSurfaceType : Surface.CType)
     (info : Direct.FunctionInfo) (cName : String) :
     CallTarget.checkExtern (BodyProfile.dispatcher program globals) target directContext P
-      ``UInt32.toFloat arguments type resultSurfaceType info cName = false :=
+      ``Float.toUSize arguments type resultSurfaceType info cName = false :=
   CallTarget.checkExtern_eq_false _ target directContext arguments resultSurfaceType info cName
-    (CallResultType.checkExtern_eq_false_of_rowOf? type rfl (by decide +kernel))
+    (CallResultType.checkExtern_eq_false_of_rowOf? type
+      (Option.isNone_iff_eq_none.mp (by decide +kernel)) (by decide +kernel))
 
 /-- Under `BodyProfile.dispatcher`, the extern call check of `Nat.pow`, which has no row of the
 header table and is no extern with a `Nat` object result that the check types
@@ -427,7 +431,8 @@ theorem dispatcher_checkExtern_natPow (program : CheckedProgram) (globals : Glob
     CallTarget.checkExtern (BodyProfile.dispatcher program globals) target directContext P
       ``Nat.pow arguments type resultSurfaceType info cName = false :=
   CallTarget.checkExtern_eq_false _ target directContext arguments resultSurfaceType info cName
-    (CallResultType.checkExtern_eq_false_of_rowOf? type rfl (by decide +kernel))
+    (CallResultType.checkExtern_eq_false_of_rowOf? type
+      (Option.isNone_iff_eq_none.mp (by decide +kernel)) (by decide +kernel))
 
 end ExternGuard
 
@@ -697,7 +702,7 @@ example
 /-- The statement of `checkCases_sound` before the counted check. -/
 example {typeName : Name} {resultType : Expr} {discriminant : FVarId}
     {alternatives : List (Alt .impure)}
-    (checked : checkCases callee discriminant alternatives = true)
+    (checked : checkCases callee.toJoinedCallee discriminant alternatives = true)
     (armsReady :
       ∀ alternative ∈ alternatives,
         CalleeBodyReady certified program runtime projectionIds P primitives functions callee

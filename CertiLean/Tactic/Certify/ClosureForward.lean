@@ -430,7 +430,9 @@ def build (f target : Name) (e : Evaluation) (nodes : Nat) : DecisionM Certified
         | throwError "expected full application"
       let checked ← mkEqRefl (mkApp (mkConst ``CertiLean.CompCert.V318.Concrete.CheckedProgram.input) a[0]!)
       let top ← Module.generatedCalleeE true member memberReady a[0]! a[1]!
-      let sameBase ← mkEqRefl (← mkAppM ``CertiLean.CompCert.V318.Concrete.Runtime.GeneratedCallee.baseContext #[top])
+      let sameBase ← mkEqRefl
+        (← mkAppM ``CertiLean.CompCert.V318.Concrete.Runtime.JoinedCallee.baseContext
+          #[← Body.joinedCallee top])
       -- Reuse the checked runtime and ownership policy, replacing the four
       -- loop-specific declaration arguments by the two checked inputs.
       let common := #[input, member, ready, memberReady] ++ a.extract 0 4 ++ a.extract 8 16 ++

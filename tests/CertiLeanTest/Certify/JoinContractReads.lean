@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on join points with scalar field reads and comparison calls
@@ -21,7 +22,8 @@ for every such body that also calls Nat arithmetic of `lean.h`,
 * `cfgEq` compares a `Bool` field and two `Nat` fields: `cfgEq.certified.refines` is its
   `HeaderContractScalarShapedCallRefines`;
 * `bumpIf` also calls `Nat.add` and releases its result with a `dec` after the comparison, which
-  the body check of the route does not take: it keeps the rejection of the selection;
+  the body check of the route does not take: it has the rejection of the selection there
+  (`certilean_before_passes`), and the counted route, one of the last passes, certifies it;
 * `stampEq` compares an `Int` field and a `UInt32` field with no join point: the route takes a
   body with no join point that reads scalar or `usize` fields and calls comparisons of the contract
   registry (`JoinShaped.callsCandidate`), which the contract route at the inline-closure header
@@ -36,8 +38,9 @@ for every such body that also calls Nat arithmetic of `lean.h`,
   which `Closing.Input.CalleeEntryReady.countedDropsNatArithReadsCallRefines_linked` gives
   `HeaderCountedDropsNatArithScalarCallRefines` for every program and such body;
   `stampNext.certified.refines` is that claim;
-* `stampBump` also reads the closed term of an `Int` literal and an `Int` field first: no route
-  takes it and it keeps the rejection of the callee route.
+* `stampBump` also reads the closed term of an `Int` literal and an `Int` field first: the
+  earlier routes reject it (`certilean_before_passes`), and the counted route, one of the last
+  passes, certifies it.
 -/
 namespace CertiLean.Tactic.JoinContractReadsTests
 
@@ -75,7 +78,13 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point _jp.5 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes bumpIf
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean bumpIf
+example := (bumpIf.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- A time stamp: seconds and nanoseconds, a scalar field. -/
 structure Stamp where
@@ -155,6 +164,13 @@ error: certilean: G (residual): callee: the body validator leaves 1 hole in the 
 -/
 #guard_msgs (drop warning, all) in
 set_option maxRecDepth 100000 in
+certilean_before_passes stampBump
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option maxRecDepth 100000 in
 certilean stampBump
+example := (stampBump.certified.refines : ∀ value _typed,
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 end CertiLean.Tactic.JoinContractReadsTests

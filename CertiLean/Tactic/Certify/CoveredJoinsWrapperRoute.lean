@@ -56,7 +56,7 @@ function (`CoveredJoinsPresentEntryRefines`, at the C arguments of its parameter
 void, when `void` holds), `budget`, the layouts `layoutsTop` and the field layouts `fieldsTop?`
 (`fun _ => none` for `none`, as for `fields?`), in the module of the declarations of `member`,
 `input` and `others`, by `Closing.Input.coveredJoinsWrapperPresentRefines` (with
-`CoveredJoinsEntryRefinesAt.allArguments` at `GeneratedCallee.parameters_length` unless `void`).
+`CoveredJoinsEntryRefinesAt.allArguments` at `JoinedCallee.parameters_length` unless `void`).
 `table` is the call table of `others`, `wrapperTable` the one of `member` and `others`; per other
 member its generated callee with three equations and one kernel evaluation of `checkCoveredBody`
 with the fuel and budget of `fuels` and `budgets`; the kernel's evaluations of `unboxedCheck` and
@@ -120,8 +120,8 @@ def joinsWrapperTerms (inline input inputCallee member memberReady layouts layou
   -- Without a void parameter the claim is at all the arguments.
   let claim ← if void then pure claim else
     `(CoveredJoinsEntryRefinesAt.allArguments
-      (GeneratedCallee.parameters_length
-        ($inputCallee (($input).headerProgram $inline) (($input).headerRuntime $inline)))
+      (JoinedCallee.parameters_length (GeneratedCallee.toJoinedCallee
+        ($inputCallee (($input).headerProgram $inline) (($input).headerRuntime $inline))))
       $claim)
   let value ← `(by
     have $nodup : (List.map (·.declaration.name) $list).Nodup := by decide +kernel
@@ -141,7 +141,7 @@ holds), as terms: `CoveredJoinsEntryRefines` of the wrapper at its function
 `void` holds), `budget`, the layouts `layoutsTop` and the field layouts `fieldsTop?` (`fun _ =>
 none` for `none`, as for `fields?`), in the module of the declarations of `member` and `input`, by
 `Closing.Input.coveredJumpsWrapperPresentRefines` (with `CoveredJoinsEntryRefinesAt.allArguments`
-at `GeneratedCallee.parameters_length` unless `void`). `wrapperTable` is the call table of
+at `JoinedCallee.parameters_length` unless `void`). `wrapperTable` is the call table of
 `member` and `costs` its cost; the kernel's evaluations of `unboxedCheck` and `checkShapedJumpsOnAt
 boxes true true true` on the member and of `checkJoinsWrapper` on the wrapper (`validate_rfl`); the
 names decided to be no modeled extern and distinct and the parameters to be distinct. -/
@@ -184,8 +184,8 @@ def jumpsWrapperTerms (inline input inputCallee member memberReady layouts layou
     (by decide +kernel) (by decide +kernel) (by decide +kernel))
   let claim ← if void then pure claim else
     `(CoveredJoinsEntryRefinesAt.allArguments
-      (GeneratedCallee.parameters_length
-        ($inputCallee (($input).headerProgram $inline) (($input).headerRuntime $inline)))
+      (JoinedCallee.parameters_length (GeneratedCallee.toJoinedCallee
+        ($inputCallee (($input).headerProgram $inline) (($input).headerRuntime $inline))))
       $claim)
   let value ← `(by
     have $wrapperNodup : (List.map (·.declaration.name) [$member]).Nodup := by decide +kernel

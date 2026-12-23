@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanTest.Certify.Verdict
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on the derived equality of structures with `String` fields
@@ -25,12 +26,8 @@ them:
   instance `String.Legacy.instDecidableEqIterator` of the core library has the same shape.
 * `Pair` has two `String` fields. `instBEqPair.beq` makes two calls of `String.decEq` and no other
   call: the array route at the inline-closure header certifies it (`EndToEnd.HeaderArrayCallRefines`).
-* `Code` has a `UInt16` field beside its `String` field. `instBEqCode.beq` reads the scalar field
-  with `sproj`, which neither the body validator of the array route nor the line check of the
-  contract route takes, so it stays rejected at that read; the join route with scalar reads
-  (`Closing.Input.CalleeEntryReady.joinContractReadsDataRefines_linked`) takes `sproj` but only
-  calls of the contract registry, not the operations of the table. A route for scalar reads beside
-  the reads of the table changes this pin.
+* `Code` has a `UInt16` field beside its `String` field. The counted route handles the
+  `sproj` read and the call of `String.decEq` in the same body.
 -/
 
 namespace CertiLeanTest.Certify.StringFieldEq
@@ -72,9 +69,17 @@ info: array: the array route at the inline-closure header states no total; Certi
 #eval verdictOf ``instBEqPair.beq
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.StringFieldEq.instBEqCode.beq (witness hole, without node checks): let code.3 := sproj[1, 0] x.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.StringFieldEq.instBEqCode.beq (witness hole, without node checks): let code.3 := sproj[1, 0] x.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``instBEqCode.beq
+certilean_before_passes instBEqCode.beq
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean instBEqCode.beq
+example := (instBEqCode.beq.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := true, arrays := true }
+    _ _ _ _ _ true)
 
 end CertiLeanTest.Certify.StringFieldEq

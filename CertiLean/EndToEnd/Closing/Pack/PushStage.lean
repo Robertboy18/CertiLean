@@ -33,7 +33,7 @@ def PushStage (input init : Input) (read : input.ObjectColdRead)
     Inputs input init read table.statics table.cells value reserved allocation state memory →
     value array = .heap a →
     Image allocation state memory a cap vs →
-    arrayDataOffset + 8 * expandedCapacity cap < UInt64.size →
+    arrayDataOffset + 8 * pushCapacity vs.length cap < UInt64.size →
     ∀ ghost, Publication.Run input.program (pushRuntime input.program ghost) read memory
       fun released =>
         let final := marked state cap vs (value item)
@@ -46,7 +46,8 @@ def PushStage (input init : Input) (read : input.ObjectColdRead)
             allocation next state final ∧
           (OnceStatics.mk [(read.name, read.slot, read.cell)] fun _ => .heap state.next).Warm
             input.program.input reserved next released ∧
-          Image next final released state.next (expandedCapacity cap) (vs ++ [value item]) ∧
+          Image next final released state.next (pushCapacity vs.length cap)
+            (vs ++ [value item]) ∧
           ∀ b c us, Image allocation state memory b c us → Image next final released b c us
 
 /-- Derive the stage from kernel checks of both table reads, the generated call

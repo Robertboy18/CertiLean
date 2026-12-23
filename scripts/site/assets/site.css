@@ -64,7 +64,6 @@ figcaption strong { color: var(--ink); }
 .stat .l { font-size: 14px; color: var(--muted); line-height: 1.45; margin-top: 4px; }
 .stat.open .n { color: var(--open); }
 .stat.left .n { color: #ad392e; }
-.stat.impossible .n { color: #4a545e; }
 .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 1.2em 0; }
 .card { display: block; border: 1px solid var(--rule); border-radius: 12px; padding: 15px 17px; text-decoration: none; color: var(--ink); background: #fff; }
 a.card:hover { border-color: var(--accent); background: var(--panel); color: var(--ink); }
@@ -156,10 +155,11 @@ footer.site a { color: var(--muted); }
 .pbar.big { display: flex; width: 100%; height: 22px; border-radius: 8px; }
 .pbar span { display: block; height: 100%; }
 .pbar .green, .key.green, .fns li.green::before { background: #2f8a5e; }
+.pbar .initializers, .key.initializers, .fns li.initializers::before { background: #687ac0; }
 .pbar .assumed, .key.assumed, .fns li.assumed::before { background: #8cc5a3; }
 .pbar .conditional, .key.conditional, .fns li.conditional::before { background: #d9a23a; }
 .pbar .red, .key.red, .fns li.red::before { background: #c4483c; }
-.pbar .impossible, .key.impossible, .fns li.nocode::before, .fns li.gone::before { background: #4a545e; }
+.fns li.nocode::before, .fns li.gone::before, .fns li.libm::before { background: #4a545e; }
 .pbar .unmeasured, .key.unmeasured, .fns li.missing::before, .fns li.unreported::before { background: #c9d1d8; }
 .overall { margin: 1.2em 0 1.4em; }
 .overall-n { margin: 0.6em 0 0.2em; font-size: 16px; }

@@ -228,7 +228,7 @@ theorem mallocHeaded_allocates {entry : BlockAllocation} {entryHeap : CertiLean.
     rw [Memory.State.nextBlock_store countEq, Memory.State.nextBlock_store headerEq]
     exact Memory.State.nextBlock_malloc mallocEquation
   have header : MpzHeader counted memory.nextBlock := by
-    refine (SpecialHeader.iff_of_storeCount countEq).mpr ⟨?_, ?_⟩
+    refine (SpecialHeader.iff_of_storeCount countEq).mpr ⟨?_, ?_, trivial⟩
     · apply MpzGhost.tagRead_of_load
       rw [Memory.State.load_store_same headerEq]
       rfl

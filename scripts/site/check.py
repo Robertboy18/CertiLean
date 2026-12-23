@@ -35,9 +35,12 @@ from markdown import slug  # noqa: E402
 import model  # noqa: E402
 
 REPO = "https://github.com/Robertboy18/CertiLean"
-COLUMNS = {"green": ("green",), "assumed": ("assumed",), "conditional": ("conditional",), "red": ("red",),
-           "impossible": ("nocode", "gone"), "unmeasured": ("missing", "unreported")}
-CATEGORIES = ("green", "assumed", "conditional", "red", "nocode", "gone", "missing", "unreported")
+COLUMNS = {"green": ("green",), "initializers": ("initializers",),
+           "assumed": ("assumed",), "conditional": ("conditional",), "red": ("red",),
+           "unmeasured": ("missing", "unreported")}
+CATEGORIES = ("green", "initializers", "assumed", "conditional", "red", "missing", "unreported")
+# Names that can never be proved: counted only under their reason and `never`.
+NEVER = ("nocode", "gone", "libm")
 # The numbers a page may state in its own words: versions, dates, the claim levels and the examples of the text.
 FIXED = {
     "*": {"1", "2", "3", "19", "2026", "2.0"},
@@ -145,19 +148,24 @@ def premise_name(p):
 
 
 class Recount:
-    """The count of each key, from the rows; `groups` maps a group to the modules its page lists."""
+    """The count of each key, from the rows; `groups` maps a group to the modules its page lists. Every count but
+    those of `NEVER` leaves out the names that can never be proved."""
 
     def __init__(self, rows, groups, documents):
-        self.rows, self.groups, self.documents = rows, groups, documents
+        self.never = Counter(r["now"] for r in rows if r["now"] in NEVER)
+        self.rows = [r for r in rows if r["now"] not in NEVER]
+        self.groups, self.documents = groups, documents
         self.cache = {}
+        self.parts = defaultdict(list)
+        for r in self.rows:
+            self.parts[("m", r["module"])].append(r)
+            self.parts[("a", ".".join(r["module"].split(".")[:2]))].append(r)
 
     def subset(self, scope, key):
-        if scope == "m":
-            return [r for r in self.rows if r["module"] == key]
+        """The rows of a module (`m`), of a group (`g`) or of an area (`a`)."""
         if scope == "g":
-            members = set(self.groups[key])
-            return [r for r in self.rows if r["module"] in members]
-        return [r for r in self.rows if ".".join(r["module"].split(".")[:2]) == key]
+            return [r for m in self.groups[key] for r in self.parts[("m", m)]]
+        return self.parts[(scope, key)]
 
     @staticmethod
     def tally(rows, what):
@@ -179,6 +187,8 @@ class Recount:
 
     def _count(self, key):
         rows = self.rows
+        if key in NEVER or key == "never":
+            return self.never[key] if key in NEVER else sum(self.never.values())
         if "/" in key and not key.startswith(("premise:", "assumption:")):
             part, whole = key.split("/")
             a, b = self(part), self(whole)
@@ -217,6 +227,11 @@ class Recount:
             return self.tally(part, m[3])
         red = [r for r in rows if r["now"] == "red"]
         conditional = [r for r in rows if r["now"] == "conditional"]
+        if key == "given":
+            green = [r for r in rows if r["now"] == "green"]
+            if any(r.get("given") not in ("0", "1") for r in green):
+                return "unknown"
+            return sum(r["given"] == "1" for r in green)
         simple = {
             "nolevel3": lambda: sum(bool(r["nolevel3"]) for r in rows),
             "memory": lambda: sum(r["memory"] == "1" for r in rows),
@@ -329,12 +344,12 @@ class Checker:
             if m:
                 groups[m[1]] = sorted(i[len("module-"):] for i in page.ids if i.startswith("module-"))
         where = Counter(m for ms in groups.values() for m in ms)
-        listed = {r["module"] for r in self.rows if r["now"] != "gone"}
+        listed = {r["module"] for r in self.rows if r["now"] not in NEVER}
         for m in sorted(listed):
             if where[m] != 1:
                 self.problem("group pages", f"the module {m} is on {where[m]} group pages")
         for m in sorted(set(where) - listed):
-            self.problem("group pages", f"the module {m} is on a group page but has no name that exists")
+            self.problem("group pages", f"the module {m} is on a group page but has no name that can be proved")
         return groups
 
     def documents(self):
@@ -347,6 +362,11 @@ class Checker:
     def numbers(self):
         count = Recount(self.rows, self.groups(), self.documents())
         for name, page in self.pages.items():
+            if name in ("index.html", "how.html", "progress.html"):
+                keys = {key for _, key, _ in page.data}
+                for key in ("green", "given", "initializers"):
+                    if key not in keys:
+                        self.problem(name, f"missing {key} count")
             for value, key, text in page.data:
                 if key is None:
                     self.problem(name, f"a data element with no key ({text})")
@@ -409,9 +429,13 @@ class Checker:
                 said.add((m[1], m[2], int(m[3].replace(",", ""))))
         if said != arrows:
             self.problem("progress.html", f"{len(said ^ arrows)} arrows of the graph differ from the census")
-        for g, label in re.findall(r'<a href="progress-([^"]+)\.html"><title>[^<]*</title>.*?'
+        for g, title, label in re.findall(r'<a href="progress-([^"]+)\.html"><title>([^<]*)</title>.*?'
                                    r'<text[^>]*>[^<]*</text><text[^>]*>([^<]*)</text></a>', svg[0]):
             green, names = count(f"g:{g}:green"), count(f"g:{g}:names")
+            parts = [(count(f"g:{g}:{c}"), model.COLUMN_TITLES[c].lower()) for c in COLUMNS]
+            said = ", ".join(f"{n:,} {category}" for n, category in parts if n)
+            if title != f"{g}: {names:,} names, {said}":
+                self.problem("progress.html", f"wrong category counts in graph title for {g}")
             if label != f"{100 * green / names:.0f}% green of {names:,}":
                 self.problem("progress.html", f"the graph says {label} of {g}")
 

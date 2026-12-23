@@ -40,7 +40,7 @@ which holds of every C function at a void parameter, since the C function does n
 `nowCall` calls `nowKept` and passes it the world token, an erased argument, which the emitter
 leaves out of the C call. Its module has the members `nowCall` and `nowKept`, and the body validator
 takes the call of a member at its void parameters in the body of another member
-(`BodyModule.checkMemberCall`, `CalleeBodyReadyWith.ordinaryMemberCall`): the C function of the
+(`BodyModule.checkMemberCall`, `BodyReadyWith.ordinaryMemberCall`): the C function of the
 callee runs from the arguments at the parameters that are not void, and the calls of the members
 refine from those arguments (`EntriesCallee.ofReady`). So `nowCall` is certified. This is one
 example: the check and its proof hold for every such call of every module.

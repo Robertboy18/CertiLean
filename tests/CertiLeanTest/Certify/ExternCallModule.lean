@@ -27,7 +27,7 @@ import CertiLean.Tactic.Kernel
   that the lowered file adds under `lean_uint8_dec_eq` (`decEqTarget`).
 * `bodyReady`: the body validator (`body_ready` under `BodyProfile.dispatcher`, with the call
   table `[decEqTarget]`) certifies the body over `functions`, the extern call by the case
-  `CalleeBodyReadyWith.externCall`. `readyCallee`: the `ReadyCallee` of `isZero` from it.
+  `BodyReadyWith.externCall`. `readyCallee`: the `ReadyCallee` of `isZero` from it.
 * `primitiveRuns`: the primitive calls refine over `functions` (`CallsRefine.or` of
   `CallsRefine.of_eq_none` at `isZero`, which no primitive call answers, and
   `UInt8DecEq.callsRefine`). This map gives `UInt8.decEq`, a name the primitives call, a
@@ -159,7 +159,7 @@ def decEqTarget : CallTarget input.program functions where
 
 /-- **The body of `isZero` is certified over `functions`**: one kernel evaluation of the body
 validator under `BodyProfile.dispatcher` with the call table `[decEqTarget]`; the call of
-`UInt8.decEq` is the case `CalleeBodyReadyWith.externCall`. -/
+`UInt8.decEq` is the case `BodyReadyWith.externCall`. -/
 theorem bodyReady :
     CalleeBodyReady input.programCertificate input.program (dispatcher input.program)
       dispatcherIds P primitives functions (ready.callee input.program (dispatcher input.program))

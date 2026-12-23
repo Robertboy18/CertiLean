@@ -7,8 +7,8 @@ import CertiLean.Runtime.Contract.Number
 /-!
 # Scalar branches of the unary integer contracts
 
-`lean_int_trailing_zeros` casts a signed scalar to `size_t` and counts the
-low zero bits, returning zero on the zero word. The cast preserves the count
+`lean_nat_trailing_zeros` counts the low zero bits of the unboxed word, returning zero on the zero
+word. `lean_int_trailing_zeros` first casts a signed scalar to `size_t`. The cast preserves the count
 for every width large enough to represent the magnitude.
 `negativeFast` checks the nonallocating case of `lean_int_neg_succ_of_nat`.
 -/
@@ -49,11 +49,23 @@ theorem trailingZeros_unsigned {i : Int} {w : Nat} (fits : i.natAbs < 2 ^ w) :
     exact Int.two_pow_trailingZeros_add_one_not_dvd nonzero
       (Int.dvd_trans (pow _ _ h) ((same (Nat.le_of_lt lt)).mpr (Int.two_pow_trailingZeros_dvd zero)))
 
+/-- On every tagged natural number the count of its word meets the contract and fits a tagged result.
+The input memory is unchanged. -/
+theorem natTrailing_model (ghost : MpzGhost) (m : Memory.State) {n : Nat} (small : n < 2 ^ 63) :
+    trailing.Domain .nat ghost m [.long (taggedWord n)] n.trailingZeros ∧
+      NatArith.Builds ghost m n.trailingZeros (.long (taggedWord n.trailingZeros)) m := by
+  have lt : n.trailingZeros < 63 := by
+    by_cases h : n = 0
+    · rw [h]; decide
+    exact Nat.trailingZeros_lt_of_lt_two_pow h small
+  exact ⟨⟨_, n, rfl, congrArg (Option.map Int.ofNat) (MpzGhost.natOf_taggedWord ghost m small),
+    Nat.lt_trans lt (by decide), rfl⟩, .inl ⟨Nat.lt_trans lt (by decide), rfl, rfl⟩⟩
+
 /-- On every signed scalar the unsigned LP64 count meets the contract and
 fits a tagged result. The input memory is unchanged. -/
 theorem trailing_model (ghost : MpzGhost) (m : Memory.State) {i : Int} (small : IntSmall i) :
     let n := (i % 2 ^ 64).toNat.trailingZeros
-    trailing.Domain () ghost m [.long (taggedWord (intPayload i))] n ∧
+    trailing.Domain .int ghost m [.long (taggedWord (intPayload i))] n ∧
       NatArith.Builds ghost m n (.long (taggedWord n)) m := by
   have fits : i.natAbs < 2 ^ 64 := by unfold IntSmall at small; omega
   have count : (i % 2 ^ 64).toNat.trailingZeros = i.trailingZeros := by
@@ -66,7 +78,7 @@ theorem trailing_model (ghost : MpzGhost) (m : Memory.State) {i : Int} (small : 
     exact Nat.trailingZeros_lt_of_lt_two_pow (by omega) fits
   dsimp only
   rw [count]
-  exact ⟨⟨_, i, rfl, IntArith.intOf_tagged _ _ small, Nat.lt_trans lt (by decide), rfl⟩,
+  exact ⟨⟨_, i, rfl, IntArith.intOf_tagged ghost m small, Nat.lt_trans lt (by decide), rfl⟩,
     .inl ⟨Nat.lt_trans lt (by decide), rfl, rfl⟩⟩
 
 /-- The path of `lean_int_neg_succ_of_nat` on which the successor and the

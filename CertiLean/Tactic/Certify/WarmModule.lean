@@ -164,12 +164,52 @@ partial def isScalarIncludes (runtime : Expr) : MetaM Expr := do
   mkExpectedTypeHint proof
     (mkApp (mkConst ``CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer.Includes) runtime)
 
+/-- The proof of `entry ∈ entries` for a table of contracts `entries` that is the registry
+(`Contract.registry`), the contracts of the layer (`Contract.mem_layerRegistry_of_mem_registry`) or
+an append with one of them, from the proof `member` of `entry ∈ Contract.registry`; `none` for
+another table. -/
+partial def registryMember? (entries entry member : Expr) : MetaM (Option Expr) := do
+  if entries.isConstOf ``Contract.registry then return some member
+  if entries.isConstOf ``Contract.layerRegistry then
+    return some (mkApp2 (mkConst ``Contract.mem_layerRegistry_of_mem_registry) entry member)
+  unless entries.isAppOfArity ``HAppend.hAppend 6 do return none
+  let (left, right) := (entries.getArg! 4, entries.getArg! 5)
+  if let some proof ← registryMember? left entry member then
+    return some (← mkAppM ``List.mem_append_left #[right, proof])
+  let some proof ← registryMember? right entry member | return none
+  return some (← mkAppM ``List.mem_append_right #[left, proof])
+
+/-- The ghost of the outermost contract layer of the runtime interface `runtime` whose table has the
+registry (`registryMember?`), and the proof that `runtime` has the contracts of the registry at it
+(`ContractLayer.Includes`). A contract layer is the union with the calls `ContractLayer.Call` of a
+table, to which `ContractLayer.extend` and `contractArrayRuntimeOver` unfold: its contracts are
+those of its table (`ContractLayer.includesOf_union`), and each union above it keeps them
+(`ContractLayer.Includes.lift`). -/
+partial def registryIncludes (runtime : Expr) : MetaM (Expr × Expr) := do
+  let runtime := runtime.headBeta
+  unless runtime.isAppOfArity ``externalUnion 2 do
+    let some unfolded ← unfoldDefinition? runtime
+      | throwError "no contract layer in the runtime interface {← ppExpr runtime}"
+    return ← registryIncludes unfolded
+  let (base, added) := (runtime.getArg! 0, runtime.getArg! 1)
+  if added.isAppOfArity ``ContractLayer.Call 3 then
+    let (entries, ghost) := (added.getArg! 0, added.getArg! 1)
+    let sub? ← withLocalDecl `entry .strictImplicit (mkConst ``Contract.Entry) fun entry => do
+      withLocalDeclD `member (← mkAppM ``Membership.mem #[mkConst ``Contract.registry, entry])
+        fun member => do
+          (← registryMember? entries entry member).mapM (mkLambdaFVars #[entry, member])
+    if let some sub := sub? then
+      return (ghost, ← mkAppM ``ContractLayer.IncludesOf.mono
+        #[mkApp3 (mkConst ``ContractLayer.includesOf_union) entries base ghost, sub])
+  let (ghost, includes) ← registryIncludes base
+  return (ghost, mkApp4 (mkConst ``ContractLayer.Includes.lift) base ghost includes added)
+
 /-- The stored value and the proof of `OnceInitRefinesAt program runtime function value` at the
-runtime map `runtime` of a counted claim (`fun entry entryHeap => ContractLayer.extend inner
-ghost`) from the theorem `computes` of `Once.initializerComputes`: at each `entry` and
+runtime map `runtime` of a counted claim (at each entry world and entry heap a runtime with a
+contract layer) from the theorem `computes` of `Once.initializerComputes`: at each `entry` and
 `entryHeap`, `computes` at `runtime entry entryHeap`, with, when it takes the hypotheses of the
-contracts (`Calls.contractRuntimePremises`), the ghost of the outer contract layer, its contracts
-(`ContractLayer.includes_extend`) and the adapted `lean_is_scalar` (`isScalarIncludes`); then
+contracts (`Calls.contractRuntimePremises`), the ghost of the contract layer, its contracts
+(`registryIncludes`) and the adapted `lean_is_scalar` (`isScalarIncludes`); then
 `OnceInitRefinesAt.of_computes_tagged` at the tagged word of `lean_box(p)` with `p` below the
 small-number bound of the 64-bit runtime (by `decide`), with the stored value `.tagged p`, or
 `OnceInitRefinesAt.of_computes_scalar` at the Clight value of a scalar `s`, with `.scalar s`. The
@@ -188,12 +228,10 @@ def initRefinesAtProof (program function runtimeMap : Expr) (computes : Name) :
       statement := body.instantiate1 runtime
   if let .forallE _ domain _ _ := statement then
     if domain.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.MpzGhost then
-      unless runtime.isAppOfArity ``CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.extend 2 do
-        throwError "the runtime interface {← ppExpr runtime} is no contract layer"
-      let (inner, ghost) := (runtime.getArg! 0, runtime.getArg! 1)
-      let premises := #[ghost,
-        mkApp2 (mkConst ``CertiLean.CompCert.V318.Concrete.Runtime.ContractLayer.includes_extend)
-          inner ghost, ← isScalarIncludes runtime]
+      let (ghost, contracts) ← registryIncludes runtime
+      let contracts ← mkExpectedTypeHint contracts
+        (mkApp2 (mkConst ``ContractLayer.Includes) runtime ghost)
+      let premises := #[ghost, contracts, ← isScalarIncludes runtime]
       applied := mkAppN applied premises
       statement ← Meta.instantiateForall statement premises
   if let .forallE _ unit body _ := statement then
@@ -570,8 +608,8 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
       #[profileE, moduleE, declarationsE, calleeE, witnessE, codeE]
     let type ← mkAppM ``CalleeBodyReadyWith
       #[certificateE, programE, runtimeE, mkConst ``EndToEnd.dispatcherIds, declarationsE,
-        primitivesE, functionsE, calleeE, mkConst ``Bool.false, staticsE, cellsE,
-        mkConst ``Bool.false, mkConst ``Bool.false, codeE]
+        primitivesE, functionsE, ← Body.joinedCallee calleeE, mkConst ``Bool.false, staticsE,
+        cellsE, mkConst ``Bool.false, mkConst ``Bool.false, codeE]
     let goal ← mkFreshExprMVar type
     Body.applyWith goal.mvarId! ``BodyModule.validate_sound
       #[← mkExpectedTypeHint

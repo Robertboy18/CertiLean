@@ -200,7 +200,7 @@ theorem entryCountedCallRun_zero
 
 /-- A `CountedBodyReady` body without shapes at the zero floor is certified by
 `CalleeBodyReadyAt … true`: a `CalleeBodyReady` body by `CalleeBodyReady.counted`, an increment
-`inc x n c false` with `n ≤ 0x10000` by `CalleeBodyReadyWith.inc`, the persistent increments and
+`inc x n c false` with `n ≤ 0x10000` by `BodyReadyWith.inc`, the persistent increments and
 decrements by the constructors of the same name, and no single decrement is at the zero floor
 (`0 < floor x` fails). -/
 theorem calleeBodyReadyAt

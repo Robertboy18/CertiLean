@@ -47,9 +47,9 @@ namespace BoundedWordCall
 
 variable {bound : Nat} {evaluate : Name → List Runtime.Value → Runtime.State → Option UInt32}
 
-/-- An exclusive call uses the current state. A shared call can first
-increment each captured argument once. The arity cap leaves at most
-`16 - args.length` captured arguments. -/
+/-- An exclusive call starts from the state without the closure. A shared call starts after one
+increment of each captured argument and the release of the closure, which raises no count. The
+arity cap leaves at most `16 - args.length` captured arguments. -/
 private theorem transfer
     {call other : Name → List Runtime.Value → Runtime.State → Runtime.State → Runtime.Value → Prop}
     {closure result : Runtime.Value} {args : List Runtime.Value} {state later : Runtime.State}
@@ -57,17 +57,19 @@ private theorem transfer
       ∀ f values stop out, call f values start stop out ↔ other f values start stop out)
     (applied : MatchedApplyClosure call closure args state later result) :
     MatchedApplyClosure other closure args state later result := by
-  rcases applied with ⟨exclusive, kept⟩ | ⟨shared, kept⟩
-  · obtain ⟨a, obj, f, fixed, stop, eq, found, one, payload, pos, size, called, erased⟩ := exclusive
-    have sameHere := same state ((HeapBudget.of_heap rfl rfl).mono (Nat.zero_le _))
-    exact .inl ⟨⟨a, obj, f, fixed, stop, eq, found, one, payload, pos, size,
-      (sameHere _ _ _ _).mp called, erased⟩,
-      fun a f vs t v h run => kept a f vs t v h ((sameHere _ _ _ _).mpr run)⟩
-  · obtain ⟨a, obj, f, fixed, start, stop, eq, found, many, payload, pos, size, inc, called,
-      release⟩ := shared
-    have sameThere := same start (inc.heapBudget.mono (by omega))
-    exact .inr ⟨⟨a, obj, f, fixed, start, stop, eq, found, many, payload, pos, size,
-      inc, (sameThere _ _ _ _).mp called, release⟩, kept⟩
+  rcases applied with exclusive | ⟨shared, kept⟩
+  · obtain ⟨a, obj, f, fixed, eq, found, one, payload, pos, size, called⟩ := exclusive
+    have sameHere := same (state.eraseObject a)
+      ((HeapBudget.of_counts fun _ _ counts => counts.erase _).mono (Nat.zero_le _))
+    exact .inl ⟨a, obj, f, fixed, eq, found, one, payload, pos, size,
+      (sameHere _ _ _ _).mp called⟩
+  · obtain ⟨a, obj, f, fixed, more, start, eq, found, many, payload, pos, size, inc, release,
+      called⟩ := shared
+    have sameThere := same start
+      ((inc.heapBudget.trans (.of_counts fun _ _ counts => release.heapCountsAtMost counts)).mono
+        (by omega))
+    exact .inr ⟨⟨a, obj, f, fixed, more, start, eq, found, many, payload, pos, size, inc, release,
+      (sameThere _ _ _ _).mp called⟩, kept⟩
 
 /-- At a reached caller with room for the captured arguments, adding the
 input bound does not exclude or introduce any matched application. -/
@@ -104,11 +106,9 @@ private theorem afterApplication {closure result : Runtime.Value} {args : List R
     {state later : Runtime.State}
     (applied : MatchedApplyClosure (BoundedWordCall bound evaluate) closure args state later result) :
     HeapCountsAtMost bound later := by
-  rcases applied with ⟨exclusive, _⟩ | ⟨shared, _⟩
-  · obtain ⟨address, _, _, _, _, _, _, _, _, _, _, called, rfl⟩ := exclusive
-    exact (called.2.1.heapCountsAtMost called.1).erase address
-  · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, called, release⟩ := shared
-    exact release.heapCountsAtMost (called.2.1.heapCountsAtMost called.1)
+  rcases applied with ⟨_, _, _, _, _, _, _, _, _, _, called⟩ |
+    ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, called⟩, _⟩ <;>
+    exact called.2.1.heapCountsAtMost called.1
 
 /-- Releases preserve the input count bound. The same budget is available
 after either an exclusive or a shared closure application. -/

@@ -5,6 +5,7 @@ import CertiLean.Assumption
 import CertiLean.Source.Claim.CallTable
 import CertiLean.Source.Claim.ArrayCall
 import CertiLean.Tactic.Header.Domain
+import CertiLean.Tactic.Header.Inline.Step
 
 /-!
 # Claims for calls through a runtime table
@@ -15,7 +16,8 @@ separate theorem after a negative lookup rules out the consuming constructor.
 A table (`Source.Model.CallTable`) gives each of its operations a source step, which may exist on a
 part of the arguments only. `claimDomains` reads those restrictions off the tables that a statement
 names (`claimTables`), for the operations that the code calls, so a new table or operation needs
-no entry here. These functions are text: they prove nothing, and no verdict reads them.
+no entry here. `rowDomains` reads them off the claim of an inline body that states a step of its
+own. These functions are text: they prove nothing, and no verdict reads them.
 -/
 
 namespace CertiLeanCertify
@@ -24,9 +26,17 @@ open Lean Meta
 open CertiLean.Source.Model (CallTable)
 
 /-- A local module uses the same memory invariant as one function on the
-selected table. A table or header that cannot be read stays unclassified. -/
-def tableClaim? (name : Name) (args : Array Expr) (bytes : String) :
+selected table. A table or header that cannot be read stays unclassified, and so does the claim of
+an inline body whose tie has a condition that `Header.Inline.tieText?` cannot name. The conditions
+of such a tie on the memory of the caller are the premises. -/
+def tableClaim? (env : Environment) (name : Name) (args : Array Expr) (bytes : String) :
     Option (Array String × String) := do
+  if name == ``CertiLean.Tactic.Header.Inline.Refines then
+    let (premises, ties) ← CertiLean.Tactic.Header.Inline.tieText? env (← args[1]?)
+    let under := if ties.isEmpty then "" else s!", under {" and ".intercalate ties.toList}"
+    return (premises, s!"every program that defines the C function and what its body calls as \
+      lean.h does, at every runtime with the data layers and the contracts of the external \
+      functions that the body calls{under}")
   if name == `CertiLean.EndToEnd.ScalarTable.IndexedRefines then
     let layout ← match args[0]?.bind (·.getAppFn.constName?) with
       | some `CertiLean.Source.Model.ScalarKind.byte => some "byte array"
@@ -41,6 +51,7 @@ def tableClaim? (name : Name) (args : Array Expr) (bytes : String) :
         | some `CertiLean.Source.Model.RuntimeTable.ip => some `CertiLean.EndToEnd.IPRefines
         | some `CertiLean.Source.Model.RuntimeTable.writes => some `CertiLean.EndToEnd.ByteWriteRefines
         | some `CertiLean.Source.Model.RuntimeTable.numbers => some `CertiLean.EndToEnd.NumberCallRefines
+        | some `CertiLean.Source.Model.RuntimeTable.scalars => some `CertiLean.EndToEnd.ScalarExportRefines
         | _ => none
       let header ← match args[1]?.bind (·.getAppFn.constName?) with
         | some `Bool.true => some ", with the generated projection helpers"
@@ -58,6 +69,10 @@ def tableClaim? (name : Name) (args : Array Expr) (bytes : String) :
       form #[] "EndToEnd.floatCallRuntime with the contracts of lean_float_array_size, \
         lean_float_array_fget and lean_float_array_uget on binary64 payloads, under the MPZ tie \
         at every ghost of the route and the scalar array tie"
+  | `CertiLean.EndToEnd.ScalarExportRefines =>
+      form #[] "EndToEnd.scalarExportRuntime with the contracts of lean_float_to_bits, \
+        lean_float_of_bits, lean_float_isnan, lean_float_isfinite and lean_float_isinf and those of \
+        lean_float32, at every ghost of the route"
   | `CertiLean.EndToEnd.ByteWriteRefines =>
       form #["ByteWrite.Tied caller"] "EndToEnd.byteWriteRuntime with byte array reads and \
         the contracts of lean_byte_array_push and lean_byte_array_copy_slice on \
@@ -223,29 +238,58 @@ where
         (← closedValues domain).flatMapM fun argument => complete (mkApp e argument)
     | _ => return #[e]
 
+/-- `e` with every `match` on a constructor replaced by its case. -/
+def reduceMatchers (e : Expr) : MetaM Expr :=
+  Meta.transform e (post := fun e => return match ← reduceMatcher? e with
+    | .reduced e => .visit e
+    | _ => .done e)
+
+/-- The conditions of the source step `step` on the call, as text: `step` at the arguments
+`arguments`, the state `state`, the state after the call `after` and the result `result`, unfolded,
+and, under its leading existentials, its conditions with `after` and `result` existentially
+projected (`inputConditions`: the shape of the argument list first, the conditions nested under a
+later existential or a disjunction with their binders, and the conditions that still name an output
+under one existential over them), with the abbreviations of the source model unfolded
+(`Header.sourceAbbreviation`, with the case of the operation of each `match`), and with a
+disjunction, and an existential before the last condition, in parentheses, so that their conjunction
+reads as one. The definitions that `expands` selects are unfolded too. -/
+def stepConditions (step : Expr) (expands : Name → Bool := fun _ => false) :
+    MetaM (Array String) := do
+  let env ← getEnv
+  forallTelescope (← whnf (← inferType step)) fun binders _ => do
+    let [arguments, state, after, result] ← binders.toList.mapM inferType | return #[]
+    withLocalDeclD `arguments arguments fun arguments =>
+    withLocalDeclD `state state fun state =>
+    withLocalDeclD `after after fun after =>
+    withLocalDeclD `result result fun result => do
+      let unfolded ← whnf (mkAppN step #[arguments, state, after, result])
+      underExists unfolded fun body => do
+        let mut texts := #[]
+        let conditions ← inputConditions #[after.fvarId!, result.fvarId!] body
+        for (condition, index) in conditions.zipIdx do
+          let shown ← ppExpr (← reduceMatchers (← deltaExpand condition fun name =>
+            CertiLean.Tactic.Header.sourceAbbreviation env name || expands name))
+          let open? := (condition.app2? ``Or).isSome ||
+            (condition.isAppOfArity ``Exists 2 && index + 1 < conditions.size)
+          texts := texts.push (if open? then s!"({shown})" else s!"{shown}")
+        return texts
+
 /-- The domains of the source steps of the calls `names` in the tables `tables` (`CallTable`): for
-each operation of a table whose Lean constant is in `names`, its source step `CallTable.Step` at
-the arguments `arguments`, the state `state`, the state after the call `after`
-and the result `result`, unfolded, and, under its leading existentials, its conditions with
-`after` and `result` existentially projected (`inputConditions`: the shape of the argument list
-first, the conditions nested under a later existential or a disjunction with their binders, and
-the conditions that still name an output under one existential over them), with the
-abbreviations of the source model unfolded (`Header.sourceAbbreviation`), as the text
-`name: c₁ ∧ … ∧ cₙ (T.Step)` for the table `T.table`, with a disjunction, and an existential
-before the last condition, in parentheses, so the text reads as the conjunction; none for an
-operation with no such conjunct. A name in two tables is stated once, at the first of them: the
-tables of the reads and of the writes of a byte array have the same step at a read
-(`RuntimeTable.same_step_of_name`). The source model
+each operation of a table whose Lean constant is in `names`, the conditions of its source step
+`CallTable.Step` (`stepConditions`), as the text `name: c₁ ∧ … ∧ cₙ (T.Step)` for the table
+`T.table`, with the definition of the step at the end, here `T.Step`; none for an operation with no such condition. A name in two tables is stated once, at
+the first of them: the tables of the reads and of the writes of a byte array have the same step at
+a read (`RuntimeTable.same_step_of_name`). The source model
 has no step of the operation where they fail, so the claim says nothing about the runs that call
-it there: `Array.push` steps only on an array object with the single-threaded count one and a
-free slot (`size < capacity`), the branch of `lean_array_push` that writes in place, and a push
-on a shared or full array, which copies or grows it in C, has no source step;
+it there: in `ArrayOp.table` the step `Array.push` exists only on an array object with the
+single-threaded count one and a free slot (`size < capacity`), the branch of `lean_array_push` that
+writes in place, and a push on a shared or full array, which copies or grows it in C, has no source
+step (in `ArrayOp.countedTable`, the table of the counted route, it has one);
 `String.Pos.Raw.get'` only at a valid position that is not the end, a condition nested under the
 existential of its proof; `Thunk.get` only at a forced thunk, whose payload holds the cached
 value, the branch of `lean_thunk_get_own` that reads it, while an unforced thunk, which C forces,
 has no source step; and `Int.trailingZeros` only below `2 ^ 64`, the range of its `size_t`. -/
 def tableDomains (tables names : Array Name) : MetaM (Array String) := do
-  let env ← getEnv
   let mut domains := #[]
   let mut stated : NameSet := {}
   for table in tables do
@@ -256,26 +300,15 @@ def tableDomains (tables names : Array Name) : MetaM (Array String) := do
       if !names.contains name || stated.contains name then continue
       stated := stated.insert name
       let step ← mkAppM ``CallTable.Step #[tableE, operation]
-      let texts ← forallTelescope (← whnf (← inferType step)) fun binders _ => do
-        let [arguments, state, after, result] ← binders.toList.mapM inferType | return #[]
-        withLocalDeclD `arguments arguments fun arguments =>
-        withLocalDeclD `state state fun state =>
-        withLocalDeclD `after after fun after =>
-        withLocalDeclD `result result fun result => do
-          let unfolded ← whnf (mkAppN step #[arguments, state, after, result])
-          underExists unfolded fun body => do
-            let mut texts := #[]
-            let conditions ← inputConditions #[after.fvarId!, result.fvarId!] body
-            for (condition, index) in conditions.zipIdx do
-              let shown ← ppExpr (← deltaExpand condition
-                (CertiLean.Tactic.Header.sourceAbbreviation env))
-              let open? := (condition.app2? ``Or).isSome ||
-                (condition.isAppOfArity ``Exists 2 && index + 1 < conditions.size)
-              texts := texts.push (if open? then s!"({shown})" else s!"{shown}")
-            return texts
+      -- The definition that the table has as this step: `ArrayOp.Step`, or `ArrayOp.CountedStep`.
+      let head := (← whnfHeadPred step fun e => return e.isAppOf ``CallTable.Step).getAppFn
+      let origin := match head.constName? with
+        | some (.str rest last) => s!"{rest.getString!}.{last}"
+        | _ => s!"{table.getPrefix.getString!}.Step"
+      let texts ← stepConditions step
       unless texts.isEmpty do
         domains := domains.push
-          s!"{name}: {" ∧ ".intercalate texts.toList} ({table.getPrefix.getString!}.Step)"
+          s!"{name}: {" ∧ ".intercalate texts.toList} ({origin})"
   return domains
 
 /-- `tableDomains` at the table of the `Array`, `String` and `Thunk` calls. -/
@@ -288,5 +321,38 @@ def claimDomains (refines : Name) (names : Array Name) : MetaM (Array String) :=
   let env ← getEnv
   let some info := env.find? refines | return #[]
   tableDomains (claimTables env info.type) names
+
+/-- Whether a module of `Tactic.Header.Inline` defines the proposition `name`, such as
+`ScalarArray.Written`: a condition of its steps that a reader of the report cannot look up. -/
+def stepPredicate (env : Environment) (name : Name) : Bool :=
+  (`CertiLean.Tactic.Header.Inline).isPrefixOf name &&
+    (env.find? name).any (·.type.getForallBody.isProp)
+
+open CertiLean.Tactic.Header.Inline in
+/-- The domain of `name` when its theorem `refines` is a claim of an inline body
+(`Header.Inline.Refines`) that states a source step `S` of its own (`Step.of _ S _` or
+`Step.given name S`), such as `ScalarGet.GetOrZero`: the text `name: c₁ ∧ … ∧ cₙ (S)` of the
+conditions of the step (`stepConditions`), with the propositions unfolded that belong to it
+(`stepPredicate`). For the calls of a function of an argument and a proof about it
+(`Step.guarded`), the text `name: P (Step.guarded)` of the proposition `P` that the Lean function
+asks. None for a step of a table or a primitive, whose domains `claimDomains` and
+`Header.stepDomains` give, and for `Step.unary`, which takes every argument of the Lean function. -/
+def rowDomains (refines name : Name) : MetaM (Array String) := do
+  let env ← getEnv
+  let some info := env.find? refines | return #[]
+  forallTelescope info.type fun _ claim => do
+    unless claim.isAppOfArity ``Refines 3 do return #[]
+    let step := claim.getArg! 0
+    let step := if step.isAppOfArity ``Step.of 3 || step.isAppOfArity ``Step.given 2 then
+      step.getArg! 1 else step
+    let some head := step.getAppFn.constName? | return #[]
+    if [``CallTable.Step, ``CertiLean.Source.Model.Prim, ``Step.unary].contains head then return #[]
+    if head == ``Step.guarded then
+      return ← forallBoundedTelescope (← inferType step.appArg!) (some 2) fun arguments _ => do
+        let some proof := arguments[1]? | return #[]
+        return #[s!"{name}: {← ppExpr (← inferType proof)} (Step.guarded)"]
+    let texts ← stepConditions step (stepPredicate env)
+    return if texts.isEmpty then #[] else
+      #[s!"{name}: {" ∧ ".intercalate texts.toList} ({head.getString!})"]
 
 end CertiLeanCertify

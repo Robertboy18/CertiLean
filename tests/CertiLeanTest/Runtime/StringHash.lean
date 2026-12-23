@@ -40,12 +40,12 @@ example (memory : Memory.State) (base : Runtime.Interface) (ghost : MpzGhost) :
   obtain ⟨holds, -⟩ := fresh
   have value : CertiLean.EmitC.ToClight.stringHash "héllo ∀" = 13126460605370913763 := by
     decide +kernel
-  have model := Contract.stringHashModel_eq holds
-  obtain ⟨result, model', call⟩ := Contract.externalCall_stringHash base ghost holds
+  have model := Contract.stringHashModel_eq (stringRep_object holds)
+  obtain ⟨result, model', call⟩ := Contract.externalCall_stringHash base ghost (stringRep_object holds)
   rw [model, Option.some.injEq] at model'
   subst model'
   rw [value] at model call
-  exact ⟨stringMemory, _, holds, model, ⟨_, _, rfl, holds, by rw [value], rfl⟩, call⟩
+  exact ⟨stringMemory, _, holds, model, ⟨_, _, rfl, stringRep_object holds, by rw [value], rfl⟩, call⟩
 
 /-- The contract row of `String.hash` is `Contract.stringHashEntry`. -/
 example : contract_rows% [String.hash] = [Contract.stringHashEntry] := rfl

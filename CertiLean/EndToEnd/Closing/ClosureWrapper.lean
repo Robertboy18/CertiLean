@@ -421,7 +421,7 @@ theorem ModuleEntryClosureSpinesRefinesTo.wrapperThen (init : ForwardScalars)
       (primitives := { prim with call := R }) (fact := fun _ => True)
       (fun _ _ _ _ _ => by
         unfold ClosureCountedRecursive ClosureCountedRecursiveWith
-        exact CalleeBodyReadyWith.closureReturnAt (primitives := prim) (R := R)
+        exact BodyReadyWith.closureReturnAt (primitives := prim) (R := R)
           checked base (fun _ _ _ _ _ called => called.1) refined.1 (fun _ _ => refined.2)
           pointers (counted := false) ready (calls := false) nofun nofun top.returnTypesReady)
       binding

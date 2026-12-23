@@ -51,6 +51,9 @@ namespace CertiLean.Tactic.DecideTests.LinkedPasses
 
 open Lean Compiler.LCNF
 
+-- These tests are about proofs from certified C code, so Lean's kernel decision does not run.
+set_option certified.kernelShare 0
+
 /-- A pass of the impure phase that applies `change` to the impure declaration of `flip` and keeps
 every other declaration. -/
 def onFlip (change : Decl .impure → CompilerM (Decl .impure)) : Pass :=

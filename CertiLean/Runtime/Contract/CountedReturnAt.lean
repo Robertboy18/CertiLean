@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Contract.Counted
 import CertiLean.Runtime.Contract.OwnedBigRun
+import CertiLean.Simulation.Concrete.Closure.ApplyNode
 import CertiLean.Simulation.Concrete.Closure.RefCountWith
 import CertiLean.Simulation.Concrete.Heap.CountedObjTag
 import CertiLean.Simulation.Concrete.Body.ScalarShaped
@@ -16,7 +17,7 @@ import CertiLean.Simulation.Concrete.Body.OnceReadLet
 /-!
 # The counted route of a callee body at the counts and a further invariant
 
-`CalleeBodyReadyWith.countedReturnRecursiveAtGuarded`: every body certified by
+`BodyReadyWith.countedReturnRecursiveAtGuarded`: every body certified by
 `CalleeBodyReadyWith … counted statics.pointers cells false false code` has a simulation under the
 entry premises `CountsReady headroom`, the facts `Q → GuardedAt calls sourceJoins state code` of
 the setter check (for a proposition `Q` under which the primitives keep counted objects counted
@@ -89,7 +90,7 @@ private theorem countedAboveTo {program : CheckedProgram} {runtime : Runtime.Int
 module `P` in the checked program `program` assembled from `certified` (`checkedProgramInput`),
 emitted in the context of the function section `resolved` (`baseContext_eq`), and a call relation
 `R` contained in the closed calls of `P` over `primitives` (`closed`): every body `code` certified
-by `CalleeBodyReadyWith … counted statics.pointers cells false false code` whose returns have the
+by `BodyReadyWith … counted statics.pointers cells false false applies code` whose returns have the
 representation of `returnType`, at headroom `0` when `counted = true` (`atZero`), has a simulation
 in `callee.lowered` under the entry premises `CountsReady headroom`, the facts
 `Q → GuardedAt calls sourceJoins state code` of the setter check and `extra` to the
@@ -106,10 +107,12 @@ primitives of the body keep counted objects counted (`keepsOf`, calls and closur
 too at `calls = true`) and which holds when the body is counted (`qOf`): each step keeps the facts
 (`GuardedAt.letStep`, `GuardedAt.write`, `GuardedAt.cases`, `GuardedAt.increment`), and a tag
 update or object store reads a counted object from them (`GuardedAt.counted`), as in
-`CalleeBodyReadyWith.countedReturnRecursiveGuarded`. The proof is an induction on `ready`, one
-`…With` step per construct.
+`CalleeBodyReadyWith.countedReturnRecursiveGuarded`. A body with closure applications
+(`applies = true`) also asks that the applications of the primitives keep `extra` at `headroom`
+(`applications`, `ApplicationsKeep`), so `extra` holds the closure blocks of the source heap. The
+proof is an induction on `ready`, one `…With` step per construct.
 -/
-theorem CalleeBodyReadyWith.countedReturnRecursiveAtGuarded
+theorem BodyReadyWith.countedReturnRecursiveAtGuarded
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -218,12 +221,13 @@ theorem CalleeBodyReadyWith.countedReturnRecursiveAtGuarded
     {counted : Bool}
     (atZero : counted = true → headroom = 0)
     (qOf : counted = true → Q)
+    {applies : Bool}
     {code : Code .impure}
     {statics : StaticValues}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
     (ready :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted statics.pointers cells false false code)
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted statics.pointers cells false false applies code)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -252,7 +256,11 @@ theorem CalleeBodyReadyWith.countedReturnRecursiveAtGuarded
     (staticReads :
       ∀ entry ∈ statics.pointers, ∀ {arguments state finalState result},
         R entry.1 arguments state finalState result →
-          finalState = state ∧ result = statics.value entry.1) :
+          finalState = state ∧ result = statics.value entry.1)
+    (applications :
+      applies = true →
+        ApplicationsKeep runtime projectionIds primitives.applyClosure headroom extra := by
+      exact fun allowed => absurd allowed Bool.false_ne_true) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
       { primitives with call := R } projectionIds callee.directContext callee.lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
@@ -420,7 +428,15 @@ theorem CalleeBodyReadyWith.countedReturnRecursiveAtGuarded
             exact keeps.allocateConstructor holds relation extension
               fun _ _ found => (frames _ _ found).2)
           (nextRecursive returnsReady.letDecl_next)
-  | checkedDec allowed | mixedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | checkedDec allowed | mixedDec allowed | externalDec allowed =>
+      exact absurd allowed Bool.false_ne_true
+  | apply allowed header value_eq size_eq objectType bounded argumentTypes erasedBox _
+      nextRecursive =>
+      exact
+        LocatedRecursiveWith.applyLet (primitives := { primitives with call := R })
+          checkedProgramInput compatibility (applications allowed) keepsPreserve header value_eq size_eq objectType bounded argumentTypes erasedBox
+          (fun holds _ evaluation q => (holds q).letStep (keepsOf q) evaluation)
+          (nextRecursive returnsReady.letDecl_next)
   | natCall _ call _ _ _ outside stuck =>
       exact LocatedRecursiveWith.of_stuckCall call.value_eq fun _ _ _ _ called =>
         stuck _ _ _ _ (Source.prim_of_closedCall_outside outside (closed _ _ _ _ _ called))
@@ -896,7 +912,7 @@ theorem LocatedRecursiveWith.of_setsGuarded
 
 /--
 **The counted route of a callee body at a further invariant**, under the entry premises
-`CountsReady headroom`, `True` and `extra`: `CalleeBodyReadyWith.countedReturnRecursiveAtGuarded`
+`CountsReady headroom`, `True` and `extra`: `BodyReadyWith.countedReturnRecursiveAtGuarded`
 at `Q := counted = true`, when the primitives keep counted objects counted at a counted body
 (`keepsCounted`) and a counted body passes the setter check from no facts (`guarded`); the facts of
 the check then hold at the entry from no facts (`LocatedRecursiveWith.of_setsGuarded`).
@@ -1055,7 +1071,7 @@ theorem CalleeBodyReadyWith.countedReturnRecursiveAt
           targetLocals rootAllocation))
       code (entryPremises := [CountsReady headroom, fun _ _ _ => True, extra]) :=
   LocatedRecursiveWith.of_setsGuarded guarded
-    (countedReturnRecursiveAtGuarded checkedProgramInput baseContext_eq closed keepsCounted keeps
+    (BodyReadyWith.countedReturnRecursiveAtGuarded checkedProgramInput baseContext_eq closed keepsCounted keeps
       keepsIncrement keepsStore keepsPreserve keepsBox keepsSetTag keepsObjectSet keepsPap refined
       entries room le atZero id ready returnsReady valueTyped filled onceReads placed staticReads)
 

@@ -224,7 +224,7 @@ def taggedPathsPremise (code type : Expr) : TermElabM Expr := do
 /-- The premise `tags` of `ClosureOwnedBodyReady.papCallNodeTaggedAt` of type `type` at the
 generated callee `target` whose body `code` is a tree of `cases` blocks:
 `CasesOnPathsWith.keptFacts_of_closedCall` at `PathsFact.constructors`, the tagged parameters
-`pathsTagged code`, the body by `GeneratedCallee.value`, the identity refinement of the
+`pathsTagged code`, the body by `JoinedCallee.value`, the identity refinement of the
 decrements, the membership of the callee by `member`, the distinct names by `decide`, the
 absence of a primitive by `notPrimitive` and `taggedPathsPremise`. -/
 def pathsTags (member notPrimitive : Expr → TermElabM Expr) (target code type : Expr) :
@@ -241,7 +241,8 @@ def pathsTags (member notPrimitive : Expr → TermElabM Expr) (target code type 
       throwError "counted: the facts of {facts}"
     values[10]!.mvarId!.assign code
     values[13]!.mvarId!.assign (mkApp (mkConst ``pathsTagged) code)
-    values[11]!.mvarId!.assign (← mkAppM ``GeneratedCallee.value #[target])
+    values[11]!.mvarId!.assign
+      (← mkAppM ``JoinedCallee.value #[← Body.joinedCallee target])
     let premise (index : Nat) (proof : Expr → TermElabM Expr) : TermElabM Unit := do
       values[index]!.mvarId!.assign (← proof (← instantiateMVars (← inferType values[index]!)))
     premise 1 identityRefinement

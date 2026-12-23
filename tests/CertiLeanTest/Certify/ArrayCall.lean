@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLeanTest.Certify.EarlierDecision
 import CertiLeanTest.Certify.Verdict
 
 /-!
@@ -48,8 +49,8 @@ the array route certifies it at `counted = true` (`pushGet`, `pushUget`), and so
 `Array.swapAt`, which reads by `Array.getInternal`, writes by `Array.set` and returns the pair
 (`swapIn`; `vectorSwapIn` with the body of `Vector.swapAt`). A body that releases an
 array (`dec`) passes neither
-`ContractLine.check` nor `ContractLine.checkCounted`, and the array route does not take it
-(`sizeOfPushed`).
+`ContractLine.check` nor `ContractLine.checkCounted`, and the array route does not take it; the
+counted route certifies it (`sizeOfPushed`).
 The array route certifies `n` copies of `false` by `Array.replicate` (`falses`, the external
 `lean_mk_array`) and `n` copies of a string (`copies`), whose source step increments the heap
 element `n - 1` times (`lean_inc_ref_n`), at 1 to 65,537 copies; both claims hold with the counts.
@@ -485,10 +486,19 @@ certilean? vectorSwapIn
 def sizeOfPushed (xs : Array Nat) (a : Nat) : Nat := (xs.push a).size
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayCall.sizeOfPushed (witness hole, without node checks): let _x.3 := Array.push ◾ xs.1 a.2; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayCall.sizeOfPushed (witness hole, without node checks): let _x.3 := Array.push ◾ xs.1 a.2; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``sizeOfPushed
+certilean_before_passes sizeOfPushed
+
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (drop warning, all) in
+certilean sizeOfPushed
+
+example := (sizeOfPushed.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
 
 /-- `n` copies of `false`: one call of `Array.replicate` on a boxed scalar element. -/
 def falses (n : Nat) : Array Bool := Array.replicate n false

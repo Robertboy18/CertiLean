@@ -24,13 +24,13 @@ import figures
 import graph
 from layout import HERE, REPO, Site, esc
 from markdown import Renderer, slug
-from model import (CATEGORIES, COLUMNS, COLUMN_TITLES, DEC19_LABELS, LONG, NO_LEVEL3, SHORT, Census, area,
+from model import (CATEGORIES, COLUMNS, COLUMN_TITLES, DEC19_LABELS, LONG, NEVER, NO_LEVEL3, SHORT, Census, area,
                    decide_facts, fmt, lean_version, premise_name, read_rows, source_facts)
 
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December")
 # The order of the names of a module on its group page: what is left first.
-ORDER = ("red", "conditional", "assumed", "green", "nocode", "gone", "missing", "unreported")
+ORDER = ("red", "conditional", "initializers", "assumed", "green", "missing", "unreported")
 FIGURES = {"docs/figures/rocq-vs-lean.png": "figures/rocq-vs-lean.json",
            "docs/figures/leanexe-vs-certilean.png": "figures/leanexe-vs-certilean.json"}
 
@@ -80,7 +80,7 @@ class Build:
         facts.update(source_facts(self.repo, json.loads((HERE / "sources.json").read_text())))
         self.site = Site(self.commit, self.lean, facts)
         self.classes = json.loads((HERE / "classes.json").read_text())
-        self.names = {r.name: r for r in self.census.rows}
+        self.names = {r.name: r for r in self.census.all}
         self.known = {}
         self.pages = {}
 
@@ -108,12 +108,9 @@ class Build:
 
     def name_link(self, name):
         r = self.names[name]
-        group = self.census.group_of.get(r.module)
-        return f"{self.group_page(group)}#{esc(name)}" if group else f"impossible.html#{esc(name)}"
-
-    def module_link(self, module):
-        group = self.census.group_of.get(module)
-        return f"{self.group_page(group)}#module-{esc(module)}" if group else f"impossible.html#module-{esc(module)}"
+        if r.now in NEVER:
+            return f"never.html#{esc(name)}"
+        return f"{self.group_page(self.census.group_of[r.module])}#{esc(name)}"
 
     def fill(self, text, blocks):
         def one(m):
@@ -147,16 +144,22 @@ class Build:
 
     def stats(self):
         n = self.site.num
-        tiles = (("", "names", "names in Init and Std"),
-                 ("", "green", "green: certified, with no premise left"),
+        tiles = (("", "names", "names in Init and Std that can be proved"),
+                 ("", "green", "green"),
+                 ("", "initializers", LONG["initializers"]),
                  ("", "assumed", "green under stated assumptions"),
                  ("", "memory", "green entries that list additional memory premises"),
                  ("open", "conditional", "conditional: certified under premises that are left"),
                  ("left", "red", "red: not certified yet"),
-                 ("impossible", "impossible", "impossible to verify"),
                  ("", "unmeasured", "not measured"))
+
+        def label_html(key, label):
+            if key == "green":
+                return f"green (number assuming that closures passed in as arguments run correctly: {n('given')})"
+            return esc(label)
+
         return ('<div class="stats four">' + "".join(
-            f'<div class="stat {cls}"><div class="n">{n(key)}</div><div class="l">{esc(label)}</div></div>'
+            f'<div class="stat {cls}"><div class="n">{n(key)}</div><div class="l">{label_html(key, label)}</div></div>'
             for cls, key, label in tiles) + "</div>")
 
     def decide_block(self):
@@ -168,10 +171,10 @@ class Build:
         if d["decide:open"]:
             plural = "s" if len(d["open_files"]) > 1 else ""
             text += f"The other {n('decide:open')}, from the test file{plural} {files}, are not. "
-            if d.get("decide:impossible"):
-                reasons = " ".join(re.sub(r"^IMPOSSIBLE to verify in stock Lean:\s*", "", r) for r in d["reasons"])
-                renderer = Renderer(self.site, source)
-                text += (f"They are impossible to verify in stock Lean: {renderer.inline(reasons)} ")
+        if d.get("decide:never"):
+            reasons = " ".join(re.sub(r"^IMPOSSIBLE to verify in stock Lean:\s*", "", r) for r in d["reasons"])
+            text += (f"{n('decide:never')} more goals can never be proved in stock Lean, and are not counted: "
+                     f"{Renderer(self.site, source).inline(reasons)} ")
         return text + f'<a href="{self.blob(source)}">See the inputs and how they ran</a>.</p>'
 
     def readme_section(self, heading):
@@ -203,7 +206,7 @@ class Build:
 
     def categories_table(self):
         rows = []
-        for c in CATEGORIES:
+        for c in (c for c in CATEGORIES if c not in NEVER):
             rows.append(f'<tr><td><span class="key {self.column_of(c)}"></span>{esc(self.label(c))}</td>'
                         f'<td class="num">{self.site.num(c)}</td><td>{esc(self.long(c))}</td></tr>')
         return ('<table class="t"><thead><tr><th>Category</th><th>Names</th><th>What it means</th></tr></thead>'
@@ -221,11 +224,9 @@ class Build:
     # Pages.
 
     def index(self):
-        r = self.names.get("Array.allDiff")
-        if r is None or r.now != "red" or not r.reason.startswith("callee: the body validator leaves"):
-            raise ValueError("index.html says that the body validator stops on Array.allDiff: update it")
         blocks = {"stats": self.stats(), "decide": self.decide_block(), "date": esc(day(self.census_date)),
                   "census": self.census_link(), "lean": esc(self.lean),
+                  "array-result": esc(self.label(self.names["Array.allDiff"].now)),
                   "readme-decide": self.readme_section("What does `certified_decide` prove?")}
         body = self.fill((HERE / "pages/index.html").read_text(), blocks)
         self.add("index.html", "CertiLean", body)
@@ -264,13 +265,13 @@ class Build:
                  f'<p class="page-sub">Every name of Init and Std in Lean {esc(self.lean)}, as certify reports it.'
                  f"</p>",
                  f"<p>The census of commit {self.census_link()} ({esc(day(self.census_date))}) checks the "
-                 f"{n('names')} names of Init and Std in {n('modules')} modules. <strong>{self.site.pct('green', 'names')} "
+                 f"{n('names')} names of Init and Std that can be proved, in {n('modules')} modules. <strong>{self.site.pct('green', 'names')} "
                  f"are green</strong>, against {self.site.pct('dec19:green', 'names')} on December 19.</p>",
                  self.stats(), '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
                  "<h2 id=\"categories\">What the categories mean</h2>", self.categories_table(),
                  f"<p>Look a name up in the <a href=\"names-A.html\">index of names</a>, or follow an area below to "
-                 f"its groups of modules. <a href=\"impossible.html\">The names impossible to verify</a> are listed "
-                 f"with their reasons, and <a href=\"changes.html\">the changes since December 19</a> by name. "
+                 f"its groups of modules. <a href=\"never.html\">{n('never')} more names can never be "
+                 f"proved</a>: they are listed once, with the reasons, and are in no count or percentage. See also <a href=\"changes.html\">the changes since December 19</a> by name. "
                  f'<a href="census.tsv">The census as a table</a> has a row per name.</p>']
         parts += self.assumptions_section()
         parts += self.level3_section()
@@ -285,12 +286,10 @@ class Build:
         c, n = self.census, self.site.num
         out = ['<h2 id="assumptions">Green under stated assumptions</h2>']
         if not c.assumptions:
-            out.append(f"<p>No result rests on a stated assumption: the {n('green')} green names have no premise "
-                       f"left and assume nothing.</p>")
+            out.append("<p>No result rests on a registered assumption.</p>")
             return out
-        out.append(f"<p>{n('assumed')} names are certified with no premise left, under one or more assumptions "
-                   f"that the report states. They are counted apart from the {n('green')} green ones. A name can "
-                   f"rest on several assumptions.</p>")
+        out.append(f"<p>{n('assumed')} names are certified under registered assumptions and counted separately "
+                   "from green names. A name can rest on several assumptions.</p>")
         rows = "".join(f"<tr><td><code>{esc(a)}</code></td><td class=\"num\">{n(f'assumption:{a}')}</td>"
                        f"<td class=\"num\">{n(f'assumption:{a}:other')}</td></tr>" for a in c.assumptions)
         out.append('<table class="t"><thead><tr><th>Assumption</th><th>Green under it</th>'
@@ -301,10 +300,10 @@ class Build:
         n = self.site.num
         kinds = ", ".join(f"{n(f'nolevel3:{k}')} {k}" for k in NO_LEVEL3)
         return ['<h2 id="level3">Level 3</h2>',
-                f"<p>For {n('level3')} green names, certify proves level 3 as well: the C computes the Lean "
-                f'definition (<a href="how.html#three-claim-levels">the claim levels</a>). {n("nolevel3")} green '
-                f"names are impossible to verify at level 3, because no proof can unfold their definitions: "
-                f"{kinds} definitions (<a href=\"impossible.html#level3\">the list</a>).</p>",
+                f"<p>For {n('level3')} green or assumed names, certify proves level 3 as well: the C computes the Lean "
+                f'definition (<a href="how.html#three-claim-levels">the claim levels</a>). {n("nolevel3")} green or assumed '
+                f"names can never have level 3, because no proof can unfold their definitions: "
+                f"{kinds} definitions (<a href=\"never.html#level3\">the list</a>).</p>",
                 f"<p>{n('memory')} of the green entries list additional memory premises.</p>"]
 
     def changes_section(self):
@@ -390,14 +389,18 @@ class Build:
         elif r.now == "conditional":
             names = sorted({premise_name(p) for p in r.premises})
             said.append(code(names) if names else "an unclassified claim")
+        elif r.now == "initializers":
+            said.append(self.long(r.now))
         elif r.now == "assumed":
             said.append("assumes " + code(r.assumptions))
-        elif r.now in ("nocode", "gone", "missing", "unreported"):
+        elif r.now in ("missing", "unreported"):
             said.append(esc(self.label(r.now)))
+        if r.now == "green" and r.given == "1":
+            said.append("assumes that closures passed in as arguments run correctly")
         if r.level3:
             said.append("level 3")
         if r.nolevel3:
-            said.append(f"impossible to verify at level 3: {esc(NO_LEVEL3[r.nolevel3])}")
+            said.append(f"level 3 can never be proved: {esc(NO_LEVEL3[r.nolevel3])}")
         if r.memory:
             said.append("memory premises")
         if r.dec19 != r.now:
@@ -421,8 +424,8 @@ class Build:
                      f"{self.site.num(prefix + 'names')} names in {self.site.num(prefix + 'modules')} "
                      f"module{'s' if len(modules) > 1 else ''}.</p>{self.site.legend()}</div>",
                      f"<p>Each module lists its red names first, with the classes certify reports for them, then the "
-                     f"conditional ones with their premises, the green ones, and last the names impossible to verify "
-                     f"or not measured. Census of {esc(day(self.census_date))}"
+                     "conditional ones, those waiting on initializers, those under assumptions, green names and finally "
+                     f"those not measured. Census of {esc(day(self.census_date))}"
                      f".</p>",
                      f'<table class="t">{self.counts_head("Module")}<tbody>'
                      + "".join(self.counts_row(f"m:{m}:", f'<a href="#module-{esc(m)}"><code>{esc(m)}</code></a>')
@@ -434,16 +437,17 @@ class Build:
                              f'</span></h2><ul class="fns">{"".join(self.entry(r) for r in rows)}</ul></section>')
             self.add(self.group_page(g), g, "\n".join(parts), wide=True)
 
-    def impossible(self):
+    def never(self):
         c, n = self.census, self.site.num
         parts = ['<p class="crumb"><a href="progress.html">Progress</a></p>',
-                 '<h1 class="page-title">Impossible to verify</h1>',
-                 f"<p class=\"page-sub\">Names that no certificate can cover, and why.</p>",
-                 f"<p>{n('impossible')} names of the census are impossible to verify: {n('nocode')} have no code of "
-                 f"their own, and {n('gone')} don't exist in Lean {esc(self.lean)}. They are not red, and they are "
-                 f"not the {n('unmeasured')} names that were not measured.</p>"]
-        for cat in ("nocode", "gone"):
-            rows = [r for r in c.rows if r.now == cat]
+                 '<h1 class="page-title">Can never be proved</h1>',
+                 '<p class="page-sub">Names that no certificate can cover, and why.</p>',
+                 f"<p>{n('never')} names of the census can never be proved. They are listed here once, and they are in "
+                 f"no other count and in no percentage. A name that is only not proved yet is red, not here.</p>"]
+        for cat in NEVER:
+            rows = [r for r in c.never if r.now == cat]
+            if not rows:
+                continue
             by_module = defaultdict(list)
             for r in rows:
                 by_module[r.module].append(r)
@@ -454,26 +458,20 @@ class Build:
             parts.append(f'<h2 id="{cat}">{esc(cap(self.label(cat)))} <span class="cnt">{n(cat)}</span></h2>'
                          f"<p>{esc(cap(self.long(cat)))}.{said}</p>")
             for m in sorted(by_module):
-                listed = m in c.group_of
-                # The names of a module that is not in Lean have no group page: this page is theirs.
-                head = (f'<h3><a href="{self.module_link(m)}"><code>{esc(m)}</code></a></h3>' if listed else
-                        f'<h3 id="module-{esc(m)}"><code>{esc(m)}</code> (not a module of Lean {esc(self.lean)})</h3>')
-                items = "".join(
-                    (f'<li class="{r.now}"><a href="{self.name_link(r.name)}"><code>{esc(r.name)}</code></a>' if listed
-                     else f'<li class="{r.now}" id={quote(r.name)}><code>{esc(r.name)}</code>')
-                    + (f' <span class="why">{esc(r.reason)}</span>' if r.reason and r.reason != common else "")
-                    + "</li>"
-                    for r in sorted(by_module[m], key=lambda r: r.name))
-                parts.append(f'{head}<ul class="fns">{items}</ul>')
+                items = "".join(f'<li class="{cat}" id={quote(r.name)}><code>{esc(r.name)}</code>'
+                                + (f' <span class="why">{esc(r.reason)}</span>'
+                                   if r.reason and r.reason != common else "") + "</li>"
+                                for r in sorted(by_module[m], key=lambda r: r.name))
+                parts.append(f'<h3><code>{esc(m)}</code></h3><ul class="fns">{items}</ul>')
         rows = [r for r in c.rows if r.nolevel3]
         items = "".join(f'<li class="{r.now}"><a href="{self.name_link(r.name)}"><code>{esc(r.name)}</code></a> '
                         f'<span class="why">{esc(NO_LEVEL3[r.nolevel3])}</span></li>'
                         for r in sorted(rows, key=lambda r: (r.nolevel3, r.name)))
-        parts.append(f'<h2 id="level3">Impossible to verify at level 3 <span class="cnt">{n("nolevel3")}</span></h2>'
-                     f"<p>These names are green, but level 3 is out of reach: the kernel can't unfold an opaque, "
+        parts.append(f'<h2 id="level3">Level 3 can never be proved <span class="cnt">{n("nolevel3")}</span></h2>'
+                     f"<p>These names are green or assumed, but level 3 is out of reach: the kernel can't unfold an opaque, "
                      f"unsafe or partial definition, so no proof can say what it computes.</p>"
                      f'<ul class="fns">{items}</ul>')
-        self.add("impossible.html", "Impossible to verify", "\n".join(parts), wide=True)
+        self.add("never.html", "Can never be proved", "\n".join(parts), wide=True)
 
     def changes(self):
         c, n = self.census, self.site.num
@@ -492,7 +490,7 @@ class Build:
 
     def index_of_names(self):
         by_letter = defaultdict(list)
-        for r in self.census.rows:
+        for r in self.census.all:
             by_letter[letter(r.name)].append(r)
         letters = sorted(by_letter, key=lambda l: (l == "other", l))
         if "A" not in by_letter:
@@ -538,7 +536,7 @@ class Build:
         self.roadmap()
         self.progress(out)
         self.groups()
-        self.impossible()
+        self.never()
         self.changes()
         self.index_of_names()
         for name, html in self.pages.items():

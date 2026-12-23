@@ -7,7 +7,10 @@ import CertiLean.Tactic.Certify.ByteArrayClosing
 import CertiLean.Tactic.Certify.ByteWriteClosing
 import CertiLean.Tactic.Certify.FloatClosing
 import CertiLean.Tactic.Certify.IPClosing
+import CertiLean.Tactic.Certify.NameCalls
 import CertiLean.Tactic.Certify.NumberClosing
+import CertiLean.Tactic.Certify.PanicCalls
+import CertiLean.Tactic.Certify.ScalarExportClosing
 import CertiLean.Tactic.Certify.ContractModule
 import CertiLean.Tactic.Certify.DispatcherNodes
 import CertiLean.Tactic.Certify.ExactClosing
@@ -31,8 +34,8 @@ open CertiLean.Tactic.Header
 
 /-- Apply a slice theorem to its lookup equalities. The unbox lookup also supplies
 the choice of header, which is checked together with the other definitions. -/
-private def sliceProof (lemmaName : Name) (program nodup inlineE : Expr) : MetaM Expr := do
-  let lemmaE := mkApp2 (mkConst lemmaName) program nodup
+private def sliceProof (slice program nodup inlineE : Expr) : MetaM Expr := do
+  let lemmaE := mkApp2 slice program nodup
   forallTelescope (← inferType lemmaE) fun fields _ => do
     let proofs ← fields.mapM fun field => do
       let type ← inferType field
@@ -45,8 +48,8 @@ private def sliceProof (lemmaName : Name) (program nodup inlineE : Expr) : MetaM
 When the body itself is part of the condition, check that lookup as well. A prediction
 from the evaluated translation unit decides which proof to build. -/
 private def checkedSlice (evaluation : Evaluation) (input program nodup : Expr)
-    (checked member slice : Name) (symbol : String) : MetaM Expr := do
-  let target := mkApp2 (mkConst checked) program (mkConst member)
+    (checked : Name) (member slice : Expr) (symbol : String) : MetaM Expr := do
+  let target := mkApp2 (mkConst checked) program member
   let_expr Or absent present := ← unfoldDefinition target
     | throwError "unexpected definition check at {symbol}"
   unless evaluation.lowered.definitions.any (·.1 == LP64ClightContext.sourceIdentifier symbol) do
@@ -60,20 +63,52 @@ private def checkedSlice (evaluation : Evaluation) (input program nodup : Expr)
   return mkApp3 (mkConst ``Or.inr) absent present proof
 
 /-- Check the exact quotients independently. A unit may define just one of them. -/
-private def exactChecks (evaluation : Evaluation) (input program nodup : Expr) : TermElabM Expr := do
+def exactChecks (evaluation : Evaluation) (input program nodup : Expr) : TermElabM Expr := do
   let check := checkedSlice evaluation input program nodup ``DivExact.Checked
   return mkApp3 (mkConst ``DivExact.Checks.mk) program
-    (← check ``Source.Model.ExactOp.nat ``NatDivExact.Slice.of_lookups Source.Model.ExactOp.nat.symbol)
-    (← check ``Source.Model.ExactOp.int ``IntDivExact.Slice.of_lookups Source.Model.ExactOp.int.symbol)
+    (← check (mkConst ``Source.Model.ExactOp.nat) (mkConst ``NatDivExact.Slice.of_lookups)
+      Source.Model.ExactOp.nat.symbol)
+    (← check (mkConst ``Source.Model.ExactOp.int) (mkConst ``IntDivExact.Slice.of_lookups)
+      Source.Model.ExactOp.int.symbol)
 
-/-- Check the signed and unsigned helper sets independently. -/
+deriving instance ToExpr for Source.ScalarKind
+deriving instance ToExpr for Source.Model.BoundedWord
+
+/-- Check the helper sets of the unsigned and of the signed conversion of each kind independently. -/
 private def numberChecks (evaluation : Evaluation) (input program nodup : Expr) : TermElabM Expr := do
-  return mkApp4 (mkConst ``Number.Checks.mk) program
-    (← tableExternals ``Number.Externals ``Source.Model.NumberOp program)
-    (← checkedSlice evaluation input program nodup ``Number.Checked ``Source.Model.NumberOp.ofNatLT
-      ``Number.of_lookups Source.Model.NumberOp.ofNatLT.symbol)
-    (← checkedSlice evaluation input program nodup ``Number.Checked ``Source.Model.NumberOp.toInt
-      ``Number.int64_of_lookups Source.Model.NumberOp.toInt.symbol)
+  let check := checkedSlice evaluation input program nodup ``Number.Checked
+  let kinds := Contract.OfNat.kinds.toArray
+  let bounded ← kinds.mapM fun kind => do
+    let w := Source.Model.BoundedWord.word kind
+    let slice := if (Contract.OfNat.clightKind kind).wide then ``Number.wide_of_lookups
+      else ``Number.narrow_of_lookups
+    check (mkApp (mkConst ``Source.Model.NumberOp.ofNatLT) (toExpr w)) (mkApp (mkConst slice) (toExpr kind))
+      w.symbol
+  let signed ← kinds.mapM fun kind =>
+    check (mkApp (mkConst ``Source.Model.NumberOp.toInt) (toExpr kind))
+      (mkApp (mkConst ``Number.toInt_of_lookups) (toExpr kind))
+      (Source.Model.NumberOp.toInt kind).symbol
+  return mkAppN (mkConst ``Number.Checks.mk) (#[program,
+    ← tableExternals ``Number.Externals ``Source.Model.NumberOp program] ++ bounded ++ signed)
+
+deriving instance ToExpr for Source.Model.RuntimeTable
+
+/-- The proof that the definitions of the program at the C names of the operations of a table are the
+ones that its contracts describe: at a runtime table the statement that the counted route takes
+(`(routeTable kind).Defined program`), which is also the one of the standalone route. -/
+def definitionChecks (table : Body.ExternTable) (evaluation : Evaluation)
+    (input program nodup : Expr) : TermElabM Expr :=
+  match table with
+  | .nat => natExternalsAt program evaluation
+  | .exacts => exactChecks evaluation input program nodup
+  | .runtime .bytes => tableExternals ``ByteArrayCall.Externals ``Source.Model.ByteArrayOp program
+  | .runtime .floats => tableExternals ``FloatCall.Externals ``Source.Model.FloatOp program
+  | .runtime .ip => tableExternals ``IPCall.Externals ``Source.Model.IPOp program
+  | .runtime .writes => tableExternals ``ByteWrite.Externals ``Source.Model.ByteWriteOp program
+  | .runtime .scalars => tableExternals ``ScalarExport.Externals ``Source.Model.ScalarOp program
+  | .runtime .names => tableExternals ``NameCall.Externals ``Source.Model.NameOp program
+  | .runtime .panics => tableExternals ``PanicCall.Externals ``Source.Model.PanicOp program
+  | .runtime .numbers => numberChecks evaluation input program nodup
 
 /-- The declarations required to close the standalone table selected by the body search. -/
 structure TableRoute where
@@ -82,85 +117,98 @@ structure TableRoute where
   profile : Name
   claim : Name
   closing : Name
-  check : Evaluation → Expr → Expr → Expr → TermElabM Expr
+  table : Body.ExternTable
   calls : String
   model : String
   tie : String
 
+/-- The checks of the definitions for a standalone table. -/
+def TableRoute.check (route : TableRoute) (evaluation : Evaluation) (input program nodup : Expr) :
+    TermElabM Expr :=
+  definitionChecks route.table evaluation input program nodup
+
 /-- Select the matching runtime, validator profile, definition checks and refinement claim.
-All rows close the same kind of proof over a declaration whose name is outside the table. -/
-def TableRoute.of : Body.ExternTable → TableRoute
-  | .nat => {
+All rows close the same kind of proof over a declaration whose name is outside the table. A table
+that only the counted route takes has no row. -/
+def TableRoute.of? : Body.ExternTable → Option TableRoute
+  | .nat => some {
       op := ``Source.Model.NatCallOp
       runtime := ``EndToEnd.natCallRuntime
       profile := ``BodyProfile.natCall
       claim := ``EndToEnd.NatCallRefines
       closing := ``Closing.Input.CalleeEntryReady.natCallRefines
-      check := fun _ _ program _ => natExternals program
+      table := .nat
       calls := "the calls of the exported `Nat` runtime functions"
       model := "the calls of the table"
       tie := "the MPZ tie" }
-  | .runtime .bytes => {
+  | .runtime .bytes => some {
       op := ``Source.Model.ByteArrayOp
       runtime := ``EndToEnd.byteArrayCallRuntime
       profile := ``BodyProfile.byteArrayCall
       claim := ``EndToEnd.ByteArrayCallRefines
       closing := ``Closing.Input.CalleeEntryReady.byteArrayCallRefines
-      check := fun _ _ program _ =>
-        tableExternals ``ByteArrayCall.Externals ``Source.Model.ByteArrayOp program
+      table := .runtime .bytes
       calls := "the reads of a byte array"
       model := "the reads"
       tie := "the MPZ tie and the byte array tie" }
-  | .runtime .floats => {
+  | .runtime .floats => some {
       op := ``Source.Model.FloatOp
       runtime := ``EndToEnd.floatCallRuntime
       profile := ``BodyProfile.floatCall
       claim := ``EndToEnd.FloatCallRefines
       closing := ``Closing.Input.CalleeEntryReady.floatCallRefines
-      check := fun _ _ program _ =>
-        tableExternals ``FloatCall.Externals ``Source.Model.FloatOp program
+      table := .runtime .floats
       calls := "the reads of a float array"
       model := "binary64 reads"
       tie := "the MPZ tie and the scalar array tie" }
-  | .runtime .ip => {
+  | .runtime .ip => some {
       op := ``Source.Model.IPOp
       runtime := ``EndToEnd.ipRuntime
       profile := ``BodyProfile.ip
       claim := ``EndToEnd.IPRefines
       closing := ``Closing.Input.CalleeEntryReady.ipRefines
-      check := fun _ _ program _ =>
-        tableExternals ``IPCall.Externals ``Source.Model.IPOp program
+      table := .runtime .ip
       calls := "the IP address conversions"
       model := "the address parser and printer"
       tie := "the address and string representations" }
-  | .runtime .writes => {
+  | .runtime .writes => some {
       op := ``Source.Model.ByteWriteOp
       runtime := ``EndToEnd.byteWriteRuntime
       profile := ``BodyProfile.byteWrite
       claim := ``EndToEnd.ByteWriteRefines
       closing := ``Closing.Input.CalleeEntryReady.byteWriteRefines
-      check := fun _ _ program _ =>
-        tableExternals ``ByteWrite.Externals ``Source.Model.ByteWriteOp program
+      table := .runtime .writes
       calls := "byte array writes"
       model := "byte array reads and writes"
       tie := "the byte array tie, counts and storage permissions" }
-  | .runtime .numbers => {
+  | .runtime .numbers => some {
       op := ``Source.Model.NumberOp
       runtime := ``EndToEnd.numberCallRuntime
       profile := ``BodyProfile.numberCall
       claim := ``EndToEnd.NumberCallRefines
       closing := ``Closing.Input.CalleeEntryReady.numberCallRefines
-      check := numberChecks
+      table := .runtime .numbers
       calls := "the integer conversions, the trailing-zero count and the hash functions"
       model := "the calls of the table"
       tie := "the MPZ tie, with count agreement for consuming calls" }
-  | .exacts => {
+  | .runtime .scalars => some {
+      op := ``Source.Model.ScalarOp
+      runtime := ``EndToEnd.scalarExportRuntime
+      profile := ``BodyProfile.scalarExport
+      claim := ``EndToEnd.ScalarExportRefines
+      closing := ``Closing.Input.CalleeEntryReady.scalarExportRefines
+      table := .runtime .scalars
+      calls := "the exported functions on floats"
+      model := "the calls of the table"
+      tie := "no condition on the caller's memory" }
+  | .runtime .names | .runtime .panics => none
+  | .exacts => some {
       op := ``Source.Model.ExactOp
       runtime := ``EndToEnd.exactRuntimeAt
       profile := ``BodyProfile.exactAt
       claim := ``EndToEnd.ExactCallRefines
       closing := ``Closing.Input.CalleeEntryReady.checkedExactRefines
-      check := exactChecks
+      table := .exacts
       calls := "the exact quotients of `Nat` and `Int`"
       model := "exact division on divisible inputs"
       tie := "the MPZ tie at the caller's word ghost" }
@@ -186,7 +234,7 @@ def TableRoute.ofBody? (holes : List (Compiler.LCNF.Code .impure))
   let table ← Body.ExternTable.ofHoles? holes
   if table == .runtime .bytes && (Module.codeCalls code).any
       (fun name => Body.ExternTable.ofName? name == some (.runtime .writes)) then
-    return of (.runtime .writes)
-  return of table
+    of? (.runtime .writes)
+  else of? table
 
 end CertiLean.Tactic.Certify.Verdict

@@ -77,21 +77,21 @@ def entries (globals : Pointers) : List (Name × Clight.Ident × Clight.Ident) :
 
 /-- Execution from a fixed initialized world. At the boundary the static array if any, every
 reserved pointer, every cell published so far (`done`) and every global assigned so far
-(`globals`) are available to the following step, and each cell of `arrays`, published by the current run of pushes, holds an array of its
-capacity with its exact layout. An opaque pointer needs only persistence and the published
-slot. -/
+(`globals`) are available to the following step, and each cell of `arrays`, published by the
+current run of pushes, holds an array of its size and its capacity with its exact layout. An
+opaque pointer needs only persistence and the published slot. -/
 def Prefix (program : CheckedProgram) (ps : Pointers) (cs : Cells) (empty : Option Name)
     (done : List (Name × Clight.Ident × Clight.Ident)) (globals : Pointers)
-    (arrays : List (Name × Nat)) (path : Path) : Prop :=
+    (arrays : List (Name × Nat × Nat)) (path : Path) : Prop :=
   ∃ address reserved initial, Global.initialMemory program.input = some initial ∧
     path.run initial fun m => ∃ w s addr,
       Shared program ps cs address reserved initial empty w s m ∧
       Done program ps address addr done globals reserved w s m ∧
-      ∀ e ∈ arrays, ∃ vs, Image w s m (addr e.1) e.2 vs
+      ∀ e ∈ arrays, ∃ vs, vs.length = e.2.1 ∧ Image w s m (addr e.1) e.2.2 vs
 
 variable {program : CheckedProgram} {ps ptrs globals : Pointers} {cs : Cells} {empty : Option Name}
-  {done : List (Name × Clight.Ident × Clight.Ident)} {arrays : List (Name × Nat)} {init : Input}
-  {members : List Input} {path : Path} {address addr : Name → SourceAddress}
+  {done : List (Name × Clight.Ident × Clight.Ident)} {arrays : List (Name × Nat × Nat)}
+  {init : Input} {members : List Input} {path : Path} {address addr : Name → SourceAddress}
   {reserved : Block → Prop} {initial m n : Memory.State} {w u : BlockAllocation}
   {s t : CertiLean.Runtime.State}
 

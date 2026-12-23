@@ -177,7 +177,7 @@ theorem ReachesWith.of_cons_uncounted {state : State} {worklist : List Value}
         rw [uncounted] at single
         rcases single with h | ⟨_, h⟩ <;> cases h
       · exact .inr (.closureField reached holderLookup single payload member)
-  | arrayElement flag => cases flag
+  | element _ _ _ held => cases held
 
 /-- A value naming an uncounted (persistent) object, such as the value of a closed term, which
 its initialization marks persistent, joins every `ReleaseReady` worklist: its release is the
@@ -592,10 +592,10 @@ theorem Increment.singleThreadedHeap {value : Value} {count : Nat} {check : Bool
     RefCount.increment_singleThreaded (room address object · same lookup))
 
 /-- A path in a state that keeps the shapes of `state` is a path in `state`. -/
-theorem ReachesWith.of_shapesOf {arrays : Bool} {state later : State} {worklist : List Value}
+theorem ReachesWith.of_shapesOf {arrays thunks : Bool} {state later : State} {worklist : List Value}
     {address : Address} (shapes : later.ShapesOf state)
-    (reaches : ReachesWith arrays later worklist address) :
-    ReachesWith arrays state worklist address := by
+    (reaches : ReachesWith arrays thunks later worklist address) :
+    ReachesWith arrays thunks state worklist address := by
   induction reaches with
   | root member => exact .root member
   | field _ lookup single payload member reaches =>
@@ -604,10 +604,9 @@ theorem ReachesWith.of_shapesOf {arrays : Bool} {state later : State} {worklist 
   | closureField _ lookup single payload member reaches =>
       obtain ⟨object, lookup0, payload0, single0⟩ := shapes _ _ lookup
       exact .closureField reaches lookup0 (single0.mp single) (payload0.symm.trans payload) member
-  | arrayElement flag _ lookup single payload member reaches =>
+  | element _ lookup single payload member reaches =>
       obtain ⟨object, lookup0, payload0, single0⟩ := shapes _ _ lookup
-      exact .arrayElement flag reaches lookup0 (single0.mp single) (payload0.symm.trans payload)
-        member
+      exact .element reaches lookup0 (single0.mp single) (payload0 ▸ payload) member
 
 /-- `OwnedCounts counts owned state`: every object that the owned locals reach is allocated and its
 count meets `counts`. -/
@@ -675,7 +674,7 @@ theorem OwnedCounts.of_shapesOf {counts : RefCount → Prop}
         obtain ⟨object, lookup0, payload0, _⟩ := shapes _ _ lookup
         exact .closureField reaches lookup0 (kind _ (counted reaches lookup0))
           (payload0.symm.trans payload) member
-    | arrayElement flag => cases flag
+    | element _ _ _ held => cases held
   intro address reaches
   obtain ⟨object', lookup', _⟩ := ready address reaches
   obtain ⟨object, lookup, _, kept⟩ := shapes address object' lookup'
@@ -869,7 +868,7 @@ theorem ReachesWith.of_allocateConstructor {state : State} {worklist objectField
         · have lookup0 : state.heap holder = some object := by
             simpa [State.allocateConstructor, State.allocate, Heap.insert, same] using lookup
           exact .inr (.closureField reached lookup0 single payload member)
-  | arrayElement flag => cases flag
+  | element _ _ _ held => cases held
 
 /-- A constructor allocation keeps `OwnedCounts` for counts that a count of 1 meets: the new
 object has count 1 and the objects it reaches through its fields, the owned arguments, are
@@ -1373,7 +1372,7 @@ theorem persistentCell_ready :
     induction reaches with
     | root member => cases member
     | field _ _ _ _ _ previous | closureField _ _ _ _ _ previous => exact previous
-    | arrayElement flag => cases flag
+    | element _ _ _ held => cases held
   · simp only [State.read, persistentCell, Option.some.injEq] at read
     subst read
     intro address equal
@@ -1402,7 +1401,7 @@ theorem persistentCell_ownedPersistentReady (writtenId : Lean.FVarId) :
       induction reaches with
       | root member => cases member
       | field _ _ _ _ _ previous | closureField _ _ _ _ _ previous => exact previous
-      | arrayElement flag => cases flag
+      | element _ _ _ held => cases held
     · simp only [persistentCell] at lookup ⊢
       split at lookup
       · next equal =>
@@ -1418,7 +1417,7 @@ theorem persistentCell_ownedPersistentReady (writtenId : Lean.FVarId) :
       induction reaches with
       | root member => cases member
       | field _ _ _ _ _ previous | closureField _ _ _ _ _ previous => exact previous
-      | arrayElement flag => cases flag
+      | element _ _ _ held => cases held
   have ready : OwnedPersistentReady [] [] [] persistentCell :=
     OwnedPersistentReady.of_countedArguments (owned := []) arguments
   refine ⟨arguments, fun single => ?_, ready, ready.closedRead (fun _ member => nomatch member)

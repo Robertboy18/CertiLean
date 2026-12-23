@@ -10,13 +10,13 @@ import CertiLean.Simulation.Concrete.Call.Callee
 /-!
 # The self tail call of a generated function
 
-`GeneratedCallee.selfTailLetWith` is the located step of a self tail call
+`JoinedCallee.selfTailLetWith` is the located step of a self tail call
 (`LocatedRecursiveWith.selfTailLetWith`, `SelfTail/Let.lean`) of a generated function `callee` of
 a program assembled from a `Program.Certificate`, at every root frame, invariant, list of entry
 premises and result relation: the program environment of the step comes from the callee's own
 fields (its emitter context, its function names and the label layout of its emission), so the
 step needs only the self tail site (`SelfTailSite`), a box header and the restart of the call at
-`_start` (`SelfTailRestartWith`). `GeneratedCallee.selfTailFramed` is its framed form, from the
+`_start` (`SelfTailRestartWith`). `JoinedCallee.selfTailFramed` is its framed form, from the
 restarts of the self tail calls (`SelfTailRestart`) at every continuation.
 A located simulation at an invariant under the entry premises that restate it
 (`invariantPremises`) is one without them (`LocatedRecursiveWith.of_invariantPremises`), so a
@@ -47,7 +47,7 @@ section `resolved` (`baseContext_eq`). A self tail call `site` of `callee`, the 
 call restarts at `_start` of the placement of `callee` under `executionContinuation` at that
 frame, those entry premises and that result relation (`restart`, `SelfTailRestartWith`).
 -/
-theorem GeneratedCallee.selfTailLetWith
+theorem JoinedCallee.selfTailLetWith
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -57,7 +57,7 @@ theorem GeneratedCallee.selfTailLetWith
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {primitives : CertiLean.Runtime.Primitives}
-    (callee : GeneratedCallee program runtime)
+    (callee : JoinedCallee program runtime)
     (checkedProgramInput : program.input = certified.program)
     (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
     {declaration : LetDecl .impure} {next : Code .impure}
@@ -208,7 +208,7 @@ frame `⟨reserved, rootMemory, returnType⟩`, no invariant and no entry premis
 every function and execution continuation, when every self tail call restarts at `_start` at that
 frame at every continuation (`restarts`).
 -/
-theorem GeneratedCallee.selfTailFramed
+theorem JoinedCallee.selfTailFramed
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -218,7 +218,7 @@ theorem GeneratedCallee.selfTailFramed
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {primitives : CertiLean.Runtime.Primitives}
-    (callee : GeneratedCallee program runtime)
+    (callee : JoinedCallee program runtime)
     (checkedProgramInput : program.input = certified.program)
     (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
     {declaration : LetDecl .impure} {next : Code .impure}
@@ -240,7 +240,7 @@ theorem GeneratedCallee.selfTailFramed
     FramedLocatedRecursive program runtime primitives projectionIds callee.directContext
       callee.lowered functionContinuation executionContinuation targetLocals rootAllocation
       reserved rootMemory returnType sourceJoins sourceResult (.let declaration next) :=
-  GeneratedCallee.selfTailLetWith callee checkedProgramInput baseContext_eq site header
+  JoinedCallee.selfTailLetWith callee checkedProgramInput baseContext_eq site header
     (restarts _ _ _)
 
 end CertiLean.CompCert.V318.Concrete.Runtime

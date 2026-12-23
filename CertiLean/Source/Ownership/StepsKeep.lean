@@ -522,7 +522,9 @@ theorem CasesCasesFit.ofSteps :
       simp only [CasesLetsHold, AltsLetsHold] at hlets
       simp only [casesOsetsChecked, altsOsetsChecked] at hosets
       simp only [CasesCasesFit, AltsCasesFit]
-      exact ⟨hc state _ _ h hcheck.1, AltListCasesFit.ofSteps alts hj hcheck.2 hlets hosets state h⟩
+      exact ⟨fun alt member value tag read tagged => hc state _ _ h hcheck.1 alt member value tag
+          read (Runtime.Value.caseTag?_of_readTag? tagged),
+        AltListCasesFit.ofSteps alts hj hcheck.2 hlets hosets state h⟩
   termination_by structural cs => cs
 /-- `CasesFit.ofSteps` of the alternatives in a list. -/
 theorem AltListCasesFit.ofSteps :
@@ -646,7 +648,7 @@ theorem exec_stepsKnown {primitives : Primitives}
       | ctorAlt info code =>
           show Inv ((_, info.cidx) :: known) _
           rw [hcidx info code rfl]
-          exact hcase known _ _ _ _ hd ht h
+          exact hcase known _ _ _ _ hd (Runtime.Value.caseTag?_of_readTag? ht) h
       | alt _ _ _ impossible => cases impossible
       | default code => exact h
   | «return» hv =>

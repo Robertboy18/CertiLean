@@ -116,9 +116,9 @@ This module adds both without editing it, in the namespace of the model:
   the table is exactly its step (`call_withArrayCalls_prims`), since no name of the table is in
   `Source.primNames` (`ArrayOp.names_facts`), and a name outside both tables has no call
   (`not_call_withArrayCalls_prims`).
-* `ArrayOp.Step.frame`, `ArrayOp.Step.wellFormed`, `ArrayOp.Step.unique`: every step keeps the
-  invariant, the locals, every object other than its result and its arguments and the validity
-  of every object, and is deterministic.
+* `ArrayOp.Step.frame`, `ArrayOp.Step.reads`, `ArrayOp.Step.wellFormed`, `ArrayOp.Step.unique`:
+  every step keeps the invariant, the locals, every object other than its result and its arguments
+  and the validity of every object, and is deterministic.
 * `ArrayOp.empty_rep`, `ArrayOp.push_rep`, `ArrayOp.size_rep`: the meaning of the steps on
   represented arrays, for every element representation `E` that the step keeps;
   `ArrayOp.size_exists`: the size step exists on every array below `2 ^ 63` entries.
@@ -1053,6 +1053,81 @@ theorem Step.wellFormed {op : ArrayOp} {vs : List Value} {s s' : State} {r : Val
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
       _, _, rfl, _⟩ := step
     exact hs
+
+/-- **A step of an operation of the table keeps the locals.** Every source step of every operation
+`op` of the table reads every local of its final state as of its first state: the reads keep the
+state, the allocating operations only allocate, and the owned reads only raise a count
+(`Increment.preserves_read`). -/
+theorem Step.reads {op : ArrayOp} {values : List Value} {state finalState : State}
+    {result : Value} (step : op.Step values state finalState result) :
+    ∀ fvarId, finalState.read fvarId = state.read fvarId := by
+  cases op with
+  | mkEmpty | emptyWithCapacity =>
+      obtain ⟨_, _, _, _, allocated⟩ := step
+      obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
+      exact fun _ => rfl
+  | push =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | size | utf8ByteSize | usize =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | decEq =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | utf8Get | utf8Next | utf8Prev | internalGet | internalNext =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | utf8Byte | decodeChar | internalByte =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | posNext =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | atEnd | internalAtEnd =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | length | internalLength =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | rawNextFast | rawGetFast =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | extract | rawExtract | internalExtract =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, allocated⟩ := step
+      obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
+      exact fun _ => rfl
+  | getBorrowed | ugetBorrowed | getBangBorrowed =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := step
+      exact fun _ => rfl
+  | set | uset =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | getInternal | uget =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, increment⟩ := step
+      exact Increment.preserves_read _ _ _ _ _ _ increment
+  | thunkGet =>
+      obtain ⟨_, _, _, _, _, _, _, _, increment⟩ := step
+      exact Increment.preserves_read _ _ _ _ _ _ increment
+  | replicate =>
+      obtain ⟨_, n, v, middle, _, _, _, _, allocated, increment⟩ := step
+      obtain rfl : middle = (state.allocate
+          (arrayObject n (List.replicate n v))).1 :=
+        congrArg Prod.fst allocated
+      exact fun x => (Increment.preserves_read _ _ _ _ _ _ increment x :)
+  | pop =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | swap =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
+  | swapIfInBounds =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, ⟨_, _, _, _, _, rfl⟩ | ⟨_, rfl⟩⟩ := step <;>
+        exact fun _ => rfl
+  | memcmp | memcmpLt | memcmpCompare =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+        _, _, _, rfl, -⟩ := step
+      exact fun _ => rfl
 
 /-- **An increment by one is a function of its state**: two increments by one of the same value
 from the same state end in the same state. -/

@@ -22,11 +22,11 @@ application are in their range (`CountsFit 0`) by the C relation of its final st
 * `CountsFit.eraseObject`: erasing an object keeps the room of the counts;
 * `ArgumentsReady.eraseExclusiveClosure`: erasing an exclusive closure that a worklist names
   moves its fixed arguments into the worklist (through `ReachesWith.of_eraseClosure`);
-* `CallsKeepReady`: calls that keep a worklist ready, also with the applied exclusive closure
-  erased; `CallsKeepReadyOn kept`: the same where the arguments may also hold values that meet
-  `kept`, such as big numbers, beside the worklist (`CallsKeepReady.on` with no such value). The
-  exclusive applications of such calls keep their values ready beside those values
-  (`MatchedApplyClosure.keepsReadyOn_exclusive`, `MatchedApplyClosure.keepsReady_exclusive`).
+* `CallsKeepReady`: calls that keep a worklist ready; `CallsKeepReadyOn kept`: the same where the
+  arguments may also hold values that meet `kept`, such as big numbers, beside the worklist
+  (`CallsKeepReady.on` with no such value). The exclusive applications of such calls keep their
+  values ready beside those values (`MatchedApplyClosure.keepsReadyOn_exclusive`,
+  `MatchedApplyClosure.keepsReady_exclusive`).
 
 `Closure/OwnedApplyCalls.lean` proves both premises at the matched applications of every call
 relation from premises on its calls.
@@ -104,7 +104,7 @@ theorem ReachesWith.of_eraseClosure {state : State} {address : Address} {object 
     exact .field reached (State.eraseObject_heap_some found).2 single' payload' member
   | closureField _ found single' payload' member reached =>
     exact .closureField reached (State.eraseObject_heap_some found).2 single' payload' member
-  | arrayElement flag => cases flag
+  | element _ _ _ held => cases held
 
 /-- Erasing an exclusive closure that a worklist names moves its fixed arguments into the
 worklist. -/
@@ -120,7 +120,9 @@ theorem ArgumentsReady.eraseExclusiveClosure {state : State} {address : Address}
   have erasedRefs : ∀ target, (state.eraseObject address).heapRefs target +
       fixedArgs.count (.heap target) = state.heapRefs target := by
     intro target
-    have counted := State.heapRefs_eraseObject (arrays := false) (address := target) lookup below
+    have counted :=
+      State.heapRefs_eraseObject (arrays := false) (thunks := false) (address := target) lookup
+        below
     rw [payload] at counted
     exact counted
   have once : (Value.heap address :: rest).count (.heap address) + state.heapRefs address ≤ 1 := by
@@ -148,19 +150,21 @@ theorem ArgumentsReady.eraseExclusiveClosure {state : State} {address : Address}
       · have pos := List.count_pos_iff.mpr inRest; omega
     | field _ found _ payload' member =>
       rw [same] at member
-      have refs := State.refsTo_le_heapRefs (arrays := false) (address := address) found
-        (erasedBelow _ _ found)
+      have refs :=
+        State.refsTo_le_heapRefs (arrays := false) (thunks := false) (address := address) found
+          (erasedBelow _ _ found)
       rw [payload'] at refs
       simp only [Payload.refsTo] at refs
       have pos := List.count_pos_iff.mpr member; omega
     | closureField _ found _ payload' member =>
       rw [same] at member
-      have refs := State.refsTo_le_heapRefs (arrays := false) (address := address) found
-        (erasedBelow _ _ found)
+      have refs :=
+        State.refsTo_le_heapRefs (arrays := false) (thunks := false) (address := address) found
+          (erasedBelow _ _ found)
       rw [payload'] at refs
       simp only [Payload.refsTo] at refs
       have pos := List.count_pos_iff.mpr member; omega
-    | arrayElement flag => cases flag
+    | element _ _ _ held => cases held
   refine ⟨?_, erasedBelow, fun _ _ found => singleHeap _ _ (State.eraseObject_heap_some found).2,
     fun found pos => fieldsBelow (State.eraseObject_heap_some found).2 pos⟩
   intro target reaches
@@ -182,77 +186,76 @@ end CertiLean.Runtime
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- `CallsKeepReady call`: every call of `call` whose arguments form an `ArgumentsReady` worklist
-with a frame returns a result that forms one with the frame; `erased` names the exclusive closure
-being applied, which stays in place during the call and is erased on both sides. -/
+with a frame returns a result that forms one with the frame. -/
 def CallsKeepReady (call : Lean.Name → List CertiLean.Runtime.Value →
     CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) :
     Prop :=
   ∀ ⦃function arguments state returnState result⦄,
     call function arguments state returnState result →
-    ∀ (erased : Option CertiLean.Runtime.Address) (frame : List CertiLean.Runtime.Value),
-      (∀ address, erased = some address → returnState.heap address = state.heap address) →
-      CertiLean.Runtime.ArgumentsReady (arguments ++ frame)
-          (erased.elim state state.eraseObject) true →
-        CertiLean.Runtime.ArgumentsReady (result :: frame)
-          (erased.elim returnState returnState.eraseObject) true
+    ∀ frame : List CertiLean.Runtime.Value,
+      CertiLean.Runtime.ArgumentsReady (arguments ++ frame) state true →
+        CertiLean.Runtime.ArgumentsReady (result :: frame) returnState true
 
 /-- `CallsKeepReadyOn kept call`: `CallsKeepReady` where the arguments of a call may also hold
 values `big` that meet `kept` in the state of the call, beside the values `ready` that form, with
 `frame`, an `ArgumentsReady` worklist. -/
 def CallsKeepReadyOn (kept : CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
-    (call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) : Prop :=
+    (call : Lean.Name → List CertiLean.Runtime.Value →
+    CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) :
+    Prop :=
   ∀ ⦃function arguments state returnState result⦄,
     call function arguments state returnState result →
-    ∀ (ready big : List CertiLean.Runtime.Value) (erased : Option CertiLean.Runtime.Address)
-      (frame : List CertiLean.Runtime.Value), arguments.Perm (ready ++ big) →
+    ∀ ready big frame : List CertiLean.Runtime.Value, arguments.Perm (ready ++ big) →
       (∀ value ∈ big, kept state value) →
-      (∀ address, erased = some address → returnState.heap address = state.heap address) →
-      CertiLean.Runtime.ArgumentsReady (ready ++ frame)
-          (erased.elim state state.eraseObject) true →
-        CertiLean.Runtime.ArgumentsReady (result :: frame)
-          (erased.elim returnState returnState.eraseObject) true
+      CertiLean.Runtime.ArgumentsReady (ready ++ frame) state true →
+        CertiLean.Runtime.ArgumentsReady (result :: frame) returnState true
 
 /-- `CallsKeepReady` is `CallsKeepReadyOn` where no value meets `kept`, so `big` is empty. -/
 theorem CallsKeepReady.on
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (calls : CallsKeepReady call) : CallsKeepReadyOn (fun _ _ => False) call := by
-  intro _ _ _ _ _ called ready big erased frame perm bigs inPlace argumentsReady
+  intro _ _ _ _ _ called ready big frame perm bigs argumentsReady
   obtain rfl : big = [] := List.eq_nil_iff_forall_not_mem.mpr bigs
   rw [List.append_nil] at perm
-  exact calls called erased frame inPlace
+  exact calls called frame
     ⟨argumentsReady.1.perm (perm.symm.append_right frame), argumentsReady.2⟩
 
 /-- An exclusive application of calls that keep worklists ready beside values `big` that meet
-`kept`, whose calls leave the closure in place, keeps its values ready beside them. -/
+`kept`, where the releases keep `kept`, keeps its values ready beside them: erasing the closure is a
+release of it that hands its fixed arguments to the call. -/
 theorem MatchedApplyClosure.keepsReadyOn_exclusive
     {kept : CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (calls : CallsKeepReadyOn kept call) {closure : CertiLean.Runtime.Value}
+    (calls : CallsKeepReadyOn kept call)
+    (releases : ∀ ⦃worklist rest state later⦄,
+      CertiLean.Runtime.SynchronousRelease worklist state rest later →
+        ∀ value, kept state value → kept later value)
+    {closure : CertiLean.Runtime.Value}
     {values : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
     {result : CertiLean.Runtime.Value}
     (applied :
       CertiLean.Runtime.exclusiveApplyClosure call closure values state finalState result)
-    (inPlace : ∀ (address : CertiLean.Runtime.Address) name callArguments returnState returned,
-      closure = .heap address → call name callArguments state returnState returned →
-        returnState.heap address = state.heap address)
     (ready big frame : List CertiLean.Runtime.Value) (perm : values.Perm (ready ++ big))
     (bigs : ∀ value ∈ big, kept state value)
     (argumentsReady : CertiLean.Runtime.ArgumentsReady (closure :: ready ++ frame) state true) :
     CertiLean.Runtime.ArgumentsReady (result :: frame) finalState true := by
-  obtain ⟨address, object, function, fixedArgs, returnState, rfl, lookup, single, payload, _, _,
-    called, rfl⟩ := applied
+  obtain ⟨address, object, function, fixedArgs, rfl, lookup, single, payload, _, _, called⟩ :=
+    applied
   have moved := CertiLean.Runtime.ArgumentsReady.eraseExclusiveClosure lookup single payload
     (rest := ready ++ frame) argumentsReady
   rw [← List.append_assoc] at moved
-  exact calls called (fixedArgs ++ ready) big (some address) frame
-    (by rw [List.append_assoc]; exact perm.append_left fixedArgs) bigs
-    (fun _ same => by cases same; exact inPlace _ _ _ _ _ rfl called) moved
+  have release : CertiLean.Runtime.SynchronousRelease [.heap address] state (fixedArgs ++ [])
+      (state.eraseObject address) :=
+    .tail (.final lookup (by rw [single]; exact .singleThreaded) (by rw [payload]; rfl))
+      (.refl _ _)
+  exact calls called (fixedArgs ++ ready) big frame
+    (by rw [List.append_assoc]; exact perm.append_left fixedArgs)
+    (fun value member => releases release value (bigs value member)) moved
 
-/-- An exclusive application of calls that keep worklists ready, whose calls leave the closure
-in place, keeps its values ready (`keepsReadyOn_exclusive` with no further values). -/
+/-- An exclusive application of calls that keep worklists ready keeps its values ready
+(`keepsReadyOn_exclusive` with no further values). -/
 theorem MatchedApplyClosure.keepsReady_exclusive
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
@@ -261,13 +264,11 @@ theorem MatchedApplyClosure.keepsReady_exclusive
     {result : CertiLean.Runtime.Value}
     (applied :
       CertiLean.Runtime.exclusiveApplyClosure call closure values state finalState result)
-    (inPlace : ∀ (address : CertiLean.Runtime.Address) name callArguments returnState returned,
-      closure = .heap address → call name callArguments state returnState returned →
-        returnState.heap address = state.heap address)
     (frame : List CertiLean.Runtime.Value)
     (ready : CertiLean.Runtime.ArgumentsReady (closure :: values ++ frame) state true) :
     CertiLean.Runtime.ArgumentsReady (result :: frame) finalState true :=
-  keepsReadyOn_exclusive calls.on applied inPlace values [] frame (by rw [List.append_nil])
+  keepsReadyOn_exclusive calls.on (fun _ _ _ _ _ _ none => none) applied values [] frame
+    (by rw [List.append_nil])
     (fun _ member => nomatch member) ready
 
 end CertiLean.CompCert.V318.Concrete.Runtime

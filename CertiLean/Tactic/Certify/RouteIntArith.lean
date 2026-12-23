@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.RouteTables
+import CertiLean.Tactic.Header.IntOfNatCounted
 import CertiLean.Tactic.Header.NatIntArithDropsModule
 
 /-!
@@ -17,8 +18,10 @@ the contract tables (`TableKeeps`), as those of the Nat arithmetic do
   Clight body, for the kinds that build their result and for the remainders, which may retain
   their first argument (`KeepsJumpUp.retained`).
 * `TableKeeps.intArithCallsRefineAt`: the calls of a selection of kinds refine.
+* `TableKeeps.intOfNatCallsRefineAt`: the calls of `Int.ofNat` refine.
 * `CalleeEntryReady.natIntArithPrimitivesRefineAtTable`: the calls of the modeled externs, the Nat and
-  the `Int` arithmetic included, refine over the function map of a module with both.
+  the `Int` arithmetic and, when it is selected, `Int.ofNat` included, refine over the function map
+  of a module with them.
 
 All results hold for every program, runtime with the contracts, ghost of the route, selection of
 kinds and tie with the laws.
@@ -158,6 +161,36 @@ theorem intArithCallsRefineAt (laws : TableKeeps ghost entry good)
         typed)
       fun d member => undeclared d member kind found
 
+/--
+**The calls of `Int.ofNat` refine under the counts and every tie with the laws of the tables**, for
+every module `P` that declares no name whose canonical name is `Int.ofNat` (`undeclared`), in every
+program with the slice of `lean_nat_to_int`, at every ghost of the route: `IntOfNat.clightCallRunAt`,
+whose call keeps the state (`withCounts_keeps`) or allocates a big number that the ghost reads
+(`withCounts_grows`). `IntOfNat.callsRefineAt_prim_withCounts` is the same at the tie of the ghost
+alone.
+-/
+theorem intOfNatCallsRefineAt (laws : TableKeeps ghost entry good)
+    {ids : NatToIntClight.Identifiers} (slice : Contract.IntOfNat.Slice program ids)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) [route : ghost.Route entry]
+    (contracts : ContractLayer.IncludesOf Contract.layerRegistry runtime ghost)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Lean.Compiler.LCNF.Decl .impure)}
+    (undeclared : ∀ d ∈ P, Source.canonical d.name ≠ ``Int.ofNat) :
+    CallsRefineAt (WithCounts 0 good) program runtime projectionIds P
+      (Contract.IntOfNat.functions ids) Source.Model.prim :=
+  Contract.IntOfNat.callsRefineAt_prim_of
+    (fun step typed => Contract.IntOfNat.clightCallRunAt slice isScalar contracts route.framed
+      (by
+        intro _ large small _ _ _ _ _ relation held preserved
+        exact Contract.IntOfNat.admits_route large small relation (laws.tie held.2) preserved)
+      laws.withCounts_keeps
+      (by
+        intro _ _ _ allocates _ _ _ _ _ relation held extension _ preserved reading count writable
+        subst allocates
+        exact laws.withCounts_grows relation held extension preserved reading count writable)
+      step typed)
+    undeclared
+
 end TableKeeps
 
 end CertiLean.CompCert.V318.Concrete.Runtime
@@ -174,10 +207,12 @@ open CertiLean.Tactic.Header
 
 /-- **The primitive calls of a module with the Nat and the `Int` arithmetic refine under the counts and
 every tie with the laws of the tables**, at every ghost of the route: the calls of the modeled externs
-over `input.contractModuleTableFunctionsNatInt … natSelected arithSelected [] []`, which is
-`contractModuleFunctionsNat` and, at the other names, the functions of the kinds `arithSelected`. It
-is `CalleeEntryReady.natArithPrimitivesRefineAtTable` joined with `TableKeeps.intArithCallsRefineAt`
-(`CallsRefineAt.or`), at a runtime with the contracts of both families. -/
+over `input.contractModuleTableFunctionsNatInt … intSelected intIds natSelected arithSelected [] []`,
+which is `contractModuleFunctionsNat` and, at the other names, the functions of the kinds
+`arithSelected`, for every selection `intSelected` of `Int.ofNat` whose slice is in `input.program`
+(`intSliced`). It is `CalleeEntryReady.natArithPrimitivesRefineAtTable` joined with
+`TableKeeps.intArithCallsRefineAt` (`CallsRefineAt.or`) and `TableKeeps.intOfNatCallsRefineAt`, at a
+runtime with the contracts of both families. -/
 theorem CalleeEntryReady.natIntArithPrimitivesRefineAtTable {input : Input}
     (ready : input.CalleeEntryReady)
     {members : List Input} (links : List (Name × Clight.Function))
@@ -185,7 +220,9 @@ theorem CalleeEntryReady.natIntArithPrimitivesRefineAtTable {input : Input}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     (isScalar : IsScalarRuntimeLayer.Includes runtime)
     {selection : ContractSelection} (sliced : selection.Slices input.program)
-    {intIds : NatToIntClight.Identifiers} {natSelected : List NatArithClight.Kind}
+    {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
+    (intSliced : intSelected = true → Contract.IntOfNat.Slice input.program intIds)
+    {natSelected : List NatArithClight.Kind}
     (natSliced : ∀ kind ∈ natSelected, NatArithRun.Slice input.program kind)
     {arithSelected : List IntArithClight.Kind}
     (arithSliced : ∀ kind ∈ arithSelected, IntArithRun.SliceCore input.program kind)
@@ -198,11 +235,12 @@ theorem CalleeEntryReady.natIntArithPrimitivesRefineAtTable {input : Input}
     (laws : TableKeeps ghost entry good) :
     CallsRefineAt (WithCounts 0 good) input.program runtime projectionIds
       (members.map Input.declaration)
-      (input.contractModuleTableFunctionsNatInt members links selection false intIds natSelected
-        arithSelected [] [])
+      (input.contractModuleTableFunctionsNatInt members links selection intSelected intIds
+        natSelected arithSelected [] [])
       Source.Model.prims.call := by
   rw [contractModuleTableFunctionsNatInt_nil]
-  exact (ready.natArithPrimitivesRefineAtTable links linked isScalar sliced natSliced notExtern
+  have arith := (ready.natArithPrimitivesRefineAtTable links linked
+      (projectionIds := projectionIds) isScalar sliced (intIds := intIds) natSliced notExtern
       contracts natContracts laws).or
     (laws.intArithCallsRefineAt isScalar
       (contracts.mono Contract.mem_layerRegistry_of_mem_registry) intContracts arithSliced
@@ -210,5 +248,23 @@ theorem CalleeEntryReady.natIntArithPrimitivesRefineAtTable {input : Input}
         canonical_ne_of_members notExtern (f := (IntArithRun.intOp kind).name)
           (by rcases kind with _ | (_ | _ | _) | (_ | _ | _ | _) <;> decide +kernel)
           d declarationMem)
+  cases intSelected with
+  | false => exact arith
+  | true =>
+    intro name arguments state finalState result call function mapped
+    have found : (input.contractModuleFunctionsNat members links selection false intIds natSelected
+          name).or (IntArithRun.selectedFunctions arithSelected name) = some function ∨
+        Contract.IntOfNat.functions intIds name = some function := by
+      unfold contractModuleFunctionsNat contractModuleFunctions contractFunctionsTied at mapped ⊢
+      simp only [Bool.cond_true, Bool.cond_false, Option.or_none] at mapped ⊢
+      generalize moduleFunctions members name = first at mapped ⊢
+      generalize input.contractFunctions links selection name = second at mapped ⊢
+      generalize Contract.IntOfNat.functions intIds name = third at mapped ⊢
+      cases first <;> cases second <;> cases third <;> simp_all
+    rcases found with found | found
+    · exact arith name arguments state finalState result call function found
+    · exact laws.intOfNatCallsRefineAt (intSliced rfl) isScalar contracts
+        (canonical_ne_of_members notExtern (by decide +kernel)) name arguments state finalState
+        result call function found
 
 end CertiLean.EndToEnd.Closing.Input

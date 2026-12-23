@@ -41,7 +41,7 @@ error: certilean: G (residual): callee: the body validator leaves 1 hole in the 
 certilean_before_passes Cursor.offMod
 
 /--
-info: contract: the counted route states no total; CertiLeanTest.Certify.StringCall.Cursor.offMod.certified.refines holds under the counts, the contracts of the registry comparisons and of the Nat and the `Int` arithmetic and the tie of the route (`EndToEnd.HeaderRouteModuleCallRefines`, with closed terms `EndToEnd.HeaderRouteTablesModuleCallRefines`)
+info: contract: the counted route states no total; CertiLeanTest.Certify.StringCall.Cursor.offMod.certified.refines holds under the counts, the contracts of the registry comparisons and of the Nat and the `Int` arithmetic and the tie of the route (`EndToEnd.HeaderRouteModuleCallRefines`, with closed terms `EndToEnd.HeaderRouteTablesModuleCallRefines`, with closures `EndToEnd.HeaderRouteBuiltModuleCallRefines` or `EndToEnd.HeaderRouteClosuresModuleCallRefines`)
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``Cursor.offMod

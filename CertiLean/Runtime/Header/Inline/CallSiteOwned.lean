@@ -33,8 +33,8 @@ this module gives its callee contract and the calls of the closure layer.
   `CallsReturnOwned.externalPreserving` with `allocation_externalCall`).
 * `CallsReturnOwned.incRef`, `CallsReturnOwned.applyOneShared`: the calls of `lean_inc` on an
   owned block (a store of its count) and of the shared saturating `lean_apply_1` on an owned
-  closure block (the increments of its fixed arguments, the run of the callee and the
-  `lean_dec_ref` of the block), with the preservation leaves
+  closure block (the increments of its fixed arguments, the `lean_dec_ref` of the block and the
+  run of the callee), with the preservation leaves
   `PreservesBlocksOutside.incrementMemory`, `PreservesBlocksOutside.fixedIncrements` and
   `PreservesBlocksOutside.release_of_lt` (a `lean_dec_ref` of a count above 1 is a store).
   These are frame theorems: they say which blocks a call may change, not that a result is a
@@ -386,10 +386,10 @@ theorem CallsReturnOwned.setter {program : CheckedProgram}
 `ClosureApplicationRuntimeLayer.extend program base`, let `identifier` name the external
 definition of `lean_apply_1`. When from every state of `S` the arguments `args` evaluate to an
 owned closure `.pointer block 0` and some `argument`, the closure gives the callee and its
-arguments in the exclusive saturating case (`ApplyExclusiveCall`), the callee is an internal
-function of the callee type, it runs silently in `clightModel program base` from its calling
-state to some `v` in a memory that preserves the blocks of the calling memory outside `owned`,
-the free of the closure block succeeds there, and the memory after it with `v` in `result` is a
+arguments in the exclusive saturating case (`ApplyExclusiveCall`), the free of the closure block
+succeeds, the callee is an internal function of the callee type, it runs silently in
+`clightModel program base` from its calling state in the memory after the free to some `v` in a
+memory that preserves the blocks of that memory outside `owned` and is, with `v` in `result`, a
 state of `S'`, from which the pending statements return `w`, then the call followed by `pending`
 returns `w` from every state of `S`: the application frees the owned closure block. -/
 theorem CallsReturnOwned.applyOneExclusive {program : CheckedProgram}
@@ -422,16 +422,16 @@ theorem CallsReturnOwned.applyOneExclusive {program : CheckedProgram}
           (clightModel program base).findFunction callee = some (.internal calleeFunction) ∧
           ClightSemantics.functionType calleeFunction =
             Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType (fixedCount + 1) ∧
-          ∃ (v : Concrete.Value) (returnMemory exitMemory : Memory.State)
+          ∃ (v : Concrete.Value) (callMemory finalMemory : Memory.State)
             (calleeTraces : List (clightModel program base).Trace),
-            Steps (clightModel program base)
+            memory.mallocFree block = some callMemory ∧
+              Steps (clightModel program base)
                 (FunctionEntry1 (clightModel program base) (allocator program base))
-                (.calling (.internal calleeFunction) calleeArguments .stop memory) calleeTraces
-                (.returning v .stop returnMemory) ∧
+                (.calling (.internal calleeFunction) calleeArguments .stop callMemory)
+                calleeTraces (.returning v .stop finalMemory) ∧
               (∀ calleeTrace ∈ calleeTraces, calleeTrace = base.emptyTrace) ∧
-              memory.PreservesBlocksOutside owned returnMemory ∧
-              returnMemory.mallocFree block = some exitMemory ∧
-              S' exitMemory var (setOptionalTemp result v temps))
+              callMemory.PreservesBlocksOutside owned finalMemory ∧
+              S' finalMemory var (setOptionalTemp result v temps))
     (hrest : CallsReturnOwned program
       (Concrete.Runtime.ClosureApplicationRuntimeLayer.extend program base) function locals owned
       .skip pending S' w) :
@@ -441,12 +441,13 @@ theorem CallsReturnOwned.applyOneExclusive {program : CheckedProgram}
       pending S w :=
   .external target (fun memory var temps hS => by
     obtain ⟨closure, argument, callee, calleeArguments, fixedCount, calleeFunction, block,
-      evaluated, closure_eq, inside, call, lookup, calleeType, v, returnMemory, exitMemory,
-      calleeTraces, run, silent, preservation, freeing, next⟩ := hcall memory var temps hS
-    exact ⟨_, evaluated, base.emptyTrace, exitMemory, v,
-      preservation.mallocFree (.inr inside) freeing,
-      Concrete.Runtime.ClosureApplicationRuntimeLayer.exclusive_external rfl call lookup calleeType
-        run silent ⟨block, closure_eq, freeing⟩,
+      evaluated, closure_eq, inside, call, lookup, calleeType, v, callMemory, finalMemory,
+      calleeTraces, freeing, run, silent, preservation, next⟩ := hcall memory var temps hS
+    exact ⟨_, evaluated, base.emptyTrace, finalMemory, v,
+      ((Memory.State.PreservesBlocksOutside.refl owned memory).mallocFree (.inr inside)
+        freeing).trans preservation,
+      Concrete.Runtime.ClosureApplicationRuntimeLayer.exclusive_external rfl call
+        ⟨block, closure_eq, freeing⟩ lookup calleeType run silent,
       next⟩) hrest
 
 /-- **The call of `lean_inc` or `lean_inc_ref` on an owned block.** When the argument is the
@@ -501,13 +502,14 @@ theorem CallsReturnOwned.incRef {program : CheckedProgram}
       next later increment⟩) hrest
 
 /-- **The shared call of `lean_apply_1` on an owned closure block.** When the arguments are the
-pointer to an owned closure block `block` of count `count ≠ 1` and `argument`, the block has the
-arity `fixedCount + 1 ≤ closureMaxArgs`, the fixed arguments `fixed` (whose object blocks are
+pointer to an owned block `block` of count `count ≠ 1` with the closure tag and `argument`, the
+block has the arity `fixedCount + 1 ≤ closureMaxArgs`, the fixed arguments `fixed` (whose object
+blocks are
 owned) and the callee pointer `callee` of the internal function `calleeFunction` of the base
-runtime, and the increments of `fixed`, the silent run of `calleeFunction` on
-`fixed ++ [argument]` and the `lean_dec_ref` of `block` (`DecRefRuntimeLayer.Release`) preserve
-the blocks outside `owned`, the call returns the result `v` of the callee
-(`ClosureApplicationRuntimeLayer.Call.shared`). -/
+runtime, and the increments of `fixed`, the `lean_dec_ref` of `block`
+(`DecRefRuntimeLayer.Release`) and then the silent run of `calleeFunction` on
+`fixed ++ [argument]` preserve the blocks outside `owned`, the call returns the result `v` of the
+callee (`ClosureApplicationRuntimeLayer.Call.shared`). -/
 theorem CallsReturnOwned.applyOneShared {program : CheckedProgram}
     {base : Concrete.Runtime.Interface} {function : Clight.Function}
     {locals : LocalEnvironment
@@ -535,6 +537,7 @@ theorem CallsReturnOwned.applyOneShared {program : CheckedProgram}
           some [.pointer block Concrete.Offset.zero, argument] ∧ owned block ∧
           fixedCount + 1 ≤ RuntimeHeaderClight.closureMaxArgs ∧
           memory.load .int32 block 0 = some (.int count) ∧ count ≠ 1 ∧
+          Concrete.Runtime.ClosureTagRead memory block ∧
           memory.load .int16Unsigned block 16 =
             some (Concrete.Runtime.halfwordValue (fixedCount + 1)) ∧
           memory.load .int16Unsigned block 18 = some (Concrete.Runtime.halfwordValue fixedCount) ∧
@@ -545,19 +548,19 @@ theorem CallsReturnOwned.applyOneShared {program : CheckedProgram}
           (clightModel program base).findFunction callee = some (.internal calleeFunction) ∧
           ClightSemantics.functionType calleeFunction =
             Concrete.Runtime.ClosureApplicationRuntimeLayer.calleeFunctionType (fixedCount + 1) ∧
-          ∃ (v : Concrete.Value) (callMemory returnMemory exitMemory : Memory.State)
+          ∃ (v : Concrete.Value) (incrementedMemory callMemory finalMemory : Memory.State)
             (calleeTraces : List (clightModel program base).Trace),
             Concrete.Runtime.ClosureApplicationRuntimeLayer.FixedIncrements memory fixed
-                callMemory ∧
+                incrementedMemory ∧
+              Concrete.Runtime.DecRefRuntimeLayer.Release incrementedMemory block callMemory ∧
+              incrementedMemory.PreservesBlocksOutside owned callMemory ∧
               Steps (clightModel program base)
                 (FunctionEntry1 (clightModel program base) (allocator program base))
                 (.calling (.internal calleeFunction) (fixed ++ [argument]) .stop callMemory)
-                calleeTraces (.returning v .stop returnMemory) ∧
+                calleeTraces (.returning v .stop finalMemory) ∧
               (∀ calleeTrace ∈ calleeTraces, calleeTrace = base.emptyTrace) ∧
-              callMemory.PreservesBlocksOutside owned returnMemory ∧
-              Concrete.Runtime.DecRefRuntimeLayer.Release returnMemory block exitMemory ∧
-              returnMemory.PreservesBlocksOutside owned exitMemory ∧
-              S' exitMemory var (setOptionalTemp result v temps))
+              callMemory.PreservesBlocksOutside owned finalMemory ∧
+              S' finalMemory var (setOptionalTemp result v temps))
     (hrest : CallsReturnOwned program
       (Concrete.Runtime.ClosureApplicationRuntimeLayer.extend program base) function locals owned
       .skip pending S' w) :
@@ -567,16 +570,17 @@ theorem CallsReturnOwned.applyOneShared {program : CheckedProgram}
       pending S w :=
   .external target (fun memory var temps hS => by
     obtain ⟨argument, callee, block, count, fixed, fixedCount, calleeFunction, evaluated, inside,
-      direct, countRead, notExclusive, arityRead, fixedCountRead, calleeRead, loads, fixedOwned,
-      lookup, calleeType, v, callMemory, returnMemory, exitMemory, calleeTraces, increments, run,
-      silent, calleePreservation, release, releasePreservation, next⟩ := hcall memory var temps hS
-    exact ⟨_, evaluated, base.emptyTrace, exitMemory, v,
+      direct, countRead, notExclusive, tagRead, arityRead, fixedCountRead, calleeRead, loads,
+      fixedOwned, lookup, calleeType, v, incrementedMemory, callMemory, finalMemory, calleeTraces,
+      increments, release, releasePreservation, run, silent, calleePreservation, next⟩ :=
+        hcall memory var temps hS
+    exact ⟨_, evaluated, base.emptyTrace, finalMemory, v,
       (((Memory.State.PreservesBlocksOutside.refl owned memory).fixedIncrements
         (fun fixedBlock member => .inr (fixedOwned fixedBlock member)) increments).trans
-        calleePreservation).trans releasePreservation,
+        releasePreservation).trans calleePreservation,
       Concrete.Runtime.ClosureApplicationRuntimeLayer.call_external
-        (.shared rfl rfl rfl direct countRead notExclusive arityRead fixedCountRead calleeRead loads
-          increments lookup calleeType run silent rfl release),
+        (.shared rfl rfl rfl direct countRead notExclusive tagRead arityRead fixedCountRead
+          calleeRead loads increments release lookup calleeType run silent rfl),
       next⟩) hrest
 
 end CertiLean.Runtime.Header.Inline

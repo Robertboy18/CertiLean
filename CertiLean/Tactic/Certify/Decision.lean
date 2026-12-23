@@ -101,6 +101,17 @@ structure Residual where
   /-- The first node of each body under a hole, in order. -/
   holes : Array String
 
+/-- A last pass of the decision (`Verdict.Last`) that did not certify a declaration: the name of the
+pass (`Verdict.Last.text`), and the phase and the reason of its rejection. A pass that does not take
+the declaration has the phase `S (selection)`, and one that stopped with an exception has the phase
+`X (runtime exception)`. -/
+structure PassRejection where
+  pass : String
+  phase : String
+  reason : String
+  /-- Whether the functions of other modules were linked for the pass. -/
+  linked : Bool := false
+
 /--
 Why a declaration is not certified: the phase that decided it and the reason,
 and the costs of the steps before, with the nodes of the impure LCNF body when
@@ -113,6 +124,9 @@ structure Rejection where
   costs : Array StepCost := #[]
   /-- The residual obligation of the validator route, when the phase is G (residual). -/
   residual? : Option Residual := none
+  /-- The last passes after this rejection that did not certify the declaration either, as far as
+  they give a reason. -/
+  passes : Array PassRejection := #[]
 
 /-- The kind of the principal certificate of a route (`Certified.refines`, `Certified.kind`). -/
 inductive CertificateKind where
@@ -277,10 +291,17 @@ structure Certified where
   /-- The cost of each step, in order; the steps `record` and `bridge` when the caller
   ran them. -/
   costs : Array StepCost := #[]
+  /-- The cost of the step that looks for the claim from the filled once cells and adds it to the
+  verdict (`withFilledCells`), whether it adds one or not; none when that step did not run. It is on
+  an account of its own: neither `costs` nor the limit of the decision counts it. Its `kernel` is
+  the part of the decision that gave the claim, and with its `size` 0 when none was added. -/
+  cells? : Option StepCost := none
 
-/-- The costs as the reports print them (`StepCost.report`). -/
+/-- The costs as the reports print them (`StepCost.report`), and after them the cost of the step for
+the claim from the filled once cells, which their total does not include (`Certified.cells?`). -/
 def Certified.costText (certified : Certified) : String :=
-  StepCost.report certified.nodes certified.costs
+  StepCost.report certified.nodes certified.costs ++
+    certified.cells?.elim "" fun cost => s!"; apart from the total {cost.text}"
 
 /-- The decision for one declaration. -/
 inductive Verdict where
@@ -613,6 +634,21 @@ def appliesClosure : Code .impure → Bool
   | .dec _ _ _ _ _ next _ => appliesClosure next
   | _ => false
 
+/-- Whether a body calls, in its chain of leading `let`s, increments and decrements, a definition of
+`evaluation` whose body applies a closure (`appliesClosure`). -/
+def callsClosure (evaluation : Evaluation) : Code .impure → Bool
+  | .let declaration next =>
+      (match declaration.value with
+        | .fap name _ => evaluation.definitions.any fun definition =>
+            definition.declaration.name == name &&
+              match definition.declaration.value with
+              | .code code => appliesClosure code
+              | .extern _ => false
+        | _ => false) || callsClosure evaluation next
+  | .inc _ _ _ _ next _ => callsClosure evaluation next
+  | .dec _ _ _ _ _ next _ => callsClosure evaluation next
+  | _ => false
+
 /-- Whether a body reads a closed term in its chain of leading `let`s, increments and decrements: a
 `let` of a function of `functions` with no parameter applied to no argument, of the reference mode
 `closedTerm` (read through its once cell, as `Once.onceRead?` reads it) or `simpleGround` (a static
@@ -711,9 +747,11 @@ callee route, so that the module route may take its calls; when `line` holds, so
 with a leading increment, constructor or box (`Closing.ProjectedLineReady.hasIncrement`,
 `Closing.ProjectedLineReady.hasConstructor`, `Closing.ProjectedLineReady.hasBox`). Where `line`
 holds and the line route does not take a body with a leading partial application that applies a
-closure (`appliesClosure`), reads a closed term (`readsClosedTerm`) or comes after releases
-(`releasesBeforePap`), or that is one `cases` block with an arm whose head releases before
-partial applications (`releasesBeforePapCases`), the line route after partial applications
+closure (`appliesClosure`), calls a definition that does (`callsClosure`, only with `applies`, the
+pass `Verdict.Last.applied` after every other decision rejected the body), reads a closed term
+(`readsClosedTerm`) or comes after releases (`releasesBeforePap`), or that is one `cases` block
+with an arm whose head releases before partial applications (`releasesBeforePapCases`), the line
+route after partial applications
 (`Closing.papCasesCheck`, `papLine`) takes it when it accepts it. A body that no
 plain fragment takes, with a leading partial application
 (`Closing.ProjectedLineReady.hasPartialApplication`), which the line route does not take, goes to
@@ -725,8 +763,8 @@ the number of nodes of the body.
 -/
 def selectBody (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : Recording)
     (object : Bool) (evaluation : Evaluation) (line : Bool) (lineFirst : Bool := false)
-    (joinCalls : Bool := true) (joinData : Bool := false) (joinShaped : Bool := false) :
-    DecisionM BodySelection := do
+    (joinCalls : Bool := true) (joinData : Bool := false) (joinShaped : Bool := false)
+    (applies : Bool := false) : DecisionM BodySelection := do
   let some index := evaluation.definitions.findIdx? (·.declaration.name == f)
     | let info? := evaluation.functions.lookup f
       let reason := noDefinitionRejection f info?
@@ -762,34 +800,36 @@ def selectBody (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : 
   let objectFragment := ObjectTagReady.select directContext code
   -- The line route, when `line` holds and the parameters are those of the callee route, or the
   -- line route after partial applications (`Closing.papCasesCheck`) for a body with a leading
-  -- partial application that applies a closure (`appliesClosure`) or comes after releases
-  -- (`releasesBeforePap`), which only the closure route of the counted route takes, or that reads
-  -- a closed term (`readsClosedTerm`), which the counted read route takes
-  -- (`CountedRead.members?`), or for a `cases` block with an arm whose head releases before
-  -- partial applications (`releasesBeforePapCases`), which the closure route takes; the
-  -- rejection `reason` of the other routes otherwise, with the line route's when it ran. The
-  -- result: whether the line route and whether the line route after partial applications takes
-  -- the body.
-  -- Why the line route rejects the body (`lineRejection`, then `selfCallsRejection` on its self
-  -- calls), or `none` when `Closing.lineCheck` and `Closing.selfCallsCheck` accept it.
+  -- partial application that applies a closure (`appliesClosure`), calls a definition that does
+  -- (`callsClosure`, with `applies`) or comes after releases (`releasesBeforePap`), which only the
+  -- closure route of the counted route takes, or that reads a closed term (`readsClosedTerm`),
+  -- which the counted read route takes (`CountedRead.members?`), or for a `cases` block with an arm
+  -- whose head releases before partial applications (`releasesBeforePapCases`), which the closure
+  -- route takes; the rejection `reason` of the other routes otherwise, with the line route's when
+  -- it ran. The result: whether the line route and whether the line route after partial
+  -- applications takes the body. Why the line route rejects the body (`lineRejection`, then
+  -- `selfCallsRejection` on its self calls), or `none` when `Closing.lineCheck` and
+  -- `Closing.selfCallsCheck` accept it.
   let lineReason? := (lineRejection (Closing.lineGlobals directContext code) names
       (parameters.map (·.fvarId)) code).orElse fun _ =>
     selfCallsRejection directContext.currentFunction directContext.currentParameters.toList names
       code
+  -- Whether the line route after partial applications accepts the body, one of those that it takes.
+  let papLineAccepts :=
+    (Closing.ProjectedLineReady.hasPartialApplication code &&
+        (appliesClosure code || applies && callsClosure evaluation code ||
+          readsClosedTerm evaluation.functions code || releasesBeforePap false code) ||
+      releasesBeforePapCases code) &&
+    Closing.papCasesCheck (Closing.lineGlobals directContext code) (parameters.map (·.fvarId))
+      code &&
+    Closing.selfCallsCheck directContext.currentFunction directContext.currentParameters.toList code
   let lineOr (reason : String) : DecisionM (Bool × Bool) := do
     unless line && (calleeParameterRejection parameters).isNone do
       reject "S (selection)" reason
     match lineReason? with
     | none => return (true, false)
     | some lineReason =>
-      if (Closing.ProjectedLineReady.hasPartialApplication code &&
-            (appliesClosure code || readsClosedTerm evaluation.functions code ||
-              releasesBeforePap false code) ||
-            releasesBeforePapCases code) &&
-          Closing.papCasesCheck (Closing.lineGlobals directContext code)
-            (parameters.map (·.fvarId)) code &&
-          Closing.selfCallsCheck directContext.currentFunction
-            directContext.currentParameters.toList code then
+      if papLineAccepts then
         return (false, true)
       reject "S (selection)" s!"{reason}\n  line: {lineReason}"
   let mut lineSelected := false
@@ -810,6 +850,9 @@ def selectBody (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : 
         Closing.ProjectedLineReady.hasConstructor code || Closing.ProjectedLineReady.hasBox code) &&
         line && lineReason?.isNone then
       lineSelected := true
+    else if applies && line && callsClosure evaluation code && lineReason?.isSome &&
+        papLineAccepts then
+      papLineSelected := true
     else if joinData && joinCalls && !CompCert.V318.Concrete.Runtime.CodeJoinFree.check code &&
         (Closing.joinCallsBodyCheck directContext declaration.type parameters code (data := true) ||
           Closing.scalarPrefixBodyCheck directContext declaration.type parameters code) then

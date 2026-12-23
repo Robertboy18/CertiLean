@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Passes.Boxing.Calls
 import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Closure applications to erased arguments in an owned head
@@ -90,6 +91,14 @@ error: certilean: G (residual): callee: the body validator leaves 1 hole in the 
 CertiLean.Tactic.ErasedApplyTests.findProof
 -/
 #guard_msgs (substring := true, whitespace := lax, drop warning, all) in
+certilean_before_passes findProof
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (substring := true, whitespace := lax, drop warning, all) in
 certilean findProof
+example := (findProof.certified.refines :
+  EndToEnd.HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 end CertiLean.Tactic.ErasedApplyTests

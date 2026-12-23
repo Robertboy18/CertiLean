@@ -22,15 +22,18 @@ arguments when every parameter is an object.
 * `insertSorted` calls itself between the reset and the reuse;
 * `addAll` calls `Int.add` in the body of a join point, beside decrements;
 * `orDefault` returns a closed list, a ground static: its initial claim has no premise;
-* `dropHead` deletes the cell that it takes apart, after the test that it is not shared.
+* `dropHead` deletes the cell that it takes apart, after the test that it is not shared;
+* `joined` has a join point before its first `cases`, whose body holds the `cases`;
+* `skip` calls itself in tail position from the body of a join point;
+* `skipIO` is `skip` in `BaseIO`: its state token is a void parameter, which its C function lacks.
 
 The route rejects a body with a node that it does not simulate, with the node in the reason:
-* `applyAll` applies a closure;
-* `joined` has a join point before its first `cases`;
-* `skip` calls itself in tail position beside a join point.
+`measured` calls a function of another module that has no contract. It takes `depth`, which has a
+default arm on an object, with a bound on the tags (`Certify.CountedDefaults`).
 
-They are examples of the route; its theorems hold for every module whose bodies pass the check of
-the kernel. The reports of the claims name every part of the tie that a body asks for, and no other.
+Bodies that build or apply closures are in `Certify.CountedClosures`. They are examples of the
+route; its theorems hold for every module whose bodies pass the check of the kernel. The reports of
+the claims name every part of the tie that a body asks for, and no other.
 -/
 
 namespace CertiLeanTest.Certify.CountedRoute
@@ -112,13 +115,6 @@ def dropHead (n : Nat) (x : List Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean dropHead
 
-/-! ## Rejections -/
-
-/-- Applies `f` to every element. -/
-def applyAll (f : Nat → Nat) : List Nat → List Nat
-  | [] => []
-  | y :: ys => f y :: applyAll f ys
-
 /-- A choice before the first `cases` of the list. -/
 def joined (n : Nat) (x : List Nat) : List Nat :=
   let m := if n < 3 then n else 4
@@ -126,11 +122,51 @@ def joined (n : Nat) (x : List Nat) : List Nat :=
   | [] => [m]
   | _ :: ys => m :: ys
 
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean joined
+
+example := (joined.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
+
 /-- Drops the elements below `n`, with a new head on each step. -/
 def skip (n : Nat) (x : List Nat) (acc : List Nat) : List Nat :=
   match x with
   | [] => acc
   | y :: ys => skip n ys (if y < n then acc else y :: acc)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean skip
+
+example := (skip.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
+
+/-- `skip` with a state token, which the C function does not take. -/
+def skipIO (n : Nat) (x : List Nat) (acc : List Nat) : BaseIO (List Nat) :=
+  match x with
+  | [] => pure acc
+  | y :: ys => skipIO n ys (if y < n then acc else y :: acc)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean skipIO
+
+example := (skipIO.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
+
+/-! ## Candidates and rejections -/
+
+/-- Calls a function of another module. -/
+def measured (x : List Nat) : List Nat := [x.length]
+
+/-- A type with three constructors. -/
+inductive Shade
+  | light (n : Nat)
+  | dark (n : Nat)
+  | mixed (left right : Shade)
+
+/-- One arm for two constructors. -/
+def depth : Shade → Nat
+  | .dark n => n
+  | _ => 0
 
 /-- What the counted route says of `f` before the kernel sees its bodies: the reason of a rejection,
 or that it takes the module. -/
@@ -149,24 +185,13 @@ def candidateText (f : Name) : Elab.Term.TermElabM Unit := do
 #guard_msgs in
 #eval candidateText ``dropHead
 
-/--
-info: the counted route has no case for a `let` of CertiLeanTest.Certify.CountedRoute.applyAll:
-let _x.8 := f.1 head.3
--/
-#guard_msgs (whitespace := lax) in
-#eval candidateText ``applyAll
-
-/--
-info: CertiLeanTest.Certify.CountedRoute.joined has a join point outside the arms of its `cases`
--/
+/-- info: the counted route has no call target for `List.lengthTR._redArg` -/
 #guard_msgs in
-#eval candidateText ``joined
+#eval candidateText ``measured
 
-/--
-info: CertiLeanTest.Certify.CountedRoute.skip calls itself in tail position beside join points
--/
+/-- info: CertiLeanTest.Certify.CountedRoute.depth is a candidate -/
 #guard_msgs in
-#eval candidateText ``skip
+#eval candidateText ``depth
 
 /-! ## Reports -/
 
@@ -176,8 +201,11 @@ def dropsAndTags : Array String :=
   #["CountsReady entry",
     "MpzTied caller (every big number has its value and its header at its block)",
     "ReleasedObjects caller (every object is uncounted, stuck, or a single-threaded constructor \
-      object, closure, big number, string or scalar array)",
-    "PayloadHeaders caller (every counted string and scalar array has its header at its block)",
+      object, closure, big number, string, scalar array, object array, thunk or reference, the last \
+      three with their children at their blocks and an object array in a block of the size computed \
+      from its capacity)",
+    "PayloadHeaders caller (every counted string and scalar array has its header at its block, its \
+      capacity can be read, and the block has the size computed from it)",
     "EmbeddedClosureHeapRelation caller (every closure is at its block, at the code map of the \
       claim)",
     "OtherHeaders caller (every object that is no constructor object has its tag at its block)"]
@@ -197,7 +225,7 @@ run_meta do
   -- A body without drops and `cases` on objects asks for the counts and the big numbers only.
   let some info := env.find? ``raise.certified.refines | throwError "no claim of raise"
   let switches := mkAppN (mkConst ``CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.mk)
-    (.replicate 6 (toExpr false))
+    (.replicate 7 (toExpr false))
   let type := mkAppN info.type.getAppFn (info.type.getAppArgs.set! 0 switches)
   unless (CertiLeanCertify.claimForm? env type).map (·.premises) ==
       some (dropsAndTags.extract 0 2) do

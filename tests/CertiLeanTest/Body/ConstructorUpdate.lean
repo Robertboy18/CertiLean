@@ -61,11 +61,11 @@ theorem objectSet_ready
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {tails : Bool} {next : Code .impure}
     (rest :
       CalleeBodyReadyWith certified _ _ Program.GeneratedMainInlineHeader.identifiers.projection P
-        (Source.Model.prims.withPartialApply globals) functions callee true pointers cells tails
-        false next) :
+        (Source.Model.prims.withPartialApply globals) functions callee.toJoinedCallee true
+        pointers cells tails false next) :
     CalleeBodyReadyWith certified _ _ Program.GeneratedMainInlineHeader.identifiers.projection P
-      (Source.Model.prims.withPartialApply globals) functions callee true pointers cells tails
-      false (objectSetCode next) :=
+      (Source.Model.prims.withPartialApply globals) functions callee.toJoinedCallee true
+      pointers cells tails false (objectSetCode next) :=
   BodyProfile.checkObjectSet_sound
     (profile := BodyProfile.header certified imports headerBuilt globals)
     rfl header_checkObjectSet rest
@@ -119,11 +119,11 @@ theorem setTag_ready
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {tails : Bool} {next : Code .impure}
     (rest :
       CalleeBodyReadyWith certified _ _ Program.GeneratedMainInlineHeader.identifiers.projection P
-        (Source.Model.prims.withPartialApply globals) functions callee true pointers cells tails
-        false next) :
+        (Source.Model.prims.withPartialApply globals) functions callee.toJoinedCallee true
+        pointers cells tails false next) :
     CalleeBodyReadyWith certified _ _ Program.GeneratedMainInlineHeader.identifiers.projection P
-      (Source.Model.prims.withPartialApply globals) functions callee true pointers cells tails
-      false (setTagCode next) :=
+      (Source.Model.prims.withPartialApply globals) functions callee.toJoinedCallee true
+      pointers cells tails false (setTagCode next) :=
   BodyProfile.checkSetTag_sound
     (profile := BodyProfile.header certified imports headerBuilt globals)
     rfl header_checkSetTag rest

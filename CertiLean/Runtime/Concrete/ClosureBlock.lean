@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Runtime.Closure
 import CertiLean.Runtime.Concrete.Closure
+import CertiLean.Runtime.Concrete.Ctor
 import CertiLean.Runtime.Concrete.Value
 import CertiLean.Runtime.RefCount.Encoding
 
@@ -19,13 +20,17 @@ fixed argument (`Direct.emitPartialApplication`). The constructor relations
 (`EmbeddedConstructorBlockRelation`, `EmbeddedConstructorHeapRelation`) constrain constructor
 payloads only; this relation is the one for closure payloads next to them.
 
+* `ClosureStorage`: where a closure block lives, on the heap or in the read-only memory of a closed
+  term;
 * `ClosureBlockRelation`: reference count, header word, `m_fun`, `m_arity`, `m_num_fixed`, each
-  fixed argument, the `malloc` size word at byte `-8` and the freeable bytes `[-8, size)` of the
-  block;
+  fixed argument and the storage of the block; `ClosureBlockRelation.freeable`, `.sizeWord`: the
+  block of a counted closure has the `malloc` size word at byte `-8` and freeable bytes
+  `[-8, size)`;
 * `EmbeddedClosureHeapRelation`: every source closure object is related to the block its address
   maps to;
-* `ClosureBlockRelation.ofAgreesAt`, `ClosureBlockRelation.transport`: transport along agreeing
-  memories, or along a world extension and a memory that preserves existing blocks;
+* `ClosureBlockRelation.move`: transport along a world extension and a memory that agrees at the
+  block; `ClosureBlockRelation.ofAgreesAt`, `ClosureBlockRelation.transport` are its cases for one
+  world and for a memory that preserves existing blocks;
 * `closureSetMemory`: the stores of a run of `lean_closure_set`;
 * `closureSetMemory_nextBlock`, `_validAccess`, `_rangePermission`, `_load_below`,
   `_load_argument`, `_preservesExistingBlocks`, `exists_closureSetMemory`: their effect;
@@ -46,20 +51,39 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 
+/-- Where the block of a closure with `fixedCount` fixed arguments and the count `references` lives.
+It has the size of a constructor with `fixedCount + 2` object fields
+(`constructorBlockBytes_closure`), so it is the storage of one (`ConstructorStorage`): a heap block
+of `closureAllocationBytes fixedCount` bytes, freeable and with its `malloc` size word, or the block
+of an uncounted closure with readable bytes and a read-only `m_rc`, as the initial memory gives the
+`static const lean_closure_object` of a closed term. -/
+abbrev ClosureStorage (references : CertiLean.Runtime.RefCount) (fixedCount : Nat)
+    (memory : Memory.State) (block : Block) : Prop :=
+  ConstructorStorage references (fixedCount + 2) 0 0 memory block
+
+/-- A closure with `fixedCount` fixed arguments has as many bytes as a constructor with
+`fixedCount + 2` object fields: `24 + 8 * fixedCount`. -/
+theorem constructorBlockBytes_closure (fixedCount : Nat) :
+    constructorBlockBytes (fixedCount + 2) 0 0 = closureAllocationBytes fixedCount := by
+  unfold constructorBlockBytes alignObjectSize constructorAllocationBytes constructorScalarBytes
+    closureAllocationBytes closureArgumentOffset
+  simp only [Int.ofNat_eq_natCast]
+  split <;> omega
+
 /--
 The block `block` of `memory` represents a source closure with header `header`, code `function`
 of arity `arity` and fixed arguments `fixedArgs`, when Lean functions have the code pointers
 `code`:
 
 * `rcRead`: the `int` `m_rc` at byte 0 is a count that encodes `header.references`;
-* `headerWordRead`: the word at byte 4 has `m_cs_sz = 0`, `m_other = header.other` and
-  `m_tag = header.tag`;
+* `headerWordRead`: the word at byte 4 has `m_other = header.other` and `m_tag = header.tag`;
+* `heapHeaderRead`: this word has `m_cs_sz = 0`, as `lean_alloc_closure` writes it, when `m_rc` is
+  writable (Lean 4.37 gives a static closure its size in `m_cs_sz`);
 * `functionRead`, `arityRead`, `fixedCountRead`: `m_fun` is `code function`, `m_arity` and
   `m_num_fixed` are `arity` and the number of fixed arguments, truncated to 16 bits;
 * `fixedArgumentRead`: `m_objs[i]` represents the fixed argument `i`;
-* `sizeWord`: the word at byte `-8` is the size `closureAllocationBytes` that `malloc` stored;
-* `freeable`: the block has freeable current permission from byte `-8` to the end of the
-  `closureAllocationBytes` bytes that `lean_alloc_closure` allocates.
+* `storage`: where the block lives (`ClosureStorage`): a heap block, or a read-only block of an
+  uncounted closure.
 -/
 structure ClosureBlockRelation
     {sourceNext : SourceAddress} {targetNext : Block}
@@ -71,8 +95,12 @@ structure ClosureBlockRelation
     ∃ rc : Int32,
       memory.load .int32 block 0 = some (.int rc.toUInt32) ∧ header.references.Encodes rc
   headerWordRead :
-    memory.load .int32 block 4 =
-      some (.int (setHeaderTagOther (sizeFieldCarrier 0) header.tag header.other))
+    ∃ carrier, memory.load .int32 block 4 =
+      some (.int (setHeaderTagOther carrier header.tag header.other))
+  heapHeaderRead :
+    memory.validAccess .int32 block 0 .writable = true →
+      memory.load .int32 block 4 =
+        some (.int (setHeaderTagOther (sizeFieldCarrier 0) header.tag header.other))
   functionRead : memory.load .int64 block 8 = some (code function)
   arityRead : memory.load .int16Unsigned block 16 = some (halfwordValue arity)
   fixedCountRead :
@@ -82,12 +110,7 @@ structure ClosureBlockRelation
       ∃ targetValue,
         EmbeddedValueRelation embedding sourceValue targetValue ∧
           memory.load .int64 block (closureArgumentOffset index) = some targetValue
-  sizeWord :
-    memory.load .int64 block (-8) =
-      some (.long (Offset.ofInt (closureAllocationBytes fixedArgs.length)))
-  freeable :
-    memory.rangePermission .current block (-8) (closureAllocationBytes fixedArgs.length)
-      .freeable = true
+  storage : ClosureStorage header.references fixedArgs.length memory block
 
 /--
 Every source closure object of `sourceHeap` is related by `ClosureBlockRelation` to the block its
@@ -105,6 +128,64 @@ def EmbeddedClosureHeapRelation
 
 namespace ClosureBlockRelation
 
+/-- The block of a counted closure has freeable current permission from byte `-8` to the end of the
+`closureAllocationBytes` bytes that `lean_alloc_closure` allocates. -/
+theorem freeable
+    {embedding : BlockEmbedding sourceNext targetNext} {code : Name → Value}
+    {header : CertiLean.Runtime.Header} {function : Name} {arity : Nat}
+    {fixedArgs : List SourceValue} {memory : Memory.State} {block : Block}
+    (relation : ClosureBlockRelation embedding code header function arity fixedArgs memory block)
+    (counted : header.references ≠ .uncounted) :
+    memory.rangePermission .current block (-8) (closureAllocationBytes fixedArgs.length)
+      .freeable = true :=
+  constructorBlockBytes_closure _ ▸ relation.storage.freeable_of_ne_uncounted counted
+
+/-- The word at byte `-8` of the block of a counted closure is the size `closureAllocationBytes`
+that `malloc` stored. -/
+theorem sizeWord
+    {embedding : BlockEmbedding sourceNext targetNext} {code : Name → Value}
+    {header : CertiLean.Runtime.Header} {function : Name} {arity : Nat}
+    {fixedArgs : List SourceValue} {memory : Memory.State} {block : Block}
+    (relation : ClosureBlockRelation embedding code header function arity fixedArgs memory block)
+    (counted : header.references ≠ .uncounted) :
+    memory.load .int64 block (-8) =
+      some (.long (Offset.ofInt (closureAllocationBytes fixedArgs.length))) := by
+  cases relation.storage with
+  | heap _ sizeWord => exact constructorBlockBytes_closure _ ▸ sizeWord
+  | persistent uncounted _ _ => exact absurd uncounted counted
+
+/-- A closure block stays related through a world extension and a memory in which it is valid and
+that agrees at it. -/
+theorem move
+    {earlier : BlockEmbedding sourceNext earlierTargetNext}
+    {later : BlockEmbedding laterSourceNext laterTargetNext} {code : Name → Value}
+    {header : CertiLean.Runtime.Header} {function : Name} {arity : Nat}
+    {fixedArgs : List SourceValue} {earlierMemory laterMemory : Memory.State} {block : Block}
+    (relation :
+      ClosureBlockRelation earlier code header function arity fixedArgs earlierMemory block)
+    (extension : earlier.Extends later) (valid : laterMemory.validBlock block)
+    (agreement : earlierMemory.AgreesAt laterMemory block) :
+    ClosureBlockRelation later code header function arity fixedArgs laterMemory block where
+  validBlock := valid
+  rcRead := by
+    obtain ⟨rc, read, encodes⟩ := relation.rcRead
+    exact ⟨rc, (agreement.load .int32 0).symm.trans read, encodes⟩
+  headerWordRead :=
+    relation.headerWordRead.imp fun _ read => (agreement.load .int32 4).symm.trans read
+  heapHeaderRead := fun writable =>
+    (agreement.load .int32 4).symm.trans
+      (relation.heapHeaderRead ((agreement.validAccess .int32 0 .writable).trans writable))
+  functionRead := (agreement.load .int64 8).symm.trans relation.functionRead
+  arityRead := (agreement.load .int16Unsigned 16).symm.trans relation.arityRead
+  fixedCountRead := (agreement.load .int16Unsigned 18).symm.trans relation.fixedCountRead
+  fixedArgumentRead := by
+    intro index sourceValue field
+    obtain ⟨targetValue, represented, read⟩ :=
+      relation.fixedArgumentRead index sourceValue field
+    exact ⟨targetValue, represented.transport extension,
+      (agreement.load .int64 (closureArgumentOffset index)).symm.trans read⟩
+  storage := relation.storage.ofAgreesAt agreement
+
 /-- A closure block is related in every memory that agrees at it and has the same frontier. -/
 theorem ofAgreesAt
     {embedding : BlockEmbedding sourceNext targetNext} {code : Name → Value}
@@ -114,27 +195,11 @@ theorem ofAgreesAt
       ClosureBlockRelation embedding code header function arity fixedArgs earlierMemory block)
     (frontier : laterMemory.nextBlock = earlierMemory.nextBlock)
     (agreement : earlierMemory.AgreesAt laterMemory block) :
-    ClosureBlockRelation embedding code header function arity fixedArgs laterMemory block where
-  validBlock := by
+    ClosureBlockRelation embedding code header function arity fixedArgs laterMemory block :=
+  relation.move (.refl _) (by
     change block.toNat < laterMemory.nextBlock.toNat
     rw [frontier]
-    exact relation.validBlock
-  rcRead := by
-    obtain ⟨rc, read, encodes⟩ := relation.rcRead
-    exact ⟨rc, (agreement.load .int32 0).symm.trans read, encodes⟩
-  headerWordRead := (agreement.load .int32 4).symm.trans relation.headerWordRead
-  functionRead := (agreement.load .int64 8).symm.trans relation.functionRead
-  arityRead := (agreement.load .int16Unsigned 16).symm.trans relation.arityRead
-  fixedCountRead := (agreement.load .int16Unsigned 18).symm.trans relation.fixedCountRead
-  fixedArgumentRead := by
-    intro index sourceValue field
-    obtain ⟨targetValue, represented, read⟩ :=
-      relation.fixedArgumentRead index sourceValue field
-    exact ⟨targetValue, represented,
-      (agreement.load .int64 (closureArgumentOffset index)).symm.trans read⟩
-  sizeWord := (agreement.load .int64 (-8)).symm.trans relation.sizeWord
-  freeable :=
-    (agreement.rangePermission .current (-8) _ .freeable).symm.trans relation.freeable
+    exact relation.validBlock) agreement
 
 /--
 A closure block stays related through a world extension and a memory transition that preserves
@@ -149,37 +214,9 @@ theorem transport
       ClosureBlockRelation earlier code header function arity fixedArgs earlierMemory block)
     (extension : earlier.Extends later)
     (preservation : earlierMemory.PreservesExistingBlocks laterMemory) :
-    ClosureBlockRelation later code header function arity fixedArgs laterMemory block where
-  validBlock := preservation.validBlock relation.validBlock
-  rcRead := by
-    obtain ⟨rc, read, encodes⟩ := relation.rcRead
-    exact ⟨rc, ((preservation.agrees block relation.validBlock).load .int32 0).symm.trans read,
-      encodes⟩
-  headerWordRead :=
-    ((preservation.agrees block relation.validBlock).load .int32 4).symm.trans
-      relation.headerWordRead
-  functionRead :=
-    ((preservation.agrees block relation.validBlock).load .int64 8).symm.trans
-      relation.functionRead
-  arityRead :=
-    ((preservation.agrees block relation.validBlock).load .int16Unsigned 16).symm.trans
-      relation.arityRead
-  fixedCountRead :=
-    ((preservation.agrees block relation.validBlock).load .int16Unsigned 18).symm.trans
-      relation.fixedCountRead
-  fixedArgumentRead := by
-    intro index sourceValue field
-    obtain ⟨targetValue, represented, read⟩ :=
-      relation.fixedArgumentRead index sourceValue field
-    exact ⟨targetValue, represented.transport extension,
-      ((preservation.agrees block relation.validBlock).load .int64
-        (closureArgumentOffset index)).symm.trans read⟩
-  sizeWord :=
-    ((preservation.agrees block relation.validBlock).load .int64 (-8)).symm.trans
-      relation.sizeWord
-  freeable :=
-    ((preservation.agrees block relation.validBlock).rangePermission .current (-8) _
-      .freeable).symm.trans relation.freeable
+    ClosureBlockRelation later code header function arity fixedArgs laterMemory block :=
+  relation.move extension (preservation.validBlock relation.validBlock)
+    (preservation.agrees block relation.validBlock)
 
 end ClosureBlockRelation
 
@@ -382,6 +419,12 @@ theorem closureBlockRelation_of_initialization
       closureAllocationMemory_referenceCountRead allocated]
     rfl
   headerWordRead := by
+    refine ⟨sizeFieldCarrier 0, ?_⟩
+    rw [closureSetMemory_load_below set .int32 4
+        (by simp [closureArgumentOffset, Memory.chunkSize]),
+      closureAllocationMemory_headerRead allocated]
+    rfl
+  heapHeaderRead := fun _ => by
     rw [closureSetMemory_load_below set .int32 4
         (by simp [closureArgumentOffset, Memory.chunkSize]),
       closureAllocationMemory_headerRead allocated]
@@ -414,13 +457,13 @@ theorem closureBlockRelation_of_initialization
     rw [read, Memory.decode_encode_of_canonical
       (type := .pointer .void Clight.noAttr) (chunk := .int64) (by rfl)
       (relatedAt.canonical_of_isObject (objects sourceValue (List.mem_of_getElem? field)))]
-  sizeWord := by
-    rw [closureSetMemory_load_below set .int64 (-8)
+  storage := by
+    refine .heap ?_ ?_ <;> rw [constructorBlockBytes_closure]
+    · rw [closureSetMemory_rangePermission set]
+      exact closureAllocationMemory_freeable allocated
+    · rw [closureSetMemory_load_below set .int64 (-8)
         (by simp [closureArgumentOffset, Memory.chunkSize])]
-    exact closureAllocationMemory_sizeWordRead allocated
-  freeable := by
-    rw [closureSetMemory_rangePermission set]
-    exact closureAllocationMemory_freeable allocated
+      exact closureAllocationMemory_sizeWordRead allocated
 
 namespace EmbeddedClosureHeapRelation
 

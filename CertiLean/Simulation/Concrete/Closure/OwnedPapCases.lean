@@ -126,7 +126,7 @@ theorem ObjectTagDiscriminant.of_exec_cases {primitives : Primitives}
       have same :=
         Option.some.inj ((show state.read cases.discr = _ from discriminant).symm.trans read)
       subst same
-      exact ObjectTagDiscriminant.of_caseTag wellFormed object caseTag
+      exact ObjectTagDiscriminant.of_caseTag wellFormed object (Value.caseTag?_of_readTag? caseTag)
         (tag_lt_of_selectAlt? constructors selected)
 
 open CertiLean.Runtime in

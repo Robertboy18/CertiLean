@@ -20,8 +20,9 @@ model `ToClight.stringHash` of `Program.Ground.NameHash`, the model that the gro
 defines `lean_string_hash`, so the C call is an `EF_external` call, and this module states what
 the call does as a contract, in the style of `Contract.Entry`:
 
-* `StringHash`: on a string object (`Source.Claim.stringRep`) of a string `text`, the call returns
-  the C `uint64_t` `ToClight.stringHash text` and leaves the memory unchanged.
+* `StringHash`: on a string object (`Source.Claim.stringObjectRep`) of a string `text`, the call returns
+  the C `uint64_t` `ToClight.stringHash text` and leaves the memory unchanged. The C function reads
+  the size and the bytes only, so the object may have any `m_cs_sz`.
 * `stringHashEntry`: the entry `uint64_t lean_string_hash(lean_object *)` with that rule (the rule
   reads no MPZ object, so it ignores the ghost).
 * `stringHashModel`, `stringHash_model`: an implementation that meets the rule on every string
@@ -43,16 +44,16 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
-open CertiLean.Source.Claim (stringRep)
+open CertiLean.Source.Claim (stringObjectRep)
 
 /--
 The calls of `uint64_t lean_string_hash(b_lean_obj_arg s)` that the contract admits: the argument
-is a string object of `text` (`stringRep`). The result is the C `uint64_t`
+is a string object of `text` (`stringObjectRep`). The result is the C `uint64_t`
 `ToClight.stringHash text`, and the memory is unchanged.
 -/
 def StringHash (arguments : List Value) (memory : Memory.State) (result : Value)
     (finalMemory : Memory.State) : Prop :=
-  ∃ (x : Value) (text : String), arguments = [x] ∧ stringRep.holds memory text x ∧
+  ∃ (x : Value) (text : String), arguments = [x] ∧ stringObjectRep.holds memory text x ∧
     result = .long (ToClight.stringHash text) ∧ finalMemory = memory
 
 /-- The registry entry of `uint64_t lean_string_hash(lean_object *)`, with the rule `StringHash`
@@ -81,7 +82,7 @@ def stringHashModel (memory : Memory.State) : List Value → Option Value
 /-- On every string object of `text`, the model implementation `stringHashModel` returns the C
 `uint64_t` `ToClight.stringHash text`. -/
 theorem stringHashModel_eq {memory : Memory.State} {x : Value} {text : String}
-    (holds : stringRep.holds memory text x) :
+    (holds : stringObjectRep.holds memory text x) :
     stringHashModel memory [x] = some (.long (ToClight.stringHash text)) := by
   obtain ⟨block, rfl, bounded, -, size, -, -, data, -⟩ := holds
   have count : (UInt64.ofNat (text.utf8ByteSize + 1)).toNat - 1 = text.utf8ByteSize := by
@@ -92,10 +93,11 @@ theorem stringHashModel_eq {memory : Memory.State} {x : Value} {text : String}
     Array.toArray_toList]
   rfl
 
-/-- **NON-VACUITY of `StringHash`.** On every string object, the model implementation
-`stringHashModel` returns a result, and the rule admits that result with the memory unchanged. -/
+/-- **The model implementation meets `StringHash`.** On every string object, `stringHashModel`
+returns a result, and the rule admits that result with the memory unchanged. The object is assumed
+(`holds`). -/
 theorem stringHash_model {memory : Memory.State} {x : Value} {text : String}
-    (holds : stringRep.holds memory text x) :
+    (holds : stringObjectRep.holds memory text x) :
     ∃ result, stringHashModel memory [x] = some result ∧
       StringHash [x] memory result memory :=
   ⟨_, stringHashModel_eq holds, x, text, rfl, holds, rfl, rfl⟩
@@ -106,7 +108,7 @@ string object returns the result of `stringHashModel`, with the empty trace and 
 unchanged. -/
 theorem externalCall_stringHash (base : Runtime.Interface) (ghost : MpzGhost)
     {memory : Memory.State} {x : Value} {text : String}
-    (holds : stringRep.holds memory text x) :
+    (holds : stringObjectRep.holds memory text x) :
     ∃ result, stringHashModel memory [x] = some result ∧
       (externalUnion base (ContractLayer.Call [stringHashEntry] ghost base)).externalCall
         stringHashEntry.external [x] memory base.emptyTrace result memory :=

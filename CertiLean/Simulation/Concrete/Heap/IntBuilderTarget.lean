@@ -129,7 +129,7 @@ initializer, and the source read must agree with the stored value. -/
 theorem BodyModule.countedOnceStep
     {index : Nat} {value : Name → Runtime.Value}
     (checkedProgramInput : program.input = certified.program)
-    (checked : module.checkOnceRead callee index declaration = true)
+    (checked : module.checkOnceRead callee.toJoinedCallee index declaration = true)
     (valueTyped : ∀ entry ∈ module.cells, GeneratedValueType (value entry.1) entry.2.1)
     (filled :
       ∀ {name : Name} {type : Expr} {slot cell : Clight.Ident},
@@ -208,7 +208,7 @@ def BodyModule.checkBuilderInputs
     | .oproj .. => profile.checkValueNode d
     | .fap f _ =>
       if f ∈ Source.Model.IntOp.names then module.checkCall profile P callee (index f) d next
-      else module.checkOnceRead callee (index f) d
+      else module.checkOnceRead callee.toJoinedCallee (index f) d
     | _ => false) && BodyModule.checkBuilderInputs profile module P callee index next ds
 
 /-- Certify borrowed projections, warm reads and an optional computed
@@ -271,7 +271,7 @@ theorem BodyModule.intBuilderPrefix
         (witness := .hole) (P := P) compatibility shape ?_ keeps
         (IntBuilder.Before.projection shape
           fun z mem => of_decide_eq_true (List.all_eq_true.mp fresh z mem)) (fun _ => ih more tail)
-      simp only [BodyModule.checkAtWith, step, Bool.and_self]
+      simp only [BodyModule.checkAtWith, BodyModule.checkBody, step, Bool.and_self]
     · rename_i f args shape
       obtain ⟨outside, rest⟩ := Bool.and_eq_true_iff.mp source
       have absent := of_decide_eq_true outside

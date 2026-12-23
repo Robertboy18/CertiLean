@@ -12,12 +12,15 @@ import CertiLean.Tactic.Axioms
 
 The heap holds an array of count 1 at address 0 whose one element is a constructor of count 1
 without fields at address 1. With arrays in the cascade (`arrays = true`) the worklist
-`[.heap 0]` reaches both objects (`reached`, through `ReachesWith.arrayElement`) and is
+`[.heap 0]` reaches both objects (`reached`, through `ReachesWith.element`) and is
 `ReleaseReady` (`ready`): the array's count covers the worklist, and the element's count covers
 the array's one reference to it. After the final release of the array its element alone is the
 worklist, still `ReleaseReady` (`afterArray`, by `ReleaseReady.final` at an array). Without
 arrays in the cascade the same worklist is not `ReleaseReady` (`not_ready`). These are
 examples; the lemmas they use hold for every state, worklist and value of the flags.
+
+Thunks and references have a switch of their own, `thunks`: without it, the default, they name no
+address (`refsTo_thunks`) and no cascade frees them (`cascades_thunks`), with or without arrays.
 -/
 
 open CertiLean.Runtime
@@ -43,7 +46,7 @@ theorem heap_zero : start.heap 0 = some array := rfl
 theorem heap_one : start.heap 1 = some leaf := rfl
 
 /-- The worklist `[.heap 0]` reaches address 0 and, through the array element, address 1. -/
-theorem reached {address : Address} (reaches : ReachesWith true start [.heap 0] address) :
+theorem reached {address : Address} (reaches : ReachesWith true false start [.heap 0] address) :
     address = 0 ∨ address = 1 := by
   induction reaches with
   | root member => exact .inl (by simpa using member)
@@ -64,22 +67,22 @@ theorem reached {address : Address} (reaches : ReachesWith true start [.heap 0] 
     · rw [heap_one] at lookup
       cases lookup
       cases payload
-  | arrayElement _ _ lookup _ payload member holder =>
+  | element _ lookup _ elements member holder =>
     rcases holder with rfl | rfl
     · rw [heap_zero] at lookup
       cases lookup
-      cases payload
+      cases elements
       exact .inr (by simpa using member)
     · rw [heap_one] at lookup
       cases lookup
-      cases payload
+      cases elements
 
 /-- With arrays in the cascade the worklist `[.heap 0]` is `ReleaseReady`. -/
 theorem ready : ReleaseReady start [.heap 0] false false false true := by
   intro address reaches
   rcases reached reaches with rfl | rfl
   · exact ⟨_, rfl, .inr (.inr ⟨1, rfl,
-      .inr (.inr (.inr (.inr ⟨rfl, 1, 1, [.heap 1], rfl, by decide⟩))), by decide⟩)⟩
+      .inr (.inr (.inr (.inr ⟨[.heap 1], rfl, by decide⟩))), by decide⟩)⟩
   · exact ⟨_, rfl, .inr (.inr ⟨1, rfl, .inl ⟨[], [], [], rfl⟩, by decide⟩)⟩
 
 /-- After the final release of the array, the worklist of its element is `ReleaseReady`. -/
@@ -102,13 +105,35 @@ theorem not_ready : ¬ ReleaseReady start [.heap 0] := by
   rw [heap_zero] at lookup
   cases lookup
   rcases counted with uncounted | stuck |
-      ⟨_, _, ⟨_, _, _, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩, _⟩
+      ⟨_, _, ⟨_, _, _, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ | ⟨_, ⟨⟩, _⟩, _⟩
   · cases uncounted
   · cases stuck
   · cases payload
 
-/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+/-! ## Thunks and references: a switch of its own
+
+`thunks` lets the cascade free thunks and references and counts what they hold. Without it, the
+default, they hold no counted reference and no release may free them. -/
+
+/-- A thunk or a reference names an address only when `thunks` holds, at both values of `arrays`. -/
+theorem refsTo_thunks (arrays : Bool) (value : Value) (address : Address) :
+    (Payload.thunk (some value) none).refsTo address arrays = 0 ∧
+      (Payload.ref value).refsTo address arrays = 0 ∧
+        (Payload.ref (.heap address)).refsTo address arrays (thunks := true) = 1 := by
+  cases arrays <;> exact ⟨rfl, rfl, by simp [Payload.refsTo]⟩
+
+/-- The cascade frees a thunk and a reference only when `thunks` holds, at every other flag. -/
+theorem cascades_thunks (closures bigs scalars arrays : Bool) (value : Value) :
+    ¬ (Payload.thunk (some value) none).Cascades closures bigs scalars arrays ∧
+      ¬ (Payload.ref value).Cascades closures bigs scalars arrays ∧
+        (Payload.ref value).Cascades closures bigs scalars arrays (thunks := true) := by
+  refine ⟨?_, ?_, .inr (.inr (.inr (.inr ⟨[value], by cases arrays <;> rfl, by simp⟩)))⟩ <;>
+    rintro (⟨_, _, _, payload⟩ | ⟨_, _, _, _, payload, _⟩ | ⟨_, _, payload⟩ |
+      ⟨_, _, ⟨_, _, _, _, _, payload⟩ | ⟨_, _, _, _, _, payload⟩⟩ | ⟨_, payload, _⟩) <;>
+    first | cases payload | (cases arrays <;> cases payload)
+
+/-- info: #assert_axioms: checked 6, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#assert_axioms reached ready afterArray not_ready
+#assert_axioms reached ready afterArray not_ready refsTo_thunks cascades_thunks
 
 end CertiLeanTest.Runtime.ArrayReleaseReady

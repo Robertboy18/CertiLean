@@ -14,17 +14,18 @@ import CertiLean.Tactic.Header.Table
 /-!
 # Tests for the source rows of the header table
 
-`Source.rowTable` against the header rows (`@[header_row]`): every source row has the function
-and the symbol of a header row, and, for every source row of the function `name` and the symbol
-`symbol`, the theorems `(Source.rowOf? name).map Source.Row.symbol = some symbol` and
+`Source.rowTable` against the header rows: every source row has the function and the symbol of a
+header row (`@[header_row]`) or of a level-(3) row (`@[header_total]`, the arithmetic of floats), or
+its function is opaque in Lean (`Float.toFloat32` and `Float32.toFloat`), and, for every source row
+of the function `name` and the symbol `symbol`, the theorems `(Source.rowOf? name).map Source.Row.symbol = some symbol` and
 `∀ ident, headerFunctions ident name = UIntHeaderClight.function? symbol ident` are added to the
 environment (so checked by the kernel). `CertiLeanTest.Header.Definitions` checks that
 `UIntHeaderClight.function?` of the symbol of a header row is the function of the `Computes`
-statement of the row. The integer and `Bool` header rows without a source row are listed (none:
+statement of the row. The header rows on unboxed scalars without a source row are listed (none:
 the rows of `USize`, of `UInt64.toUSize` and of the comparisons of `ISize` are source rows for
-64-bit targets only). The
-negative test: the kernel rejects the second theorem for `UInt8.add` with the symbol
-`lean_uint8_sub`. The exact statements of the retired per-row contracts of `Source.Model`
+64-bit targets only). The negative tests: the kernel rejects the second theorem for `UInt8.add` with
+the symbol `lean_uint8_sub`, and for `Float.add` with the symbols `lean_float_sub` and
+`lean_float32_add`. The exact statements of the retired per-row contracts of `Source.Model`
 (`uint8DecEq_contract` ... `uint32DecLt_contract`) are proved by the row step
 `Source.Model.Prim.row rfl`.
 
@@ -84,43 +85,57 @@ def reflTheorem (name : Name) (type : Expr) : MetaM Declaration := do
     mkLambdaFVars xs (← mkEqRefl left)
   return .thmDecl { name, levelParams := [], type, value }
 
-/-- The integer and `Bool` header rows other than the `*_to_float` and `*_to_float32` rows. -/
-def integerRows : MetaM (Array Row) :=
+/-- The header rows on unboxed integers, `Bool`s and floats. -/
+def scalarRows : MetaM (Array Row) :=
   return (← headerRows).filter fun row =>
-    ["lean_uint", "lean_usize", "lean_int", "lean_isize", "lean_bool"].any
-      (row.symbol.startsWith ·) && !row.symbol.endsWith "_to_float" &&
-      !row.symbol.endsWith "_to_float32"
+    ["lean_uint", "lean_usize", "lean_int", "lean_isize", "lean_bool", "lean_float"].any
+      (row.symbol.startsWith ·)
 
 /--
-info: 210 source rows, each of the function and the symbol of a header row, its symbol and its table
-body checked by the kernel
-0 integer and Bool header rows without a source row
+info: 268 source rows, the symbol and the table body of each checked by the kernel
+256 of the function and the symbol of a header row, 10 of a level-(3) row, and of the opaque
+functions Float.toFloat32, Float32.toFloat
+0 header rows on unboxed scalars without a source row
 -/
 #guard_msgs (whitespace := lax) in
 run_meta do
-  let rows ← integerRows
+  let rows ← scalarRows
+  let mut (stated, total, opaques) := (0, 0, #[])
   for row in CertiLean.Source.rowTable do
-    unless rows.any fun header => header.function == row.name && header.symbol == row.symbol do
-      throwError "{row.name} ({row.symbol}) has no header row"
+    if rows.any fun header => header.function == row.name && header.symbol == row.symbol then
+      stated := stated + 1
+    else if (← headerTotalTheorem? row.name row.symbol).isSome then
+      total := total + 1
+    else
+      unless (← getConstInfo row.name) matches .opaqueInfo _ do
+        throwError "{row.name} ({row.symbol}) has no header row"
+      opaques := opaques.push row.name
     let base := `CertiLeanTest.Header.Rows ++ row.name
     addDecl (← reflTheorem (base ++ `symbol) (← symbolStatement row.name row.symbol))
     addDecl (← reflTheorem (base ++ `body) (← bodyStatement row.name row.symbol))
-  IO.println s!"{CertiLean.Source.rowTable.length} source rows, each of the function and the \
-    symbol of a header row, its symbol and its table body checked by the kernel"
+  IO.println s!"{CertiLean.Source.rowTable.length} source rows, the symbol and the table body of \
+    each checked by the kernel"
+  IO.println s!"{stated} of the function and the symbol of a header row, {total} of a level-(3) \
+    row, and of the opaque functions {", ".intercalate (opaques.toList.map toString)}"
   let missing := rows.filter fun header =>
     !CertiLean.Source.rowTable.any (·.name == header.function)
   let symbols := (missing.map (·.symbol)).qsort (· < ·)
-  IO.println s!"{missing.size} integer and Bool header rows without a source row\
+  IO.println s!"{missing.size} header rows on unboxed scalars without a source row\
     {if symbols.isEmpty then "" else ": " ++ ", ".intercalate symbols.toList}"
 
-/-- info: rejected -/
+/--
+info: rejected
+rejected
+rejected
+-/
 #guard_msgs in
 run_meta do
-  let declaration ← reflTheorem `CertiLeanTest.Header.Rows.wrongBody
-    (← bodyStatement ``UInt8.add "lean_uint8_sub")
-  match Kernel.Environment.addDecl (← getEnv).toKernelEnv (← getOptions) declaration with
-  | .ok _ => IO.println "accepted"
-  | .error _ => IO.println "rejected"
+  for (name, symbol) in [(``UInt8.add, "lean_uint8_sub"), (``Float.add, "lean_float_sub"),
+      (``Float.add, "lean_float32_add")] do
+    let declaration ← reflTheorem `CertiLeanTest.Header.Rows.wrongBody (← bodyStatement name symbol)
+    match Kernel.Environment.addDecl (← getEnv).toKernelEnv (← getOptions) declaration with
+    | .ok _ => IO.println "accepted"
+    | .error _ => IO.println "rejected"
 
 /-- `UInt8.decEq` has the source row of `lean_uint8_dec_eq`. -/
 example : (CertiLean.Source.rowOf? ``UInt8.decEq).map (·.symbol) = some "lean_uint8_dec_eq" := rfl
@@ -164,6 +179,21 @@ example (s : CertiLean.Runtime.State) (a b : UInt32) :
 example (s : CertiLean.Runtime.State) (a b : UInt32) :
     prim ``UInt32.decLt [.scalar (.uint32 a), .scalar (.uint32 b)] s s
       (boolVal (decide (a < b))) := Prim.row rfl
+
+/-- `Float.add` on two `double`s given by their bits returns CompCert's sum of the bits. -/
+example (s : CertiLean.Runtime.State) (a b : UInt64) :
+    prim ``Float.add [.scalar (.floatBits a), .scalar (.floatBits b)] s s
+      (.scalar (.floatBits (CertiLean.CompCert.V318.Concrete.FloatFormat.add a b))) :=
+  Prim.row rfl
+
+/-- `Float32.decLt` returns the decision on the floats that `Float32.ofBits` reads from the bits. -/
+example (s : CertiLean.Runtime.State) (a b : UInt32) :
+    prim ``Float32.decLt [.scalar (.float32Bits a), .scalar (.float32Bits b)] s s
+      (boolVal (decide (Float32.ofBits a < Float32.ofBits b))) := Prim.row rfl
+
+/-- A `double` is no argument of a function on `float`. -/
+example (a b : UInt64) :
+    rowCall? ``Float32.add [.scalar (.floatBits a), .scalar (.floatBits b)] = none := rfl
 
 end Contracts
 
@@ -291,10 +321,9 @@ the result type `lean_object*`. -/
 example :
     CallResultType.externType? ``UInt8.toNat = some .leanObjectPointer ∧
       CallResultType.externType? ``UInt16.toBitVec = some .leanObjectPointer ∧
-      CallResultType.externType? ``UInt32.toNat = some .leanObjectPointer :=
-  ⟨CallResultType.externType?_of_natObjectNames rfl (by decide +kernel) (by decide +kernel),
-    CallResultType.externType?_of_natObjectNames rfl (by decide +kernel) (by decide +kernel),
-    CallResultType.externType?_of_natObjectNames rfl (by decide +kernel) (by decide +kernel)⟩
+      CallResultType.externType? ``UInt32.toNat = some .leanObjectPointer := by
+  refine ⟨?_, ?_, ?_⟩ <;> exact CallResultType.externType?_of_natObjectNames (by kernel_rfl)
+    (by decide +kernel) (by decide +kernel)
 
 /-- The calls of `UInt8.toNat`, `UInt16.toNat`, `UInt32.toNat` and their aliases of every module
 that declares none refine over the table bodies at the LP64 naming, at every runtime interface,
@@ -320,9 +349,9 @@ example (n : UInt64) (small : n.toNat < 2 ^ 63) :
 /-- The calls of `USize.toNat` and `USize.toBitVec` have the result type `lean_object*`. -/
 example :
     CallResultType.externType? ``USize.toNat = some .leanObjectPointer ∧
-      CallResultType.externType? ``USize.toBitVec = some .leanObjectPointer :=
-  ⟨CallResultType.externType?_of_natObjectNames rfl (by decide +kernel) (by decide +kernel),
-    CallResultType.externType?_of_natObjectNames rfl (by decide +kernel) (by decide +kernel)⟩
+      CallResultType.externType? ``USize.toBitVec = some .leanObjectPointer := by
+  refine ⟨?_, ?_⟩ <;> exact CallResultType.externType?_of_natObjectNames (by kernel_rfl)
+    (by decide +kernel) (by decide +kernel)
 
 /-- The lookup of `lean_usize_to_nat` is closed: the kernel evaluates it at `USize.toBitVec` to a
 function and at `UInt64.toNat`, whose C function is `lean_uint64_to_nat`, to none. -/
@@ -351,9 +380,9 @@ example {P : List (Lean.Compiler.LCNF.Decl .impure)}
 /-- The calls of `UInt64.toNat` and `UInt64.toBitVec` have the result type `lean_object*`. -/
 example :
     CallResultType.externType? ``UInt64.toNat = some .leanObjectPointer ∧
-      CallResultType.externType? ``UInt64.toBitVec = some .leanObjectPointer :=
-  ⟨CallResultType.externType?_of_natObjectNames rfl (by decide +kernel) (by decide +kernel),
-    CallResultType.externType?_of_natObjectNames rfl (by decide +kernel) (by decide +kernel)⟩
+      CallResultType.externType? ``UInt64.toBitVec = some .leanObjectPointer := by
+  refine ⟨?_, ?_⟩ <;> exact CallResultType.externType?_of_natObjectNames (by kernel_rfl)
+    (by decide +kernel) (by decide +kernel)
 
 /-- The lookup of `lean_uint64_to_nat` is closed: the kernel evaluates it at `UInt64.toBitVec`,
 whose C function is `lean_uint64_to_nat`, to a function and at `USize.toNat` to none. -/

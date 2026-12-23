@@ -35,13 +35,14 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC
 
 /-- The arguments whose words of the kinds `[.uint8, .uint8]` are `a` and `b`
-(`Source.ScalarKind.words?`) are the unboxed scalars `a` and `b`. -/
+(`Source.RowKind.words?`) are the unboxed scalars `a` and `b`. -/
 theorem arguments_eq_of_words? {arguments : List CertiLean.Runtime.Value} {a b : UInt8}
-    (decoded : Source.ScalarKind.words? [.uint8, .uint8] arguments = some (a, b, ())) :
+    (decoded : Source.RowKind.words? [.uint8, .uint8] arguments = some (a, b, ())) :
     arguments = [.scalar (.uint8 a), .scalar (.uint8 b)] := by
   rcases arguments with _ | ⟨_ | _ | ⟨first⟩, _ | ⟨_ | _ | ⟨second⟩, _ | _⟩⟩ <;>
-    simp [Source.ScalarKind.words?] at decoded
-  cases first <;> cases second <;> simp [Source.ScalarKind.word?] at decoded
+    simp [Source.RowKind.words?] at decoded
+  cases first <;> cases second <;>
+    simp [Source.RowKind.word?, Source.ScalarKind.word?] at decoded
   obtain ⟨rfl, rfl⟩ := decoded
   rfl
 

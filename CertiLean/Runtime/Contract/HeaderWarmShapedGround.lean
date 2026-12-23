@@ -58,8 +58,8 @@ open CertiLean.Simulation.Concrete.Heap (ShapeContext)
 /-- **The statics of the initial world are persistent.** In the world `GroundValueInitialWorld`,
 the heap value of the address of every name of the table `pointers` is persistent in the source
 state `GroundStatics.initialSourceOf` of the world: the address is below the frontier
-(`GroundStatics.Placed`), so that state holds its object, which is the uncounted object of a
-string or a constructor static (`GroundValueAt`). -/
+(`GroundStatics.Placed`), where every object is persistent
+(`GroundValueInitialWorld.persistent_below`). -/
 theorem GroundValueInitialWorld.persistent {program : CheckedProgram}
     {declarations : List (Decl .impure)} {pointers : List (Name × Clight.Ident)}
     {strings : List (Name × String)} {memory : Memory.State} {address : Name → SourceAddress}
@@ -69,15 +69,8 @@ theorem GroundValueInitialWorld.persistent {program : CheckedProgram}
     {entry : Name × Clight.Ident} (member : entry ∈ pointers) :
     (GroundStatics.initialSourceOf allocation.sourceNext objects).Persistent
       (.heap (address entry.1)) := by
-  rintro _ ⟨⟩
   obtain ⟨-, -, -, below, -⟩ := world.1 entry member
-  refine ⟨_, GroundStatics.initialSourceOf_heap below, ?_⟩
-  rcases world.2.2.2.2.2.1 entry member with
-    ⟨string, -, -, heap, -⟩ | ⟨static, -, -, tag, fields, -, heap⟩
-  · rw [heap]
-    rfl
-  · rw [heap]
-    rfl
+  exact world.persistent_below below
 
 /-- The value of every name of the table `pointers` in the table with the heap values of the
 addresses (`GroundStatics.values`) is persistent in the source state of the world

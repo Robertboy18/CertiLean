@@ -243,6 +243,7 @@ theorem getOr0Ready
     (profile := BodyProfile.header certified imports headerBuilt globals)
     (module := ({} : BodyModule (headerProgram certified imports headerBuilt) functions))
     (layer := some (headerLayer certified imports headerBuilt)) (calls := none) getOr0Witness
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -266,6 +267,7 @@ theorem letsThenGetOr0Ready
     (module := ({} : BodyModule (headerProgram certified imports headerBuilt) functions))
     (layer := some (headerLayer certified imports headerBuilt)) (calls := none)
     (.value (.value (.value (.value getOr0Witness))))
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -289,6 +291,7 @@ theorem letsThenGetOr0ClaimedReady
     (module := ({} : BodyModule (headerProgram certified imports headerBuilt) functions))
     (layer := some (headerLayer certified imports headerBuilt)) (calls := none)
     (.value (.value (.value (.value getOr0Witness))))
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -305,6 +308,7 @@ example
       ({} : BodyModule (headerProgram certified imports headerBuilt) functions)
       (some (headerLayer certified imports headerBuilt)) noneClaimedShapes P none callee
       (.value (.value (.value (.value getOr0Witness)))) letsThenCode = false := by
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -321,6 +325,7 @@ example
       ({} : BodyModule (headerProgram certified imports headerBuilt) functions)
       (some (headerLayer certified imports headerBuilt)) getOr0Shapes P none callee
       (.value getOr0Witness) rebindThenCode = false := by
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -344,6 +349,7 @@ example
       ({} : BodyModule (headerProgram certified imports headerBuilt) functions)
       (some (headerLayer certified imports headerBuilt)) (fun _ => none) P none callee
       getOr0Witness code = false := by
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -358,6 +364,7 @@ example
     BodyModule.validateShaped (BodyProfile.header certified imports headerBuilt globals)
       ({} : BodyModule (headerProgram certified imports headerBuilt) functions) none
       getOr0Shapes P none callee getOr0Witness code = false := by
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -374,6 +381,7 @@ example
       ({} : BodyModule (headerProgram certified imports headerBuilt) functions)
       (some (headerLayer certified imports headerBuilt)) getOr0Shapes P none callee
       (.body (.cases [.value .leaf, .value (.value .leaf)])) code = false := by
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -389,6 +397,7 @@ example
       ({} : BodyModule (headerProgram certified imports headerBuilt) functions)
       (some (headerLayer certified imports headerBuilt)) getOr0Shapes P none callee
       (.objectTag [.body (.value .leaf)]) code = false := by
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -405,6 +414,7 @@ example
       ({} : BodyModule (headerProgram certified imports headerBuilt) functions)
       (some (headerLayer certified imports headerBuilt)) getOr0Shapes P none callee
       (.objectTag [.body (.value (.value .leaf)), .body (.value .leaf)]) code = false := by
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -450,6 +460,7 @@ theorem boxedGetOr0Ready
     (profile := BodyProfile.header certified imports headerBuilt globals)
     (module := ({} : BodyModule (headerProgram certified imports headerBuilt) functions))
     (layer := some (headerLayer certified imports headerBuilt)) (calls := none) boxedWitness
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -467,6 +478,7 @@ example
       ({} : BodyModule (headerProgram certified imports headerBuilt) functions)
       (some (headerLayer certified imports headerBuilt)) getOr0Shapes P none callee
       boxedWitness boxedCode = false := by
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -488,6 +500,7 @@ theorem byteGetOr0Ready
     (profile := BodyProfile.header certified imports headerBuilt globals)
     (module := ({} : BodyModule (headerProgram certified imports headerBuilt) functions))
     (layer := some (headerLayer certified imports headerBuilt)) (calls := none) byteWitness
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -511,6 +524,7 @@ theorem switchGetOr0Ready
     (profile := BodyProfile.header certified imports headerBuilt globals)
     (module := ({} : BodyModule (headerProgram certified imports headerBuilt) functions))
     (layer := some (headerLayer certified imports headerBuilt)) (calls := none) switchWitness
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -526,6 +540,7 @@ example
       ({} : BodyModule (headerProgram certified imports headerBuilt) functions)
       (some (headerLayer certified imports headerBuilt)) getOr0Shapes P none callee
       getOr0Witness switchCode = false := by
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq

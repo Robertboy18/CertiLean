@@ -30,7 +30,10 @@ with the same `double` bounds after the conversion of `a` to `double`, and
 `Float32`. The header rows `Tactic.Header.Float.computes_toUInt8` … `computes_toUInt64` and
 `computes_toInt8` … `computes_toInt64`, and `Tactic.Header.Float32.computes_toUInt8` …
 `computes_toInt64` (`@[header_row]`, `Tactic.Header.Row`), state that the body on the bits of `a`
-returns the value of `Float.toUInt8 a` … (`Float32.toUInt8 a` …), for every `a`.
+returns the value of `Float.toUInt8 a` … (`Float32.toUInt8 a` …), for every `a`. They follow from
+`computes_toUInt8_bits` …, the same on every bit pattern `w`: the body on the `double` of the bits
+`w` returns the value of `Float.toUInt8 (Float.ofBits w)`. The source rows of the calls
+(`Source.Rows.floatToUInt8` …) use these.
 `lean_float_to_usize` and `lean_float32_to_usize` have no row: their bodies call
 `lean_float_to_uint64` (`lean_float32_to_uint64`) on the LP64 targets, and a row's body has no
 call. `lean_float_to_isize` and `lean_float32_to_isize` have no row: their bodies test
@@ -68,10 +71,6 @@ open CertiLean.EmitC
 open CertiLean.Tactic.Header.FloatOrder
 
 variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
-
-/-- The model of the bits of `a` is the model of `a`. -/
-theorem model_toBits (a : Float) : Binary64.model a.toBits = a.toModel :=
-  CertiLean.Tactic.Header.LeanFloat.model_ofBits_toBits a.toModel
 
 /-- The unpacked value of `0.` is the positive zero. -/
 theorem zero_unpack : (Binary64.model 0).unpack = .zero .positive := rfl
@@ -151,8 +150,8 @@ theorem computes_cast_of {W : Type} (value : W → Value) (double : W → UInt64
       · obtain ⟨hr, hlr, hhr⟩ := hin _ h₁ h₂
         exact cast _ _ hn ((hlower _).trans h₁) (hhi.trans h₂) hr hlr hhr
 
-/-- `computes_cast_of` at a `double` argument: the body returns `res (toInt L U a)` on the bits of
-every `Float` `a`. -/
+/-- `computes_cast_of` at a `double` argument: the body returns `res (toInt L U u)` on every bit
+pattern `w`, for the unpacked value `u` of `w`. -/
 theorem computes_cast {f : Clight.Function} {res : Int → Value} {high : UInt64} {mh : Nat}
     {eh : Int} {hh : 0 < mh} {Nh : Nat} {L U lo Lr Hr : Int}
     (lower : UInt64 → Bool) (lowerU : UnpackedFloat → Bool)
@@ -175,20 +174,15 @@ theorem computes_cast {f : Clight.Function} {res : Int → Value} {high : UInt64
     (cast : ∀ w i, FloatFormat.notEqual w w = false → lower w = true →
       FloatFormat.less w high = true → floatToIntInRange Lr Hr (Binary64.model w).unpack = some i →
       lo ≤ i → i < Nh → Computes program runtime f [.float w] (res i))
-    (a : Float) :
-    Computes program runtime f [.float a.toBits] (res (a.toModel.unpack.toInt L U)) := by
-  rw [← model_toBits]
-  exact computes_cast_of .float (fun w => w) lower lowerU hlower hhigh hbelow habove hin hmin hmax
-    nan below above cast a.toBits
-
-/-- The model of the bits of a `Float32` `a` is the model of `a`. -/
-theorem model_toBits32 (a : Float32) : Binary32.model a.toBits = a.toModel :=
-  CertiLean.Tactic.Header.LeanFloat32.model_ofBits_toBits a.toModel
+    (w : UInt64) :
+    Computes program runtime f [.float w] (res ((Binary64.model w).unpack.toInt L U)) :=
+  computes_cast_of .float (fun w => w) lower lowerU hlower hhigh hbelow habove hin hmin hmax
+    nan below above cast w
 
 /-- `computes_cast_of` at a `float` argument, compared after its conversion `Binary64.ofSingle`
-to `double`: the body returns `res (toInt L U a)` on the bits of every `Float32` `a`, from its
-branches at the bits `w` of the `float`, where `w != w` is the NaN test and the range check is that
-of the truncation of `w` (`notEqual_ofSingle`, `floatToIntInRange_ofSingle` and
+to `double`: the body returns `res (toInt L U u)` on every bit pattern `w` of a `float`, for the
+unpacked value `u` of `w`, from its branches at `w`, where `w != w` is the NaN test and the range
+check is that of the truncation of `w` (`notEqual_ofSingle`, `floatToIntInRange_ofSingle` and
 `toInt_ofSingle` of `Tactic.Header.FloatSingle`: the conversion is exact). -/
 theorem computes_cast_single {f : Clight.Function} {res : Int → Value} {high : UInt64} {mh : Nat}
     {eh : Int} {hh : 0 < mh} {Nh : Nat} {L U lo Lr Hr : Int}
@@ -214,15 +208,15 @@ theorem computes_cast_single {f : Clight.Function} {res : Int → Value} {high :
       FloatFormat.less (Binary64.ofSingle w) high = true →
       floatToIntInRange Lr Hr (Binary32.model w).unpack = some i →
       lo ≤ i → i < Nh → Computes program runtime f [.single w] (res i))
-    (a : Float32) :
-    Computes program runtime f [.single a.toBits] (res (a.toModel.unpack.toInt L U)) := by
-  rw [← model_toBits32, ← FloatSingle.toInt_ofSingle]
+    (w : UInt32) :
+    Computes program runtime f [.single w] (res ((Binary32.model w).unpack.toInt L U)) := by
+  rw [← FloatSingle.toInt_ofSingle]
   exact computes_cast_of .single Binary64.ofSingle lower lowerU hlower hhigh hbelow habove hin
     hmin hmax (fun w h => nan w ((FloatSingle.notEqual_ofSingle w).symm.trans h))
     (fun w h => below w ((FloatSingle.notEqual_ofSingle w).symm.trans h))
     (fun w h => above w ((FloatSingle.notEqual_ofSingle w).symm.trans h))
     (fun w i h h₁ h₂ hr => cast w i ((FloatSingle.notEqual_ofSingle w).symm.trans h) h₁ h₂
-      ((FloatSingle.floatToIntInRange_ofSingle Lr Hr w).symm.trans hr)) a.toBits
+      ((FloatSingle.floatToIntInRange_ofSingle Lr Hr w).symm.trans hr)) w
 
 set_option hygiene false in
 /-- `float_cast_row W "symbol" "symbol32" target bound e j U word H cast?` declares in the
@@ -259,7 +253,8 @@ local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound
   let toNatInj := Lean.mkIdent (wordType ++ `toNat_inj ++ `mp)
   -- The row at the source `Float` (`double`, bits `UInt64`) or `Float32` (`float`, bits `UInt32`,
   -- compared after `Binary64.ofSingle`).
-  let mkRow (single : Bool) (symbol : Lean.StrLit) : Lean.MacroM Lean.Command := do
+  let mkRow (single : Bool) (symbol : Lean.StrLit) :
+      Lean.MacroM (Lean.Command × Lean.Command) := do
     let source := if single then `Float32 else `Float
     let binary := if single then `Binary32 else `Binary64
     let sourceType := Lean.mkIdent
@@ -268,19 +263,27 @@ local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound
     let row := Lean.mkIdent
       (`_root_.CertiLean.Tactic.Header ++ source ++ .mkSimple ("computes_" ++ field))
     let fn := Lean.mkIdent (source ++ .mkSimple field)
+    let general := Lean.mkIdent
+      (`_root_.CertiLean.Tactic.Header ++ source ++ .mkSimple ("computes_" ++ field ++ "_bits"))
+    let float := Lean.mkIdent (source ++ `ofBits)
+    let float_toBits := Lean.mkIdent
+      (.str `CertiLean.Tactic.Header s!"Lean{source}" ++ `ofBits_toBits)
     let wordFn ← `(($(Lean.mkIdent `FloatFormat.toWord) $word))
     let model := Lean.mkIdent (binary ++ `model)
     let bits := Lean.mkIdent (if single then `UInt32 else `UInt64)
     let arg := Lean.mkIdent (if single then `Value.single else `Value.float)
     let x := Lean.mkIdent `w
     let double ← if single then `(Binary64.ofSingle $x) else pure x
-    let general := Lean.mkIdent (if single then `computes_cast_single else `computes_cast)
+    let castTheorem :=
+      Lean.mkIdent (if single then `computes_cast_single else `computes_cast)
     let nanTest ← if single then `((FloatSingle.notEqual_ofSingle w).trans h) else `(h)
     let doc := Generate.docComment
       s!"`{symbol.getString}` on the bits of `a` returns the value of `{source}.{field} a`."
-    `($doc:docComment @[header_row $fn $symbol]
-      theorem $row (a : $(Lean.mkIdent source)) :
-          Computes program runtime $body [$arg a.toBits] $(← w.value (← `($fn a))) := by
+    let docBits := Generate.docComment s!"`{symbol.getString}` on every bit pattern `w` returns the \
+      value of `{source}.{field}` of the float that `{source}.ofBits` reads from `w`."
+    return (← `($docBits:docComment
+      theorem $general (w : $bits) :
+          Computes program runtime $body [$arg w] $(← w.value (← `($fn ($float w)))) := by
         have zero (w : $bits) (h : FloatFormat.lessEqual 0 $double = false) :
             Computes program runtime $body [$arg w] $(← value (Lean.Syntax.mkNumLit "0")) := by
           header_computes [h]
@@ -308,7 +311,7 @@ local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound
             simp [$lemmas,*]
             omega]
           exact word w _ h h₂ h₃
-        exact $general (res := fun i => $(← value (← `(i.toNat)))) (L := 0) (U := $U)
+        exact $castTheorem (res := fun i => $(← value (← `(i.toNat)))) (L := 0) (U := $U)
           (lo := 0) (Lr := 0) (Hr := $H) (FloatFormat.lessEqual 0) (UnpackedFloat.zero .positive).le
           (fun _ => by simp only [FloatFormat.lessEqual, FloatModel.le,
               FloatFormat.model]; rw [Float.Model.le, zero_unpack] <;> rfl) bound_unpack
@@ -320,9 +323,15 @@ local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound
           (fun i h => congrArg (fun x => $(← w.value (Lean.mkIdent `x)))
             ((ofNatClamp_max _ (by omega)).trans rfl))
           (fun w h => zero w (lessEqual_zero_of_notEqual $nanTest)) (fun w _ h => zero w h)
-          (fun w _ h h₂ => atMax w h h₂) (fun w i _ h h₂ hr h₀ hN => inRange w i h h₂ hr h₀ hN) a)
-  let row64 ← mkRow false symbol
-  let row32 ← mkRow true symbol32
+          (fun w _ h h₂ => atMax w h h₂) (fun w i _ h h₂ hr h₀ hN => inRange w i h h₂ hr h₀ hN) w),
+      ← `($doc:docComment @[header_row $fn $symbol]
+      theorem $row (a : $(Lean.mkIdent source)) :
+          Computes program runtime $body [$arg a.toBits] $(← w.value (← `($fn a))) := by
+        have onBits := $general (program := program) (runtime := runtime) (first := first)
+          (temporary := temporary) a.toBits
+        rwa [$float_toBits:ident] at onBits))
+  let (bits64, row64) ← mkRow false symbol
+  let (bits32, row32) ← mkRow true symbol32
   `(namespace $W
     attribute [local header_simp] FloatCastClight.unsignedCast $targetFn:ident
     variable {first temporary : Clight.Ident}
@@ -346,7 +355,9 @@ local macro "float_cast_row " W:ident symbol:str symbol32:str target:ident bound
       apply BitVec.eq_of_toNat_eq
       simp only [BitVec.toNat_ofNatClamp]
       omega
+    $bits64:command
     $row64:command
+    $bits32:command
     $row32:command
     end $W)
 
@@ -450,7 +461,8 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
     `(Lean.Parser.Tactic.simpLemma| $(Lean.mkIdent l):ident)
   -- The row at the source `Float` (`double`, bits `UInt64`) or `Float32` (`float`, bits `UInt32`,
   -- compared after `Binary64.ofSingle`, with the NaN test `w != w` in `binary32`).
-  let mkRow (single : Bool) (symbol : Lean.StrLit) : Lean.MacroM Lean.Command := do
+  let mkRow (single : Bool) (symbol : Lean.StrLit) :
+      Lean.MacroM (Lean.Command × Lean.Command) := do
     let source := if single then `Float32 else `Float
     let binary := if single then `Binary32 else `Binary64
     let sourceType := Lean.mkIdent
@@ -459,6 +471,11 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
     let row := Lean.mkIdent
       (`_root_.CertiLean.Tactic.Header ++ source ++ .mkSimple ("computes_" ++ field))
     let fn := Lean.mkIdent (source ++ .mkSimple field)
+    let general := Lean.mkIdent
+      (`_root_.CertiLean.Tactic.Header ++ source ++ .mkSimple ("computes_" ++ field ++ "_bits"))
+    let float := Lean.mkIdent (source ++ `ofBits)
+    let float_toBits := Lean.mkIdent
+      (.str `CertiLean.Tactic.Header s!"Lean{source}" ++ `ofBits_toBits)
     let wordFn ← `(($(Lean.mkIdent `FloatFormat.toWord) $word))
     let model := Lean.mkIdent (binary ++ `model)
     let notEqual := Lean.mkIdent `FloatFormat.notEqual
@@ -466,12 +483,15 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
     let arg := Lean.mkIdent (if single then `Value.single else `Value.float)
     let x := Lean.mkIdent `w
     let double ← if single then `(Binary64.ofSingle $x) else pure x
-    let general := Lean.mkIdent (if single then `computes_cast_single else `computes_cast)
+    let castTheorem :=
+      Lean.mkIdent (if single then `computes_cast_single else `computes_cast)
     let doc := Generate.docComment
       s!"`{symbol.getString}` on the bits of `a` returns the value of `{source}.{field} a`."
-    `($doc:docComment @[header_row $fn $symbol]
-      theorem $row (distinct : first ≠ result) (a : $(Lean.mkIdent source)) :
-          Computes program runtime $body [$arg a.toBits] $(← s.value (← `($fn a))) := by
+    let docBits := Generate.docComment s!"`{symbol.getString}` on every bit pattern `w` returns the \
+      value of `{source}.{field}` of the float that `{source}.ofBits` reads from `w`."
+    return (← `($docBits:docComment
+      theorem $general (distinct : first ≠ result) (w : $bits) :
+          Computes program runtime $body [$arg w] $(← s.value (← `($fn ($float w)))) := by
         have nan (w : $bits) (h : $notEqual w w = true) :
             Computes program runtime $body [$arg w] $(← value (Lean.Syntax.mkNumLit "0")) := by
           signed_computes 1 [distinct, h, $extra,*]
@@ -507,7 +527,7 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
             simp [$lemmas,*]
             all_goals (split <;> omega)]
           exact word w _ h h₂ h₃ h₄
-        exact $general (res := fun n => $(← value (Lean.mkIdent `n))) (L := $L) (U := $U)
+        exact $castTheorem (res := fun n => $(← value (Lean.mkIdent `n))) (L := $L) (U := $U)
           (lo := 1 - $Nl) (Lr := $Lr) (Hr := $H) (FloatFormat.less (FloatFormat.neg $c))
           (UnpackedFloat.finite .negative $ml $el (by decide)).lt
           (fun _ => by simp only [FloatFormat.less, FloatModel.lt,
@@ -518,9 +538,15 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
             high_canonical high_scaled h₁ h₂ (by decide) (by decide))
           (fun i h => congrArg (fun x => $(← s.value (Lean.mkIdent `x))) (ofIntClamp_min i h))
           (fun i h => congrArg (fun x => $(← s.value (Lean.mkIdent `x))) (ofIntClamp_max i h))
-          nan atMin atMax inRange a)
-  let row64 ← mkRow false symbol
-  let row32 ← mkRow true symbol32
+          nan atMin atMax inRange w),
+      ← `($doc:docComment @[header_row $fn $symbol]
+      theorem $row (distinct : first ≠ result) (a : $(Lean.mkIdent source)) :
+          Computes program runtime $body [$arg a.toBits] $(← s.value (← `($fn a))) := by
+        have onBits := $general (program := program) (runtime := runtime) (temporary := temporary)
+          distinct a.toBits
+        rwa [$float_toBits:ident] at onBits))
+  let (bits64, row64) ← mkRow false symbol
+  let (bits32, row32) ← mkRow true symbol32
   `(namespace $W
     attribute [local header_simp] FloatCastClight.signedCast $targetFn:ident
     variable {first result temporary : Clight.Ident}
@@ -570,7 +596,9 @@ local macro "float_signed_row " W:ident symbol:str symbol32:str target:ident c:n
         unfold $ofIntClamp:ident
         rw [dite_eq_left (by rw [minValue_toInt]; omega),
           dite_eq_right (by rw [maxValue_toInt]; omega)]
+    $bits64:command
     $row64:command
+    $bits32:command
     $row32:command
     end $W)
 

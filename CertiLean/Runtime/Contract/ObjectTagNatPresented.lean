@@ -77,7 +77,7 @@ theorem presentedPrimitiveCall
     notArray := ?_
     notNat := ?_
     notExact := ?_
-    notByte := ?_
+    notRuntime := ?_
     resultTyped := ?_
     runs := ?_ }
   · intro op
@@ -89,9 +89,8 @@ theorem presentedPrimitiveCall
   · intro op
     rw [named]
     cases op <;> decide +kernel
-  · intro op
-    rw [named]
-    cases op <;> decide +kernel
+  · intro kind op same
+    exact (kind.name_outside op).1 ((same.trans named) ▸ by decide +kernel)
   · intro arguments state finalState result called
     have modeled := sourceSteps arguments state finalState result
       (by simpa only [named] using called)

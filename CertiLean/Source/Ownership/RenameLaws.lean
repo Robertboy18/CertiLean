@@ -612,15 +612,15 @@ theorem natModRetained?_heap {va vb : Value} {a : Address} (h : natModRetained? 
 
 /-- The words of renamed arguments are the words of the arguments. -/
 theorem words?_rename (ρ : Address → Address) :
-    ∀ (kinds : List ScalarKind) (arguments : List Value),
-      ScalarKind.words? kinds (arguments.map (Value.rename ρ)) = ScalarKind.words? kinds arguments
+    ∀ (kinds : List RowKind) (arguments : List Value),
+      RowKind.words? kinds (arguments.map (Value.rename ρ)) = RowKind.words? kinds arguments
   | [], [] => rfl
   | [], _ :: _ => rfl
   | _ :: _, [] => rfl
   | kind :: kinds, .scalar s :: arguments => by
       show ((kind.word? s).bind fun w =>
-          (ScalarKind.words? kinds (arguments.map (Value.rename ρ))).map fun ws => (w, ws)) =
-        (kind.word? s).bind fun w => (ScalarKind.words? kinds arguments).map fun ws => (w, ws)
+          (RowKind.words? kinds (arguments.map (Value.rename ρ))).map fun ws => (w, ws)) =
+        (kind.word? s).bind fun w => (RowKind.words? kinds arguments).map fun ws => (w, ws)
       rw [words?_rename ρ kinds arguments]
   | _ :: _, .heap _ :: _ => rfl
   | _ :: _, .tagged _ :: _ => rfl
@@ -1347,8 +1347,9 @@ theorem Exec.rename {primitives : Primitives} (hlets : primitives.LetRenaming)
           obtain ⟨alt, hmem, rfl⟩ := selectAlt?_mem hselect
           obtain ⟨hdiscr', hsupport⟩ := hst.read_live hlive hdiscr
           obtain ⟨result', hrun, hresult⟩ := ih hjoins (halts alt hmem) hst
-          exact ⟨result', .cases hdiscr' ((hst.caseTag?_rename hsupport).trans htag) hselect hrun,
-            hresult⟩
+          exact ⟨result', .cases hdiscr'
+            ((Runtime.Value.readTag?_congr (hst.caseTag?_rename hsupport) _).trans htag) hselect
+            hrun, hresult⟩
   | «return» hvalue =>
       intro hjoins hcode kept right hst
       cases hcode with

@@ -650,8 +650,7 @@ theorem Exec.reuseSwitch_fast {primitives : Runtime.Primitives} {joins : JoinEnv
   change state.read cases.discr = _ at hdiscr
   rw [hflag] at hdiscr
   obtain rfl := Option.some.inj hdiscr
-  change some _ = some _ at htag
-  obtain rfl := Option.some.inj htag
+  obtain rfl := Option.some.inj ((Runtime.Value.readTag?_uint8 _ _ _).symm.trans htag)
   rw [halts] at hselect
   have hsel : selectAlt? 0
       [Alt.ctorAlt fastInfo fast, Alt.ctorAlt slowInfo (.let sw.alloc next)] = some fast := by
@@ -702,8 +701,7 @@ theorem Exec.reuseSwitch_slow {primitives : Runtime.Primitives} {joins : JoinEnv
   change state.read cases.discr = _ at hdiscr
   rw [hflag] at hdiscr
   obtain rfl := Option.some.inj hdiscr
-  change some _ = some _ at htag
-  obtain rfl := Option.some.inj htag
+  obtain rfl := Option.some.inj ((Runtime.Value.readTag?_uint8 _ _ _).symm.trans htag)
   rw [halts] at hselect
   have hsel : selectAlt? 1 [Alt.ctorAlt fastInfo fast, Alt.ctorAlt slowInfo (.let sw.alloc next)] =
       some (.let sw.alloc next) := by

@@ -18,6 +18,8 @@ body in a fresh frame (`enter`), returned to the caller's frame by `leave`.
 * `exec_mono`: `Exec` is monotone in the call relation.
 * `closedCall`, `closedCall_prim`, `closedCall_body`: the closed relation and its two introduction
   rules; `closedCall_body` is the knot that `Source.adequacy` ties.
+* `closedCall_mono`: `closedCall` is monotone in the primitive relation, whatever the calls of the
+  model are.
 * `closedCall_cases`: inversion, a closed call is a primitive step or one terminating body run.
 * `closedCall_induction`: induction, every call relation that contains `prim` and every body run
   whose calls it covers contains `closedCall`.
@@ -118,6 +120,17 @@ theorem closedCall_prim {P : List (Decl .impure)} {prim : CallRel rt}
     {enter : rt.State → rt.State} {leave : rt.State → rt.State → rt.State}
     {f : Name} {vs : List rt.Value} {s s' : rt.State} {r : rt.Value} (h : prim f vs s s' r) :
     closedCall P prim enter leave f vs s s' r := fun _ hp _ => hp _ _ _ _ _ h
+
+/-- Closed calls grow with the primitive calls, and they do not depend on the calls of the model. -/
+theorem closedCall_mono {P : List (Decl .impure)} {prim wider : CallRel rt} (c : CallRel rt)
+    {enter : rt.State → rt.State} {leave : rt.State → rt.State → rt.State}
+    (le : ∀ f vs s s' r, prim f vs s s' r → wider f vs s s' r)
+    {f : Name} {vs : List rt.Value} {s s' : rt.State} {r : rt.Value}
+    (h : closedCall P prim enter leave f vs s s' r) :
+    closedCall (rt := withCall rt c) P wider enter leave f vs s s' r :=
+  fun R hprim hbody => h R (fun _ _ _ _ _ step => hprim _ _ _ _ _ (le _ _ _ _ _ step))
+    fun d hd body hval vs s s₀ r s₁ hb he =>
+      hbody d hd body hval vs s s₀ r s₁ ((bindParams_withCall c _ _ _).trans hb) he
 
 /-- A terminating run of a body of `P` under the closed relation is a closed call. -/
 theorem closedCall_body {P : List (Decl .impure)} {prim : CallRel rt}

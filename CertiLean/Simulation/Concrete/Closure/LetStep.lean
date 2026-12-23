@@ -132,7 +132,7 @@ theorem PapLetSetting.setterSetting
 The `lean_box` setting of a partial-application let with an erased fixed argument in the generated
 Clight function `function`: the header certificate `header` of `lean_box` in the header
 `runtimeHeader`, and the absence of its identifier from the parameters and automatic variables of
-`function` (`absent`). `CalleeBodyReadyWith.pap` gives it from the box header of the body profile
+`function` (`absent`). `BodyReadyWith.pap` gives it from the box header of the body profile
 and the emitted-function certificate of the callee.
 -/
 structure PapLetBoxSetting (runtimeHeader : Program.HeaderBoundary) (function : Clight.Function) :

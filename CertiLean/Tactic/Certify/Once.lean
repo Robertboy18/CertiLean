@@ -275,7 +275,7 @@ def bodyReady (certificateE programE runtimeE declarations primitivesE calleeE p
   let validEq ← mkEq valid (mkConst ``Bool.true)
   let type ← mkAppM ``CalleeBodyReadyWith
     #[certificateE, programE, runtimeE, idsE, declarations,
-      primitivesE, functionsE, calleeE, toExpr counted, staticsE, cellsE,
+      primitivesE, functionsE, ← Body.joinedCallee calleeE, toExpr counted, staticsE, cellsE,
       mkConst ``Bool.false, mkConst ``Bool.false, codeE]
   let goal ← mkFreshExprMVar type
   Body.applyWith goal.mvarId!

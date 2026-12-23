@@ -135,18 +135,16 @@ theorem unsignedLessEqual_ofNat {n : Nat} (fits : n < 2 ^ 64) :
 
 /-- The program facts of `lean_nat_to_int` in the checked program `program` at the identifiers
 `ids`: distinct definition names, `ids.isScalar` the adapted external `lean_is_scalar`, `ids.unbox`
-the header's external `lean_unbox` (`unboxEntry`), `ids.big` the header's external
-`lean_big_size_t_to_int` (`bigSizeToIntEntry`), none of them the parameter `a` or the local `v`,
-and the identifiers of the body separated (`NatToIntClight.Identifiers.Separated`). -/
+the header's `lean_unbox` (`NatComparison.UnboxMember`: the external of `unboxEntry` or the body of
+the inline-closure header), `ids.big` the header's external `lean_big_size_t_to_int`
+(`bigSizeToIntEntry`), none of them the parameter `a` or the local `v`, and the identifiers of the
+body separated (`NatToIntClight.Identifiers.Separated`). -/
 structure Slice (program : CheckedProgram) (ids : Identifiers) : Prop where
   namesNodup : (program.input.definitions.map Prod.fst).Nodup
   isScalarMember :
     (ids.isScalar, .function (AdaptedHeader.isScalarFundef NatComparison.objectPointer)) ∈
       program.input.definitions
-  unboxMember :
-    (ids.unbox,
-        .function (RuntimeHeaderClight.externalFundef LP64ClightContext.context unboxEntry.spec)) ∈
-      program.input.definitions
+  unboxMember : NatComparison.UnboxMember program ids.unbox
   bigMember :
     (ids.big, .function
         (RuntimeHeaderClight.externalFundef LP64ClightContext.context bigSizeToIntEntry.spec)) ∈
@@ -197,19 +195,17 @@ theorem lp64Identifiers_separated : lp64Identifiers.Separated := by
   constructor <;> decide
 
 /-- `Slice` at `lp64Identifiers` for every checked program with distinct definition names that
-defines the adapted `lean_is_scalar`, the header's `lean_unbox` and the external
-`lean_big_size_t_to_int` at their LP64 identifiers: the program facts of every program that
-certify lowers with `lean_nat_to_int` (`natToIntDefinitions_lp64`) under the LP64 header. -/
+defines the adapted `lean_is_scalar`, the header's `lean_unbox` (`NatComparison.UnboxMember`) and the
+external `lean_big_size_t_to_int` at their LP64 identifiers: the program facts of every program that
+certify lowers with `lean_nat_to_int` (`natToIntDefinitions_lp64`), under the LP64 header and under
+the inline-closure header. -/
 theorem Slice.lp64 {program : CheckedProgram}
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (isScalarMember :
       (lp64Identifiers.isScalar,
           .function (AdaptedHeader.isScalarFundef NatComparison.objectPointer)) ∈
         program.input.definitions)
-    (unboxMember :
-      (lp64Identifiers.unbox, .function
-          (RuntimeHeaderClight.externalFundef LP64ClightContext.context unboxEntry.spec)) ∈
-        program.input.definitions)
+    (unboxMember : NatComparison.UnboxMember program lp64Identifiers.unbox)
     (bigMember :
       (lp64Identifiers.big, .function
           (RuntimeHeaderClight.externalFundef LP64ClightContext.context bigSizeToIntEntry.spec)) ∈
@@ -249,7 +245,7 @@ def slicesProgram : CheckedProgram where
 theorem slice_slicesProgram : Slice slicesProgram NatToIntClight.sliceIdentifiers where
   namesNodup := by decide
   isScalarMember := .head _
-  unboxMember := .tail _ (.head _)
+  unboxMember := .external (.tail _ (.head _))
   bigMember := .tail _ (.tail _ (.head _))
   separated := NatToIntClight.sliceIdentifiers_separated
   isScalar_not_mem := by decide
@@ -355,15 +351,16 @@ theorem tagged_callReturn (slice : Slice program ids)
   let isScalarFunction :=
     (Laws.globalEnvironment program runtime bodyMemory).resolveFunctionMember slice.namesNodup
       slice.isScalarMember locals (entry.localAbsent slice.isScalar_not_mem)
+  obtain ⟨_, unboxMember, unboxTyped, unboxMemory, unboxPreservation, _, unboxSteps⟩ :=
+    slice.unboxMember.callReturn (contracts.mono mem_layerRegistry_of_mem_registry) (taggedWord n)
+      bodyMemory
+  rw [OfNat.taggedWord_shiftRight fits] at unboxSteps
   let unbox :=
     (Laws.globalEnvironment program runtime bodyMemory).resolveFunctionMember slice.namesNodup
-      slice.unboxMember locals (entry.localAbsent slice.unbox_not_mem)
-  have unboxCall := ContractLayer.Includes.external
-    (contracts.mono mem_layerRegistry_of_mem_registry) unboxEntry_mem_registry
-    (memory := bodyMemory) ⟨taggedWord n, rfl, rfl, rfl⟩
-  rw [OfNat.taggedWord_shiftRight fits] at unboxCall
+      unboxMember locals (entry.localAbsent slice.unbox_not_mem)
   have byValue : ClightSemantics.ByValueType ScalarClight.uint64Type := .long _ _
-  have invariant := Memory.functionEntry_localAllocationInvariant program runtime entry
+  have entryInvariant := Memory.functionEntry_localAllocationInvariant program runtime entry
+  have invariant := entryInvariant.ofPreservesExistingBlocks unboxPreservation
   obtain ⟨storedMemory, assignment⟩ :=
     (Memory.LocalAllocationInvariant.toStoresAvailable (program := program) (runtime := runtime)
       invariant).scalar (value := .long (UInt64.ofNat n)) byValue valueLookup
@@ -372,8 +369,8 @@ theorem tagged_callReturn (slice : Slice program ids)
       (List.mem_map.mpr ⟨(ids.value, (valueBlock, _)),
         (locals.elementsLookup ids.value (valueBlock, _)).mpr valueLookup, rfl⟩)
   have storedPreservation : memory.PreservesExistingBlocks storedMemory :=
-    (Memory.functionEntry_preservesExistingBlocks program runtime entry).assignLocation
-      valueFresh assignment
+    ((Memory.functionEntry_preservesExistingBlocks program runtime entry).trans
+      unboxPreservation).assignLocation valueFresh assignment
   have storedInvariant :=
     Memory.LocalAllocationInvariant.assign (runtime := runtime) invariant assignment
   have valueRead : ∀ later : ClightSemantics.TempEnvironment (clightModel program runtime),
@@ -409,7 +406,9 @@ theorem tagged_callReturn (slice : Slice program ids)
         ClightSemantics.EvalExpr (clightModel program runtime) locals later storedMemory
           (.variable ids.argument NatComparison.objectPointer) (.long (taggedWord n)) :=
       fun _ => .lvalue (.local read.lookup)
-        (Memory.assign_preserves_other_dereference different assignment read.dereference)
+        (Memory.assign_preserves_other_dereference different assignment
+          ((unboxPreservation.dereferenceLocation (entryInvariant.blockValid read.lookup) _ _ _
+            ).symm.trans read.dereference))
     exact ⟨_, finalMemory,
       storedPreservation.freeList (Memory.functionEntry_blocksOfLocalsFresh program runtime entry)
         freeLocals,
@@ -420,7 +419,8 @@ theorem tagged_callReturn (slice : Slice program ids)
         entry (fun _ => read.evaluation) rfl rfl isScalarFunction.evaluation
         isScalarFunction.findFunction
         (isScalar.call (.tagged (IsScalarRuntimeLayer.taggedWord_odd n)))
-        rfl rfl unbox.evaluation unbox.findFunction unboxCall valueLookup rfl assignment
+        rfl rfl (unboxTyped ▸ unbox.evaluation) unbox.findFunction unboxTyped unboxSteps valueLookup
+        rfl assignment
         wordSizeComparison wordSizeTrue rfl valueRead rfl
         (bigExternal := bigSizeToIntEntry.external)
         (.inl ⟨testValue, rfl, rfl, argumentRead⟩) rfl freeLocals⟩
@@ -442,7 +442,7 @@ theorem tagged_callReturn (slice : Slice program ids)
         storedMemory.nextBlock ≠ range.1 := by
       intro range member same
       obtain ⟨_, _, lookup⟩ := Runtime.localBlock_of_mem_blocksOfLocals member
-      exact bodyMemory.validBlock_ne_nextBlock _ (invariant.blockValid lookup)
+      exact unboxMemory.validBlock_ne_nextBlock _ (invariant.blockValid lookup)
         (same.symm.trans (Memory.nextBlock_assignLocation assignment))
     refine ⟨_, finalMemory,
       (storedPreservation.trans transition.preservesExistingBlocks).freeList
@@ -455,7 +455,8 @@ theorem tagged_callReturn (slice : Slice program ids)
         entry (fun _ => read.evaluation) rfl rfl isScalarFunction.evaluation
         isScalarFunction.findFunction
         (isScalar.call (.tagged (IsScalarRuntimeLayer.taggedWord_odd n)))
-        rfl rfl unbox.evaluation unbox.findFunction unboxCall valueLookup rfl assignment
+        rfl rfl (unboxTyped ▸ unbox.evaluation) unbox.findFunction unboxTyped unboxSteps valueLookup
+        rfl assignment
         wordSizeComparison wordSizeTrue rfl valueRead rfl
         (.inr ⟨testValue, rfl, ⟨_, big.evaluation, big.findFunction⟩, rfl, _, call⟩) rfl
         freeLocals⟩

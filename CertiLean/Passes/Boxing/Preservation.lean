@@ -446,11 +446,10 @@ theorem ExplicitCastPlan.Simulation.toCasesSimulation_nonempty
           sourceDiscrType :=
       hdiscriminator.post.sourceCaseTyping.of_tracksSourceType
         hsourceTracked hdiscriminator.sourceRead
-    apply
-      hdiscriminator.valueRelation.caseTag?_some_of_caseRepresentation
+    exact Value.readTag?_transfer hsourceTag id
+      (hdiscriminator.valueRelation.caseTag?_some_of_caseRepresentation
         (hcaseCompatible.caseRepresentation hsourceTyped)
-        hdiscriminator.post.heapCorrespondence
-    exact hsourceTag
+        hdiscriminator.post.heapCorrespondence)
   obtain ⟨hbodySimulation⟩ :=
     hbody htargetSelect bodyPlan
   exact

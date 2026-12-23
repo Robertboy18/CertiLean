@@ -103,7 +103,8 @@ theorem resetCode_logical_exec (primitives : Runtime.Primitives) (joins : JoinEn
   refine (Exec.let_iff _ _ _ _ _ _).mpr ⟨twoCell, .scalar (.uint8 1), ?_, ?_⟩
   · exact (EvalLet.isShared_iff _ _ _ _ _ _).mpr
       ⟨.heap 0, twoCell_read_p, IsSharedLogical.heap (object := outerCell) rfl⟩
-  · refine (Exec.cases_iff _ _ _ _ _).mpr ⟨.scalar (.uint8 1), 1, _, hcheck, rfl, rfl, ?_⟩
+  · refine (Exec.cases_iff _ _ _ _ _).mpr
+      ⟨.scalar (.uint8 1), 1, _, hcheck, Runtime.Value.readTag?_uint8 _ _ _, rfl, ?_⟩
     refine (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mpr ⟨.heap 0, _, hp, rfl, ?_⟩
     exact (Exec.jump_iff _ _ _ _ _ _).mpr
       ⟨resetJoin, [.erased, .scalar (.uint8 1)], twoCellLogicalEntry, rfl,
@@ -297,7 +298,8 @@ theorem resetCode_logical_shared (primitives : Runtime.Primitives) (joins : Join
   refine (Exec.let_iff _ _ _ _ _ _).mpr ⟨twoOwners outerCell, .scalar (.uint8 1), ?_, ?_⟩
   · exact (EvalLet.isShared_iff _ _ _ _ _ _).mpr
       ⟨.heap 0, hread, IsSharedLogical.heap (object := outerCell) rfl⟩
-  · refine (Exec.cases_iff _ _ _ _ _).mpr ⟨.scalar (.uint8 1), 1, _, hcheck, rfl, rfl, ?_⟩
+  · refine (Exec.cases_iff _ _ _ _ _).mpr
+      ⟨.scalar (.uint8 1), 1, _, hcheck, Runtime.Value.readTag?_uint8 _ _ _, rfl, ?_⟩
     refine (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mpr ⟨.heap 0, _, hp, rfl, ?_⟩
     exact (Exec.jump_iff _ _ _ _ _ _).mpr
       ⟨resetJoin, [.erased, .scalar (.uint8 1)], twoOwnersLogicalEntry, rfl,

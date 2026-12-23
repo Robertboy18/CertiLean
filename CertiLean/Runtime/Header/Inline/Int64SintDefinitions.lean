@@ -7,29 +7,36 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Inline.IntArithDefinitions
 
 /-!
-# The Clight body of `lean_int64_to_int_sint`
+# The Clight bodies of `lean_int64_to_int_sint` and `lean_isize_to_int`
 
-`lean.h` (Lean 4.37.0, lines 2945-2948) converts an `Int64` to `Int` through `lean_int64_to_int`:
+`lean.h` (Lean 4.37.0, lines 2945-2948 and 3087-3090) converts an `Int64` and an `ISize` to `Int`
+through `lean_int64_to_int`:
 
 ```c
 static inline lean_obj_res lean_int64_to_int_sint(uint64_t a) {
     int64_t arg = (int64_t)a;
     return lean_int64_to_int(arg);
 }
+
+static inline lean_obj_res lean_isize_to_int(size_t a) {
+    ptrdiff_t arg = (ptrdiff_t)a;
+    return lean_int64_to_int((int64_t)arg);
+}
 ```
 
-`IntArithClight.clight1Int64ToIntSintFunction` is that function before `SimplLocals`, in the form
+On LP64 `uint64_t` and `size_t` are `unsigned long`, and `int64_t` and `ptrdiff_t` are `long`, so
+the two functions differ only in the cast of the argument of the call.
+`IntArithClight.clight1LongToIntFunction` is both functions before `SimplLocals`, in the form
 of `IntArithClight.clight1IntToIntFunction` (`lean_int8_to_int` to `lean_int32_to_int`): the
 parameter `a` (`Identifiers.argument`) and the local `arg` live in memory, and `_t'1`
-(`Identifiers.resultTemporary`) holds the result of `lean_int64_to_int`. clightgen 3.18 gives the
-same statements after `SimplLocals` (`Sset _arg (Ecast (Etempvar _a tulong) tlong)`, then the call
-of `lean_int64_to_int` on `Etempvar _arg tlong` into `_t'1` and its `return`); unlike the three
-narrower conversions, the argument of the call has no cast, since `arg` is already `int64_t`.
+(`Identifiers.resultTemporary`) holds the result of `lean_int64_to_int`. For the first one clightgen
+3.18 gives the same statements after `SimplLocals` (`Sset _arg (Ecast (Etempvar _a tulong) tlong)`,
+then the call of `lean_int64_to_int` on `Etempvar _arg tlong` into `_t'1` and its `return`).
 
-Unlike `lean_int8_to_int` to `lean_int32_to_int`, the `Int` of an `Int64` need not be small: on a
-value outside `LEAN_MIN_SMALL_INT` to `LEAN_MAX_SMALL_INT`, `lean_int64_to_int` calls the runtime's
-`lean_big_int64_to_int` (`LEAN_EXPORT`, lean.h:1943). The Clight proof
-`IntArithBig.int64ToIntSint_callReturn` covers both branches. The four
+Unlike `lean_int8_to_int` to `lean_int32_to_int`, the `Int` of a word of 64 bits need not be small:
+on a value outside `LEAN_MIN_SMALL_INT` to `LEAN_MAX_SMALL_INT`, `lean_int64_to_int` calls the
+runtime's `lean_big_int64_to_int` (`LEAN_EXPORT`, lean.h:1943). The Clight proof
+`IntArithBig.longToInt_callReturn` covers both branches. The five
 signed conversions share one declaration of `lean_int64_to_int` and its helper.
 -/
 
@@ -37,11 +44,18 @@ namespace CertiLean.EmitC.IntArithClight
 
 open CertiLean.CompCert.V318
 
-/-- The Clight1 function `lean_int64_to_int_sint` (lean.h:2945-2948) at the object pointer
-`pointer`, `ids` and the local `arg`: the parameter `a` (`ids.argument`) of type `uint64_t`, the
-local `arg` of type `int64_t`, which gets `(int64_t)a`, and the result `_t'1`
-(`ids.resultTemporary`) of `lean_int64_to_int(arg)`, returned (`returnCall`). -/
-def clight1Int64ToIntSintFunction (pointer : Clight.CType) (ids : Identifiers)
+/-- The argument of the call of `lean_int64_to_int`: the local `arg` of type `long`, with a cast to
+`int64_t` in `lean_isize_to_int` (`widen`) and without one in `lean_int64_to_int_sint`. -/
+def longArgument (widen : Bool) (arg : Clight.Ident) : Clight.Expr :=
+  if widen then .cast (.variable arg signedLongType) signedLongType
+  else .variable arg signedLongType
+
+/-- The Clight1 function `lean_int64_to_int_sint` (lean.h:2945-2948), or `lean_isize_to_int`
+(lean.h:3087-3090) when `widen`, at the object pointer `pointer`, `ids` and the local `arg`: the
+parameter `a` (`ids.argument`) of type `unsigned long`, the local `arg` of type `long`, which gets
+`(long)a`, and the result `_t'1` (`ids.resultTemporary`) of the call of `lean_int64_to_int` on
+`longArgument`, returned (`returnCall`). -/
+def clight1LongToIntFunction (widen : Bool) (pointer : Clight.CType) (ids : Identifiers)
     (arg : Clight.Ident) : Clight.Function where
   returnType := pointer
   callingConvention := Clight.defaultCallingConvention
@@ -52,29 +66,32 @@ def clight1Int64ToIntSintFunction (pointer : Clight.CType) (ids : Identifiers)
     (Clight.Statement.makeSeq [.assign (.variable arg signedLongType)
       (.cast (.variable ids.argument uint64Type) signedLongType)])
     (returnCall pointer ids.resultTemporary (.variable ids.int64ToInt (int64ToIntType pointer))
-      [.variable arg signedLongType])
+      [longArgument widen arg])
 
-/-- The narrow conversions return tagged integers. The full-width one
-also reaches the MPZ branch. -/
+/-- The narrow conversions return tagged integers. The two of 64 bits
+also reach the MPZ branch. -/
 inductive ToInt
   | narrow (signed : Signed)
   | int64
+  | isize
 
 /-- The header definition needed for a conversion. -/
 def ToInt.symbol : ToInt → String
   | .narrow signed => signed.symbol
   | .int64 => "lean_int64_to_int_sint"
+  | .isize => "lean_isize_to_int"
 
 /-- All supported signed conversions, in the order used by the lowering. -/
-def ToInt.all : List ToInt := Signed.all.map .narrow ++ [.int64]
+def ToInt.all : List ToInt := Signed.all.map .narrow ++ [.int64, .isize]
 
-/-- A narrow conversion promotes the local to `int64_t`. The full-width
-conversion already has a signed long local. -/
+/-- A narrow conversion promotes the local to `int64_t`. The conversions of 64 bits
+already have a signed long local. -/
 def ToInt.function (op : ToInt) (pointer : Clight.CType) (ids : Identifiers)
     (arg : Clight.Ident) : Clight.Function :=
   match op with
   | .narrow signed => clight1IntToIntFunction signed pointer ids arg
-  | .int64 => clight1Int64ToIntSintFunction pointer ids arg
+  | .int64 => clight1LongToIntFunction false pointer ids arg
+  | .isize => clight1LongToIntFunction true pointer ids arg
 
 /-- Build a single conversion at the identifiers of the translation unit. -/
 def toIntDefinition (context : ToClight.Context) (ids : Identifiers) (op : ToInt) :

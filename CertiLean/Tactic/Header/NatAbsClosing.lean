@@ -337,9 +337,10 @@ open CertiLean.EndToEnd
 
 /--
 **The program facts of `lean_nat_abs` in the program of an input.** In the program of every input
-with distinct definition names at the LP64 header (`lp64`), that is not filtered or keeps the
-header definitions of `NatArithRun.sliceHeaderDefinitions` (`kept`) and does not define the LP64
-`lean_inc` (`incKept`), whose lowered unit defines the adapted `lean_is_scalar`, the external
+with distinct definition names, at the LP64 header and at the inline-closure header, that is not
+filtered or keeps the header definitions of `NatArithRun.sliceHeaderDefinitions` (`kept`) and does
+not define the LP64 `lean_inc` (`incKept`), whose lowered unit defines the adapted
+`lean_is_scalar`, the external
 `lean_big_int_to_nat`, the Clight1 `lean_int_to_nat` and the Clight1 `lean_int_neg` at their LP64
 identifiers (`isScalarLookup`, `bigLookup`, `toNatLookup`, `negLookup`: the lowered definitions of
 `NatAbsClight.definitionsIn` with `Contract.NatAbs.definitionsIn_lp64` and of
@@ -347,12 +348,11 @@ identifiers (`isScalarLookup`, `bigLookup`, `toNatLookup`, `negLookup`: the lowe
 comparison `lean_int_dec_lt` whose compare function is at the LP64 identifier of `lean_int_lt`
 (`compareSlice`, `compare_eq`) and the slice of `lean_int_neg` (`negSlice`), the program facts of
 `lean_nat_abs` at `Contract.NatAbs.lp64Identifiers` hold: `lean_box` is that of
-`NatArithRun.sliceHeaderDefinitions input.inlineClosure` and `lean_inc` is the external of the
-LP64 header.
+`NatArithRun.sliceHeaderDefinitions input.inlineClosure` and `lean_inc` is the external that both
+headers declare.
 -/
 theorem Targets.ofInput {input : Closing.Input} {compareIds : NatCompareClight.Identifiers}
     (namesNodup : (input.program.input.definitions.map Prod.fst).Nodup)
-    (lp64 : input.inlineClosure = false)
     (kept : input.filtered = false ∨ NatArithRun.headerKept input = true)
     (isScalarLookup :
       input.evaluation.lowered.definitions.lookup Contract.NatAbs.lp64Identifiers.isScalar =
@@ -378,11 +378,16 @@ theorem Targets.ofInput {input : Closing.Input} {compareIds : NatCompareClight.I
       compareIds := by
   have box : Contract.NatAbs.lp64Identifiers.box = NatArithRun.lp64InitializationIds.box := by
     kernel_rfl
-  have incLookup : lp64Header.definitions.lookup Contract.NatAbs.lp64Identifiers.inc =
+  have incLookup : ∀ inline, (Config.lp64WithFacts inline).header.definitions.lookup
+      Contract.NatAbs.lp64Identifiers.inc =
       some (.function (.external
         (RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_inc")
         [Contract.NatComparison.objectPointer] .void Clight.defaultCallingConvention)) := by
-    kernel_rfl
+    intro inline
+    cases inline <;> kernel_rfl
+  have incMember := Program.HeaderBoundary.mem_withoutDefined
+    (mem_of_lookup (incLookup input.inlineClosure)) incKept
+  rw [input.header_eq] at incMember
   exact
     { slice := Contract.NatAbs.Slice.lp64 namesNodup (Closing.Input.lowered_mem isScalarLookup)
       bigTarget := ⟨namesNodup, Closing.Input.lowered_mem bigLookup, by decide⟩
@@ -394,7 +399,8 @@ theorem Targets.ofInput {input : Closing.Input} {compareIds : NatCompareClight.I
       lessTarget := ⟨namesNodup, by
         rw [← compare_eq]
         exact compareSlice.compareMember, by decide⟩
-      incTarget := ⟨namesNodup, input.header_mem_of_kept lp64 incLookup incKept, by decide⟩
+      incTarget := ⟨namesNodup,
+        List.mem_append_left _ (List.mem_append_right _ incMember), by decide⟩
       negSlice
       negTarget := ⟨namesNodup, Closing.Input.lowered_mem negLookup, by decide⟩
       toNatTarget := ⟨namesNodup, Closing.Input.lowered_mem toNatLookup, by decide⟩ }

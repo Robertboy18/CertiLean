@@ -99,6 +99,18 @@ theorem fieldDrops?_complete {block : Block} {index count : Nat} {memory later :
   | next read fresh drop _ ih =>
     simp only [fieldDrops?, read, fresh, ite_true, fieldDrop?_complete drop, ih]
 
+/-- Skip the null words and walk the others in order. No field drop starts at a null word, so the
+checker takes the branch of the derivation. -/
+theorem nullableDrops?_complete {block : Block} {words : List Nat} {memory later : Memory.State}
+    {todo laterTodo : List Block}
+    (steps : NullableDrops block words memory todo later laterTodo) :
+    nullableDrops? block words memory todo = some (later, laterTodo) := by
+  induction steps with
+  | done => rfl
+  | null read _ ih => simp only [nullableDrops?, read, ite_true, ih]
+  | drop first _ ih =>
+    simp only [nullableDrops?, first.not_null, ite_false, fieldDrops?_complete first, ih]
+
 /-- Recover both header fields, replay the child drops and free the
 constructor in the resulting memory. -/
 theorem constructorRelease?_complete {memory finalMemory : Memory.State} {block : Block}
@@ -122,15 +134,17 @@ theorem cascade_complete {m m' : Memory.State} {todo : List Block} (h : Cascade 
     cases step with
     | @intro tag _ _ _ _ read fits _ _ _ _ =>
       have small : tag < UInt32.size := Nat.lt_of_le_of_lt fits (by decide)
-      have notClosure : tag ≠ SpecialTag.encode .closure :=
-        fun eq => absurd (eq ▸ fits : SpecialTag.encode .closure ≤ RuntimeLimits.lean64.maxCtorTag) (by decide)
-      have notArray : tag ≠ SpecialTag.encode .array :=
-        fun eq => absurd (eq ▸ fits : SpecialTag.encode .array ≤ RuntimeLimits.lean64.maxCtorTag) (by decide)
+      have notSpecial : ∀ kind : SpecialTag, tag ≠ kind.encode := fun kind eq =>
+        absurd (eq ▸ fits : kind.encode ≤ RuntimeLimits.lean64.maxCtorTag)
+          (by cases kind <;> decide)
+      have notCell : cellWords? tag = none := by
+        rw [cellWords?, dite_eq_right (notSpecial .thunk), dite_eq_right (notSpecial .ref)]
       refine ⟨bound + 1, ?_⟩
       rintro (_ | n) ge
       · omega
       rw [cascade, Option.attach_eq_some _ ⟨_, headerField?_complete read small⟩]
-      simp only [bind, Option.bind, dite_eq_right notClosure, dite_eq_right notArray,
+      simp only [bind, Option.bind, dite_eq_right (notSpecial .closure),
+        dite_eq_right (notSpecial .array), notCell,
         ite_eq_left fits, Option.attach_eq_some _ ⟨_, executed⟩, ok n (by omega)]
       rfl
   | mpz step _ ih =>
@@ -146,13 +160,14 @@ theorem cascade_complete {m m' : Memory.State} {todo : List Block} (h : Cascade 
   | scalar step _ ih =>
     obtain ⟨bound, ok⟩ := ih
     cases step with
-    | intro kind read freed =>
+    | intro kind read sized freed =>
       refine ⟨bound + 1, ?_⟩
       rintro (_ | n) ge
       · omega
       rcases kind with rfl | rfl <;>
         rw [cascade, Option.attach_eq_some _ ⟨_, headerField?_complete read (by decide)⟩] <;>
-        simp only [bind, Option.bind, Option.attach_eq_some _ ⟨_, freed⟩, ok n (by omega)] <;>
+        simp only [bind, Option.bind, Option.attach_eq_some _ ⟨_, freed⟩, ok n (by omega),
+          dite_eq_left sized] <;>
         rfl
   | closure step _ ih =>
     obtain ⟨bound, ok⟩ := ih
@@ -171,14 +186,34 @@ theorem cascade_complete {m m' : Memory.State} {todo : List Block} (h : Cascade 
   | array step _ ih =>
     obtain ⟨bound, ok⟩ := ih
     cases step with
-    | intro read size fields freed =>
+    | intro read size fields sized freed =>
       refine ⟨bound + 1, ?_⟩
       rintro (_ | n) ge
       · omega
       rw [cascade, Option.attach_eq_some _ ⟨_, headerField?_complete read (by decide)⟩]
       simp only [bind, Option.bind, Option.attach_eq_some _ ⟨_, size⟩,
-        Option.attach_eq_some _ ⟨_, fieldDrops?_complete fields⟩,
+        Option.attach_eq_some _ ⟨_, fieldDrops?_complete fields⟩, dite_eq_left sized,
         Option.attach_eq_some _ ⟨_, freed⟩, ok n (by omega)]
+      rfl
+  | cell step _ ih =>
+    obtain ⟨bound, ok⟩ := ih
+    cases step with
+    | @intro kind words _ _ _ slots read drops freed =>
+      have dropped := nullableDrops?_complete drops
+      obtain ⟨cell, found⟩ : ∃ cell, cellWords? (SpecialTag.encode kind) = some ⟨words, cell⟩ := by
+        cases kind <;> cases slots <;> exact ⟨_, rfl⟩
+      have notClosure : SpecialTag.encode kind ≠ SpecialTag.encode .closure := by
+        cases kind <;> cases slots <;> decide
+      have notArray : SpecialTag.encode kind ≠ SpecialTag.encode .array := by
+        cases kind <;> cases slots <;> decide
+      have small : SpecialTag.encode kind < UInt32.size := by
+        cases kind <;> cases slots <;> decide
+      refine ⟨bound + 1, ?_⟩
+      rintro (_ | n) ge
+      · omega
+      rw [cascade, Option.attach_eq_some _ ⟨_, headerField?_complete read small⟩]
+      simp only [bind, Option.bind, dite_eq_right notClosure, dite_eq_right notArray, found,
+        Option.attach_eq_some _ ⟨_, dropped⟩, Option.attach_eq_some _ ⟨_, freed⟩, ok n (by omega)]
       rfl
 
 /-- Once a cold release reaches zero, only the deletion worklist needs fuel.

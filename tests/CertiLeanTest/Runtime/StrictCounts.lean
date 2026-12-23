@@ -189,7 +189,7 @@ theorem multiThreadedHolder_reaches {target : Address}
       · cases stuck
       · cases single
     · cases lookup
-  | arrayElement flag => cases flag
+  | element _ _ _ held => cases held
 
 /-- An increment by one of the object of `multiThreadedHolder` saturates its count, and the
 saturated holder passes its field: `[.heap 0]` reaches `1` after it. -/

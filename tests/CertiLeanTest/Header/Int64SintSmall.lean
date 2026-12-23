@@ -10,14 +10,14 @@ import CertiLean.Tactic.Axioms
 /-!
 # `lean_int64_to_int_sint` on an `Int64` with a small `Int` in a checked program
 
-Scope: `Tactic.Header.IntArith.computes_int64ToIntSint_small`.
+Scope: `Tactic.Header.IntArith.computes_longToInt_small`.
 
 * `testProgram`: a checked program with the Clight1 `lean_box` of LP64, the Clight1
   `lean_int64_to_int` and the Clight1 `lean_int64_to_int_sint` at the identifiers `ids` and the
   local `arg`.
 * `int64ToIntSint_computes`: at every runtime, `lean_int64_to_int_sint` of `testProgram` has an
   execution returning `taggedWord (intPayload x.toInt)` on the word `x.toUInt64` of every
-  `x : Int64` whose `Int` is `IntSmall`: the premises of `computes_int64ToIntSint_small` hold at
+  `x : Int64` whose `Int` is `IntSmall`: the premises of `computes_longToInt_small` hold at
   that program (its satisfiability instance).
 * `int64ToIntSint_computes_negative`: the instance at `x = -1000`, whose `Int` is `IntSmall` (by
   `decide`), so the premise `small` is satisfiable too.
@@ -37,7 +37,7 @@ open CertiLean.Runtime.Header.Inline
 open CertiLean.EmitC
 open CertiLean.EmitC.GeneratedMain
 open CertiLean.Tactic.Header.IntArith
-open CertiLean.EmitC.IntArithClight (clight1Int64ToIntFunction clight1Int64ToIntSintFunction)
+open CertiLean.EmitC.IntArithClight (clight1Int64ToIntFunction clight1LongToIntFunction)
 open CertiLean.Source.Model (IntSmall intPayload)
 
 /-- The inline header identifiers of the generated programs. -/
@@ -95,7 +95,7 @@ def testInput : Clight.ProgramInput where
       (ids.int64ToInt, .function (.internal
         (clight1Int64ToIntFunction (InlineHeaderClight.objectPointerType headerIds) ids))),
       (sintId, .function (.internal
-        (clight1Int64ToIntSintFunction (InlineHeaderClight.objectPointerType headerIds) ids arg)))]
+        (clight1LongToIntFunction false (InlineHeaderClight.objectPointerType headerIds) ids arg)))]
   publicNames := []
   main := sintId
 
@@ -105,7 +105,7 @@ def testProgram : CheckedProgram where
   composites := CompositeEnvironment.empty
   compositeCheck := rfl
 
-/-- **The satisfiability instance of `computes_int64ToIntSint_small`.** At every runtime,
+/-- **The satisfiability instance of `computes_longToInt_small`.** At every runtime,
 `lean_int64_to_int_sint` of `testProgram` has an execution returning
 `taggedWord (intPayload x.toInt)` on the word `x.toUInt64` of every `x : Int64` whose `Int` is
 `IntSmall`. The statement is `Computes`: for every initial memory there exists a final memory
@@ -113,15 +113,15 @@ preserving its existing blocks such that, for every continuation, some finite ex
 stated value to `continuation.callContinuation` in that final memory. -/
 theorem int64ToIntSint_computes (runtime : Interface) {x : Int64} (small : IntSmall x.toInt) :
     Computes testProgram runtime
-      (clight1Int64ToIntSintFunction (InlineHeaderClight.objectPointerType headerIds) ids arg)
+      (clight1LongToIntFunction false (InlineHeaderClight.objectPointerType headerIds) ids arg)
       [.long x.toUInt64] (.long (taggedWord (intPayload x.toInt))) :=
-  computes_int64ToIntSint_small boxIds (by decide) ⟨by decide, .tail _ (.head _), by decide⟩
+  computes_longToInt_small boxIds (by decide) ⟨by decide, .tail _ (.head _), by decide⟩
     ⟨by decide, .head _, by decide⟩ rfl small
 
 /-- The instance of `int64ToIntSint_computes` at `x = -1000`: its `Int` is `IntSmall`. -/
 theorem int64ToIntSint_computes_negative (runtime : Interface) :
     Computes testProgram runtime
-      (clight1Int64ToIntSintFunction (InlineHeaderClight.objectPointerType headerIds) ids arg)
+      (clight1LongToIntFunction false (InlineHeaderClight.objectPointerType headerIds) ids arg)
       [.long (-1000 : Int64).toUInt64] (.long (taggedWord (intPayload (-1000 : Int64).toInt))) :=
   int64ToIntSint_computes runtime (by decide)
 

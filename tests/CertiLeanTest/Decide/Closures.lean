@@ -70,6 +70,9 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.EndToEnd
 
+-- These tests are about proofs from certified C code, so Lean's kernel decision does not run.
+set_option certified.kernelShare 0
+
 /-- In the Clight model of the dispatcher, `lean_alloc_closure(function, 2, 1)` answers from every
 memory with the fresh block of `closureAllocationMemory`, and every answer from that memory is
 that one, trace included. -/

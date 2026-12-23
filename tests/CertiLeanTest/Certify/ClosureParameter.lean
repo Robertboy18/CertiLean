@@ -8,6 +8,7 @@ import CertiLean.Tactic.Certify.Certify
 import CertiLean.EndToEnd.Closing.ClosureReached
 import CertiLean.Passes.Boxing.Calls
 import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Applications of a closure the body receives
@@ -42,14 +43,16 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   literal as a `ClosureBodyReadyOn.scalarLiteral` step, so it is certified. `applyThenCompare` takes
   the literal and the unbox after the application the same way and stops at the following call
   of `instDecidableEqOrdering`, which no closure step takes. `applyWordArg` passes a boxed
-  `UInt64` literal, a closed constant read under an `inc`, which the residual route rejects.
+  `UInt64` literal, a closed constant read under an `inc`: the routes before the counted route reject
+  it, and the counted route certifies it.
 * `applyEqVar` (`f a == b`, `lean_uint8_dec_eq`), `applyAddVar` (`f a + b`, `lean_uint8_add`) and
   `applyEqSeven` (`f a == 7`) call a `lean.h` function with a header row after the application:
   the closure route takes the call as a call target of the body after the applications, over the
   function map `Closing.moduleLinkedFunctions` at the links of the header rows, and the claim
   takes the links with their proof `Header.ExternLink`, so they are certified. `applyNatAdd`
   (`f a + a`) calls `Nat.add`, which has no header row of the line route, so the residual route
-  still rejects it in the phase G, with the hole at that call after the application.
+  rejects it in the phase G, with the hole at that call after the application; the counted route
+  certifies it.
 * `optApply` (`match x with | none => f 0 | some a => f a` on a borrowed `x : @& Option Nat`) and
   `listApply` (the same on `x : @& List Nat`) begin with a `cases` on a parameter of object type
   whose arms apply the closure parameter, the second arm to the field it projects: the closure
@@ -114,13 +117,14 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   `ClosureOwnedBodyReady.scalarIf` and `decrement`, and the parameters that the applications of
   that head consume are owned with the released ones (`p` a closure, at `closures := true`), of
   any type: `applyThenBranch` of the tests of closure callees, the same at `Nat`, is certified
-  too. `pickNat` (`if p c then some a else none` at `a : Nat`) stays rejected: its `false` arm
-  releases `a`, which no application consumes and which is not of a constructor type;
+  too. `pickNat` (`if p c then some a else none` at `a : Nat`) is outside that route: its `false` arm
+  releases `a`, which no application consumes and which is not of a constructor type, so only the
+  counted route certifies it;
   `pickList`, the same at `List Nat`, is certified. `guardAny`, `Option.guard` itself (at a type
   variable), calls the copy of its body without the type argument (`guardAny._redArg`): the
   caller keeps the parameter `a` that it passes to a parameter of that callee which the callee's
   application consumes, whatever its type, so it is certified; `pickAny`, `pickNat` at a type
-  variable, stays rejected: its callee only releases `a`.
+  variable, needs the counted route too: its callee only releases `a`.
 * `pickApply` (`if b then f a else g a`) releases in each arm of its `Bool` case the owned
   closure parameter that the arm does not apply, which no argument shares. Its head has releases
   and no projection (`Counted.releasesClosure`), so it is evaluated at the inline-closure header
@@ -172,9 +176,9 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   `ApplicationsKeepReady` as well. In
   `applyAtSucc` (`f x + 1`) the callee calls `Nat.add` after the application,
   which no closure step takes (as in `applyNatAdd`), and in `applyAtWordSucc` it unboxes the
-  `UInt64` result off the inline-closure header: they stay rejected in the phase G, with the hole
-  at the call of the callee (`applyAtWordSucc` after the kernel evaluation, with its residual
-  open).
+  `UInt64` result off the inline-closure header: these routes reject both in the phase G, with the
+  hole at the call of the callee (`applyAtWordSucc` after the kernel evaluation, with its residual
+  open). The counted route certifies `applyAtSucc`; `applyAtWordSucc` stays rejected.
 * `wordCall test`: the calls of a closure on one boxed scalar that keep the state and return the
   boxed `test word`, which are tagged-word calls (`wordCall_tagged`). Applying a closure of
   arity 1 to the boxed `true` is an exclusive application of them at count 1
@@ -418,7 +422,15 @@ def applyWordArg (f : UInt64 → Nat) : Nat := f 5
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ClosureParameterTests.applyWordArg (witness read (rc (hole)), without node checks): let _x.5 := f.3 _uniq.4; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes applyWordArg
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean applyWordArg
+example := fun value typed => (applyWordArg.certified.refines value typed :
+  EndToEnd.HeaderRouteClosuresModuleCallRefines
+    { drops := false, closures := true, tags := false, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- `lean_uint8_dec_eq` on the unboxed byte result of a closure application and a parameter. -/
 def applyEqVar (f : Nat → UInt8) (a : Nat) (b : UInt8) : Bool := f a == b
@@ -448,7 +460,15 @@ def applyNatAdd (f : Nat → Nat) (a : Nat) : Nat := f a + a
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ClosureParameterTests.applyNatAdd (witness hole, without node checks): let _x.4 := Nat.add _uniq.3 a.2; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes applyNatAdd
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean applyNatAdd
+example := (applyNatAdd.certified.refines :
+  EndToEnd.HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := false, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- A `cases` on a borrowed `Option` parameter at the head, each arm applying the closure
 parameter; the `some` arm applies it to the field it projects. -/
@@ -892,7 +912,15 @@ def pickNat (p : Bool → Bool) (c : Bool) (a : Nat) : Option Nat :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ClosureParameterTests.pickNat (witness value (hole)): let _x.5 := p.1 _uniq.4; the residual CertiLean.Tactic.ClosureParameterTests.pickNat.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ pickNat.certified.holes → CompCert.V318.Concrete.Runtime.CalleeBodyReady pickNat.certified.input.programCertificate pickNat.certified.program (EndToEnd.dispatcher pickNat.certified.program) EndToEnd.dispatcherIds [pickNat.certified.declaration] (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [pickNat.certified.declaration])) pickNat.certified.input.functions (pickNat.certified.ready.callee pickNat.certified.program (EndToEnd.dispatcher pickNat.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pickNat
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickNat
+example := (pickNat.certified.refines :
+  EndToEnd.HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- `pickNat` at `List Nat`, a constructor type: certified. -/
 def pickList (p : Bool → Bool) (c : Bool) (a : List Nat) : Option (List Nat) :=
@@ -920,7 +948,15 @@ def pickAny {α : Type} (p : Bool → Bool) (c : Bool) (a : α) : Option α :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ClosureParameterTests.pickAny (witness hole): let _x.13 := CertiLean.Tactic.ClosureParameterTests.pickAny._redArg p.10 c.11 a.12; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLean.Tactic.ClosureParameterTests.pickAny.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ pickAny.certified.holes → CompCert.V318.Concrete.Runtime.CalleeBodyReady pickAny.certified.input.programCertificate pickAny.certified.program (EndToEnd.dispatcher pickAny.certified.program) EndToEnd.dispatcherIds [pickAny.certified.declaration] (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [pickAny.certified.declaration])) pickAny.certified.input.functions (pickAny.certified.ready.callee pickAny.certified.program (EndToEnd.dispatcher pickAny.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pickAny
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickAny
+example := (pickAny.certified.refines :
+  EndToEnd.HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- `compareOfLessAndEq` at a type variable: `compareAny` calls `compareAny._redArg`, which
 cases on the `x < y` instance and applies the equality instance to `x` and `y` in an arm of that
@@ -1007,8 +1043,8 @@ run_meta do
       unexpected := unexpected.push (name, head)
   unless unexpected.isEmpty do throwError "unexpected claims {unexpected}"
 
-/-- A block on the field of an `Option (Option Nat)`, a local that no parameter is: off the tree
-of blocks on parameters, so the validator leaves a hole at the application. -/
+/-- The inner block matches a field of `Option (Option Nat)`. Its arm applies the
+closure to the nested field. -/
 def beqOptOpt (beq : Nat → Nat → Bool) (o : Option (Option Nat)) (y : Nat) : Bool :=
   match o with
   | some (some x) => beq x y
@@ -1019,7 +1055,15 @@ error: certilean: G (residual): callee: the body validator leaves 1 hole in the 
 CertiLean.Tactic.ClosureParameterTests.beqOptOpt
 -/
 #guard_msgs (substring := true, whitespace := lax, drop warning, all) in
+certilean_before_passes beqOptOpt
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean beqOptOpt
+example := (beqOptOpt.certified.refines :
+  EndToEnd.HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _ false true)
 
 /-- A closure parameter applied to 17 arguments, past `closureMaxArgs`. -/
 def applyMany (f : Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat →
@@ -1077,7 +1121,15 @@ def applyAtSucc {α : Type} (f : α → Nat) (x : α) : Nat := f x + 1
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ClosureParameterTests.applyAtSucc (witness hole, without node checks): let _x.9 := CertiLean.Tactic.ClosureParameterTests.applyAtSucc._redArg f.7 x.8; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes applyAtSucc
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean applyAtSucc
+example := (applyAtSucc.certified.refines :
+  EndToEnd.HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := false, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- The callee `applyAtWordSucc._redArg` unboxes the `UInt64` result of the application, which
 the closure steps take only at the inline-closure header: the call of the callee stays a hole, and
@@ -1208,10 +1260,8 @@ boxed `true` is an exclusive application of `wordCall test`, with the boxed `tes
 theorem wordApplication (test : Nat → Nat) :
     MatchedApplyClosure (wordCall test) wordClosure.2 [.tagged 1] wordClosure.1
       (wordClosure.1.eraseObject 0) (.tagged (test 1)) :=
-  .inl ⟨⟨0, _, `p, [], wordClosure.1, rfl,
-    CertiLean.Runtime.State.allocateClosure_lookup _ _ _ _, rfl, rfl, by decide, by decide,
-    ⟨rfl, 1, rfl, rfl⟩, rfl⟩,
-    by rintro _ _ _ _ _ - ⟨rfl, -⟩; rfl⟩
+  .inl ⟨0, _, `p, [], rfl, CertiLean.Runtime.State.allocateClosure_lookup _ _ _ _, rfl, rfl,
+    by decide, by decide, rfl, 1, rfl, rfl⟩
 
 /-- The closure of `wordClosure` with count 2. -/
 abbrev sharedWordClosure : CertiLean.Runtime.HeapObject :=
@@ -1223,24 +1273,24 @@ abbrev sharedWordState : CertiLean.Runtime.State :=
 
 open CertiLean.CompCert.V318.Concrete.Runtime in
 /-- **A shared application.** Applying the closure of `sharedWordState` to the boxed `true` is a
-shared application of `wordCall test`, after which the closure, with count 1 again, is still in
-the heap. -/
+shared application of `wordCall test`: the release takes the count of the closure back to 1, and the
+call from there leaves it in the heap. -/
 theorem sharedWordApplication (test : Nat → Nat) :
     MatchedApplyClosure (wordCall test) (.heap 0) [.tagged 1] sharedWordState
       (sharedWordState.replaceObject 0 (sharedWordClosure.withReferences (.singleThreaded 1)))
       (.tagged (test 1)) := by
   have lookup : sharedWordState.heap 0 = some sharedWordClosure :=
     CertiLean.Runtime.Heap.insert_self wordClosure.1.heap 0 sharedWordClosure
-  refine .inr ⟨⟨0, sharedWordClosure, `p, [], sharedWordState, sharedWordState, rfl, lookup,
-    ?_, rfl, by decide, by decide, .nil _, ⟨rfl, 1, rfl, rfl⟩,
-    .tail (.nonfinal lookup rfl) (.refl _ _)⟩, ?_⟩
+  refine .inr ⟨⟨0, sharedWordClosure, `p, [], sharedWordState, _, rfl, lookup,
+    ?_, rfl, by decide, by decide, .nil _, .tail (.nonfinal lookup rfl) (.refl _ _),
+    ⟨rfl, 1, rfl, rfl⟩⟩, ?_⟩
   · intro equal
     injection equal with equal
     omega
-  · intro address closure_eq
+  · intro address object closure_eq found
     cases closure_eq
-    simp only [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert_self,
-      Option.isSome_some]
+    cases lookup.symm.trans found
+    rfl
 
 open Lean CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime in
 /-- **The claim of `forallBoolAt` at applications that run.** At the calls `wordCall test` of a
@@ -1303,29 +1353,29 @@ abbrev heldState : CertiLean.Runtime.State :=
 
 open CertiLean.CompCert.V318.Concrete.Runtime in
 /-- **A shared application that releases an object.** Applying the closure of `heldState` to the
-boxed `true` is a shared application of `releaseCall test`: the fixed argument goes to count 2,
-the call releases it back to count 1, and the closure, with count 1 again, stays in the heap. -/
+boxed `true` is a shared application of `releaseCall test`: the fixed argument goes to count 2, the
+count of the closure goes back to 1, and the call releases the fixed argument back to count 1. -/
 theorem heldApplication (test : Nat → Nat) :
     ∃ finalState, MatchedApplyClosure (releaseCall test) (.heap 1) [.tagged 1] heldState
       finalState (.tagged (test 2)) ∧ finalState.heap 0 = heldState.heap 0 := by
   have objectLookup : heldState.heap 0 = some heldObject := rfl
   have closureLookup : heldState.heap 1 = some heldClosure := rfl
   have bumpedLookup : (heldState.replaceObject 0 (heldObject.withReferences
-      (heldObject.header.references.increment 1))).heap 0 =
+      (heldObject.header.references.increment 1))).heap 1 = some heldClosure := rfl
+  have releasedLookup : ((heldState.replaceObject 0 (heldObject.withReferences
+      (heldObject.header.references.increment 1))).replaceObject 1
+      (heldClosure.withReferences (.singleThreaded 1))).heap 0 =
       some (heldObject.withReferences (heldObject.header.references.increment 1)) := rfl
-  have returnedLookup : ((heldState.replaceObject 0 (heldObject.withReferences
-      (heldObject.header.references.increment 1))).replaceObject 0
-      ((heldObject.withReferences (heldObject.header.references.increment 1)).withReferences
-        (.singleThreaded 1))).heap 1 = some heldClosure := rfl
   refine ⟨_, .inr ⟨⟨1, heldClosure, `p, [.heap 0], _, _, rfl, closureLookup, ?_, rfl,
     by decide, by decide, .cons (.heap objectLookup) (.nil _),
-    ⟨.tail (.nonfinal bumpedLookup rfl) (.tail (.tagged 1 [] _) (.refl _ _)), rfl⟩,
-    .tail (.nonfinal returnedLookup rfl) (.refl _ _)⟩, ?_⟩, ?_⟩
+    .tail (.nonfinal bumpedLookup rfl) (.refl _ _),
+    ⟨.tail (.nonfinal releasedLookup rfl) (.tail (.tagged 1 [] _) (.refl _ _)), rfl⟩⟩, ?_⟩, ?_⟩
   · intro equal
     injection equal with equal
     omega
-  · intro address closure_eq
+  · intro address object closure_eq found
     cases closure_eq
+    cases closureLookup.symm.trans found
     rfl
   · rfl
 

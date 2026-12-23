@@ -162,6 +162,21 @@ theorem after {block : Block} {x : Value} {size capacity : Nat}
         (Or.inl (by simp [Memory.chunkSize, arrayDataOffset]; omega)),
       Memory.State.load_store_same filledStore, Memory.decode_encode_of_canonical (by rfl) canonical]
 
+/-- The slots after a call hold the elements before it with the pushed value last. -/
+theorem slots {block : Block} {x : Value} {elements : List Value} {size : Nat}
+    (after : (∀ i < size, finalMemory.load .int64 block ((arrayDataOffset + 8 * i : Nat) : Int) =
+        memory.load .int64 block ((arrayDataOffset + 8 * i : Nat) : Int)) ∧
+      finalMemory.load .int64 block ((arrayDataOffset + 8 * size : Nat) : Int) = some x)
+    (slots : ArraySlots memory block elements) (length : elements.length = size) :
+    ArraySlots finalMemory block (elements ++ [x]) := by
+  intro i inside
+  by_cases old : i < size
+  · rw [after.1 i old, List.getElem_append_left (by omega)]
+    exact slots i (by omega)
+  · have last : i = size := by simp at inside; omega
+    subst last
+    rw [after.2, List.getElem_concat_length length.symm]
+
 /-- **A push represents the list with the pushed entry last.** If the array argument represents
 `xs` by `arrayRep E`, the pushed value represents `y` by `E`, and the stores keep `E` (every
 entry a value represents in `memory` it represents in `finalMemory`), the result represents
@@ -173,15 +188,9 @@ theorem result_rep {B : Type} {E : MemRep B} {a x : Value} {xs : List B} {y : B}
     (arrayRep E).holds finalMemory (xs ++ [y]) result := by
   obtain ⟨block, capacity, elements, rfl, fields, length, slots, all⟩ := array
   obtain rfl := call.result_eq
-  obtain ⟨fields', -, -, below, last⟩ := call.after fields
-  refine ⟨block, capacity, elements ++ [x], rfl, by simpa using fields', by simp [length], ?_, ?_⟩
-  · intro i hi
-    by_cases old : i < xs.length
-    · rw [below i old, List.getElem_append_left (by omega)]
-      exact slots i (by omega)
-    · have at_end : i = xs.length := by simp at hi; omega
-      subst at_end
-      rw [last, List.getElem_concat_length length.symm]
+  obtain ⟨fields', -, -, after⟩ := call.after fields
+  refine ⟨block, capacity, elements ++ [x], rfl, by simpa using fields', by simp [length],
+    ArrayPushInPlace.slots after slots length, ?_⟩
   · intro i hx he
     by_cases old : i < xs.length
     · rw [List.getElem_append_left old, List.getElem_append_left (by omega)]

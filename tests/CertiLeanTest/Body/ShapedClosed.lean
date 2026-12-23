@@ -74,6 +74,7 @@ theorem recordedCallRefines :
     (witness := isSomeWitness) ?_
   have recorded : isSome'.certified.input.code = code := code_eq
   rw [recorded]
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq
@@ -95,6 +96,7 @@ example
           (DataRuntimeIncludes.dataRuntime _ _ _).isScalar))
         (fun _ => none) [isSome'.certified.input.declaration] none callee isSomeWitness code =
       false := by
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq

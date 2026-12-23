@@ -1,13 +1,14 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Pack.Source
+import CertiLean.EndToEnd.Closing.Pack.Words
 
 /-! # A fuel-bounded call handler
 
 `Frame.bind` and `WordFrame.restore` keep a frame across parameter binding and the return to the
 caller. `invokeWith scalars` interprets a call by name: it finds the declaration in `P`, binds its
-parameters and runs its body with `runWith? scalars`, with fuel bounding the nesting of calls.
+parameters and runs its body with `valueWith? scalars`, with fuel bounding the nesting of calls; a
+name without a declaration in `P` is a modeled extern on tagged words (`wordCall?`).
 `invokeWith_sound` proves the general handler contract for it at every fuel when the listed roots have
 their stored values: a callee starts with no scalar local whatever its caller holds. `invoke` and
 `invoke_sound` are the case `scalars := false`.
@@ -65,16 +66,20 @@ theorem Frame.restore (f : Frame base names value s) (g : Graph base t)
   WordFrame.restore f g kept
 
 /-- Interpret a call by name in the same list of declarations used by
-the simulation. Fuel bounds only nested calls. -/
+the simulation, or as the call of a modeled extern on tagged words when the list has no declaration
+of the name (`wordCall?`). Fuel bounds only nested calls. -/
 def invokeWith (scalars : Bool) (P : List (Decl .impure)) (stored : Name → Option Value)
     (names : List Name) (value : Name → Value) : Nat → Handler
-  | 0 => fun _ _ _ => none
-  | fuel + 1 => fun n vs s => do
-    let d ← P.find? (·.name == n)
-    let .code body := d.value | none
-    let entry ← bindParams (machine P stored) d.params.toList vs (Source.Model.enter s)
-    let (out, a) ← runWith? scalars (invokeWith scalars P stored names value fuel) P stored names value entry body
-    return (Source.Model.leave s out, .heap a)
+  | 0 => wordCall? stored
+  | fuel + 1 => fun n vs s =>
+    match P.find? (·.name == n) with
+    | none => wordCall? stored n vs s
+    | some d => do
+      let .code body := d.value | none
+      let entry ← bindParams (machine P stored) d.params.toList vs (Source.Model.enter s)
+      let (out, v) ← valueWith? scalars (invokeWith scalars P stored names value fuel) P stored names
+        value entry body
+      return (Source.Model.leave s out, v)
 
 /-- Interpret a call by name with no scalar local (`invokeWith`). -/
 def invoke (P : List (Decl .impure)) (stored : Name → Option Value)
@@ -82,15 +87,20 @@ def invoke (P : List (Decl .impure)) (stored : Name → Option Value)
   invokeWith false P stored names value
 
 /-- A successful lookup and replay supplies a real closed call, with
-the computed return pointer and preservation of the caller's objects. -/
+the computed result and preservation of the caller's objects, and so does a call of a modeled extern on
+tagged words. -/
 theorem invokeWith_sound {scalars : Bool} (table : ∀ n ∈ names, stored n = some (value n)) (fuel : Nat) :
     SoundWith scalars P stored names value (invokeWith scalars P stored names value fuel) := by
   induction fuel with
-  | zero => intro _ _ _ _ _ _ _ _ _ _ eq; contradiction
+  | zero => exact wordCall?_sound
   | succ fuel ih =>
     intro base w s t n vs v _ f live eq
     rw [invokeWith] at eq
-    obtain ⟨d, find, invokeEq⟩ := Option.bind_eq_some_iff.mp eq
+    dsimp only at eq
+    split at eq
+    · exact wordCall?_sound (fun off => ‹scalars = false → w = []› off) f live eq
+    rename_i d find
+    have invokeEq := eq
     have member := List.mem_of_find?_eq_some find
     have good := List.find?_some find
     have same : d.name = n := beq_iff_eq.mp good
@@ -100,21 +110,21 @@ theorem invokeWith_sound {scalars : Bool} (table : ∀ n ∈ names, stored n = s
     | code body =>
       simp only [bodyEq] at invokeEq
       obtain ⟨entry, bind, step⟩ := Option.bind_eq_some_iff.mp invokeEq
-      obtain ⟨⟨out, a⟩, ran, result⟩ := Option.bind_eq_some_iff.mp step
+      obtain ⟨⟨out, returned⟩, ran, result⟩ := Option.bind_eq_some_iff.mp step
       cases result
       have start : Frame base names value (Source.Model.enter s) :=
         .mk (f.toGraph.leave (Source.Model.enter s)) (fun n mem =>
           ⟨(f.roots n mem).1, PresentValue.mono (fun _ h => h) (f.roots n mem).2⟩) fun _ _ h => nomatch h
       obtain ⟨ready, heap⟩ := start.bind (P := P) (stored := stored)
         (fun x mem => PresentValue.mono (fun _ h => h) (live x mem)) bind
-      obtain ⟨exec, graph, present, keeps⟩ := runWith_sound ih ready table ran
+      obtain ⟨exec, graph, present, keeps⟩ := valueWith_sound ih ready table ran
       rw [heap] at keeps
       refine ⟨?_, f.restore graph keeps, PresentValue.mono (state := out) (fun _ h => h) present, keeps⟩
       exact Source.closedCall_body
         (rt := model ((Source.Model.prims.withWarmCells stored).withPartialApply (GlobalInfo.ofDecls P)))
         (prim := (Source.Model.prims.withWarmCells stored).call)
         (enter := Source.Model.enter) (leave := Source.Model.leave)
-        (vs := vs) (s := s) (s₀ := entry) (s₁ := out) (r := .heap a) member bodyEq
+        (vs := vs) (s := s) (s₀ := entry) (s₁ := out) (r := returned) member bodyEq
         ((Source.bindParams_withCall (rt := model ((Source.Model.prims.withWarmCells stored).withPartialApply (GlobalInfo.ofDecls P))) (machine P stored).call d.params.toList vs (Source.Model.enter s)).symm.trans bind) exec
 
 /-- `invokeWith_sound` with no scalar local. -/

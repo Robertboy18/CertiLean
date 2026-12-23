@@ -217,7 +217,7 @@ theorem HeapInvariant.exec_releaseShapedCalls {P : List (Decl .impure)}
   | cases discriminant tag selection _ body =>
       intro ready invariant
       obtain ⟨alternative, member, rfl, selected⟩ :=
-        invariant.selected discriminant tag selection
+        invariant.selected discriminant (Runtime.Value.caseTag?_of_readTag? tag) selection
       exact .cases discriminant tag selection
         (body (releaseShapeOk_cases ready alternative member) selected)
   | «return» read => intro _ _; exact .return read

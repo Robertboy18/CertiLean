@@ -265,7 +265,7 @@ theorem AltSelected.increment {discriminant : FVarId} {alternative : Alt .impure
       obtain ⟨found, read, tag⟩ := picked
       exact ⟨found,
         (CertiLean.Runtime.Increment.preserves_read _ _ _ _ _ _ step discriminant).trans read,
-        (step.caseTag?_eq found).trans tag⟩
+        (CertiLean.Runtime.Value.readTag?_congr (step.caseTag?_eq found) _).trans tag⟩
   | _ => trivial
 
 /-- A nonpersistent `inc x n` from a state of `ScalarJoinsFact` on `owned` with room for `n` more
@@ -462,7 +462,8 @@ theorem AltSelected.of_countErasure {state later : CertiLean.Runtime.State}
   | ctorAlt info code =>
       obtain ⟨found, read, tag⟩ := picked
       exact ⟨found, (erasure.read discriminant).trans read,
-        (erasure.caseTag?_eq (present found read)).trans tag⟩
+        (CertiLean.Runtime.Value.readTag?_congr (erasure.caseTag?_eq (present found read)) _).trans
+          tag⟩
   | _ => trivial
 
 /-- The cell of the value of every local of `owned` is allocated at the covered fact of `owned`

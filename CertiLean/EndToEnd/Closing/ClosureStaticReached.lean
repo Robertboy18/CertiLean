@@ -15,15 +15,18 @@ heap holds the objects of the statics, and keeps a reserved set of blocks along 
 code and along stores into the reserved blocks, such as the stores of the module initializer into
 the slot and the state of a once cell:
 
-* `ClosureStaticReached program code reserved`: the worlds, source states and memories reached
-  from an initial world with statics, whose reserved set `reserved` holds pointer blocks of the
-  statics and valid blocks of no object of the world, by emitted closure placements, constructor
-  objects and stores that change no block outside `reserved`;
+* `ReachedFrom initial code reserved`: the worlds, source states and memories reached from those of
+  `initial` by emitted closure placements, constructor objects and stores that change no block
+  outside `reserved`;
+* `ClosureStaticReached program code reserved`: those reached from an initial world with statics,
+  whose reserved set `reserved` holds pointer blocks of the statics and valid blocks of no object of
+  the world;
 * `ClosureCallerReady.storeReserved`: a store that changes no block outside the reserved set keeps
   `ClosureCallerReady` at that set;
-* `ClosureStaticReached.ready`: each of them meets `ClosureCallerReady` at the reserved blocks
-  `reserved`, which stay valid blocks of the memory, for every program, code map and projection
-  identifiers (`ClosureCallerReady.of_staticWorld`, `ClosureCallerReady.closureBlock`,
+* `ReachedFrom.ready`: each of them meets `ClosureCallerReady` when the starts do;
+* `ClosureStaticReached.ready`: from an initial world with statics each meets it at the reserved
+  blocks `reserved`, which stay valid blocks of the memory, for every program, code map and
+  projection identifiers (`ClosureCallerReady.of_staticWorld`, `ClosureCallerReady.closureBlock`,
   `ClosureCallerReady.construct`, `ClosureCallerReady.storeReserved`);
 * `ClosureStaticReached.of_entry`: every memory reached from the initial world with no statics
   (`ClosureEntryReached`) is reached here, with no reserved block.
@@ -45,37 +48,26 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 
 /--
-`ClosureStaticReached program code reserved allocation state memory`: the world, the source state
-and the memory are reached from an initial memory of `program` with statics by emitted closure
-placements, constructor objects and stores into the reserved blocks `reserved`. The initial world
-`GroundValueInitialWorld program declarations pointers strings` at the initial memory is reached
-when every block of `reserved` is a pointer block of its statics or a valid block of the memory
-that no object of the world maps to (`initial`); a placed closure (`place`) and a constructed
-object (`construct`) are the steps of `ClosureEntryReached`; a memory with the same frontier that
-agrees with a reached memory at every block outside `reserved` is reached with the same world and
-source state (`store`).
+`ReachedFrom initial code reserved allocation state memory`: the world, the source state and the
+memory are reached from one of `initial` by emitted closure placements, constructor objects, stores
+into their scalar areas and stores into the reserved blocks `reserved`. A placed closure (`place`,
+at the code map `code`), a constructed object (`construct`) and a store into the scalar area of a
+constructor object (`setScalar`) are the steps of `ClosureEntryReached`; a memory with the same
+frontier that agrees with a reached memory at every block outside `reserved` is reached with the
+same world and source state (`store`).
 -/
-inductive ClosureStaticReached (program : CheckedProgram) (code : Name → Value)
-    (reserved : Block → Prop) :
+inductive ReachedFrom
+    (initial : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
+    (code : Name → Value) (reserved : Block → Prop) :
     BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop
-  | initial {declarations : List (Lean.Compiler.LCNF.Decl .impure)}
-      {pointers : List (Name × Clight.Ident)} {strings : List (Name × String)}
-      {memory : Memory.State} {address : Name → SourceAddress} {allocation : BlockAllocation}
-      {objects : SourceAddress → CertiLean.Runtime.HeapObject}
-      (initialized : Global.initialMemory program.input = some memory)
-      (world : GroundValueInitialWorld program declarations pointers strings memory address
-        allocation objects)
-      (within : ∀ block, reserved block →
-        (GroundStatics.mk pointers address).PointerBlock program.input block ∨
-          memory.validBlock block ∧
-            ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block) :
-      ClosureStaticReached program code reserved allocation
-        (GroundStatics.initialSourceOf allocation.sourceNext objects) memory
+  | start {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
+      (started : initial allocation state memory) :
+      ReachedFrom initial code reserved allocation state memory
   | place {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
       {memory allocatedMemory finalMemory : Memory.State} {function : Name} {arity : Nat}
       {fixedArgs : List SourceValue} {targets : List Value} {functionBlock : Block}
       {functionOffset : Offset}
-      (reached : ClosureStaticReached program code reserved allocation state memory)
+      (reached : ReachedFrom initial code reserved allocation state memory)
       (arityFit : arity < 2 ^ 16) (numFixedFit : fixedArgs.length < arity)
       (codePointer : code function = .pointer functionBlock functionOffset)
       (lengths : targets.length = fixedArgs.length)
@@ -87,12 +79,12 @@ inductive ClosureStaticReached (program : CheckedProgram) (code : Name → Value
         closureAllocationMemory memory (code function) arity fixedArgs.length =
           some allocatedMemory)
       (set : closureSetMemory memory.nextBlock 0 targets allocatedMemory = some finalMemory) :
-      ClosureStaticReached program code reserved allocation.extend
+      ReachedFrom initial code reserved allocation.extend
         (state.allocateClosure function arity fixedArgs).1 finalMemory
   | construct {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
       {memory allocatedMemory : Memory.State} {info : Lean.Compiler.LCNF.CtorInfo}
       {fields : List SourceValue} {targets : List Value}
-      (reached : ClosureStaticReached program code reserved allocation state memory)
+      (reached : ReachedFrom initial code reserved allocation state memory)
       (readiness : CtorReady RuntimeLimits.lean64 info) (arity : fields.length = info.size)
       (lengths : targets.length = fields.length)
       (related :
@@ -102,15 +94,68 @@ inductive ClosureStaticReached (program : CheckedProgram) (code : Name → Value
       (allocated :
         ConstructorAllocationMemory memory allocatedMemory info.cidx info.size info.usize
           info.ssize) :
-      ClosureStaticReached program code reserved allocation.extend
+      ReachedFrom initial code reserved allocation.extend
         (state.allocateConstructor info fields).1
         (storeObjectFields memory.nextBlock 0 targets allocatedMemory)
+  | setScalar {allocation : BlockAllocation} {state later : CertiLean.Runtime.State}
+      {memory laterMemory : Memory.State}
+      (reached : ReachedFrom initial code reserved allocation state memory)
+      (step : ScalarFieldStore allocation state memory later laterMemory) :
+      ReachedFrom initial code reserved allocation later laterMemory
   | store {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
       {memory storedMemory : Memory.State}
-      (reached : ClosureStaticReached program code reserved allocation state memory)
+      (reached : ReachedFrom initial code reserved allocation state memory)
       (frontier : storedMemory.nextBlock = memory.nextBlock)
       (agrees : ∀ block, ¬ reserved block → memory.AgreesAt storedMemory block) :
-      ClosureStaticReached program code reserved allocation state storedMemory
+      ReachedFrom initial code reserved allocation state storedMemory
+
+/-- The initial world with statics of `program` at the initial memory: `GroundValueInitialWorld` at
+some declarations, pointers and strings, with the source state of its objects, where every block of
+`reserved` is a pointer block of its statics or a valid block of the memory that no object of the
+world maps to. -/
+def StaticStart (program : CheckedProgram) (reserved : Block → Prop) (allocation : BlockAllocation)
+    (state : CertiLean.Runtime.State) (memory : Memory.State) : Prop :=
+  ∃ (declarations : List (Lean.Compiler.LCNF.Decl .impure)) (pointers : List (Name × Clight.Ident))
+    (strings : List (Name × String)) (address : Name → SourceAddress)
+    (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+    Global.initialMemory program.input = some memory ∧
+      GroundValueInitialWorld program declarations pointers strings memory address allocation
+        objects ∧
+      (∀ block, reserved block →
+        (GroundStatics.mk pointers address).PointerBlock program.input block ∨
+          memory.validBlock block ∧
+            ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block) ∧
+      state = GroundStatics.initialSourceOf allocation.sourceNext objects
+
+/--
+`ClosureStaticReached program code reserved allocation state memory`: the world, the source state
+and the memory are reached (`ReachedFrom`) from an initial memory of `program` with statics
+(`StaticStart`) by emitted closure placements, constructor objects and stores into the reserved
+blocks `reserved`.
+-/
+abbrev ClosureStaticReached (program : CheckedProgram) (code : Name → Value)
+    (reserved : Block → Prop) :
+    BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop :=
+  ReachedFrom (StaticStart program reserved) code reserved
+
+/-- The initial world with statics at the initial memory is reached, when every block of `reserved`
+is a pointer block of its statics or a valid block of the memory that no object of the world maps
+to. -/
+theorem ClosureStaticReached.initial {program : CheckedProgram} {code : Name → Value}
+    {reserved : Block → Prop} {declarations : List (Lean.Compiler.LCNF.Decl .impure)}
+    {pointers : List (Name × Clight.Ident)} {strings : List (Name × String)}
+    {memory : Memory.State} {address : Name → SourceAddress} {allocation : BlockAllocation}
+    {objects : SourceAddress → CertiLean.Runtime.HeapObject}
+    (initialized : Global.initialMemory program.input = some memory)
+    (world : GroundValueInitialWorld program declarations pointers strings memory address
+      allocation objects)
+    (within : ∀ block, reserved block →
+      (GroundStatics.mk pointers address).PointerBlock program.input block ∨
+        memory.validBlock block ∧
+          ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block) :
+    ClosureStaticReached program code reserved allocation
+      (GroundStatics.initialSourceOf allocation.sourceNext objects) memory :=
+  .start ⟨_, _, _, _, _, initialized, world, within, rfl⟩
 
 /-- **Stores into the reserved blocks keep the caller conditions.** A memory with the same frontier
 that agrees with `memory` at every block outside the reserved set `reserved` meets
@@ -141,32 +186,28 @@ theorem ClosureCallerReady.storeReserved {projectionIds : ProjectionHeaderClight
       (closures address object function arity fixedArgs lookup payload).ofAgreesAt frontier
         (objects address (relation.heapAddressBelow lookup))⟩
 
-/-- **Every memory reached from a world with statics meets the caller conditions.** Every world,
-source state and memory reached from an initial world with statics by emitted closure placements,
-constructor objects and stores into the reserved blocks (`ClosureStaticReached`) meet
-`ClosureCallerReady` at the reserved blocks `reserved`, and every reserved block is a valid block of
-the memory, at every projection identifiers, for every program and code map: by induction, the
-initial world by
-`ClosureCallerReady.of_staticWorld`, whose pointer blocks are valid (`GroundValueInitialWorld`) and
-whose world avoids its pointer blocks and the other reserved blocks; each placement by
-`ClosureRuntimeLayer.closureInitialization_memory` and `ClosureCallerReady.closureBlock`, each
-constructor object by `ClosureCallerReady.construct`, which keep every block of the memory, and
-each store by `ClosureCallerReady.storeReserved`, which keeps the frontier. -/
-theorem ClosureStaticReached.ready {program : CheckedProgram} {code : Name → Value}
-    {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
-    {memory : Memory.State}
-    (reached : ClosureStaticReached program code reserved allocation state memory)
-    (projectionIds : ProjectionHeaderClight.Identifiers) :
+/-- **Every reached memory meets the caller conditions when every start does.** If each world,
+source state and memory of `initial` meets `ClosureCallerReady` at the reserved blocks `reserved`,
+which are valid blocks of its memory (`started`), then so does everything reached from there
+(`ReachedFrom`): each placement by `ClosureRuntimeLayer.closureInitialization_memory` and
+`ClosureCallerReady.closureBlock`, each constructor object by `ClosureCallerReady.construct`, which
+keep every block of the memory, and each store by `ClosureCallerReady.setScalar` and
+`ClosureCallerReady.storeReserved`, which keep the frontier. For every start, code map and
+projection identifiers. -/
+theorem ReachedFrom.ready
+    {initial : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {code : Name → Value} {reserved : Block → Prop} {allocation : BlockAllocation}
+    {state : CertiLean.Runtime.State} {memory : Memory.State}
+    (reached : ReachedFrom initial code reserved allocation state memory)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (started : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+      {memory : Memory.State}, initial allocation state memory →
+        ClosureCallerReady projectionIds code allocation state memory reserved ∧
+          ∀ block, reserved block → memory.validBlock block) :
     ClosureCallerReady projectionIds code allocation state memory reserved ∧
       ∀ block, reserved block → memory.validBlock block := by
   induction reached with
-  | initial _ world within =>
-      have ready := ClosureCallerReady.of_staticWorld world projectionIds code
-      exact ⟨⟨{ ready.1 with
-          avoidsReserved := fun address below inside =>
-            (within _ inside).elim (ready.1.avoidsReserved address below)
-              fun avoided => avoided.2 address below rfl }, ready.2⟩,
-        fun block inside => (within block inside).elim (world.2.1 block) And.left⟩
+  | start start => exact started start
   | place _ _ numFixedFit codePointer lengths related objects allocated set ready =>
       obtain ⟨ready, valid⟩ := ready
       obtain ⟨fresh, preservation, frontier⟩ :=
@@ -184,6 +225,12 @@ theorem ClosureStaticReached.ready {program : CheckedProgram} {code : Name → V
           allocatedMemory allocated.preservesExistingBlocks
       exact ⟨(ready.construct readiness arity lengths related objects allocated valid).1,
         fun block inside => preservation.validBlock (valid block inside)⟩
+  | setScalar _ step ready =>
+      refine ⟨ready.1.setScalar step, fun block inside => ?_⟩
+      have earlier := ready.2 block inside
+      unfold Memory.State.validBlock at earlier ⊢
+      rw [step.nextBlock_eq]
+      exact earlier
   | store _ frontier agrees ready =>
       obtain ⟨ready, valid⟩ := ready
       refine ⟨ready.storeReserved frontier agrees, fun block inside => ?_⟩
@@ -191,6 +238,30 @@ theorem ClosureStaticReached.ready {program : CheckedProgram} {code : Name → V
       unfold Memory.State.validBlock at earlier ⊢
       rw [frontier]
       exact earlier
+
+/-- **Every memory reached from a world with statics meets the caller conditions.** Every world,
+source state and memory reached from an initial world with statics by emitted closure placements,
+constructor objects and stores into the reserved blocks (`ClosureStaticReached`) meet
+`ClosureCallerReady` at the reserved blocks `reserved`, and every reserved block is a valid block of
+the memory, at every projection identifiers, for every program and code map: `ReachedFrom.ready`,
+at the initial world by `ClosureCallerReady.of_staticWorld`, whose pointer blocks are valid
+(`GroundValueInitialWorld`) and whose world avoids its pointer blocks and the other reserved
+blocks. -/
+theorem ClosureStaticReached.ready {program : CheckedProgram} {code : Name → Value}
+    {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+    {memory : Memory.State}
+    (reached : ClosureStaticReached program code reserved allocation state memory)
+    (projectionIds : ProjectionHeaderClight.Identifiers) :
+    ClosureCallerReady projectionIds code allocation state memory reserved ∧
+      ∀ block, reserved block → memory.validBlock block := by
+  refine ReachedFrom.ready reached fun ⟨_, _, _, _, _, _, world, within, same⟩ => ?_
+  subst same
+  have ready := ClosureCallerReady.of_staticWorld world projectionIds code
+  exact ⟨⟨{ ready.1 with
+      avoidsReserved := fun address below inside =>
+        (within _ inside).elim (ready.1.avoidsReserved address below)
+          fun avoided => avoided.2 address below rfl }, ready.2⟩,
+    fun block inside => (within block inside).elim (world.2.1 block) And.left⟩
 
 /-- **Memories reached with no statics are reached.** Every world, source state and memory
 reached from the initial world with no statics (`ClosureEntryReached`) is reached from an initial
@@ -206,6 +277,7 @@ theorem ClosureStaticReached.of_entry {program : CheckedProgram} {code : Name �
       exact .place reached arityFit numFixedFit codePointer lengths related objects allocated set
   | construct _ readiness arity lengths related objects allocated reached =>
       exact .construct reached readiness arity lengths related objects allocated
+  | setScalar _ step reached => exact .setScalar reached step
 
 /-- **The initial memory is reached from a world with statics.** A program with an initial world
 with statics (`GroundValueInitialWorld` at any declarations, pointers and strings; every closing

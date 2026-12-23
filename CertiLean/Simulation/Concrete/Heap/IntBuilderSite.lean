@@ -175,7 +175,7 @@ theorem Site.continuationReady {s : Site} {w : BodyWitness}
   · unfold Site.witness at checked
     cases eq : s.temp <;> rw [eq] at checked
     · exact checked
-    · simp only [continuation, BodyModule.checkAtWith, Bool.and_eq_true] at checked
+    · simp only [continuation, BodyModule.checkAtWith, BodyModule.checkBody, Bool.and_eq_true] at checked
       exact checked.2
   · intro y eq
     rw [eq] at ready

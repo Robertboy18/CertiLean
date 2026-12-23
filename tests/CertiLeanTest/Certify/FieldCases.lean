@@ -36,7 +36,7 @@ of the machine is in an arm of a `cases` on the direction, a byte that the emitt
 its `cases` on a field and unboxes it, certified. `firstHead` returns the field it reads with a
 nonpersistent `inc`: the shaped route rejects it, and the counted route of the last passes
 (`Tactic.Certify.CountedRoute`) certifies it. `pickEmpty` has an object `cases` in both arms of a
-`cases` on a byte and stays not certified.
+`cases` on a byte. The counted route certifies both arms.
 
 The compiler-shape observations are from Lean 4.35. The Lean 4.37 tests below check
 the current recordings; `machineFailed` is a new case for 4.37.
@@ -196,7 +196,15 @@ def pickEmpty (flag : Bool) (p q : List Nat) : Bool :=
 error: certilean: G (residual): callee: the body validator leaves 2 holes in the body of CertiLeanTest.Certify.FieldCases.pickEmpty (witness cases [hole, hole]): cases on q.3 : tobj; cases on p.2 : tobj; the residual CertiLeanTest.Certify.FieldCases.pickEmpty.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ pickEmpty.certified.holes → CalleeBodyReady pickEmpty.certified.input.programCertificate pickEmpty.certified.program (CertiLean.EndToEnd.dispatcher pickEmpty.certified.program) CertiLean.EndToEnd.dispatcherIds [pickEmpty.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [pickEmpty.certified.declaration])) pickEmpty.certified.input.functions (pickEmpty.certified.ready.callee pickEmpty.certified.program (CertiLean.EndToEnd.dispatcher pickEmpty.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pickEmpty
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickEmpty
+example := (pickEmpty.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ false true)
 
 /-- The head of the first component of a pair of a list of `UInt32`s, or `0`: an arm reads a
 field and unboxes it. -/

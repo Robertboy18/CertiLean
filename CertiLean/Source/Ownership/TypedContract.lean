@@ -270,6 +270,7 @@ distinct names of `P'` and at values typed at the declaration of `function` in `
 closed calls of `P` (`OwningCall.of_annotateResultCtors`, `closedCall_annotateResultCtors_outside`).
 For every program. -/
 theorem OwningCall.typed_of_annotateResultCtors {primitives counted : Primitives}
+    (plain : primitives.smallTags = false)
     {P P' : Source.Program} {inv : Name → List Runtime.Value → Runtime.State → Prop}
     {kinds : Runtime.State → Runtime.State → Runtime.Value → Prop} {function : Name}
     {values owned borrowed : List Runtime.Value}
@@ -304,9 +305,9 @@ theorem OwningCall.typed_of_annotateResultCtors {primitives counted : Primitives
     fun d hd hname => by
       obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.1 hd
       exact htyped d₀ hd₀ hname
-  exact ⟨OwningCall.of_annotateResultCtors (base := primitives) hnodup houtside hown,
+  exact ⟨OwningCall.of_annotateResultCtors (base := primitives) plain hnodup houtside hown,
     fun state state' result hinv hcall => hkinds state state' result hinv
-      (closedCall_annotateResultCtors_outside hnodup houtside hcall)⟩
+      (closedCall_annotateResultCtors_outside plain hnodup houtside hcall)⟩
 
 /-- **The typed ownership contract at a call condition, at the annotation with the constructors
 that the bodies return.** `OwningCall.closedFieldsAt` at the annotation `P'` of a program `P` with
@@ -325,6 +326,7 @@ theorem OwningCall.closedFieldsAt_annotateResultCtors {pre : Name → List Runti
     {owned borrowed : Name → List Runtime.Value → List Runtime.Value}
     {jumps : FVarId → List (Arg .impure) → Runtime.State → Prop}
     {inv cond : Name → List Runtime.Value → Runtime.State → Prop}
+    (plain : primitives.smallTags = false)
     (hannotate : P.annotateResults (resultCtors P.decls) = P') (hnodup : P.names.Nodup)
     (houtside : ∀ f values state state' result, primitives.call f values state state' result →
       ∀ d ∈ P.decls, d.name ≠ f)
@@ -408,7 +410,7 @@ theorem OwningCall.closedFieldsAt_annotateResultCtors {pre : Name → List Runti
       KindResults { program := P', witness := W, entries := [] } calls scalar tagged function
         values state state' result := by
   subst hannotate
-  refine OwningCall.typed_of_annotateResultCtors rfl hnodup houtside htyped
+  refine OwningCall.typed_of_annotateResultCtors plain rfl hnodup houtside htyped
     fun hnodup' htyped' => ?_
   exact OwningCall.closedFieldsAt (inv := inv) (cond := cond) (jumps := jumps)
     hcheck hnodup' hnames hshape htakes hlets hcalls hclass hprim hprimQ howned hborrowed hkeeps
@@ -443,6 +445,7 @@ theorem OwningCall.closedFields_annotateResultCtors {pre : Name → List Runtime
     {pending : Decl .impure → List FVarId}
     {owned borrowed : Name → List Runtime.Value → List Runtime.Value}
     {jumps : FVarId → List (Arg .impure) → Runtime.State → Prop}
+    (plain : primitives.smallTags = false)
     (hannotate : P.annotateResults (resultCtors P.decls) = P') (hnodup : P.names.Nodup)
     (houtside : ∀ f values state state' result, primitives.call f values state state' result →
       ∀ d ∈ P.decls, d.name ≠ f)
@@ -509,9 +512,9 @@ theorem OwningCall.closedFields_annotateResultCtors {pre : Name → List Runtime
       KindResults { program := P', witness := W, entries := [] } calls scalar tagged function
         values state state' result := by
   subst hannotate
-  exact OwningCall.typed_of_annotateResultCtors rfl hnodup houtside htyped fun hnodup' htyped' =>
-    OwningCall.closedFields hcheck hnodup' hnames hshape htakes hlets hcalls hclass hprim hprimQ
-      howned hborrowed hkeeps hprims hfields hcall hpre hchecked
+  exact OwningCall.typed_of_annotateResultCtors plain rfl hnodup houtside htyped
+    fun hnodup' htyped' => OwningCall.closedFields hcheck hnodup' hnames hshape htakes hlets hcalls
+      hclass hprim hprimQ howned hborrowed hkeeps hprims hfields hcall hpre hchecked
       (casesFit_annotateResultCtors hnodup houtside
         (fun d hd body hval => (finalShape_typed (hshape d hd body hval)).2) hcases)
       function values hpre₀ htyped'
@@ -613,7 +616,7 @@ theorem OwningCall.closedFieldsModelAt {P P' : Source.Program} {W : Witness}
     exact Source.Model.Prim.not_of_not_mem (hprims d hd)
   exact OwningCall.closedFieldsAt_annotateResultCtors (pre := fun function _ => function ∈ P.names)
     (inv := inv) (cond := cond) (jumps := jumps)
-    rfl hnodup
+    rfl rfl hnodup
     (fun _ _ _ _ _ hcall d hd hname => by
       subst hname
       exact hnot (List.mem_map_of_mem hd) hcall)
@@ -858,7 +861,7 @@ theorem exec_bodyLayouts_annotateResults {primitives : Primitives}
     (rt := Source.withCall (Source.withCall (ghostRC (model primitives)) R)
       fun f vs s s' v => R f vs s s' v ∧ CallLayouts layouts types decls f vs s)
     (fun state x value => Source.Model.read_write_same state x value)
-    (fun state x value other => caseTag?_write state x value other)
+    (fun state x value other => Runtime.Value.readTag?_congr (caseTag?_write state x value other) _)
     (fun f info hf vs s s' r hr => hresults f info hf vs s s' r hr.1)
     (exec_bodyLayouts hprims hkeeps hlocals hcall hnames hargs hbind hcheck hlets
       (exec_of_annotateResults hexec .empty body (annotateResultsJoins_empty results) rfl))
@@ -873,7 +876,8 @@ one under the calls of `R` at arguments with theirs (`exec_bodyLayouts_annotateR
 calls of the annotation are closed calls of `P` (`closedCall_of_annotateResults`), which keep the
 layouts (`closedCall_layoutsKept`), and those of the functions of `P` return values with the tags
 of the constructors that `resultCtors` finds (`resultTags_closedCall_model`). -/
-theorem layoutRuns_annotateResultCtors {primitives : Primitives} {P : List (Decl .impure)}
+theorem layoutRuns_annotateResultCtors {primitives : Primitives}
+    (plain : primitives.smallTags = false) {P : List (Decl .impure)}
     {layouts : Name → Nat → Option CtorInfo} {types : List (FVarId × Name)}
     (hnodup : (P.map (·.name)).Nodup)
     (houtside : ∀ f values state state' result, primitives.call f values state state' result →
@@ -918,8 +922,8 @@ theorem layoutRuns_annotateResultCtors {primitives : Primitives} {P : List (Decl
     fun d hd body hval _ _ _ _ _ hlay hbind hexec =>
       exec_bodyLayouts_annotateResults hlayouts hkeeps hlocals hkept
         (fun f info hf vs s s' r h =>
-          resultTags_closedCall_model (resultTags_outside houtside) (resultCtors_bodies hnodup)
-            f info hf vs s s' r (herase _ _ _ _ _ h))
+          resultTags_closedCall_model plain (resultTags_outside houtside)
+            (resultCtors_bodies hnodup) f info hf vs s s' r (herase _ _ _ _ _ h))
         (hnames d hd) (hlay d hd rfl) hbind (hlayout d hd body hval) (hcallsTyped d hd body hval)
         hexec⟩
 
@@ -944,6 +948,7 @@ theorem OwningCall.closedFieldsLayouts_annotateResultCtors {pre : Name → List 
     {pending : Decl .impure → List FVarId}
     {owned borrowed : Name → List Runtime.Value → List Runtime.Value}
     {layouts : Name → Nat → Option CtorInfo} {types : List (FVarId × Name)}
+    (plain : primitives.smallTags = false)
     (hannotate : P.annotateResults (resultCtors P.decls) = P') (hnodup : P.names.Nodup)
     (houtside : ∀ f values state state' result, primitives.call f values state state' result →
       ∀ d ∈ P.decls, d.name ≠ f)
@@ -1010,8 +1015,8 @@ theorem OwningCall.closedFieldsLayouts_annotateResultCtors {pre : Name → List 
       KindResults { program := P', witness := W, entries := [] } calls scalar tagged function
         values state state' result := by
   subst hannotate
-  have hruns := layoutRuns_annotateResultCtors (primitives := primitives) (P := P.decls) hnodup
-    houtside
+  have hruns := layoutRuns_annotateResultCtors (primitives := primitives) plain (P := P.decls)
+    hnodup houtside
     (fun d hd => hnames (annotateResultsDecl (resultCtors P.decls) d) (List.mem_map.2 ⟨d, hd, rfl⟩))
     hkeeps hlayouts hcallKept hlayout hcallsTyped
   exact OwningCall.closedFieldsAt_annotateResultCtors
@@ -1020,7 +1025,7 @@ theorem OwningCall.closedFieldsLayouts_annotateResultCtors {pre : Name → List 
           CallLayouts layouts types P.decls function values state)
       (cond := fun f vs s => CallLayouts layouts types P.decls f vs s)
       (jumps := fun _ _ _ => True)
-      rfl hnodup houtside hcheck hnames hshape htakes hlets hcalls hclass hprim hprimQ howned
+      plain rfl hnodup houtside hcheck hnames hshape htakes hlets hcalls hclass hprim hprimQ howned
       hborrowed hkeeps hprims hfields hcall hpre hchecked (fun _ _ _ h => h)
       (fun _ _ _ h₁ h₂ h₃ => ⟨h₁, h₂, h₃⟩) (fun R hsub => (hruns R hsub).1)
       (fun R hsub => (hruns R hsub).2) function values hpre₀ htyped
@@ -1089,7 +1094,7 @@ theorem OwningCall.closedFieldsLayoutsModel {P P' : Source.Program} {W : Witness
       KindResults { program := P', witness := W, entries := [] } calls scalar tagged function
         values state state' result := by
   subst hannotate
-  have hruns := layoutRuns_annotateResultCtors (primitives := Source.Model.prims) (P := P.decls)
+  have hruns := layoutRuns_annotateResultCtors (primitives := Source.Model.prims) rfl (P := P.decls)
     hnodup
     (fun _ _ _ _ _ hcall d hd hname => by
       subst hname

@@ -28,7 +28,7 @@ line route that the members must take rejects (`selfCallsCheck`). A full applica
 declaration of the module with a parameter of type `lcVoid` is a blocker when it is a self call,
 when the declaration is an extern, or when an argument at a parameter that is not void is not a
 variable: the body validator takes the other calls of a member at its void parameters in the body
-of another member (`BodyModule.checkPresentCallAt`, `CalleeBodyReadyWith.ordinaryMemberCall`).
+of another member (`BodyModule.checkPresentCallAt`, `BodyReadyWith.ordinaryMemberCall`).
 
 A `let` of a natural literal at least `UInt32.size` is a blocker of its own class
 (`bigNatLiteral`): the search without node checks steps it as a value, and the node check of the
@@ -38,11 +38,21 @@ An increment that is not persistent and adds at most `0x10000` is not a blocker:
 takes it on the module route. Its search is the one of the module route without node checks at
 `counted = true` (`Counted.takesCalls`, `Module.holeFreeAt`), and its node check
 `BodyModule.checkAt` at `counted = true` takes such an increment under a profile with the counts of
-the ownership header (`BodyProfile.counts`), as `CalleeBodyReadyWith.inc` states. A decrement by one
+the ownership header (`BodyProfile.counts`), as `BodyReadyWith.inc` states. A decrement by one
 that is not persistent and has no known layout is not a blocker: the contract module route takes it
 (`BodyModule.checkAtWith` at `drops = true`), for an owned object of any kind
 (`EndToEnd.ReleasedModuleCallRefinesOver`). Any other decrement that is not persistent is a blocker
 of the class `rc`, as is an increment that adds more.
+
+A partial application of a function with more parameters than arguments and fewer than `2 ^ 16` is
+not a blocker, nor is the application of a variable to between one and `closureMaxArgs` arguments
+with an object result: the counted route takes both between the other nodes of the bodies of a
+module, by the witness nodes `pap` and `apply` of the body validator (`Counted.certifyApplied`,
+`BodyModule.validateApplied`). That validator has `drops = false`, and the contract module route has
+no `apply` node: with an application or a partial application in one of the bodies, every
+nonpersistent decrement of the module is a blocker of the class `rc` (`Scope.releases`). Join points
+are blockers of the class `jp`. The source model has a step only for an application that passes all
+the remaining arguments of a closure object of total arity at most 16.
 
 `contractCall` means that a registered runtime row or a dedicated contract route covers the
 target. A row supplies a rule for the call. The validator still checks its signature, the
@@ -91,9 +101,11 @@ inductive BlockerClass where
   | closedRead
   /-- A full application without arguments of another constant. -/
   | constantRead
-  /-- A partial application. -/
+  /-- A partial application of a function of the module with no parameter left or at least `2 ^ 16`
+  parameters, or of a function that is neither of the module nor a compiled one of another
+  module. -/
   | pap
-  /-- An application of a variable. -/
+  /-- An application of a variable to no argument or to more than `closureMaxArgs`. -/
   | closureApplication
   /-- A decrement that is not persistent and is not by one or has a known layout, or an increment
   that is not persistent and adds more than `0x10000`. -/
@@ -112,7 +124,7 @@ inductive BlockerClass where
   argument at some parameter that is not void is not a variable (`memberArgumentsCovered`). The
   body validator takes the other calls of a member in the body of another member, from the
   arguments that the C function takes (`BodyModule.checkPresentCallAt`,
-  `CalleeBodyReadyWith.ordinaryMemberCall`), and the self tail module route the self tail calls
+  `BodyReadyWith.ordinaryMemberCall`), and the self tail module route the self tail calls
   that pass the erased argument at every void parameter (`SelfTailVoidErased`). A body with such a
   parameter and no such call is no
   blocker: the entry of a generated callee binds only its other parameters in the C function
@@ -164,11 +176,16 @@ structure Scope where
   declarations : PHashMap Name (Decl .impure)
   /-- Whether a name is a constant of another module. -/
   imported : Name → Bool
+  /-- The number of parameters of a compiled function of another module, by its impure signature. -/
+  importedArity? : Name → Option Nat
   /-- Whether a name is a function implemented by an external function. -/
   external : Name → Bool
   /-- The functions with a header row or a conversion body of the line route
   (`headerRowFunctions`). -/
   headerFunctions : NameSet
+  /-- Whether a nonpersistent decrement by one without a known layout is no blocker. `blockers?`
+  turns it off for a module with a closure application or a partial application. -/
+  releases : Bool := true
   /-- Direct contract externs and the Lean callers of runtime helpers. -/
   contractFunctions : NameSet := {}
 
@@ -206,6 +223,8 @@ def Scope.of (moduleEnv headerEnv : Environment) (declarations : PHashMap Name (
     Scope where
   declarations
   imported name := (moduleEnv.getModuleIdxFor? name).isSome
+  importedArity? name :=
+    (getSigCore? moduleEnv impureSigExt name).map (·.params.size)
   external name := isExtern moduleEnv name || (getExternNameFor moduleEnv `c name).isSome
   headerFunctions := headerRowFunctions headerEnv
   contractFunctions := CertiLean.CompCert.V318.Concrete.Runtime.Contract.registeredFunctions headerEnv
@@ -350,8 +369,17 @@ partial def walk (scope : Scope) (body : Name) (names : List (FVarId × Name))
       | .ctor .. => next := stripSetters declaration.fvarId next
       | .lit (.nat literal) => unless literal < UInt32.size do block .bigNatLiteral
       | .lit _ | .erased | .box .. | .unbox _ | .oproj .. => pure ()
-      | .pap .. => block .pap
-      | .fvar .. => block .closureApplication
+      | .pap name arguments =>
+          let covered := match scope.declarations.find? name with
+            | some target => arguments.size < target.params.size && target.params.size < 2 ^ 16
+            | none => (scope.importedArity? name).any fun arity =>
+                arguments.size < arity && arity < 2 ^ 16
+          unless covered do block .pap
+      | .fvar _ arguments =>
+          unless 0 < arguments.size &&
+              arguments.size ≤ CertiLean.EmitC.RuntimeHeaderClight.closureMaxArgs &&
+              CertiLean.EmitC.Direct.isObjectType declaration.type do
+            block .closureApplication
       | .uproj .. | .sproj .. | .reset .. | .reuse .. | .isShared _ | .proj .. | .const .. =>
           block .other
       walk scope body names' types' next
@@ -382,7 +410,8 @@ partial def walk (scope : Scope) (body : Name) (names : List (FVarId × Name))
       unless persistent || count ≤ 0x10000 do block .rc s!" (by {count}, not persistent)"
       walk scope body names types next
   | .dec _ count _ persistent objects next _ =>
-      unless persistent || count == 1 && objects.isNone do block .rc s!" (by {count}, not persistent)"
+      unless persistent || scope.releases && count == 1 && objects.isNone do
+        block .rc s!" (by {count}, not persistent)"
       walk scope body names types next
   | .sset _ _ _ _ _ next _ | .uset _ _ _ next _ | .oset _ _ _ next _ | .setTag _ _ next _
   | .del _ next _ =>
@@ -391,30 +420,42 @@ partial def walk (scope : Scope) (body : Name) (names : List (FVarId × Name))
 
 /-- The blockers of the module route for the declaration `name`: those of its impure LCNF body and
 of the bodies of the declarations of the module it reaches by full applications with arguments,
-each walked once, in the order of a breadth-first search (`Module.members?`). `none` when the
-module has no impure LCNF body of `name`. -/
+each walked once, in the order of a breadth-first search (`Module.members?`). When one of these
+bodies has a closure application or a partial application, they are walked with every nonpersistent
+decrement as a blocker (`Scope.releases`): no route takes both. `none` when the module has no impure
+LCNF body of `name`. -/
 def blockers? (scope : Scope) (name : Name) : Option (Array Blocker) := Id.run do
   let some declaration := scope.declarations.find? name | return none
   let .code _ := declaration.value | return none
-  let mut blockers : Array Blocker := #[]
-  let mut reached : NameSet := NameSet.empty.insert name
-  let mut pending : Array Name := #[name]
-  let mut position := 0
-  while h : position < pending.size do
-    let member := pending[position]
-    position := position + 1
-    let some declaration := scope.declarations.find? member | continue
-    let .code code := declaration.value | continue
-    let parameters := declaration.params.toList
-    let ((), (found, calls)) := (walk scope member
-      (parameters.map fun p => (p.fvarId, p.binderName))
-      (parameters.map fun p => (p.fvarId, p.type)) code).run (#[], #[])
-    blockers := blockers ++ found
-    for call in calls do
-      unless reached.contains call do
-        reached := reached.insert call
-        pending := pending.push call
-  return some blockers
+  let (blockers, bodies) := search scope
+  unless bodies.any fun code =>
+      Counted.appliesAnywhere code || !(Module.codePartialApplications code).isEmpty do
+    return some blockers
+  return some (search { scope with releases := false }).1
+where
+  /-- The blockers at `scope`, and the bodies walked. -/
+  search (scope : Scope) : Array Blocker × Array (Code .impure) := Id.run do
+    let mut blockers : Array Blocker := #[]
+    let mut bodies : Array (Code .impure) := #[]
+    let mut reached : NameSet := NameSet.empty.insert name
+    let mut pending : Array Name := #[name]
+    let mut position := 0
+    while h : position < pending.size do
+      let member := pending[position]
+      position := position + 1
+      let some declaration := scope.declarations.find? member | continue
+      let .code code := declaration.value | continue
+      bodies := bodies.push code
+      let parameters := declaration.params.toList
+      let ((), (found, calls)) := (walk scope member
+        (parameters.map fun p => (p.fvarId, p.binderName))
+        (parameters.map fun p => (p.fvarId, p.type)) code).run (#[], #[])
+      blockers := blockers ++ found
+      for call in calls do
+        unless reached.contains call do
+          reached := reached.insert call
+          pending := pending.push call
+    return (blockers, bodies)
 
 /-- The JSON of the blockers of a declaration: the array of `Blocker.json`, or `null` when the
 module has no impure LCNF body of it. -/

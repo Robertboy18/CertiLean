@@ -1,0 +1,213 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.Tactic.Certify.Certify
+import CertiLeanCertify.Claim
+
+/-!
+# Reads of scalar fields on the counted route
+
+The counted route (`Tactic.Certify.CountedRoute`) takes reads of scalar fields (`sproj`) and of
+`size_t` fields (`uproj`) when the switch `scalars` of its tie is on: the scalar fields of every
+constructor object of the heap are then at its block (`ScalarHeapReady`).
+
+* `levelAfter` reads a `UInt32` field, `posAfter` a `USize` field, each after a `cases` on another
+  field;
+* `dimmed` also builds a constructor with 5 scalar bytes and fills them.
+
+Each has two claims at the reached memories. `refines_reached_complete` has no premise: it is from
+the memories where every constructor object is placed together with all its scalar fields, which
+have any values (`CompleteFrom`). `refines_reached` is from every reached memory, with the caller
+premise `ScalarsFilled`, which the report names: every scalar field is set. `lean_alloc_ctor` leaves
+an area of 8 bytes or more undefined, and a reached memory may have one that no setter has filled
+yet. The constructor objects of the argument trees have the scalar fields zero, so these bodies have
+no claim on them.
+
+The route rejects `bump`, which builds a constructor with 16 scalar bytes beside reads of scalar
+fields. Without the switch no read passes the check, for every body and every profile.
+-/
+
+namespace CertiLeanTest.Certify.CountedScalars
+
+open Lean
+open Lean.Compiler.LCNF
+open CertiLean.EndToEnd
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete.Runtime
+
+/-- An object field and 5 scalar bytes. -/
+structure Mark where
+  names : List Nat
+  level : UInt32
+  strong : Bool
+
+/-- Reads a `UInt32` field after a `cases` on another field. -/
+def levelAfter (n : Nat) (s : Mark) : UInt32 :=
+  match s.names with
+  | [] => 0
+  | m :: _ => if n < m then s.level else 1
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean levelAfter
+
+example := (levelAfter.certified.refines : HeaderRouteModuleCallRefines
+  { drops := false, closures := false, tags := true, scalars := true, arrays := false } _ _ _ _ _)
+
+/-- At the reached memories the one premise is that every scalar field is set. -/
+example (codes : Name → Concrete.Value) : ∃ runtime projectionIds model view,
+    CountedStaticReachedRunsAt codes levelAfter.certified.program runtime projectionIds model view
+      (ScalarsFilled fun _ _ _ => True) levelAfter.certified.function
+      levelAfter.certified.declaration levelAfter.certified.code :=
+  ⟨_, _, _, _, levelAfter.certified.refines_reached codes⟩
+
+/-- At the memories where every constructor object is placed with all its scalar fields there is
+none. -/
+example (codes : Name → Concrete.Value) : ∃ runtime projectionIds model view,
+    CountedStaticReachedRunsAt codes levelAfter.certified.program runtime projectionIds model view
+      (AtComplete levelAfter.certified.program codes fun _ _ _ => True)
+      levelAfter.certified.function levelAfter.certified.declaration levelAfter.certified.code :=
+  ⟨_, _, _, _, levelAfter.certified.refines_reached_complete codes⟩
+
+/-- Reads a scalar field and builds a constructor with scalar bytes. -/
+def dimmed (n : Nat) (s : @& Mark) : Mark :=
+  match s.names with
+  | [] => { names := [n], level := s.level, strong := false }
+  | _ :: ms => { names := ms, level := s.level, strong := s.strong }
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean dimmed
+
+/-- An object field and a `size_t` field. -/
+structure Cursor where
+  items : List Nat
+  pos : USize
+
+/-- Reads a `size_t` field after a `cases` on another field. -/
+def posAfter (n : Nat) (c : Cursor) : USize :=
+  match c.items with
+  | [] => 0
+  | m :: _ => if n < m then c.pos else 1
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean posAfter
+
+example := (posAfter.certified.refines : HeaderRouteModuleCallRefines
+  { drops := false, closures := false, tags := true, scalars := true, arrays := false } _ _ _ _ _)
+
+/-- Every value of a `size_t` field is in a reached memory: the store of `word` into the field of a
+constructor object of a reached memory gives one, with `word` in the source object. -/
+example {program : Concrete.CheckedProgram} {code : Name → Concrete.Value}
+    {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+    {memory stored : Concrete.Memory.State}
+    (reached : ClosureEntryReached program code allocation state memory) {address : Nat}
+    {object : CertiLean.Runtime.HeapObject} {fields : List CertiLean.Runtime.Value} {old : UInt64}
+    (found : state.heap address = some object)
+    (payload : object.payload = .constructor fields [old] []) (word : UInt64)
+    (inRange : 8 + 8 * fields.length < 2 ^ 64)
+    (written : memory.store .int64 (allocation.embedding address)
+      (Int.ofNat (8 + 8 * fields.length)) (.long word) = some stored) :
+    ClosureEntryReached program code allocation
+      (state.replaceObject address { object with payload := .constructor fields [word] [] })
+      stored :=
+  reached.setScalar (.intro found payload rfl rfl (Nat.le_refl _) inRange written)
+
+/-! ## The report -/
+
+run_meta do
+  let env ← getEnv
+  for function in [``levelAfter, ``dimmed, ``posAfter] do
+    let refines := function ++ `certified.refines
+    let filled := refines.appendAfter "_reached"
+    let complete := filled.appendAfter "_complete"
+    -- The report reads the claim at the complete memories and lists the other one beside it.
+    let added := #[refines, filled, complete]
+    unless CertiLeanCertify.claimTheorem env refines added == complete do
+      throwError "{function}: {CertiLeanCertify.claimTheorem env refines added}"
+    unless CertiLeanCertify.claimFilled? refines added == some filled do
+      throwError "{function} lists no {filled}"
+    for (claim, stated, memories) in [(filled, #[CertiLeanCertify.scalarsPremise],
+        "ClosureStaticReached"), (complete, #[], "CompleteFrom")] do
+      let ((premises?, _), reached?) := CertiLeanCertify.claimReportWithReached env claim
+      unless premises? == some stated do throwError "{claim}: {premises?}"
+      unless reached?.map (·.predicate) == some memories do
+        throwError "{claim}: {reached?.map (·.predicate)}"
+      -- At any other memory: the parts of the tie, with the scalar fields among them.
+      let others := (reached?.map (·.others)).getD #[]
+      unless others.contains CertiLeanCertify.scalarsPremise do throwError "{claim}: {others}"
+    if env.contains (function ++ `certified.refines_trees) then
+      throwError "{function} has a claim on argument trees"
+
+/-! ## Rejections -/
+
+/-- An object field and 16 scalar bytes. -/
+structure Two where
+  names : List Nat
+  a : UInt64
+  b : UInt64
+
+/-- Builds a constructor with 16 scalar bytes beside reads of scalar fields. -/
+def bump (n : Nat) (t : Two) : Two :=
+  match t.names with
+  | [] => t
+  | m :: ms => if n < m then { names := ms, a := t.a, b := t.b } else t
+
+/-- What the counted route says of `f` before the kernel sees its bodies: the reason of a rejection,
+or that it takes the module. -/
+def candidateText (f : Name) : Elab.Term.TermElabM Unit := do
+  match ← (CertiLean.Tactic.Certify.recordDeclaration f).run with
+  | .error rejection => logInfo m!"{rejection.phase}: {rejection.reason}"
+  | .ok recording =>
+      match evaluate Config.lp64InlineClosure recording with
+      | .error _ => logInfo m!"no evaluation of {f}"
+      | .ok evaluation =>
+          match CertiLean.Tactic.Certify.CountedRoute.candidate f recording evaluation with
+          | .ok _ => logInfo m!"{f} is a candidate"
+          | .error reason => logInfo m!"{reason}"
+
+/--
+info: the counted route has no case for a constructor with a `size_t` field or more than 7 scalar
+bytes beside reads of scalar fields, in CertiLeanTest.Certify.CountedScalars.bump:
+let reuseFailAlloc.14 := CertiLeanTest.Certify.CountedScalars.Two.mk tail.7
+-/
+#guard_msgs (whitespace := lax) in
+#eval candidateText ``bump
+
+section Switch
+
+variable {program : Concrete.CheckedProgram} {runtime : Concrete.Runtime.Interface}
+  {projectionIds : CertiLean.EmitC.ProjectionHeaderClight.Identifiers}
+  {runtimeHeader : CertiLean.EmitC.Program.HeaderBoundary}
+  {primitives : CertiLean.Runtime.Primitives}
+  (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+  (callee : JoinedCallee program runtime) (drops closures : Bool)
+  {declaration : LetDecl .impure} {next : Code .impure}
+
+/-- Without the switch no read of a scalar field passes the check. -/
+example {n k : Nat} {object : FVarId} (read : declaration.value = .sproj n k object) :
+    RouteWitness.plainCheck profile callee drops false closures (.let declaration next) =
+      false := by
+  simp [RouteWitness.plainCheck, read]
+
+/-- Without the switch no read of a `size_t` field passes the check. -/
+example {n : Nat} {object : FVarId} (read : declaration.value = .uproj n object) :
+    RouteWitness.plainCheck profile callee drops false closures (.let declaration next) =
+      false := by
+  simp [RouteWitness.plainCheck, read]
+
+/-- At the switch no constructor with a `size_t` field or more than 7 scalar bytes passes it. -/
+example {info : CtorInfo} {arguments : Array (Arg .impure)} {excluded : List Name}
+    {checked : List (Decl .impure)} (value : declaration.value = .ctor info arguments)
+    (wide : info.usize ≠ 0 ∨ 8 ≤ info.ssize) :
+    RouteWitness.letCheck callee true closures excluded checked declaration next = false := by
+  have : RouteWitness.smallCheck (.ctor info arguments) = false := by
+    rcases wide with wide | wide <;> simp [RouteWitness.smallCheck, wide] <;> omega
+  simp [RouteWitness.letCheck, value, this]
+
+end Switch
+
+end CertiLeanTest.Certify.CountedScalars

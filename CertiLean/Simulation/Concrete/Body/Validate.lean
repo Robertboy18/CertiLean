@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Simulation.Concrete.Body.ApplyCheck
 import CertiLean.Simulation.Concrete.Body.RuntimeCheck
 import CertiLean.Simulation.Concrete.Body.ExactCheck
 import CertiLean.Simulation.Concrete.Body.PresentCall
@@ -185,6 +186,8 @@ structure BodyProfile (program : CheckedProgram) (runtime : Runtime.Interface)
           primitives.call name arguments state finalState result →
             Source.Model.Prim name arguments state finalState result)) :=
     none
+  /-- The header certificates of `lean_apply_n` at every fixed arity `n` (used by `apply`). -/
+  applications : Option (PLift (ApplicationHeaders runtimeHeader)) := none
   /-- The decrement and deletion steps of `primitives` are the concrete relations (used by
   `persistentDec`). -/
   decrement : Option (PLift (CertiLean.Runtime.DecrementRefinement primitives)) := none
@@ -298,8 +301,9 @@ structure BodyProfile (program : CheckedProgram) (runtime : Runtime.Interface)
   /-- A defined primitive at its checked erased-extern presentation, used only with counts and
   drops. The target carries the semantic call proof. -/
   presentedPrimitive : Option (PresentedPrimitiveTarget program runtime projectionIds primitives) := none
-  /-- The selected runtime calls and the proof that program definitions have unique names. -/
-  tableCalls : Option (Source.Model.RuntimeTable ×
+  /-- The runtime tables whose calls a body may have, and the proof that program definitions have
+  unique names. -/
+  tableCalls : Option (List Source.Model.RuntimeTable ×
     PLift ((program.input.definitions.map Prod.fst).Nodup)) := none
   /-- A checked scalar wrapper using the external reference-count helper. -/
   mixedDec : Option (PLift (∃ ids : CtorReleaseHeaderClight.Identifiers,
@@ -319,8 +323,9 @@ a once read of the target `i` of the once targets, `arrayCall next` for a `let` 
 operation of the `Array` table or of the table of the exported `Nat` runtime functions,
 `rowCall i next` for a `let` of a call of the target `i` of the
 call table at a name that no declaration of the module has, `isShared next` for a `let` of
-`isShared`, `objectSet next` for an `oset`, `setTag next` for a `setTag`, and `hole` for a body
-certified by another proof.
+`isShared`, `objectSet next` for an `oset`, `setTag next` for a `setTag`,
+`apply next` for a `let` of a closure application, and `hole` for a body certified by another
+proof.
 -/
 inductive BodyWitness : Type where
   | hole
@@ -338,6 +343,7 @@ inductive BodyWitness : Type where
   | isShared (next : BodyWitness)
   | objectSet (next : BodyWitness)
   | setTag (next : BodyWitness)
+  | apply (next : BodyWitness)
   deriving Inhabited
 
 mutual
@@ -399,6 +405,10 @@ def BodyWitness.holes : BodyWitness → Code .impure → List (Code .impure)
   | .setTag next, code =>
       match code with
       | .setTag _ _ rest _ => BodyWitness.holes next rest
+      | _ => []
+  | .apply next, code =>
+      match code with
+      | .let _ rest => BodyWitness.holes next rest
       | _ => []
   termination_by structural witness => witness
 
@@ -611,7 +621,7 @@ def BodyModule.checkCallAt
 def BodyModule.checkCall
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
     (module : BodyModule program functions) (P : List (Decl .impure))
-    (callee : GeneratedCallee program runtime) (index : Nat) (declaration : LetDecl .impure)
+    (callee : JoinedCallee program runtime) (index : Nat) (declaration : LetDecl .impure)
     (next : Code .impure) : Bool :=
   module.checkCallAt profile P callee.directContext callee.lowered.function index declaration next
 
@@ -621,7 +631,7 @@ takes (`BodyModule.checkPresentCallAt`, under the emitter context of `callee`), 
 `callee` is the name of a declaration of `P` and the called name is not that name. The names are
 compared by the UTF-8 bytes of their components (`EmitC.Utf8.Name.bytesBEq`). -/
 def BodyModule.checkMemberCall (module : BodyModule program functions) (P : List (Decl .impure))
-    (callee : GeneratedCallee program runtime) (index : Nat) (declaration : LetDecl .impure)
+    (callee : JoinedCallee program runtime) (index : Nat) (declaration : LetDecl .impure)
     (next : Code .impure) : Bool :=
   module.checkPresentCallAt P callee.directContext callee.lowered.function index declaration next &&
     (match declaration.value with
@@ -634,7 +644,7 @@ end ByteComparisons
 /-- The check of a `cases` on `discriminant` with the alternatives `alternatives`: the
 discriminant has the type `UInt8`, and when the emitter lowers the alternatives to a C `switch`,
 a type that emits to `uint8_t`. -/
-def checkCases (callee : GeneratedCallee program runtime) (discriminant : FVarId)
+def checkCases (callee : JoinedCallee program runtime) (discriminant : FVarId)
     (alternatives : List (Alt .impure)) : Bool :=
   match callee.directContext.localType discriminant with
   | some type =>
@@ -674,7 +684,7 @@ local of the callee's function; the emitter's function table has `f`, whose emit
 the arities of the profile's partial applications (`partialApplications`) give that arity. -/
 def BodyProfile.checkPap
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
-    (callee : GeneratedCallee program runtime) (declaration : LetDecl .impure) : Bool :=
+    (callee : JoinedCallee program runtime) (declaration : LetDecl .impure) : Bool :=
   match declaration.value with
   | .pap functionName arguments =>
       profile.closure.isSome && Direct.isObjectType declaration.type &&
@@ -707,7 +717,7 @@ identifier that is not a parameter or variable of the callee's function; and the
 that identifier is an entry of `module.statics`. The names are compared by the UTF-8 bytes of
 their components (`EmitC.Utf8.Name.bytesBEq`). -/
 def BodyModule.checkGroundRead (module : BodyModule program functions)
-    (callee : GeneratedCallee program runtime) (declaration : LetDecl .impure) : Bool :=
+    (callee : JoinedCallee program runtime) (declaration : LetDecl .impure) : Bool :=
   match declaration.value with
   | .fap name arguments =>
       match Direct.requireFunction callee.directContext name with
@@ -814,13 +824,13 @@ def BodyModule.checkScalarGroundReadAt (module : BodyModule program functions)
 `BodyModule.checkScalarGroundReadAt` at the emitter context and the lowered function of
 `callee`. -/
 def BodyModule.checkScalarGroundRead (module : BodyModule program functions)
-    (callee : GeneratedCallee program runtime) (declaration : LetDecl .impure) : Bool :=
+    (callee : JoinedCallee program runtime) (declaration : LetDecl .impure) : Bool :=
   module.checkScalarGroundReadAt callee.directContext callee.lowered.function declaration
 
 /-- The check of a `let` of a read of a static in a body of `callee`: a ground read
 (`checkGroundRead`) or a scalar ground read (`checkScalarGroundRead`). -/
 def BodyModule.checkStaticRead (module : BodyModule program functions)
-    (callee : GeneratedCallee program runtime) (declaration : LetDecl .impure) : Bool :=
+    (callee : JoinedCallee program runtime) (declaration : LetDecl .impure) : Bool :=
   module.checkGroundRead callee declaration || module.checkScalarGroundRead callee declaration
 
 end ByteComparisons
@@ -871,7 +881,7 @@ def BodyModule.checkOnceReadAt (module : BodyModule program functions)
 /-- The check of a `let` of a once read in a body of `callee` against the once target `index` of
 `module`: `checkOnceReadAt` at the emitter context and the function of `callee`. -/
 def BodyModule.checkOnceRead (module : BodyModule program functions)
-    (callee : GeneratedCallee program runtime) (index : Nat) (declaration : LetDecl .impure) :
+    (callee : JoinedCallee program runtime) (index : Nat) (declaration : LetDecl .impure) :
     Bool :=
   module.checkOnceReadAt callee.directContext callee.lowered.function index declaration
 
@@ -882,10 +892,11 @@ and it has the callees of the `Array` table and the `let` passes `ArrayCallees.c
 `next`, or it has the calls of the table of the exported `Nat` runtime functions
 (`BodyProfile.natCalls`) and the `let` passes `NatCallOp.checkCall`, or it has the calls of the
 exact quotients (`BodyProfile.exactCalls`) and the `let` passes `ExactOp.checkCall`, or it has the
-calls of the selected runtime table and the `let` passes `checkRuntimeCall`. -/
+calls of runtime tables (`BodyProfile.tableCalls`) and the `let` passes the check of one of them
+(`checkRuntimeCall`). -/
 def BodyProfile.checkArrayCall
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
-    (callee : GeneratedCallee program runtime) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime) (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
   profile.externCalls.isSome &&
     ((match profile.arrayCallees with
@@ -902,7 +913,7 @@ for a counted body with checked drops. -/
 def BodyProfile.checkArrayCallWithPresented
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
     (counted drops : Bool)
-    (callee : GeneratedCallee program runtime) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime) (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
   profile.checkArrayCall callee P declaration next ||
     (counted && drops &&
@@ -922,7 +933,7 @@ components (`EmitC.Utf8.Name.bytesBEq`). -/
 def BodyModule.checkRowCall
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
     (module : BodyModule program functions) (P : List (Decl .impure))
-    (callee : GeneratedCallee program runtime) (index : Nat) (declaration : LetDecl .impure)
+    (callee : JoinedCallee program runtime) (index : Nat) (declaration : LetDecl .impure)
     (next : Code .impure) : Bool :=
   match profile.rowResults, declaration.value with
   | some rows, .fap name _ =>
@@ -960,17 +971,19 @@ def BodyProfile.checkSetTag
 
 mutual
 
-/-- `module.checkAt profile P callee counted witness code`: the witness `witness` matches the
-body `code` node by node, and every node passes its check; a `hole` passes. An `rc` node takes a
+/-- `module.checkBody profile P callee counted drops applies witness code`: the witness
+`witness` matches the body `code` node by node, and every node passes its check; a `hole` passes. An
+`rc` node takes a
 persistent `inc`, a persistent `dec` when the profile has the decrement steps, and, when `counted`
 holds, a nonpersistent `inc` by at most `0x10000` when the profile has `counts`; when `drops`
 and `counted` hold, a nonpersistent `dec` of count `1` without objects, checked when the profile
 has `release`, and checked or not when the profile has `counts` and `decrementHeader` (the external
-`lean_dec`). -/
-def BodyModule.checkAtWith
+`lean_dec`). An `apply` node, only when `applies` holds, takes a `let` of a closure application
+(`checkApply`) when the profile has `applications`. -/
+def BodyModule.checkBody
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
     (module : BodyModule program functions) (P : List (Decl .impure))
-    (callee : GeneratedCallee program runtime) (counted drops : Bool) :
+    (callee : JoinedCallee program runtime) (counted drops applies : Bool) :
     BodyWitness → Code .impure → Bool
   | .hole, _ => true
   | .leaf, code =>
@@ -982,13 +995,13 @@ def BodyModule.checkAtWith
       match code with
       | .let declaration rest =>
           profile.checkValueNode declaration &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | _ => false
   | .setters next, code =>
       match code with
       | .let declaration rest =>
           profile.checkSetters declaration &&
-            BodyModule.checkAtWith profile module P callee counted drops next
+            BodyModule.checkBody profile module P callee counted drops applies next
               (ScalarSetChain.strip declaration.fvarId rest)
       | _ => false
   | .call index next, code =>
@@ -996,13 +1009,13 @@ def BodyModule.checkAtWith
       | .let declaration rest =>
           (module.checkCall profile P callee index declaration rest ||
               module.checkMemberCall P callee index declaration rest) &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | _ => false
   | .rc next, code =>
       match code with
       | .inc _ count _ persistent rest =>
           (persistent || counted && profile.counts.isSome && decide (count ≤ 0x10000)) &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | .dec _ count check persistent objects rest =>
           (persistent && profile.decrement.isSome ||
             drops && counted && !persistent && count == 1 && check && objects.isNone &&
@@ -1010,80 +1023,106 @@ def BodyModule.checkAtWith
             drops && counted && !persistent && count == 1 && objects.isNone &&
               profile.counts.isSome && profile.decrementHeader.isSome &&
                 profile.decrement.isSome) &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | _ => false
   | .cases arms, code =>
       match code with
       | .cases (.mk _ _ discriminant alternatives) =>
           checkCases callee discriminant alternatives.toList &&
-            BodyModule.checkArmsAtWith profile module P callee counted drops arms
+            BodyModule.checkArms profile module P callee counted drops applies arms
               alternatives.toList
       | _ => false
   | .pap next, code =>
       match code with
       | .let declaration rest =>
           counted && profile.checkPap callee declaration &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | _ => false
   | .read next, code =>
       match code with
       | .let declaration rest =>
           module.checkStaticRead callee declaration &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | _ => false
   | .once index next, code =>
       match code with
       | .let declaration rest =>
           module.checkOnceRead callee index declaration &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | _ => false
   | .arrayCall next, code =>
       match code with
       | .let declaration rest =>
           profile.checkArrayCallWithPresented counted drops callee P declaration rest &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | _ => false
   | .rowCall index next, code =>
       match code with
       | .let declaration rest =>
           module.checkRowCall profile P callee index declaration rest &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | _ => false
   | .isShared next, code =>
       match code with
       | .let declaration rest =>
           counted && profile.checkIsShared declaration &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | _ => false
   | .objectSet next, code =>
       match code with
       | .oset _ _ _ rest _ =>
           counted && profile.checkObjectSet &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | _ => false
   | .setTag next, code =>
       match code with
       | .setTag _ _ rest _ =>
           counted && profile.checkSetTag &&
-            BodyModule.checkAtWith profile module P callee counted drops next rest
+            BodyModule.checkBody profile module P callee counted drops applies next rest
+      | _ => false
+  | .apply next, code =>
+      match code with
+      | .let declaration rest =>
+          applies && profile.applications.isSome &&
+            checkApply profile.boxHeader.isSome callee.directContext declaration &&
+            BodyModule.checkBody profile module P callee counted drops applies next rest
       | _ => false
   termination_by structural witness => witness
 
-/-- `module.checkArmsAt profile P callee counted arms alternatives`: one witness of `arms` for
-each alternative of `alternatives`, in order, and each passes `BodyModule.checkAt`. -/
-def BodyModule.checkArmsAtWith
+/-- `module.checkArms profile P callee counted drops applies arms alternatives`: one witness of
+`arms` for
+each alternative of `alternatives`, in order, and each passes `BodyModule.checkBody`. -/
+def BodyModule.checkArms
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
     (module : BodyModule program functions) (P : List (Decl .impure))
-    (callee : GeneratedCallee program runtime) (counted drops : Bool) :
+    (callee : JoinedCallee program runtime) (counted drops applies : Bool) :
     List BodyWitness → List (Alt .impure) → Bool
   | [], [] => true
   | arm :: arms, alternative :: alternatives =>
-      BodyModule.checkAtWith profile module P callee counted drops arm alternative.getCode &&
-        BodyModule.checkArmsAtWith profile module P callee counted drops arms alternatives
+      BodyModule.checkBody profile module P callee counted drops applies arm alternative.getCode &&
+        BodyModule.checkArms profile module P callee counted drops applies arms alternatives
   | _, _ => false
   termination_by structural arms => arms
 
 end
+
+/-- `module.checkAtWith profile P callee counted drops witness code` is `BodyModule.checkBody` at
+`applies = false`: no `apply` node. -/
+def BodyModule.checkAtWith
+    (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
+    (module : BodyModule program functions) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime) (counted drops : Bool) :
+    BodyWitness → Code .impure → Bool :=
+  module.checkBody profile P callee counted drops false
+
+/-- `module.checkArmsAtWith profile P callee counted drops arms alternatives` is
+`BodyModule.checkArms` at `applies = false`. -/
+def BodyModule.checkArmsAtWith
+    (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
+    (module : BodyModule program functions) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime) (counted drops : Bool) :
+    List BodyWitness → List (Alt .impure) → Bool :=
+  module.checkArms profile P callee counted drops false
 
 /-- `module.checkAt profile P callee counted witness code` is `BodyModule.checkAtWith` at
 `drops = false`: its `rc` nodes take no nonpersistent `dec`. -/
@@ -1116,9 +1155,18 @@ in `code` and passes `BodyModule.checkAtWith` at `counted` and `drops`. -/
 def BodyModule.validateAtWith
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
     (module : BodyModule program functions) (P : List (Decl .impure))
-    (callee : GeneratedCallee program runtime) (counted drops : Bool) (witness : BodyWitness)
+    (callee : JoinedCallee program runtime) (counted drops : Bool) (witness : BodyWitness)
     (code : Code .impure) : Bool :=
   module.checkAtWith profile P callee counted drops witness code && (witness.holes code).isEmpty
+
+/-- `module.validateApplied profile P callee witness code`: the witness has no hole in `code` and
+passes `BodyModule.checkBody` at `counted = true`, `drops = false` and `applies = true`. -/
+def BodyModule.validateApplied
+    (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
+    (module : BodyModule program functions) (P : List (Decl .impure))
+    (callee : GeneratedCallee program runtime) (witness : BodyWitness) (code : Code .impure) :
+    Bool :=
+  module.checkBody profile P callee true false true witness code && (witness.holes code).isEmpty
 
 /-- `module.validateAt profile P callee counted witness code` is `BodyModule.validateAtWith` at
 `drops = false`: the witness has no hole in `code` and passes `BodyModule.checkAt` at
@@ -1151,7 +1199,7 @@ theorem BodyModule.checkAt_rc_dec_nonpersistent
     (rest : Code .impure) :
     module.checkAt profile P callee counted (.rc next)
       (.dec objectId count check false objects rest) = false := by
-  simp [BodyModule.checkAt, BodyModule.checkAtWith]
+  simp [BodyModule.checkAt, BodyModule.checkAtWith, BodyModule.checkBody]
 
 end
 
@@ -1168,10 +1216,10 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {program : CheckedProgram} {runtime : Runtime.Interface}
   {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
   {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-  {callee : GeneratedCallee program runtime} {counted : Bool}
+  {callee : JoinedCallee program runtime} {counted : Bool}
   {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-  {tails drops : Bool}
+  {tails drops applies : Bool}
 
 /-- `BodyProfile.checkValue` is sound: a `let` of a value that passes the check, followed by a
 certified body, is certified. -/
@@ -1180,10 +1228,10 @@ theorem BodyProfile.checkValue_sound
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : profile.checkValue declaration = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold BodyProfile.checkValue at checked
   split at checked
   · rename_i valueShape
@@ -1235,10 +1283,10 @@ theorem BodyProfile.checkScalarConstructor_sound
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : profile.checkScalarConstructor declaration = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold BodyProfile.checkScalarConstructor at checked
   split at checked
   · rename_i info _ valueShape
@@ -1257,10 +1305,10 @@ theorem BodyProfile.checkValueNode_sound
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : profile.checkValueNode declaration = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold BodyProfile.checkValueNode at checked
   rcases Bool.or_eq_true_iff.mp checked with value | scalarConstructor
   · exact BodyProfile.checkValue_sound value nextReady
@@ -1273,10 +1321,10 @@ theorem BodyProfile.checkSetters_sound
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : profile.checkSetters declaration = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (ScalarSetChain.strip declaration.fvarId next)) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (ScalarSetChain.strip declaration.fvarId next)) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold BodyProfile.checkSetters at checked
   split at checked
   · rename_i info _ valueShape
@@ -1501,10 +1549,10 @@ theorem BodyModule.checkCall_sound
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : module.checkCall profile P callee index declaration next = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) :=
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) :=
   BodyModule.checkCall_elim checked
     (fun call parameterTypes variables resultType =>
       .call call (BodyModule.checkCall_isTailCall_eq_false checked) parameterTypes variables
@@ -1514,17 +1562,17 @@ theorem BodyModule.checkCall_sound
         variables externCalls resultType nextReady)
 
 /-- `BodyModule.checkMemberCall` is sound: a `let` of a call that passes the check, followed by a
-certified body, is certified (`CalleeBodyReadyWith.ordinaryMemberCall`, from the facts of
+certified body, is certified (`BodyReadyWith.ordinaryMemberCall`, from the facts of
 `BodyModule.checkPresentCallAt_elim`). -/
 theorem BodyModule.checkMemberCall_sound
     {module : BodyModule program functions} {index : Nat}
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : module.checkMemberCall P callee index declaration next = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold BodyModule.checkMemberCall at checked
   rw [EmitC.Utf8.Name.bytesBEq_eq] at checked
   simp only [Bool.and_eq_true] at checked
@@ -1551,10 +1599,10 @@ theorem BodyProfile.checkArrayCall_sound
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : profile.checkArrayCall callee P declaration next = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold BodyProfile.checkArrayCall at checked
   simp only [Bool.and_eq_true, Bool.or_eq_true, Option.isSome_iff_exists] at checked
   obtain ⟨⟨⟨externCalls⟩, _⟩,
@@ -1574,10 +1622,10 @@ theorem BodyProfile.checkArrayCallWithPresented_sound
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : profile.checkArrayCallWithPresented counted drops callee P declaration next = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold BodyProfile.checkArrayCallWithPresented at checked
   rcases Bool.or_eq_true_iff.mp checked with checked | checked
   · exact BodyProfile.checkArrayCall_sound checked nextReady
@@ -1590,7 +1638,7 @@ theorem BodyProfile.checkArrayCallWithPresented_sound
         exact target.checkCall_sound allowed counted_eq checked nextReady
 
 /-- `BodyModule.checkRowCall` is sound: a `let` of a call that passes the check, followed by a
-certified body, is certified (`CalleeBodyReadyWith.rowCall`, with the result types of the
+certified body, is certified (`BodyReadyWith.rowCall`, with the result types of the
 profile's `rowResults`). -/
 theorem BodyModule.checkRowCall_sound
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
@@ -1598,10 +1646,10 @@ theorem BodyModule.checkRowCall_sound
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : module.checkRowCall profile P callee index declaration next = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold BodyModule.checkRowCall at checked
   split at checked
   · rename_i rows name arguments _ valueShape
@@ -1672,7 +1720,7 @@ theorem PapLetCallee.exists_of_check {directContext : Direct.Context} {functionN
   · cases checked
 
 /-- `BodyProfile.checkPap` is sound: in a counted body, a `let` of a partial application that
-passes the check, followed by a certified body, is certified (`CalleeBodyReadyWith.pap`), at the
+passes the check, followed by a certified body, is certified (`BodyReadyWith.pap`), at the
 code map of `PapLetCallee.exists_of_check`. -/
 theorem BodyProfile.checkPap_sound
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
@@ -1680,10 +1728,10 @@ theorem BodyProfile.checkPap_sound
     (counted_eq : counted = true)
     (checked : profile.checkPap callee declaration = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold BodyProfile.checkPap at checked
   split at checked
   · rename_i functionName arguments valueShape
@@ -1722,17 +1770,17 @@ theorem BodyProfile.checkPap_sound
   · cases checked
 
 /-- `BodyProfile.checkIsShared` is sound: in a counted body, a `let` of `isShared` that passes the
-check, followed by a certified body, is certified (`CalleeBodyReadyWith.isShared`). -/
+check, followed by a certified body, is certified (`BodyReadyWith.isShared`). -/
 theorem BodyProfile.checkIsShared_sound
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {declaration : LetDecl .impure} {next : Code .impure}
     (counted_eq : counted = true)
     (checked : profile.checkIsShared declaration = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold BodyProfile.checkIsShared at checked
   split at checked
   · rename_i valueId valueShape
@@ -1746,34 +1794,34 @@ theorem BodyProfile.checkIsShared_sound
 
 /-- `BodyProfile.checkObjectSet` is sound: in a counted body, an `oset x[i] := y` at a profile
 that passes the check, followed by a certified body, is certified
-(`CalleeBodyReadyWith.objectSet`). -/
+(`BodyReadyWith.objectSet`). -/
 theorem BodyProfile.checkObjectSet_sound
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {objectId : FVarId} {index : Nat} {value : Arg .impure} {next : Code .impure}
     (counted_eq : counted = true)
     (checked : profile.checkObjectSet = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.oset objectId index value next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.oset objectId index value next) := by
   simp only [BodyProfile.checkObjectSet, Bool.and_eq_true] at checked
   obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp checked.1
   obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp checked.2
   exact .objectSet counted_eq includes header nextReady
 
 /-- `BodyProfile.checkSetTag` is sound: in a counted body, a `setTag x c` at a profile that passes
-the check, followed by a certified body, is certified (`CalleeBodyReadyWith.setTag`). -/
+the check, followed by a certified body, is certified (`BodyReadyWith.setTag`). -/
 theorem BodyProfile.checkSetTag_sound
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {objectId : FVarId} {tag : Nat} {next : Code .impure}
     (counted_eq : counted = true)
     (checked : profile.checkSetTag = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.setTag objectId tag next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.setTag objectId tag next) := by
   simp only [BodyProfile.checkSetTag, Bool.and_eq_true] at checked
   obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp checked.1
   obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp checked.2
@@ -1818,15 +1866,15 @@ theorem BodyModule.checkGroundReadAt_elim {module : BodyModule program functions
 
 /-- `BodyModule.checkGroundRead` is sound: a `let` of a ground read that passes the check, followed
 by a body certified at the table `module.statics`, is certified at that table
-(`CalleeBodyReadyWith.groundRead`). -/
+(`BodyReadyWith.groundRead`). -/
 theorem BodyModule.checkGroundRead_sound {module : BodyModule program functions}
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : module.checkGroundRead callee declaration = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted module.statics cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted module.statics cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted module.statics cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted module.statics cells tails drops applies (.let declaration next) := by
   unfold BodyModule.checkGroundRead at checked
   split at checked
   · rename_i name arguments valueShape
@@ -1907,15 +1955,15 @@ theorem BodyModule.checkScalarGroundReadAt_elim {module : BodyModule program fun
 
 /-- `BodyModule.checkScalarGroundRead` is sound: a `let` of a scalar ground read that passes the
 check, followed by a body certified at the table `module.statics`, is certified at that table
-(`CalleeBodyReadyWith.scalarGroundRead`, from `BodyModule.checkScalarGroundReadAt_elim`). -/
+(`BodyReadyWith.scalarGroundRead`, from `BodyModule.checkScalarGroundReadAt_elim`). -/
 theorem BodyModule.checkScalarGroundRead_sound {module : BodyModule program functions}
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : module.checkScalarGroundRead callee declaration = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted module.statics cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted module.statics cells tails drops (.let declaration next) :=
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted module.statics cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted module.statics cells tails drops applies (.let declaration next) :=
   have ⟨_, _, _, _, _, member, valueShape, surfaceEmission, slotLowering, notCurrent, infoRequired,
       callMode, referenceMode, parameters, signature, identifierResolution, notLocal⟩ :=
     BodyModule.checkScalarGroundReadAt_elim checked
@@ -1929,10 +1977,10 @@ theorem BodyModule.checkStaticRead_sound {module : BodyModule program functions}
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : module.checkStaticRead callee declaration = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted module.statics cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted module.statics cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted module.statics cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted module.statics cells tails drops applies (.let declaration next) := by
   rcases Bool.or_eq_true_iff.mp checked with ground | scalar
   · exact BodyModule.checkGroundRead_sound ground nextReady
   · exact BodyModule.checkScalarGroundRead_sound scalar nextReady
@@ -1983,16 +2031,16 @@ theorem BodyModule.checkOnceReadAt_elim {module : BodyModule program functions}
 
 /-- `BodyModule.checkOnceRead` is sound: a `let` of a once read that passes the check against the
 once target `index` of `module`, followed by a body certified at the table `module.cells`, is
-certified at that table (`CalleeBodyReadyWith.onceRead` at the entry of the target, from
+certified at that table (`BodyReadyWith.onceRead` at the entry of the target, from
 `BodyModule.checkOnceReadAt_elim`). -/
 theorem BodyModule.checkOnceRead_sound {module : BodyModule program functions} {index : Nat}
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : module.checkOnceRead callee index declaration = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers module.cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers module.cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers module.cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers module.cells tails drops applies (.let declaration next) := by
   obtain ⟨target, _, found, valueShape, type, notCurrent, infoRequired, callMode, referenceMode,
     parameters, slotResolution, cellResolution, initResolution, notLocal⟩ :=
     BodyModule.checkOnceReadAt_elim checked
@@ -2014,10 +2062,10 @@ theorem checkCases_sound {typeName : Name} {resultType : Expr} {discriminant : F
     (checked : checkCases callee discriminant alternatives = true)
     (armsReady :
       ∀ alternative ∈ alternatives,
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops alternative.getCode) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies alternative.getCode) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies
         (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) := by
   unfold checkCases at checked
   split at checked
@@ -2036,65 +2084,65 @@ theorem checkCases_sound {typeName : Name} {resultType : Expr} {discriminant : F
 
 mutual
 
-/-- `BodyModule.checkAt` is sound: a body that passes the check at `counted` against a witness,
+/-- `BodyModule.checkBody` is sound: a body that passes the check at `counted` against a witness,
 whose bodies under the `hole` nodes of the witness are certified at `counted` and the tables
 `module.statics` and `module.cells`, is certified at `counted` and those tables. -/
-theorem BodyModule.checkAtWith_sound
+theorem BodyModule.checkBody_sound
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {module : BodyModule program functions} :
     ∀ (witness : BodyWitness) (code : Code .impure),
       (∀ hole ∈ witness.holes code,
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted module.statics module.cells tails drops hole) →
-      module.checkAtWith profile P callee counted drops witness code = true →
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted module.statics module.cells tails drops code
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted module.statics module.cells tails drops applies hole) →
+      module.checkBody profile P callee counted drops applies witness code = true →
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted module.statics module.cells tails drops applies code
   | .hole, code, holesReady, _ => holesReady code (by simp [BodyWitness.holes])
   | .leaf, code, _, checked => by
       cases code with
       | «return» fvarId => exact .return fvarId
       | unreach type =>
-          simp only [BodyModule.checkAtWith] at checked
+          simp only [BodyModule.checkBody] at checked
           obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp checked
           exact .unreachable type header
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .value next, code, holesReady, checked => by
       cases code with
       | «let» declaration rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
           exact BodyProfile.checkValueNode_sound checked.1
-            (BodyModule.checkAtWith_sound next rest
+            (BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               checked.2)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .setters next, code, holesReady, checked => by
       cases code with
       | «let» declaration rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
           exact BodyProfile.checkSetters_sound checked.1
-            (BodyModule.checkAtWith_sound next (ScalarSetChain.strip declaration.fvarId rest)
+            (BodyModule.checkBody_sound next (ScalarSetChain.strip declaration.fvarId rest)
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               checked.2)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .call index next, code, holesReady, checked => by
       cases code with
       | «let» declaration rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true, Bool.or_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true, Bool.or_eq_true] at checked
           have nextReady :=
-            BodyModule.checkAtWith_sound next rest
+            BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               checked.2
           exact checked.1.elim (BodyModule.checkCall_sound · nextReady)
             (BodyModule.checkMemberCall_sound · nextReady)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .rc next, code, holesReady, checked => by
       cases code with
       | inc objectId count check persistent rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq]
+          simp only [BodyModule.checkBody, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq]
             at checked
           obtain ⟨route, nextChecked⟩ := checked
           have nextReady :=
-            BodyModule.checkAtWith_sound next rest
+            BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               nextChecked
           cases persistent with
@@ -2104,10 +2152,10 @@ theorem BodyModule.checkAtWith_sound
               obtain ⟨⟨includes, ⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp counts
               exact .inc counted_eq includes header small nextReady
       | dec objectId count check persistent objects rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true, Bool.or_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true, Bool.or_eq_true] at checked
           obtain ⟨route, nextChecked⟩ := checked
           have nextReady :=
-            BodyModule.checkAtWith_sound next rest
+            BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               nextChecked
           rcases route with (⟨persistent_eq, decrement⟩ |
@@ -2137,129 +2185,173 @@ theorem BodyModule.checkAtWith_sound
             obtain ⟨⟨includes, _⟩, _⟩ := Option.isSome_iff_exists.mp counts
             obtain ⟨⟨⟨certificate⟩⟩, _⟩ := Option.isSome_iff_exists.mp header
             exact .externalDec allowed counted_eq includes certificate decrementRefinement nextReady
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .cases arms, code, holesReady, checked => by
       cases code with
       | cases cases =>
           rcases cases with ⟨typeName, resultType, discriminant, ⟨alternatives⟩⟩
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
           exact checkCases_sound checked.1
-            (BodyModule.checkArmsAtWith_sound arms alternatives
+            (BodyModule.checkArms_sound arms alternatives
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               checked.2)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .pap next, code, holesReady, checked => by
       cases code with
       | «let» declaration rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
           obtain ⟨⟨counted_eq, papChecked⟩, nextChecked⟩ := checked
           exact BodyProfile.checkPap_sound counted_eq papChecked
-            (BodyModule.checkAtWith_sound next rest
+            (BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               nextChecked)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .read next, code, holesReady, checked => by
       cases code with
       | «let» declaration rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
           exact BodyModule.checkStaticRead_sound checked.1
-            (BodyModule.checkAtWith_sound next rest
+            (BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               checked.2)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .once index next, code, holesReady, checked => by
       cases code with
       | «let» declaration rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
           exact BodyModule.checkOnceRead_sound checked.1
-            (BodyModule.checkAtWith_sound next rest
+            (BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               checked.2)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .arrayCall next, code, holesReady, checked => by
       cases code with
       | «let» declaration rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
           exact BodyProfile.checkArrayCallWithPresented_sound checked.1
-            (BodyModule.checkAtWith_sound next rest
+            (BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               checked.2)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .rowCall index next, code, holesReady, checked => by
       cases code with
       | «let» declaration rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
           exact BodyModule.checkRowCall_sound checked.1
-            (BodyModule.checkAtWith_sound next rest
+            (BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               checked.2)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .isShared next, code, holesReady, checked => by
       cases code with
       | «let» declaration rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
           obtain ⟨⟨counted_eq, sharedChecked⟩, nextChecked⟩ := checked
           exact BodyProfile.checkIsShared_sound counted_eq sharedChecked
-            (BodyModule.checkAtWith_sound next rest
+            (BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               nextChecked)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .objectSet next, code, holesReady, checked => by
       cases code with
       | oset objectId index value rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
           obtain ⟨⟨counted_eq, setChecked⟩, nextChecked⟩ := checked
           exact BodyProfile.checkObjectSet_sound counted_eq setChecked
-            (BodyModule.checkAtWith_sound next rest
+            (BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               nextChecked)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
   | .setTag next, code, holesReady, checked => by
       cases code with
       | setTag objectId tag rest =>
-          simp only [BodyModule.checkAtWith, Bool.and_eq_true] at checked
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
           obtain ⟨⟨counted_eq, tagChecked⟩, nextChecked⟩ := checked
           exact BodyProfile.checkSetTag_sound counted_eq tagChecked
-            (BodyModule.checkAtWith_sound next rest
+            (BodyModule.checkBody_sound next rest
               (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
               nextChecked)
-      | _ => simp [BodyModule.checkAtWith] at checked
+      | _ => simp [BodyModule.checkBody] at checked
+  | .apply next, code, holesReady, checked => by
+      cases code with
+      | «let» declaration rest =>
+          simp only [BodyModule.checkBody, Bool.and_eq_true] at checked
+          obtain ⟨⟨⟨allowed, headers⟩, applyChecked⟩, nextChecked⟩ := checked
+          obtain ⟨⟨headers⟩, _⟩ := Option.isSome_iff_exists.mp headers
+          exact checkApply_sound allowed headers
+            (fun boxed => by
+              obtain ⟨⟨boxHeader⟩, _⟩ := Option.isSome_iff_exists.mp boxed
+              exact boxHeader)
+            applyChecked
+            (BodyModule.checkBody_sound next rest
+              (fun hole member => holesReady hole (by simpa [BodyWitness.holes] using member))
+              nextChecked)
+      | _ => simp [BodyModule.checkBody] at checked
   termination_by structural witness => witness
 
-/-- `BodyModule.checkArmsAt` is sound: alternatives that pass the check at `counted` against the
+/-- `BodyModule.checkArms` is sound: alternatives that pass the check at `counted` against the
 witnesses `arms`, whose bodies under the `hole` nodes are certified at `counted` and the tables
 `module.statics` and `module.cells`, have bodies certified at `counted` and those tables. -/
-theorem BodyModule.checkArmsAtWith_sound
+theorem BodyModule.checkArms_sound
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {module : BodyModule program functions} :
     ∀ (arms : List BodyWitness) (alternatives : List (Alt .impure)),
       (∀ hole ∈ BodyWitness.armHoles arms alternatives,
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted module.statics module.cells tails drops hole) →
-      module.checkArmsAtWith profile P callee counted drops arms alternatives = true →
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted module.statics module.cells tails drops applies hole) →
+      module.checkArms profile P callee counted drops applies arms alternatives = true →
       ∀ alternative ∈ alternatives,
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted module.statics module.cells tails drops alternative.getCode
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted module.statics module.cells tails drops applies alternative.getCode
   | [], [], _, _ => fun _ member => nomatch member
-  | [], _ :: _, _, checked => by simp [BodyModule.checkArmsAtWith] at checked
-  | _ :: _, [], _, checked => by simp [BodyModule.checkArmsAtWith] at checked
+  | [], _ :: _, _, checked => by simp [BodyModule.checkArms] at checked
+  | _ :: _, [], _, checked => by simp [BodyModule.checkArms] at checked
   | arm :: arms, first :: alternatives, holesReady, checked => by
-      simp only [BodyModule.checkArmsAtWith, Bool.and_eq_true] at checked
+      simp only [BodyModule.checkArms, Bool.and_eq_true] at checked
       intro alternative member
       rcases List.mem_cons.mp member with same | member
       · subst same
-        exact BodyModule.checkAtWith_sound arm alternative.getCode
+        exact BodyModule.checkBody_sound arm alternative.getCode
           (fun hole member => holesReady hole (by simp [BodyWitness.armHoles, member]))
           checked.1
-      · exact BodyModule.checkArmsAtWith_sound arms alternatives
+      · exact BodyModule.checkArms_sound arms alternatives
           (fun hole member => holesReady hole (by simp [BodyWitness.armHoles, member]))
           checked.2 alternative member
   termination_by structural arms => arms
 
 end
 
+/-- `BodyModule.checkAtWith` is sound (`BodyModule.checkBody_sound` at `applies = false`). -/
+theorem BodyModule.checkAtWith_sound
+    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
+    {module : BodyModule program functions} (witness : BodyWitness) (code : Code .impure)
+    (holesReady :
+      ∀ hole ∈ witness.holes code,
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted module.statics module.cells tails drops hole)
+    (checked : module.checkAtWith profile P callee counted drops witness code = true) :
+    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted module.statics module.cells tails drops code :=
+  BodyModule.checkBody_sound (profile := profile) (module := module) witness code holesReady checked
+
+/-- `BodyModule.checkArmsAtWith` is sound (`BodyModule.checkArms_sound` at `applies = false`). -/
+theorem BodyModule.checkArmsAtWith_sound
+    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
+    {module : BodyModule program functions} (arms : List BodyWitness)
+    (alternatives : List (Alt .impure))
+    (holesReady :
+      ∀ hole ∈ BodyWitness.armHoles arms alternatives,
+        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted module.statics module.cells tails drops hole)
+    (checked : module.checkArmsAtWith profile P callee counted drops arms alternatives = true) :
+    ∀ alternative ∈ alternatives,
+      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted module.statics module.cells tails drops alternative.getCode :=
+  BodyModule.checkArms_sound (profile := profile) (module := module) arms alternatives holesReady
+    checked
+
 /-- `BodyModule.checkAt` is sound (`BodyModule.checkAtWith_sound` at `drops = false`). -/
-theorem BodyModule.checkAt_sound
+theorem BodyModule.checkAt_sound {callee : GeneratedCallee program runtime}
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {module : BodyModule program functions} (witness : BodyWitness) (code : Code .impure)
     (holesReady :
@@ -2273,7 +2365,7 @@ theorem BodyModule.checkAt_sound
     checked
 
 /-- `BodyModule.checkArmsAt` is sound (`BodyModule.checkArmsAtWith_sound` at `drops = false`). -/
-theorem BodyModule.checkArmsAt_sound
+theorem BodyModule.checkArmsAt_sound {callee : GeneratedCallee program runtime}
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {module : BodyModule program functions} (arms : List BodyWitness)
     (alternatives : List (Alt .impure))
@@ -2291,7 +2383,7 @@ theorem BodyModule.checkArmsAt_sound
 /-- `BodyModule.check` is sound: a body that passes the check against a witness, whose bodies
 under the `hole` nodes of the witness are certified at the tables `module.statics` and
 `module.cells`, is certified at those tables (`BodyModule.checkAt_sound` at `counted = false`). -/
-theorem BodyModule.check_sound
+theorem BodyModule.check_sound {callee : GeneratedCallee program runtime}
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {module : BodyModule program functions} :
     ∀ (witness : BodyWitness) (code : Code .impure),
@@ -2319,12 +2411,27 @@ theorem BodyModule.validateAtWith_sound
   exact BodyModule.checkAtWith_sound witness code
     (fun hole member => by rw [valid.2] at member; cases member) valid.1
 
+/-- **The soundness of the body validator with closure applications.** For every profile, call
+table, module `P`, generated callee `callee` and body `code`, a witness that passes
+`BodyModule.validateApplied` certifies `code` with counts and with closure applications between the
+other nodes, without join points and nonpersistent releases
+(`BodyReadyWith … true module.statics module.cells tails false true`). -/
+theorem BodyModule.validateApplied_sound {callee : GeneratedCallee program runtime}
+    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
+    {module : BodyModule program functions} {witness : BodyWitness} {code : Code .impure}
+    (valid : module.validateApplied profile P callee witness code = true) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee true
+      module.statics module.cells tails false true code := by
+  rw [BodyModule.validateApplied, Bool.and_eq_true, List.isEmpty_iff] at valid
+  exact BodyModule.checkBody_sound witness code
+    (fun hole member => by rw [valid.2] at member; cases member) valid.1
+
 /-- **The soundness of the body validator at `counted`** (`BodyModule.validateAtWith_sound` at
 `drops = false`). For every profile, call table, module `P`, generated callee `callee`, value of
 `counted` and body `code`, a witness that passes `BodyModule.validateAt` at `counted` certifies
 `code` at the tables `module.statics` and `module.cells` (`CalleeBodyReadyWith … counted
 module.statics module.cells`). -/
-theorem BodyModule.validateAt_sound
+theorem BodyModule.validateAt_sound {callee : GeneratedCallee program runtime}
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {module : BodyModule program functions} {counted : Bool} {witness : BodyWitness}
     {code : Code .impure}
@@ -2338,7 +2445,7 @@ generated callee `callee` and body `code`, a witness that passes `BodyModule.val
 `code` at the tables `module.statics` and `module.cells` (`CalleeBodyReadyWith … false
 module.statics module.cells`, which is `CalleeBodyReady` when `module.statics = []` and
 `module.onces = []`; `BodyModule.validateAt_sound` at `counted = false`). -/
-theorem BodyModule.validate_sound
+theorem BodyModule.validate_sound {callee : GeneratedCallee program runtime}
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {module : BodyModule program functions} {witness : BodyWitness} {code : Code .impure}
     (valid : module.validate profile P callee witness code = true) :
@@ -2350,7 +2457,7 @@ theorem BodyModule.validate_sound
 list `holes`, a witness that passes `BodyModule.check` certifies `code` at the tables
 `module.statics` and `module.cells` given certificates at those tables of the bodies of
 `holes`. -/
-theorem BodyModule.check_sound_of_holes
+theorem BodyModule.check_sound_of_holes {callee : GeneratedCallee program runtime}
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {module : BodyModule program functions} {witness : BodyWitness} {code : Code .impure}
     {holes : List (Code .impure)} (holes_eq : witness.holes code = holes)

@@ -24,7 +24,7 @@ theorem ReleaseReady.of_scalarRoots {s : State} {args : List Value}
       cases Option.some.inj lookup
       rcases scalar with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, _, h⟩ <;>
         rw [h] at payload <;> contradiction
-    | arrayElement impossible => contradiction
+    | element _ _ _ held => cases held
   obtain ⟨o, k, n, found, scalar, count, bound⟩ := roots b root
   exact ⟨o, found, .inr (.inr ⟨n, count, .inr (.inr (.inr (.inl ⟨rfl, k, scalar⟩))), bound⟩)⟩
 

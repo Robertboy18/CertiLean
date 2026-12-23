@@ -11,9 +11,9 @@ import CertiLean.Simulation.Concrete.Call.ExternLink
 /-!
 # The validator route of the closing theorem
 
-The closing theorem `Closing.Input.refines` takes parameters of the five integer rows only
+The closing theorem `Closing.Input.refines` takes parameters of the scalar rows only
 (`ParameterReady`). This module certifies the generated function of a recorded declaration
-whose parameters are integers of those rows or objects of any object type (`obj`, `tobj`,
+whose parameters are scalars of those rows or objects of any object type (`obj`, `tobj`,
 `tagged`, and the erased type `◾` of type parameters and proofs), through the module theorem of
 the call simulation (`bodiesRefine_of_moduleCallees`).
 
@@ -259,7 +259,7 @@ theorem of_objectParameterEntry {directContext : Direct.Context}
 
 /--
 The parameter `parameter` is ready for the C parameter `target` in the lowering locals `locals`
-as a scalar of one of the five integer rows (`ParameterReady`) or as an object
+as a scalar of a row (`ParameterReady`) or as an object
 (`ObjectParameterEntry`).
 -/
 def CalleeParameterReady (directContext : Direct.Context) (locals : List ToClight.LocalBinding)

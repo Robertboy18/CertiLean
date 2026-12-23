@@ -71,7 +71,7 @@ counts of the objects it may free. This module carries the source fact of owned 
   `ClosureOwnedBodyReady.closureCountedRecursiveAt` its instance at the closure heap relation, to
   the result relation that gives the closure blocks back
   (`ClosureBodyReady.closureCountedRecursiveTo` at the leaves,
-  `CalleeBodyReadyWith.closureReturnAt` after an owned call);
+  `BodyReadyWith.closureReturnAt` after an owned call);
 * `OwnedLocalsReady.of_bindParamsKept`: the parameters that a predicate `keep` selects are owned
   locals after binding when their arguments (`keptArguments keep`) are `Runtime.ArgumentsReady`;
 * `OwnedLocalsReady.argumentsReady`: values that occur among the reads of the owned locals at
@@ -1562,7 +1562,7 @@ theorem closureCountedRecursiveWith
         CertiLean.Runtime.OwnedLocalsReady owned borrowed source true ∧ CountsFit 0 source)
       extra body :=
   closureCountedRecursiveOnWith checkedProgramInput closed applications resultsObjects
-    baseContext_eq codePointers (by constructor <;> intros <;> trivial)
+    baseContext_eq codePointers (TieKeeps.trivial _)
     (relation := fun continuation =>
       CountedResultRelation program runtime { primitives with call := R } projectionIds
         continuation targetLocals rootAllocation 0)
@@ -1672,7 +1672,7 @@ fact of `closureCountedRecursive`, to the result relation at headroom 0 and the 
 relation at `code`, framed by the `reserved` blocks of the root memory and `returnType`. It is
 `closureCountedRecursiveOn` at the closure heap relation, whose laws are
 `EmbeddedClosureHeapRelation.tieKeeps`, with the leaves `ClosureBodyReady.closureCountedRecursiveTo`
-and the bodies after an owned call `CalleeBodyReadyWith.closureReturnAt`.
+and the bodies after an owned call `BodyReadyWith.closureReturnAt`.
 -/
 theorem closureCountedRecursiveAt
     {callee : GeneratedCallee program runtime}
@@ -1745,7 +1745,7 @@ theorem closureCountedRecursiveAt
         baseContext_eq closed refined entries (fun _ _ _ _ _ _ _ mapped => nomatch mapped)
         applications resultsObjects codePointers returnsReady)
     (fun leaf nextReady nextReturns =>
-      CalleeBodyReadyWith.closureReturnAt checkedProgramInput baseContext_eq closed refined entries
+      BodyReadyWith.closureReturnAt checkedProgramInput baseContext_eq closed refined entries
         codePointers nextReady (calls := false)
         (fun _ => leaf.2.withCalls R primitives.applyClosure) (fun _ => leaf.1) nextReturns)
     ready returnsReady

@@ -895,7 +895,7 @@ theorem OwnedBigReady.countedReturnRecursiveWith
 an invariant `extra` that `TieKeeps` keeps, at the result relation
 `ResultRelationAt (WithCounts finalHeadroom extra)`: at the return, a world that extends the root
 world relates the states and the returned value and holds the counts at `finalHeadroom` and
-`extra` after the release of the local blocks of the frame (`TieKeeps.freeListCounts`). It is
+`extra` after the release of the local blocks of the frame (`TieSteps.freeListCounts`). It is
 `LocatedEntryRelation.countedReturnRecursive` with `extra` kept to the result, for every program,
 function, local, fact and invariant `extra` that `TieKeeps` keeps. -/
 theorem LocatedEntryRelation.countedReturnRecursiveAt

@@ -9,7 +9,7 @@ import CertiLean.Tactic.Decide
 /-!
 # Tests for `certified_decide` (kernel mode)
 
-`certified_decide` proves `10 < 2 ^ 5`, `True` and `¬ (2 ^ 5 < 10)`, which have no fixed-width
+With `certified.kernelShare 0`, which skips Lean's kernel decision, `certified_decide` proves `10 < 2 ^ 5`, `True` and `¬ (2 ^ 5 < 10)`, which have no fixed-width
 integer literal, from the level-(3) claims of their roots, with the axioms `propext`,
 `Classical.choice` and `Quot.sound` only; the proof of `10 < 2 ^ 5` is
 `Source.Claim.TotalCorrect.of_totalCorrect_true` applied to `root.certified.total` and
@@ -22,8 +22,8 @@ specialization `List.all._at_.….spec_0`, on which the routes of `certify` give
 `certified_decide` proves it by checked Clight replay of the closed call (`Decide.replayRoot?`),
 with `root.certified.total` and `root.observed` from `Replay.total` at the execution equation
 `root.certified.execution` that the kernel checks, and rejects `[1, 2, 3].all (· < 2) = true`, whose
-replay returns `false`. It
-rejects a goal with a free variable and a goal with no `Decidable` instance. The tactic has no
+replay returns `false`. The false propositions are rejected in the default order, after Lean's
+kernel decision gave no proof. It rejects a goal with a free variable and a goal with no `Decidable` instance. The tactic has no
 native mode. No declaration of this file or of the roots it adds is an axiom. The goals whose
 roots call other functions, on the call route, are in `CertiLeanTest.Decide.KernelCalls`, a
 module of its own so that the two build in parallel.
@@ -33,6 +33,7 @@ namespace CertiLean.Tactic.DecideTests
 
 open Lean
 
+set_option certified.kernelShare 0 in
 theorem pow_lt : 10 < 2 ^ 5 := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.pow_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -50,6 +51,7 @@ run_meta do
     unless info.value.getUsedConstants.contains used do
       throwError "the proof of pow_lt does not use {used}"
 
+set_option certified.kernelShare 0 in
 theorem uint8_facts : (3 : UInt8) < 5 ∧ (7 : UInt8) ≠ 2 := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.uint8_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -73,12 +75,14 @@ run_meta do
   unless g.type.isArrow do
     throwError "the decision function {root} has no parameter"
 
+set_option certified.kernelShare 0 in
 theorem true_fact : True := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.true_fact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms true_fact
 
+set_option certified.kernelShare 0 in
 theorem not_lt_fact : ¬ (2 ^ 5 < 10) := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.not_lt_fact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -97,6 +101,7 @@ error: certified_decide: the proposition is false: the C function of its decisio
 #guard_msgs in
 example : (3 : UInt8) = 4 := by certified_decide
 
+set_option certified.kernelShare 0 in
 /-- The root of this goal is certified by checked Clight replay only. -/
 theorem all_fact : [1, 2, 3].all (· < 5) = true := by certified_decide
 

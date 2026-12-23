@@ -467,7 +467,7 @@ theorem HeapInvariant.execJoins_withShapedCalls {P : List (Decl .impure)}
   | cases discriminant tag selection _ body =>
       intro _ _ ready joined below invariant
       obtain ⟨alternative, member, rfl, selected⟩ :=
-        invariant.selected discriminant tag selection
+        invariant.selected discriminant (Runtime.Value.caseTag?_of_readTag? tag) selection
       obtain ⟨checked, narrowed⟩ := joinShapeOk_cases ready alternative member
       rcases narrowed with rfl | narrowed
       · exact (body checked joined (fun _ member => nomatch member) selected).imp id

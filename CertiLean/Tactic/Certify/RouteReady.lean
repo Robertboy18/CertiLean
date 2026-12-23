@@ -14,7 +14,8 @@ state relation with no block reserved, the counts of the heap and the tie `good`
 builds such memories, so the theorems over the tie of a counted body (`RouteTie`) are not vacuous.
 
 * `ObjectBlock`, `ObjectBlock.exists_memory`: a new block with any count, header word, 64-bit words
-  and bytes, the layout of the arrays, scalar arrays and thunks of `lean.h`.
+  and bytes, the layout of the arrays, scalar arrays, thunks and references of `lean.h`, that `free`
+  can free.
 
 For every tie `good` with the law of an allocation (`KeepsAllocation`):
 
@@ -52,7 +53,9 @@ open CertiLean.Source.Claim (stringRep)
 
 /-- **The block `block` holds an object with the count `rc`, the header word `header`, the 64-bit
 words `words` from byte 8 on and the bytes `bytes` after them.** The count and the words are
-writable. Arrays, scalar arrays and thunks of `lean.h` have this layout. -/
+writable. Arrays, scalar arrays, thunks and references of `lean.h` have this layout. It says nothing
+of the size of the block, which for a scalar array follows from the capacity and not from the bytes
+that the array holds. -/
 structure ObjectBlock (rc : Int32) (header : UInt32) (words : List UInt64) (bytes : List UInt8)
     (memory : Memory.State) (block : Block) : Prop where
   valid : memory.validBlock block
@@ -65,12 +68,14 @@ structure ObjectBlock (rc : Int32) (header : UInt32) (words : List UInt64) (byte
 
 namespace ObjectBlock
 
-/-- From every memory, a later memory that keeps every block has a new block of any layout: the
-block of `ConstructorImage.place` with its count and its header word stored again. -/
+/-- From every memory, a later memory that keeps every block has a new block of any layout, which
+`free` can free: the block of `ConstructorImage.place` with its count and its header word stored
+again. -/
 theorem exists_memory (memory : Memory.State) (rc : Int32) (header : UInt32) (words : List UInt64)
     (bytes : List UInt8) :
     ∃ laterMemory : Memory.State, memory.PreservesExistingBlocks laterMemory ∧
-      ObjectBlock rc header words bytes laterMemory memory.nextBlock := by
+      ObjectBlock rc header words bytes laterMemory memory.nextBlock ∧
+      ∃ freed, laterMemory.mallocFree memory.nextBlock = some freed := by
   obtain ⟨image, rfl, rfl, none⟩ : ∃ image : ConstructorImage, image.usizeFields = words ∧
       image.scalarBytes = bytes ∧ image.objectFields = [] := ⟨⟨0, [], words, bytes⟩, rfl, rfl, rfl⟩
   have transition := image.allocate_transition memory
@@ -101,8 +106,8 @@ theorem exists_memory (memory : Memory.State) (rc : Int32) (header : UInt32) (wo
   have placed := image.scalarRelation_place [] memory (fields := []) (by simp [none])
   have preservation := ((image.preservesExistingBlocks_place [] memory).store fresh
     countStore).store fresh headerStore
-  refine ⟨headed, preservation, ?_, ?_, ?_,
-    ⟨fun index word field => ?_, fun index byte field => ?_⟩, ?_, fun index inside => ?_⟩
+  refine ⟨headed, preservation, ⟨?_, ?_, ?_,
+    ⟨fun index word field => ?_, fun index byte field => ?_⟩, ?_, fun index inside => ?_⟩, ?_⟩
   · unfold Memory.State.validBlock
     rw [Memory.State.nextBlock_store headerStore, Memory.State.nextBlock_store countStore,
       image.nextBlock_place]
@@ -125,6 +130,21 @@ theorem exists_memory (memory : Memory.State) (rc : Int32) (header : UInt32) (wo
       (by simp only [Memory.chunkSize, constructorScalarBytes]; omega)
       (by simp [none, Memory.aligned, Memory.chunkAlignment] <;> omega)
     simpa [none] using suffix
+  · cases ((image.storage_place [] memory (.singleThreaded 1)).store countStore
+        (.inr (Int.le_refl 0))).store headerStore (.inr (by decide)) with
+    | persistent uncounted => cases uncounted
+    | heap freeable sizeWord =>
+      have large := Int.le_trans
+        (eight_le_constructorAllocationBytes image.objectFields.length image.usizeFields.length
+          image.scalarBytes.length) (constructorAllocationBytes_le_blockBytes _ _ _)
+      obtain ⟨freed, freeing⟩ := headed.free_exists_of_rangePermission memory.nextBlock (-8) _
+        (Memory.State.rangePermission_of_subrange _ _ _ _ _ (-8)
+          (Int.ofNat (Offset.ofInt (constructorBlockBytes image.objectFields.length
+            image.usizeFields.length image.scalarBytes.length)).toNat) _ freeable (by omega)
+          (Int.le_refl _)
+          (by simp only [Offset.ofInt, UInt64.toNat_ofNat', Int.ofNat_eq_natCast]; omega)
+          (by simp only [Offset.ofInt, UInt64.toNat_ofNat', Int.ofNat_eq_natCast]; omega))
+      exact ⟨freed, (Memory.State.mallocFree_eq_free sizeWord).trans freeing⟩
 
 /-- A block with a header word of `lean_set_st_header` holds its tag. -/
 theorem headerTag {rc : Int32} {carrier : UInt32} {tag other : Nat} {words : List UInt64}
@@ -133,6 +153,28 @@ theorem headerTag {rc : Int32} {carrier : UInt32} {tag other : Nat} {words : Lis
     (small : tag < 256) : HeaderTagRelation memory block tag :=
   .ofHeaderWord held.valid (Nat.lt_of_lt_of_le small (by decide)) held.headerRead
     (extractBitfield_setHeaderTagOther carrier tag other small)
+
+/-- A block with a header word of `lean_set_st_header` has the header that the release of an object
+of the special kind `kind` reads, when `free` can free the block (`freeable`) and the size that the
+release computes is the size of the block (`RefCountRuntimeLayer.SizedBlock`, which asks nothing of
+a thunk and of a reference). -/
+theorem specialHeader {kind : CertiLean.Runtime.SpecialTag} {rc : Int32} {carrier : UInt32}
+    {other : Nat} {words : List UInt64} {bytes : List UInt8} {memory : Memory.State} {block : Block}
+    (held : ObjectBlock rc (setHeaderTagOther carrier kind.encode other) words bytes memory block)
+    (freeable : ∃ freed, memory.mallocFree block = some freed)
+    (sized : RefCountRuntimeLayer.SizedBlock kind memory block) :
+    SpecialHeader kind memory block where
+  tagRead := by
+    obtain ⟨-, -, read⟩ := held.headerTag (by cases kind <;> decide)
+    exact read
+  sizeWord := by
+    obtain ⟨_, freed⟩ := freeable
+    obtain ⟨size, word, freeing⟩ := Memory.State.mallocFree_eq_some freed
+    unfold Memory.State.free at freeing
+    split at freeing
+    · exact ⟨size, word, ‹_›⟩
+    · cases freeing
+  sized := sized
 
 end ObjectBlock
 
@@ -184,7 +226,8 @@ theorem allocate (keeps : KeepsAllocation fresh good)
       (by rw [relation.sourceNext_eq, mapped]; exact isFresh later extension) tied
 
 /-- **From every ready state a later memory holds one more object that is no constructor**, in a new
-block of any layout (`ObjectBlock`) that meets the condition of the tie, and is ready. -/
+block of any layout (`ObjectBlock`), which `free` can free, that meets the condition of the tie, and
+is ready. -/
 theorem exists_object (keeps : KeepsAllocation fresh good)
     (ready : TieReady projectionIds good allocation state memory)
     {object : CertiLean.Runtime.HeapObject} (objectValid : object.Valid RuntimeLimits.lean64)
@@ -193,15 +236,17 @@ theorem exists_object (keeps : KeepsAllocation fresh good)
     {rc : Int32} (encodes : object.header.references.Encodes rc) {header : UInt32}
     {words : List UInt64} {bytes : List UInt8}
     (isFresh : ∀ (later : BlockAllocation) (laterMemory : Memory.State) (block : Block),
-      ObjectBlock rc header words bytes laterMemory block → fresh later object laterMemory block) :
+      ObjectBlock rc header words bytes laterMemory block →
+        (∃ freed, laterMemory.mallocFree block = some freed) →
+          fresh later object laterMemory block) :
     ∃ (later : BlockAllocation) (laterMemory : Memory.State), allocation.Extends later ∧
       memory.PreservesExistingBlocks laterMemory ∧
       TieReady projectionIds good later (state.allocate object).1 laterMemory := by
-  obtain ⟨laterMemory, preservation, held⟩ :=
+  obtain ⟨laterMemory, preservation, held, freeable⟩ :=
     ObjectBlock.exists_memory memory rc header words bytes
   obtain ⟨later, extension, laterReady⟩ :=
     ready.allocate keeps preservation (Nat.le_refl _) held.valid objectValid nonConstructor
-      held.count encodes held.countWritable fun later _ => isFresh later laterMemory _ held
+      held.count encodes held.countWritable fun later _ => isFresh later laterMemory _ held freeable
   exact ⟨later, laterMemory, extension, preservation, laterReady⟩
 
 /-- **From every ready state a later memory holds one more constructor object**, of any tag, object
@@ -297,7 +342,7 @@ theorem exists_closure {code : Name → Value} (keeps : KeepsClosureAllocation c
       (CertiLean.Runtime.HeapObject.initialClosure_valid function arity fixedArgs numFixedFit
         objects)
       (fun _ _ _ => by simp [CertiLean.Runtime.HeapObject.initialClosure]) count encodes
-      here.countWritable fun later extension =>
+      (here.countWritable nofun) fun later extension =>
         ⟨function, arity, fixedArgs, rfl, Nat.lt_trans numFixedFit arityFit,
           (placed later extension).1⟩
   exact ⟨later, laterMemory, extension, preservation, laterReady⟩
@@ -337,7 +382,8 @@ theorem Fresh.string {text : String} {source : Block} {sourceOffset : Int} {byte
     · cases same
   others := fun _ _ _ => HeaderTagRelation.stringAllocation allocated
   reads := fun _ =>
-    ⟨nofun, fun _ => ⟨fun _ _ _ _ payload => ⟨text, by cases payload; rfl, holds⟩, nofun⟩⟩
+    ⟨nofun, fun _ => ⟨fun _ _ _ _ payload =>
+      ⟨text, by cases payload; rfl, CertiLean.Source.Claim.stringRep_object holds⟩, nofun⟩⟩
 
 /-- **A persistent array of boxed numbers meets the conditions of the tie** in a block with its
 size, its capacity and its elements. -/
@@ -354,6 +400,7 @@ theorem Fresh.array {header : CertiLean.Runtime.Header}
     Fresh need code strings ghost allocation
       ⟨header, .array numbers.length numbers.length (numbers.map .tagged)⟩ memory block where
   released := fun _ => .inl persistent
+  arrayWrites := fun _ counted => absurd persistent counted
   others := fun _ _ _ => tag ▸ held.headerTag (by decide)
   reads := fun _ => ⟨fun _ _ _ payload => by
     cases payload
@@ -430,14 +477,15 @@ theorem ready_empty (memory : Memory.State) :
   exact ⟨{ related.runtime with avoidsReserved := fun _ _ => id },
     fun _ _ found => (none found).elim,
     { mpz := ⟨.refl _, fun _ _ _ _ found => (none found).elim⟩
-      released := fun _ _ _ found => (none found).elim
+      released := fun _ => .of_releasedHeap (fun _ _ found => (none found).elim) _ _
       scalarHeaders := fun _ _ _ _ found => (none found).elim
       closureHeap := fun _ _ _ _ _ _ found => (none found).elim
       others := fun _ _ _ found => (none found).elim
       scalarHeap := fun _ _ _ _ _ _ found => (none found).elim
       reads := fun _ => ⟨fun _ _ _ _ _ found => (none found).elim, fun _ =>
         ⟨fun _ _ _ _ _ _ found => (none found).elim, fun _ _ _ _ found => (none found).elim⟩⟩
-      byteArrays := fun _ _ _ found => (none found).elim }⟩
+      byteArrays := fun _ _ _ found => (none found).elim
+      arrayWrites := fun _ _ _ found => (none found).elim }⟩
 
 /-- **From every ready state with a string literal in its memory, the memory of
 `lean_mk_string_unchecked` on the literal holds one more string and is ready.** -/
@@ -504,7 +552,7 @@ theorem exists_every_kind (projectionIds : ProjectionHeaderClight.Identifiers) :
       (state : CertiLean.Runtime.State) (memory : Memory.State),
       ghost.Framed ∧ ghost.headed.Route entry ∧
       TieReady projectionIds
-        (RouteTie ⟨true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
+        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
         state memory ∧
       state.heap 0 = some (.initialString "Lean") ∧
       state.heap 1 = some (ConstructorImage.sourceObject ⟨1, [.ref 0, .tagged 5], [7], [9]⟩
@@ -519,10 +567,10 @@ theorem exists_every_kind (projectionIds : ProjectionHeaderClight.Identifiers) :
     CertiLean.Source.Claim.exists_literalStringArgumentMemory Memory.empty "Lean"
   have framed := MpzGhost.withMalloc_framed (BlockAllocation.entry start.nextBlock)
     CertiLean.Runtime.Heap.empty
-  have keeps := fun code => keepsAllocation (need := ⟨true, true, true, true, true, true⟩)
+  have keeps := fun code => keepsAllocation (need := ⟨true, true, true, true, true, true, true⟩)
     (code := code) (strings := True) (entry := BlockAllocation.entry start.nextBlock) framed.headed
   obtain ⟨_, _, -, -, first⟩ := exists_string (projectionIds := projectionIds) framed.headed
-    (ready_empty (need := ⟨true, true, true, true, true, true⟩)
+    (ready_empty (need := ⟨true, true, true, true, true, true, true⟩)
       (code := fun _ => .pointer .one Offset.zero) (strings := True) start) literal (by decide)
   obtain ⟨world, _, -, -, second⟩ := first.exists_constructor (keeps _)
     ⟨1, [.ref 0, .tagged 5], [7], [9]⟩
@@ -543,17 +591,17 @@ theorem exists_every_kind (projectionIds : ProjectionHeaderClight.Identifiers) :
   obtain ⟨_, _, -, -, fifth⟩ := fourth.exists_object (keeps _) (rc := 0)
     (object := ⟨⟨.uncounted, 246, 0⟩, .array 1 1 [.tagged 5]⟩)
     ⟨trivial, rfl, .inl rfl, Nat.le_refl _, rfl, List.forall_mem_singleton.mpr trivial⟩
-    (fun _ _ _ => nofun) rfl fun _ _ _ held =>
+    (fun _ _ _ => nofun) rfl fun _ _ _ held _ =>
       Fresh.array (numbers := [5]) (carrier := 0) (bytes := []) rfl rfl
         (List.forall_mem_singleton.mpr small) (by decide) held
   obtain ⟨_, _, -, -, sixth⟩ := fifth.exists_object (keeps _) (rc := 0)
     (object := ⟨⟨.uncounted, 251, 0⟩, .thunk (some (.tagged 5)) none⟩)
     ⟨trivial, rfl, rfl, trivial, trivial⟩ (fun _ _ _ => nofun) rfl
-    fun _ _ _ held => Fresh.thunk (carrier := 0) (words := [0]) (bytes := []) rfl rfl small held
+    fun _ _ _ held _ => Fresh.thunk (carrier := 0) (words := [0]) (bytes := []) rfl rfl small held
   obtain ⟨_, _, -, -, seventh⟩ := sixth.exists_object (keeps _) (rc := 0)
     (object := ⟨⟨.uncounted, 248, 1⟩, .scalarArray 1 2 2 [1, 2]⟩)
     ⟨trivial, rfl, .inl rfl, by decide, Nat.le_refl _, rfl⟩ (fun _ _ _ => nofun) rfl
-    fun _ _ _ held => Fresh.byteArray (bytes := [1, 2]) (carrier := 0) rfl rfl (by decide) held
+    fun _ _ _ held _ => Fresh.byteArray (bytes := [1, 2]) (carrier := 0) rfl rfl (by decide) held
   exact ⟨_, _, _, _, _, _, framed, inferInstance, seventh, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end RouteTie

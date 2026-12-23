@@ -66,11 +66,11 @@ construct, with the facts the step of that construct uses:
   quotient (`ErasedExternCallLet`): at primitives with no call of its name it has no source run
   (`LocatedRecursiveWith.of_stuckCall`), as for `arrayCall`;
 * `selfTail`, a self tail call (`SelfTailSite`), only at `tails = true`:
-  `GeneratedCallee.selfTailFramed`, under the restarts of the self tail calls at `_start`.
+  `JoinedCallee.selfTailFramed`, under the restarts of the self tail calls at `_start`.
 * `scalarGroundRead`, a `let` of a static of the table `pointers` read by value at the IR type of
   its signature, scalar types included: `LocatedRecursiveWith.scalarGroundReadLet`.
 * `selfTailBuffered`, a self tail call whose arguments the emitter saves in temporaries
-  (`SelfTailBufferedSite`), only at `tails = true`: `GeneratedCallee.selfTailBufferedFramed`,
+  (`SelfTailBufferedSite`), only at `tails = true`: `JoinedCallee.selfTailBufferedFramed`,
   under the restarts of the self tail calls at `_start`.
 * `checkedDec`, at `counted = true`, the checked nonpersistent decrement `dec x 1 true false` of
   count `1`, lowered to the header's `lean_dec`, only at `drops = true`: the step that frees an
@@ -238,12 +238,18 @@ declaration of the module `P` whose Clight functions `functions` maps, in the ch
   step is `LocatedRecursiveWith.ordinaryCallLetAt`, from the
   calls that refine from the arguments that the C functions take (`CallsRefineEntries`);
 
-where every `next` is certified at the same `counted`, `pointers`, `cells`, `tails` and `drops`.
+* `apply`, only at `applies = true`, a `let` of the application of a closure to 1 to
+  `closureMaxArgs` arguments, variables or erased, at an object type, with the header certificate
+  of `lean_apply_n`; its step is `LocatedRecursiveWith.applyLet` (`Closure/ApplyNode.lean`), at an
+  invariant that holds the closure blocks of the source heap;
+
+where every `next` is certified at the same `counted`, `pointers`, `cells`, `tails`, `drops` and
+`applies`. `CalleeBodyReadyWith` is `BodyReadyWith` at `applies = false`.
 `CalleeBodyReadyAt` is `CalleeBodyReadyWith` with no once read (`cells = []`), no self tail
 call (`tails = false`) and no checked decrement (`drops = false`), and `CalleeBodyReady` is
 `CalleeBodyReadyAt` at `counted = false` and `pointers = []`.
 -/
-inductive CalleeBodyReadyWith
+inductive BodyReadyWith
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -260,23 +266,24 @@ inductive CalleeBodyReadyWith
     (P : List (Decl .impure))
     (primitives : Runtime.Primitives)
     (functions : Name → Option Clight.Function)
-    (callee : GeneratedCallee program runtime)
+    (callee : JoinedCallee program runtime)
     (counted : Bool)
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
     (tails : Bool)
-    (drops : Bool) :
+    (drops : Bool)
+    (applies : Bool) :
     Code .impure → Prop where
   | return (fvarId : FVarId) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.return fvarId)
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.return fvarId)
   | unreachable
       (type : Expr)
       (header :
         UnreachableHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
           runtimeHeader) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.unreach type)
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.unreach type)
   | erased
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -286,10 +293,10 @@ inductive CalleeBodyReadyWith
       (valueShape : declaration.value = .erased)
       (objectType : Direct.isObjectType declaration.type = true)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | scalarConstructor
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -303,10 +310,10 @@ inductive CalleeBodyReadyWith
       (fit : info.cidx < 2 ^ 31)
       (objectType : Direct.isObjectType declaration.type = true)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | natural
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -319,10 +326,10 @@ inductive CalleeBodyReadyWith
       (range : literal < UInt32.size)
       (objectType : Direct.isObjectType declaration.type = true)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | scalarLiteral
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -331,10 +338,10 @@ inductive CalleeBodyReadyWith
       (valueShape : declaration.value = .lit literal)
       (scalarLiteral : LiteralLowering.IsScalarLiteral literal)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | box
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -349,10 +356,10 @@ inductive CalleeBodyReadyWith
       (littleEndian : primitives.byteOrder = .little)
       (valueShape : declaration.value = .box sourceType valueId)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | constructor
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -364,10 +371,10 @@ inductive CalleeBodyReadyWith
       (valueShape : declaration.value = .ctor info arguments)
       (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | constructorSetters
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -382,10 +389,10 @@ inductive CalleeBodyReadyWith
       (valueShape : declaration.value = .ctor info arguments)
       (reference : ¬(info.size = 0 && info.usize = 0 && info.ssize = 0))
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops (ScalarSetChain.strip declaration.fvarId next)) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies (ScalarSetChain.strip declaration.fvarId next)) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | projection
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -399,10 +406,10 @@ inductive CalleeBodyReadyWith
       (valueShape : declaration.value = .oproj index objectId)
       (objectType : Direct.isObjectType declaration.type = true)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | unboxUInt32
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -414,10 +421,10 @@ inductive CalleeBodyReadyWith
       (valueShape : declaration.value = .unbox valueId)
       (declarationType : declaration.type = ImpureType.uint32)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | call
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -429,10 +436,10 @@ inductive CalleeBodyReadyWith
       (variables : ∀ argument ∈ call.arguments.toList, argument ≠ .erased)
       (resultType : CallResultType.checkModule P call.name declaration.type = true)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | externCall
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -449,20 +456,20 @@ inductive CalleeBodyReadyWith
             Source.Model.Prim call.name arguments state finalState result)
       (resultType : CallResultType.checkExtern P call.name declaration.type = true)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | persistentInc
       {objectId : FVarId}
       {count : Nat}
       {check : Bool}
       {next : Code .impure}
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.inc objectId count check true next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.inc objectId count check true next)
   | persistentDec
       {objectId : FVarId}
       {count : Nat}
@@ -471,10 +478,10 @@ inductive CalleeBodyReadyWith
       {next : Code .impure}
       (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.dec objectId count check true objects next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.dec objectId count check true objects next)
   | scalarIf
       {typeName : Name}
       {resultType : Expr}
@@ -485,10 +492,10 @@ inductive CalleeBodyReadyWith
       (route : caseAlternativesUseSwitch alternatives = false)
       (armsReady :
         ∀ alternative ∈ alternatives,
-          CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-            counted pointers cells tails drops alternative.getCode) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops
+          BodyReadyWith certified program runtime projectionIds P primitives functions callee
+            counted pointers cells tails drops applies alternative.getCode) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies
           (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
   | scalarSwitch
       {typeName : Name}
@@ -502,10 +509,10 @@ inductive CalleeBodyReadyWith
       (uint8 : Direct.ofImpureType? discriminantType = some .uint8)
       (armsReady :
         ∀ alternative ∈ alternatives,
-          CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-            counted pointers cells tails drops alternative.getCode) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops
+          BodyReadyWith certified program runtime projectionIds P primitives functions callee
+            counted pointers cells tails drops applies alternative.getCode) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies
           (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
   | inc
       {objectId : FVarId}
@@ -518,10 +525,10 @@ inductive CalleeBodyReadyWith
         OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
       (small : count ≤ 0x10000)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.inc objectId count check false next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.inc objectId count check false next)
   | pap
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -556,10 +563,10 @@ inductive CalleeBodyReadyWith
           Nonempty
             (Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | groundRead
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -581,10 +588,10 @@ inductive CalleeBodyReadyWith
           (callee.lowered.function.parameters ++ callee.lowered.function.variables).map
             Prod.fst)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | onceRead
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -624,10 +631,10 @@ inductive CalleeBodyReadyWith
           some (Offset.zero, .full))
       (initDefined : init ∈ program.input.definitions.map Prod.fst)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | arrayCall
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -649,17 +656,17 @@ inductive CalleeBodyReadyWith
           op.Step arguments state finalState result →
             GeneratedValueType result declaration.type)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | selfTail {declaration : LetDecl .impure} {next : Code .impure}
       (allowed : tails = true)
       (site : SelfTailSite callee.directContext declaration next)
       (header :
         Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | scalarGroundRead
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -684,10 +691,10 @@ inductive CalleeBodyReadyWith
           (callee.lowered.function.parameters ++ callee.lowered.function.variables).map
             Prod.fst)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | rowCall
       {declaration : LetDecl .impure}
       {next : Code .impure}
@@ -700,15 +707,15 @@ inductive CalleeBodyReadyWith
           primitives.withArrayCalls.call call.name arguments state finalState result →
             GeneratedValueType result declaration.type)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   | selfTailBuffered {declaration : LetDecl .impure} {next : Code .impure}
       (allowed : tails = true)
       (site : SelfTailBufferedSite callee.directContext declaration next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   /-- `let c : UInt8 := isShared x; next` at `counted = true`, under the `lean_is_exclusive`
   chain of the header at data identifiers `ids` whose projection identifiers are
   `projectionIds`. -/
@@ -730,10 +737,10 @@ inductive CalleeBodyReadyWith
       (valueShape : declaration.value = .isShared valueId)
       (declarationType : declaration.type = ImpureType.uint8)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   /-- `setTag x i; next` at `counted = true`, the call `lean_ctor_set_tag(x, i)` of the
   header's declaration under the scalar-setter layer. -/
   | setTag
@@ -745,10 +752,10 @@ inductive CalleeBodyReadyWith
       (header :
         SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.setTag objectId tag next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.setTag objectId tag next)
   /-- `oset x[i] := y; next` at `counted = true`, for a local or erased `y`, the call
   `lean_ctor_set(x, i, y)` of the header's declaration under the constructor layer. -/
   | objectSet
@@ -761,10 +768,10 @@ inductive CalleeBodyReadyWith
       (header :
         Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.oset objectId index value next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.oset objectId index value next)
   /-- `let y := unbox x; next` at the type `UInt8` or `UInt16` (`NarrowUnbox`), which the emitter
   reads back through `lean_unbox` into a `size_t` temporary and a narrowing assignment. -/
   | unboxNarrow
@@ -780,10 +787,10 @@ inductive CalleeBodyReadyWith
       (valueShape : declaration.value = .unbox valueId)
       (narrow : NarrowUnbox declaration.type surface size)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   /-- `dec x; next` at `drops = true` and `counted = true`, the checked nonpersistent decrement of
   count `1` (`dec x 1 true false`), the call `lean_dec(x)` of the header's release declarations at
   the identifiers `ids`, whose projection identifiers are `projectionIds` and whose object composite
@@ -807,10 +814,10 @@ inductive CalleeBodyReadyWith
           some ids.projection.objectLayout)
       (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.dec objectId 1 true false none next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.dec objectId 1 true false none next)
   /-- A checked decrement in a unit defining `lean_dec` but leaving the
   heap helper external. The scalar body has its own identifiers. No
   projection helper of the caller is used to read the count. -/
@@ -827,10 +834,10 @@ inductive CalleeBodyReadyWith
       (helper : DecRef.ExternalHeader program ids)
       (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.dec objectId 1 true false none next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.dec objectId 1 true false none next)
   /-- `dec x; next` at `drops = true` and `counted = true`, the nonpersistent decrement of count
   `1` (`dec x 1 check false`, checked or not) by the call `lean_dec(x)` or `lean_dec_ref(x)` of the
   runtime header's decrement declarations, on a runtime with the reference-count layer, at
@@ -847,10 +854,10 @@ inductive CalleeBodyReadyWith
           runtimeHeader)
       (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.dec objectId 1 check false none next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.dec objectId 1 check false none next)
   /-- `let x := f args; next` of a declaration `f` of `P` at its void parameters: an ordinary call
   whose C function takes the arguments at the parameters that are not void (`OrdinaryCallLet`), at
   the internal C function that `functions` maps `f` to, where every declaration of `P` named `f`
@@ -878,10 +885,10 @@ inductive CalleeBodyReadyWith
       (caller : ∃ d ∈ P, d.name = callee.declaration.name)
       (other : call.name ≠ callee.declaration.name)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   /-- `let y := f xs; next`, a `let` of the full application of a standard extern
   (`ErasedExternCallLet`) whose name is that of an operation `op` of the table of the exported
   `Nat` runtime functions (`Source.Model.NatCallOp`) and whose C name is `op.symbol`, that is not
@@ -909,10 +916,10 @@ inductive CalleeBodyReadyWith
           op.Step arguments state finalState result →
             GeneratedValueType result declaration.type)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   /-- `let y := f xs; next`, a `let` of the full application of a standard extern
   (`ErasedExternCallLet`) whose name is that of an exact quotient `op` (`Source.Model.ExactOp`)
   and whose C name is `op.symbol`, that is not a self tail call, whose name no declaration of `P`
@@ -941,10 +948,10 @@ inductive CalleeBodyReadyWith
           op.Step arguments state finalState result →
             GeneratedValueType result declaration.type)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   /-- A defined primitive at its actual erased-extern presentation, in counted bodies with
   drops. The semantic witness proves the call and its frame; this is not a stuck-call case. -/
   | presentedPrimitiveCall
@@ -958,10 +965,10 @@ inductive CalleeBodyReadyWith
         argument ≠ .erased)
       (semantic : PresentedPrimitiveCall (runtime := runtime) projectionIds P primitives call)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
   /-- A standard extern with the C name, erased-argument mask and result type of
   the selected runtime operation. Its name must be absent from both the module and
   the primitive calls. The table supplies the actual source step. -/
@@ -986,10 +993,73 @@ inductive CalleeBodyReadyWith
           row.kind.table.Step row.op arguments state finalState result →
             GeneratedValueType result declaration.type)
       (nextReady :
-        CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-          counted pointers cells tails drops next) :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops (.let declaration next)
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
+  /-- `let x := f y₁ … yₙ; next` at `applies = true`, the saturating application of a closure to
+  `1 ≤ n ≤ closureMaxArgs` arguments, variables or erased, at an object type: the call of
+  `lean_apply_n` of the runtime header, with the header of `lean_box` when an argument is
+  erased. -/
+  | apply
+      {declaration : LetDecl .impure}
+      {next : Code .impure}
+      {closure : FVarId}
+      {arguments : Array (Arg .impure)}
+      {arity : ClosureApplicationHeaderClight.FixedArity}
+      (allowed : applies = true)
+      (header :
+        ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate LP64ClightContext.context
+          runtimeHeader arity)
+      (value_eq : declaration.value = .fvar closure arguments)
+      (size_eq : arguments.size = arity.value)
+      (objectType : Direct.ofImpureType declaration.type = .ok Surface.CType.leanObjectPointer)
+      (bounded : arguments.size ≤ callee.directContext.closureMaxArgs)
+      (argumentTypes :
+        CallArgumentTypes callee.directContext (.fvar closure :: arguments.toList)
+          (List.replicate (arity.value + 1)
+            (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)))
+      (erasedBox :
+        Arg.erased ∈ arguments.toList →
+          Nonempty
+            (Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
+      (nextReady :
+        BodyReadyWith certified program runtime projectionIds P primitives functions callee
+          counted pointers cells tails drops applies next) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies (.let declaration next)
+
+/--
+`CalleeBodyReadyWith … counted pointers cells tails drops code` is `BodyReadyWith … counted pointers
+cells tails drops false code`: the certified bodies without a closure application (the constructor
+`apply` asks `applies = true`).
+-/
+abbrev CalleeBodyReadyWith
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    (certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main)
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (P : List (Decl .impure))
+    (primitives : Runtime.Primitives)
+    (functions : Name → Option Clight.Function)
+    (callee : JoinedCallee program runtime)
+    (counted : Bool)
+    (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
+    (tails : Bool)
+    (drops : Bool) :
+    Code .impure → Prop :=
+  BodyReadyWith certified program runtime projectionIds P primitives functions callee counted
+    pointers cells tails drops false
 
 /--
 `CalleeBodyReadyAt complete program runtime projectionIds P primitives functions callee counted
@@ -1050,7 +1120,7 @@ def CalleeBodyReady
     Code .impure → Prop :=
   CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee false []
 
-namespace CalleeBodyReadyWith
+namespace BodyReadyWith
 
 /-- A certified body emits no join point outside its `cases` arms. -/
 theorem emitJoinPoints_eq
@@ -1070,15 +1140,15 @@ theorem emitJoinPoints_eq
     {P : List (Decl .impure)}
     {primitives : Runtime.Primitives}
     {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime}
+    {callee : JoinedCallee program runtime}
     {counted : Bool}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-    {tails drops : Bool}
+    {tails drops applies : Bool}
     {code : Code .impure}
     (ready :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops code) :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies code) :
     Direct.emitJoinPoints callee.directContext code = .ok [] := by
   induction ready with
   | «return» =>
@@ -1161,8 +1231,10 @@ theorem emitJoinPoints_eq
       simpa only [Direct.emitJoinPoints] using nextJoins
   | runtimeCall _ _ _ _ _ _ _ _ _ _ _ nextJoins =>
       simpa only [Direct.emitJoinPoints] using nextJoins
+  | apply _ _ _ _ _ _ _ _ _ nextJoins =>
+      simpa only [Direct.emitJoinPoints] using nextJoins
 
-end CalleeBodyReadyWith
+end BodyReadyWith
 
 namespace CalleeBodyReady
 
@@ -1192,12 +1264,12 @@ include moduleName declarationNames output resolved runtimeBoundary runtimeHeade
     program runtime projectionIds P primitives functions callee code
 
 /-- A certified body emits no join point outside its `cases` arms
-(`CalleeBodyReadyWith.emitJoinPoints_eq` at `counted = false`). -/
+(`BodyReadyWith.emitJoinPoints_eq` at `counted = false`). -/
 theorem emitJoinPoints_eq
     (ready :
       CalleeBodyReady certified program runtime projectionIds P primitives functions callee code) :
     Direct.emitJoinPoints callee.directContext code = .ok [] :=
-  CalleeBodyReadyWith.emitJoinPoints_eq ready
+  BodyReadyWith.emitJoinPoints_eq ready
 
 /-- A body certified by `CalleeBodyReady` is certified by `CalleeBodyReadyAt … true`: every
 constructor but `inc` is the same at both values of `counted`. -/
@@ -1238,7 +1310,8 @@ theorem counted
   | objectSet counted_eq => exact absurd counted_eq Bool.false_ne_true
   | unboxNarrow a b c d e _ next => exact .unboxNarrow a b c d e next
   | checkedDec allowed => exact absurd allowed Bool.false_ne_true
-  | mixedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | mixedDec allowed | externalDec allowed | apply allowed =>
+      exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall a b c d e f g h i j k _ next =>
       exact .ordinaryMemberCall a b c d e f g h i j k next
   | natCall a b c d e f g h i j _ next => exact .natCall a b c d e f g h i j next

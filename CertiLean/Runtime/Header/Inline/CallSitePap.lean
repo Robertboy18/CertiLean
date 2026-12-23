@@ -272,6 +272,7 @@ count word and a valid block. The count changes by the stores of `lean_inc`/`lea
 structure ClosureObject (memory : Memory.State) (block : Block) (count : UInt32) (code : Value)
     (arity : Nat) (values : List Value) : Prop where
   countRead : memory.load .int32 block 0 = some (.int count)
+  tagRead : ClosureTagRead memory block
   arityRead : memory.load .int16Unsigned block 16 = some (halfwordValue arity)
   fixedCountRead : memory.load .int16Unsigned block 18 = some (halfwordValue values.length)
   functionRead : memory.load .int64 block 8 = some code
@@ -299,6 +300,8 @@ theorem storeCount (object : ClosureObject memory block count code arity values)
     rw [Memory.State.load_store_same store,
       Memory.decode_encode_of_canonical (type := .int .i32 .signed Clight.noAttr)
         (chunk := .int32) (value := .int count') rfl rfl]
+  tagRead := object.tagRead.of_load_eq
+    (Memory.State.load_store_other_same_block store (by simp [Memory.chunkSize]))
   arityRead := by
     rw [Memory.State.load_store_other_same_block store (by simp [Memory.chunkSize])]
     exact object.arityRead
@@ -333,6 +336,7 @@ theorem ofAgreesAt (object : ClosureObject memory block count code arity values)
     {later : Memory.State} (agrees : memory.AgreesAt later block)
     (valid : later.validBlock block) : ClosureObject later block count code arity values where
   countRead := by rw [← agrees.load]; exact object.countRead
+  tagRead := object.tagRead.of_load_eq (agrees.load _ _).symm
   arityRead := by rw [← agrees.load]; exact object.arityRead
   fixedCountRead := by rw [← agrees.load]; exact object.fixedCountRead
   functionRead := by rw [← agrees.load]; exact object.functionRead
@@ -359,8 +363,8 @@ theorem applyOneExclusiveCall {argument : Value}
     (withinMax : values.length + 1 ≤ CertiLean.EmitC.RuntimeHeaderClight.closureMaxArgs) :
     ApplyExclusiveCall memory (.pointer block Offset.zero) [argument] code
       (values ++ [argument]) values.length :=
-  ⟨⟨Nat.one_pos, withinMax⟩, block, values, rfl, object.countRead, object.arityRead,
-    object.fixedCountRead, object.functionRead, object.argumentLoads, rfl⟩
+  ⟨⟨Nat.one_pos, withinMax⟩, block, values, rfl, object.countRead, object.tagRead,
+    object.arityRead, object.fixedCountRead, object.functionRead, object.argumentLoads, rfl⟩
 
 end ClosureObject
 
@@ -374,6 +378,7 @@ theorem ClosureInitialization.closureObject {start memory : Memory.State} {funct
     ClosureObject memory start.nextBlock 1 (.pointer functionBlock functionOffset) arity values
     where
   countRead := initialization.referenceCountRead
+  tagRead := ⟨_, initialization.headerRead, extractBitfield_closureHeaderWord⟩
   arityRead := initialization.arityRead
   fixedCountRead := initialization.fixedCountRead
   functionRead := initialization.functionRead

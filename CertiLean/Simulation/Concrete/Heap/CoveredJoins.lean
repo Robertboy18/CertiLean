@@ -2060,8 +2060,8 @@ theorem AltSelected.heapTag {x : FVarId} {info : CtorInfo} {code : Code .impure}
   rw [read] at valueRead
   cases valueRead
   intro object lookup
-  change (state.heap cell).map (·.header.tag) = some info.cidx at tag
-  simpa [lookup] using tag
+  simpa [CertiLean.Runtime.Value.caseTag?, lookup] using
+    (CertiLean.Runtime.Value.caseTag?_of_readTag? tag)
 
 /-- In a state in which the constructor arm of `info` of a `cases` on `x` is selected, every layout
 of `layouts` that matches the object of `x` has the `info.size` object fields of `info`, when

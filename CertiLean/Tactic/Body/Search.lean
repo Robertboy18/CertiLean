@@ -64,7 +64,7 @@ private def ExternTable.byName : NameMap ExternTable := Id.run do
   let mut index : NameMap ExternTable := {}
   for op in Source.Model.NatCallOp.all do index := index.insert op.name .nat
   for op in Source.Model.ExactOp.all do index := index.insert op.name .exacts
-  for kind in [Source.Model.RuntimeTable.bytes, .floats, .writes, .numbers, .ip] do
+  for kind in Source.Model.RuntimeTable.kinds do
     for op in kind.all do
       let name := kind.table.name op
       unless index.contains name do index := index.insert name (.runtime kind)
@@ -166,6 +166,7 @@ partial def witnessExpr : BodyWitness → MetaM Expr
   | .isShared next => return mkApp (mkConst ``BodyWitness.isShared) (← witnessExpr next)
   | .objectSet next => return mkApp (mkConst ``BodyWitness.objectSet) (← witnessExpr next)
   | .setTag next => return mkApp (mkConst ``BodyWitness.setTag) (← witnessExpr next)
+  | .apply next => return mkApp (mkConst ``BodyWitness.apply) (← witnessExpr next)
 
 /-- The short form of a witness. -/
 partial def witnessFormat : BodyWitness → Format
@@ -184,6 +185,7 @@ partial def witnessFormat : BodyWitness → Format
   | .isShared next => "isShared (" ++ witnessFormat next ++ ")"
   | .objectSet next => "objectSet (" ++ witnessFormat next ++ ")"
   | .setTag next => "setTag (" ++ witnessFormat next ++ ")"
+  | .apply next => "apply (" ++ witnessFormat next ++ ")"
 
 /-- The number of nodes of a witness. -/
 partial def witnessSize : BodyWitness → Nat
@@ -202,6 +204,7 @@ partial def witnessSize : BodyWitness → Nat
   | .isShared next => witnessSize next + 1
   | .objectSet next => witnessSize next + 1
   | .setTag next => witnessSize next + 1
+  | .apply next => witnessSize next + 1
 
 /-- The `let` values whose checks are `BodyProfile.checkValueNode`. -/
 def valueConstructors : List Name :=
@@ -229,6 +232,9 @@ structure SearchContext where
   /-- The value of `drops` of the node checks (`BodyModule.checkAtWith`): whether an `rc` node,
   with `counted`, takes a nonpersistent `dec` of count `1`. -/
   drops : Bool := false
+  /-- The value of `applies` of the node checks (`BodyModule.checkBody`): whether a `let` of a
+  closure application is an `apply` node. -/
+  applies : Bool := false
   /-- Predict operations only for profiles that supply the Nat table and retry
   validation with per-node checks. Other profiles keep their original holes. -/
   predictNat : Bool := false
@@ -244,6 +250,11 @@ structure SearchContext where
   /-- The names of the module's declarations: with `rows`, a call of a target of another name is
   a `rowCall` node (`BodyModule.checkRowCall`). -/
   moduleNames : Array Name := #[]
+
+/-- The callee of a node check (`BodyModule.checkAtWith`) and of `CalleeBodyReadyWith`, for a term
+`callee : GeneratedCallee program runtime`: `callee.toJoinedCallee`. -/
+def joinedCallee (callee : Expr) : MetaM Expr :=
+  mkAppM ``GeneratedCallee.toJoinedCallee #[callee]
 
 /-- The witness of the body `code`, with the bodies under its holes. -/
 partial def search (context : SearchContext) (code : Expr) :
@@ -273,13 +284,13 @@ partial def search (context : SearchContext) (code : Expr) :
             let statics ← kernelWhnf (← mkAppM ``BodyModule.statics #[context.module])
             if statics.isAppOf ``List.nil then return ← hole
             let checked ← mkAppM ``BodyModule.checkStaticRead
-              #[context.module, context.callee, declaration]
+              #[context.module, ← joinedCallee context.callee, declaration]
             unless ← kernelTrue checked do return ← hole
             return .read (← search context next)
           if let some index := context.onceNames.findIdx? (· == name) then
             if context.checkNodes then
               let checked ← mkAppM ``BodyModule.checkOnceRead
-                #[context.module, context.callee, mkRawNatLit index, declaration]
+                #[context.module, ← joinedCallee context.callee, mkRawNatLit index, declaration]
               unless ← kernelTrue checked do return ← hole
             return .once index (← search context next)
           let arrayOrGround : StateRefT (Array Expr) MetaM BodyWitness := do
@@ -295,31 +306,32 @@ partial def search (context : SearchContext) (code : Expr) :
               return ← groundRead
             let checked ← mkAppM ``BodyProfile.checkArrayCallWithPresented
               #[context.profile, toExpr context.counted, toExpr context.drops,
-                context.callee, context.P, declaration, next]
+                ← joinedCallee context.callee, context.P, declaration, next]
             unless ← kernelTrue checked do return ← groundRead
             return .arrayCall (← search context next)
           let some index := context.targetNames.findIdx? (· == some name) | arrayOrGround
           if context.rows && !context.moduleNames.contains name then
             if context.checkNodes then
               let checked ← mkAppM ``BodyModule.checkRowCall
-                #[context.profile, context.module, context.P, context.callee, mkRawNatLit index,
-                  declaration, next]
+                #[context.profile, context.module, context.P, ← joinedCallee context.callee,
+                  mkRawNatLit index, declaration, next]
               unless ← kernelTrue checked do return ← hole
             return .rowCall index (← search context next)
           if context.checkNodes then
             let checked ← mkAppM ``BodyModule.checkCall
-              #[context.profile, context.module, context.P, context.callee, mkRawNatLit index,
-                declaration, next]
+              #[context.profile, context.module, context.P, ← joinedCallee context.callee,
+                mkRawNatLit index, declaration, next]
             unless ← kernelTrue checked do
               let member ← mkAppM ``BodyModule.checkMemberCall
-                #[context.module, context.P, context.callee, mkRawNatLit index, declaration, next]
+                #[context.module, context.P, ← joinedCallee context.callee, mkRawNatLit index,
+                  declaration, next]
               unless ← kernelTrue member do return ← hole
           return .call index (← search context next)
       | some ``LetValue.pap =>
           unless context.counted do return ← hole
           if context.checkNodes then
             let checked ← mkAppM ``BodyProfile.checkPap
-              #[context.profile, context.callee, declaration]
+              #[context.profile, ← joinedCallee context.callee, declaration]
             unless ← kernelTrue checked do return ← hole
           return .pap (← search context next)
       | some ``LetValue.isShared =>
@@ -328,6 +340,15 @@ partial def search (context : SearchContext) (code : Expr) :
             let checked ← mkAppM ``BodyProfile.checkIsShared #[context.profile, declaration]
             unless ← kernelTrue checked do return ← hole
           return .isShared (← search context next)
+      | some ``LetValue.fvar =>
+          unless context.applies do return ← hole
+          if context.checkNodes then
+            let checked ← mkAppM ``BodyModule.checkBody
+              #[context.profile, context.module, context.P, context.callee, toExpr context.counted,
+                toExpr context.drops, toExpr true,
+                mkApp (mkConst ``BodyWitness.apply) (mkConst ``BodyWitness.hole), code]
+            unless ← kernelTrue checked do return ← hole
+          return .apply (← search context next)
       | some constructor =>
           unless valueConstructors.contains constructor do return ← hole
           if constructor == ``LetValue.ctor then
@@ -350,9 +371,9 @@ partial def search (context : SearchContext) (code : Expr) :
   | (``Code.inc, #[_, _, _, _, _, next, _]) | (``Code.dec, #[_, _, _, _, _, _, next, _]) =>
       if context.checkNodes then
         let checked ← mkAppM ``BodyModule.checkAtWith
-          #[context.profile, context.module, context.P, context.callee, toExpr context.counted,
-            toExpr context.drops, mkApp (mkConst ``BodyWitness.rc) (mkConst ``BodyWitness.hole),
-            code]
+          #[context.profile, context.module, context.P, ← joinedCallee context.callee,
+            toExpr context.counted, toExpr context.drops,
+            mkApp (mkConst ``BodyWitness.rc) (mkConst ``BodyWitness.hole), code]
         unless ← kernelTrue checked do return ← hole
       return .rc (← search context next)
   | (``Code.oset, #[_, _, _, _, next, _]) =>
@@ -372,7 +393,8 @@ partial def search (context : SearchContext) (code : Expr) :
       let #[_, _, _, discriminant, alternatives] := cases.getAppArgs | hole
       let alternatives ← mkAppM ``Array.toList #[alternatives]
       if context.checkNodes then
-        let checked ← mkAppM ``checkCases #[context.callee, discriminant, alternatives]
+        let checked ← mkAppM ``checkCases
+          #[← joinedCallee context.callee, discriminant, alternatives]
         unless ← kernelTrue checked do return ← hole
       let arms ← (← listElements alternatives).mapM fun alternative => do
         search context (← mkAppM ``Alt.getCode #[alternative])

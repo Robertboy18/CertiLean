@@ -58,6 +58,24 @@ open CertiLean.EndToEnd
 open CertiLean.Runtime (SourceType)
 open CertiLean.CompCert.V318.Concrete.Runtime (bigArgumentsTyped bigArgumentsTypedAt)
 
+/-- The objects of a heap under `ReleasedObjects`, in the words of the documentation of the claims
+and of the reports. -/
+def releasedKindsText : String :=
+  "every object is uncounted, stuck, or a single-threaded constructor object, closure, big number, \
+    string, scalar array, object array, thunk or reference, the last three with their children at \
+    their blocks and an object array in a block of the size computed from its capacity"
+
+/-- The strings and scalar arrays of a heap under `PayloadHeaders`, in the same words: at its block
+each has the header that its release reads (`SpecialHeader`), with the capacity word from which the C
+computes the size that it frees. -/
+def scalarHeadersText : String :=
+  "every counted string and scalar array has its header at its block, its capacity can be read, and \
+    the block has the size computed from it"
+
+/-- A heap under `ReleasedTie`, in the same words. -/
+def releasedTieText : String :=
+  s!"{scalarHeadersText}; {releasedKindsText}"
+
 /-- The claims of the contract route with count steps and drops, each with its form from the
 initial memory and the empty source heap (`CountedDropsModuleInitialRunsAtPrims` at the same
 arguments). The claims of the Nat and the `Int` arithmetic together are declared in a module this
@@ -356,9 +374,8 @@ def addReached (hooks : Module.Hooks) (refinesName reachedName : Name) (type : E
               "`CountsReady 0` and the read tie `ArrayCall.ReadTie` (with the string and thunk \
                 ties when `ArrayCall.StringsDefined program`) at the entry"
             else if reached == ``CountedReachedRuns.of_released then
-              "`CountsReady 0`, the tie `ReleasedTie` at the entry (each object is uncounted, stuck, \
-                or a single-threaded constructor object, closure, big number, string or scalar \
-                array, so no multi-threaded count and no counted object array) and, at \
+              s!"`CountsReady 0`, the tie `ReleasedTie` at the entry ({releasedTieText}, so no \
+                multi-threaded count and no counted task, promise or external object) and, at \
                 `arrays = true`, the read tie `ArrayCall.ReadTie`"
             else "`CountsReady 0` at the entry"
           let (value, reachedType) :=

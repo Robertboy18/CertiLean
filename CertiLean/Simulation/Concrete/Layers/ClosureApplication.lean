@@ -12,30 +12,30 @@ import CertiLean.Simulation.Concrete.Layers.RefCount
 
 `lean_apply_n(f, a_1, …, a_n)`, for every fixed arity `n` of the header (`FixedArity`, `1 ≤ n ≤
 closureMaxArgs`), calls back into the program: in its exclusive saturating case with the direct
-calling convention (`ApplyExclusiveCall`, arity at most `closureMaxArgs`) it calls the closure's
-function `m_fun` on the fixed arguments followed by `a_1, …, a_n`, then frees the closure block
-(`ApplyOneExclusiveRelease`) and returns what the callee returned. A CompCert external call is one
-atomic transition, so this layer states the call as an external-call rule over a base runtime
-`base` whose callee run is a run of the program itself in `clightModel program base`: the
-exclusive rule of `extend program base` for `lean_apply_n` holds when
+calling convention (`ApplyExclusiveCall`, arity at most `closureMaxArgs`) it reads the closure's
+function `m_fun` and its fixed arguments, frees the closure block (`ApplyOneExclusiveRelease`),
+calls `m_fun` on the fixed arguments followed by `a_1, …, a_n` and returns what it returned. A
+CompCert external call is one atomic transition, so this layer states the call as an external-call
+rule over a base runtime `base` whose callee run is a run of the program itself in `clightModel
+program base`: the exclusive rule of `extend program base` for `lean_apply_n` holds when
 
 * the `n` applied arguments follow the closure (`arguments = closure :: applied`,
   `applied.length = n`);
 * the closure block gives the callee `m_fun` and its arguments (`ApplyExclusiveCall`);
+* the closure block is then freed (`ApplyOneExclusiveRelease`);
 * the callee is an internal function of `program`, of the function type through which
   `lean_apply_n` calls it (`calleeFunctionType`: `fixedCount + n` object pointers to an object
   pointer);
-* the callee runs in `clightModel program base` from its calling state on those arguments, under
-  the stop continuation, to a returning state, emitting only empty traces;
-* the closure block is then freed (`ApplyOneExclusiveRelease`).
+* the callee runs in `clightModel program base` from its calling state on those arguments, in the
+  memory after the free and under the stop continuation, to a returning state, emitting only empty
+  traces.
 
 The shared saturating case (a count other than 1 at byte 0 of the closure block, the
 `lean_is_exclusive` test of `lean_apply_n`) keeps the closure: `lean_apply_n` increments each fixed
 argument (`lean_inc`: a tagged scalar is skipped, an object's count changes as
-`RefCountRuntimeLayer.IncrementMemory` by one, `FixedIncrements`), calls `m_fun` on the fixed
-arguments followed by the applied ones in the memory after the increments, then runs
-`lean_dec_ref` on the closure (`DecRefRuntimeLayer.Release`, which reads the count again after the
-call).
+`RefCountRuntimeLayer.IncrementMemory` by one, `FixedIncrements`), runs `lean_dec_ref` on the
+closure (`DecRefRuntimeLayer.Release`), then calls `m_fun` on the fixed arguments followed by the
+applied ones in the memory after that release.
 
 The external call returns the callee's result with the empty trace. The layer is stratified: a
 callee that itself applies a closure needs `base` to contain this layer over a lower base. Partial
@@ -132,16 +132,17 @@ calling convention, over the base runtime `base` of the program `program`:
 * `exclusive`: the closure block gives the callee `callee` and its arguments `calleeArguments`
   (`ApplyExclusiveCall`, of arity `fixedCount + n ≤ closureMaxArgs`); `callee` points to an
   internal function `function` of `program` of type `calleeFunctionType (fixedCount + n)`;
+  the free of the closure block takes `memory` to `callMemory` (`ApplyOneExclusiveRelease`); and
   `function` runs in `clightModel program base` from its calling state on `calleeArguments` under
-  the stop continuation in `memory` to the returning state with `result` in `returnMemory`, with
-  only empty traces; and the free of the closure block takes `returnMemory` to `finalMemory`
-  (`ApplyOneExclusiveRelease`);
-* `shared`: the closure is the object at `block`, whose count `count` is not 1, of arity
-  `fixedCount + n ≤ closureMaxArgs` with `fixedCount` fixed arguments `fixed`
+  the stop continuation in `callMemory` to the returning state with `result` in `finalMemory`, with
+  only empty traces;
+* `shared`: the closure is the object at `block` with the closure tag (`ClosureTagRead`), whose
+  count `count` is not 1, of arity `fixedCount + n ≤ closureMaxArgs` with `fixedCount` fixed
+  arguments `fixed`
   (`closureArgumentLoads`) and the function pointer `callee`; the increments of `fixed` take
-  `memory` to `callMemory` (`FixedIncrements`); `function` runs as above on `fixed ++ applied`
-  from `callMemory` to `result` in `returnMemory`; and `lean_dec_ref` on the closure takes
-  `returnMemory` to `finalMemory` (`DecRefRuntimeLayer.Release`).
+  `memory` to `incrementedMemory` (`FixedIncrements`); `lean_dec_ref` on the closure takes
+  `incrementedMemory` to `callMemory` (`DecRefRuntimeLayer.Release`); and `function` runs as above
+  on `fixed ++ applied` from `callMemory` to `result` in `finalMemory`.
 
 Both calls return `result` with the empty trace.
 -/
@@ -151,7 +152,7 @@ inductive Call (program : CheckedProgram) (base : Runtime.Interface) :
   | exclusive
       {external : Clight.ExternalFunction}
       {arguments : List Value}
-      {memory returnMemory finalMemory : Memory.State}
+      {memory callMemory finalMemory : Memory.State}
       {trace : base.Trace}
       {result closure callee : Value}
       {arity : ClosureApplicationHeaderClight.FixedArity}
@@ -163,6 +164,7 @@ inductive Call (program : CheckedProgram) (base : Runtime.Interface) :
       (arguments_eq : arguments = closure :: applied)
       (length_eq : applied.length = arity.value)
       (call : ApplyExclusiveCall memory closure applied callee calleeArguments fixedCount)
+      (release : ApplyOneExclusiveRelease closure memory callMemory)
       (calleeLookup :
         (clightModel program base).findFunction callee = some (.internal function))
       (calleeType :
@@ -170,16 +172,15 @@ inductive Call (program : CheckedProgram) (base : Runtime.Interface) :
       (run :
         ClightSemantics.Steps (clightModel program base)
           (ClightSemantics.FunctionEntry1 (clightModel program base) (allocator program base))
-          (.calling (.internal function) calleeArguments .stop memory) calleeTraces
-          (.returning result .stop returnMemory))
+          (.calling (.internal function) calleeArguments .stop callMemory) calleeTraces
+          (.returning result .stop finalMemory))
       (silent : ∀ calleeTrace ∈ calleeTraces, calleeTrace = base.emptyTrace)
-      (trace_eq : trace = base.emptyTrace)
-      (release : ApplyOneExclusiveRelease closure returnMemory finalMemory) :
+      (trace_eq : trace = base.emptyTrace) :
       Call program base external arguments memory trace result finalMemory
   | shared
       {external : Clight.ExternalFunction}
       {arguments : List Value}
-      {memory callMemory returnMemory finalMemory : Memory.State}
+      {memory incrementedMemory callMemory finalMemory : Memory.State}
       {trace : base.Trace}
       {result callee : Value}
       {arity : ClosureApplicationHeaderClight.FixedArity}
@@ -196,12 +197,14 @@ inductive Call (program : CheckedProgram) (base : Runtime.Interface) :
       (direct : fixedCount + arity.value ≤ RuntimeHeaderClight.closureMaxArgs)
       (countRead : memory.load .int32 block 0 = some (.int count))
       (notExclusive : count ≠ 1)
+      (tagRead : ClosureTagRead memory block)
       (arityRead :
         memory.load .int16Unsigned block 16 = some (halfwordValue (fixedCount + arity.value)))
       (fixedCountRead : memory.load .int16Unsigned block 18 = some (halfwordValue fixedCount))
       (calleeRead : memory.load .int64 block 8 = some callee)
       (loads : closureArgumentLoads memory block 0 fixedCount = some fixed)
-      (increments : FixedIncrements memory fixed callMemory)
+      (increments : FixedIncrements memory fixed incrementedMemory)
+      (release : DecRefRuntimeLayer.Release incrementedMemory block callMemory)
       (calleeLookup :
         (clightModel program base).findFunction callee = some (.internal function))
       (calleeType :
@@ -210,10 +213,9 @@ inductive Call (program : CheckedProgram) (base : Runtime.Interface) :
         ClightSemantics.Steps (clightModel program base)
           (ClightSemantics.FunctionEntry1 (clightModel program base) (allocator program base))
           (.calling (.internal function) (fixed ++ applied) .stop callMemory) calleeTraces
-          (.returning result .stop returnMemory))
+          (.returning result .stop finalMemory))
       (silent : ∀ calleeTrace ∈ calleeTraces, calleeTrace = base.emptyTrace)
-      (trace_eq : trace = base.emptyTrace)
-      (release : DecRefRuntimeLayer.Release returnMemory block finalMemory) :
+      (trace_eq : trace = base.emptyTrace) :
       Call program base external arguments memory trace result finalMemory
 
 /-- Extend a runtime interface with the rules of `lean_apply_n`, at every fixed arity, over it. -/
@@ -251,15 +253,15 @@ theorem Call.payload
 /--
 `lean_apply_n(closure, applied…)` at the fixed arity `arity` (`applied.length = arity.value`)
 executes in `extend program base` with the empty trace, returning `result` in `finalMemory`, when
-the closure block gives the callee and its arguments (`ApplyExclusiveCall`), the callee is an
-internal function of type `calleeFunctionType (fixedCount + arity.value)` that runs silently in
-`clightModel program base` from its calling state to `result` in `returnMemory`, and the free of
-the closure block takes `returnMemory` to `finalMemory`.
+the closure block gives the callee and its arguments (`ApplyExclusiveCall`), the free of the
+closure block takes `memory` to `callMemory`, and the callee is an internal function of type
+`calleeFunctionType (fixedCount + arity.value)` that runs silently in `clightModel program base`
+from its calling state in `callMemory` to `result` in `finalMemory`.
 -/
 theorem exclusive_external
     {program : CheckedProgram}
     {base : Runtime.Interface}
-    {memory returnMemory finalMemory : Memory.State}
+    {memory callMemory finalMemory : Memory.State}
     {result closure callee : Value}
     {arity : ClosureApplicationHeaderClight.FixedArity}
     {applied calleeArguments : List Value}
@@ -268,6 +270,7 @@ theorem exclusive_external
     {calleeTraces : List (clightModel program base).Trace}
     (length_eq : applied.length = arity.value)
     (call : ApplyExclusiveCall memory closure applied callee calleeArguments fixedCount)
+    (release : ApplyOneExclusiveRelease closure memory callMemory)
     (calleeLookup :
       (clightModel program base).findFunction callee = some (.internal function))
     (calleeType :
@@ -275,13 +278,12 @@ theorem exclusive_external
     (run :
       ClightSemantics.Steps (clightModel program base)
         (ClightSemantics.FunctionEntry1 (clightModel program base) (allocator program base))
-        (.calling (.internal function) calleeArguments .stop memory) calleeTraces
-        (.returning result .stop returnMemory))
-    (silent : ∀ calleeTrace ∈ calleeTraces, calleeTrace = base.emptyTrace)
-    (release : ApplyOneExclusiveRelease closure returnMemory finalMemory) :
+        (.calling (.internal function) calleeArguments .stop callMemory) calleeTraces
+        (.returning result .stop finalMemory))
+    (silent : ∀ calleeTrace ∈ calleeTraces, calleeTrace = base.emptyTrace) :
     (extend program base).externalCall (applyExternal LP64ClightContext.context arity)
       (closure :: applied) memory base.emptyTrace result finalMemory :=
   call_external
-    (.exclusive rfl rfl length_eq call calleeLookup calleeType run silent rfl release)
+    (.exclusive rfl rfl length_eq call release calleeLookup calleeType run silent rfl)
 
 end CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer

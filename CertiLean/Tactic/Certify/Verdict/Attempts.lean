@@ -98,11 +98,20 @@ def attempts (stated : Stated) : DecisionM Attempts := do
         DecisionM _)
     else pure none
   let moduleCosts? := moduleCosts? <|> selfTailAttempt?.bind Except.toOption
+  let applies := stated.applies
+  let closed? ← if applies then do
+      let members := (Module.members? evaluation index true).getD [index]
+      let closed ← (Counted.builtMembers evaluation members headerNames countedHeader : MetaM _)
+      pure (if Counted.buildsMember evaluation closed then some (moduleContext closed) else none)
+    else pure none
   let countedContext : Counted.Context :=
-    { f, line, papLine, inputE, programE, functionE, paramsE, codeE, readyName,
+    { f, closed?, line, papLine, applies, inputE, programE, functionE, paramsE, codeE, readyName,
+      built := Counted.builtClosures evaluation
+        ((Module.members? evaluation index true).getD [index]),
       bodyReadyName := ns ++ `body_ready, refinesName, headerNames, headerTargets, links?,
       header := countedHeader, scalar := EndToEnd.scalarParameters parameters,
-      module? := if line && (!inline || countedHeader) then
+      module? := if (line || applies && papLine && callsClosure evaluation code) &&
+            (!inline || countedHeader) then
           (Module.members? evaluation index countedHeader).map fun members => moduleContext members
         else none
       papTargetsE? := Counted.papTargetsE? evaluation evaluationE index,

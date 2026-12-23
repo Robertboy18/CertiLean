@@ -162,12 +162,6 @@ def Tools.countedReadyAt (tools : Tools) (calleeE : Expr) (name : Name) (body : 
   return (mkAppN (mkConst ``ClosureBodyReadyOn.counted)
     (bodyParameters.set! 14 calleeE ++ #[mkConst ``Bool.true, body, bodyProof]), text)
 
-/-- `e = right` by `Eq.refl right`, checked by the kernel. -/
-def reflProof (equation : Expr) : MetaM Expr := do
-  let some (sort, _, right) := equation.eq?
-    | throwError "counted: unexpected equation {equation}"
-  mkExpectedTypeHint (mkApp2 (mkConst ``Eq.refl [← getLevel sort]) sort right) equation
-
 /-- The predicate `p` of a premise `∀ x ∈ l, p x`. -/
 def memberPredicate (type : Expr) : MetaM Expr := do
   let .forallE name domain (.forallE _ _ body _) _ := type
@@ -282,10 +276,11 @@ def Tools.callReady (tools : Tools) (calleeE : Expr) (name : Name) (declaration 
   let readyAt := tools.readyAt
   let some index := others.findIdx? (·.name == function)
     | throwError "counted: {name} calls {function}, which is not a callee of the module"
+  let joinedE ← Body.joinedCallee calleeE
   let checkedE ← mkAppM ``BodyModule.checkCall
-    #[profileE, othersModuleE, moduleDeclarations, calleeE, mkNatLit index, declaration, next]
+    #[profileE, othersModuleE, moduleDeclarations, joinedE, mkNatLit index, declaration, next]
   let ordinaryE := mkApp2 (mkConst ``ordinaryCall)
-    (mkApp3 (mkConst ``GeneratedCallee.directContext) programE runtimeE calleeE)
+    (mkApp3 (mkConst ``JoinedCallee.directContext) programE runtimeE joinedE)
     (mkApp2 (mkConst ``LetDecl.value) (mkConst ``Purity.impure) declaration)
   unless ← Body.kernelTrue checkedE do
     throwError "counted: the call of {function} in {name} fails the call check"

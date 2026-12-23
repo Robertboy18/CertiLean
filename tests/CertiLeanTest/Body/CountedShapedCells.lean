@@ -46,18 +46,20 @@ example :
       (.body (.once index next)) (.let declaration rest) = false := by
   simp [BodyModule.validateCountedShapedOnWith, BodyModule.validateCountedShapedAtWith,
     BodyModule.validateAt, BodyModule.validateAtWith, BodyModule.checkAt, BodyModule.checkAtWith,
+    BodyModule.checkBody,
     BodyModule.checkOnceRead, BodyModule.checkOnceReadAt]
 
 /-- After: over the module itself, the validator takes a once read of the module's once target
 `index` at a `body` leaf whose leaf check holds and whose rest passes `BodyModule.validateAt`. -/
-example (read : module.checkOnceRead callee index declaration = true)
+example (read : module.checkOnceRead callee.toJoinedCallee index declaration = true)
     (leafChecked : leaf (.let declaration rest) = true)
     (restChecked : module.validateAt profile P callee true next rest = true) :
     module.validateCountedShapedAtWith objectCases tails leaf profile layer shapes P callee
       (.body (.once index next)) (.let declaration rest) = true := by
-  simp only [BodyModule.validateAt, BodyModule.validateAtWith, Bool.and_eq_true] at restChecked
+  simp only [BodyModule.validateAt, BodyModule.validateAtWith, BodyModule.checkAtWith,
+    Bool.and_eq_true] at restChecked
   simp [BodyModule.validateCountedShapedAtWith, BodyModule.validateAt, BodyModule.validateAtWith,
-    BodyModule.checkAtWith, BodyWitness.holes, leafChecked, read, restChecked]
+    BodyModule.checkAtWith, BodyModule.checkBody, BodyWitness.holes, leafChecked, read, restChecked]
 
 /-- The once target is the module's: at a module with no once target `index`, the validator over
 the module rejects the once read too. -/
@@ -65,7 +67,7 @@ example (missing : module.onces[index]? = none) :
     module.validateCountedShapedAtWith objectCases tails leaf profile layer shapes P callee
       (.body (.once index next)) (.let declaration rest) = false := by
   simp [BodyModule.validateCountedShapedAtWith, BodyModule.validateAt, BodyModule.validateAtWith,
-    BodyModule.checkAt, BodyModule.checkAtWith, BodyModule.checkOnceRead,
+    BodyModule.checkAt, BodyModule.checkAtWith, BodyModule.checkBody, BodyModule.checkOnceRead,
     BodyModule.checkOnceReadAt, missing]
 
 end CertiLeanTest.Body.CountedShapedCells

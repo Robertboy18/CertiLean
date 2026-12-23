@@ -73,6 +73,7 @@ partial def tailHoles (current : Name) : BodyWitness → Code .impure → BodyWi
   | .arrayCall next, .let _ rest => .arrayCall (tailHoles current next rest)
   | .rowCall index next, .let _ rest => .rowCall index (tailHoles current next rest)
   | .isShared next, .let _ rest => .isShared (tailHoles current next rest)
+  | .apply next, .let _ rest => .apply (tailHoles current next rest)
   | .objectSet next, .oset _ _ _ rest _ => .objectSet (tailHoles current next rest)
   | .setTag next, .setTag _ _ rest _ => .setTag (tailHoles current next rest)
   | .rc next, .inc _ _ _ _ rest => .rc (tailHoles current next rest)
@@ -124,9 +125,8 @@ def addBodyReady (hooks : Module.Hooks) (f : Name) (member : Module.Member) (cod
   let readyType ← mkAppM ``CalleeBodyReady
     #[certificateE, programE, runtimeE, idsE, declarationsE, primitivesE, functionsE, calleeE,
       codeE]
-  let some unfolded ← unfoldDefinition? readyType
+  let some unfolded ← whnfUntil readyType ``CalleeBodyReadyWith
     | throwError "cannot unfold{indentExpr readyType}"
-  let unfolded ← whnfR unfolded
   unless unfolded.isAppOfArity ``CalleeBodyReadyWith 21 do
     throwError "unexpected statement{indentExpr unfolded}"
   let type := mkAppN unfolded.getAppFn (unfolded.getAppArgs.set! 18 (mkConst ``Bool.true))

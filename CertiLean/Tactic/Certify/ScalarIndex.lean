@@ -59,7 +59,7 @@ noncomputable def profile (k : ScalarKind) (input : Input) (inline : input.inlin
       (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.headerContractOver input inline globals
       ((DataRuntimeIncludes.dataRuntime _ _ _).lift _) with
-    tableCalls := some ⟨kind k, ⟨nodup⟩⟩ }
+    tableCalls := some ⟨[kind k], ⟨nodup⟩⟩ }
 
 /-- The operational claim on the caller's MPZ representation. -/
 def IndexedRefines (k : ScalarKind) (program : CheckedProgram)

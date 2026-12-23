@@ -1,0 +1,346 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.Source.Claim.AllTables
+
+/-!
+# The heap changes of the calls of the tables
+
+A step of an operation of a table of standard externs (`CallTable`) changes the heap in few ways: it
+keeps the state, allocates a counted object, changes a count, releases a reference, or gives a new
+payload to an object that is neither a constructor nor a big number. `State.TableStep` is the
+relation that these changes generate. A law of the calls of all tables is proved once, on this
+relation, and not once per operation.
+
+* `ArrayOp.Step.tableStep`, `NatCallOp.Step.tableStep`, `ExactOp.Step.tableStep`,
+  `RuntimeTable.tableStep`: every step of every table is a `State.TableStep`.
+* `LiteralEvaluation.tableStep`, `Source.Model.IntResult.tableStep`: so are the evaluation of a
+  literal and the built result of an `Int` operation.
+* `Primitives.withTables_call`: a call of `p.withTables` is a call of `p` or a `State.TableStep`.
+
+All results hold for every state and all primitives. Claim level: none by itself.
+-/
+
+namespace CertiLean.Runtime
+
+open Lean CertiLean.Source.Model
+
+/-- `state.TableStep later`: `later` is reached from `state` by the changes that the calls of the
+tables make: an allocation of a counted object, an increment, a decrement, the free of a counted
+object whose fields move into a copy, and a new payload for an object that is neither a constructor
+nor a big number, in any number. -/
+inductive State.TableStep : State → State → Prop
+  /-- The state is kept. -/
+  | refl (state : State) : TableStep state state
+  /-- Two changes in sequence. -/
+  | trans {first second third : State} (one : TableStep first second)
+      (two : TableStep second third) : TableStep first third
+  /-- A counted object is allocated. -/
+  | allocate (state : State) (object : HeapObject)
+      (counted : object.header.references ≠ .uncounted) : TableStep state (state.allocate object).1
+  /-- A count is raised. -/
+  | increment {value : Value} {count : Nat} {check persistent : Bool} {state later : State}
+      (step : Increment value count check persistent state later) : TableStep state later
+  /-- A count is lowered, and an object whose last reference goes is freed with its children. -/
+  | decrement {value : Value} {count : Nat} {check persistent : Bool} {objects : Option Nat}
+      {state later : State}
+      (step : ReferenceDecrement value count check persistent objects state later) :
+      TableStep state later
+  /-- A counted object is freed, and the counts of its fields stay. -/
+  | erase {state : State} {address : Address} {object : HeapObject}
+      (lookup : state.heap address = some object)
+      (counted : object.header.references ≠ .uncounted) :
+      TableStep state (state.eraseObject address)
+  /-- The payload of an object that is neither a constructor nor a big number is replaced. -/
+  | payload {state : State} {address : Address} {object : HeapObject} (payload : Payload)
+      (lookup : state.heap address = some object)
+      (notConstructor : ∀ objects words bytes, object.payload ≠ .constructor objects words bytes)
+      (notBig : ∀ number, object.payload ≠ .mpz number) :
+      TableStep state (state.replaceObject address { object with payload })
+
+/-- The evaluation of a literal is a `State.TableStep`: it keeps the state or allocates a counted
+object. -/
+theorem LiteralEvaluation.tableStep {limits : RuntimeLimits} {literal : Compiler.LCNF.LitValue}
+    {state later : State} {value : Value}
+    (evaluation : LiteralEvaluation limits literal state later value) : state.TableStep later := by
+  cases evaluation with
+  | natMPZ => exact .allocate _ _ (by simp [HeapObject.initialMPZ])
+  | string => exact .allocate _ _ (by simp [HeapObject.initialString])
+  | _ => exact .refl _
+
+/-- The built result of an `Int` operation is a `State.TableStep`: a small integer keeps the state,
+another one allocates a big number. -/
+theorem _root_.CertiLean.Source.Model.IntResult.tableStep {state later : State} {number : Int}
+    {value : Value} (result : IntResult state number later value) : state.TableStep later := by
+  rcases result with ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩
+  · exact .refl _
+  · exact .allocate _ _ (by simp [intObject, HeapObject.initialMPZ])
+
+/-- **Every step of an operation of the `Array` table is a `State.TableStep`.** It keeps the state,
+allocates its result, increments the element that it returns or copies, or writes in place the
+payload of an array object. -/
+theorem _root_.CertiLean.Source.Model.ArrayOp.Step.tableStep {op : ArrayOp} {values : List Value}
+    {state later : State} {result : Value} (step : op.Step values state later result) :
+    state.TableStep later := by
+  have write {address : Address} {object : HeapObject} {size capacity : Nat}
+      {elements : List Value} (payload : Payload) (lookup : state.heap address = some object)
+      (array : object.payload = .array size capacity elements) :
+      state.TableStep (state.replaceObject address { object with payload }) :=
+    .payload payload lookup (fun _ _ _ same => by cases array ▸ same)
+      fun _ same => by cases array ▸ same
+  cases op with
+  | mkEmpty | emptyWithCapacity =>
+      obtain ⟨_, _, _, _, allocated⟩ := step
+      obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
+      exact .allocate _ _ (by simp [arrayObject])
+  | replicate =>
+      obtain ⟨_, _, _, _, _, _, _, _, allocated, increment⟩ := step
+      obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
+      exact .trans (.allocate _ _ (by simp [arrayObject])) (.increment increment)
+  | extract | rawExtract | internalExtract =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, allocated⟩ := step
+      obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
+      exact .allocate _ _ (by simp [HeapObject.initialString])
+  | push =>
+      obtain ⟨_, _, _, _, _, _, _, _, lookup, _, array, _, _, rfl, _⟩ := step
+      exact write _ lookup array
+  | set | uset =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, lookup, _, array, _, _, _, rfl, _⟩ := step
+      exact write _ lookup array
+  | pop =>
+      obtain ⟨_, _, _, _, _, _, _, lookup, _, array, _, rfl, _⟩ := step
+      exact write _ lookup array
+  | swap =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, lookup, _, array, _, _, rfl, _⟩ := step
+      exact write _ lookup array
+  | swapIfInBounds =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, lookup, array, _, ⟨_, _, _, _, _, rfl⟩ | ⟨_, rfl⟩⟩ := step
+      · exact write _ lookup array
+      · exact .refl _
+  | getInternal | uget =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, increment⟩ := step
+      exact .increment increment
+  | thunkGet =>
+      obtain ⟨_, _, _, _, _, _, _, _, increment⟩ := step
+      exact .increment increment
+  | getBorrowed | ugetBorrowed | getBangBorrowed =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := step
+      exact .refl _
+  | size | usize | utf8ByteSize =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
+      exact .refl _
+  | decEq =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
+      exact .refl _
+  | utf8Get | utf8Next | utf8Prev | internalGet | internalNext =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
+      exact .refl _
+  | utf8Byte | decodeChar | internalByte =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
+      exact .refl _
+  | posNext =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
+      exact .refl _
+  | atEnd | internalAtEnd =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
+      exact .refl _
+  | length | internalLength =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
+      exact .refl _
+  | rawNextFast | rawGetFast =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
+      exact .refl _
+  | memcmp | memcmpLt | memcmpCompare =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+        _, _, _, rfl, _⟩ := step
+      exact .refl _
+
+/-- The release of at most one value is a `State.TableStep`. -/
+theorem SynchronousRelease.tableStep {value? : Option Value} {state later : State}
+    (release : SynchronousRelease value?.toList state [] later) : state.TableStep later := by
+  cases value? with
+  | none =>
+    cases release with
+    | refl => exact .refl _
+    | tail step => cases step
+  | some value =>
+    cases value with
+    | heap address => exact .decrement (.genericHeap (check := true) rfl release)
+    | tagged payload =>
+      cases release with
+      | tail step rest =>
+        cases step
+        cases rest with
+        | refl => exact .refl _
+        | tail step => cases step
+    | _ => cases release with | tail step => cases step
+
+/-- Increments of a list of values are a `State.TableStep`. -/
+theorem Increments.tableStep {values : List Value} {state later : State}
+    (increments : Increments values state later) : state.TableStep later := by
+  induction increments with
+  | nil => exact .refl _
+  | cons first _ rest => exact .trans (.increment first) rest
+
+/-- **The copy of an array is a `State.TableStep`.** An array with one reference is freed and its
+elements move into the copy. Otherwise the elements get one reference more, and the array loses
+one. -/
+theorem _root_.CertiLean.Source.Model.CopiesArray.tableStep
+    {rule : CompCert.V318.Concrete.Runtime.Contract.CopyRule} {address copy : Address}
+    {state later : State} (copies : CopiesArray rule address state later copy) :
+    state.TableStep later := by
+  obtain ⟨_, _, _, _, -, -, -, -, takes, allocated⟩ := copies
+  obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
+  refine .trans ?_ (.allocate _ _ (by simp [arrayObject]))
+  cases takes with
+  | moved lookup exclusive => exact .erase lookup (by rw [exclusive]; exact nofun)
+  | shared _ _ increments drop =>
+    refine .trans increments.tableStep ?_
+    cases drop with
+    | heap lookup less =>
+      exact .decrement (.genericHeap (check := true) rfl (.tail (.nonfinal lookup less) (.refl _ _)))
+
+/-- **Every write of an array in place is a `State.TableStep`**: the write of the payload, and the
+release of the element that is overwritten or dropped. -/
+theorem _root_.CertiLean.Source.Model.ArrayOp.WriteStep.tableStep {op : ArrayOp}
+    {values : List Value} {state later : State} {result : Value}
+    (write : op.WriteStep values state later result) : state.TableStep later := by
+  have payload {state : State} {address : Address} {object : HeapObject} {size capacity : Nat}
+      {elements : List Value} (payload : Payload) (lookup : state.heap address = some object)
+      (array : object.payload = .array size capacity elements) :
+      state.TableStep (state.replaceObject address { object with payload }) :=
+    .payload payload lookup (fun _ _ _ same => by cases array ▸ same)
+      fun _ same => by cases array ▸ same
+  have stored {address : Address} {index : Nat} {value : Value}
+      (stores : StoresElement address index value state later) : state.TableStep later := by
+    obtain ⟨_, _, _, _, old, _, -, -, array, -, -, -, release, lookup, rfl⟩ := stores
+    exact .trans (SynchronousRelease.tableStep (value? := some old) release)
+      (payload _ lookup array)
+  unfold ArrayOp.WriteStep at write
+  split at write
+  · obtain ⟨_, _, _, _, _, -, stores, -⟩ := write
+    exact stored stores
+  · obtain ⟨_, _, _, _, _, -, stores, -⟩ := write
+    exact stored stores
+  · obtain ⟨_, _, -, ⟨_, _, _, _, lookup, -, array, release⟩, -⟩ := write
+    exact .trans (payload _ lookup array) release.tableStep
+  · exact ArrayOp.Step.tableStep write
+  · exact ArrayOp.Step.tableStep write
+
+/-- **Every step of an operation of the `Array` table on arrays with any number of references is a
+`State.TableStep`.** -/
+theorem _root_.CertiLean.Source.Model.ArrayOp.CountedStep.tableStep {op : ArrayOp}
+    {values : List Value} {state later : State} {result : Value}
+    (step : op.CountedStep values state later result) : state.TableStep later := by
+  rcases step.cases with step | ⟨_, -, write | ⟨_, _, _, _, _, -, copies, write⟩⟩
+  · exact ArrayOp.Step.tableStep step
+  · exact write.tableStep
+  · exact .trans copies.tableStep write.tableStep
+
+/-- **Every step of an exported `Nat` function is a `State.TableStep`**: it evaluates a `Nat`
+literal. -/
+theorem _root_.CertiLean.Source.Model.NatCallOp.Step.tableStep {op : NatCallOp}
+    {values : List Value} {state later : State} {result : Value}
+    (step : op.Step values state later result) : state.TableStep later :=
+  have ⟨_, _, _, evaluation⟩ := step
+  evaluation.tableStep
+
+/-- **Every step of an exact quotient is a `State.TableStep`**: it builds a number. -/
+theorem _root_.CertiLean.Source.Model.ExactOp.Step.tableStep {op : ExactOp} {values : List Value}
+    {state later : State} {result : Value} (step : op.Step values state later result) :
+    state.TableStep later := by
+  cases op with
+  | nat =>
+      obtain ⟨_, _, _, _, _, -, -, -, -, evaluation⟩ := step
+      exact evaluation.tableStep
+  | int =>
+      obtain ⟨_, _, _, _, _, -, -, -, -, built⟩ := step
+      exact built.tableStep
+
+/-- **Every step of an operation of a runtime table is a `State.TableStep`.** The reads of scalar
+arrays, the hashes and the functions on scalars keep the state, the numbers and the addresses build
+their result, and a write of a byte array writes in place, or releases the old array and allocates
+the new one. -/
+theorem _root_.CertiLean.Source.Model.RuntimeTable.tableStep {kind : RuntimeTable} {op : kind.Op}
+    {values : List Value} {state later : State} {result : Value}
+    (step : kind.table.Step op values state later result) : state.TableStep later := by
+  cases kind with
+  | bytes => exact ByteArrayOp.Step.same (op := op) step ▸ .refl _
+  | floats => exact FloatOp.Step.same (op := op) step ▸ .refl _
+  | writes =>
+      change ByteWriteOp at op
+      have written (step : ByteWriteOp.WriteStep op values state later result) :
+          state.TableStep later := by
+        obtain ⟨_, _, _, _, _, -, -, lookup, -, bytes, -, run⟩ := step
+        cases run with
+        | skip => exact .refl _
+        | write =>
+            exact .payload _ lookup (fun _ _ _ same => by cases bytes ▸ same)
+              fun _ same => by cases bytes ▸ same
+        | copy _ _ _ _ drop =>
+            exact .trans (.decrement drop) (.allocate _ _ (by simp [ByteWriteOp.buffer]))
+      cases op with
+      | read op => exact ByteArrayOp.Step.same (op := op) step ▸ .refl _
+      | push => exact written step
+      | copySlice => exact written step
+  | numbers =>
+      change NumberOp at op
+      cases op with
+      | trailingZeros | natTrailingZeros =>
+          obtain ⟨_, _, -, -, -, evaluation⟩ := step
+          exact evaluation.tableStep
+      | toInt =>
+          obtain ⟨_, -, built⟩ := step
+          exact built.tableStep
+      | negSucc =>
+          obtain ⟨_, _, _, -, -, drop, built⟩ := step
+          exact .trans (.decrement drop) built.tableStep
+      | ofNatLT =>
+          obtain ⟨_, _, _, -, -, _, rfl, -⟩ := step
+          exact .refl _
+      | mixHash =>
+          obtain ⟨_, _, -, rfl, -⟩ := step
+          exact .refl _
+  | ip =>
+      change IPOp at op
+      obtain ⟨_, _, input, -, -, -, -, run⟩ := step
+      obtain rfl : (op.run input state).1 = later := congrArg Prod.fst run
+      cases op with
+      | parse p =>
+          simp only [IPOp.run]
+          cases p.read input with
+          | none => exact .refl _
+          | some address =>
+              exact .trans (.allocate _ _ (by simp [IPOp.vector, arrayObject]))
+                (.allocate _ _ (by simp [HeapObject.initialConstructor]))
+      | render => exact .allocate _ _ (by simp [HeapObject.initialString])
+  | scalars =>
+      obtain ⟨rfl, -⟩ := step
+      exact .refl _
+  | names =>
+      obtain rfl := NameOp.Step.state_eq (op := op) step
+      exact .refl _
+  | panics =>
+      change PanicOp at op
+      cases op
+      obtain ⟨_, message, _, _, -, -, taken, release⟩ := step
+      exact .trans (.increment taken) (SynchronousRelease.tableStep (value? := some message) release)
+
+/-! ## The calls of all tables -/
+
+/-- **A call of the primitives with all tables is a call of the primitives or a
+`State.TableStep`.** -/
+theorem Primitives.withTables_call {p : Primitives} {function : Name} {values : List Value}
+    {state later : State} {result : Value}
+    (call : p.withTables.call function values state later result) :
+    p.call function values state later result ∨ state.TableStep later := by
+  rcases call with (((base | ⟨_, -, step⟩) | ⟨_, -, step⟩) | ⟨_, -, step⟩) | ⟨_, _, -, step⟩
+  · exact .inl base
+  · exact .inr (ArrayOp.CountedStep.tableStep step)
+  · exact .inr (NatCallOp.Step.tableStep step)
+  · exact .inr (ExactOp.Step.tableStep step)
+  · exact .inr (RuntimeTable.tableStep step)
+
+end CertiLean.Runtime

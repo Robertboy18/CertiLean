@@ -141,4 +141,12 @@ theorem raise_run :
 #guard_msgs in
 #assert_axioms raise_run
 
+-- What the report says of the claim from argument trees: the scalar fields of the trees are zero.
+/--
+info: the run from the initial world, with the caller memory and the arguments laid out from the trees
+(EndToEnd.CountedTreeRuns); every scalar and size_t field of their constructor objects is zero
+-/
+#guard_msgs (whitespace := lax) in
+run_meta logInfo (CertiLeanCertify.claimReport (← getEnv) ``raise.certified.refines_trees).2
+
 end CertiLeanTest.Certify.CountedRouteRun

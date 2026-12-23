@@ -289,7 +289,7 @@ theorem casesDecUnreach_lifted (primitives primitives' : Runtime.Primitives) :
     .decrement hread rfl .unreachable
   have hexec : Exec (Source.ghostRC (Runtime.model primitives)) JoinEnv.empty Invariant.oneCell
       (casesDefault decUnreach) (.unreachable Invariant.oneCell) :=
-    .cases hread rfl rfl hexec
+    .cases hread (Runtime.Value.readTag?_of_caseTag? rfl fun _ => by decide) rfl hexec
   refine Invariant.Holds.lift_finalTree (names := [(uniqFVarId 1).name])
     (vars := [uniqFVarId 1]) (.cases fun alt halt => ?_) hexec Invariant.oneCell_holds
     (fuel := 3) (ctx := emptyCtx) rfl (by simp [Invariant.ownedP]) (by decide)

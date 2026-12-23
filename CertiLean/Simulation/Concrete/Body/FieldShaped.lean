@@ -501,7 +501,7 @@ variable {program : CheckedProgram} {runtime : Runtime.Interface}
 the discriminant. -/
 theorem checkCases_uint8 {callee : GeneratedCallee program runtime} {discriminant : FVarId}
     {alternatives : List (Alt .impure)}
-    (checked : checkCases callee discriminant alternatives = true)
+    (checked : checkCases callee.toJoinedCallee discriminant alternatives = true)
     (route : caseAlternativesUseSwitch alternatives = false) :
     callee.directContext.localType discriminant = some ImpureType.uint8 := by
   unfold checkCases at checked
@@ -545,7 +545,7 @@ def BodyModule.validateFieldShaped
   | .objectTag arms, code =>
       match code with
       | .cases (.mk typeName resultType discriminant alternatives) =>
-          (checkCases callee discriminant alternatives.toList &&
+          (checkCases callee.toJoinedCallee discriminant alternatives.toList &&
               !caseAlternativesUseSwitch alternatives.toList &&
               BodyModule.validateFieldShapedArms profile module layer shapes claims P calls callee
                 arms alternatives.toList) ||

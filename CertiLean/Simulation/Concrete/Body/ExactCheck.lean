@@ -56,7 +56,7 @@ identifier of `op.symbol` in the LP64 context (`functionAt`), and the `let` pass
 `checkExternCall` at that function, at the C name `op.symbol`, with the drop mask `op.dropped`
 and a result that emits to `lean_object *`. -/
 def _root_.CertiLean.Source.Model.ExactOp.checkCall (program : CheckedProgram)
-    {runtime : Runtime.Interface} (callee : GeneratedCallee program runtime)
+    {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
     (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
   match declaration.value with
   | .fap name arguments =>
@@ -112,10 +112,10 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {program : CheckedProgram} {runtime : Runtime.Interface}
   {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
   {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-  {callee : GeneratedCallee program runtime} {counted : Bool}
+  {callee : JoinedCallee program runtime} {counted : Bool}
   {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-  {tails drops : Bool}
+  {tails drops applies : Bool}
 
 /-- **`ExactOp.checkCall` is sound.** In a program with distinct definition names, at every
 primitives whose calls are modeled extern steps (`externCalls`), a `let` that passes
@@ -133,10 +133,10 @@ theorem _root_.CertiLean.Source.Model.ExactOp.checkCall_sound
           Source.Model.Prim name arguments state finalState result)
     (checked : Source.Model.ExactOp.checkCall program callee P declaration next = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold Source.Model.ExactOp.checkCall at checked
   split at checked
   · rename_i name arguments valueShape

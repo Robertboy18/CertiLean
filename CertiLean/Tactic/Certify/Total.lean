@@ -275,6 +275,25 @@ def _root_.CertiLean.EndToEnd.ScalarRow.scalarConstructor : ScalarRow → Name
   | .uint32 => ``CertiLean.Runtime.Scalar.uint32
   | .uint64 => ``CertiLean.Runtime.Scalar.uint64
   | .usize => ``CertiLean.Runtime.Scalar.usize
+  | .float => ``CertiLean.Runtime.Scalar.floatBits
+  | .float32 => ``CertiLean.Runtime.Scalar.float32Bits
+
+/-- The row of an unsigned integer kind. -/
+def _root_.CertiLean.EndToEnd.ScalarRow.ofKind : Source.ScalarKind → ScalarRow
+  | .uint8 => .uint8
+  | .uint16 => .uint16
+  | .uint32 => .uint32
+  | .uint64 => .uint64
+  | .usize => .usize
+
+/-- The unsigned integer kind of a row, `none` for a floating-point row. -/
+def _root_.CertiLean.EndToEnd.ScalarRow.kind? : ScalarRow → Option Source.ScalarKind
+  | .uint8 => some .uint8
+  | .uint16 => some .uint16
+  | .uint32 => some .uint32
+  | .uint64 => some .uint64
+  | .usize => some .usize
+  | .float | .float32 => none
 
 /-! ## The scope of `f.certified.total`
 
@@ -407,10 +426,11 @@ structure TotalStatement where
 /-- The Lean types `f.certified.total` encodes as a `Runtime.Scalar`: a row of an unsigned integer
 type, `Bool` (the byte `b.toUInt8`), `Char` (the `UInt32` code point `c.val`), an enumeration
 (the byte of its constructor index) and a structure whose one field is such a type (the scalar of
-the field). -/
+the field). `Float` and `Float32` are not such types: a NaN has more than one scalar, so the scalar
+is no function of the value. -/
 inductive LeanScalar where
   /-- `UInt8`, `UInt16`, `UInt32`, `UInt64` (the value) or `USize` (its `toUInt64`). -/
-  | row (row : ScalarRow)
+  | row (kind : Source.ScalarKind)
   /-- `Bool`, as the byte `b.toUInt8`. -/
   | bool
   /-- `Char`, as the `UInt32` word of its code point `c.val`, the type `uint32_t` of the C
@@ -619,7 +639,7 @@ partial def ofType? (type : Expr) : MetaM (Option LeanScalar) := do
   if let .const name [] := type then
     if name == ``Bool then return some .bool
     if name == ``Char then return some .char
-    if let some r := ScalarRow.ofTypeName name then return some (.row r)
+    if let some kind := (ScalarRow.ofTypeName name).bind (·.kind?) then return some (.row kind)
     if let some constructors := byteEnumeration? (← getEnv) name then return some (.enum name constructors)
   wrap? type
 where
@@ -659,7 +679,7 @@ def wrapSignature (f : Name) : MetaM Bool := do
 
 /-- The row of the impure LCNF parameter of a `LeanScalar`. -/
 def impureRow : LeanScalar → ScalarRow
-  | .row r => r
+  | .row kind => .ofKind kind
   | .decision _ | .bool | .enum .. => .uint8
   | .char => .uint32
   | .wrap _ _ _ inner => inner.impureRow
@@ -680,7 +700,7 @@ def value (x : Expr) (scalar : LeanScalar) : Expr :=
 /-- The `Runtime.Scalar` of the value `x` of a `LeanScalar`. -/
 def encode (x : Expr) : LeanScalar → Expr
   | .row .usize => mkApp (mkConst ``CertiLean.Runtime.Scalar.usize) (mkApp (mkConst ``USize.toUInt64) x)
-  | .row r => mkApp (mkConst r.scalarConstructor) x
+  | .row kind => mkApp (mkConst (ScalarRow.ofKind kind).scalarConstructor) x
   | .decision p => mkApp (mkConst ``CertiLean.Runtime.Scalar.uint8)
       (mkApp (mkConst ``Bool.toUInt8) (mkApp2 (mkConst ``Decidable.decide) p x))
   | .bool => mkApp (mkConst ``CertiLean.Runtime.Scalar.uint8) (mkApp (mkConst ``Bool.toUInt8) x)

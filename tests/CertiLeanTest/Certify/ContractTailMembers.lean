@@ -56,8 +56,7 @@ every module whose bodies pass the kernel checks of the route; `gcdSum` is one e
 root is a module of one definition, which the route takes the same way, with the same claim, and
 so is `clzShiftMod`, the shape of `BitVec.clzAuxRec` over `Nat` with the bit test written as a
 shift and the reduction `% 2 ^ w` written out. `logs` calls `Nat.log2` in a loop that builds a
-list: its `let`s fail `countedBigLetsModule`, and the route has no claim with the deep sets and
-the calls of the table, so it keeps the error of the contract module route.
+list. The counted route certifies the loop with the table of number operations.
 -/
 
 namespace CertiLeanTest.Certify.ContractTailMembers
@@ -277,6 +276,14 @@ where
 
 /-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ContractTailMembers.logs (witness value (hole), without node checks): let _x.12 := CertiLeanTest.Certify.ContractTailMembers.logs.loop n.10 _uniq.11; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: the witness value (call 2 (cases [rc (leaf), value (call 4 (rc (hole)))])) of the member CertiLeanTest.Certify.ContractTailMembers.logs.loop has holes under the contract profile -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes logs
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean logs
+example := (logs.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ true)
 
 end CertiLeanTest.Certify.ContractTailMembers

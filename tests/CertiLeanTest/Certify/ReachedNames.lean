@@ -22,6 +22,11 @@ the certification added it (`CertiLeanCertify.claimTheorem` at
 * an ordinary definition with that suffix, used as a dependency of another definition;
 * a theorem with that name that states a claim about another function;
 * a namesake of the generated claim with an extra hypothesis.
+
+The certification of `f` also adds certificates of the callees, the initializers and the nested
+modules that it needs, below `f.certified` (`CertiLean.Tactic.Certify.certificateParts`), some with a
+second `certified` in their names. All of them belong to `f`, the first function that has one of the
+forms of a certificate; a whole certification is checked in `CertiLeanTest.Certify.FilledCells`.
 -/
 
 namespace CertiLean.Tactic.ReachedNamesTests
@@ -59,6 +64,23 @@ def table.certified.module_statics : UInt32 := 7
 -- The tables of a module route are named like certificates too.
 #guard [`module_statics, `cells, `tables_statics, `tables_cells].all fun suffix =>
   certificateOwner? (``table ++ `certified ++ suffix) == some ``table
+
+-- The certificates of the functions that the certification of `f` or `A` needs belong to `f` or `A`,
+-- whatever their own names end in.
+#guard [(`f.certified.input, some `f), (`f.certified.callee.input, some `f),
+    (`f.certified.callee.g.input, some `f), (`f.certified.callee.g.certified.input, some `f),
+    (`f.certified.initAt.c.certified.input, some `f), (`f.certified.nested.init.c.code_eq, some `f),
+    (`A.certified.initAt.c.certified.callee.g.refines, some `A)].all fun (name, owner?) =>
+  certificateOwner? name == owner?
+
+-- No certificate: no function before `certified`, no name after it, a name directly below it that is
+-- not reserved, and an auxiliary constant of the elaborator. A function whose name has the component
+-- `certified` followed by no part of a certificate is the owner of its own certificates.
+#guard [(`certified.input, none), (`A.certified, none), (`f.certified.mine, none),
+    (`f.certified.callee.g.input._proof_1, none), (`f.certified.nested.value.eq_1, none),
+    (`f.certified.nested.value.eq_def, none),
+    (`f.certified.g.certified.input, some `f.certified.g)].all fun (name, owner?) =>
+  certificateOwner? name == owner?
 
 /--
 error: certilean: R (record): CertiLean.Tactic.ReachedNamesTests.table.certified.module_statics exists already; certilean adds it

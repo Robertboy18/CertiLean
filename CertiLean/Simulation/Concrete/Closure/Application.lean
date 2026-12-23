@@ -40,15 +40,14 @@ the whole C call of `lean_apply_n`:
   callee that computes (`Computes`) a related result from the calling state back to it is one;
   `CalleesRun.of_computes`: so `CalleesRun` holds when every call keeps the state and its callee,
   found at the code map, has the callee type of `lean_apply_n` and computes a related result.
-* `exists_sharedCall` and `exists_exclusiveCall`: under `CalleesRun`, a shared saturating
-  application whose closure count is not final before its release, and an exclusive one whose
-  callee leaves the closure object in place, are the external call of `lean_apply_n` in
+* `exists_sharedCallWith` and `exists_exclusiveCallWith`: under `CalleesRunWith` (below), a shared
+  saturating application whose closure stays allocated at the release, and every exclusive one, are
+  the external call of `lean_apply_n` in
   `ClosureApplicationRuntimeLayer.extend program base` (the rules `shared` and `exclusive` of
   `ClosureApplicationRuntimeLayer.Call`), keeping the allocation relation, `CountsReady 0` and the
   closure blocks, with a related result.
 * `countedApplicationsRefine`: hence `CountedApplicationsRefine` at headroom 0 for those
-  applications (`MatchedApplyClosure call`: for a shared one, the closure object is still in the
-  heap afterwards, so its count was not final before the release), for every program and every
+  applications (`MatchedApplyClosure call`), for every program and every
   call relation whose calls run (`CalleesRun`) and keep the caller's locals.
 * `CountedApplicationsRefineWith`: the same contract with further premises `extra`, which hold
   before the call and after it; `CountedApplicationsRefine` is its case at `extra := []`.
@@ -59,8 +58,8 @@ the whole C call of `lean_apply_n`:
   block; `exists_sharedCallWith`, `exists_exclusiveCallWith` and `countedApplicationsRefineWith`:
   the external call of `lean_apply_n` and the contract at `extra` under `CalleesRunWith`, for every
   `extra` whose members survive the increments of the fixed arguments, the non-final release and
-  the free of the closure (`KeepsIncrementZero`, `KeepsDecrement`, `KeepsRelease`). Each result
-  without `With` is its case at `extra := []`.
+  the free of the closure (`KeepsIncrementZero`, `KeepsDecrement`, `KeepsRelease`).
+  `CalleesRun.of_computes` and `countedApplicationsRefine` are the cases at `extra := []`.
 
 Every result holds for every program, every closure, every arity and every `n`. Claim level (1).
 -/
@@ -103,16 +102,28 @@ private theorem argumentsRelation_append {allocation : BlockAllocation}
   | nil => exact related'
   | cons head _ ih => exact .cons head ih
 
+/-- A closure object of a well-formed state has the closure tag. -/
+private theorem closureTag_of_wellFormed {limits : CertiLean.RuntimeLimits}
+    {state : CertiLean.Runtime.State} (wellFormed : state.WellFormed limits)
+    {address : SourceAddress} {object : CertiLean.Runtime.HeapObject} {function : Name}
+    {arity : Nat} {fixedArgs : List SourceValue} (lookup : state.heap address = some object)
+    (payload : object.payload = .closure function arity fixedArgs) :
+    object.header.tag = CertiLean.Runtime.SpecialTag.closure.encode := by
+  have valid := (wellFormed.validObjects address object lookup).2
+  rw [payload] at valid
+  exact valid.1
+
 /-- **The closure block of an exclusive application (claim level (1)).** Let
-`exclusiveApplyClosure call closure arguments state state' result` hold, the closure objects of
+`exclusiveApplyClosure call closure arguments state state' result` hold in a well-formed `state`,
+the closure objects of
 `state.heap` be related to their blocks in `memory` with the code map `code`, and the C values
 `closureValue :: argumentValues` be related to `closure :: arguments` in `allocation`. Then the
 closure is the heap address `address` of an object of `function` with the fixed arguments
 `fixedArgs`; `closureValue` is the pointer to its block; `lean_apply_n` on `closureValue` and
 `argumentValues` reaches the exclusive saturating call of `code function` on `targets ++
 argumentValues` (`ApplyExclusiveCall`), where `targets ++ argumentValues` is related to
-`fixedArgs ++ arguments`; `call function (fixedArgs ++ arguments)` goes from `state` to
-`returnState` with `result`, and `state'` is `returnState` with the closure object erased. -/
+`fixedArgs ++ arguments`; and `call function (fixedArgs ++ arguments)` goes from `state` with the
+closure object erased to `state'` with `result`. -/
 theorem decode_exclusiveApplyClosure
     {call : Name → List SourceValue → CertiLean.Runtime.State → CertiLean.Runtime.State →
       SourceValue → Prop}
@@ -122,18 +133,18 @@ theorem decode_exclusiveApplyClosure
     {closureValue : Value} {argumentValues : List Value}
     (applied :
       CertiLean.Runtime.exclusiveApplyClosure call closure arguments state state' result)
+    {limits : CertiLean.RuntimeLimits} (wellFormed : state.WellFormed limits)
     (closures : EmbeddedClosureHeapRelation allocation.embedding code state.heap memory)
     (related :
       allocation.ArgumentsRelation (closure :: arguments) (closureValue :: argumentValues)) :
-    ∃ address function fixedArgs returnState targets,
+    ∃ address function fixedArgs targets,
       closureValue = .pointer (allocation.embedding address) Offset.zero ∧
         ApplyExclusiveCall memory closureValue argumentValues (code function)
           (targets ++ argumentValues) fixedArgs.length ∧
         allocation.ArgumentsRelation (fixedArgs ++ arguments) (targets ++ argumentValues) ∧
-        call function (fixedArgs ++ arguments) state returnState result ∧
-        state' = returnState.eraseObject address := by
-  obtain ⟨address, object, function, fixedArgs, returnState, rfl, lookup, exclusive, payload,
-    positive, bound, run, rfl⟩ := applied
+        call function (fixedArgs ++ arguments) (state.eraseObject address) state' result := by
+  obtain ⟨address, object, function, fixedArgs, rfl, lookup, exclusive, payload, positive, bound,
+    run⟩ := applied
   cases related with
   | cons closureRelated argumentsRelated =>
     obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp closureRelated
@@ -141,11 +152,12 @@ theorem decode_exclusiveApplyClosure
     have block := closures address object function _ fixedArgs lookup payload
     rw [← length] at block
     obtain ⟨targets, applyCall, targetsLength, targetsRelated⟩ :=
-      block.exists_applyExclusiveCall argumentValues exclusive (by rw [length]; exact positive)
+      block.exists_applyExclusiveCall argumentValues exclusive
+        (closureTag_of_wellFormed wellFormed lookup payload) (by rw [length]; exact positive)
         (by rw [length]; exact bound)
-    exact ⟨address, function, fixedArgs, returnState, targets, rfl, applyCall,
+    exact ⟨address, function, fixedArgs, targets, rfl, applyCall,
       argumentsRelation_append (argumentsRelation_of_getElem? targetsLength targetsRelated)
-        argumentsRelated, run, rfl⟩
+        argumentsRelated, run⟩
 
 /-- The count word of an object whose count is not the single-threaded count 1 is not 1. -/
 private theorem countWord_ne_one {references : CertiLean.Runtime.RefCount} {rc : Int32}
@@ -178,8 +190,8 @@ closure is the heap address `address` of an object of `function` with the fixed 
 `m_arity` is `fixedArgs.length + argumentValues.length` (at most `closureMaxArgs`, with
 `argumentValues` nonempty), whose `m_num_fixed` is `fixedArgs.length`, whose `m_fun` is
 `code function`, and whose `m_objs` load as `fixed`, related to `fixedArgs`; the source increments
-`fixedArgs` from `state` to `incremented`, calls `function` on `fixedArgs ++ arguments` from there
-to `returnState` with `result`, and decrements the closure from `returnState` to `state'`. -/
+`fixedArgs` from `state` to `incremented`, decrements the closure from there to `released`, and
+calls `function` on `fixedArgs ++ arguments` from `released` to `state'` with `result`. -/
 theorem decode_sharedApplyClosure
     {call : Name → List SourceValue → CertiLean.Runtime.State → CertiLean.Runtime.State →
       SourceValue → Prop}
@@ -192,7 +204,7 @@ theorem decode_sharedApplyClosure
     (closures : EmbeddedClosureHeapRelation allocation.embedding code state.heap memory)
     (related :
       allocation.ArgumentsRelation (closure :: arguments) (closureValue :: argumentValues)) :
-    ∃ address function fixedArgs incremented returnState fixed count,
+    ∃ address function fixedArgs incremented released fixed count,
       closureValue = .pointer (allocation.embedding address) Offset.zero ∧
         memory.load .int32 (allocation.embedding address) 0 = some (.int count) ∧ count ≠ 1 ∧
         0 < argumentValues.length ∧
@@ -206,11 +218,11 @@ theorem decode_sharedApplyClosure
           some fixed ∧
         allocation.ArgumentsRelation fixedArgs fixed ∧
         CertiLean.Runtime.Increments fixedArgs state incremented ∧
-        call function (fixedArgs ++ arguments) incremented returnState result ∧
-        CertiLean.Runtime.ReferenceDecrement (.heap address) 1 false false none returnState
-          state' := by
-  obtain ⟨address, object, function, fixedArgs, incremented, returnState, rfl, lookup, notOne,
-    payload, positive, bound, increments, run, release⟩ :=
+        CertiLean.Runtime.ReferenceDecrement (.heap address) 1 false false none incremented
+          released ∧
+        call function (fixedArgs ++ arguments) released state' result := by
+  obtain ⟨address, object, function, fixedArgs, incremented, released, rfl, lookup, notOne,
+    payload, positive, bound, increments, release, run⟩ :=
     CertiLean.Runtime.sharedApplyClosure_iff_referenceDecrement.mp applied
   cases related with
   | cons closureRelated argumentsRelated =>
@@ -221,13 +233,13 @@ theorem decode_sharedApplyClosure
     obtain ⟨fixed, loads, fixedLength, fixedRelated⟩ :=
       block.exists_closureArgumentLoads fixedArgs.length 0 (by omega)
     obtain ⟨rc, rcRead, encodes⟩ := block.rcRead
-    exact ⟨address, function, fixedArgs, incremented, returnState, fixed, rc.toUInt32, rfl,
+    exact ⟨address, function, fixedArgs, incremented, released, fixed, rc.toUInt32, rfl,
       rcRead, countWord_ne_one encodes notOne, by rw [length]; exact positive,
       by rw [length]; exact bound, block.arityRead, block.fixedCountRead, block.functionRead,
       loads,
       argumentsRelation_of_getElem? fixedLength fun index sourceValue targetValue sourceLookup =>
         fixedRelated index sourceValue targetValue (by simpa using sourceLookup),
-      increments, run, release⟩
+      increments, release, run⟩
 
 /--
 `CountedStoppedCallRunWith program base projectionIds code function headroom extra arguments state
@@ -428,8 +440,11 @@ theorem CalleesRun.of_computes {program : CheckedProgram} {base : Runtime.Interf
     CalleesRun program base projectionIds code call :=
   CalleesRunWith.of_computes quiet computes (fun _ member => nomatch member)
 
-/-- The shared case of `lean_apply_n` at further premises: as `exists_sharedCall`, under
-`CalleesRunWith` at `extra`, from a memory that satisfies every member of `extra`, to one that does,
+/-- The shared case of `lean_apply_n`, at every arity, for every program and closure: under
+`CalleesRunWith` at `extra`, a shared saturating application whose closure has a count that a
+decrement leaves nonzero is the external call of `lean_apply_n` in
+`ClosureApplicationRuntimeLayer.extend program base`, keeping the allocation relation, `CountsReady
+0` and the closure blocks, from a memory that satisfies every member of `extra`, to one that does,
 when every member of `extra` survives the increments of the fixed arguments (`KeepsIncrementZero`)
 and the non-final release of the closure (`KeepsDecrement`). -/
 theorem exists_sharedCallWith {program : CheckedProgram} {base : Runtime.Interface}
@@ -452,11 +467,7 @@ theorem exists_sharedCallWith {program : CheckedProgram} {base : Runtime.Interfa
     (related :
       allocation.ArgumentsRelation (closure :: arguments) (closureValue :: argumentValues))
     (length_eq : argumentValues.length = arity.value)
-    (live : ∀ address returnState, closure = .heap address →
-      CertiLean.Runtime.ReferenceDecrement (.heap address) 1 false false none returnState
-        state' →
-      ∃ returned, returnState.heap address = some returned ∧
-        ¬ returned.header.references.Final)
+    (nonfinal : CertiLean.Runtime.SharedClosureKept closure state)
     (increments : ∀ premise ∈ extra, KeepsIncrementZero premise)
     (decrements : ∀ premise ∈ extra, KeepsDecrement premise) :
     ∃ resultValue finalMemory finalAllocation,
@@ -470,8 +481,8 @@ theorem exists_sharedCallWith {program : CheckedProgram} {base : Runtime.Interfa
         EmbeddedClosureHeapRelation finalAllocation.embedding code state'.heap finalMemory ∧
         (∀ premise ∈ extra, premise finalAllocation state' finalMemory) ∧
         finalAllocation.ValueRelation result resultValue := by
-  obtain ⟨address, object, function, fixedArgs, incremented, returnState, rfl, lookup, notOne,
-    payload, positive, bound, sourceIncrements, run, release⟩ :=
+  obtain ⟨address, object, function, fixedArgs, incremented, released, rfl, lookup, notOne,
+    payload, positive, bound, sourceIncrements, release, run⟩ :=
     CertiLean.Runtime.sharedApplyClosure_iff_referenceDecrement.mp shared
   cases related with
   | cons closureRelated argumentsRelated =>
@@ -484,54 +495,50 @@ theorem exists_sharedCallWith {program : CheckedProgram} {base : Runtime.Interfa
     argumentsRelation_of_getElem? fixedLength fun index sourceValue targetValue sourceLookup =>
       fixedLoaded index sourceValue targetValue (by simpa using sourceLookup)
   obtain ⟨rc, rcRead, encodes⟩ := block.rcRead
-  obtain ⟨callMemory, fixedIncrements, callRelation, callCounts, callPreserved, callKeeps⟩ :=
+  obtain ⟨incrementedMemory, fixedIncrements, incrementedRelation, incrementedCounts,
+    incrementedPreserved, incrementedKeeps⟩ :=
     exists_fixedIncrements relation counts sourceIncrements fixedRelated
-  have callClosures :=
-    callKeeps _ (EmbeddedClosureHeapRelation.keepsIncrementZero code) closures
-  have callHeld : ∀ premise ∈ extra, premise allocation incremented callMemory :=
-    fun premise member => callKeeps premise (increments premise member) (held premise member)
+  obtain ⟨later, laterLookup, -, laterNonfinal⟩ :=
+    sourceIncrements.keepsNonfinal lookup (nonfinal address object rfl lookup)
+  have notFinal : ¬ later.header.references.Final := by
+    generalize later.header.references = references at laterNonfinal
+    intro final
+    cases final <;> cases laterNonfinal
+  obtain ⟨callMemory, closureRelease, callRelation, callCounts, releasePreserved, releaseKeeps⟩ :=
+    exists_nonfinalRelease incrementedRelation incrementedCounts laterLookup notFinal release
+  have callPreserved := incrementedPreserved.trans releasePreserved
+  have callClosures := releaseKeeps _ (EmbeddedClosureHeapRelation.keepsDecrement code)
+    (incrementedKeeps _ (EmbeddedClosureHeapRelation.keepsIncrementZero code) closures)
+  have callHeld : ∀ premise ∈ extra, premise allocation released callMemory :=
+    fun premise member => releaseKeeps premise (decrements premise member)
+      (incrementedKeeps premise (increments premise member) (held premise member))
   obtain ⟨calleeFunction, calleeLookup, calleeType, calleeRun⟩ := callees _ _ _ _ _ run
-  obtain ⟨resultValue, returnMemory, returnAllocation, traces, steps, silent, extended,
-    returnPreserved, returnRelation, returnCounts, returnClosures, returnHeld, resultRelated⟩ :=
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, silent, extended,
+    returnPreserved, finalRelation, finalCounts, finalClosures, finalHeld, resultRelated⟩ :=
     calleeRun reserved allocation callMemory (fixed ++ argumentValues) callRelation callCounts
       callClosures callHeld
       (fun block member => callPreserved.validBlock (reservedValid block member))
       (argumentsRelation_append fixedRelated argumentsRelated)
-  obtain ⟨returned, returnLookup, notFinal⟩ := live address returnState rfl release
-  obtain ⟨finalMemory, finalRelease, finalRelation, finalCounts, finalPreserved, finalKeeps⟩ :=
-    exists_nonfinalRelease returnRelation returnCounts returnLookup notFinal release
-  have embedding_eq : returnAllocation.embedding address = allocation.embedding address :=
-    extended.toBlock_eq below
-  rw [embedding_eq] at finalRelease
   have total : fixedArgs.length + arity.value = fixedArgs.length + arguments.length := by
     omega
-  refine ⟨resultValue, finalMemory, returnAllocation,
+  exact ⟨resultValue, finalMemory, finalAllocation,
     ClosureApplicationRuntimeLayer.call_external
       (.shared rfl rfl length_eq (by rw [total]; exact bound) rcRead
-        (countWord_ne_one encodes notOne) (by rw [total]; exact block.arityRead)
-        block.fixedCountRead block.functionRead loads fixedIncrements calleeLookup
-        (by rw [calleeType, List.length_append, total]) steps silent rfl finalRelease),
-    extended, (callPreserved.trans returnPreserved).trans finalPreserved, finalRelation,
-    finalCounts, finalKeeps _ (EmbeddedClosureHeapRelation.keepsDecrement code) returnClosures,
-    fun premise member =>
-      finalKeeps premise (decrements premise member) (returnHeld premise member),
-    resultRelated⟩
+        (countWord_ne_one encodes notOne)
+        (block.closureTagRead (closureTag_of_wellFormed relation.sourceWellFormed lookup payload))
+        (by rw [total]; exact block.arityRead)
+        block.fixedCountRead block.functionRead loads fixedIncrements closureRelease calleeLookup
+        (by rw [calleeType, List.length_append, total]) steps silent rfl),
+    extended, callPreserved.trans returnPreserved, finalRelation, finalCounts, finalClosures,
+    finalHeld, resultRelated⟩
 
-/-- The external call of `lean_apply_n` at no further premise: the conclusion of
-`exists_sharedCallWith` or `exists_exclusiveCallWith` without its conjunct on the further premises
-(the seventh of eight). -/
-private theorem externalCall_of_nil {α β γ : Sort _}
-    {called extended framed relatedState counted closed held valued : α → β → γ → Prop}
-    (call : ∃ a b c, called a b c ∧ extended a b c ∧ framed a b c ∧ relatedState a b c ∧
-      counted a b c ∧ closed a b c ∧ held a b c ∧ valued a b c) :
-    ∃ a b c, called a b c ∧ extended a b c ∧ framed a b c ∧ relatedState a b c ∧
-      counted a b c ∧ closed a b c ∧ valued a b c :=
-  let ⟨a, b, c, h₁, h₂, h₃, h₄, h₅, h₆, _, h₇⟩ := call
-  ⟨a, b, c, h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩
-
-section ExistsSharedCall
-
-variable
+/-- The exclusive case of `lean_apply_n`, at every arity, for every program and closure: under
+`CalleesRunWith` at `extra`, an exclusive saturating application is the external call of
+`lean_apply_n` in `ClosureApplicationRuntimeLayer.extend program base`, keeping the allocation
+relation, `CountsReady 0` and the closure blocks, from a memory that satisfies every member of
+`extra`, to one that does, when every member of `extra` survives the free of the closure
+object (`KeepsRelease`). -/
+theorem exists_exclusiveCallWith
     {program : CheckedProgram} {base : Runtime.Interface}
     {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
     {allocation : BlockAllocation} {code : Name → Value}
@@ -541,47 +548,6 @@ variable
     {state state' : CertiLean.Runtime.State} {result : SourceValue} {memory : Memory.State}
     {closureValue : Value} {argumentValues : List Value}
     {arity : ClosureApplicationHeaderClight.FixedArity}
-
-include program base ids reserved allocation code call closure arguments state state' result memory
-    closureValue argumentValues arity
-
-/-- The shared case of `lean_apply_n`, at every arity, for every program and closure: under
-`CalleesRun`, a shared saturating application whose closure count before its release is not final
-is the external call of `lean_apply_n` in `ClosureApplicationRuntimeLayer.extend program base`,
-keeping the allocation relation, `CountsReady 0` and the closure blocks. -/
-theorem exists_sharedCall
-    (callees : CalleesRun program base ids code call)
-    (shared : CertiLean.Runtime.sharedApplyClosure call closure arguments state state' result)
-    (relation : AllocationStateRelation ids reserved allocation state memory)
-    (counts : CountsReady 0 allocation state memory)
-    (closures : EmbeddedClosureHeapRelation allocation.embedding code state.heap memory)
-    (reservedValid : ∀ block, reserved block → memory.validBlock block)
-    (related :
-      allocation.ArgumentsRelation (closure :: arguments) (closureValue :: argumentValues))
-    (length_eq : argumentValues.length = arity.value)
-    (live : ∀ address returnState, closure = .heap address →
-      CertiLean.Runtime.ReferenceDecrement (.heap address) 1 false false none returnState
-        state' →
-      ∃ returned, returnState.heap address = some returned ∧
-        ¬ returned.header.references.Final) :
-    ∃ resultValue finalMemory finalAllocation,
-      (ClosureApplicationRuntimeLayer.extend program base).externalCall
-          (ClosureApplicationRuntimeLayer.applyExternal LP64ClightContext.context arity)
-          (closureValue :: argumentValues) memory base.emptyTrace resultValue finalMemory ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks reserved finalMemory ∧
-        AllocationStateRelation ids reserved finalAllocation state' finalMemory ∧
-        CountsReady 0 finalAllocation state' finalMemory ∧
-        EmbeddedClosureHeapRelation finalAllocation.embedding code state'.heap finalMemory ∧
-        finalAllocation.ValueRelation result resultValue :=
-  externalCall_of_nil <| exists_sharedCallWith callees shared relation counts closures
-    (fun _ member => nomatch member) reservedValid related length_eq live
-    (fun _ member => nomatch member) (fun _ member => nomatch member)
-
-/-- The exclusive case of `lean_apply_n` at further premises: as `exists_exclusiveCall`, under
-`CalleesRunWith` at `extra`, from a memory that satisfies every member of `extra`, to one that does,
-when every member of `extra` survives the free of the closure object (`KeepsRelease`). -/
-theorem exists_exclusiveCallWith
     {extra : List (BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)}
     (callees : CalleesRunWith program base ids code call extra)
     (exclusive :
@@ -594,9 +560,6 @@ theorem exists_exclusiveCallWith
     (related :
       allocation.ArgumentsRelation (closure :: arguments) (closureValue :: argumentValues))
     (length_eq : argumentValues.length = arity.value)
-    (kept : ∀ (address : SourceAddress) name callArguments returnState returned,
-      closure = .heap address → call name callArguments state returnState returned →
-        returnState.heap address = state.heap address)
     (releases : ∀ premise ∈ extra, KeepsRelease premise) :
     ∃ resultValue finalMemory finalAllocation,
       (ClosureApplicationRuntimeLayer.extend program base).externalCall
@@ -609,8 +572,8 @@ theorem exists_exclusiveCallWith
         EmbeddedClosureHeapRelation finalAllocation.embedding code state'.heap finalMemory ∧
         (∀ premise ∈ extra, premise finalAllocation state' finalMemory) ∧
         finalAllocation.ValueRelation result resultValue := by
-  obtain ⟨address, object, function, fixedArgs, returnState, rfl, lookup, isExclusive, payload,
-    positive, bound, run, rfl⟩ := exclusive
+  obtain ⟨address, object, function, fixedArgs, rfl, lookup, isExclusive, payload, positive,
+    bound, run⟩ := exclusive
   cases related with
   | cons closureRelated argumentsRelated =>
   obtain ⟨below, rfl⟩ := EmbeddedValueRelation.heap_iff.mp closureRelated
@@ -618,138 +581,88 @@ theorem exists_exclusiveCallWith
   have block := closures address object function _ fixedArgs lookup payload
   rw [← length] at block
   obtain ⟨targets, applyCall, targetsLength, targetsRelated⟩ :=
-    block.exists_applyExclusiveCall argumentValues isExclusive (by rw [length]; exact positive)
-      (by rw [length]; exact bound)
-  obtain ⟨calleeFunction, calleeLookup, calleeType, calleeRun⟩ := callees _ _ _ _ _ run
-  obtain ⟨resultValue, returnMemory, returnAllocation, traces, steps, silent, extended,
-    returnPreserved, returnRelation, returnCounts, returnClosures, returnHeld, resultRelated⟩ :=
-    calleeRun reserved allocation memory (targets ++ argumentValues) relation counts closures held
-      reservedValid
-      (argumentsRelation_append
-        (argumentsRelation_of_getElem? targetsLength fun index sourceValue targetValue
-          sourceLookup => targetsRelated index sourceValue targetValue sourceLookup)
-        argumentsRelated)
-  have returnLookup : returnState.heap address = some object :=
-    (kept address _ _ returnState _ rfl run).trans lookup
-  have embedding_eq : returnAllocation.embedding address = allocation.embedding address :=
-    extended.toBlock_eq below
-  have returnBlock := returnClosures address object function _ fixedArgs returnLookup payload
+    block.exists_applyExclusiveCall argumentValues isExclusive
+      (closureTag_of_wellFormed relation.sourceWellFormed lookup payload)
+      (by rw [length]; exact positive) (by rw [length]; exact bound)
   have fits : closureAllocationBytes fixedArgs.length < 2 ^ 64 := by
     simp only [closureAllocationBytes, closureArgumentOffset, Int.ofNat_eq_natCast]
     omega
-  obtain ⟨finalMemory, freeing⟩ :=
-    returnBlock.exists_applyOneExclusiveRelease fits (Memory.State.AgreesAt.refl returnMemory _)
-  obtain ⟨finalRelation, finalKeeps⟩ :=
-    ApplyOneExclusiveRelease.release returnRelation returnLookup freeing
+  obtain ⟨callMemory, freeing⟩ :=
+    block.exists_applyOneExclusiveRelease (by rw [isExclusive]; nofun) fits
+      (Memory.State.AgreesAt.refl memory _)
+  obtain ⟨callRelation, callKeeps⟩ := ApplyOneExclusiveRelease.release relation lookup freeing
   obtain ⟨freedBlock, freedBlock_eq, mallocFreed⟩ := freeing
   cases freedBlock_eq
   obtain ⟨_, _, freedEquation⟩ := Memory.State.mallocFree_eq_some mallocFreed
-  have freeFrame : returnMemory.PreservesReservedBlocks reserved finalMemory :=
+  have callPreserved : memory.PreservesReservedBlocks reserved callMemory :=
     { frontierMonotone := by
         rw [Memory.State.nextBlock_free freedEquation]
         exact Nat.le_refl _
       agrees := fun block member =>
         Memory.State.free_agreesAt_of_ne
-          (fun equal : block = returnAllocation.embedding address =>
-            returnRelation.avoidsReserved address (returnRelation.heapAddressBelow returnLookup)
-              (equal ▸ member))
+          (fun equal : block = allocation.embedding address =>
+            relation.avoidsReserved address (relation.heapAddressBelow lookup) (equal ▸ member))
           freedEquation }
+  obtain ⟨calleeFunction, calleeLookup, calleeType, calleeRun⟩ := callees _ _ _ _ _ run
+  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, silent, extended,
+    returnPreserved, finalRelation, finalCounts, finalClosures, finalHeld, resultRelated⟩ :=
+    calleeRun reserved allocation callMemory (targets ++ argumentValues) callRelation
+      (CountsReady.release counts relation lookup freedEquation)
+      (callKeeps _ (EmbeddedClosureHeapRelation.keepsRelease code) closures)
+      (fun premise member => callKeeps premise (releases premise member) (held premise member))
+      (fun block member => callPreserved.validBlock (reservedValid block member))
+      (argumentsRelation_append
+        (argumentsRelation_of_getElem? targetsLength fun index sourceValue targetValue
+          sourceLookup => targetsRelated index sourceValue targetValue sourceLookup)
+        argumentsRelated)
   have total : fixedArgs.length + arity.value = fixedArgs.length + arguments.length := by
     omega
-  have freeing : ApplyOneExclusiveRelease (.pointer (allocation.embedding address) Offset.zero)
-      returnMemory finalMemory := ⟨_, by rw [embedding_eq], mallocFreed⟩
-  refine ⟨resultValue, finalMemory, returnAllocation,
-    ClosureApplicationRuntimeLayer.exclusive_external length_eq applyCall calleeLookup
-      (by rw [calleeType, List.length_append, total]) steps silent freeing,
-    extended, returnPreserved.trans freeFrame, finalRelation,
-    CountsReady.release returnCounts returnRelation returnLookup freedEquation,
-    finalKeeps _ (EmbeddedClosureHeapRelation.keepsRelease code) returnClosures,
-    fun premise member =>
-      finalKeeps premise (releases premise member) (returnHeld premise member),
-    resultRelated⟩
+  exact ⟨resultValue, finalMemory, finalAllocation,
+    ClosureApplicationRuntimeLayer.exclusive_external length_eq applyCall
+      ⟨_, rfl, mallocFreed⟩ calleeLookup
+      (by rw [calleeType, List.length_append, total]) steps silent,
+    extended, callPreserved.trans returnPreserved, finalRelation, finalCounts, finalClosures,
+    finalHeld, resultRelated⟩
 
-/-- The exclusive case of `lean_apply_n`, at every arity, for every program and closure: under
-`CalleesRun`, an exclusive saturating application whose callee leaves the closure object in place
-is the external call of `lean_apply_n` in `ClosureApplicationRuntimeLayer.extend program base`,
-keeping the allocation relation, `CountsReady 0` and the closure blocks. -/
-theorem exists_exclusiveCall
-    (callees : CalleesRun program base ids code call)
-    (exclusive :
-      CertiLean.Runtime.exclusiveApplyClosure call closure arguments state state' result)
-    (relation : AllocationStateRelation ids reserved allocation state memory)
-    (counts : CountsReady 0 allocation state memory)
-    (closures : EmbeddedClosureHeapRelation allocation.embedding code state.heap memory)
-    (reservedValid : ∀ block, reserved block → memory.validBlock block)
-    (related :
-      allocation.ArgumentsRelation (closure :: arguments) (closureValue :: argumentValues))
-    (length_eq : argumentValues.length = arity.value)
-    (kept : ∀ (address : SourceAddress) name callArguments returnState returned,
-      closure = .heap address → call name callArguments state returnState returned →
-        returnState.heap address = state.heap address) :
-    ∃ resultValue finalMemory finalAllocation,
-      (ClosureApplicationRuntimeLayer.extend program base).externalCall
-          (ClosureApplicationRuntimeLayer.applyExternal LP64ClightContext.context arity)
-          (closureValue :: argumentValues) memory base.emptyTrace resultValue finalMemory ∧
-        allocation.Extends finalAllocation ∧
-        memory.PreservesReservedBlocks reserved finalMemory ∧
-        AllocationStateRelation ids reserved finalAllocation state' finalMemory ∧
-        CountsReady 0 finalAllocation state' finalMemory ∧
-        EmbeddedClosureHeapRelation finalAllocation.embedding code state'.heap finalMemory ∧
-        finalAllocation.ValueRelation result resultValue :=
-  externalCall_of_nil <| exists_exclusiveCallWith callees exclusive relation counts closures
-    (fun _ member => nomatch member) reservedValid related length_eq kept
-    (fun _ member => nomatch member)
-
-end ExistsSharedCall
-
-/-- A generic decrement of the object at `address` after which the heap still holds an object at
-`address` found a live count there: a final count would have freed it, and the rest of the release
-frees and recounts objects but allocates none. -/
-private theorem liveBeforeRelease {address : SourceAddress}
-    {returnState state' : CertiLean.Runtime.State}
-    (decrement : CertiLean.Runtime.ReferenceDecrement (.heap address) 1 false false none
-      returnState state')
-    (survives : (state'.heap address).isSome) :
-    ∃ returned, returnState.heap address = some returned ∧
-      ¬ returned.header.references.Final := by
-  cases decrement with
-  | genericHeap _ release =>
+/-- **The C rule at the count that `SharedClosureKept` leaves out.** At the thread-shared count one
+(count word `-1`), `lean_dec_ref` of the closure, which `lean_apply_n` runs before the call, is the
+deletion loop from the closure block (`ColdRelease.released`): it frees the closure and releases its
+fixed arguments. -/
+theorem release_lastThreadShared {memory finalMemory : Memory.State} {block : Block} {rc : Int32}
+    (count : DecRef.CountAt memory block Offset.zero rc)
+    (encodes : (CertiLean.Runtime.RefCount.multiThreaded 1).Encodes rc)
+    (release : DecRefRuntimeLayer.Release memory block finalMemory) :
+    RefCountRuntimeLayer.Cascade memory [block] finalMemory := by
+  have rc_eq : rc = -1 := Int32.toInt_inj.mp (encodes.2.2.trans (by decide))
+  subst rc_eq
   cases release with
-  | tail step rest =>
-  cases step with
-  | uncounted lookup references =>
-      have notFinal : ∀ {count : CertiLean.Runtime.RefCount}, count = .uncounted →
-          ¬ count.Final := by
-        rintro count rfl final
-        cases final
-      exact ⟨_, lookup, notFinal references⟩
-  | nonfinal lookup decremented =>
-      have notFinal : ∀ {count next : CertiLean.Runtime.RefCount},
-          count.decrementNonfinal = some next → ¬ count.Final := by
-        intro count next decrement final
-        cases final <;> simp [CertiLean.Runtime.RefCount.decrementNonfinal] at decrement
-      exact ⟨_, lookup, notFinal decremented⟩
-  | final _ _ _ =>
-      obtain ⟨object, found⟩ := Option.isSome_iff_exists.mp survives
-      obtain ⟨_, erased⟩ := rest.countErasure.objects address object found
-      simp [CertiLean.Runtime.State.eraseObject] at erased
+  | decrement read above =>
+    cases DecRef.CountAt.unique read count
+    exact absurd (by decide) above
+  | persistent read => cases DecRef.CountAt.unique read count
+  | cold read _ _ cold =>
+    cases DecRef.CountAt.unique read count
+    cases cold with
+    | retained read cold =>
+      cases DecRef.CountAt.unique read count
+      exact absurd cold (by decide)
+    | counted read cold =>
+      cases DecRef.CountAt.unique read count
+      exact absurd cold (by simp [show CertiLean.Runtime.RcModel.decRefCold (-1) = none by decide])
+    | released _ _ cascade => exact cascade
 
-/-- The saturating applications whose end the present C rules match: an exclusive one where every
-call of `call` from `state` leaves the closure object in place (so the free of `lean_apply_n`
-frees the object that the source erases), or a shared one after which the closure object is still
-in the heap (so its release is a non-final decrement; no C rule frees a closure in that release
-yet). -/
+/-- The saturating applications that the C rules match: every exclusive one, and a shared one whose
+closure the release before the call keeps (`SharedClosureKept`). Of the shared closures with a live
+count this leaves out the thread-shared count one. The C rule there is `release_lastThreadShared`;
+no theorem here gives its deletion loop from the relations of a caller. -/
 def MatchedApplyClosure
     (call : Name → List SourceValue → CertiLean.Runtime.State → CertiLean.Runtime.State →
       SourceValue → Prop)
     (closure : SourceValue) (arguments : List SourceValue)
     (state state' : CertiLean.Runtime.State) (result : SourceValue) : Prop :=
-  (CertiLean.Runtime.exclusiveApplyClosure call closure arguments state state' result ∧
-    ∀ (address : SourceAddress) name callArguments returnState returned,
-      closure = .heap address → call name callArguments state returnState returned →
-        returnState.heap address = state.heap address) ∨
+  CertiLean.Runtime.exclusiveApplyClosure call closure arguments state state' result ∨
   (CertiLean.Runtime.sharedApplyClosure call closure arguments state state' result ∧
-    ∀ address : SourceAddress, closure = .heap address → (state'.heap address).isSome)
+    CertiLean.Runtime.SharedClosureKept closure state)
 
 /--
 `CountedApplicationsRefineWith runtime projectionIds code applyClosure headroom extra`: every source
@@ -836,27 +749,25 @@ theorem countedApplicationsRefineWith {program : CheckedProgram} {base : Runtime
   intro closure arguments state finalState result applied
   refine ⟨?_, fun arity length_eq reserved allocation memory closureValue argumentValues
     relation counts closures held valid related => ?_⟩
-  · rcases applied with ⟨exclusive, -⟩ | ⟨shared, -⟩
-    · obtain ⟨address, _, _, _, returnState, _, _, _, _, _, _, run, rfl⟩ := exclusive
+  · rcases applied with exclusive | ⟨shared, -⟩
+    · obtain ⟨address, _, _, _, _, _, _, _, _, _, run⟩ := exclusive
       intro fvarId
-      have erased : (returnState.eraseObject address).read fvarId = returnState.read fvarId := by
+      have erased : (state.eraseObject address).read fvarId = state.read fvarId := by
         simp [CertiLean.Runtime.State.eraseObject, CertiLean.Runtime.State.read]
-      exact erased.trans (reads _ _ _ _ _ run fvarId)
-    · obtain ⟨address, _, _, _, incremented, returnState, _, _, _, _, _, _, increments, run,
-        release⟩ := shared
+      exact (reads _ _ _ _ _ run fvarId).trans erased
+    · obtain ⟨address, _, _, _, incremented, released, _, _, _, _, _, _, increments, release,
+        run⟩ := shared
       intro fvarId
-      exact (release.preserves_read fvarId).trans
-        ((reads _ _ _ _ _ run fvarId).trans (incrementsRead increments fvarId))
+      exact (reads _ _ _ _ _ run fvarId).trans
+        ((release.preserves_read fvarId).trans (incrementsRead increments fvarId))
   · have lengths : argumentValues.length = arity.value := by
       cases related with
       | cons _ tail => exact (argumentsRelation_length tail).trans length_eq.symm
-    rcases applied with ⟨exclusive, kept⟩ | ⟨shared, survives⟩
+    rcases applied with exclusive | ⟨shared, nonfinal⟩
     · exact exists_exclusiveCallWith callees exclusive relation counts closures held valid related
-        lengths kept releases
+        lengths releases
     · exact exists_sharedCallWith callees shared relation counts closures held valid related lengths
-        (fun address _ closure_eq decrement =>
-          liveBeforeRelease decrement (survives address closure_eq))
-        increments decrements
+        nonfinal increments decrements
 
 /-- The real instance of `CountedApplicationsRefine` at headroom 0, for every program, every
 call relation whose calls run as counted callees (`CalleesRun`) and keep the caller's locals, at

@@ -233,14 +233,15 @@ theorem keepOpt_fragment : Fragment KeepOpt.code :=
 
 /-- `Entry.lift` from `oneCell_entry`: the counted run of the `keepOpt` body returns `.heap 0`,
 and `Entry` holds at the end. -/
-theorem keepOpt_lifted_oneCell (primitives primitives' : Primitives) :
+theorem keepOpt_lifted_oneCell (primitives primitives' : Primitives)
+    (small : primitives'.smallTags = true → primitives.smallTags = true) :
     ∃ resultC, Exec (model primitives') JoinEnv.empty oneCell KeepOpt.code resultC ∧
       Lifted (primitives := primitives) [] (.returned (.heap 0) oneCell) resultC := by
   have hread : oneCell.read (uniqFVarId 1) = some (.heap 0) := by simp [oneCell, State.read]
   have hexec : Exec (ghostRC (model primitives)) JoinEnv.empty oneCell KeepOpt.code
       (.returned (.heap 0) oneCell) :=
     .increment hread rfl (.return hread)
-  exact Entry.lift hexec keepOpt_fragment (fun _ _ hjoin => by cases hjoin) oneCell_entry
+  exact Entry.lift small hexec keepOpt_fragment (fun _ _ hjoin => by cases hjoin) oneCell_entry
     oneCell_present
 
 /-- Every object of `oneCell` has synchronous children, all present: `cell` has none. -/

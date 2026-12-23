@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Heap.Boundary
-import CertiLean.Simulation.Concrete.Layers.RefCountLinked
+import CertiLean.Simulation.Concrete.Layers.RefCountLinkReady
 import CertiLean.Simulation.Concrete.Data.ReleaseFields
 
 /-!
@@ -86,8 +86,8 @@ writable `m_rc` word lie in its freeable `constructorBlockBytes …` bytes
 (`ConstructorStorage.freeable_of_countWritable`), the word at its byte `-8` is the size word
 `constructorBlockBytes …` that `malloc` stored (`ConstructorStorage.sizeWord_of_countWritable`),
 which covers the 8 header bytes, and its first `m_other` 8-byte words after the header are its
-related object fields, whose pointers name source objects. No related block is a closure or an
-array: the `m_tag` of a constructor block is the source tag, at most 243, not 245 or 246.
+related object fields, whose pointers name source objects. No related block is a closure, an
+array, a thunk or a reference: the `m_tag` of a constructor block is the source tag, at most 243.
 -/
 theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation.linkReady
     {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop} {allocation : BlockAllocation}
@@ -187,6 +187,10 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.AllocationStateRelation.
   closedElements := by
     rintro _ size index target ⟨address, object, lookup, rfl⟩ _ tagRead _ _ _ _ _
     exact (not_tag_above relation constructors lookup tagRead (by decide) (by decide)).elim
+  closedCells := by
+    rintro _ kind words index target ⟨address, object, lookup, rfl⟩ _ cell tagRead _ _ _
+    cases kind <;> cases cell <;>
+      exact (not_tag_above relation constructors lookup tagRead (by decide) (by decide)).elim
 
 namespace HeapBoundary
 

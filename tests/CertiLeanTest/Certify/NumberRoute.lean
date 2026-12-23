@@ -27,6 +27,18 @@ def count (x : @& Int) : Nat := x.trailingZeros
 /-- Interpret a word as a signed integer. -/
 def signed (x : Int64) : Int := x.toInt
 
+/-- A word below 64 bits always holds a small integer. -/
+def signed8 (x : Int8) : Int := x.toInt
+
+/-- The sign bit of 16 bits. -/
+def signed16 (x : Int16) : Int := x.toInt
+
+/-- The sign bit of 32 bits. -/
+def signed32 (x : Int32) : Int := x.toInt
+
+/-- `lean_isize_to_int` casts its local again. -/
+def signedSize (x : ISize) : Int := x.toInt
+
 /-- The natural input is owned by this constructor. -/
 def negative (n : Nat) : Int := Int.negSucc n
 
@@ -53,6 +65,27 @@ example : CertiLean.EndToEnd.BorrowedNumbersRefine signed.certified.program
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
+certilean signed8
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean signed16
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean signed32
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean signedSize
+
+example : CertiLean.EndToEnd.BorrowedNumbersRefine signedSize.certified.program
+    [signedSize.certified.declaration]
+    signedSize.certified.function signedSize.certified.declaration signedSize.certified.code :=
+  signedSize.certified.refines
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean negative
 
 example : CertiLean.EndToEnd.NumberCallRefines negative.certified.program
@@ -67,6 +100,92 @@ example : CertiLean.EndToEnd.BorrowedNumbersRefine bounded.certified.program
     [bounded.certified.declaration]
     bounded.certified.function bounded.certified.declaration bounded.certified.code :=
   bounded.certified.refines
+
+/-! The conversions with a bound at the other widths, and the trailing-zero count of `Nat`. -/
+
+/-- A number below `UInt8.size`. -/
+def bounded8 (n : @& Nat) (h : n < UInt8.size) : UInt8 := UInt8.ofNatLT n h
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean bounded8
+
+example : CertiLean.EndToEnd.BorrowedNumbersRefine bounded8.certified.program
+    [bounded8.certified.declaration]
+    bounded8.certified.function bounded8.certified.declaration bounded8.certified.code :=
+  bounded8.certified.refines
+
+/-- A number below `UInt16.size`. -/
+def bounded16 (n : @& Nat) (h : n < UInt16.size) : UInt16 := UInt16.ofNatLT n h
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean bounded16
+
+example : CertiLean.EndToEnd.BorrowedNumbersRefine bounded16.certified.program
+    [bounded16.certified.declaration]
+    bounded16.certified.function bounded16.certified.declaration bounded16.certified.code :=
+  bounded16.certified.refines
+
+/-- A number below `UInt32.size`. -/
+def bounded32 (n : @& Nat) (h : n < UInt32.size) : UInt32 := UInt32.ofNatLT n h
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean bounded32
+
+example : CertiLean.EndToEnd.BorrowedNumbersRefine bounded32.certified.program
+    [bounded32.certified.declaration]
+    bounded32.certified.function bounded32.certified.declaration bounded32.certified.code :=
+  bounded32.certified.refines
+
+/-- A number below `USize.size`, which may be a big number. -/
+def boundedSize (n : @& Nat) (h : n < USize.size) : USize := USize.ofNatLT n h
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean boundedSize
+
+example : CertiLean.EndToEnd.BorrowedNumbersRefine boundedSize.certified.program
+    [boundedSize.certified.declaration]
+    boundedSize.certified.function boundedSize.certified.declaration boundedSize.certified.code :=
+  boundedSize.certified.refines
+
+/-- The bound does not depend on the platform. -/
+def boundedSize32 (n : @& Nat) (h : n < 4294967296) : USize := USize.ofNat32 n h
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean boundedSize32
+
+example : CertiLean.EndToEnd.BorrowedNumbersRefine boundedSize32.certified.program
+    [boundedSize32.certified.declaration]
+    boundedSize32.certified.function boundedSize32.certified.declaration boundedSize32.certified.code :=
+  boundedSize32.certified.refines
+
+/-- A character is the word of its code. -/
+def ofCode (n : @& Nat) (h : n.isValidChar) : Char := Char.ofNatAux n h
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean ofCode
+
+example : CertiLean.EndToEnd.BorrowedNumbersRefine ofCode.certified.program
+    [ofCode.certified.declaration]
+    ofCode.certified.function ofCode.certified.declaration ofCode.certified.code :=
+  ofCode.certified.refines
+
+/-- Borrow an arbitrary natural number, including an MPZ input. -/
+def countNat (x : @& Nat) : Nat := x.trailingZeros
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean countNat
+
+example : CertiLean.EndToEnd.BorrowedNumbersRefine countNat.certified.program
+    [countNat.certified.declaration]
+    countNat.certified.function countNat.certified.declaration countNat.certified.code :=
+  countNat.certified.refines
 
 /-- Mix two hashes. -/
 def mixed (a b : UInt64) : UInt64 := mixHash a b
@@ -123,7 +242,12 @@ example {good : BlockAllocation → CertiLean.Runtime.State → Memory.State →
     CertiLean.EndToEnd.TableCallsAt .numbers good program runtime ids P primitives := by
   intro R closed direct caller
   refine TableCallsRefineAt.of_runs (T := NumberOp.table) (q := primitives) callee parameters
-    (by intro op; cases op <;> exact ⟨_, _, rfl⟩)
+    (by
+      intro op
+      -- The signed conversion has a different C parameter type at each width.
+      cases op with
+      | toInt width => cases width <;> exact ⟨_, _, rfl⟩
+      | _ => exact ⟨_, _, rfl⟩)
     (fun _ _ _ _ _ step => NumberOp.Step.reads step) (fun _ _ _ _ _ => id)
     (CertiLean.EndToEnd.tableDefines .numbers callee nodup externals) closed ?_
   intro op identifier fn resolved member resultTyped args state final result step typed

@@ -174,7 +174,7 @@ theorem DropsKeeps.callRunOfSites
 For a checked program assembled from `certified` (`checkedProgramInput`), a generated callee of a
 module `P` whose body is certified at `counted = true`, with no once read and no self tail call
 and at any `drops` (`bodyReady`; at `drops = true` it takes the checked decrements
-`CalleeBodyReadyWith.checkedDec`) and passes `ContractLine.checkCountedWith drops` (`line`), a tie
+`BodyReadyWith.checkedDec`) and passes `ContractLine.checkCountedWith drops` (`line`), a tie
 `good` with the laws of the drops (`keeps`, `DropsKeeps`), a call relation `R` within the closed
 calls of `P` over `primitives` with the `Array` calls and the calls of the table of the exported
 `Nat` runtime functions (`closed`), whose calls of the `Array` table (`arrays`) and of the `Nat`

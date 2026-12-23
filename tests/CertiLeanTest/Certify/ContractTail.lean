@@ -45,7 +45,7 @@ route rejects it, and the counted route certifies it.
 
 `countLt5` and `countEq` make the same comparisons and the same calls, but add `1` to the result of
 the call by `UInt32.add`, which is no comparison of the contract registry, so the contract route
-rejects both. The counted route certifies `countLt5`, and `countEq` stays rejected.
+rejects both. The counted route certifies both functions.
 -/
 
 namespace CertiLeanTest.Certify.ContractTail
@@ -225,6 +225,14 @@ def countEq : List Nat → List Nat → UInt32
 
 /-- error: certilean: G (residual): callee: the self tail module route does not take the module of CertiLeanTest.Certify.ContractTail.countEq, which has a self call in tail position: a body under a hole of the witness cases [cases [value (value (value (value (hole)))), value (leaf)], value (leaf)] is not a self call in tail position that the emitter writes in place with the parameters assigned in order (`selfTailCheck`) or through temporaries (`selfTailBufferedCheck`) -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes countEq
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean countEq
+example := (countEq.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ false true)
 
 end CertiLeanTest.Certify.ContractTail

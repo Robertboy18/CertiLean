@@ -49,13 +49,16 @@ two:
 
 All results hold for every source state and memory related by the state relation of the
 generated function (claim level (1)): the releases on every heap where their worklist is
-`ReleaseKinds ... closures bigs scalars`, for all values of the flags (when `closures` holds,
-the release may free closures, and the closures of the heap are related to their blocks,
+`ReleaseKinds ... closures bigs scalars arrays thunks`, for all values of the flags (when `closures`
+holds, the release may free closures, and the closures of the heap are related to their blocks,
 `EmbeddedClosureHeapRelation` for some code map; when `bigs` holds, it may free big numbers, and
 their blocks have the headers of big numbers, `MpzHeaders`; when `scalars` holds, it may free
 strings and scalar arrays, and their blocks have the headers of their kinds, `PayloadHeaders
-Payload.ScalarOf true`), the deletion for every counted constructor. The kinds ask nothing of the
-counts: the source release ends, so an object that it pops is allocated and its count is not zero.
+Payload.ScalarOf true`; when `arrays` holds, it may free arrays, and when `thunks` holds, thunks and
+references, and the blocks of the counted ones hold their headers and the words of their children,
+`ContainersHeld`),
+the deletion for every counted constructor. The kinds ask nothing of the counts: the source release
+ends, so an object that it pops is allocated and its count is not zero.
 The releases also keep every entry premise of the stated `Keeps` classes (`KeepsDecrement`,
 `KeepsRelease`, `KeepsErase`, `KeepsFree`), so a simulation that carries such a premise survives
 them.
@@ -257,14 +260,16 @@ namespace GeneratedFunctionStateRelation
 /--
 `lean_dec_ref` on the block of a heap object against the source release of one pointer to it,
 when every object that the release may touch is of a kind that the cascade frees
-(`ReleaseKinds ... closures bigs scalars`: uncounted, stuck, or a single-threaded constructor,
-when `closures` holds a closure whose heap closures are related to their blocks, when `bigs`
-holds a big number whose heap big numbers have their headers, and when `scalars` holds a string
-or a scalar array whose heap strings and scalar arrays have theirs). The counts have no premise:
-the release ends, so the object is allocated and its count is not zero (`ReleaseRuns.root`). From
-a memory related to `source` with `CountsReady headroom`, the effect of
-`lean_dec_ref` (`DecRefRuntimeLayer.Release`) exists, with no write for an uncounted object,
-the store of the decremented count above 1 and the cold release of `exists_coldRelease` at count
+(`ReleaseKinds ... closures bigs scalars arrays thunks`: uncounted, stuck, or a single-threaded
+constructor, when `closures` holds a closure whose heap closures are related to their blocks, when
+`bigs` holds a big number whose heap big numbers have their headers, when `scalars` holds a string
+or a scalar array whose heap strings and scalar arrays have theirs, when `arrays` holds an array and
+when `thunks` holds a thunk or a reference, with the counted ones of the heap at their blocks,
+`ContainersHeld`). The counts have no premise: the release ends, so the object is allocated and its
+count is not zero (`ReleaseRuns.root`). From a memory related to `source` with `CountsReady
+headroom`, the effect of `lean_dec_ref` (`DecRefRuntimeLayer.Release`) exists, with no write for an
+uncounted object, the store of the decremented count above 1 and the cold release of
+`exists_coldRelease` at count
 1. Its final memory is related to `later` with `CountsReady headroom`, keeps every entry premise
 that is `KeepsDecrement` and `KeepsRelease`, agrees with `memory` on every local block and
 preserves every reserved family that holds the block of no live object of `source`.
@@ -278,16 +283,17 @@ theorem exists_heapRelease
     {source later : CertiLean.Runtime.State}
     {memory : Memory.State}
     {address : SourceAddress}
-    {closures bigs scalars : Bool}
+    {closures bigs scalars arrays thunks : Bool}
     (relation : GeneratedFunctionStateRelation ids composites locals allocation source memory)
     (counts : CountsReady headroom allocation source memory)
-    (kinds : ReleaseKinds source [.heap address] closures bigs scalars)
+    (kinds : ReleaseKinds source [.heap address] closures bigs scalars arrays thunks)
     (release : SynchronousRelease [.heap address] source [] later)
     (closureHeap : closures = true →
       ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
     (headers : bigs = true → MpzHeaders allocation source memory)
     (scalarHeaders : scalars = true →
-      PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory) :
+      PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory)
+    (containers : (arrays || thunks) = true → ContainersHeld allocation source memory := by nofun) :
     ∃ finalMemory,
       DecRefRuntimeLayer.Release memory (allocation.embedding address) finalMemory ∧
         GeneratedFunctionStateRelation ids composites locals allocation later finalMemory ∧
@@ -328,7 +334,7 @@ theorem exists_heapRelease
       subst one
       obtain ⟨finalMemory, cold, finalRelation, finalCounts, keeps, agree, frame, _⟩ :=
         exists_coldRelease relation counts lookup single kinds release closureHeap headers
-          scalarHeaders
+          scalarHeaders containers
       exact ⟨finalMemory, .cold count (by decide) (by decide) cold, finalRelation, finalCounts,
         keeps, agree, frame⟩
     · have countAbove : (1 : Int32) < rc := by
@@ -358,13 +364,13 @@ field `index` on for `count` fields (`RefCountRuntimeLayer.KnownDrops`), against
 release of those fields of `objectFields` from `source`, where no live object has `block`: the
 word at byte `8 + 8 * position` of `block` is related to field `position` from `index` on. From
 a memory related to `source` with `CountsReady headroom`, when the fields are
-`ReleaseKinds ... closures bigs scalars` (with the closures of the heap related to their blocks
-when `closures` holds, the big numbers with their headers when `bigs` holds, and the strings and
-scalar arrays with theirs when `scalars` holds), the loop exists,
-and its final memory is related to the final state of the source release with `CountsReady
-headroom`, keeps every entry premise that is `KeepsDecrement` and `KeepsRelease`, agrees with
-`memory` on every local block and preserves every reserved family that holds the block of no live
-object of `source`.
+`ReleaseKinds ... closures bigs scalars arrays thunks` (with the closures of the heap related to
+their blocks when `closures` holds, the big numbers with their headers when `bigs` holds, the
+strings and scalar arrays with theirs when `scalars` holds, and the arrays, thunks and references at
+their blocks when `arrays` or `thunks` holds), the loop exists, and its final memory is related to
+the final state of the source release with `CountsReady headroom`, keeps every entry premise that is
+`KeepsDecrement` and `KeepsRelease`, agrees with `memory` on every local block and preserves every
+reserved family that holds the block of no live object of `source`.
 -/
 theorem exists_knownDrops
     {ids : ProjectionHeaderClight.Identifiers}
@@ -374,7 +380,7 @@ theorem exists_knownDrops
     {headroom : Nat}
     {objectFields : List SourceValue}
     {block : Block}
-    {closures bigs scalars : Bool} :
+    {closures bigs scalars arrays thunks : Bool} :
     ∀ (count : Nat) {index : Nat} {source later : CertiLean.Runtime.State}
       {memory : Memory.State},
       index + count ≤ objectFields.length →
@@ -385,13 +391,15 @@ theorem exists_knownDrops
         value.IsObject ∧ ∃ targetValue,
           ValueRelation allocation.embedding.toBlock value targetValue ∧
             memory.load .int64 block (Int.ofNat (8 + 8 * position)) = some targetValue) →
-      ReleaseKinds source ((objectFields.drop index).take count) closures bigs scalars →
+      ReleaseKinds source ((objectFields.drop index).take count) closures bigs scalars arrays
+        thunks →
       SynchronousRelease ((objectFields.drop index).take count) source [] later →
       (closures = true →
         ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory) →
       (bigs = true → MpzHeaders allocation source memory) →
       (scalars = true →
         PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory) →
+      ((arrays || thunks) = true → ContainersHeld allocation source memory) →
       ∃ dropped,
         RefCountRuntimeLayer.KnownDrops block index count memory dropped ∧
           GeneratedFunctionStateRelation ids composites locals allocation later dropped ∧
@@ -404,7 +412,7 @@ theorem exists_knownDrops
   intro count
   induction count with
   | zero =>
-    intro index source later memory _ relation counts _ _ _ release _ _ _
+    intro index source later memory _ relation counts _ _ _ release _ _ _ _
     rw [List.take_zero] at release
     obtain rfl := release.eq_of_nil
     exact ⟨memory, .done, relation, counts, fun _ _ _ holds => holds,
@@ -412,7 +420,7 @@ theorem exists_knownDrops
       fun reserved _ => Memory.State.PreservesReservedBlocks.refl reserved memory⟩
   | succ count next =>
     intro index source later memory fit relation counts avoids fields kinds release closureHeap
-      headers scalarHeaders
+      headers scalarHeaders containers
     have below : index < objectFields.length := by omega
     obtain ⟨value, field⟩ : ∃ value, objectFields[index]? = some value :=
       ⟨_, List.getElem?_eq_getElem below⟩
@@ -426,10 +434,11 @@ theorem exists_knownDrops
     rw [listEq] at kinds release
     obtain ⟨middle, firstRun, restRun⟩ :=
       CertiLean.Runtime.SynchronousRelease.split_append (first := [value]) release
-    have firstKinds : ReleaseKinds source [value] closures bigs scalars :=
+    have firstKinds : ReleaseKinds source [value] closures bigs scalars arrays thunks :=
       kinds.mono fun _ member => List.mem_cons.mpr (.inl (List.mem_singleton.mp member))
     have restKinds :
-        ReleaseKinds middle ((objectFields.drop (index + 1)).take count) closures bigs scalars :=
+        ReleaseKinds middle ((objectFields.drop (index + 1)).take count) closures bigs scalars
+          arrays thunks :=
       kinds.release (firstRun.append _)
     obtain ⟨isObject, targetValue, related, load⟩ := fields index value field (Nat.le_refl _)
     have key : ∃ fieldMemory,
@@ -459,7 +468,7 @@ theorem exists_knownDrops
         cases related
         obtain ⟨fieldMemory, fieldRelease, fieldRelation, fieldCounts, keeps, agree, frame⟩ :=
           exists_heapRelease relation counts firstKinds firstRun closureHeap headers
-            scalarHeaders
+            scalarHeaders containers
         exact ⟨fieldMemory, fun _ drops => .heap load fieldRelease drops, fieldRelation,
           fieldCounts, keeps, agree, frame⟩
     obtain ⟨fieldMemory, extend, fieldRelation, fieldCounts, keeps, agree, frame⟩ := key
@@ -480,6 +489,8 @@ theorem exists_knownDrops
           keeps _ MpzHeaders.keepsDecrement MpzHeaders.keepsRelease (headers isTrue))
         (fun isTrue =>
           keeps _ PayloadHeaders.keepsDecrement PayloadHeaders.keepsRelease (scalarHeaders isTrue))
+        (fun isTrue => keeps _ (AtBlocks.keepsDecrement HeldContainer.blockFact)
+          (AtBlocks.keepsRelease HeldContainer.blockFact.transport) (containers isTrue))
     exact ⟨dropped, extend dropped drops, droppedRelation, droppedCounts,
       fun premise keepsDecrement keepsRelease holds =>
         laterKeeps premise keepsDecrement keepsRelease
@@ -588,16 +599,16 @@ theorem exists_constructorFree
 `objectCount` object fields from the state where it is erased
 (`ReferenceDecrement.knownExclusive_release`): for a constructor of single-threaded count 1 at
 `address`, from a memory related to `source` with `CountsReady headroom`, when the field prefix
-is `ReleaseKinds ... closures bigs scalars` in the erased state (with the closures of the
-heap related to their blocks when `closures` holds, the big numbers with their headers when
-`bigs` holds, and the strings and scalar arrays with theirs when `scalars` holds), the C finds the
-count 1, runs the loop
-`RefCountRuntimeLayer.KnownDrops` over the prefix, whose final memory still holds the block, and
-frees the block (`RefCountRuntimeLayer.ConstructorFree`). The final memory is related to the final
-state of the source release with `CountsReady headroom`, keeps every entry premise that is
+is `ReleaseKinds ... closures bigs scalars arrays thunks` in the erased state (with the closures of
+the heap related to their blocks when `closures` holds, the big numbers with their headers when
+`bigs` holds, the strings and scalar arrays with theirs when `scalars` holds, and the arrays, thunks
+and references at their blocks when `arrays` or `thunks` holds), the C finds the count 1, runs the
+loop `RefCountRuntimeLayer.KnownDrops` over the prefix, whose final memory still holds the block,
+and frees the block (`RefCountRuntimeLayer.ConstructorFree`). The final memory is related to the
+final state of the source release with `CountsReady headroom`, keeps every entry premise that is
 `KeepsDecrement`, `KeepsRelease`, `KeepsErase` and `KeepsFree` (the erasure comes first in the
-source, the free last in the target), agrees with `memory` on every local block and preserves
-every reserved family that holds the block of no live object of `source`.
+source, the free last in the target), agrees with `memory` on every local block and preserves every
+reserved family that holds the block of no live object of `source`.
 -/
 theorem exists_knownExclusive
     {ids : ProjectionHeaderClight.Identifiers}
@@ -612,7 +623,7 @@ theorem exists_knownExclusive
     {objectFields : List SourceValue}
     {usizeFields : List UInt64}
     {scalarBytes : List UInt8}
-    {closures bigs scalars : Bool}
+    {closures bigs scalars arrays thunks : Bool}
     (relation : GeneratedFunctionStateRelation ids composites locals allocation source memory)
     (counts : CountsReady headroom allocation source memory)
     (lookup : source.heap address = some object)
@@ -621,14 +632,15 @@ theorem exists_knownExclusive
     (fit : objectCount ≤ objectFields.length)
     (kinds :
       ReleaseKinds (source.eraseObject address) (objectFields.take objectCount) closures bigs
-        scalars)
+        scalars arrays thunks)
     (release :
       SynchronousRelease (objectFields.take objectCount) (source.eraseObject address) [] later)
     (closureHeap : closures = true →
       ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
     (headers : bigs = true → MpzHeaders allocation source memory)
     (scalarHeaders : scalars = true →
-      PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory) :
+      PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory)
+    (containers : (arrays || thunks) = true → ContainersHeld allocation source memory := by nofun) :
     ∃ dropped finalMemory,
       DecRef.CountAt memory (allocation.embedding address) Offset.zero 1 ∧
         RefCountRuntimeLayer.KnownDrops (allocation.embedding address) 0 objectCount memory
@@ -668,6 +680,8 @@ theorem exists_knownExclusive
         ⟨code, EmbeddedClosureHeapRelation.keepsErase code relation.runtime lookup holds⟩)
       (fun isTrue => MpzHeaders.keepsErase relation.runtime lookup (headers isTrue))
       (fun isTrue => (scalarHeaders isTrue).eraseObject address)
+      (fun isTrue => AtBlocks.keepsErase HeldContainer.blockFact.transport relation.runtime lookup
+        (containers isTrue))
   have blockAgree : memory.AgreesAt dropped (allocation.embedding address) :=
     (droppedFrame (· = allocation.embedding address) avoidsBlock).agrees _ rfl
   obtain ⟨freed, free, freedRelation, freedCounts, freedKeeps, freedAgree, freedFrame⟩ :=
@@ -690,17 +704,17 @@ theorem exists_knownExclusive
 `lean_dec_ref_known(o, n)` against the source decrement `dec x 1 c false (some n)` of a heap
 object (`ReferenceDecrement.knownShared` and `ReferenceDecrement.knownExclusive`), when every
 object that the release of the object may touch is of a kind that the cascade frees
-(`ReleaseKinds ... closures bigs scalars`, with the closures of the heap related to their blocks
-when `closures` holds, the big numbers with their headers when `bigs` holds, and the strings and
-scalar arrays with theirs when `scalars` holds). The counts have no premise. From a memory related
-to `source` with
-`CountsReady headroom`, the call of `lean_dec_ref_known` with the pointer to the block of the
-object and the 32-bit word `objects` is a reference-count call of the runtime
-(`RefCountRuntimeLayer.Call`): `lean_dec_ref` when the count is not 1 and the loop and the free
-of `exists_knownExclusive` when it is. The final memory is related to the final source state
-with `CountsReady headroom`, keeps every entry premise that is `KeepsDecrement`, `KeepsRelease`,
-`KeepsErase` and `KeepsFree`, agrees with `memory` on every local block and preserves every
-reserved family that holds the block of no live object of `source`.
+(`ReleaseKinds ... closures bigs scalars arrays thunks`, with the closures of the heap related to
+their blocks when `closures` holds, the big numbers with their headers when `bigs` holds, the
+strings and scalar arrays with theirs when `scalars` holds, and the arrays, thunks and references at
+their blocks when `arrays` or `thunks` holds). The counts have no premise. From a memory related to
+`source` with `CountsReady headroom`, the call of `lean_dec_ref_known` with the pointer to the block
+of the object and the 32-bit word `objects` is a reference-count call of the runtime
+(`RefCountRuntimeLayer.Call`): `lean_dec_ref` when the count is not 1 and the loop and the free of
+`exists_knownExclusive` when it is. The final memory is related to the final source state with
+`CountsReady headroom`, keeps every entry premise that is `KeepsDecrement`, `KeepsRelease`,
+`KeepsErase` and `KeepsFree`, agrees with `memory` on every local block and preserves every reserved
+family that holds the block of no live object of `source`.
 -/
 theorem exists_knownCall
     {ids : ProjectionHeaderClight.Identifiers}
@@ -713,11 +727,11 @@ theorem exists_knownCall
     {address : SourceAddress}
     {objects : UInt32}
     {check : Bool}
-    {closures bigs scalars : Bool}
+    {closures bigs scalars arrays thunks : Bool}
     (base : Runtime.Interface)
     (relation : GeneratedFunctionStateRelation ids composites locals allocation source memory)
     (counts : CountsReady headroom allocation source memory)
-    (kinds : ReleaseKinds source [.heap address] closures bigs scalars)
+    (kinds : ReleaseKinds source [.heap address] closures bigs scalars arrays thunks)
     (decrement :
       CertiLean.Runtime.ReferenceDecrement (.heap address) 1 check false
         (some objects.toNat) source later)
@@ -725,7 +739,8 @@ theorem exists_knownCall
       ∃ code, EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
     (headers : bigs = true → MpzHeaders allocation source memory)
     (scalarHeaders : scalars = true →
-      PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory) :
+      PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation source memory)
+    (containers : (arrays || thunks) = true → ContainersHeld allocation source memory := by nofun) :
     ∃ finalMemory,
       RefCountRuntimeLayer.Call base (RefCountRuntimeLayer.knownExternal LP64ClightContext.context)
           [.pointer (allocation.embedding address) Offset.zero, .int objects] memory
@@ -750,6 +765,7 @@ theorem exists_knownCall
         exact absurd exclusive (by decide)
       obtain ⟨finalMemory, effect, finalRelation, finalCounts, keeps, agree, frame⟩ :=
         relation.exists_heapRelease counts kinds release closureHeap headers scalarHeaders
+          containers
       exact ⟨finalMemory, .heapDecKnownShared count notOne effect, finalRelation, finalCounts,
         fun premise keepsDecrement keepsRelease _ _ => keeps premise keepsDecrement keepsRelease,
         agree, frame⟩
@@ -761,7 +777,7 @@ theorem exists_knownCall
           ((kinds.step (.final lookup (by rw [single]; exact .singleThreaded)
             (by rw [payload]; rfl))).mono fun _ member =>
               List.mem_append_left _ (List.mem_of_mem_take member))
-          release closureHeap headers scalarHeaders
+          release closureHeap headers scalarHeaders containers
       exact ⟨finalMemory, .heapDecKnownExclusive count drops free, finalRelation, finalCounts,
         keeps, agree, frame⟩
 

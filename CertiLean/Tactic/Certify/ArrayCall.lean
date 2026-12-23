@@ -20,7 +20,9 @@ import CertiLean.Source.Claim.ArrayCall
 import CertiLean.Source.Claim.StringData
 import CertiLean.Tactic.Header.ArraySize
 import CertiLean.Tactic.Certify.StringCall
-import CertiLean.Tactic.Certify.ArrayTie
+import CertiLean.Tactic.Certify.ArrayNewCall
+import CertiLean.Tactic.Certify.ArrayTieKeeps
+import CertiLean.Tactic.Certify.StringNewCall
 import CertiLean.Tactic.Certify.ThunkCall
 import CertiLean.Simulation.Concrete.Layers.CountedIncrement
 import CertiLean.Runtime.Contract.Counted
@@ -104,10 +106,10 @@ them, one per operation of the table.
   count word and its write (`Contract.IncrementWord`), which keep the relation, the counts
   (`CountsReady.increment_zero`), `good` and every reserved block.
 * `GatedRouteTie.keepsIncrementZero`, `GatedCountedTie.eq_withCounts`: the gated tie of the array
-  route is kept by increments, and `GatedCountedTie True` is `WithCounts 0` of it;
-  `arrayGetOwnedExternal_callRunAt`: the read under `GatedCountedTie True`, a corollary.
+  route is kept by increments, and `GatedCountedTie True` is `WithCounts 0` of it.
 * `getOwnedExternal_callRunAt`, `ugetOwnedExternal_callRunAt`: the steps at the contracts of
-  `lean_array_fget` and `lean_array_uget`, on the boxed and the `USize` index.
+  `lean_array_fget` and `lean_array_uget`, on the boxed and the `USize` index, under the same
+  invariants `good`.
 * `arrayEntries`, `callee`, `calleeParameters`, `callee_callRunAt`: **the table.** The Clight
   definition that the call of each operation runs, the `EF_external` of its contract, and for every
   operation one `FundefCallRunAt GatedCountedTie` of it, at every runtime that includes the contracts of
@@ -215,6 +217,44 @@ theorem size_callRunAt [ObjectReading] {program : CheckedProgram} {runtime : Run
   rw [count]
   exact ⟨.tagged n (by rw [CertiLean.Runtime.smallNatBound_lean64]; exact small), trivial⟩
 
+/-- What the tie of the array route asks of an array that a write in place leaves at `block`: it is
+an array object there (`ArrayBlock`) whose slots are related to its elements. -/
+def ArrayAt [ObjectReading] (allocation : BlockAllocation) (object : CertiLean.Runtime.HeapObject)
+    (memory : Memory.State) (block : Block) : Prop :=
+  ∃ size capacity elements values, object.payload = .array size capacity elements ∧
+    ArrayBlock memory block object.header.references size capacity values ∧
+      allocation.ArgumentsRelation elements values
+
+/-- **The tie of the array route has the laws of the writes in place**, with the counts and without
+them, at every gate of the string and thunk ties. -/
+theorem GatedCountedTie.arrayWriteLaws [ObjectReading] (counts strings thunks : Prop) :
+    ArrayWriteLaws ArrayAt (GatedCountedTie counts strings thunks) where
+  keeps := fun _ _ _ _ _ _ _ _ _ relation lookup references write isFresh held => by
+    obtain ⟨_, _, _, values, payload, array, related⟩ := isFresh
+    refine ⟨held.1.replaceObject relation lookup write.agrees (fun _ _ _ same => ?_)
+      (fun _ _ _ _ _ same => ?_) (fun _ _ _ _ same => ?_), fun used =>
+        (held.2 used).replaceObject_kept relation lookup references write.count write.access
+          write.agrees⟩
+    · cases payload.symm.trans same
+      exact ⟨values, array, fun _ below inside => related.getElem below inside⟩
+    · cases payload.symm.trans same
+    · cases payload.symm.trans same
+  block := fun held lookup payload length => by
+    obtain ⟨values, ⟨fields, sized, slots, -, -⟩, related⟩ := held.1.1 _ _ _ _ _ lookup payload
+    exact ⟨values, fields, slots, .of_getElem (length.trans sized.symm) related⟩
+  writable := fun held lookup payload counted => by
+    obtain ⟨_, ⟨-, -, -, writable, -⟩, -⟩ := held.1.1 _ _ _ _ _ lookup payload
+    exact writable fun _ => counted
+  one := fun held lookup payload one => by
+    obtain ⟨_, ⟨-, -, -, -, exclusive⟩, -⟩ := held.1.1 _ _ _ _ _ lookup payload
+    exact exclusive one
+  written := fun held lookup payload one _ written related => by
+    obtain ⟨_, ⟨-, -, -, writable, exclusive⟩, -⟩ := held.1.1 _ _ _ _ _ lookup payload
+    have kept := written.stores.kept
+    exact ⟨_, _, _, _, rfl, ⟨related.length_eq ▸ written.fields, related.length_eq.symm,
+      written.slots, fun _ => kept.writable (writable fun _ same => nomatch one.symm.trans same),
+      fun _ => (kept.load .int32 (.inl (by decide))).trans (exclusive one)⟩, related⟩
+
 /-- **The call step of `Array.push`.** At every runtime that includes the contract of
 `lean_array_push` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.push` on the erased
 type argument `t` and `arguments` from `state` to `finalState` with a result that satisfies
@@ -235,114 +275,66 @@ theorem push_callRunAt [ObjectReading] {program : CheckedProgram} {runtime : Run
     ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arrayPushEntry.external
       parameterTypes resultTyped arguments state finalState result := by
-  intro reserved allocation memory argumentValues relation ⟨⟨tie, strings⟩, counts⟩ _reservedValid
-    related _casted
-  have wellFormed := ArrayOp.Step.wellFormed relation.sourceWellFormed step
-  obtain ⟨_, a, o, v, n, c, elements, same, found, exclusive, payload, room, isObject, rfl, rfl⟩ :=
+  have refines := (GatedCountedTie.arrayWriteLaws counts strings thunks).push (ids := projectionIds)
     step
-  obtain rfl : arguments = [.heap a, v] := (List.cons.inj same).2
-  obtain ⟨target, x, rfl, pointer, pushed⟩ : ∃ target x, argumentValues = [target, x] ∧
-      allocation.ValueRelation (.heap a) target ∧ allocation.ValueRelation v x := by
-    cases related with
-    | cons head rest =>
-        cases rest with
-        | cons second last => cases last; exact ⟨_, _, rfl, head, second⟩
-  obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
-  obtain ⟨values, ⟨fields, length, slots, writable, counted⟩, elementsRelated⟩ :=
-    tie a o n c elements found payload
-  have writable := writable fun _ none => nomatch exclusive.symm.trans none
-  have objectValid := relation.sourceWellFormed.validObjects a o found
-  rw [CertiLean.Runtime.HeapObject.Valid, payload] at objectValid
-  obtain ⟨-, -, -, -, sized, -⟩ := objectValid
-  have canonical :
-      Scalar.CanonicalFor (RuntimeHeaderClight.objectPointerType LP64ClightContext.context) x := by
-    cases pushed.representation <;>
-      first | trivial | simp [CertiLean.Runtime.Value.IsObject] at isObject
-  obtain ⟨_, finalMemory, -, call⟩ := Contract.arrayPush_model fields room (counted exclusive)
-    canonical (writable.2 n room) writable.1
-  obtain ⟨fields', kept, access, below, last⟩ := call.after fields
-  obtain ⟨block, size, capacity, x', same', fieldsCall, -, -, -, stores, rfl⟩ := call
-  obtain ⟨rfl, rfl⟩ : allocation.embedding a = block ∧ x = x' := by simpa using same'
-  obtain rfl := fields.size_eq fieldsCall
-  obtain ⟨filled, filledStore, finalStore⟩ := Option.bind_eq_some_iff.mp stores
-  have frontier : finalMemory.nextBlock = memory.nextBlock := by
-    rw [Memory.State.nextBlock_store finalStore, Memory.State.nextBlock_store filledStore]
-  have agree : ∀ block, block ≠ allocation.embedding a → memory.AgreesAt finalMemory block :=
-    fun block ne => (Memory.State.store_agreesAt_of_ne ne filledStore).trans
-      (Memory.State.store_agreesAt_of_ne ne finalStore)
-  have apart : ∀ {address object}, state.heap address = some object → address ≠ a →
-      allocation.embedding address ≠ allocation.embedding a :=
-    fun lookup ne same => ne (allocation.embedding.injective_below
-      (relation.heapAddressBelow lookup) (relation.heapAddressBelow found) same)
-  have lookup : ∀ {address object}, (state.replaceObject a
-      { o with payload := .array (n + 1) c (elements ++ [v]) }).heap address = some object →
-      address ≠ a → state.heap address = some object := fun lookup ne => by
-    dsimp only [CertiLean.Runtime.State.replaceObject] at lookup
-    rwa [CertiLean.Runtime.Heap.insert_other _ _ _ _ ne] at lookup
-  refine ⟨_, _, finalMemory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    ⟨_, n, c, _, rfl, fields, room, counted exclusive, canonical, stores, rfl⟩),
-    BlockAllocation.Extends.refl allocation,
-    ⟨by rw [frontier]; exact Nat.le_refl _, fun block reservedBlock => agree block fun same =>
-      relation.heapBlock_not_reserved found (same ▸ reservedBlock)⟩,
-    { sourceNext_eq := relation.sourceNext_eq
-      targetNext_eq := by rw [frontier]; exact relation.targetNext_eq
-      sourceWellFormed := wellFormed
-      avoidsReserved := relation.avoidsReserved
-      constructors := fun address object objectFields usizeFields scalarBytes found' payload' => by
-        by_cases here : address = a
-        · subst here
-          dsimp only [CertiLean.Runtime.State.replaceObject] at found'
-          rw [CertiLean.Runtime.Heap.insert_self] at found'
-          cases found'
-          cases payload'
-        · exact (relation.constructors address object objectFields usizeFields scalarBytes
-            (lookup found' here) payload').ofAgreesAt frontier
-            (agree _ (apart (lookup found' here) here)) },
-    ⟨⟨fun address object size capacity elements' found' payload' => ?_,
-      fun used => ⟨(strings used).1.replaceObject relation found
-        (fun _ _ _ _ same => by cases same) agree,
-        fun thunked => ((strings used).2 thunked).replaceObject relation found
-          (fun _ _ same => by cases same) agree⟩⟩,
-      fun held => (counts held).replaceObject_kept relation found rfl kept (access _ _ _) agree⟩,
-    pointer, typed⟩
-  by_cases here : address = a
-  · subst here
-    dsimp only [CertiLean.Runtime.State.replaceObject] at found'
-    rw [CertiLean.Runtime.Heap.insert_self] at found'
-    cases found'
-    cases payload'
-    refine ⟨values ++ [x], ⟨fields', by simp [length], fun i hi => ?_,
-      fun _ => ⟨by rw [access]; exact writable.1,
-        fun i hi => by rw [access]; exact writable.2 i hi⟩,
-      fun one => by rw [kept]; exact counted one⟩, fun i he hv => ?_⟩
-    · by_cases old : i < values.length
-      · rw [below i (length ▸ old), List.getElem_append_left old]
-        exact slots i old
-      · have atEnd : i = values.length := by simp at hi; omega
-        subst atEnd
-        rw [List.getElem_concat_length rfl, length]
-        exact last
-    · by_cases old : i < elements.length
-      · rw [List.getElem_append_left old, List.getElem_append_left (by omega)]
-        exact elementsRelated i old (by omega)
-      · have atEnd : i = elements.length := by simp at he; omega
-        subst atEnd
-        rw [List.getElem_concat_length rfl, List.getElem_concat_length (by omega)]
-        exact pushed
-  · obtain ⟨values', array, related'⟩ :=
-      tie address object size capacity elements' (lookup found' here) payload'
-    exact ⟨values', array.ofAgreesAt (agree _ (apart (lookup found' here) here)), related'⟩
+  rw [show presentBy (ArrayOp.dropped .push) (t :: arguments) = arguments from
+    presentBy_prefix 1 2 _] at refines
+  exact refines.externalCallRunAt includes (List.mem_singleton_self _) typed
+
+/-- **The tie of the array route has the laws of a new array**, with the counts and without them, at
+every gate of the string and thunk ties. -/
+theorem GatedCountedTie.newArrayLaws [ObjectReading] (counts strings thunks : Prop) :
+    NewArrayLaws (GatedCountedTie.Fresh counts strings thunks)
+      (GatedCountedTie counts strings thunks) where
+  allocation := GatedCountedTie.keepsAllocation counts strings thunks
+  new := fun array slots related => by
+    refine ⟨⟨fun _ _ _ payload => ?_, fun _ => ⟨nofun, fun _ => nofun⟩⟩, fun _ =>
+      .one rfl array.one array.countWritable⟩
+    cases payload
+    exact ⟨_, ⟨array.fields, related.length_eq.symm, slots, fun _ => array.writable,
+      fun _ => array.one⟩, fun _ below inside => related.getElem below inside⟩
+
+/-- **The tie of the array route has the laws of strings** when it has the string tie, with the
+counts and without them. -/
+theorem GatedCountedTie.stringLaws [ObjectReading] (counts thunks : Prop) {strings : Prop}
+    (used : strings) :
+    StringLaws (GatedCountedTie.Fresh counts strings thunks)
+      (GatedCountedTie counts strings thunks) where
+  held := fun tied => (tied.1.2 used).1
+  allocation := GatedCountedTie.keepsAllocation counts strings thunks
+  new := fun made holds => by
+    refine ⟨⟨nofun, fun _ => ⟨fun _ _ _ _ payload => ?_, fun _ => nofun⟩⟩, fun _ => .newString made⟩
+    cases payload
+    exact ⟨_, rfl, ObjectReading.ofRep holds⟩
+
+/-- The tie of the array route is kept by an increment and its count write
+(`KeepsIncrementZero`): a checked increment of a tagged value changes nothing, and the increment
+of a heap object is `GatedRouteTie.increment`, whose array count is live in every valid state. -/
+theorem GatedRouteTie.keepsIncrementZero [ObjectReading] (strings thunks : Prop) :
+    KeepsIncrementZero (GatedRouteTie strings thunks) := by
+  intro _ _ _ _ _ _ _ _ _ _ relation _ step effect tied
+  cases step with
+  | taggedChecked payload =>
+      have memory_eq : _ = _ := effect
+      subst memory_eq
+      exact tied
+  | heap lookup =>
+      exact tied.increment relation lookup
+        (fun _ _ _ _ => (relation.sourceWellFormed.validObjects _ _ lookup).1) effect
+
+/-- The tie of the array route under the counts is the tie of the array route beside the counts
+(`WithCounts 0`). -/
+theorem GatedCountedTie.eq_withCounts [ObjectReading] (strings thunks : Prop) :
+    GatedCountedTie True strings thunks = WithCounts 0 (GatedRouteTie strings thunks) := by
+  funext allocation state memory
+  simp [GatedCountedTie, WithCounts, and_comm]
 
 /-- **The call step of `Array.mkEmpty` and `Array.emptyWithCapacity`.** At every runtime that
 includes the contract of `lean_mk_empty_array_with_capacity` (`ContractLayer.IncludesOf`), every
 source step of `ArrayOp.mkEmpty` or `ArrayOp.emptyWithCapacity` on the erased type argument `t`
 and `arguments` from `state` to `finalState` with a result that satisfies `resultTyped` has an
 `ExternalCallRunAt GatedCountedTie` of `lean_mk_empty_array_with_capacity` on `arguments`, at every list
-of parameter types: from every memory related to `state` with its arrays and strings tied, the
-runtime call allocates the empty array at the next block, and in a world with one more address,
-mapped to that block (`AllocationStateRelation.allocateFresh`), the result is related to the
-pointer, the arrays of `finalState`, the new one included, are tied, and so are its strings
-(`StringCall.StringTie.allocate`). -/
+of parameter types: `NewArrayLaws.empty` at the tie of the array route. -/
 theorem empty_callRunAt [ObjectReading] {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
     {ghost : MpzGhost}
@@ -356,85 +348,22 @@ theorem empty_callRunAt [ObjectReading] {program : CheckedProgram} {runtime : Ru
     ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arrayEmptyEntry.external
       parameterTypes resultTyped arguments state finalState result := by
-  intro reserved allocation memory argumentValues relation ⟨⟨tie, strings⟩, counts⟩ reservedValid
-    related _casted
-  obtain ⟨_, c, same, fits, allocated⟩ : ∃ t' c, t :: arguments = [t', .tagged c] ∧
+  obtain ⟨_, capacity, same, fits, allocated⟩ : ∃ t' c, t :: arguments = [t', .tagged c] ∧
       CertiLean.Source.Model.CapacityFits c ∧
       (finalState, result) = state.allocate (CertiLean.Source.Model.arrayObject c []) := by
     rcases empty with rfl | rfl <;> exact step
-  obtain rfl : arguments = [.tagged c] := (List.cons.inj same).2
-  obtain rfl : finalState = (state.allocate (CertiLean.Source.Model.arrayObject c [])).1 :=
-    congrArg Prod.fst allocated
-  obtain rfl : result = (state.allocate (CertiLean.Source.Model.arrayObject c [])).2 :=
-    congrArg Prod.snd allocated
-  obtain ⟨word, rfl, boxed⟩ : ∃ word, argumentValues = [word] ∧
-      allocation.ValueRelation (.tagged c) word := by
-    cases related with
-    | cons head rest => cases rest; exact ⟨_, rfl, head⟩
-  obtain ⟨representation, -⟩ := boxed
-  obtain ⟨small, rfl⟩ : c < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64 ∧
-      word = .long (taggedWord c) := by
-    cases representation with
-    | tagged _ small => exact ⟨small, rfl⟩
-  have fits' : arrayDataOffset + 8 * c < UInt64.size := by
-    unfold CertiLean.Source.Model.CapacityFits at fits
-    unfold arrayDataOffset
-    exact fits
-  obtain ⟨finalMemory, allocation_eq, fields, counted, writable, validNew⟩ :=
-    arrayAllocationMemory_exists memory fits'
-  have preservation := Contract.arrayAllocationMemory_preservesExistingBlocks allocation_eq
-  have notReserved : ¬ reserved memory.nextBlock := fun reservedBlock => by
-    have stale := reservedValid _ reservedBlock
-    unfold Memory.State.validBlock at stale
-    omega
-  obtain ⟨later, extension, -, mapped, laterRelation, pointer⟩ :=
-    relation.allocateFresh preservation (Nat.le_refl _) validNew notReserved
-      (CertiLean.Source.Model.arrayObject c [])
-      (CertiLean.Source.Model.ArrayOp.arrayObject_valid (Nat.zero_le _)
-        (fun _ member => nomatch member))
-      (fun _ _ _ => by simp [CertiLean.Source.Model.arrayObject])
-  have one_eq : (1 : Int32).toUInt32 = Word32.one := by decide
-  refine ⟨_, _, finalMemory, later, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    ⟨c, rfl, small, fits', allocation_eq, rfl⟩), extension,
-    preservation.preservesReservedBlocks reservedValid, laterRelation,
-    ⟨⟨fun address object size capacity elements found payload => ?_,
-      fun used => ⟨(strings used).1.allocate relation preservation extension
-        (fun _ _ _ _ same => by cases same),
-        fun thunked => ((strings used).2 thunked).allocate relation preservation extension
-          fun _ _ same => by cases same⟩⟩,
-      fun held => (counts held).allocateAt relation extension preservation
-        ⟨1, by unfold DecRef.CountAt; rw [mapped, one_eq]; exact counted,
-          show CertiLean.Runtime.RefCount.Encodes (.singleThreaded 1) 1 from
-            ⟨by decide, by decide⟩⟩
-        (show 1 + 0 < 2 ^ 31 by decide)
-        (by rw [mapped]; exact arrayAllocationMemory_countWritable allocation_eq)⟩,
-    pointer, typed⟩
-  by_cases fresh : address = state.next
-  · subst fresh
-    rw [CertiLean.Runtime.State.allocate_lookup] at found
-    cases found
-    cases payload
-    refine ⟨[], ?_, fun _ he => absurd he (Nat.not_lt_zero _)⟩
-    rw [relation.sourceNext_eq, mapped]
-    exact ⟨fields, rfl, fun _ h => absurd h (Nat.not_lt_zero _), fun _ => writable,
-      fun _ => counted⟩
-  · rw [CertiLean.Runtime.State.allocate_preserves_lookup state _ address fresh] at found
-    exact tie.preserveTarget relation preservation extension address object size capacity
-      elements found payload
+  obtain rfl : arguments = [.tagged capacity] := (List.cons.inj same).2
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj allocated
+  exact ((GatedCountedTie.newArrayLaws counts strings thunks).empty fits).externalCallRunAt includes
+    (List.mem_singleton_self _) typed
 
 /-- **The call step of `Array.replicate`.** At every runtime that includes the contract of
 `lean_mk_array` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.replicate` on the
 erased type argument `t` and `arguments` (a tagged size `n` and an object element `v`) from `state`
 to `finalState` with a result that satisfies `resultTyped` has an `ExternalCallRunAt (GatedCountedTie
-True strings)` of `lean_mk_array` on `arguments`, at every list of parameter types: from every
-memory related to `state` with its arrays and strings tied and its counts ready, the runtime call
-allocates the array of `n` copies of the word of `v` at the next block (`arrayLiteral_exists`),
-and in a world with one more address, mapped to that block
-(`AllocationStateRelation.allocateFresh`), the result is related to the pointer, the arrays of the
-allocated state, the new one included, are tied, so are its strings (`StringCall.StringTie.allocate`) and its counts
-(`CountsReady.allocateAt`); at a heap `v` the counts give the count word of its block and the
-write of `lean_inc_ref_n(v, n - 1)`, which keeps the relation, the tie and the counts
-(`AllocationStateRelation.increment`, `RouteTie.increment`, `CountsReady.increment_zero`). -/
+True strings)` of `lean_mk_array` on `arguments`, at every list of parameter types:
+`NewArrayLaws.replicate` at the tie of the array route, which survives the increment of the count of
+`v` by `n - 1`. -/
 theorem replicate_callRunAt [ObjectReading]
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
@@ -448,145 +377,14 @@ theorem replicate_callRunAt [ObjectReading]
     ExternalCallRunAt (GatedCountedTie True strings thunks) program runtime projectionIds
       Contract.arrayReplicateEntry.external
       parameterTypes resultTyped arguments state finalState result := by
-  intro reserved allocation memory argumentValues relation ⟨⟨tie, stringTie⟩, counts⟩ reservedValid
-    related _casted
-  obtain ⟨_, n, v, middle, same, fits, object, bound, allocated, increment⟩ := step
-  obtain rfl : arguments = [.tagged n, v] := (List.cons.inj same).2
-  obtain rfl : middle = (state.allocate
-      (CertiLean.Source.Model.arrayObject n (List.replicate n v))).1 :=
-    congrArg Prod.fst allocated
-  obtain rfl : result = (state.allocate
-      (CertiLean.Source.Model.arrayObject n (List.replicate n v))).2 :=
-    congrArg Prod.snd allocated
-  obtain ⟨sizeWord, elementWord, rfl, sized, element⟩ : ∃ sizeWord elementWord,
-      argumentValues = [sizeWord, elementWord] ∧ allocation.ValueRelation (.tagged n) sizeWord ∧
-        allocation.ValueRelation v elementWord := by
-    cases related with
-    | cons head rest =>
-        cases rest with
-        | cons head' rest' => cases rest'; exact ⟨_, _, rfl, head, head'⟩
-  obtain ⟨small, rfl⟩ : n < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64 ∧
-      sizeWord = .long (taggedWord n) := by
-    cases sized.representation with
-    | tagged _ small => exact ⟨small, rfl⟩
-  have fits' : arrayDataOffset + 8 * n < UInt64.size := by
-    unfold CertiLean.Source.Model.CapacityFits at fits
-    unfold arrayDataOffset
-    exact fits
-  have canonical : ∀ y ∈ List.replicate n elementWord,
-      Scalar.CanonicalFor (RuntimeHeaderClight.objectPointerType LP64ClightContext.context) y := by
-    intro y member
-    rw [List.eq_of_mem_replicate member]
-    cases v with
-    | tagged k =>
-        cases element.representation with
-        | tagged _ _ => trivial
-    | heap b =>
-        rw [(EmbeddedValueRelation.heap_iff.mp element).2]
-        trivial
-    | scalar _ => exact False.elim object
-  obtain ⟨allocatedMemory, pushed, allocation_eq, pushes, holds, validNew, fields, counted,
-      writable⟩ := Contract.arrayLiteral_exists memory (List.replicate n elementWord)
-    (by rw [List.length_replicate]; exact fits') canonical
-  rw [List.length_replicate] at allocation_eq fields writable
-  have fresh : ¬ memory.validBlock memory.nextBlock := by
-    unfold Memory.State.validBlock
-    omega
-  have preservation := pushes.preservesExistingBlocks fresh
-    (Contract.arrayAllocationMemory_preservesExistingBlocks allocation_eq)
-  have countWritable : pushed.validAccess .int32 memory.nextBlock 0 .writable = true := by
-    rw [pushes.validAccess]
-    exact arrayAllocationMemory_countWritable allocation_eq
-  have notReserved : ¬ reserved memory.nextBlock := fun reservedBlock => by
-    have stale := reservedValid _ reservedBlock
-    unfold Memory.State.validBlock at stale
-    omega
-  obtain ⟨later, extension, -, mapped, laterRelation, pointer⟩ :=
-    relation.allocateFresh preservation (Nat.le_refl _) validNew notReserved
-      (CertiLean.Source.Model.arrayObject n (List.replicate n v))
-      (CertiLean.Source.Model.ArrayOp.arrayObject_valid (by simp)
-        (fun _ member => by rw [List.eq_of_mem_replicate member]; exact object))
-      (fun _ _ _ => by simp [CertiLean.Source.Model.arrayObject])
-  have one_eq : (1 : Int32).toUInt32 = Word32.one := by decide
-  have tied : GatedRouteTie strings thunks later
-      (state.allocate (CertiLean.Source.Model.arrayObject n (List.replicate n v))).1 pushed := by
-    refine ⟨fun address object size capacity elements found payload => ?_,
-      fun used => ⟨(stringTie used).1.allocate relation preservation extension
-        (fun _ _ _ _ same => by cases same),
-        fun thunked => ((stringTie used).2 thunked).allocate relation preservation extension
-          fun _ _ same => by cases same⟩⟩
-    by_cases fresh : address = state.next
-    · subst fresh
-      rw [CertiLean.Runtime.State.allocate_lookup] at found
-      cases found
-      cases payload
-      refine ⟨List.replicate n elementWord, ?_, fun i he hv => ?_⟩
-      · rw [relation.sourceNext_eq, mapped]
-        have array := ArrayBlock.of_rep (references := .singleThreaded 1) holds
-          (by rw [List.length_replicate]; exact fields) writable counted
-        rw [List.length_replicate] at array ⊢
-        exact array
-      · rw [List.getElem_replicate, List.getElem_replicate]
-        exact element.transport extension
-    · rw [CertiLean.Runtime.State.allocate_preserves_lookup state _ address fresh] at found
-      exact tie.preserveTarget relation preservation extension address object size capacity
-        elements found payload
-  have ready : CountsReady 0 later
-      (state.allocate (CertiLean.Source.Model.arrayObject n (List.replicate n v))).1 pushed :=
-    (counts trivial).allocateAt relation extension preservation
-    ⟨1, by unfold DecRef.CountAt; rw [mapped, one_eq]; exact counted,
-      show CertiLean.Runtime.RefCount.Encodes (.singleThreaded 1) 1 from
-        ⟨by decide, by decide⟩⟩
-    (show 1 + 0 < 2 ^ 31 by decide)
-    (by rw [mapped]; exact countWritable)
-  cases increment with
-  | taggedChecked k =>
-      obtain ⟨smallK, rfl⟩ :
-          k < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64 ∧
-            elementWord = .long (taggedWord k) := by
-        cases element.representation with
-        | tagged _ small => exact ⟨small, rfl⟩
-      exact ⟨_, _, pushed, later, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-        ⟨n, _, allocatedMemory, pushed, rfl, small, fits', allocation_eq, pushes,
-          Or.inl ⟨k, smallK, rfl, rfl⟩, rfl⟩), extension,
-        preservation.preservesReservedBlocks reservedValid, laterRelation,
-        ⟨tied, fun _ => ready⟩, pointer, typed⟩
-  | @heap object' b _ _ _ lookup =>
-      obtain ⟨positive, room⟩ : 0 < n ∧ n - 1 ≤ 0x10000 := by
-        rcases bound with ⟨_, same⟩ | bound
-        · cases same
-        · exact bound
-      obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp (element.transport extension)
-      obtain ⟨⟨rc, count, countEncodes⟩, -, countWritable'⟩ := ready b object' lookup
-      obtain ⟨finalMemory, effect⟩ :=
-        RefCountRuntimeLayer.exists_incrementMemory_of_encodes (n := USize.ofNat (n - 1)) count
-          countEncodes countWritable'
-      have target : IncrementTarget later (.heap b) (USize.ofNat (n - 1)) pushed finalMemory :=
-        effect
-      have toNat : (USize.ofNat (n - 1)).toNat = n - 1 := USize.toNat_ofNat_of_lt_32 (by omega)
-      have smallCount : USize.ofNat (n - 1) ≤ CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX := by
-        rw [USize.le_iff_toNat_le, CertiLean.Runtime.RcModel.toNat_LEAN_RC_INC_MAX, toNat]
-        exact room
-      have counted' : CertiLean.Runtime.Increment (.heap b) (USize.ofNat (n - 1)).toNat true
-          false (state.allocate
-            (CertiLean.Source.Model.arrayObject n (List.replicate n (.heap b)))).1
-          ((state.allocate
-            (CertiLean.Source.Model.arrayObject n (List.replicate n (.heap b)))).1.replaceObject
-              b (object'.withReferences (object'.header.references.increment (n - 1)))) := by
-        rw [toNat]
-        exact .heap lookup
-      have routed := tied.increment laterRelation lookup
-        (fun _ _ _ _ => (laterRelation.sourceWellFormed.validObjects b object' lookup).1) effect
-      rw [toNat] at routed
-      exact ⟨_, _, finalMemory, later, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-        ⟨n, _, allocatedMemory, pushed, rfl, small, fits', allocation_eq, pushes,
-          Or.inr ⟨_, rfl, positive, effect⟩, rfl⟩), extension,
-        (preservation.preservesReservedBlocks reservedValid).trans
-          (IncrementTarget.preservesReservedBlocks laterRelation.avoidsReserved
-            (fun _ same => by cases same; exact laterRelation.heapAddressBelow lookup) target),
-        laterRelation.increment smallCount counted' target,
-        ⟨routed, fun _ => ready.increment_zero laterRelation smallCount counted' target⟩,
-        pointer, typed⟩
+  obtain ⟨_, size, value, middle, same, fits, object, bound, allocated, increment⟩ := step
+  obtain rfl : arguments = [.tagged size, value] := (List.cons.inj same).2
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj allocated
+  have laws := GatedCountedTie.newArrayLaws False strings thunks
+  rw [GatedCountedTie.of_false] at laws
+  rw [GatedCountedTie.eq_withCounts]
+  exact (laws.replicate (GatedRouteTie.keepsIncrementZero strings thunks) fits object bound
+    increment).externalCallRunAt includes (List.mem_singleton_self _) typed
 
 /-- **The external call step of `String.extract` and `String.Pos.Raw.extract`.** At every runtime
 that includes the contract `Contract.stringExtractEntry symbol` of a C function `symbol`
@@ -594,13 +392,8 @@ that includes the contract `Contract.stringExtractEntry symbol` of a C function 
 source step of `ArrayOp.extract` (the step of `ArrayOp.rawExtract` too) on `arguments` from `state`
 to `finalState` with a result that satisfies `resultTyped` has an `ExternalCallRunAt (GatedCountedTie
 counts strings)` of `symbol` on `arguments`, at every list of parameter types, every premise
-`counts` and every premise `strings` that holds (`used`): from every memory related to `state` with
-its arrays and strings tied, the runtime call allocates a fresh string object of `text.extract start
-stop` at the next block (`Contract.stringExtractFast_fresh`), and in a world with one more address,
-mapped to that block (`AllocationStateRelation.allocateFresh`), the result is related to the
-pointer, the arrays of `finalState` are tied (the new object is no array) and so are its strings,
-the new one included (`StringCall.StringTie.allocateString`), and at `counts` the counts too
-(`CountsReady.allocateAt`). -/
+`counts` and every premise `strings` that holds (`used`): `StringLaws.extract` at the tie of the
+array route. -/
 theorem extractExternal_callRunAt [ObjectReading]
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
@@ -614,84 +407,9 @@ theorem extractExternal_callRunAt [ObjectReading]
     (typed : resultTyped result) :
     ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       (Contract.stringExtractEntry symbol).external parameterTypes resultTyped arguments state
-      finalState result := by
-  intro reserved allocation memory argumentValues relation ⟨⟨tie, strings⟩, counts⟩ reservedValid
-    related _casted
-  obtain ⟨a, o, size, capacity, length, bytes, text, b, e, rfl, found, payload, encoded, smallB,
-    smallE, start, stop, rfl, rfl, allocated⟩ := step
-  obtain rfl : finalState = (state.allocate
-      (CertiLean.Runtime.HeapObject.initialString (text.extract start stop))).1 :=
-    congrArg Prod.fst allocated
-  obtain rfl : result = (state.allocate
-      (CertiLean.Runtime.HeapObject.initialString (text.extract start stop))).2 :=
-    congrArg Prod.snd allocated
-  obtain ⟨target, word, word', rfl, pointer, boxed, boxed'⟩ : ∃ target word word',
-      argumentValues = [target, word, word'] ∧ allocation.ValueRelation (.heap a) target ∧
-        allocation.ValueRelation (.tagged start.offset.byteIdx) word ∧
-        allocation.ValueRelation (.tagged stop.offset.byteIdx) word' := by
-    cases related with
-    | cons head rest =>
-        cases rest with
-        | cons head' rest' =>
-            cases rest' with
-            | cons head'' rest'' => cases rest''; exact ⟨_, _, _, rfl, head, head', head''⟩
-  obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
-  obtain ⟨representation, -⟩ := boxed
-  obtain rfl : word = .long (taggedWord start.offset.byteIdx) := by
-    cases representation with
-    | tagged _ _ => rfl
-  obtain ⟨representation', -⟩ := boxed'
-  obtain rfl : word' = .long (taggedWord stop.offset.byteIdx) := by
-    cases representation' with
-    | tagged _ _ => rfl
-  obtain ⟨text', encoded', holds⟩ :=
-    (strings used).1 a o size capacity length bytes found payload
-  have sameText : text' = text :=
-    CertiLean.Runtime.stringRuntimeBytes_inj.mp (encoded'.trans encoded.symm)
-  subst text'
-  replace holds := ObjectReading.object holds
-  have valid := relation.heapBlockValid found
-  obtain ⟨finalMemory, allocation_eq⟩ := Contract.stringExtractFast_memory start stop holds valid
-  have preservation := stringAllocationMemory_preservesExistingBlocks allocation_eq
-  have fresh := Contract.stringExtractFast_fresh holds valid allocation_eq
-  have notReserved : ¬ reserved memory.nextBlock := fun reservedBlock => by
-    have stale := reservedValid _ reservedBlock
-    unfold Memory.State.validBlock at stale
-    omega
-  obtain ⟨later, extension, -, mapped, laterRelation, resultPointer⟩ :=
-    relation.allocateFresh preservation (Nat.le_refl _)
-      (stringAllocationMemory_objectAllocationMemory allocation_eq).freshBlockValid notReserved
-      (CertiLean.Runtime.HeapObject.initialString (text.extract start stop))
-      (CertiLean.Runtime.HeapObject.initialString_valid _)
-      (fun _ _ _ => by simp [CertiLean.Runtime.HeapObject.initialString])
-  have one_eq : (1 : Int32).toUInt32 = Word32.one := by decide
-  refine ⟨_, _, finalMemory, later, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    ⟨_, text, start, stop, rfl, holds, valid, smallB, smallE, allocation_eq, rfl⟩), extension,
-    preservation.preservesReservedBlocks reservedValid, laterRelation,
-    ⟨⟨fun address object size capacity elements found payload => ?_,
-      fun _ => ⟨(strings used).1.allocateString relation preservation extension mapped fresh.1,
-        fun thunked => ((strings used).2 thunked).allocate relation preservation extension
-          fun _ _ same => by cases same⟩⟩,
-      fun held => (counts held).allocateAt relation extension preservation
-        ⟨1, by
-          unfold DecRef.CountAt
-          rw [mapped, one_eq]
-          exact (stringAllocationMemory_headerReads allocation_eq).1,
-          show CertiLean.Runtime.RefCount.Encodes (.singleThreaded 1) 1 from
-            ⟨by decide, by decide⟩⟩
-        (show 1 + 0 < 2 ^ 31 by decide)
-        (by
-          rw [mapped]
-          exact CertiLean.Source.Claim.stringAllocationMemory_countWritable allocation_eq)⟩,
-    resultPointer, typed⟩
-  by_cases isFresh : address = state.next
-  · subst isFresh
-    rw [CertiLean.Runtime.State.allocate_lookup] at found
-    cases found
-    simp [CertiLean.Runtime.HeapObject.initialString] at payload
-  · rw [CertiLean.Runtime.State.allocate_preserves_lookup state _ address isFresh] at found
-    exact tie.preserveTarget relation preservation extension address object size capacity
-      elements found payload
+      finalState result :=
+  ((GatedCountedTie.stringLaws counts thunks used).extract step).externalCallRunAt includes
+    (List.mem_singleton_self _) typed
 
 /-- **The external call that reads one array.** At every runtime that includes the contract `entry`
 (`ContractLayer.IncludesOf`), whose rule admits the C value `value` in the same memory on the
@@ -699,14 +417,15 @@ pointer to every block with the array fields of size `n` and capacity `c`, the s
 single argument `.heap a` of such an array object, from `state` back to `state` with a result
 `result` related to `value` and satisfying `resultTyped`, has an `ExternalCallRunAt good` of `entry`
 at every list of parameter types and every invariant `good` of the world that gives the array tie
-(`arrays`; `GatedCountedTie`, or `RouteTie`): the array tie gives the pointer and the fields of the block
+at some count (`arrays`; `GatedCountedTie`, `RouteTie` or `ReadTie`): the array tie gives the pointer and the fields of the block
 of `a`, and the runtime call returns `value` in the same memory and the same world. -/
 theorem arrayReadExternal_callRunAt [ObjectReading]
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
     (arrays : ∀ {allocation state memory}, good allocation state memory →
-      ArrayTie allocation state memory)
+      ArrayTieAt count allocation state memory)
     {entry : Contract.Entry} (includes : ContractLayer.IncludesOf [entry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {arguments : List CertiLean.Runtime.Value} {state : CertiLean.Runtime.State}
@@ -738,15 +457,17 @@ value `word`, the word of the slot of `i` in the same memory, the source call on
 `.heap a` of such an array object and an index value `index` that is related only to `word`, from
 `state` back to `state` with the element `i < n` of the array as its result, satisfying
 `resultTyped`, has an `ExternalCallRunAt good` of `entry` at every list of parameter types and every
-invariant `good` of the world that gives the array tie (`arrays`; `GatedCountedTie`, or `RouteTie`): the
+invariant `good` of the world that gives the array tie at some
+count (`arrays`; `GatedCountedTie`, `RouteTie` or `ReadTie`): the
 array tie gives the pointer, the fields and the slots of the block of `a` and relates the word of
 the slot to the element, and the runtime call returns it in the same memory and the same world. -/
 theorem arraySlotExternal_callRunAt [ObjectReading]
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
     (arrays : ∀ {allocation state memory}, good allocation state memory →
-      ArrayTie allocation state memory)
+      ArrayTieAt count allocation state memory)
     {entry : Contract.Entry} (includes : ContractLayer.IncludesOf [entry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {state : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o} {n c : Nat}
@@ -790,22 +511,31 @@ theorem arraySlotExternal_callRunAt [ObjectReading]
     BlockAllocation.Extends.refl allocation, Memory.State.PreservesReservedBlocks.refl _ _,
     relation, tie, elementsRelated i he hv, typed⟩
 
+/-! ### The borrowed reads -/
+
+section BorrowedReads
+
+variable [ObjectReading] {program : CheckedProgram} {runtime : Runtime.Interface}
+  {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+  {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+  {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
+  (arrays : ∀ {allocation state memory}, good allocation state memory →
+    ArrayTieAt count allocation state memory)
+
+include arrays
+
 /-- **The external call step of `Array.getInternalBorrowed`.** At every runtime that includes the
 contract of `lean_array_fget_borrowed` (`ContractLayer.IncludesOf`), every source step of
 `ArrayOp.getBorrowed` on `values` from `state` to `finalState` with a result that satisfies
 `resultTyped` has an `ExternalCallRunAt good` of `lean_array_fget_borrowed` on the values at the
 arguments that the C call passes (`presentBy`: the array and the boxed index, without the erased
 type and proof arguments), at every list of parameter types and every invariant `good` of the world
-that gives the array tie (`arrays`; `GatedCountedTie`, or `RouteTie`): from every memory related to
+that gives the array tie at some
+count (`arrays`; `GatedCountedTie`, `RouteTie` or `ReadTie`): from every memory related to
 `state` in a world of `good`, the runtime call returns the word of the slot of the index, which the
 array tie relates to the element, in the same memory and the same world
 (`arraySlotExternal_callRunAt` at the boxed index). -/
-theorem getBorrowedExternal_callRunAt [ObjectReading]
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
-    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (arrays : ∀ {allocation state memory}, good allocation state memory →
-      ArrayTie allocation state memory)
+theorem getBorrowedExternal_callRunAt
     (includes : ContractLayer.IncludesOf [Contract.arrayGetBorrowedEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {values : List CertiLean.Runtime.Value}
@@ -829,16 +559,12 @@ of `lean_array_uget_borrowed` (`ContractLayer.IncludesOf`), every source step of
 `resultTyped` has an `ExternalCallRunAt good` of `lean_array_uget_borrowed` on the values at the
 arguments that the C call passes (`presentBy`: the array and the `USize` index, without the erased
 type and proof arguments), at every list of parameter types and every invariant `good` of the world
-that gives the array tie (`arrays`; `GatedCountedTie`, or `RouteTie`): from every memory related to
+that gives the array tie at some
+count (`arrays`; `GatedCountedTie`, `RouteTie` or `ReadTie`): from every memory related to
 `state` in a world of `good`, the runtime call returns the word of the slot of the word of the
 index, which the array tie relates to the element, in the same memory and the same world
 (`arraySlotExternal_callRunAt` at the `USize` index). -/
-theorem ugetBorrowedExternal_callRunAt [ObjectReading]
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
-    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (arrays : ∀ {allocation state memory}, good allocation state memory →
-      ArrayTie allocation state memory)
+theorem ugetBorrowedExternal_callRunAt
     (includes : ContractLayer.IncludesOf [Contract.arrayUgetBorrowedEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {values : List CertiLean.Runtime.Value}
@@ -862,16 +588,12 @@ contract of `lean_array_get_borrowed` (`ContractLayer.IncludesOf`), every source
 `resultTyped` has an `ExternalCallRunAt good` of `lean_array_get_borrowed` on the values at the
 arguments that the C call passes (`presentBy`: the default value, the array and the boxed index,
 without the erased type argument), at every list of parameter types and every invariant `good` of
-the world that gives the array tie (`arrays`; `GatedCountedTie`, or `RouteTie`): from every memory
+the world that gives the array tie at some
+count (`arrays`; `GatedCountedTie`, `RouteTie` or `ReadTie`): from every memory
 related to `state` in a world of `good`, the runtime call returns the word of the slot of the index
 below the size, which the array tie relates to the element, in the same memory and the same world
 (`arraySlotExternal_callRunAt` after the default value, at the boxed index). -/
-theorem getBangBorrowedExternal_callRunAt [ObjectReading]
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
-    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (arrays : ∀ {allocation state memory}, good allocation state memory →
-      ArrayTie allocation state memory)
+theorem getBangBorrowedExternal_callRunAt
     (includes : ContractLayer.IncludesOf [Contract.arrayGetBangBorrowedEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {values : List CertiLean.Runtime.Value}
@@ -889,138 +611,7 @@ theorem getBangBorrowedExternal_callRunAt [ObjectReading]
       obtain ⟨first, rfl⟩ := List.length_eq_one_iff.mp same
       exact ⟨first, _, rfl, _, n, c, i, rfl, fields, below, rfl, loaded⟩) typed
 
-/-- **The external call that stores into one slot of an exclusive array.** At every runtime that
-includes the contract `entry` (`ContractLayer.IncludesOf`), whose rule admits the in-place stores
-of `Contract.ArraySetInPlace word` at a word `word` of the indices that `unword` reads back, the
-source call on `.heap a` of an exclusive array object of size `n` and capacity `c`, an index value
-`index` that is related only to `word i` for `i < n` whose old element is a scalar object, and an
-object `v`, from `state` to the state that replaces the element `i` by `v`, with the array as its
-result, satisfying `resultTyped`, has an `ExternalCallRunAt GatedCountedTie` of `entry` at every list
-of parameter types: from every memory related to `state` with its arrays and strings tied, the
-runtime call stores the word of `v` into the slot of `i` and returns the array, related to the
-result, in a memory related to the final state with its arrays and strings tied, in the same
-world: the store changes only the block of the array, which is no string
-(`StringCall.StringTie.replaceObject`). -/
-theorem arrayStoreExternal_callRunAt [ObjectReading]
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {counts strings thunks : Prop}
-    {ghost : MpzGhost}
-    {entry : Contract.Entry} (includes : ContractLayer.IncludesOf [entry] runtime ghost)
-    {word : Nat → UInt64} {unword : UInt64 → Nat}
-    (unboxed : ∀ i, i < Source.Model.bound → unword (word i) = i)
-    (rule : ∀ arguments memory result finalMemory,
-      Contract.ArraySetInPlace word arguments memory result finalMemory →
-        entry.rule ghost arguments memory result finalMemory)
-    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
-    {state : CertiLean.Runtime.State} {a} {o} {n c : Nat}
-    {elements : List CertiLean.Runtime.Value} {i k : Nat} {v : CertiLean.Runtime.Value}
-    (wellFormedOf : state.WellFormed RuntimeLimits.lean64 →
-      (state.replaceObject a { o with payload := .array n c (elements.set i v) }).WellFormed
-        RuntimeLimits.lean64)
-    (found : state.heap a = some o) (exclusive : o.header.references = .singleThreaded 1)
-    (payload : o.payload = .array n c elements) (below : i < n)
-    (old : elements[i]? = some (.tagged k)) (isObject : v.IsObject)
-    (index : CertiLean.Runtime.Value)
-    (indexWord : ∀ (allocation : BlockAllocation) target,
-      allocation.ValueRelation index target → target = .long (word i))
-    (typed : resultTyped (.heap a)) :
-    ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
-      entry.external parameterTypes resultTyped [.heap a, index, v] state
-      (state.replaceObject a { o with payload := .array n c (elements.set i v) }) (.heap a) := by
-  intro reserved allocation memory argumentValues relation ⟨⟨tie, strings⟩, counts⟩ _reservedValid
-    related _casted
-  have wellFormed := wellFormedOf relation.sourceWellFormed
-  obtain ⟨target, w, x, rfl, pointer, indexed, stored⟩ : ∃ target w x,
-      argumentValues = [target, w, x] ∧ allocation.ValueRelation (.heap a) target ∧
-        allocation.ValueRelation index w ∧ allocation.ValueRelation v x := by
-    cases related with
-    | cons head rest =>
-        cases rest with
-        | cons second rest' =>
-            cases rest' with
-            | cons third last => cases last; exact ⟨_, _, _, rfl, head, second, third⟩
-  obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
-  obtain rfl := indexWord allocation _ indexed
-  obtain ⟨slotValues, ⟨fields, length, slots, writable, counted⟩, elementsRelated⟩ :=
-    tie a o n c elements found payload
-  have writable := writable fun _ none => nomatch exclusive.symm.trans none
-  obtain ⟨he, oldElement⟩ := List.getElem?_eq_some_iff.mp old
-  have hv : i < slotValues.length := length ▸ below
-  have oldSlot : slotValues[i] = .long (taggedWord k) := by
-    have oldRelated := elementsRelated i he hv
-    rw [oldElement] at oldRelated
-    obtain ⟨oldRepresentation, -⟩ := oldRelated
-    generalize slotValues[i] = slot at oldRepresentation ⊢
-    cases oldRepresentation with
-    | tagged _ _ => rfl
-  have canonical :
-      Scalar.CanonicalFor (RuntimeHeaderClight.objectPointerType LP64ClightContext.context) x := by
-    cases stored.representation <;>
-      first | trivial | simp [CertiLean.Runtime.Value.IsObject] at isObject
-  obtain ⟨_, finalMemory, -, call⟩ := Contract.arraySet_model unboxed fields below
-    (counted exclusive) (by rw [slots i hv, oldSlot]) canonical
-    (writable.2 i (by have := fields.2.2.2.1; omega))
-  obtain ⟨rfl, fields', kept, access, others, last, frontier, agree⟩ :=
-    call.after unboxed fields below
-  have apart : ∀ {address object}, state.heap address = some object → address ≠ a →
-      allocation.embedding address ≠ allocation.embedding a :=
-    fun lookup ne same => ne (allocation.embedding.injective_below
-      (relation.heapAddressBelow lookup) (relation.heapAddressBelow found) same)
-  have lookup : ∀ {address object}, (state.replaceObject a
-      { o with payload := .array n c (elements.set i v) }).heap address = some object →
-      address ≠ a → state.heap address = some object := fun lookup ne => by
-    dsimp only [CertiLean.Runtime.State.replaceObject] at lookup
-    rwa [CertiLean.Runtime.Heap.insert_other _ _ _ _ ne] at lookup
-  refine ⟨_, _, finalMemory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    (rule _ _ _ _ call)), BlockAllocation.Extends.refl allocation,
-    ⟨by rw [frontier]; exact Nat.le_refl _, fun block reservedBlock => agree block fun same =>
-      relation.heapBlock_not_reserved found (same ▸ reservedBlock)⟩,
-    { sourceNext_eq := relation.sourceNext_eq
-      targetNext_eq := by rw [frontier]; exact relation.targetNext_eq
-      sourceWellFormed := wellFormed
-      avoidsReserved := relation.avoidsReserved
-      constructors := fun address object objectFields usizeFields scalarBytes found' payload' => by
-        by_cases here : address = a
-        · subst here
-          dsimp only [CertiLean.Runtime.State.replaceObject] at found'
-          rw [CertiLean.Runtime.Heap.insert_self] at found'
-          cases found'
-          cases payload'
-        · exact (relation.constructors address object objectFields usizeFields scalarBytes
-            (lookup found' here) payload').ofAgreesAt frontier
-            (agree _ (apart (lookup found' here) here)) },
-    ⟨⟨fun address object size capacity elements' found' payload' => ?_,
-      fun used => ⟨(strings used).1.replaceObject relation found
-        (fun _ _ _ _ same => by cases same) agree,
-        fun thunked => ((strings used).2 thunked).replaceObject relation found
-          (fun _ _ same => by cases same) agree⟩⟩,
-      fun held => (counts held).replaceObject_kept relation found rfl kept (access _ _ _) agree⟩,
-    pointer, typed⟩
-  by_cases here : address = a
-  · subst here
-    dsimp only [CertiLean.Runtime.State.replaceObject] at found'
-    rw [CertiLean.Runtime.Heap.insert_self] at found'
-    cases found'
-    cases payload'
-    refine ⟨slotValues.set i x, ⟨fields', by simp [length], fun j hj => ?_,
-      fun _ => ⟨by rw [access]; exact writable.1,
-        fun j hj => by rw [access]; exact writable.2 j hj⟩,
-      fun one => by rw [kept]; exact counted one⟩, fun j he' hv' => ?_⟩
-    · by_cases same : j = i
-      · subst same
-        rw [last, List.getElem_set_self]
-      · rw [others j same, List.getElem_set_ne (Ne.symm same)]
-        exact slots j (by simpa using hj)
-    · by_cases same : j = i
-      · subst same
-        rw [List.getElem_set_self, List.getElem_set_self]
-        exact stored
-      · rw [List.getElem_set_ne (Ne.symm same), List.getElem_set_ne (Ne.symm same)]
-        exact elementsRelated j (by simpa using he') (by simpa using hv')
-  · obtain ⟨values', array, related'⟩ :=
-      tie address object size capacity elements' (lookup found' here) payload'
-    exact ⟨values', array.ofAgreesAt (agree _ (apart (lookup found' here) here)), related'⟩
-
+end BorrowedReads
 
 /-- **The external call step of `Array.set`.** At every runtime that includes the contract of
 `lean_array_fset` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.set` on `values`
@@ -1031,7 +622,7 @@ arguments), at every list of parameter types: from every memory related to `stat
 arrays and strings tied, the runtime call stores the value into the slot of the index of the
 exclusive array, whose old word is the scalar object that the array tie relates to the old
 element, and returns the array, related to the result, in a memory related to `finalState` with
-its arrays and strings tied, in the same world (`arrayStoreExternal_callRunAt` at the boxed
+its arrays and strings tied, in the same world (`ArrayWriteLaws.setInPlace` at the boxed
 index). -/
 theorem setExternal_callRunAt [ObjectReading]
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -1046,17 +637,10 @@ theorem setExternal_callRunAt [ObjectReading]
     ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arraySetEntry.external parameterTypes resultTyped
       (presentBy (ArrayOp.dropped .set) values) state finalState result := by
-  have wellFormedOf := fun valid => ArrayOp.Step.wellFormed valid step
-  obtain ⟨_, a, o, i, v, _, n, c, elements, k, rfl, found, exclusive, payload, below, old, isObject,
-    rfl, rfl⟩ := step
-  exact arrayStoreExternal_callRunAt (word := taggedWord) (unword := fun w => w.toNat / 2) includes
-    (fun _ small => by rw [MpzGhost.taggedWord_toNat small]; omega)
-    (fun _ _ _ _ call => call) wellFormedOf found exclusive payload below old isObject (.tagged i)
-    (fun _ _ related => by
-      obtain ⟨representation, -⟩ := related
-      cases representation with
-      | tagged _ _ => rfl)
-    typed
+  obtain ⟨_, _, _, i, _, _, _, _, _, _, rfl, found, one, payload, -, old, isObject, rfl, rfl⟩ := step
+  exact ((GatedCountedTie.arrayWriteLaws counts strings thunks).setInPlace (position := .tagged i)
+    (word := taggedWord) (index := i) (fun related => related.representation.eq_long_of_tagged)
+    found one payload old isObject).externalCallRunAt includes (List.mem_singleton_self _) typed
 
 /-- **The external call step of `Array.uset`.** At every runtime that includes the contract of
 `lean_array_uset` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.uset` on `values`
@@ -1066,7 +650,7 @@ passes (`presentBy`: the array, the `USize` index and the value, without the era
 arguments), at every list of parameter types: from every memory related to `state` with its
 arrays and strings tied, the runtime call stores the value into the slot of the word of the index
 of the exclusive array and returns the array, related to the result, in a memory related to
-`finalState` with its arrays and strings tied, in the same world (`arrayStoreExternal_callRunAt`
+`finalState` with its arrays and strings tied, in the same world (`ArrayWriteLaws.setInPlace`
 at the `USize` index). -/
 theorem usetExternal_callRunAt [ObjectReading]
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -1081,21 +665,11 @@ theorem usetExternal_callRunAt [ObjectReading]
     ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arrayUsetEntry.external parameterTypes resultTyped
       (presentBy (ArrayOp.dropped .uset) values) state finalState result := by
-  have wellFormedOf := fun valid => ArrayOp.Step.wellFormed valid step
-  obtain ⟨_, a, o, w, v, _, n, c, elements, k, rfl, found, exclusive, payload, below, old, isObject,
-    rfl, rfl⟩ := step
-  exact arrayStoreExternal_callRunAt (word := UInt64.ofNat) (unword := UInt64.toNat) includes
-    (fun _ small => UInt64.toNat_ofNat_of_lt' (by
-      have : Source.Model.bound = 2 ^ 63 := rfl
-      have : UInt64.size = 2 ^ 64 := rfl
-      omega))
-    (fun _ _ _ _ call => call) wellFormedOf found exclusive payload below old isObject
-    (.scalar (.usize w))
-    (fun _ _ related => by
-      obtain ⟨representation, -⟩ := related
-      cases representation
-      simp)
-    typed
+  obtain ⟨_, _, _, w, _, _, _, _, _, _, rfl, found, one, payload, -, old, isObject, rfl, rfl⟩ := step
+  exact ((GatedCountedTie.arrayWriteLaws counts strings thunks).setInPlace
+    (position := .scalar (.usize w)) (word := UInt64.ofNat) (index := w.toNat)
+    (fun related => related.eq_long_of_usize) found one payload old isObject).externalCallRunAt
+      includes (List.mem_singleton_self _) typed
 
 /-- **The external call step of `Array.pop`.** At every runtime that includes the contract of
 `lean_array_pop` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.pop` on `values` from
@@ -1120,90 +694,9 @@ theorem popExternal_callRunAt [ObjectReading]
     (typed : resultTyped result) :
     ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arrayPopEntry.external parameterTypes resultTyped
-      (presentBy (ArrayOp.dropped .pop) values) state finalState result := by
-  have wellFormedOf := fun valid => ArrayOp.Step.wellFormed valid step
-  obtain ⟨_, a, o, n, c, elements, rfl, found, exclusive, payload, lastTagged, rfl, rfl⟩ := step
-  intro reserved allocation memory argumentValues relation ⟨⟨tie, strings⟩, counts⟩ _reservedValid
-    related _casted
-  have wellFormed := wellFormedOf relation.sourceWellFormed
-  obtain ⟨target, rfl, pointer⟩ : ∃ target,
-      argumentValues = [target] ∧ allocation.ValueRelation (.heap a) target := by
-    cases related with
-    | cons head rest => cases rest; exact ⟨_, rfl, head⟩
-  obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
-  obtain ⟨slotValues, ⟨fields, length, slots, writable, counted⟩, elementsRelated⟩ :=
-    tie a o n c elements found payload
-  have writable := writable fun _ none => nomatch exclusive.symm.trans none
-  have lastSlot : 0 < n → ∃ old, memory.load .int64 (allocation.embedding a)
-      ((arrayDataOffset + 8 * (n - 1) : Nat) : Int) = some (.long (taggedWord old)) := by
-    intro positive
-    rcases lastTagged with empty | ⟨k, last⟩
-    · omega
-    obtain ⟨he, lastElement⟩ := List.getElem?_eq_some_iff.mp last
-    have hv : n - 1 < slotValues.length := by omega
-    refine ⟨k, ?_⟩
-    rw [slots (n - 1) hv]
-    have lastRelated := elementsRelated (n - 1) he hv
-    rw [lastElement] at lastRelated
-    obtain ⟨lastRepresentation, -⟩ := lastRelated
-    generalize slotValues[n - 1] = slot at lastRepresentation ⊢
-    cases lastRepresentation with
-    | tagged _ _ => rfl
-  obtain ⟨_, finalMemory, -, call⟩ :=
-    Contract.arrayPop_model fields (counted exclusive) lastSlot writable.1
-  obtain ⟨rfl, fields', kept, access, below, frontier, agree⟩ := call.after fields
-  have apart : ∀ {address object}, state.heap address = some object → address ≠ a →
-      allocation.embedding address ≠ allocation.embedding a :=
-    fun lookup ne same => ne (allocation.embedding.injective_below
-      (relation.heapAddressBelow lookup) (relation.heapAddressBelow found) same)
-  have lookup : ∀ {address object}, (state.replaceObject a
-      { o with payload := .array (n - 1) c elements.dropLast }).heap address = some object →
-      address ≠ a → state.heap address = some object := fun lookup ne => by
-    dsimp only [CertiLean.Runtime.State.replaceObject] at lookup
-    rwa [CertiLean.Runtime.Heap.insert_other _ _ _ _ ne] at lookup
-  refine ⟨_, _, finalMemory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    call), BlockAllocation.Extends.refl allocation,
-    ⟨by rw [frontier]; exact Nat.le_refl _, fun block reservedBlock => agree block fun same =>
-      relation.heapBlock_not_reserved found (same ▸ reservedBlock)⟩,
-    { sourceNext_eq := relation.sourceNext_eq
-      targetNext_eq := by rw [frontier]; exact relation.targetNext_eq
-      sourceWellFormed := wellFormed
-      avoidsReserved := relation.avoidsReserved
-      constructors := fun address object objectFields usizeFields scalarBytes found' payload' => by
-        by_cases here : address = a
-        · subst here
-          dsimp only [CertiLean.Runtime.State.replaceObject] at found'
-          rw [CertiLean.Runtime.Heap.insert_self] at found'
-          cases found'
-          cases payload'
-        · exact (relation.constructors address object objectFields usizeFields scalarBytes
-            (lookup found' here) payload').ofAgreesAt frontier
-            (agree _ (apart (lookup found' here) here)) },
-    ⟨⟨fun address object size capacity elements' found' payload' => ?_,
-      fun used => ⟨(strings used).1.replaceObject relation found
-        (fun _ _ _ _ same => by cases same) agree,
-        fun thunked => ((strings used).2 thunked).replaceObject relation found
-          (fun _ _ same => by cases same) agree⟩⟩,
-      fun held => (counts held).replaceObject_kept relation found rfl kept (access _ _ _) agree⟩,
-    pointer, typed⟩
-  by_cases here : address = a
-  · subst here
-    dsimp only [CertiLean.Runtime.State.replaceObject] at found'
-    rw [CertiLean.Runtime.Heap.insert_self] at found'
-    cases found'
-    cases payload'
-    refine ⟨slotValues.dropLast, ⟨fields', by simp [length], fun j hj => ?_,
-      fun _ => ⟨by rw [access]; exact writable.1,
-        fun j hj => by rw [access]; exact writable.2 j hj⟩,
-      fun one => by rw [kept]; exact counted one⟩, fun j he' hv' => ?_⟩
-    · simp only [List.length_dropLast] at hj
-      rw [below j (by omega), List.getElem_dropLast]
-      exact slots j (by omega)
-    · rw [List.getElem_dropLast, List.getElem_dropLast]
-      exact elementsRelated j (by simp at he'; omega) (by simp at hv'; omega)
-  · obtain ⟨values', array, related'⟩ :=
-      tie address object size capacity elements' (lookup found' here) payload'
-    exact ⟨values', array.ofAgreesAt (agree _ (apart (lookup found' here) here)), related'⟩
+      (presentBy (ArrayOp.dropped .pop) values) state finalState result :=
+  ((GatedCountedTie.arrayWriteLaws counts strings thunks).popInPlace step).externalCallRunAt includes
+    (List.mem_singleton_self _) typed
 
 /-- **The external call of an in-place swap.** At every runtime that includes the contract `entry`
 (`ContractLayer.IncludesOf`) whose rule admits every in-place swap (`Contract.ArraySwapInPlace`, as
@@ -1231,125 +724,9 @@ theorem swapInPlaceExternal_callRunAt [ObjectReading]
     (typed : resultTyped result) :
     ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       entry.external parameterTypes resultTyped
-      (presentBy (ArrayOp.dropped .swap) values) state finalState result := by
-  have wellFormedOf := fun valid => ArrayOp.Step.wellFormed valid step
-  obtain ⟨_, a, o, i, j, _, _, n, c, elements, x, y, rfl, found, exclusive, payload, gotI, gotJ,
-    rfl, rfl⟩ := step
-  intro reserved allocation memory argumentValues relation ⟨⟨tie, strings⟩, counts⟩ _reservedValid
-    related _casted
-  have wellFormed := wellFormedOf relation.sourceWellFormed
-  obtain ⟨target, wi, wj, rfl, pointer, indexedI, indexedJ⟩ : ∃ target wi wj,
-      argumentValues = [target, wi, wj] ∧ allocation.ValueRelation (.heap a) target ∧
-        allocation.ValueRelation (.tagged i) wi ∧ allocation.ValueRelation (.tagged j) wj := by
-    cases related with
-    | cons head rest =>
-        cases rest with
-        | cons second rest' =>
-            cases rest' with
-            | cons third last => cases last; exact ⟨_, _, _, rfl, head, second, third⟩
-  obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
-  obtain rfl : wi = .long (taggedWord i) := by
-    obtain ⟨representation, -⟩ := indexedI
-    cases representation with
-    | tagged _ _ => rfl
-  obtain rfl : wj = .long (taggedWord j) := by
-    obtain ⟨representation, -⟩ := indexedJ
-    cases representation with
-    | tagged _ _ => rfl
-  obtain ⟨slotValues, ⟨fields, length, slots, writable, counted⟩, elementsRelated⟩ :=
-    tie a o n c elements found payload
-  have writable := writable fun _ none => nomatch exclusive.symm.trans none
-  have objectValid := relation.sourceWellFormed.validObjects a o found
-  rw [CertiLean.Runtime.HeapObject.Valid, payload] at objectValid
-  obtain ⟨-, -, -, -, sized, objects⟩ := objectValid
-  obtain ⟨hei, elementI⟩ := List.getElem?_eq_some_iff.mp gotI
-  obtain ⟨hej, elementJ⟩ := List.getElem?_eq_some_iff.mp gotJ
-  have hi : i < n := by omega
-  have hj : j < n := by omega
-  have hvi : i < slotValues.length := by omega
-  have hvj : j < slotValues.length := by omega
-  have canonical : ∀ k (he : k < elements.length) (hv : k < slotValues.length),
-      Scalar.CanonicalFor (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)
-        slotValues[k] := fun k he hv => by
-    have related := elementsRelated k he hv
-    have isObject := objects _ (List.getElem_mem he)
-    generalize elements[k] = element at related isObject
-    generalize slotValues[k] = slot at related ⊢
-    cases related.representation <;>
-      first | trivial | simp [CertiLean.Runtime.Value.IsObject] at isObject
-  obtain ⟨_, finalMemory, -, call⟩ := Contract.arraySwap_model fields hi hj (counted exclusive)
-    (slots i hvi) (slots j hvj) (canonical i hei hvi) (canonical j hej hvj)
-    (writable.2 i (by have := fields.2.2.2.1; omega))
-    (writable.2 j (by have := fields.2.2.2.1; omega))
-  obtain ⟨rfl, fields', kept, access, others, slotI, slotJ, frontier, agree⟩ :=
-    call.after fields hi hj
-  have apart : ∀ {address object}, state.heap address = some object → address ≠ a →
-      allocation.embedding address ≠ allocation.embedding a :=
-    fun lookup ne same => ne (allocation.embedding.injective_below
-      (relation.heapAddressBelow lookup) (relation.heapAddressBelow found) same)
-  have lookup : ∀ {address object}, (state.replaceObject a
-      { o with payload := .array n c ((elements.set i y).set j x) }).heap address = some object →
-      address ≠ a → state.heap address = some object := fun lookup ne => by
-    dsimp only [CertiLean.Runtime.State.replaceObject] at lookup
-    rwa [CertiLean.Runtime.Heap.insert_other _ _ _ _ ne] at lookup
-  refine ⟨_, _, finalMemory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    (admits _ _ _ _ call)), BlockAllocation.Extends.refl allocation,
-    ⟨by rw [frontier]; exact Nat.le_refl _, fun block reservedBlock => agree block fun same =>
-      relation.heapBlock_not_reserved found (same ▸ reservedBlock)⟩,
-    { sourceNext_eq := relation.sourceNext_eq
-      targetNext_eq := by rw [frontier]; exact relation.targetNext_eq
-      sourceWellFormed := wellFormed
-      avoidsReserved := relation.avoidsReserved
-      constructors := fun address object objectFields usizeFields scalarBytes found' payload' => by
-        by_cases here : address = a
-        · subst here
-          dsimp only [CertiLean.Runtime.State.replaceObject] at found'
-          rw [CertiLean.Runtime.Heap.insert_self] at found'
-          cases found'
-          cases payload'
-        · exact (relation.constructors address object objectFields usizeFields scalarBytes
-            (lookup found' here) payload').ofAgreesAt frontier
-            (agree _ (apart (lookup found' here) here)) },
-    ⟨⟨fun address object size capacity elements' found' payload' => ?_,
-      fun used => ⟨(strings used).1.replaceObject relation found
-        (fun _ _ _ _ same => by cases same) agree,
-        fun thunked => ((strings used).2 thunked).replaceObject relation found
-          (fun _ _ same => by cases same) agree⟩⟩,
-      fun held => (counts held).replaceObject_kept relation found rfl kept (access _ _ _) agree⟩,
-    pointer, typed⟩
-  by_cases here : address = a
-  · subst here
-    dsimp only [CertiLean.Runtime.State.replaceObject] at found'
-    rw [CertiLean.Runtime.Heap.insert_self] at found'
-    cases found'
-    cases payload'
-    refine ⟨(slotValues.set i slotValues[j]).set j slotValues[i], ⟨fields', by simp [length],
-      fun k hk => ?_, fun _ => ⟨by rw [access]; exact writable.1,
-        fun k hk => by rw [access]; exact writable.2 k hk⟩,
-      fun one => by rw [kept]; exact counted one⟩, fun k he' hv' => ?_⟩
-    · by_cases kj : k = j
-      · subst kj
-        rw [slotJ, slots i hvi, List.getElem_set_self]
-      · by_cases ki : k = i
-        · subst ki
-          rw [slotI, slots j hvj, List.getElem_set_ne (Ne.symm kj), List.getElem_set_self]
-        · rw [others k ki kj, List.getElem_set_ne (Ne.symm kj), List.getElem_set_ne (Ne.symm ki)]
-          exact slots k (by simpa using hk)
-    · by_cases kj : k = j
-      · subst kj
-        rw [List.getElem_set_self, List.getElem_set_self, ← elementI]
-        exact elementsRelated i hei hvi
-      · by_cases ki : k = i
-        · subst ki
-          rw [List.getElem_set_ne (Ne.symm kj), List.getElem_set_ne (Ne.symm kj),
-            List.getElem_set_self, List.getElem_set_self, ← elementJ]
-          exact elementsRelated j hej hvj
-        · rw [List.getElem_set_ne (Ne.symm kj), List.getElem_set_ne (Ne.symm kj),
-            List.getElem_set_ne (Ne.symm ki), List.getElem_set_ne (Ne.symm ki)]
-          exact elementsRelated k (by simpa using he') (by simpa using hv')
-  · obtain ⟨values', array, related'⟩ :=
-      tie address object size capacity elements' (lookup found' here) payload'
-    exact ⟨values', array.ofAgreesAt (agree _ (apart (lookup found' here) here)), related'⟩
+      (presentBy (ArrayOp.dropped .swap) values) state finalState result :=
+  (((GatedCountedTie.arrayWriteLaws counts strings thunks).swap step).mono
+    (admits _ _ _ _)).externalCallRunAt includes (List.mem_singleton_self _) typed
 
 /-- **The external call step of `Array.swap`.** At every runtime that includes the contract of
 `lean_array_fswap` (`ContractLayer.IncludesOf`), every source step of `ArrayOp.swap` has an
@@ -1392,44 +769,9 @@ theorem swapIfInBoundsExternal_callRunAt [ObjectReading] {program : CheckedProgr
     (typed : resultTyped result) :
     ExternalCallRunAt (GatedCountedTie counts strings thunks) program runtime projectionIds
       Contract.arraySwapIfInBoundsEntry.external parameterTypes resultTyped
-      (presentBy (ArrayOp.dropped .swapIfInBounds) values) state finalState result := by
-  obtain ⟨t, a, o, i, j, n, c, elements, rfl, found, payload, rfl,
-    ⟨x, y, exclusive, gotI, gotJ, rfl⟩ | ⟨outside, rfl⟩⟩ := step
-  · exact swapInPlaceExternal_callRunAt (values := [t, .heap a, .tagged i, .tagged j, t, t])
-      includes (fun _ _ _ _ call => Or.inl call)
-      ⟨t, a, o, i, j, t, t, n, c, elements, x, y, rfl, found, exclusive, payload, gotI, gotJ, rfl,
-        rfl⟩ typed
-  intro reserved allocation memory argumentValues relation tie _reservedValid related _casted
-  obtain ⟨target, wi, wj, rfl, pointer, indexedI, indexedJ⟩ : ∃ target wi wj,
-      argumentValues = [target, wi, wj] ∧ allocation.ValueRelation (.heap a) target ∧
-        allocation.ValueRelation (.tagged i) wi ∧ allocation.ValueRelation (.tagged j) wj := by
-    cases related with
-    | cons head rest =>
-        cases rest with
-        | cons second rest' =>
-            cases rest' with
-            | cons third last => cases last; exact ⟨_, _, _, rfl, head, second, third⟩
-  obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
-  obtain ⟨hi, rfl⟩ : i < Source.Model.bound ∧ wi = .long (taggedWord i) := by
-    obtain ⟨representation, -⟩ := indexedI
-    cases representation with
-    | tagged _ fits => exact ⟨fits, rfl⟩
-  obtain ⟨hj, rfl⟩ : j < Source.Model.bound ∧ wj = .long (taggedWord j) := by
-    obtain ⟨representation, -⟩ := indexedJ
-    cases representation with
-    | tagged _ fits => exact ⟨fits, rfl⟩
-  obtain ⟨_, ⟨fields, -⟩, -⟩ := tie.1.1 a o n c elements found payload
-  have objectValid := relation.sourceWellFormed.validObjects a o found
-  rw [CertiLean.Runtime.HeapObject.Valid, payload] at objectValid
-  obtain ⟨-, -, -, -, sized, -⟩ := objectValid
-  have above : n ≤ i ∨ n ≤ j := by
-    rcases outside with none | none
-    · exact .inl (by have := List.getElem?_eq_none_iff.mp none; omega)
-    · exact .inr (by have := List.getElem?_eq_none_iff.mp none; omega)
-  exact ⟨_, _, memory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-    (Or.inr ⟨_, n, c, i, j, rfl, fields, hi, hj, above, rfl, rfl⟩)),
-    BlockAllocation.Extends.refl allocation, Memory.State.PreservesReservedBlocks.refl _ _,
-    relation, tie, pointer, typed⟩
+      (presentBy (ArrayOp.dropped .swapIfInBounds) values) state finalState result :=
+  ((GatedCountedTie.arrayWriteLaws counts strings thunks).swapIfInBounds step).externalCallRunAt
+    includes (List.mem_singleton_self _) typed
 
 /-- **The external call that reads one slot of an array with one more reference, under the
 counts.** For every invariant `good` that gives the array tie at some count `count` (`arrays`) and
@@ -1469,127 +811,39 @@ theorem countedGetOwnedExternal_callRunAt [ObjectReading]
     (typed : resultTyped result) :
     ExternalCallRunAt (WithCounts 0 good) program runtime projectionIds entry.external
       parameterTypes resultTyped [.heap a, index] state finalState result := by
-  intro reserved allocation memory argumentValues relation tie _reservedValid related _casted
-  obtain ⟨target, target', rfl, pointer, indexed⟩ : ∃ target target',
-      argumentValues = [target, target'] ∧ allocation.ValueRelation (.heap a) target ∧
-        allocation.ValueRelation index target' := by
-    cases related with
-    | cons head rest =>
-        cases rest with
-        | cons head' rest' => cases rest'; exact ⟨_, _, rfl, head, head'⟩
-  obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
-  obtain rfl := indexWord allocation _ indexed
-  obtain ⟨slotValues, ⟨fields, length, slots, -, -⟩, elementsRelated⟩ :=
-    arrays tie.2 a o n c elements found payload
-  obtain ⟨he, element⟩ := List.getElem?_eq_some_iff.mp got
-  have hv : i < slotValues.length := length ▸ below
-  have slotRelated : allocation.ValueRelation result slotValues[i] :=
-    element ▸ elementsRelated i he hv
-  have counts := tie.1
-  have small : (1 : USize) ≤ CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX := by
-    rw [USize.le_iff_toNat_le, CertiLean.Runtime.RcModel.toNat_LEAN_RC_INC_MAX]
-    simp
-  cases increment with
-  | taggedChecked k =>
-      have slotWord := ValueRelation.eq_long_of_tagged
-        (show EmbeddedValueRelation allocation.embedding _ _ from slotRelated).representation
-      exact ⟨_, _, memory, allocation, includes.call (.entry (List.mem_singleton_self _) rfl rfl
-        (rule memory _ _ memory fields (slots i hv)
-          (Or.inl ⟨_, slotWord, taggedWord_mod_two k, rfl⟩))),
-        BlockAllocation.Extends.refl allocation, Memory.State.PreservesReservedBlocks.refl _ _,
-        relation, tie, slotRelated, typed⟩
-  | @heap object b _ _ _ lookup =>
-      obtain ⟨⟨rc, count, countEncodes⟩, -, writable⟩ := counts b object lookup
-      obtain ⟨finalMemory, effect⟩ :=
-        RefCountRuntimeLayer.exists_incrementMemory_of_encodes (n := 1) count countEncodes writable
-      have slotWord := (EmbeddedValueRelation.heap_iff.mp slotRelated).2
-      have target : IncrementTarget allocation (.heap b) 1 memory finalMemory := effect
-      have one : (1 : USize).toNat = 1 := by simp
-      have step : CertiLean.Runtime.Increment (.heap b) (1 : USize).toNat true false state
-          (state.replaceObject b
-            (object.withReferences (object.header.references.increment 1))) := by
-        rw [one]
-        exact .heap lookup
-      exact ⟨_, _, finalMemory, allocation,
-        includes.call (.entry (List.mem_singleton_self _) rfl rfl
-          (rule memory _ _ finalMemory fields (slots i hv) (Or.inr ⟨_, slotWord, effect⟩))),
-        BlockAllocation.Extends.refl allocation,
-        IncrementTarget.preservesReservedBlocks relation.avoidsReserved
-          (fun _ same => by cases same; exact relation.heapAddressBelow lookup) target,
-        relation.increment small step target,
-        ⟨counts.increment_zero relation small step target, keeps relation small step target tie.2⟩,
-        slotRelated, typed⟩
+  refine RuleRefines.externalCallRunAt includes (List.mem_singleton_self _) ?_ typed
+  intro reserved allocation memory words relation held _ related
+  cases related with
+  | cons head tail =>
+    cases tail with
+    | cons indexed rest =>
+      cases rest
+      obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp head
+      obtain rfl := indexWord allocation _ indexed
+      obtain ⟨values, ⟨fields, length, slots, -, -⟩, elementsRelated⟩ :=
+        arrays held.2 a o n c elements found payload
+      obtain ⟨inside, element⟩ := List.getElem?_eq_some_iff.mp got
+      have slot : i < values.length := length ▸ below
+      have value : allocation.ValueRelation result values[i] :=
+        element ▸ elementsRelated i inside slot
+      obtain ⟨laterMemory, steps, incremented⟩ :=
+        StepsTo.exists_increment keeps relation held value increment
+      exact ⟨_, _, laterMemory, rule _ _ _ _ fields (slots i slot) incremented.runs, steps, value⟩
 
-/-- The tie of the array route is kept by an increment and its count write
-(`KeepsIncrementZero`): a checked increment of a tagged value changes nothing, and the increment
-of a heap object is `GatedRouteTie.increment`, whose array count is live in every valid state. -/
-theorem GatedRouteTie.keepsIncrementZero [ObjectReading] (strings thunks : Prop) :
-    KeepsIncrementZero (GatedRouteTie strings thunks) := by
-  intro _ _ _ _ _ _ _ _ _ _ relation _ step effect tied
-  cases step with
-  | taggedChecked payload =>
-      have memory_eq : _ = _ := effect
-      subst memory_eq
-      exact tied
-  | heap lookup =>
-      exact tied.increment relation lookup
-        (fun _ _ _ _ => (relation.sourceWellFormed.validObjects _ _ lookup).1) effect
-
-/-- The tie of the array route under the counts is the tie of the array route beside the counts
-(`WithCounts 0`). -/
-theorem GatedCountedTie.eq_withCounts [ObjectReading] (strings thunks : Prop) :
-    GatedCountedTie True strings thunks = WithCounts 0 (GatedRouteTie strings thunks) := by
-  funext allocation state memory
-  simp [GatedCountedTie, WithCounts, and_comm]
-
-/-- **The external call that reads one slot of an array with one more reference.** At every
-runtime that includes the contract `entry` (`ContractLayer.IncludesOf`), whose rule admits, on
-the pointer to every block with the array fields of size `n` and capacity `c` and the C value
-`word`, the word of the slot of `i` with the count write `Contract.IncrementWord` of that word,
-the source call on `.heap a` of such an array object and an index value `index` that is related
-only to `word`, from `state` to `finalState` by the increment by one of the element `i < n` of
-the array, with that element as its result, satisfying `resultTyped`, has an
-`ExternalCallRunAt (GatedCountedTie True strings thunks)` of `entry` at every list of parameter types: a
-tagged element keeps the memory and the state; for a heap element the counts give its count word
-and its write, which keeps the relation, the tie of the array route at the live count of a valid
-state, the counts and every reserved block, in the same world. It is
-`countedGetOwnedExternal_callRunAt` at the tie of the array route
-(`GatedRouteTie.keepsIncrementZero`, `GatedCountedTie.eq_withCounts`). -/
-theorem arrayGetOwnedExternal_callRunAt [ObjectReading]
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
-    {ghost : MpzGhost}
-    {entry : Contract.Entry} (includes : ContractLayer.IncludesOf [entry] runtime ghost)
-    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
-    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
-    {n c : Nat} {elements : List CertiLean.Runtime.Value} (found : state.heap a = some o)
-    (payload : o.payload = .array n c elements) {i : Nat} (below : i < n)
-    (got : elements[i]? = some result)
-    (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
-    (index : CertiLean.Runtime.Value) (word : Value)
-    (indexWord : ∀ (allocation : BlockAllocation) target,
-      allocation.ValueRelation index target → target = word)
-    (rule : ∀ memory block slot finalMemory, ArrayFields memory block n c →
-      memory.load .int64 block ((arrayDataOffset + 8 * i : Nat) : Int) = some slot →
-        Contract.IncrementWord memory slot finalMemory →
-          entry.rule ghost [.pointer block Offset.zero, word] memory slot finalMemory)
-    (typed : resultTyped result) :
-    ExternalCallRunAt (GatedCountedTie True strings thunks) program runtime projectionIds entry.external
-      parameterTypes resultTyped [.heap a, index] state finalState result := by
-  rw [GatedCountedTie.eq_withCounts]
-  exact countedGetOwnedExternal_callRunAt (fun tied => tied.1)
-    (GatedRouteTie.keepsIncrementZero strings thunks) includes found payload below got increment
-    index word indexWord rule typed
-
-/-- **The external call step of `Array.getInternal` under the counts.** At every runtime that
-includes the contract of `lean_array_fget`, the read of the element `i < n` of an array object
-at the boxed index with its increment by one has an
-`ExternalCallRunAt (GatedCountedTie True strings thunks)` of `lean_array_fget` on the array and the boxed
-index (`arrayGetOwnedExternal_callRunAt`). -/
+/-- **The external call step of `Array.getInternal` under the counts.** For every invariant `good`
+that gives the array tie at some count (`arrays`) and is kept by an increment with its count write
+(`keeps`), at every runtime that includes the contract of `lean_array_fget`, the read of the
+element `i < n` of an array object at the boxed index with its increment by one has an
+`ExternalCallRunAt (WithCounts 0 good)` of `lean_array_fget` on the array and the boxed index
+(`countedGetOwnedExternal_callRunAt`). -/
 theorem getOwnedExternal_callRunAt [ObjectReading]
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
+    (arrays : ∀ {allocation state memory}, good allocation state memory →
+      ArrayTieAt count allocation state memory)
+    (keeps : KeepsIncrementZero good)
     {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
-    {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arrayFgetEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
@@ -1598,21 +852,25 @@ theorem getOwnedExternal_callRunAt [ObjectReading]
     (got : elements[i]? = some result)
     (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
     (typed : resultTyped result) :
-    ExternalCallRunAt (GatedCountedTie True strings thunks) program runtime projectionIds
+    ExternalCallRunAt (WithCounts 0 good) program runtime projectionIds
       Contract.arrayFgetEntry.external parameterTypes resultTyped [.heap a, .tagged i] state
       finalState result :=
-  arrayGetOwnedExternal_callRunAt includes found payload below got increment (.tagged i)
-    (.long (taggedWord i))
+  countedGetOwnedExternal_callRunAt arrays keeps includes found payload below got increment
+    (.tagged i) (.long (taggedWord i))
     (fun _ _ related => by obtain ⟨representation, -⟩ := related; cases representation; rfl)
     (fun _ _ _ _ fields loaded incremented =>
       ⟨_, n, c, i, rfl, fields, below, loaded, incremented⟩) typed
 
 /-- **The external call step of `Array.uget` under the counts.** The same for `lean_array_uget`
-on the array and the `USize` index `w`, `w.toNat < n` (`arrayGetOwnedExternal_callRunAt`). -/
+on the array and the `USize` index `w`, `w.toNat < n` (`countedGetOwnedExternal_callRunAt`). -/
 theorem ugetOwnedExternal_callRunAt [ObjectReading]
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
+    (arrays : ∀ {allocation state memory}, good allocation state memory →
+      ArrayTieAt count allocation state memory)
+    (keeps : KeepsIncrementZero good)
     {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {strings thunks : Prop}
-    {ghost : MpzGhost}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf [Contract.arrayUgetEntry] runtime ghost)
     {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
     {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
@@ -1621,11 +879,11 @@ theorem ugetOwnedExternal_callRunAt [ObjectReading]
     (got : elements[w.toNat]? = some result)
     (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
     (typed : resultTyped result) :
-    ExternalCallRunAt (GatedCountedTie True strings thunks) program runtime projectionIds
+    ExternalCallRunAt (WithCounts 0 good) program runtime projectionIds
       Contract.arrayUgetEntry.external parameterTypes resultTyped [.heap a, .scalar (.usize w)]
       state finalState result :=
-  arrayGetOwnedExternal_callRunAt includes found payload below got increment (.scalar (.usize w))
-    (.long (UInt64.ofNat w.toNat))
+  countedGetOwnedExternal_callRunAt arrays keeps includes found payload below got increment
+    (.scalar (.usize w)) (.long (UInt64.ofNat w.toNat))
     (fun _ _ related => by
       obtain ⟨representation, -⟩ := related
       cases representation
@@ -1851,7 +1109,7 @@ program, at every runtime that includes the contracts of `arrayEntries`, every s
 read `op` of the table on `values` with a result that satisfies `resultTyped` has a
 `FundefCallRunAt good` of `callee op` on the values at the arguments that the C call passes
 (`presentBy op.dropped values`), at every invariant `good` of the world that gives the array tie
-(`arrays`) and, at the operations on strings, the string tie (`strings`): the reads return in the
+at some count (`arrays`) and, at the operations on strings, the string tie (`strings`): the reads return in the
 same memory and the same world (`arrayReadExternal_callRunAt` (twice),
 `StringCall.measureExternal_callRunAt` (twice), `StringCall.decEqExternal_callRunAt`,
 `StringCall.stringReadExternal_callRunAt` (seven times), `getBorrowedExternal_callRunAt`,
@@ -1862,10 +1120,11 @@ theorem keptCallee_callRunAt [ObjectReading]
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
     (includes : ContractLayer.IncludesOf arrayEntries runtime ghost) (op : ArrayOp)
     (kept : keptOp op = true)
     (arrays : ∀ {allocation state memory}, good allocation state memory →
-      ArrayTie allocation state memory)
+      ArrayTieAt count allocation state memory)
     (strings : stringOp op = true → ∀ {allocation state memory}, good allocation state memory →
       StringCall.StringTie allocation state memory)
     {resultTyped : CertiLean.Runtime.Value → Prop} {values : List CertiLean.Runtime.Value}
@@ -2089,12 +1348,16 @@ theorem callee_callRunAt [ObjectReading] {program : CheckedProgram} {runtime : R
   | getInternal =>
       obtain ⟨_, _, _, _, _, _, _, _, rfl, found, payload, below, got, -, increment⟩ := step
       obtain rfl : counts = True := eq_true (owned rfl)
-      exact (getOwnedExternal_callRunAt fget found payload below got increment
+      rw [GatedCountedTie.eq_withCounts]
+      exact (getOwnedExternal_callRunAt (fun tied => tied.1)
+        (GatedRouteTie.keepsIncrementZero strings thunks) fget found payload below got increment
         typed).fundefCallRunAt _ _
   | uget =>
       obtain ⟨_, _, _, _, _, _, _, _, rfl, found, payload, below, got, -, increment⟩ := step
       obtain rfl : counts = True := eq_true (owned rfl)
-      exact (ugetOwnedExternal_callRunAt uget found payload below got increment
+      rw [GatedCountedTie.eq_withCounts]
+      exact (ugetOwnedExternal_callRunAt (fun tied => tied.1)
+        (GatedRouteTie.keepsIncrementZero strings thunks) uget found payload below got increment
         typed).fundefCallRunAt _ _
   | replicate =>
       rw [prefixed 1 2 rfl]
@@ -2109,86 +1372,12 @@ theorem callee_callRunAt [ObjectReading] {program : CheckedProgram} {runtime : R
       rw [prefixed 1 1 rfl]
       obtain ⟨_, _, _, _, rfl, found, payload, -, increment⟩ := step
       obtain rfl : counts = True := eq_true (owned rfl)
-      exact (ThunkCall.thunkGetExternal_callRunAt thunk (used rfl) (thunked rfl) found payload
-        increment typed).fundefCallRunAt _ _
+      rw [GatedCountedTie.eq_withCounts]
+      exact (ThunkCall.thunkGetExternal_callRunAt (fun tied => (tied.2 (used rfl)).2 (thunked rfl))
+        (GatedRouteTie.keepsIncrementZero strings thunks) thunk found payload increment
+        typed).fundefCallRunAt _ _
   | swapIfInBounds =>
       exact (swapIfInBoundsExternal_callRunAt swapIf step typed).fundefCallRunAt _ _
-
-/-- **A step of an operation of the table keeps the locals.** Every source step of every operation
-`op` of the table reads every local of its final state as of its first state: the reads keep the
-state, the allocating operations only allocate, and the owned reads only raise a count
-(`CertiLean.Runtime.Increment.preserves_read`). -/
-theorem _root_.CertiLean.Source.Model.ArrayOp.Step.reads {op : ArrayOp}
-    {values : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
-    {result : CertiLean.Runtime.Value} (step : ArrayOp.Step op values state finalState result) :
-    ∀ fvarId, finalState.read fvarId = state.read fvarId := by
-  cases op with
-  | mkEmpty | emptyWithCapacity =>
-      obtain ⟨_, _, _, _, allocated⟩ := step
-      obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
-      exact fun _ => rfl
-  | push =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | size | utf8ByteSize | usize =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | decEq =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | utf8Get | utf8Next | utf8Prev | internalGet | internalNext =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | utf8Byte | decodeChar | internalByte =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | posNext =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | atEnd | internalAtEnd =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | length | internalLength =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | rawNextFast | rawGetFast =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | extract | rawExtract | internalExtract =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, allocated⟩ := step
-      obtain ⟨rfl, -⟩ := Prod.mk.inj allocated
-      exact fun _ => rfl
-  | getBorrowed | ugetBorrowed | getBangBorrowed =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := step
-      exact fun _ => rfl
-  | set | uset =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | getInternal | uget =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, increment⟩ := step
-      exact CertiLean.Runtime.Increment.preserves_read _ _ _ _ _ _ increment
-  | thunkGet =>
-      obtain ⟨_, _, _, _, _, _, _, _, increment⟩ := step
-      exact CertiLean.Runtime.Increment.preserves_read _ _ _ _ _ _ increment
-  | replicate =>
-      obtain ⟨_, n, v, middle, _, _, _, _, allocated, increment⟩ := step
-      obtain rfl : middle = (state.allocate
-          (CertiLean.Source.Model.arrayObject n (List.replicate n v))).1 :=
-        congrArg Prod.fst allocated
-      exact fun x => (CertiLean.Runtime.Increment.preserves_read _ _ _ _ _ _ increment x :)
-  | pop =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | swap =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
-  | swapIfInBounds =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, ⟨_, _, _, _, _, rfl⟩ | ⟨_, rfl⟩⟩ := step <;>
-        exact fun _ => rfl
-  | memcmp | memcmpLt | memcmpCompare =>
-      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
-        _, _, _, rfl, -⟩ := step
-      exact fun _ => rfl
 
 /-- **The calls of the table.** In every program, at every runtime that includes the contracts of
 `arrayEntries`, every call of the name of an operation `op` at `Source.Model.prims` with the `Array`

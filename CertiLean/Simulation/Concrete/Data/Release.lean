@@ -803,13 +803,16 @@ end DecRef
 
 /--
 The header of an object of the special kind `kind` at the block `block` of `memory`, as
-`lean_del_core` of Lean 4.37 `object.cpp` reads it before it frees the block of a big number, a
-string or a scalar array:
+`lean_del_core` of Lean 4.37 `object.cpp` reads it when it frees the block:
 
 * `tagRead`: the `m_tag` byte (bits 24 to 31 of the 32-bit word at byte 4) is the tag of `kind`
-  (`SpecialTag.encode kind`: `LeanMPZ` 250, `LeanString` 249, `LeanScalarArray` 248);
+  (`SpecialTag.encode kind`: `LeanMPZ` 250, `LeanString` 249, `LeanScalarArray` 248, `LeanArray`
+  246, `LeanThunk` 251, `LeanRef` 253);
 * `sizeWord`: the 64-bit word at byte `-8` is a size `size` (the word `malloc` stores) and the
-  bytes from `-8` to `size` are freeable, so CompCert's `free` of the block succeeds.
+  bytes from `-8` to `size` are freeable, so CompCert's `free` of the block succeeds;
+* `sized`: a string, an array and a scalar array have their capacity word at byte 16, and the size
+  that the C computes from it is the size word (`RefCountRuntimeLayer.SizedBlock`). It asks nothing
+  of the other kinds.
 -/
 structure SpecialHeader (kind : CertiLean.Runtime.SpecialTag) (memory : Memory.State)
     (block : Block) : Prop where
@@ -820,6 +823,7 @@ structure SpecialHeader (kind : CertiLean.Runtime.SpecialTag) (memory : Memory.S
   sizeWord :
     ∃ size : UInt64, memory.load .int64 block (-8) = some (.long size) ∧
       memory.rangePermission .current block (-8) (Int.ofNat size.toNat) .freeable = true
+  sized : RefCountRuntimeLayer.SizedBlock kind memory block
 
 /-- The header of a big number at the block `block` of `memory` (`m_tag` 250). -/
 abbrev MpzHeader (memory : Memory.State) (block : Block) : Prop :=
@@ -829,8 +833,11 @@ namespace SpecialHeader
 
 variable {kind : CertiLean.Runtime.SpecialTag}
 
-/-- The header depends on the `m_tag` byte, the size word and the permissions of the block
-only. -/
+/-- The header depends on the `m_tag` byte, the size word and the permissions of the block only, and
+of the kinds whose release computes the size of the block (`RefCountRuntimeLayer.SizedBlock`) also
+on what it reads for that: the capacity word of a string, an array or a scalar array (`capacityEq`),
+and the field `m_other` of a scalar array (`otherEq`). For every other kind, a big number for
+example, `nofun` proves the last two, which is their default. -/
 theorem iff_of_eq {memory later : Memory.State} {block : Block}
     (tagEq :
       Memory.dereferenceLocation ProjectionHeaderClight.signedIntType later block
@@ -840,32 +847,43 @@ theorem iff_of_eq {memory later : Memory.State} {block : Block}
     (sizeEq : later.load .int64 block (-8) = memory.load .int64 block (-8))
     (permissionEq : ∀ high : Int,
       later.rangePermission .current block (-8) high .freeable =
-        memory.rangePermission .current block (-8) high .freeable) :
+        memory.rangePermission .current block (-8) high .freeable)
+    (capacityEq : kind = .string ∨ kind = .array ∨ kind = .scalarArray →
+      later.load .int64 block 16 = memory.load .int64 block 16 := by nofun)
+    (otherEq : kind = .scalarArray →
+      Memory.dereferenceLocation ProjectionHeaderClight.signedIntType later block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8) =
+        Memory.dereferenceLocation ProjectionHeaderClight.signedIntType memory block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8) := by nofun) :
     SpecialHeader kind later block ↔ SpecialHeader kind memory block := by
-  constructor
-  · intro header
-    refine ⟨?_, ?_⟩
-    · have read := header.tagRead
-      unfold Memory.dereference at read ⊢
-      rw [← tagEq]
-      exact read
-    · obtain ⟨size, word, freeable⟩ := header.sizeWord
-      exact ⟨size, sizeEq ▸ word, permissionEq _ ▸ freeable⟩
-  · intro header
-    refine ⟨?_, ?_⟩
-    · have read := header.tagRead
-      unfold Memory.dereference at read ⊢
-      rw [tagEq]
-      exact read
-    · obtain ⟨size, word, freeable⟩ := header.sizeWord
-      exact ⟨size, sizeEq.symm ▸ word, (permissionEq _).symm ▸ freeable⟩
+  have read : ∀ {position : Int},
+      Memory.dereferenceLocation ProjectionHeaderClight.signedIntType later block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned position 8) =
+        Memory.dereferenceLocation ProjectionHeaderClight.signedIntType memory block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned position 8) →
+      ∀ {value : Value},
+        Memory.dereference ProjectionHeaderClight.signedIntType later block
+            Layout.packedHeaderOffset (.bits .i32 .unsigned position 8) value ↔
+          Memory.dereference ProjectionHeaderClight.signedIntType memory block
+            Layout.packedHeaderOffset (.bits .i32 .unsigned position 8) value := by
+    intro _ same _
+    unfold Memory.dereference
+    rw [same]
+  constructor <;> intro header <;> obtain ⟨size, word, freeable⟩ := header.sizeWord
+  · exact ⟨(read tagEq).mp header.tagRead, ⟨size, sizeEq ▸ word, permissionEq _ ▸ freeable⟩,
+      header.sized.of_eq (fun scalar _ => (read (otherEq scalar)).mp)
+        (fun sized => (capacityEq sized).symm) sizeEq.symm⟩
+  · exact ⟨(read tagEq).mpr header.tagRead,
+      ⟨size, sizeEq.trans word, (permissionEq _).trans freeable⟩,
+      header.sized.of_eq (fun scalar _ => (read (otherEq scalar)).mpr) capacityEq sizeEq⟩
 
 /-- A change that keeps the contents and permissions of the block keeps the header. -/
 theorem iff_of_agreesAt {memory later : Memory.State} {block : Block}
     (agreement : memory.AgreesAt later block) :
     SpecialHeader kind later block ↔ SpecialHeader kind memory block :=
   iff_of_eq (agreement.dereferenceLocation _ _ _).symm (agreement.load _ _).symm
-    fun _ => (agreement.rangePermission _ _ _ _).symm
+    (fun _ => (agreement.rangePermission _ _ _ _).symm) (fun _ => (agreement.load _ _).symm)
+    fun _ => (agreement.dereferenceLocation _ _ _).symm
 
 /-- A store of the count word at byte 0 of the block (the `int32` store of `lean_inc` and of a
 non-final `lean_dec`) keeps the header. -/
@@ -874,7 +892,9 @@ theorem iff_of_storeCount {memory later : Memory.State} {block : Block} {word : 
     SpecialHeader kind later block ↔ SpecialHeader kind memory block :=
   iff_of_eq (dereferenceLocation_store_int32_zero stored (.inr (by decide)) _ _)
     (Memory.State.load_store_other_same_block stored (.inr (by decide)))
-    fun high => Memory.State.rangePermission_store stored .current block (-8) high .freeable
+    (fun high => Memory.State.rangePermission_store stored .current block (-8) high .freeable)
+    (fun _ => Memory.State.load_store_other_same_block stored (.inl (by decide)))
+    fun _ => dereferenceLocation_store_int32_zero stored (.inr (by decide)) _ _
 
 /-- On a block with the header, the `mi_free` of `lean_del_core` succeeds: CompCert's `free` of
 the range that the size word names. -/

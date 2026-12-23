@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Passes.Boxing.Calls
 import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The splitters of `match` expressions
@@ -233,6 +234,14 @@ certilean casesNat
 
 /-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of _private.CertiLeanTest.Certify.MatchSplitter.0.CertiLean.Tactic.MatchSplitterTests.twoLike.match_1.splitter (witness value (hole), without node checks): let isZero.8 := Nat.decEq x.2 _uniq.7; the hole calls `Nat.decEq`, a comparison of the contract registry (`CallResultType.contractNames`): the lowered unit defines `lean_nat_dec_eq` (`ToClight.natCompareBodies`), but it has a call run only under the memory-reading invariant (`MpzTied`, `ClightCallRunAt`), and the contract route of the validator takes only bodies that pass `ContractLine.check` (lets of erased values, projections, literals other than strings and `Nat` literals at or above `2 ^ 63`, full applications of names that no declaration of the module has, constructors and the boxes of `UInt8`, `UInt16` and `UInt32`; persistent increments, byte cases lowered to an `if` or a `switch`, `return`s and `unreachable`s) or, in a body without a header comparison, cell read, `Nat` to `Int` call or `Int` arithmetic node, `ContractLine.checkCounted` (the same with increments of any count and scalar setters), which this body does not; the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes twoLike.match_1.splitter
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean twoLike.match_1.splitter
+example := (twoLike.match_1.splitter.certified.refines :
+  EndToEnd.HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 end CertiLean.Tactic.MatchSplitterTests

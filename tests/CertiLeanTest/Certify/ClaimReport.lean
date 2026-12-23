@@ -199,14 +199,14 @@ theorem pickPairInitial :
 
 /-- The premises, the runtime scope and the class at the initial memory of the claim `refines`,
 and the assumptions of `refines` and of the claim the report reads for it (`claimAssumptions`,
-`claimTheorem`), as the report states them. -/
-def claimText (refines : Name) : CoreM String := do
+`claimTheorem`). Pass `generated?` to restrict the accompanying claims available for selection. -/
+def claimText (refines : Name) (generated? : Option (Array Name) := none) : CoreM String := do
   let env ← getEnv
-  let premises := match claimPremises env refines with
+  let premises := match claimPremises env refines generated? with
     | some premises => toString premises
     | none => "unclassified"
-  return s!"{premises} | {claimScope env refines} | initial {claimInitial env refines} | \
-    assumptions {claimAssumptions env [refines, claimTheorem env refines]}"
+  return s!"{premises} | {claimScope env refines generated?} | initial {claimInitial env refines} | \
+    assumptions {claimAssumptions env [refines, claimTheorem env refines generated?]}"
 
 /-- The theorem the report classifies for the claim `refines` (`claimTheorem`) and, beside it, the
 claim from the initial memory of the program (`claimReachedInitial?`) with its premises and its

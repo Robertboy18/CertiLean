@@ -26,6 +26,9 @@ namespace CertiLean.Tactic.DecideTests.JoinPointCallee
 
 open Lean Meta
 
+-- These tests are about proofs from certified C code, so Lean's kernel decision does not run.
+set_option certified.kernelShare 0
+
 /-- `x + 1`; not inlined. -/
 @[noinline] def succ (x : UInt32) : UInt32 := x + 1
 

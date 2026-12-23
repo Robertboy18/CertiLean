@@ -468,10 +468,9 @@ def intArithSymbols (items : List Surface.ExternalItem) : List String :=
     (intArithFlags items).2.1 (intArithFlags items).2.2 (intArithScalarToInt items)
 
 /-- The signed conversions declared by this unit but defined only in
-`lean.h`, including `lean_int64_to_int_sint`. -/
+`lean.h`, at every width. -/
 def toIntBodies (items : List Surface.ExternalItem) : List EmitC.IntArithClight.ToInt :=
-  Utf8.selectByBytes (toIntSymbolBytes ++ [Utf8.bytes EmitC.IntArithClight.ToInt.int64.symbol])
-    EmitC.IntArithClight.ToInt.all
+  Utf8.selectByBytes toIntSymbolBytes EmitC.IntArithClight.ToInt.all
     ((functionDeclarationNames items).map Utf8.bytes)
     ((functionDefinitionNames items ++ headerFunctionNames).map Utf8.bytes)
 
@@ -483,11 +482,12 @@ third flag of `intArithFlags`). -/
 def toIntInt64ToInt (items : List Surface.ExternalItem) : Bool :=
   (intArithBodies items).isEmpty && (intArithFlags items).2.2
 
-/-- The unsigned conversion with a heap-input contract needs its external
-helper. Preserve any function already defined by the translation unit. -/
+/-- The unsigned conversions to a word of 64 bits (`EmitC.OfNatClight.Kind.wide`) have a contract for
+heap inputs, which needs their external helper. Preserve any function already defined by the
+translation unit. -/
 def ofNatBigKinds (items : List Surface.ExternalItem) : List EmitC.OfNatClight.Kind :=
   (ofNatBodies items).filter fun kind =>
-    kind == .uint64 && !@List.contains _ (@List.instBEq _ instBEqOfDecidableEq)
+    kind.wide && !@List.contains _ (@List.instBEq _ instBEqOfDecidableEq)
       ((functionDefinitionNames items ++ headerFunctionNames).map Utf8.bytes)
       (Utf8.bytes kind.bigSymbol)
 

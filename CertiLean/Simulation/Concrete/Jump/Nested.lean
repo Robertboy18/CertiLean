@@ -35,7 +35,9 @@ A `NestedJoinPlacement` gives all of them:
 * `JumpStructuralEnvironment.ofCertifiedPresent`: the structural jump environment of every
   certified function with a non-boxed entry, at a root whose parameters are its parameters that
   are not void, wherever its body declares its joins; `ofCertified` is the case where none is void;
-* `JoinedCallee.jumpStructural`: that environment at the root of a callee's parameters and body;
+* `JoinedCallee.jumpStructuralPresent`: that environment at the root of the parameters of a callee
+  that are not void and its body, at every function continuation, and `JoinedCallee.jumpStructural`
+  at a callee without void parameters;
 * `JoinedCallee.returning_of_headCheckAt`, `returning_of_checkAt` and `returning_of_check`: the
   call of a callee whose checked body declares join points returns with continuation `stop`.
 
@@ -651,12 +653,47 @@ end OfCertifiedPresent
 end JumpStructuralEnvironment
 
 /--
-**The structural jump environment of a callee, wherever its body declares its joins.** For a
-callee `callee` whose declaration is a member of a certified function section (`certificate`,
-`member`) at the placement of the callee, whose entry is not boxed (`notBoxed`) and whose
-parameters have non-void types (`nonvoid`), every jump selected at a lexical entry anchored at the
-parameters and body of the callee has its structural setup: `JumpStructuralEnvironment.ofCertified`
-at the root of the callee's parameters and body.
+**The structural jump environment of a callee, wherever its body declares its joins, at its
+parameters that are not void.** For a callee `callee` whose declaration is a member of a certified
+function section (`certificate`, `member`) at the placement of the callee and whose entry is not
+boxed (`notBoxed`), every jump selected at a lexical entry anchored at the parameters of the callee
+that are not void and its body has its structural setup, at every function continuation:
+`JumpStructuralEnvironment.ofCertifiedPresent` at the placement under that continuation, which has
+the same definition.
+-/
+theorem JoinedCallee.jumpStructuralPresent
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (callee : JoinedCallee program runtime)
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {output : String}
+    (certificate :
+      Pipeline.FunctionSectionCertificate resolved runtimeBoundary LP64ClightContext.context
+        output)
+    (member :
+      EmittedFunctionSectionMember resolved runtimeBoundary callee.declaration callee.placement)
+    (notBoxed :
+      ¬((resolved.context runtimeBoundary).closureMaxArgs < callee.declaration.params.size ∧
+        member.info.boxedName = true))
+    (continuation : ClightSemantics.Continuation (clightModel program runtime)) :
+    JumpStructuralEnvironment program runtime projectionIds callee.directContext callee.lowered
+      continuation
+      (some ⟨callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid,
+        callee.code⟩) :=
+  .ofCertifiedPresent
+    (root := ⟨callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid,
+      callee.code⟩)
+    (emitted := callee.placement.rebaseContinuation continuation) certificate
+    { member with emission := member.emission } notBoxed rfl
+
+/--
+**The structural jump environment of a callee without void parameters, wherever its body declares
+its joins.** For a callee `callee` whose declaration is a member of a certified function section
+(`certificate`, `member`) at the placement of the callee, whose entry is not boxed (`notBoxed`) and
+whose parameters have non-void types (`nonvoid`), every jump selected at a lexical entry anchored
+at the parameters and body of the callee has its structural setup:
+`JoinedCallee.jumpStructuralPresent`, as the parameters that are not void are then all of them.
 -/
 theorem JoinedCallee.jumpStructural
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -675,9 +712,10 @@ theorem JoinedCallee.jumpStructural
         member.info.boxedName = true))
     (nonvoid : ∀ parameter ∈ callee.declaration.params.toList, parameter.type.isVoid = false) :
     JumpStructuralEnvironment program runtime projectionIds callee.directContext callee.lowered
-      .stop (some ⟨callee.declaration.params.toList, callee.code⟩) :=
-  .ofCertified (root := ⟨callee.declaration.params.toList, callee.code⟩) certificate member
-    notBoxed rfl nonvoid
+      .stop (some ⟨callee.declaration.params.toList, callee.code⟩) := by
+  have present :=
+    callee.jumpStructuralPresent (projectionIds := projectionIds) certificate member notBoxed .stop
+  rwa [filter_nonvoid_of_nonvoid nonvoid] at present
 
 section Checked
 

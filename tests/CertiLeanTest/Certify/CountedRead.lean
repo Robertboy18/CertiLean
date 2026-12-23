@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Certify
 import CertiLeanCertify.Claim
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The counted read route
@@ -38,9 +39,10 @@ read route takes its module alone, with `opsOf` itself of that route.
 
 The counted read route does not take `callsReadMul`, whose callee `readMul` multiplies after the
 read of a closed integer (`Int.mul`, a node the search has no case for), nor `intOpsOf`, of the
-shape of `opsOf` with that product in its own body: `intOpsOf` stays rejected. The contract module
-route takes `callsReadMul` with its callee, with the `Int` arithmetic of the members and the once
-cell of the closed integer that `readMul` reads (`callsReadMul.certified.cells`): its claim is
+shape of `opsOf` with that product in its own body: the earlier routes reject `intOpsOf`, and the
+counted route, one of the last passes, certifies it. The contract module route takes `callsReadMul`
+with its callee, with the `Int` arithmetic of the members and the once cell of the closed integer
+that `readMul` reads (`callsReadMul.certified.cells`): its claim is
 `EndToEnd.IntArithOnceModuleCallRefines` at every value of that cell, from the caller worlds where
 the cell is warm. The route holds for every module of this shape; this one is an example.
 
@@ -233,7 +235,13 @@ certilean CountedRead.opsOf
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CountedRead.intOpsOf (witness rc (pap (read (read (hole)))), without node checks): let _x.21 := Int.mul k.17 _uniq.20; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes CountedRead.intOpsOf
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean CountedRead.intOpsOf
+example := (CountedRead.intOpsOf.certified.refines : ∀ value _typed,
+  CertiLean.EndToEnd.HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ value _ _ _ _ _)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

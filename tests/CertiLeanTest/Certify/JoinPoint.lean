@@ -262,15 +262,23 @@ def flipN : Nat → Bool → Bool
 
 /-- `flipN` of a Boolean and the exclusive or of three: the body calls `flipN`, whose body is
 neither of the join route with call `let`s nor certified on the line route (the body validator
-leaves a hole in it), so the joined module route does not take the module, and the rejection ends
-with its reason. -/
+leaves a hole in it), so the joined module route does not take the module, and the rejection of the
+earlier routes ends with its reason. The counted route certifies both functions. -/
 def flipXor (x y c : Bool) : Bool × Bool := (flipN 3 x, x ^^ (y ^^ c))
 
 /--
 error: certilean: S (selection): joinCalls: the body of CertiLean.Tactic.JoinPointTests.flipXor calls [CertiLean.Tactic.JoinPointTests.flipN], for which the call table of the join route with call `let`s has no target: its targets are the functions of `lean.h` with a header row (`Closing.Input.joinCallCheck`); the joined module route does not take the module: the witness value (hole) of the member CertiLean.Tactic.JoinPointTests.flipN has holes
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes flipXor
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean flipXor
+example := (flipXor.certified.refines :
+  EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _)
 
 /-- `(q, p)` with `p = (x, y)` when `a` holds, where `q` is `p` or `(y, x)` by `b`, `c` and `d`,
 else `((x, x), (y, y))`: the join point of `q` reads `p`, so the compiler declares it inside the

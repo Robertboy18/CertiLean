@@ -849,7 +849,7 @@ theorem Exec.reuseSwitch_slow_of_logical {primitives logicalPrimitives : Runtime
   have hscalar : rsw.info.isScalar = false := by simp [CtorInfo.isScalar, hinfo]
   -- The logical run takes the slow arm and allocates; the counted state evaluates the same fields.
   obtain ⟨jargs, hjargs, hrun⟩ := Exec.reuseSwitch_slow_jump hreuse hscalars
-  have hlogicalRun := hrun hflag rfl hlogical
+  have hlogicalRun := hrun hflag (Runtime.Value.readTag?_uint8 _ _ _) hlogical
   obtain ⟨lState, lValue, hleval, hlnext⟩ := (Exec.let_iff _ _ _ _ _ _).mp hlogicalRun
   rw [hvalue] at hleval
   obtain ⟨fields, hlargs, hlctor⟩ := (EvalLet.constructor_iff _ _ _ _ _ _ _).mp hleval
@@ -905,7 +905,8 @@ theorem Exec.reuseSwitch_slow_of_logical {primitives logicalPrimitives : Runtime
     ⟨htracks'.toHolds.constructor_of_values htracks'.values hvalue hinfo hslow hfresh' hlargs'
       hcell hedges, htracks'.values.constructor htracks'.below hvalue hinfo htype hslow hfresh'
       hsize'⟩, hlnext, fun hj => Exec.reuseSwitch_slow_of_jump hreuse hscalars hjargs
-      ((htracks.rel.read _).trans hflag) rfl ((Exec.let_iff _ _ _ _ _ _).mpr ⟨_, _, hcevalLet, hj⟩),
+      ((htracks.rel.read _).trans hflag) (Runtime.Value.readTag?_uint8 false 1 counted)
+      ((Exec.let_iff _ _ _ _ _ _).mpr ⟨_, _, hcevalLet, hj⟩),
       fun hbacked hchildren hobjects => ?_⟩
   -- `Backed` and present children after the allocation.
   have hbacked' : Backed ((state.forgetCell t).set t { kind := .owned 0 }) frame logical
@@ -945,7 +946,8 @@ theorem Exec.reuseSwitch_slow_counted {primitives : Runtime.Primitives} {joins :
   obtain ⟨-, -, -, -, cargs, -, -, -, -, hvalue, hcargs, -⟩ := reuseSwitchOf?_eq_some hreuse
   obtain ⟨jargs, hjargs, hrun⟩ := Exec.reuseSwitch_slow_jump hreuse hscalars
   obtain rfl : args = jargs := Array.ext' (hargs.trans hjargs.symm)
-  obtain ⟨cState, cValue, hceval, hcnext⟩ := (Exec.let_iff _ _ _ _ _ _).mp (hrun hflag rfl hexec)
+  obtain ⟨cState, cValue, hceval, hcnext⟩ := (Exec.let_iff _ _ _ _ _ _).mp
+    (hrun hflag (Runtime.Value.readTag?_uint8 false 1 counted) hexec)
   rw [hvalue] at hceval
   obtain ⟨cfields, hcfields, hcctor⟩ := (EvalLet.constructor_iff _ _ _ _ _ _ _).mp hceval
   obtain rfl : fields = cfields :=

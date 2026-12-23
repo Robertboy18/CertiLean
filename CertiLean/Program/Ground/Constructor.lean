@@ -229,8 +229,70 @@ an LP64 complete-program certificate whose initializer `GroundObject.ofInitializ
 static `lean_ctor_object`, `lean_closure_object`, `lean_array_object` or `lean_sarray_object` of
 Lean 4.37) has a valid block in the initial memory of the certified program, named by the
 identifier of its name; every address among the initializers `GroundObject.initializers` of the
-object names a symbol of the program, and the block holds each integer and address initializer
-at its offset, readable (`InitializersReadback`).
+object names a symbol of the program, and the block holds the encoded value of each integer and
+address initializer at its offset, readable (`InitializersCells`).
+-/
+theorem Certificate.groundObject_initializersCells
+    {moduleName : Lean.Name}
+    {declarationNames : Array Lean.Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtime : Resolve.RuntimeBoundary}
+    {header : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    (certificate :
+      Certificate moduleName declarationNames output
+        resolved runtime LP64ClightContext.context header main)
+    {memory : Memory.State}
+    (initialized : initialMemory certificate.program = some memory)
+    {definition : Surface.GlobalDefinition} {type : String} {initializer : Surface.Initializer}
+    {object : ToClight.GroundObject}
+    (itemMember : .globalDefinition definition ∈ certificate.surfaceUnit.items)
+    (type_eq : definition.type = .named type)
+    (string_ne : type ≠ "lean_string_object")
+    (initializer_eq : definition.initializer = some initializer)
+    (read :
+      ToClight.GroundObject.ofInitializer?
+          (ToClight.surfaceSizeOf LP64ClightContext.sourceIdentifier) type initializer =
+        some object) :
+    ∃ identifier block,
+      LP64ClightContext.context.identifier definition.name = some identifier ∧
+        (ofProgram certificate.program).findSymbol identifier = some block ∧
+        memory.validBlock block ∧
+        (∀ item ∈ object.initializers LP64ClightContext.sourceIdentifier,
+          ∀ target offset, item = .addressOf target offset →
+            ∃ targetBlock, (ofProgram certificate.program).findSymbol target = some targetBlock) ∧
+        InitializersCells memory (ofProgram certificate.program) block
+          (object.initializers LP64ClightContext.sourceIdentifier) := by
+  obtain ⟨lowered, lowering, loweredMember⟩ :=
+    certificate.surfaceLoweredGlobal_mem itemMember
+  obtain ⟨identifier_eq, globalVariable, definition_eq, initializers_eq, volatile_eq⟩ :=
+    lp64ClightContext_lowerGlobalDefinition_groundObject type_eq string_ne initializer_eq read
+      lowering
+  have variableMember :
+      (lowered.1, .variable globalVariable) ∈ certificate.clight.lowered.definitions := by
+    rw [← definition_eq]
+    exact loweredMember
+  obtain ⟨block, symbol, valid, cells⟩ :=
+    initialMemory_initializersCells volatile_eq
+      (Program.assemble_definitionNamesNodup _ _ _ _ _ _ certificate.assemble_eq)
+      (Program.assemble_loweredDefinition_mem _ _ _ _ _ _ variableMember
+        certificate.assemble_eq)
+      initialized
+  refine ⟨lowered.1, block, identifier_eq, symbol, valid, ?_, ?_⟩
+  · intro item itemMember target offset item_eq
+    subst item_eq
+    exact assemble_findSymbol_of_mem_lowered certificate.assemble_eq
+      (ToClight.lowerTranslationUnit_addressesResolved certificate.clight.lower_eq
+        variableMember (by rw [initializers_eq]; exact itemMember))
+  · rw [initializers_eq] at cells
+    exact cells
+
+/--
+Every global of a static object type other than `lean_string_object` whose initializer
+`GroundObject.ofInitializer?` reads holds each integer and address initializer of the object at its
+offset, readable (`InitializersReadback`), in the block of its symbol in the initial memory:
+`Certificate.groundObject_initializersCells`, read with `InitializersCells.readback`.
 -/
 theorem Certificate.groundObject_initializersReadback
     {moduleName : Lean.Name}
@@ -263,30 +325,11 @@ theorem Certificate.groundObject_initializersReadback
           ∀ target offset, item = .addressOf target offset →
             ∃ targetBlock, (ofProgram certificate.program).findSymbol target = some targetBlock) ∧
         InitializersReadback memory (ofProgram certificate.program) block
-          (object.initializers LP64ClightContext.sourceIdentifier) := by
-  obtain ⟨lowered, lowering, loweredMember⟩ :=
-    certificate.surfaceLoweredGlobal_mem itemMember
-  obtain ⟨identifier_eq, globalVariable, definition_eq, initializers_eq, volatile_eq⟩ :=
-    lp64ClightContext_lowerGlobalDefinition_groundObject type_eq string_ne initializer_eq read
-      lowering
-  have variableMember :
-      (lowered.1, .variable globalVariable) ∈ certificate.clight.lowered.definitions := by
-    rw [← definition_eq]
-    exact loweredMember
-  obtain ⟨block, symbol, valid, readback⟩ :=
-    initialMemory_initializersReadback volatile_eq
-      (Program.assemble_definitionNamesNodup _ _ _ _ _ _ certificate.assemble_eq)
-      (Program.assemble_loweredDefinition_mem _ _ _ _ _ _ variableMember
-        certificate.assemble_eq)
-      initialized
-  refine ⟨lowered.1, block, identifier_eq, symbol, valid, ?_, ?_⟩
-  · intro item itemMember target offset item_eq
-    subst item_eq
-    exact assemble_findSymbol_of_mem_lowered certificate.assemble_eq
-      (ToClight.lowerTranslationUnit_addressesResolved certificate.clight.lower_eq
-        variableMember (by rw [initializers_eq]; exact itemMember))
-  · rw [initializers_eq] at readback
-    exact readback
+          (object.initializers LP64ClightContext.sourceIdentifier) :=
+  let ⟨identifier, block, identifier_eq, symbol, valid, addresses, cells⟩ :=
+    certificate.groundObject_initializersCells initialized itemMember type_eq string_ne
+      initializer_eq read
+  ⟨identifier, block, identifier_eq, symbol, valid, addresses, cells.readback⟩
 
 /--
 The constructor statics of Lean 4.37 in the initial memory of an LP64 complete-program

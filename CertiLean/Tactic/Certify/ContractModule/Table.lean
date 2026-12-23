@@ -105,8 +105,9 @@ def table (request : Request) (plan : Plan) : TermElabM Table := do
   -- Without count steps no selected kind is `.mod`: the premise `noMod` by `decide`.
   let noModE ← mkDecideProof (mkNot (← mkAppM ``Membership.mem
     #[natSelectedE, mkConst ``CertiLean.EmitC.NatArithClight.Kind.mod]))
-  -- `lean_nat_to_int` when a body of the module calls `Int.ofNat` (`Calls.natToIntNode?`).
-  let natToInt? ← if callsNatToInt then
+  -- `lean_nat_to_int` when a body of the module calls `Int.ofNat` (`Calls.natToIntNode?`); at the
+  -- inline-closure header only for a module with count steps.
+  let natToInt? ← if callsNatToInt && (!header || plan.counted) then
       Calls.natToIntNode? context.evaluation inputE programE namesNodupE header
     else pure none
   let (wordNodes, nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE) ←
@@ -131,7 +132,7 @@ def table (request : Request) (plan : Plan) : TermElabM Table := do
     else pure none
   if (natAbs && dropsTables || absExternal) && natAbsNode?.isNone then
     throwError "natAbs: the lowered unit has no `lean_nat_abs` with the program facts of \
-      `NatAbs.Targets` at the LP64 header (`Calls.natAbsNode?`)"
+      `NatAbs.Targets` (`Calls.natAbsNode?`)"
   let natAbsTables := natAbsNode?.isSome
   let functionsE := if tails then
       mkAppN (mkConst ``Closing.Input.contractCellFunctions)
@@ -139,9 +140,11 @@ def table (request : Request) (plan : Plan) : TermElabM Table := do
           mkApp (mkConst ``CertiLean.Tactic.Header.NatArithRun.selectedFunctions) natSelectedE,
           cellsE]
     else if absExternal && intArith then
-      mkAppN (mkConst ``Closing.Input.natAbsIntFunctions)
+      let functionsE := mkAppN (mkConst ``Closing.Input.natAbsIntFunctions)
         #[inputE, membersE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, natSelectedE,
           arithSelectedE, mkConst ``Contract.NatAbs.lp64Identifiers]
+      if tables then mkApp3 (mkConst ``Closing.withoutTables) functionsE staticsE cellsE
+      else functionsE
     else if (tables || absExternal) && natArith && natAbsTables then
       mkAppN (mkConst ``Closing.Input.contractModuleTableFunctionsNatNatAbs)
         #[inputE, membersE, linksE, selectionE, intSelectedE, Calls.natToIntIdsE, natSelectedE,

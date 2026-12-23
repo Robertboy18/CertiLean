@@ -24,6 +24,9 @@ returning to the caller's locals changes a tag (`caseTag?_write`, `caseTag?_leav
   constructors that `resultCtors` finds in the bodies.
 * `closedCall_annotateResultCtors_outside`: the same with no premise on the results of calls, when
   the primitive calls are calls of functions outside the program.
+* These four are about primitives whose `cases` reads every tag (`plain`: `Primitives.smallTags` is
+  `false`, the default). `closedCall_annotateResultCtors_withSmallTags` is the last one with the
+  switch turned off, for any primitives.
 * `resultTags_prim`: the primitive relation of the concrete model, `Source.Model.prim`, meets that
   premise at `resultCtors P` for every program whose functions with a constructor in
   `resultCtors P` are named like no modeled extern.
@@ -64,23 +67,27 @@ theorem caseTag?_leave (state final : State) (value : Value) :
 of `P` of a function that `results` names returns a value with the tag of its constructor, when
 the primitive calls of those functions do and every body of a declaration of `P` with such a name
 returns a value of the constructor. -/
-theorem resultTags_closedCall_model {primitives : Primitives} {P : List (Decl .impure)}
+theorem resultTags_closedCall_model {primitives : Primitives}
+    (plain : primitives.smallTags = false) {P : List (Decl .impure)}
     {prim : CallRel (ghostRC (model primitives))} {results : List (Name × CtorInfo)}
     (hprim : ResultTags prim results)
     (hbodies : ∀ d ∈ P, ∀ info, results.lookup d.name = some info → ∀ body,
       d.value = .code body → ReturnsCtor info body) :
     ResultTags (closedCall P prim Model.enter Model.leave) results :=
   resultTags_closedCall (rt := ghostRC (model primitives))
-    (fun _ _ _ _ _ h => caseTag?_constructorAllocation h)
+    (fun _ _ _ _ _ h => Runtime.Value.readTag?_of_caseTag? (caseTag?_constructorAllocation h)
+      fun on => nomatch plain.symm.trans on)
     (fun state x value => Model.read_write_same state x value)
-    (fun state x value other => caseTag?_write state x value other)
-    (fun state final value => caseTag?_leave state final value) hprim hbodies
+    (fun state x value other => Runtime.Value.readTag?_congr (caseTag?_write state x value other) _)
+    (fun state final value => Runtime.Value.readTag?_congr (caseTag?_leave state final value) _)
+    hprim hbodies
 
 /-- **The annotation keeps every closed call, in the concrete model.** Every closed call of `P` is
 a closed call of its declarations annotated with `results`, when the primitive calls of the
 functions that `results` names return values with the tags of their constructors and every body
 of a declaration of `P` with such a name returns a value of the constructor. -/
-theorem closedCall_annotateResults_model {primitives : Primitives} {P : List (Decl .impure)}
+theorem closedCall_annotateResults_model {primitives : Primitives}
+    (plain : primitives.smallTags = false) {P : List (Decl .impure)}
     {prim : CallRel (ghostRC (model primitives))} {results : List (Name × CtorInfo)}
     (hprim : ResultTags prim results)
     (hbodies : ∀ d ∈ P, ∀ info, results.lookup d.name = some info → ∀ body,
@@ -91,36 +98,51 @@ theorem closedCall_annotateResults_model {primitives : Primitives} {P : List (De
       state' result :=
   closedCall_annotateResults (rt := ghostRC (model primitives))
     (fun state x value => Model.read_write_same state x value)
-    (fun state x value other => caseTag?_write state x value other)
-    (resultTags_closedCall_model hprim hbodies) h
+    (fun state x value other => Runtime.Value.readTag?_congr (caseTag?_write state x value other) _)
+    (resultTags_closedCall_model plain hprim hbodies) h
 
 /-- **The annotation with the constructors that the bodies return keeps every closed call, in the
 concrete model.** For every program whose declarations have distinct names, every closed call is a
 closed call of its declarations annotated with `resultCtors P`, the constructors that the bodies
 of its functions return, when the primitive calls of those functions return values of them. -/
-theorem closedCall_annotateResultCtors_model {primitives : Primitives} {P : List (Decl .impure)}
+theorem closedCall_annotateResultCtors_model {primitives : Primitives}
+    (plain : primitives.smallTags = false) {P : List (Decl .impure)}
     (hnodup : (P.map (·.name)).Nodup) {prim : CallRel (ghostRC (model primitives))}
     (hprim : ResultTags prim (resultCtors P))
     {f : Name} {values : List Value} {state state' : State} {result : Value}
     (h : closedCall P prim Model.enter Model.leave f values state state' result) :
     closedCall (P.map (annotateResultsDecl (resultCtors P))) prim Model.enter Model.leave f values
       state state' result :=
-  closedCall_annotateResults_model hprim (resultCtors_bodies hnodup) h
+  closedCall_annotateResults_model plain hprim (resultCtors_bodies hnodup) h
 
 /-- **The annotation with the constructors that the bodies return keeps every closed call, in the
 concrete model, with no premise on the results of calls.** For every program whose declarations
 have distinct names and whose primitive calls are calls of functions outside it, every closed call
 is a closed call of its declarations annotated with `resultCtors P`. -/
 theorem closedCall_annotateResultCtors_outside {primitives : Primitives}
-    {P : List (Decl .impure)} (hnodup : (P.map (·.name)).Nodup)
-    {prim : CallRel (ghostRC (model primitives))}
+    (plain : primitives.smallTags = false) {P : List (Decl .impure)}
+    (hnodup : (P.map (·.name)).Nodup) {prim : CallRel (ghostRC (model primitives))}
     (houtside : ∀ f values state state' result, prim f values state state' result →
       ∀ d ∈ P, d.name ≠ f)
     {f : Name} {values : List Value} {state state' : State} {result : Value}
     (h : closedCall P prim Model.enter Model.leave f values state state' result) :
     closedCall (P.map (annotateResultsDecl (resultCtors P))) prim Model.enter Model.leave f
       values state state' result :=
-  closedCall_annotateResultCtors_model hnodup (resultTags_outside houtside) h
+  closedCall_annotateResultCtors_model plain hnodup (resultTags_outside houtside) h
+
+/-- `closedCall_annotateResultCtors_outside` for any primitives without the bound on the tags of a
+`cases` (`Primitives.withSmallTags` at `false`): no premise on the switch. -/
+theorem closedCall_annotateResultCtors_withSmallTags (primitives : Primitives)
+    {P : List (Decl .impure)} (hnodup : (P.map (·.name)).Nodup)
+    {prim : CallRel (ghostRC (model (primitives.withSmallTags false)))}
+    (houtside : ∀ f values state state' result, prim f values state state' result →
+      ∀ d ∈ P, d.name ≠ f)
+    {f : Name} {values : List Value} {state state' : State} {result : Value}
+    (h : closedCall P prim Model.enter Model.leave f values state state' result) :
+    closedCall (P.map (annotateResultsDecl (resultCtors P))) prim Model.enter Model.leave f
+      values state state' result :=
+  closedCall_annotateResultCtors_outside (primitives.withSmallTags_smallTags false) hnodup houtside
+    h
 
 /-- **The primitive calls of the concrete model meet the constructors that the bodies return.** For
 every program `P` none of whose functions with a constructor in `resultCtors P` is named like a

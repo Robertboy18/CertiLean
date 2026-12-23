@@ -22,7 +22,7 @@ the Clight function `function`, whose body may declare join points, made of
 * `jmp`: a jump to a join of `env`;
 * `jp`: a join declaration whose variable `env` does not bind, with a ready body and a
   continuation ready under `env.insert declaration`, only at `free = false`;
-* `call`: a call `let` with the premises of `CalleeBodyReadyWith.call`, before a ready code;
+* `call`: a call `let` with the premises of `BodyReadyWith.call`, before a ready code;
 * `scalarIf`: a `cases` on a byte emitted as an `if`, whose arms are ready at `free = true`;
 * `scalarLiteral`: a `let` of a scalar literal before a ready code;
 * `inc`: a nonpersistent increment by at most `LEAN_RC_INC_MAX` before a ready code, only at
@@ -75,7 +75,7 @@ before a Clight tail that is empty when `free = true`:
   bind (`fresh`), whose body `declaration.value` is ready under `env` at some `bodyFree`, and
   whose continuation `next` is ready under `env.insert declaration` at `free = false`;
 * `call`: a `let` of a full application whose callee `functions` maps (`CallLet`), with the
-  premises of `CalleeBodyReadyWith.call`, before a ready `next` at the same `free`;
+  premises of `BodyReadyWith.call`, before a ready `next` at the same `free`;
 * `scalarIf`: a `cases` on a discriminant of type `UInt8` emitted as an `if`
   (`caseAlternativesUseSwitch alternatives = false`) whose arms are ready under `env` at
   `free = true`;
@@ -84,7 +84,7 @@ before a Clight tail that is empty when `free = true`:
 * `inc`: at `counted = true`, a nonpersistent increment `inc x n c false` by at most
   `LEAN_RC_INC_MAX` (`n ≤ 0x10000`) before a ready `next` at the same `free`;
 * `externCall`: a `let` of a call of a modeled extern (`ExternCallLet`), with the premises of
-  `CalleeBodyReadyWith.externCall`, before a ready `next` at the same `free`.
+  `BodyReadyWith.externCall`, before a ready `next` at the same `free`.
 -/
 inductive CalleeJoinsReady (program : CheckedProgram) (primitives : Runtime.Primitives)
     (P : List (Decl .impure))

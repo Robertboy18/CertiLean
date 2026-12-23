@@ -190,7 +190,7 @@ theorem scalarSwitchSimulationSelected
     generatedValueType_uint8
       (sourceTyped.generatedAt sourceRead discriminantLookup) uint8
   have tag_eq : value.toNat = sourceTag :=
-    Option.some.inj (show some value.toNat = some sourceTag from tagRead)
+    Option.some.inj (Runtime.Value.caseTag?_of_readTag? tagRead)
   subst tag_eq
   rcases located.entry.invariant.lexicalEntry with ⟨lexicalEntry⟩
   have inScope : lexicalEntry.scope.variables discriminant := by

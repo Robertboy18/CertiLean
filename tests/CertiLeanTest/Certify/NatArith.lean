@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Tests for the contract route at calls of the Nat arithmetic and bitwise kinds
@@ -77,8 +78,7 @@ route: every body whose holes call `Int.natAbs` takes it at the LP64 header
 claim is `EndToEnd.CountedNatArithCallRefines`, by
 `Closing.Input.CalleeEntryReady.countedNatArithCallRefines_withInt`, for every body whose holes call
 the Nat arithmetic and `Int.ofNat`. `powToInt` (`Int.ofNat (x ^ y)`) calls `Nat.pow` and then
-`Int.ofNat`: the route of the exported `Nat` runtime functions takes no `Int.ofNat`, and it stays
-rejected at that call.
+`Int.ofNat`. The counted route handles the exported operation and the conversion in one body.
 
 `allOnesOf` (`2 ^ n - 1`), `lcmOf` (`m * n / Nat.gcd m n`), `coprimeOf` (`Nat.gcd m n == 1`),
 `shlMod` (`(a <<< s) % n`) and `uaddOverflowOf` (`decide (x + y ≥ 2 ^ w)`), the shapes of
@@ -369,9 +369,7 @@ theorem modToInt_countedNatArithCallRefines :
       modToInt.certified.function modToInt.certified.declaration modToInt.certified.code :=
   modToInt.certified.refines
 
-/-- A power of two naturals as an integer: the route of the calls of the exported `Nat` runtime
-functions takes the call of `Nat.pow` and stops at the call of `Int.ofNat` after it, which is no
-operation of its table. -/
+/-- The conversion to `Int` of a natural power returned by `Nat.pow`. -/
 def powToInt (x y : Nat) : Int := Int.ofNat (x ^ y)
 
 /--
@@ -380,7 +378,15 @@ runtime functions: the search with node checks under BodyProfile.natCall leaves 
 arrayCall (hole)): let _x.4 := Int.ofNat _uniq.3
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes powToInt
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean powToInt
+example := (powToInt.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := false, scalars := false, arrays := false }
+    _ _ _ _ _ true)
 
 /-- `2 ^ n - 1`, the shape of `BitVec.allOnes`: its compiled body calls `Nat.pow`, an operation of
 the table of the exported `Nat` runtime functions, then `Nat.sub` of the Nat arithmetic of

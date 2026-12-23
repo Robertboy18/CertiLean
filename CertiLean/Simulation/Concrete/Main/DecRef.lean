@@ -93,32 +93,8 @@ theorem tagRead_of_headerLoad
     Memory.dereference ProjectionHeaderClight.signedIntType memory block
       Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
       (.int (UInt32.ofNat tag)) := by
-  unfold Memory.dereference
-  simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
-    ProjectionHeaderClight.signedIntType]
-  have rangeValid :
-      Memory.bitfieldRangeValid .i32 24 8 = true := by
-    decide
-  have valueSignedness :
-      Memory.bitfieldValueSignedness .i32 .unsigned 8 = .signed := by
-    decide
-  have packedOffset :
-      Int.ofNat (Offset.ofInt 4).toNat = 4 := by
-    apply Offset.intOfNat_toNat_ofInt <;> decide
-  simp [rangeValid, valueSignedness, Memory.bitfieldCarrierChunk,
-    Layout.packedHeaderOffset]
-  change
-    (match
-        memory.load .int32 block
-          (Int.ofNat (Offset.ofInt 4).toNat) with
-      | some (Value.int carrier) =>
-          some
-            (Value.int
-              (Memory.extractBitfield .i32 .unsigned 24 8 carrier))
-      | _ => none) =
-      some (Value.int (UInt32.ofNat tag))
-  rw [packedOffset, loaded]
-  simp [extractBitfield_packedConstructorHeader tag objectFields _ tagFits]
+  have read := dereference_headerField (position := 24) (width := 8) loaded (by decide) (by decide)
+  rwa [extractBitfield_packedConstructorHeader _ _ _ tagFits] at read
 
 /--
 `lean_dec_ref` on the cell an imported module initializer returns (the

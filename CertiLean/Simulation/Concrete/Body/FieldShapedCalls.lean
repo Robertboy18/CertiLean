@@ -244,7 +244,8 @@ theorem FieldInvariant.exec_shapedCalls {P : List (Decl .impure)} {signature : S
   | cases discriminant tag selection _ body =>
       intro ready invariant
       obtain ⟨alternative, member, rfl, selected⟩ :=
-        invariant.heapInvariant.selected discriminant tag selection
+        invariant.heapInvariant.selected discriminant
+          (CertiLean.Runtime.Value.caseTag?_of_readTag? tag) selection
       exact .cases discriminant tag selection
         (body (codeClaimShapeOk_cases ready alternative member)
           ⟨selected, invariant.localsClaimed⟩)

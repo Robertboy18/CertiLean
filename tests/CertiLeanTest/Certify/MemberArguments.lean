@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Parameters passed to members of the module whose object `cases` is on their parameter
@@ -34,8 +35,8 @@ premise is that the arguments of the `Status` parameters are values of construct
 shapes; `ShapedModuleCallRefines.typed` proves it from the shaped claim, since the shapes claim
 all the constructors (`TypeContext.Covers`, which the kernel evaluates).
 
-Two calls stay rejected. `Status.nextMissing` passes the result of a call of `Status.next` to
-`Status.toByte`: the signature claims no result shape for a member, so that argument has no shape.
+`Status.nextMissing` passes the result of a call of `Status.next` to `Status.toByte`.
+The shaped route has no shape for this result. The counted route certifies the two calls.
 `tailEmpty` passes the result of `dropHead`, whose body calls a function of another module, to
 `listEmpty`: the module route then has no call targets (`Shaped.moduleTargets`).
 `Tagged.byteIsEither` passes its parameter to `Tagged.byteIs`, which reads the scalar field of a
@@ -130,7 +131,15 @@ def Status.nextMissing (s : Status) : Bool := s.next.toByte == 4
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.MemberArguments.Status.nextMissing (witness hole): let _x.9 := CertiLeanTest.Certify.MemberArguments.Status.next s.8; the residual CertiLeanTest.Certify.MemberArguments.Status.nextMissing.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ Status.nextMissing.certified.holes → CalleeBodyReady Status.nextMissing.certified.input.programCertificate Status.nextMissing.certified.program (CertiLean.EndToEnd.dispatcher Status.nextMissing.certified.program) CertiLean.EndToEnd.dispatcherIds [Status.nextMissing.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [Status.nextMissing.certified.declaration])) (Status.nextMissing.certified.input.linkedFunctions Status.nextMissing.certified.links) (Status.nextMissing.certified.ready.callee Status.nextMissing.certified.program (CertiLean.EndToEnd.dispatcher Status.nextMissing.certified.program)) hole
 -/
 #guard_msgs (drop warning, error) in
+certilean_before_passes Status.nextMissing
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean Status.nextMissing
+example := (Status.nextMissing.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ false true)
 
 /-- Whether a list is empty: an object `cases` on the parameter. -/
 def listEmpty (xs : List Nat) : Bool :=

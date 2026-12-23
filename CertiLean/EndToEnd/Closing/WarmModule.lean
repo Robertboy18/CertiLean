@@ -170,7 +170,7 @@ IR type of the entry (`valueTyped`):
 
 The simulation is `CalleeBodyReadyWith.framedLocatedRecursive` at the root, where every cell is
 filled (`RootFrame.OnceFilled.of_warm`), at the declaration's result type, whose representation
-every return of the body has (`GeneratedCallee.returnTypesReady`).
+every return of the body has (`JoinedCallee.returnTypesReady`).
 -/
 def WarmModuleCallee.ofReady
     {moduleName : Name} {declarationNames : Array Name} {output : String}

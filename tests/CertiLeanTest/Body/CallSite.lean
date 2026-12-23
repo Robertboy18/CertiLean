@@ -399,6 +399,7 @@ theorem recordedCallRefines :
     (witness := getOr0Witness) ?_
   have recorded : getOr0.certified.input.code = code := code_eq
   rw [recorded]
+  obtain ⟨callee, _⟩ := callee
   cases callee
   dsimp only at context_eq
   subst context_eq

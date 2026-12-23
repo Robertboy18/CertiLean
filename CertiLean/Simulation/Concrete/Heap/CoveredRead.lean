@@ -64,9 +64,9 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 code`: `code` is a covered body (`CoveredRunReady`) after a run of reads of the tables of the unit,
 each a `let` whose local no owned local names: the ground read `let x := g` of an entry
 `(g, identifier)` of `pointers` (an ordinary declaration without parameters at an object type
-whose reference mode is not `closedTerm`, as `CalleeBodyReadyWith.groundRead`), and the once read
+whose reference mode is not `closedTerm`, as `BodyReadyWith.groundRead`), and the once read
 `let x := c` of an entry `(c, type, slot, cell)` of `cells` at the IR type `type` of `x` (as
-`CalleeBodyReadyWith.onceRead`).
+`BodyReadyWith.onceRead`).
 -/
 inductive CoveredReadReady
     (certified :

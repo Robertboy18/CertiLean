@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.LetCall
+import CertiLean.Simulation.Concrete.Data.CallAssign
 import CertiLean.ToClight.Call.Proj
 import CertiLean.Simulation.Concrete.Main.Inline
 import CertiLean.Simulation.Let.Proj
@@ -503,39 +503,14 @@ theorem objectProjectionAssignment
     projection.isObject_of_wellFormed relation.runtime.sourceWellFormed
   have bound : index < UInt32.size :=
     Nat.lt_of_lt_of_le fieldBound (by decide)
-  obtain ⟨evaluated_eq, resultValue, dataPointer, bodyMemory, callMemory,
-      calleeMemory, related, ⟨execution⟩, preservation⟩ :=
+  obtain ⟨rfl, resultValue, _, _, _, _, related, ⟨execution⟩, preservation⟩ :=
     relation.objectProjection_objectGet program runtime certificate
       composites_eq projection objectRelated isObject bound
-  subst evaluated_eq
-  obtain ⟨laterAllocation, extension, _sourceNext, laterRelation⟩ :=
-    relation.preserveTarget preservation
-  have objectParameter_ne_indexParameter :
-      Program.GeneratedMainInlineHeader.identifiers.projection.objectParameter ≠
-        Program.GeneratedMainInlineHeader.identifiers.projection.indexParameter := by
-    apply Program.GeneratedMainInlineHeader.sourceIdentifier_ne
-    decide
-  have objectParameter_ne_temporary :
-      Program.GeneratedMainInlineHeader.identifiers.projection.objectParameter ≠
-        Program.GeneratedMainInlineHeader.identifiers.projection.callTemporary := by
-    change
-      LP64ClightContext.sourceIdentifier "o" ≠
-        LP64ClightContext.freshIdentifier 0
-    simp [LP64ClightContext.sourceIdentifier,
-      LP64ClightContext.freshIdentifier]
-  have indexParameter_ne_temporary :
-      Program.GeneratedMainInlineHeader.identifiers.projection.indexParameter ≠
-        Program.GeneratedMainInlineHeader.identifiers.projection.callTemporary := by
-    change
-      LP64ClightContext.sourceIdentifier "i" ≠
-        LP64ClightContext.freshIdentifier 0
-    simp [LP64ClightContext.sourceIdentifier,
-      LP64ClightContext.freshIdentifier]
   let callee :=
     execution.callee
-      objectParameter_ne_indexParameter
-      objectParameter_ne_temporary
-      indexParameter_ne_temporary
+      (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
+      (LP64ClightContext.sourceIdentifier_ne_freshIdentifier "o" 0)
+      (LP64ClightContext.sourceIdentifier_ne_freshIdentifier "i" 0)
       fresh.identifier locals temps
   let resolution :
       CertiLean.EmitC.InternalFunctionExecution.Resolution
@@ -548,125 +523,17 @@ theorem objectProjectionAssignment
           Program.GeneratedMainInlineHeader.identifiers) :=
     certificate.resolveInternal runtime rfl certificate.objectGetMember
       objectGetAbsent
-  have destinationByValue :
-      ClightSemantics.ByValueType
-        destination.generatedLocal.binding.type := by
-    rw [destinationType]
-    exact .pointer _ _
-  obtain ⟨finalMemory, assignResult⟩ :=
-    laterRelation.callerLocals.toStoresAvailable.scalar
-      (value := resultValue)
-      destinationByValue destinationLookup
-  have concreteAssignment :
-      Memory.assign program.composites
-        destination.generatedLocal.binding.type calleeMemory
-        destinationBlock
-        (clightModel program runtime).zeroOffset
-        (clightModel program runtime).fullBitfield
-        resultValue finalMemory := by
-    simpa [clightModel] using assignResult
-  have canonical :
-      Scalar.CanonicalFor
-        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
-        resultValue :=
-    related.canonicalFor_objectPointer isObject _ _
-  have castResult :
-      (clightModel program runtime).cast resultValue
-          Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType
-          destination.generatedLocal.binding.type calleeMemory =
-        some resultValue := by
-    rw [destinationType]
-    simpa [clightModel] using
-      (Scalar.cast_canonical
-        (Memory.scalarContext program.composites) canonical)
-  have destinationExprType :
-      (ToClight.localExpr
-        destination.generatedLocal.binding).typeOf =
-        destination.generatedLocal.binding.type := by
-    rw [ToClight.localExpr, destination.generatedLocal.kind]
-    rfl
-  have targetSteps :=
-    fun continuation : ClightSemantics.Continuation (clightModel program runtime) =>
-    ClightSemantics.Steps.sequence_skip_resolved_call_result_assign
-      (function := caller)
-      (result := fresh.identifier)
-      (functionExpression :=
-        Projection.objectFunctionExpression
-          Program.GeneratedMainInlineHeader.identifiers.projection)
-      (arguments := arguments)
-      (argumentTypes :=
-        Projection.clightParameters
-          Program.GeneratedMainInlineHeader.identifiers.projection)
-      (resultType :=
-        Program.GeneratedMainInlineHeader.identifiers.projection.objectPointerType)
-      (convention := Clight.defaultCallingConvention)
-      (calledFunction :=
-        .internal
-          (Clight1Header.objectGetFunction
-            Program.GeneratedMainInlineHeader.identifiers))
-      (left := ToClight.localExpr destination.generatedLocal.binding)
-      (continuation := continuation)
-      (locals := locals)
-      (temps := temps)
-      (memory := memory)
-      (memory' := calleeMemory)
-      (memory'' := finalMemory)
-      (resultValue := resultValue)
-      (converted := resultValue)
-      (argumentValues := [targetObject, .int (UInt32.ofNat index)])
-      (calleeTraces := callee.traces)
-      (block := destinationBlock)
-      (offset := (clightModel program runtime).zeroOffset)
-      (bitfield := (clightModel program runtime).fullBitfield)
+  obtain ⟨outcome, preserved, result_eq, steps⟩ :=
+    relation.readAssignment
       ⟨resolution.value, rfl, resolution.evaluation temps, argumentEvaluation,
-       resolution.findFunction, rfl⟩
-      (callee.execute caller _)
-      (by
-        simpa [ToClight.localExpr, destination.generatedLocal.kind] using
-          (ClightSemantics.EvalLValue.local
-            (temps := temps.set fresh.identifier resultValue)
-            (memory := calleeMemory)
-            destinationLookup))
-      (by
-        rw [destinationExprType]
-        exact castResult)
-      (by
-        simpa [ToClight.localExpr, destination.generatedLocal.kind,
-          Clight.Expr.typeOf, clightModel] using assignResult)
-  have canonicalDestination :
-      Scalar.CanonicalFor destination.generatedLocal.binding.type
-        resultValue := by
-    rw [destinationType]
-    exact canonical
-  have casted :
-      ClightSemantics.CastedValue (clightModel program runtime)
-        destination.generatedLocal.binding.type resultValue := by
-    intro castMemory
-    simpa [clightModel] using
-      (Scalar.cast_canonical
-        (Memory.scalarContext program.composites) canonicalDestination)
-  exact
-    ⟨rfl,
-      { resultValue
-        laterAllocation
-        callMemory := calleeMemory
-        finalMemory
-        block := destinationBlock
-        initialRelation := relation
-        allocationExtension := extension
-        frame := preservation.preservesReservedBlocks
-          (fun _ ⟨_, _, lookup⟩ => relation.callerLocals.blockValid lookup)
-        destinationLookup
-        assignment := concreteAssignment
-        valueRelated := BlockAllocation.ValueRelation.transport extension related
-        byValue := destinationByValue
-        casted
-        evaluatedRead_eq := fun _ => rfl
-        finalRelation :=
-          laterRelation.writeAssignLocal destinationLookup
-            declaration.fvarId result concreteAssignment },
-      preservation,
-      fun continuation => ⟨_, targetSteps continuation⟩⟩
+        resolution.findFunction, rfl⟩
+      (fun _ => ⟨_, callee.execute caller _⟩) preservation destination destinationLookup
+      (by rw [destinationType]; exact .pointer _ _)
+      (fun castMemory => by
+        rw [destinationType]
+        exact (related.canonicalFor_objectPointer isObject _ _).cast_eq castMemory)
+      related
+  exact ⟨rfl, outcome, preserved, by rw [result_eq]; exact steps⟩
 
 end GeneratedFunctionStateRelation
 

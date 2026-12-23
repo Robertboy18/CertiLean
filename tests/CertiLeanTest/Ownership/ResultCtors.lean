@@ -103,13 +103,14 @@ theorem constCell_returnsCtor : ∀ d ∈ constProgram.decls, ∀ info,
 /-- Every closed call of `constProgram` in the concrete model is a closed call of the annotated
 program that `check` accepts (`viaConst_annotated`), when the primitive calls of `constCell`
 return values of `C`. -/
-example {primitives : Runtime.Primitives} {prim : CallRel (ghostRC (Runtime.model primitives))}
+example {primitives : Runtime.Primitives} (plain : primitives.smallTags = false)
+    {prim : CallRel (ghostRC (Runtime.model primitives))}
     (hprim : ResultTags prim constResults) {f : Name} {values : List Runtime.Value}
     {state state' : Runtime.State} {result : Runtime.Value}
     (h : closedCall constProgram.decls prim Model.enter Model.leave f values state state' result) :
     closedCall (constProgram.annotateResults constResults).decls prim Model.enter Model.leave f
       values state state' result :=
-  closedCall_annotateResults_model hprim constCell_returnsCtor h
+  closedCall_annotateResults_model plain hprim constCell_returnsCtor h
 
 /-- `resultCtors` finds the constructor of the value of `constCell` in its body, and `check`
 accepts the program annotated with what it finds. -/
@@ -121,13 +122,14 @@ theorem viaConst_resultCtors :
 /-- Every closed call of `constProgram` in the concrete model is a closed call of the program
 annotated with the constructors that `resultCtors` finds, which `check` accepts
 (`viaConst_resultCtors`), when the primitive calls of `constCell` return values of `C`. -/
-example {primitives : Runtime.Primitives} {prim : CallRel (ghostRC (Runtime.model primitives))}
+example {primitives : Runtime.Primitives} (plain : primitives.smallTags = false)
+    {prim : CallRel (ghostRC (Runtime.model primitives))}
     (hprim : ResultTags prim (resultCtors constProgram.decls)) {f : Name}
     {values : List Runtime.Value} {state state' : Runtime.State} {result : Runtime.Value}
     (h : closedCall constProgram.decls prim Model.enter Model.leave f values state state' result) :
     closedCall (constProgram.annotateResults (resultCtors constProgram.decls)).decls prim
       Model.enter Model.leave f values state state' result :=
-  closedCall_annotateResultCtors_model (by decide) hprim h
+  closedCall_annotateResultCtors_model plain (by decide) hprim h
 
 /-- `g`, the function that `forward` calls, is the name of no declaration of `constProgram`. -/
 theorem g_outside : ∀ d ∈ constProgram.decls, d.name ≠ `g := by
@@ -139,22 +141,37 @@ theorem g_outside : ∀ d ∈ constProgram.decls, d.name ≠ `g := by
 every closed call of `constProgram` in the concrete model is a closed call of the program annotated
 with the constructors that `resultCtors` finds, with no premise on the results of calls
 (`closedCall_annotateResultCtors_outside`). -/
-example {primitives : Runtime.Primitives} {prim : CallRel (ghostRC (Runtime.model primitives))}
-    {f : Name} {values : List Runtime.Value} {state state' : Runtime.State}
-    {result : Runtime.Value}
+example {primitives : Runtime.Primitives} (plain : primitives.smallTags = false)
+    {prim : CallRel (ghostRC (Runtime.model primitives))} {f : Name} {values : List Runtime.Value}
+    {state state' : Runtime.State} {result : Runtime.Value}
     (h : closedCall constProgram.decls (fun f values state state' result =>
       f = `g ∧ prim f values state state' result) Model.enter Model.leave f values state state'
       result) :
     closedCall (constProgram.annotateResults (resultCtors constProgram.decls)).decls
       (fun f values state state' result => f = `g ∧ prim f values state state' result)
       Model.enter Model.leave f values state state' result :=
-  closedCall_annotateResultCtors_outside (by decide)
+  closedCall_annotateResultCtors_outside plain (by decide)
+    (fun _ _ _ _ _ hcall d hd hname => g_outside d hd (hname.trans hcall.1)) h
+
+/-- The same at any primitives with the bound on the tags of a `cases` turned off: no premise on the
+switch (`closedCall_annotateResultCtors_withSmallTags`). -/
+example (primitives : Runtime.Primitives)
+    {prim : CallRel (ghostRC (Runtime.model (primitives.withSmallTags false)))} {f : Name}
+    {values : List Runtime.Value} {state state' : Runtime.State} {result : Runtime.Value}
+    (h : closedCall constProgram.decls (fun f values state state' result =>
+      f = `g ∧ prim f values state state' result) Model.enter Model.leave f values state state'
+      result) :
+    closedCall (constProgram.annotateResults (resultCtors constProgram.decls)).decls
+      (fun f values state state' result => f = `g ∧ prim f values state state' result)
+      Model.enter Model.leave f values state state' result :=
+  closedCall_annotateResultCtors_withSmallTags primitives (by decide)
     (fun _ _ _ _ _ hcall d hd hname => g_outside d hd (hname.trans hcall.1)) h
 
 /-- The ownership contract of the closed calls of `constProgram` with primitive calls only of `g`,
 from caller states that meet `inv`, follows from that of the closed calls of the program annotated
 with the constructors that `resultCtors` finds (`OwningCall.of_annotateResultCtors`). -/
 example {base primitives primitives' : Runtime.Primitives}
+    (plain : primitives.smallTags = false)
     {prim : CallRel (ghostRC (Runtime.model primitives))}
     {inv : Name → List Runtime.Value → Runtime.State → Prop} {function : Name}
     {values owned borrowed : List Runtime.Value}
@@ -172,7 +189,7 @@ example {base primitives primitives' : Runtime.Primitives}
               (fun f values state state' result => f = `g ∧ prim f values state state' result)
               Model.enter Model.leave function values state state' result }
       primitives' function values owned borrowed :=
-  Invariant.OwningCall.of_annotateResultCtors (by decide)
+  Invariant.OwningCall.of_annotateResultCtors plain (by decide)
     (fun _ _ _ _ _ hcall d hd hname => g_outside d hd (hname.trans hcall.1)) h
 
 attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq in
@@ -184,14 +201,14 @@ theorem constCell_undeclared : ∀ entry ∈ resultCtors constProgram.decls, ent
 /-- In the concrete model, every closed call of `constProgram` over the primitive relation
 `Model.prim` is a closed call of the program annotated with the constructors that `resultCtors`
 finds, with no premise on the results of calls (`resultTags_prim`). -/
-example {primitives : Runtime.Primitives} {f : Name} {values : List Runtime.Value}
-    {state state' : Runtime.State} {result : Runtime.Value}
+example {primitives : Runtime.Primitives} (plain : primitives.smallTags = false) {f : Name}
+    {values : List Runtime.Value} {state state' : Runtime.State} {result : Runtime.Value}
     (h : closedCall (rt := ghostRC (Runtime.model primitives)) constProgram.decls Model.prim
       Model.enter Model.leave f values state state' result) :
     closedCall (rt := ghostRC (Runtime.model primitives))
       (constProgram.annotateResults (resultCtors constProgram.decls)).decls Model.prim
       Model.enter Model.leave f values state state' result :=
-  closedCall_annotateResultCtors_model (by decide) (resultTags_prim constCell_undeclared) h
+  closedCall_annotateResultCtors_model plain (by decide) (resultTags_prim constCell_undeclared) h
 
 /-- The ownership contract of the closed calls of `constProgram` over the modeled externs
 (`Model.prims.call`), from caller states that meet `inv`, follows from that of the closed calls of
@@ -213,7 +230,7 @@ example {base primitives' : Runtime.Primitives}
             closedCall (rt := ghostRC (Runtime.model Model.prims)) constProgram.decls
               Model.prims.call Model.enter Model.leave function values state state' result }
       primitives' function values owned borrowed :=
-  Invariant.OwningCall.of_annotateResultCtors_model (by decide)
+  Invariant.OwningCall.of_annotateResultCtors_model rfl (by decide)
     (resultTags_prim constCell_undeclared) h
 
 end CertiLeanTest.Ownership.ResultCtors

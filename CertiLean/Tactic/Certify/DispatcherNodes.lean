@@ -109,7 +109,7 @@ def targetProof (evaluation : Evaluation) (input namesNodup : Expr) (identifier 
     | some member => pure member
     | none => do
       let some (_, member) ← dispatcherMember? evaluation input identifier
-        | throwError "the program defines no function at {repr identifier}"
+        | throwError "the program defines no function at {identifierText identifier}"
       pure member
   let caller := domain.getArg! 1
   let absent ← mkDecideProof (mkNot (← mkAppM ``Membership.mem
@@ -674,9 +674,10 @@ def calledBignums (definitions : List (Clight.Ident × Clight.GlobDef))
       let some (.function (.external external _ _ _)) := definitions.lookup callee | continue
       if dispatcherExternals.contains external || bignums.contains external then continue
       unless bignumExternal external do
-        throwError "the function {repr identifier} calls the external function {repr callee}, \
-          which is neither an external of the dispatcher (`EndToEnd.dispatcherExternals`) nor a \
-          big-number function of lean.h (`EndToEnd.bignumExternal`)"
+        throwError "the function {identifierText identifier} calls the external function \
+          {identifierText callee}, which is neither an external of the dispatcher \
+          (`EndToEnd.dispatcherExternals`) nor a big-number function of lean.h \
+          (`EndToEnd.bignumExternal`)"
       bignums := bignums.push external
   return bignums.toList
 

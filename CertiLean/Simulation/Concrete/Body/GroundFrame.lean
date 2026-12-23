@@ -232,9 +232,28 @@ theorem RefCountRuntimeLayer.ArrayRelease.preservesReadOnlyBlocks
     (release : RefCountRuntimeLayer.ArrayRelease memory block todo finalMemory laterTodo) :
     memory.PreservesReadOnlyBlocks finalMemory := by
   cases release with
-  | intro _ _ drops freed =>
+  | intro _ _ drops _ freed =>
       obtain ⟨_, _, freeing⟩ := Memory.State.mallocFree_eq_some freed
       exact drops.preservesReadOnlyBlocks.trans (Memory.State.preservesReadOnlyBlocks_free freeing)
+
+/-- `lean_del_core` on a thunk or a reference drops its words and frees its block, so it preserves
+the read-only blocks. -/
+theorem RefCountRuntimeLayer.CellRelease.preservesReadOnlyBlocks
+    {memory finalMemory : Memory.State} {block : Block} {todo laterTodo : List Block}
+    (release : RefCountRuntimeLayer.CellRelease memory block todo finalMemory laterTodo) :
+    memory.PreservesReadOnlyBlocks finalMemory := by
+  have dropped : ∀ {words : List Nat} {memory later : Memory.State} {todo laterTodo : List Block},
+      RefCountRuntimeLayer.NullableDrops block words memory todo later laterTodo →
+        memory.PreservesReadOnlyBlocks later := by
+    intro _ _ _ _ _ drops
+    induction drops with
+    | done => exact Memory.State.PreservesReadOnlyBlocks.refl _
+    | null _ _ rest => exact rest
+    | drop first _ rest => exact first.preservesReadOnlyBlocks.trans rest
+  cases release with
+  | intro _ _ drops freed =>
+      obtain ⟨_, _, freeing⟩ := Memory.State.mallocFree_eq_some freed
+      exact (dropped drops).trans (Memory.State.preservesReadOnlyBlocks_free freeing)
 
 /-- The deletion loop of `lean_dec_ref_cold` preserves the read-only blocks. -/
 theorem RefCountRuntimeLayer.Cascade.preservesReadOnlyBlocks {memory finalMemory : Memory.State}
@@ -251,10 +270,11 @@ theorem RefCountRuntimeLayer.Cascade.preservesReadOnlyBlocks {memory finalMemory
   | closure release _ rest => exact release.preservesReadOnlyBlocks.trans rest
   | scalar release _ rest =>
       cases release with
-      | intro _ _ freed =>
+      | intro _ _ _ freed =>
           obtain ⟨_, _, freeing⟩ := Memory.State.mallocFree_eq_some freed
           exact (Memory.State.preservesReadOnlyBlocks_free freeing).trans rest
   | array release _ rest => exact release.preservesReadOnlyBlocks.trans rest
+  | cell release _ rest => exact release.preservesReadOnlyBlocks.trans rest
 
 /-- `lean_dec_ref_cold` preserves the read-only blocks. -/
 theorem RefCountRuntimeLayer.ColdRelease.preservesReadOnlyBlocks {memory finalMemory : Memory.State}

@@ -66,7 +66,7 @@ identifier of `op.symbol` in the LP64 context (`functionAt`), and the `let` pass
 `checkExternCall` at that function, at the C name `op.symbol`, with the drop mask `op.dropped`
 and the result type `op.resultScalar`. -/
 def _root_.CertiLean.Source.Model.ByteArrayOp.checkCall (program : CheckedProgram)
-    {runtime : Runtime.Interface} (callee : GeneratedCallee program runtime)
+    {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
     (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
   Source.Model.RuntimeTable.checkCall .bytes Source.Model.ByteArrayOp.resultScalar program
     callee P declaration next
@@ -119,7 +119,7 @@ not a tail call, whose name no declaration of `P` has and has no call in the pri
 arguments at the present parameters, and the result of every step of `op` has the type of the
 `let` (`ByteArrayOp.generatedValueType`). -/
 theorem _root_.CertiLean.Source.Model.ByteArrayOp.checkCall_spec {program : CheckedProgram}
-    {runtime : Runtime.Interface} {callee : GeneratedCallee program runtime}
+    {runtime : Runtime.Interface} {callee : JoinedCallee program runtime}
     {P : List (Decl .impure)} {primitives : Runtime.Primitives}
     (definitionNamesNodup : (program.input.definitions.map Prod.fst).Nodup)
     {declaration : LetDecl .impure} {next : Code .impure}
@@ -154,10 +154,10 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {program : CheckedProgram} {runtime : Runtime.Interface}
   {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
   {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-  {callee : GeneratedCallee program runtime} {counted : Bool}
+  {callee : JoinedCallee program runtime} {counted : Bool}
   {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-  {tails drops : Bool}
+  {tails drops applies : Bool}
 
 /-- **`ByteArrayOp.checkCall` is sound.** In a program with distinct definition names, at every
 primitives whose calls are modeled extern steps (`externCalls`), a `let` that passes
@@ -172,10 +172,10 @@ theorem _root_.CertiLean.Source.Model.ByteArrayOp.checkCall_sound
           Source.Model.Prim name arguments state finalState result)
     (checked : Source.Model.ByteArrayOp.checkCall program callee P declaration next = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) :=
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) :=
   let ⟨op, call, named, symbol, notTail, outside, stuck, dropped, variables, typed⟩ :=
     Source.Model.ByteArrayOp.checkCall_spec definitionNamesNodup externCalls checked
   .runtimeCall ⟨.bytes, op⟩ call named symbol notTail outside stuck dropped variables typed nextReady

@@ -12,10 +12,18 @@ import CertiLean.EndToEnd.ReplayStack
 /-!
 # `certified_decide`
 
-`certified_decide` closes a goal `p` that is a closed proposition with a `Decidable p` instance,
-from the C code that Lean's code generator emits for a decision procedure. It tries two routes.
+`certified_decide` closes a goal `p` that is a closed proposition with a `Decidable p` instance. It
+tries Lean's own kernel decision, and then two routes from the C code that Lean's code generator
+emits for a decision procedure.
 
-**The run route (default).** The decision function `g` of `p` takes the fixed-width integer
+**The kernel decision.** The kernel evaluates `decide p`, as in `decide +kernel`
+(`kernelDecision`). That proof is checked by the kernel and uses only the standard axioms, so this
+adds no trusted item. It says nothing about C code. It has `certified.kernelShare` percent of
+`maxHeartbeats` (`firstLimit`), and the routes from C code keep the budgets that they have without
+it. When it stops at its limit and those routes give no proof, it runs again with all of
+`maxHeartbeats`. At the share `0` it does not run, so that a proof is from certified C code.
+
+**The run route.** The decision function `g` of `p` takes the fixed-width integer
 literals of `p` as parameters (`Decide.runProof`): `g xs := decide (P xs)` with `P lits` equal to
 `p` as terms. `certify` states level (3) for `g` over every input, and the kernel checks a run of
 the C function of `g` on the literals of `p` (`Replay.checkRounds … = some (f, out true)`).
@@ -45,16 +53,17 @@ why with `+verbose` and
 Here the kernel evaluates `decide p` (or `decide q`) inside `root.certified.total`, and the C
 certificate is about the same root. When no route certifies the root, the error gives the reason
 of each route. When conversion gets stuck, replay can use a checked source equality to relate the
-result to the root. Neither route uses `native_decide`.
+result to the root. No route uses `native_decide`.
 
 **Options.** `certified_decide +verbose (rounds := 8192)` sets the fields of `Decide.Config`; the
-set options `certified.verbose`, `certified.replayFuel`, `certified.runtimeFuel` and
-`certified.linkLimit` give their defaults. `+verbose` changes only the messages: the route of a
-proof, and on failure the full reason of each route, including, for a rejection in G (residual)
-without a residual statement, what `certify` decides for each function of the C file that the
-lowered Clight body of the root calls (`calleeVerdicts`). `+fast` proves `p` by rewriting and
-kernel reduction only (`sourceProof`), with no claim about C code. `+complete` also requires an
-x86-64 certificate and needs `CertiLeanMeta.Decision`.
+set options `certified.verbose`, `certified.kernelShare`, `certified.replayFuel`,
+`certified.runtimeFuel` and `certified.linkLimit` give their defaults. `+verbose` changes only the
+messages: the route of a proof (which `set_option trace.CertiLean.decide true` shows too), why the
+routes before it gave none, and on failure the full reason of each route, including, for a
+rejection in G (residual) without a residual statement, what `certify` decides for each function of
+the C file that the lowered Clight body of the root calls (`calleeVerdicts`). `+fast` proves `p` by
+rewriting and kernel reduction only (`sourceProof`), with no claim about C code. `+complete` also
+requires an x86-64 certificate and needs `CertiLeanMeta.Decision`.
 
 **The observation in the kernel.** `root.observed` is built by the builder of `root.certified.total`
 itself, with the constant `Bool.true` in place of the root: on the scalar route
@@ -123,10 +132,11 @@ and after a rejection, `unlinkCallees` removes the linked declarations, so that 
 
 The proof of the kernel route uses `root.certified.total`, `root.observed` and `root = decide p` by
 `rfl`; that of the run route uses `g.certified.total` and `g.certified.run`. So its axioms are those
-of the two theorems (`propext`, `Classical.choice` and `Quot.sound`, which `certify`
-audits). Nothing is trusted beyond the kernel, and no axiom for an observed run (the premise
-`hrun` of `Source.Claim.TotalCorrect.of_run_true`) is used. The opt-in `+native` of
-`CertiLeanAsm.Native` is the one mode that uses such an axiom, one per run.
+of the two theorems (`propext`, `Classical.choice` and `Quot.sound`, which `certify` audits). A
+kernel decision that uses another axiom is no proof (`auditedAxioms`). Nothing is trusted beyond the
+kernel, and no axiom for an observed run (the premise `hrun` of
+`Source.Claim.TotalCorrect.of_run_true`) is used. The opt-in `+native` of `CertiLeanAsm.Native` is
+the one mode that uses such an axiom, one per run.
 -/
 
 namespace CertiLean.Tactic.Decide
@@ -182,6 +192,15 @@ register_option certified.verbose : Bool := {
     reason of each route on failure"
 }
 
+register_option certified.kernelShare : Nat := {
+  defValue := 10
+  descr := "default of `certified_decide (share := n)`: the percentage of `maxHeartbeats` that \
+    Lean's kernel decision has before the routes from C code; 0 skips the kernel decision. A share \
+    above 100 counts as 100. With `maxHeartbeats 0` the first kernel decision still has a finite \
+    limit, the default of `maxHeartbeats`. These limits count steps and allocations; they do not \
+    limit wall time or memory."
+}
+
 register_option certified.replayFuel : Nat := {
   defValue := 4096
   descr := "default of `certified_decide (rounds := n)`: outer replay rounds of a checked run, \
@@ -195,8 +214,8 @@ register_option certified.runtimeFuel : Nat := {
 }
 
 /-- The options of `certified_decide`, as in `certified_decide +verbose (rounds := 8192)`. The set
-options `certified.verbose`, `certified.replayFuel`, `certified.runtimeFuel` and
-`certified.linkLimit` give the defaults (`Config.ofOptions`). -/
+options `certified.verbose`, `certified.kernelShare`, `certified.replayFuel`,
+`certified.runtimeFuel` and `certified.linkLimit` give the defaults (`Config.ofOptions`). -/
 structure Config where
   /-- Prove the proposition by rewriting and kernel reduction only (`sourceProof`). No C code is
   compiled, and the proof says nothing about C code. -/
@@ -204,6 +223,10 @@ structure Config where
   /-- Report the route of a proof, and on failure the full reason of each route. Only the
   messages change. -/
   verbose : Bool := false
+  /-- The percentage of `maxHeartbeats` that Lean's kernel decision (`kernelDecision`) has before
+  the routes from C code (`firstLimit`). `0` skips the kernel decision, so that a proof is from
+  certified C code. -/
+  share : Nat := 10
   /-- Outer replay rounds of a checked run, up to four Clight transitions each
   (`Replay.stepBound`). -/
   rounds : Nat := 4096
@@ -222,6 +245,7 @@ structure Config where
 /-- The defaults of `Config` from the set options. -/
 def Config.ofOptions (o : Options) : Config where
   verbose := certified.verbose.get o
+  share := certified.kernelShare.get o
   rounds := certified.replayFuel.get o
   runtime := certified.runtimeFuel.get o
   links := certified.linkLimit.get o
@@ -841,7 +865,7 @@ private def checkedTotals (cfg : Config) (root : Name) (unlinked : Array (Name �
     | (refines, total, certify) => do
       let (observed, observation) ← addObservation root refines
       return (total, observed, { certify, observation })
-  match ← standard (.old seen) with
+  match ← standard (.old seen (cells := false)) with
   | .ok result => observe result
   | .error original =>
     unless first do
@@ -851,7 +875,7 @@ private def checkedTotals (cfg : Config) (root : Name) (unlinked : Array (Name �
       | .error why => replayed := m!"\n{why}"
     -- The last passes of the decision, only after the decision and the replay rejected the root,
     -- without the heartbeats since the start.
-    if (← seen.get).any (·.2 ()) then
+    if (← seen.get).any (·.holds) then
       restoreReusingChecks ready
       if let .ok result ← withoutHeartbeatsSince start (standard (.passes seen)) then
         return ← observe result
@@ -927,15 +951,61 @@ def proveByCertifiedCodeTimed (cfg : Config) (p inst : Expr) : TermElabM (Expr �
   checkPartialSource p inst
   return (← proveWithRoot cfg p inst).2
 
+/-- The action that restores the current state for the next route. `saved.restore` keeps the name
+generator, the `Meta` caches and Core's name-keyed `cache`. The next route reuses the names of the
+one before, so the first two are reset; Core's `cache` is not. -/
+private def restartPoint : TermElabM (TermElabM Unit) := do
+  let saved ← saveState
+  let names ← getDeclNGen
+  return do
+    saved.restore
+    setDeclNGen names
+    Meta.resetCache
+
+initialize registerTraceClass `CertiLean.decide
+
+/-- Say which route proved the goal, or why one did not: in the trace `CertiLean.decide`, and in a
+message with `cfg.verbose`. -/
+private def report (cfg : Config) (message : MessageData) : TermElabM Unit := do
+  trace[CertiLean.decide] message
+  if cfg.verbose then logInfo m!"certified_decide: {message}"
+
+/-- The steps of `certified_decide` that can prove a goal: Lean's kernel decision, which says nothing
+about C code, and the run route and the kernel route from certified C code. -/
+inductive Route where
+  | decide | run | kernel
+  deriving BEq, Repr
+
+instance : ToString Route where
+  toString
+    | .decide => "decide"
+    | .run => "run"
+    | .kernel => "kernel"
+
+/-- The route of the last proof by `certified_decide` on this branch of the environment. The proof
+term does not determine it: Lean gives the kernel decision of a proposition an auxiliary lemma that
+the file already has for it, whatever its proof is. -/
+initialize lastRoute : EnvExtension (Option Route) ←
+  registerEnvExtension (pure none) (asyncMode := .local)
+
+/-- Record `route` as the one that proved the goal, and report it. -/
+private def proved (cfg : Config) (route : Route) (message : MessageData) : TermElabM Unit := do
+  modifyEnv (lastRoute.setState · (some route))
+  report cfg message
+
+/-- Run `tac` and give the route of the last proof that `certified_decide` found in it, or `none`
+when it found none there. Proofs before `tac`, and those that the goal mentions, do not count. -/
+def routeOf (tac : TacticM Unit) : TacticM (Option Route) := do
+  modifyEnv (lastRoute.setState · none)
+  tac
+  return lastRoute.getState (← getEnv)
+
 /-- A proof of `p` from certified C code: the run route (`runProof`) and, when it gives no proof
 (at the heartbeat limit too), the kernel route (`proveByCertifiedCodeTimed`), whose heartbeat
 budget does not count the run route's. An error gives the reason of both routes. With
 `cfg.verbose`, a proof by the kernel route says why the run route gave none. -/
 def proveByCertifiedCode (cfg : Config) (p inst : Expr) : TermElabM Expr := do
-  let saved ← saveState
-  -- `saved.restore` keeps the name generator, the `Meta` caches and Core's name-keyed `cache`. The
-  -- kernel route reuses the run route's names, so the first two are reset; Core's `cache` is not.
-  let names ← getDeclNGen
+  let restart ← restartPoint
   let start ← IO.getNumHeartbeats
   let run ← tryCatchRuntimeEx (runProof p inst cfg.links cfg.rounds cfg.runtime) fun err => do
     if err.isInterrupt || err.toMessageData.hasTag (· == `CertiLean.refuted) then throw err
@@ -943,14 +1013,11 @@ def proveByCertifiedCode (cfg : Config) (p inst : Expr) : TermElabM Expr := do
     return .error (.error err.toMessageData)
   match run with
   | .ok proof =>
-    if cfg.verbose then
-      logInfo "certified_decide: proved from the level-3 claim of the decision function and a \
-        checked run of its C code"
+    proved cfg .run "proved from the level-3 claim of the decision function and a checked run of its \
+      C code"
     return proof
   | .error why =>
-    saved.restore
-    setDeclNGen names
-    Meta.resetCache
+    restart
     let kernel := tryCatchRuntimeEx (return (← proveByCertifiedCodeTimed cfg p inst).1) fun err => do
       let .error ref msg := err | throw err
       if msg.hasTag (fun t => t == `CertiLean.refuted || t == `CertiLean.partialSource) then
@@ -959,10 +1026,91 @@ def proveByCertifiedCode (cfg : Config) (p inst : Expr) : TermElabM Expr := do
         else m!"\nFor details, use `certified_decide +verbose`."
       throw (.error ref m!"{msg}\nthe run route: {why}{hint}")
     let proof ← withoutHeartbeatsSince start kernel
-    if cfg.verbose then
-      logInfo m!"certified_decide: proved by the kernel route, where the kernel evaluates the \
-        decision; the run route: {why}"
+    proved cfg .kernel m!"proved by the kernel route, where the kernel evaluates the decision; the run \
+      route: {why}"
     return proof
+
+/-- Lean's own kernel decision of `p`, the proof of `decide +kernel`: the kernel evaluates
+`decide p` while it checks `of_decide_eq_true (Eq.refl true) : p`, in at most `limit` thousand
+steps (`0` is no limit). The proof may use no axiom but the standard three. No code is compiled, so
+the proof says nothing about C code. -/
+private def kernelDecision (p inst : Expr) (limit : Nat) : TermElabM (Except Failure Expr) := do
+  let yes := mkConst ``Bool.true
+  let decided ← mkEq (mkApp2 (mkConst ``Decidable.decide) p inst) yes
+  let proof := mkApp3 (mkConst ``of_decide_eq_true) p inst
+    (mkExpectedPropHint (← mkEqRefl yes) decided)
+  tryCatchRuntimeEx
+    (do
+      let name ← withOptions (maxHeartbeats.set · limit) (mkAuxLemmaSync [] p proof)
+      if let .error why ← (auditedAxioms [name]).run then
+        return .error (.error m!"{why.phase}: {why.reason}")
+      return .ok (mkConst name))
+    fun err => do
+      if err.isInterrupt then throw err
+      if err.isRuntime then return .error (.error err.toMessageData)
+      unless ← isKernelLimit err do return .error .notTrue
+      -- The kernel's other limit, its recursion depth, does not depend on `limit`.
+      let timeout ← (Kernel.Exception.deterministicTimeout.toMessageData {}).toString
+      if (← err.toMessageData.toString) == timeout then return .error (.steps limit)
+      return .error (.error err.toMessageData)
+
+/-- The limit of the first kernel decision, in the thousands of steps that `maxHeartbeats` counts:
+`share` percent of `maxHeartbeats`, and at least one. Where `maxHeartbeats 0` sets no limit, the
+routes from C code have none either and may not return, so the first kernel decision has the default
+of `maxHeartbeats`. -/
+private def firstLimit (share : Nat) (options : Options) : Nat :=
+  match maxHeartbeats.get options with
+  | 0 => maxHeartbeats.defValue
+  | limit => max 1 (limit * min share 100 / 100)
+
+/-- A proof of `p` by the first of these that gives one:
+1. Lean's kernel decision (`kernelDecision`) within `cfg.share` percent of `maxHeartbeats`
+   (`firstLimit`);
+2. the routes from certified C code (`proveByCertifiedCode`), whose heartbeat budget does not count
+   the kernel decision's, so that it proves what it proves without the kernel decision;
+3. the kernel decision with all of `maxHeartbeats`, when the first stopped at its limit and the
+   routes do not refute `p` or find a partial definition that blocks its decision.
+
+At `cfg.share = 0` only the routes from certified C code run. An error is that of those routes, with
+the limit at which the kernel decision stopped. Each step that gives no proof is reported, also when
+a later one gives a proof: `restart` drops the messages logged since the start, so `failed` logs the
+earlier failures again. -/
+private def prove (cfg : Config) (p inst : Expr) : TermElabM Expr := do
+  if cfg.share == 0 then return ← proveByCertifiedCode cfg p inst
+  let restart ← restartPoint
+  let start ← IO.getNumHeartbeats
+  let failures ← IO.mkRef (#[] : Array MessageData)
+  let failed (why : MessageData) : TermElabM Unit := do
+    restart
+    -- The trace survives `restart`; the messages do not.
+    let earlier ← failures.modifyGet fun all => (all, all.push why)
+    if cfg.verbose then
+      for failure in earlier do logInfo m!"certified_decide: {failure}"
+    report cfg why
+  let decision (limit : Nat) : TermElabM (Except Failure Expr) := do
+    let result ← kernelDecision p inst limit
+    match result with
+    | .ok _ => proved cfg .decide "proved by Lean's kernel decision (`decide +kernel`), with no \
+        claim about C code"
+    | .error why => failed m!"no proof by Lean's kernel decision (`decide +kernel`): {why}"
+    return result
+  match ← decision (firstLimit cfg.share (← getOptions)) with
+  | .ok proof => return proof
+  | .error why =>
+    tryCatchRuntimeEx (withoutHeartbeatsSince start (proveByCertifiedCode cfg p inst)) fun err => do
+      let .steps first := why | throw err
+      let .error ref msg := err | throw err
+      if err.isInterrupt ||
+          msg.hasTag (fun t => t == `CertiLean.refuted || t == `CertiLean.partialSource) then
+        throw err
+      let mut why := why
+      let all := maxHeartbeats.get (← getOptions)
+      if all == 0 || first < all then
+        failed m!"no proof from certified C code:\n{msg}"
+        match ← decision all with
+        | .ok proof => return proof
+        | .error last => why := last
+      throw (.error ref m!"{msg}\nLean's kernel decision: {why}")
 
 /-- The closed proposition `p` of a goal and its `Decidable` instance, or an error. -/
 def goalProposition (expectedType : Expr) : MetaM (Expr × Expr) := do
@@ -992,16 +1140,28 @@ private def proveFast (cfg : Config) (p inst : Expr) : TermElabM Expr :=
       reduction do not prove the proposition.\nFor details, use `certified_decide +fast +verbose`."))
 
 /--
-`certified_decide` proves a closed decidable goal `p` from the C code that Lean's compiler emits
-for its decision. By default the C function of the decision function of `p` (its fixed-width
-integer literals as parameters) is certified at level (3) for every input, and the kernel checks
-one run of it on the literals of `p` (`EndToEnd.Replay.of_checkRounds`); where that function has
-no level-3 certificate, the kernel evaluates `decide p` in the certificate of the root
-`decide p` (`Source.Claim.TotalCorrect.of_totalCorrect_true`). The allowed axioms are `propext`,
-`Classical.choice` and `Quot.sound`, except with `+native`. Options (`Decide.Config`):
+`certified_decide` proves a closed decidable goal `p`. It takes the first proof that it finds:
 
+1. Lean's own kernel decision, the proof of `decide +kernel`, within a share of `maxHeartbeats`.
+   That proof is checked by the kernel and uses only the standard axioms, so this adds no trusted
+   item. It says nothing about C code.
+2. The C code that Lean's compiler emits for the decision of `p`. The C function of the decision
+   function of `p` (its fixed-width integer literals as parameters) is certified at level (3) for
+   every input, and the kernel checks one run of it on the literals of `p`
+   (`EndToEnd.Replay.of_checkRounds`); where that function has no level-3 certificate, the kernel
+   evaluates `decide p` in the certificate of the root `decide p`
+   (`Source.Claim.TotalCorrect.of_totalCorrect_true`).
+3. The kernel decision with all of `maxHeartbeats`, when the first one stopped at its limit.
+
+The allowed axioms are `propext`, `Classical.choice` and `Quot.sound`, except with `+native`.
+Options (`Decide.Config`):
+
+* `(share := n)`: the percentage of `maxHeartbeats` for the first kernel decision
+  (`certified.kernelShare`, 10 by default). With `(share := 0)` there is no kernel decision, and a
+  proof is from certified C code;
 * `+fast`: prove `p` by rewriting and kernel reduction only, with no claim about C code;
-* `+verbose`: report the route of the proof, and the full reason of each route on failure;
+* `+verbose`: report the route of the proof and why the routes before it gave none, and the full
+  reason of each route on failure. `set_option trace.CertiLean.decide true` reports the routes too;
 * `(rounds := n)`, `(runtime := n)`: the replay budgets (`certified.replayFuel`,
   `certified.runtimeFuel`);
 * `(links := n)`: the most functions of other modules linked into the C file
@@ -1015,10 +1175,10 @@ no level-3 certificate, the kernel evaluates `decide p` in the certificate of th
 syntax (name := certifiedDecide) "certified_decide" optConfig : tactic
 
 /-- Runs `certified_decide` with the options of `elabConfig`: closes the main goal with the proof
-of `p` from `proveFast` under `+fast` and from `proveByCertifiedCode` otherwise, where `p` and its
-`Decidable` instance come from `goalProposition`. A failure of `proveByCertifiedCode` is rethrown
-through `withSourceHint`, which can add the opaque function that blocks the reduction of
-`decide p`. `+complete` fails here: it needs the x86-64 certificates of `CertiLeanMeta.Decision`. -/
+of `p` from `proveFast` under `+fast` and from `prove` otherwise, where `p` and its `Decidable`
+instance come from `goalProposition`. A failure of `prove` is rethrown through `withSourceHint`,
+which can add the opaque function that blocks the reduction of `decide p`. `+complete` fails here:
+it needs the x86-64 certificates of `CertiLeanMeta.Decision`. -/
 @[tactic certifiedDecide] def evalCertifiedDecide : Tactic := fun stx => do
   let cfg ← elabConfig stx[1]
   if cfg.complete then
@@ -1030,6 +1190,6 @@ through `withSourceHint`, which can add the opaque function that blocks the redu
   closeMainGoalUsing `certified_decide fun expectedType _ => do
     let (p, inst) ← goalProposition expectedType
     if cfg.fast then return ← proveFast cfg p inst
-    tryCatchRuntimeEx (proveByCertifiedCode cfg p inst) fun err => throw (withSourceHint p inst err)
+    tryCatchRuntimeEx (prove cfg p inst) fun err => throw (withSourceHint p inst err)
 
 end CertiLean.Tactic.Decide

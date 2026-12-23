@@ -13,14 +13,16 @@ least that base and is a constructor with present fields; the listed roots are p
 present, and locals are present, except the scalar locals (`Words`), which hold their recorded
 scalars. `Frame` is the case with no scalar local.
 
-`runWith? scalars` evaluates a body of lets, persistent increments and a returned heap address, passing
-calls to a `Handler`. With `scalars` it also binds scalar literals and writes scalar locals to the
-scalar fields of the constructor allocated last. `SoundWith scalars` is the contract of the handler:
+`valueWith? scalars` evaluates a body of lets, persistent increments and a returned object, a tagged
+word or a heap address, passing calls to a `Handler`. With `scalars` it also binds scalar literals and
+writes scalar locals to the scalar fields of the constructor allocated last. `runWith?` is the case of a
+heap address. `SoundWith scalars` is the contract of the handler:
 it answers for the frames that such a run reaches, which have no scalar local when `scalars` is
-false. Under it and the stored values of the listed roots, `evaluateWith_sound` and `runWith_sound` show
+false. Under it and the stored values of the listed roots, `evaluateWith_sound` and `valueWith_sound` show
 that each successful evaluation is a source execution in `machine P stored` that keeps the graph, and
-`buildWith` adds a persistence walk of the result after leaving the frame. `Sound`, `evaluate`, `run?` and
-their theorems are the case `scalars := false`.
+`buildValueWith` adds a persistence walk of the result after leaving the frame; `runWith_sound` and
+`buildWith` are their cases for a heap address. `Sound`, `evaluate`, `run?` and their theorems are the
+case `scalars := false`.
 -/
 
 namespace CertiLean.EndToEnd.Closing.Pack
@@ -429,36 +431,55 @@ def writeBytes (s : State) (a : Address) (offset : Nat) (bytes : List UInt8) : S
 
 /-- Compute the result of a sequence of let bindings evaluated by `evaluateWith` and
 persistent increments, and with `scalars` also of scalar literals and writes of scalar locals within
-the scalar region of the constructor that the last `let` allocated. Require a pointer result for the object publisher. -/
-def runWith? (scalars : Bool) (call : Handler) (P : List (Decl .impure)) (stored : Name → Option Value)
+the scalar region of the constructor that the last `let` allocated: the last state and the value that
+the body returns, a tagged word or a pointer. A body that returns an unboxed scalar gives `none`. -/
+def valueWith? (scalars : Bool) (call : Handler) (P : List (Decl .impure)) (stored : Name → Option Value)
     (names : List Name) (value : Name → Value) (s : State) :
-    Code .impure → (w : Words := []) → (own : Fresh? := none) → Option (State × Address)
+    Code .impure → (w : Words := []) → (own : Fresh? := none) → Option (State × Value)
   | .let d k, w, _ =>
     if (w.find d.fvarId).isSome then none else
     match if scalars then word? d.value else none with
     | some c =>
-      runWith? scalars call P stored names value (s.write d.fvarId (.scalar c)) k ((d.fvarId, c) :: w)
+      valueWith? scalars call P stored names value (s.write d.fvarId (.scalar c)) k ((d.fvarId, c) :: w)
     | none =>
       match evaluateWith call P stored names value w s d.value with
-      | some (t, v) => runWith? scalars call P stored names value (t.write d.fvarId v) k w (allocated? d)
+      | some (t, v) => valueWith? scalars call P stored names value (t.write d.fvarId v) k w (allocated? d)
       | none => none
   | .inc x _ _ true k, w, own =>
-    if (s.read x).isSome then runWith? scalars call P stored names value s k w own else none
+    if (s.read x).isSome then valueWith? scalars call P stored names value s k w own else none
   | .sset x i offset y type k, w, own =>
     match own, w.find y with
     | some (z, j, n), some c =>
       match s.read x, c.storedBytes? .little with
       | some (.heap a), some bytes =>
         if (sameLocal z x && decide (i = j) && wordTyped c type && decide (offset + bytes.length ≤ n)) = true then
-          runWith? scalars call P stored names value (writeBytes s a offset bytes) k w own
+          valueWith? scalars call P stored names value (writeBytes s a offset bytes) k w own
         else none
       | _, _ => none
     | _, _ => none
   | .return x, _, _ =>
     match s.read x with
-    | some (.heap a) => some (s, a)
-    | _ => none
+    | some (.scalar _) | none => none
+    | some v => some (s, v)
   | _, _, _ => none
+
+/-- The pointer of a result, for a body that returns an object: `none` for a tagged word. -/
+def pointer? : State × Value → Option (State × Address)
+  | (s, .heap a) => some (s, a)
+  | _ => none
+
+/-- Only a pointer has a pointer. -/
+theorem of_pointer? {out : State × Value} {t : State} {a : Address} (eq : pointer? out = some (t, a)) :
+    out = (t, .heap a) := by
+  obtain ⟨s, v⟩ := out
+  cases v <;> cases eq
+  rfl
+
+/-- `valueWith?` for a body that returns a pointer, as the object publisher requires it. -/
+def runWith? (scalars : Bool) (call : Handler) (P : List (Decl .impure)) (stored : Name → Option Value)
+    (names : List Name) (value : Name → Value) (s : State) (code : Code .impure) (w : Words := [])
+    (own : Fresh? := none) : Option (State × Address) :=
+  (valueWith? scalars call P stored names value s code w own).bind pointer?
 
 /-- Compute the result of a sequence of let bindings evaluated by `evaluate` and
 persistent increments. Require a pointer result for the object publisher. -/
@@ -566,18 +587,18 @@ theorem Owned.allocated {old t : State} {d : LetDecl .impure} {v : Value} (f : W
 
 /-- Every successful evaluation is an execution of the original body from any state that still has
 the objects of `old`, and the resulting state has them too. -/
-theorem run_from {scalars : Bool} (sound : SoundWith scalars P stored names value call) {w : Words}
+theorem value_from {scalars : Bool} (sound : SoundWith scalars P stored names value call) {w : Words}
     (plain : scalars = false → w = []) {old s : State}
     (f : WordFrame base names value w s) (kept : ∀ b o, old.heap b = some o → s.heap b = some o)
     {own : Fresh?} (owned : Owned old s own) (table : ∀ n ∈ names, stored n = some (value n))
-    {code : Code .impure} {t : State} {a : Address}
-    (eq : runWith? scalars call P stored names value s code w own = some (t, a)) :
-    Exec (machine P stored) .empty s code (.returned (.heap a) t) ∧
-      Graph base t ∧ PresentValue t (.heap a) ∧
+    {code : Code .impure} {t : State} {v : Value}
+    (eq : valueWith? scalars call P stored names value s code w own = some (t, v)) :
+    Exec (machine P stored) .empty s code (.returned v t) ∧
+      Graph base t ∧ PresentValue t v ∧
       (∀ b o, old.heap b = some o → t.heap b = some o) := by
   cases code with
   | «let» d k =>
-    rw [runWith?] at eq
+    rw [valueWith?] at eq
     split at eq
     · contradiction
     rename_i bound
@@ -588,26 +609,26 @@ theorem run_from {scalars : Bool} (sound : SoundWith scalars P stored names valu
         cases scalars
         · simp at found
         · exact ⟨rfl, by simpa using found⟩
-      obtain ⟨more, rest⟩ := run_from sound (fun off => by rw [on] at off; contradiction) (f.word d.fvarId c) (old := old) kept
+      obtain ⟨more, rest⟩ := value_from sound (fun off => by rw [on] at off; contradiction) (f.word d.fvarId c) (old := old) kept
         (own := none) (fun _ _ _ h => nomatch h) table eq
       exact ⟨(Exec.let_iff _ _ _ _ _ _).mpr ⟨s, _, word_sound literal s d.type, more⟩, rest⟩
     · split at eq
-      · rename_i u v step
+      · rename_i u bound step
         obtain ⟨letRun, safe, live, preserves⟩ := evaluateWith_sound sound plain f table step d.type
-        obtain ⟨more, rest⟩ := run_from sound plain (safe.write d.fvarId live free) (old := old)
+        obtain ⟨more, rest⟩ := value_from sound plain (safe.write d.fvarId live free) (old := old)
           (fun b o h => preserves b o (kept b o h)) (Owned.allocated f kept step) table eq
-        exact ⟨(Exec.let_iff _ _ _ _ _ _).mpr ⟨u, v, letRun, more⟩, rest⟩
+        exact ⟨(Exec.let_iff _ _ _ _ _ _).mpr ⟨u, bound, letRun, more⟩, rest⟩
       · contradiction
   | inc x n check persistent k =>
-    cases persistent <;> simp only [runWith?, reduceCtorEq] at eq
+    cases persistent <;> simp only [valueWith?, reduceCtorEq] at eq
     split at eq
     · rename_i found
-      obtain ⟨v, read⟩ := Option.isSome_iff_exists.mp found
-      obtain ⟨more, result⟩ := run_from sound plain f kept owned table eq
-      exact ⟨.increment read (Increment.persistent v _ _ _) more, result⟩
+      obtain ⟨held, read⟩ := Option.isSome_iff_exists.mp found
+      obtain ⟨more, result⟩ := value_from sound plain f kept owned table eq
+      exact ⟨.increment read (Increment.persistent held _ _ _) more, result⟩
     · contradiction
   | sset x i offset y type k =>
-    unfold runWith? at eq
+    unfold valueWith? at eq
     split at eq <;> try contradiction
     rename_i z j n c scalar
     split at eq <;> try contradiction
@@ -618,24 +639,39 @@ theorem run_from {scalars : Bool} (sound : SoundWith scalars P stored names valu
     obtain ⟨⟨⟨local_, rfl⟩, typed⟩, fits⟩ := ok
     obtain rfl := of_sameLocal local_
     obtain ⟨step, safe, still, record⟩ := f.scalar kept owned rfl read stores (of_wordTyped typed) fits
-    obtain ⟨more, rest⟩ := run_from sound plain safe still record table eq
+    obtain ⟨more, rest⟩ := value_from sound plain safe still record table eq
     exact ⟨.scalarSet read (f.words y c scalar) step more, rest⟩
   | «return» x =>
-    rw [runWith?] at eq
+    rw [valueWith?] at eq
     split at eq
-    · rename_i address read
+    · contradiction
+    · contradiction
+    · rename_i unboxed read
       cases eq
       have object : w.find x = none := by
         cases h : w.find x with
         | none => rfl
-        | some c => have := f.words x c h; rw [read] at this; cases this
+        | some c =>
+            have := f.words x c h
+            rw [read] at this
+            exact (unboxed c (Option.some.inj this)).elim
       exact ⟨.return read, f.toGraph, f.locals _ _ object read, kept⟩
-    · contradiction
-  | _ => simp [runWith?] at eq
+  | _ => simp [valueWith?] at eq
 termination_by structural code
 
 /-- Every successful evaluation is an execution of the original body. The
 resulting graph still has all its counted objects and live edges accounted for. -/
+theorem valueWith_sound {scalars : Bool} (sound : SoundWith scalars P stored names value call)
+    {s : State} (f : Frame base names value s)
+    (table : ∀ n ∈ names, stored n = some (value n))
+    {code : Code .impure} {t : State} {v : Value}
+    (eq : valueWith? scalars call P stored names value s code = some (t, v)) :
+    Exec (machine P stored) .empty s code (.returned v t) ∧
+      Graph base t ∧ PresentValue t v ∧
+      (∀ b o, s.heap b = some o → t.heap b = some o) :=
+  value_from sound (fun _ => rfl) f (fun _ _ h => h) (own := none) (fun _ _ _ h => nomatch h) table eq
+
+/-- `valueWith_sound` for a body that returns a pointer. -/
 theorem runWith_sound {scalars : Bool} (sound : SoundWith scalars P stored names value call)
     {s : State} (f : Frame base names value s)
     (table : ∀ n ∈ names, stored n = some (value n))
@@ -643,8 +679,10 @@ theorem runWith_sound {scalars : Bool} (sound : SoundWith scalars P stored names
     (eq : runWith? scalars call P stored names value s code = some (t, a)) :
     Exec (machine P stored) .empty s code (.returned (.heap a) t) ∧
       Graph base t ∧ PresentValue t (.heap a) ∧
-      (∀ b o, s.heap b = some o → t.heap b = some o) :=
-  run_from sound (fun _ => rfl) f (fun _ _ h => h) (own := none) (fun _ _ _ h => nomatch h) table eq
+      (∀ b o, s.heap b = some o → t.heap b = some o) := by
+  obtain ⟨out, ran, pointer⟩ := Option.bind_eq_some_iff.mp eq
+  obtain rfl := of_pointer? pointer
+  exact valueWith_sound sound f table ran
 
 /-- `runWith_sound` with no scalar local: the handler answers for `Frame` only. -/
 theorem run_sound (sound : Sound P stored names value call) {s : State} (f : Frame base names value s)
@@ -657,7 +695,28 @@ theorem run_sound (sound : Sound P stored names value call) {s : State} (f : Fra
   runWith_sound sound.plain f table eq
 
 /-- The caller provides only persistent inputs. The check supplies the
-execution and the complete finite marking walk, including repeated references. -/
+execution and the complete finite marking walk of the value that the body returns, including repeated
+references. -/
+theorem buildValueWith {scalars : Bool} (sound : SoundWith scalars P stored names value call)
+    (table : ∀ n ∈ names, stored n = some (value n))
+    (roots : ∀ n ∈ names, s.Persistent (value n) ∧ PresentValue s (value n))
+    (g : Graph base s) {code : Code .impure} {t : State} {v : Value}
+    (eq : valueWith? scalars call P stored names value (Source.Model.enter s) code = some (t, v)) :
+    ∃ final, Exec (machine P stored) .empty (Source.Model.enter s) code (.returned v t) ∧
+      Graph base (Source.Model.leave s t) ∧
+      PresentValue t v ∧
+      MarkPersistent v (Source.Model.leave s t) final ∧
+      (∀ b o, s.heap b = some o → (Source.Model.leave s t).heap b = some o) := by
+  have start : Frame base names value (Source.Model.enter s) :=
+    .mk (g.leave (Source.Model.enter s)) (fun n mem =>
+      ⟨(roots n mem).1, PresentValue.mono (fun _ h => h) (roots n mem).2⟩) fun _ _ h => nomatch h
+  obtain ⟨exec, graph, live, kept⟩ := valueWith_sound sound start table eq
+  have left := graph.leave s
+  obtain ⟨final, mark⟩ := left.closed.exists_mark left.below
+    (PresentValue.mono (state := t) (fun _ h => h) live)
+  exact ⟨final, exec, left, live, mark, kept⟩
+
+/-- `buildValueWith` for a body that returns a pointer. -/
 theorem buildWith {scalars : Bool} (sound : SoundWith scalars P stored names value call)
     (table : ∀ n ∈ names, stored n = some (value n))
     (roots : ∀ n ∈ names, s.Persistent (value n) ∧ PresentValue s (value n))
@@ -669,14 +728,10 @@ theorem buildWith {scalars : Bool} (sound : SoundWith scalars P stored names val
       MarkPersistent (.heap a) (Source.Model.leave s t) final ∧
       runWith? scalars call P stored names value (Source.Model.enter s) code = some (t, a) ∧
       (∀ b o, s.heap b = some o → (Source.Model.leave s t).heap b = some o) := by
-  have start : Frame base names value (Source.Model.enter s) :=
-    .mk (g.leave (Source.Model.enter s)) (fun n mem =>
-      ⟨(roots n mem).1, PresentValue.mono (fun _ h => h) (roots n mem).2⟩) fun _ _ h => nomatch h
   obtain ⟨⟨t, a⟩, eq⟩ := Option.isSome_iff_exists.mp ok
-  obtain ⟨exec, graph, live, kept⟩ := runWith_sound sound start table eq
-  have left := graph.leave s
-  obtain ⟨final, mark⟩ := left.closed.exists_mark left.below
-    (PresentValue.mono (state := t) (fun _ h => h) live)
+  obtain ⟨out, ran, pointer⟩ := Option.bind_eq_some_iff.mp eq
+  obtain rfl := of_pointer? pointer
+  obtain ⟨final, exec, left, -, mark, kept⟩ := buildValueWith sound table roots g ran
   exact ⟨t, a, final, exec, left, mark, eq, kept⟩
 
 /-- `buildWith` with no scalar local: the handler answers for `Frame` only. -/

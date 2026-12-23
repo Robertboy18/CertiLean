@@ -91,7 +91,7 @@ of its continuation. The increment is
 heap object is `LocatedEntryRelation.countedReferenceConstructorLetRecursiveWith` followed by the
 scalar setters on it (`ScalarSetChain.countedRecursiveWith`), an erased value or a constructor
 without fields `LocatedEntryRelation.countedBoxedScalarLetRecursiveWith`; the other steps keep the
-counts (`TieKeeps.preserveCounts`, `TieKeeps.writeCounts`, `TieKeeps.freeListCounts`). A call
+counts (`TieSteps.preserveCounts`, `TieSteps.writeCounts`, `TieSteps.freeListCounts`). A call
 also carries a frame condition `within` of the caller's frame that the calls refine under, beside
 `WithCounts 0 good`: it holds at the entry of every callee (`withinEntry`), outlives an extension of
 the memory that keeps the caller's blocks (`withinExisting`) and the assignment of the call's result
@@ -102,7 +102,7 @@ operation of the table of the exported `Nat` runtime functions refines under `Wi
 (`NatCallsRefineAt`), a call of an exact quotient or of a read of a byte array refines under it at
 the present parameters (`TableCallsRefineAt Source.Model.ExactOp.table`, `bytes`), and a call of
 a name of `functions` outside `P` is a call of `primitives` with the `Array` calls (`rows`).
-When `tails = true`, a self tail call (direct or buffered) is `GeneratedCallee.selfTailLetWith`
+When `tails = true`, a self tail call (direct or buffered) is `JoinedCallee.selfTailLetWith`
 (`selfTailBufferedLetWith`) from the restarts of the self tail calls at `_start` at every
 continuation under the entry premise `WithCounts 0 good` and the fact of the self tail `let`
 (`invariantPremises`, dropped again by `LocatedRecursiveWith.of_invariantPremises`), to the result
@@ -190,10 +190,10 @@ theorem countedFramedLocatedRecursiveOnSites
                   WithCounts 0 good allocation state memory ∧ within allocation state memory)
                 program runtime projectionIds) P name
               function resultTyped arguments state finalState result) P functions R)
-    {bigs closures scalars : Bool}
+    {bigs closures scalars containers : Bool}
     (sites :
       CountedDropSites projectionIds good { primitives with call := R } pre drops bigs facts code
-        closures scalars)
+        closures scalars containers)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :
@@ -280,9 +280,17 @@ theorem countedFramedLocatedRecursiveOnSites
   have run : CountedRun certified program runtime projectionIds P primitives functions callee R
       good pre within pointers cells checked reserved rootMemory returnType targetLocals
       rootAllocation staticValue value :=
-    { programInput := checkedProgramInput, baseContext_eq, closed, keeps, keepsIncrement,
-      keepsPreserve, refined, arrays, nats, exacts, bytes, rows, entries, placed, reads, valueTyped,
-      filled, onceReads, withinExisting, withinAssign, withinEntry }
+    { programInput := checkedProgramInput, baseContext_eq
+      closed := fun _ _ _ _ _ called =>
+        Source.closedCall_of_le (fun _ _ _ _ _ =>
+            CertiLean.Runtime.Primitives.withTables_of_withTable (kind := .bytes))
+          (closed _ _ _ _ _ called)
+      keeps := keeps.toTieSteps, keepsIncrement, keepsPreserve, refined, arrays, nats, exacts
+      runtimeCalls := fun kind _ call op named symbol outside stuck dropped =>
+        (TableCallsRefineAt.runtimeOp .bytes bytes closed ⟨kind, op⟩ call named symbol outside stuck
+          dropped).1
+      rows, entries, placed, reads, valueTyped, filled, onceReads, withinExisting, withinAssign,
+      withinEntry }
   induction ready generalizing executionContinuation with
   | «return» fvarId =>
       exact LocatedRecursiveWith.returnLocal_at (fvarId := fvarId)
@@ -302,6 +310,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.erased boxHeader literalRefinement valueShape objectType nextReady)
         (isTailCall_let_eq_false (by simp [valueShape])) (isTailCall_let_eq_false (by simp
         [valueShape])) line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | scalarConstructor boxHeader literalRefinement valueShape scalar fit objectType nextReady
       nextRecursive =>
@@ -310,6 +319,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.scalarConstructor boxHeader literalRefinement valueShape scalar fit objectType nextReady)
         (isTailCall_let_eq_false (by simp [valueShape])) (isTailCall_let_eq_false (by simp
         [valueShape])) line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | natural literalHeader literalRefinement valueShape range objectType nextReady nextRecursive
       =>
@@ -318,6 +328,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.natural literalHeader literalRefinement valueShape range objectType nextReady)
         (isTailCall_let_eq_false (by simp [valueShape])) (isTailCall_let_eq_false (by simp
         [valueShape])) line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | scalarLiteral literalRefinement valueShape scalarLiteral nextReady nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
@@ -325,6 +336,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.scalarLiteral literalRefinement valueShape scalarLiteral nextReady)
         (isTailCall_let_eq_false (by simp [valueShape])) (isTailCall_let_eq_false (by simp
         [valueShape])) line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | box includes scalarBoxHeader boxingRefinement littleEndian valueShape nextReady nextRecursive
       =>
@@ -333,6 +345,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.box includes scalarBoxHeader boxingRefinement littleEndian valueShape nextReady)
         (isTailCall_let_eq_false (by simp [valueShape])) (isTailCall_let_eq_false (by simp
         [valueShape])) line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | constructor includes setterHeader valueShape reference nextReady nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
@@ -340,6 +353,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.constructor includes setterHeader valueShape reference nextReady)
         (isTailCall_let_eq_false (by simp [valueShape])) (isTailCall_let_eq_false (by simp
         [valueShape])) line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | @constructorSetters declaration code info _ includes setterIncludes setterHeader setters
       littleEndian valueShape reference _ nextRecursive =>
@@ -382,6 +396,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.projection projectionIds_eq certificate composites_eq valueShape objectType nextReady)
         (isTailCall_let_eq_false (by simp [valueShape])) (isTailCall_let_eq_false (by simp
         [valueShape])) line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | unboxUInt32 _ _ _ valueShape | unboxNarrow _ _ _ valueShape =>
       simp [ContractLine.checkCountedWith, ContractLine.checkValue,
@@ -391,12 +406,14 @@ theorem countedFramedLocatedRecursiveOnSites
       exact run.letStep
         (.call call notTail parameterTypes variables resultType nextReady)
         notTail notTail line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | rowCall call notTail outside variables resultTyped nextReady nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
       exact run.letStep
         (.rowCall call notTail outside variables resultTyped nextReady)
         notTail notTail line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | externCall call notTail parameterTypes variables externCalls resultType nextReady
       nextRecursive =>
@@ -404,6 +421,7 @@ theorem countedFramedLocatedRecursiveOnSites
       exact run.letStep
         (.externCall call notTail parameterTypes variables externCalls resultType nextReady)
         notTail notTail line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | persistentInc _ nextRecursive =>
       simp only [ContractLine.checkCountedWith] at line
@@ -452,6 +470,7 @@ theorem countedFramedLocatedRecursiveOnSites
           parameters signatureObject identifierResolution notLocal nextReady)
         (notTail_of_read valueShape notCurrent) (notTail_of_read valueShape notCurrent) line.1
         (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | onceRead member valueShape surfaceEmission slotLowering readName notCurrent infoRequired
       callMode referenceMode parameters onceResolution cellIdentifiers slotResolution
@@ -465,6 +484,7 @@ theorem countedFramedLocatedRecursiveOnSites
           nextReady)
         (notTail_of_read valueShape notCurrent) (notTail_of_read valueShape notCurrent) line.1
         (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | arrayCall op call named symbol notTail outside stuck dropped variables resultTyped nextReady
       nextRecursive =>
@@ -473,6 +493,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.arrayCall op call named symbol notTail outside stuck dropped variables resultTyped
           nextReady)
         notTail notTail line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | selfTail allowed site header =>
       exact LocatedRecursiveWith.of_invariantPremises
@@ -488,6 +509,7 @@ theorem countedFramedLocatedRecursiveOnSites
           callMode referenceMode parameters signature identifierResolution notLocal nextReady)
         (notTail_of_read valueShape notCurrent) (notTail_of_read valueShape notCurrent) line.1
         (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | selfTailBuffered allowed site =>
       exact LocatedRecursiveWith.of_invariantPremises
@@ -527,6 +549,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.ordinaryMemberCall call found internal notTail parameterTypes variables declared mask
           resultType caller other nextReady)
         notTail notTail line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | natCall op call named symbol notTail outside stuck present variables resultTyped nextReady
       nextRecursive =>
@@ -535,6 +558,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.natCall op call named symbol notTail outside stuck present variables resultTyped
           nextReady)
         notTail notTail line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | presentedPrimitiveCall allowed counted_eq call notTail outside variables semantic nextReady
       nextRecursive =>
@@ -543,7 +567,9 @@ theorem countedFramedLocatedRecursiveOnSites
         (.presentedPrimitiveCall allowed counted_eq call notTail outside variables semantic
           nextReady)
         notTail notTail line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
+  | apply allowed => exact absurd allowed Bool.false_ne_true
   | exactCall op call named symbol notTail outside stuck dropped variables resultTyped nextReady
       nextRecursive =>
       simp only [ContractLine.checkCountedWith, Bool.and_eq_true] at line
@@ -551,6 +577,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.exactCall op call named symbol notTail outside stuck dropped variables resultTyped
           nextReady)
         notTail notTail line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
   | runtimeCall row call named symbol notTail outside stuck dropped variables resultTyped
       nextReady nextRecursive =>
@@ -559,6 +586,7 @@ theorem countedFramedLocatedRecursiveOnSites
         (.runtimeCall row call named symbol notTail outside stuck dropped variables resultTyped
           nextReady)
         notTail notTail line.1 (sites.steps.lets .refl).letCall
+        (fun _ _ _ => keeps.keepsConstructor _)
         (nextRecursive line.2 (sites.sub (.letNext .refl)) returnsReady.letDecl_next)
 
 /--
@@ -681,11 +709,11 @@ theorem countedFramedLocatedRecursiveOnDrops
               EvalArgs (CertiLean.Runtime.model { primitives with call := R }) source
                 arguments.toList values →
                 pre name values source)
-    {bigs closures scalars : Bool}
+    {bigs closures scalars containers : Bool}
     (decs :
       drops = true → ∀ objectId ∈ countedDecIds code,
         CountedDropFrees projectionIds good invariant objectId bigs
-          (closures := closures) (scalars := scalars))
+          (closures := closures) (scalars := scalars) (containers := containers))
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
     {functionContinuation executionContinuation :

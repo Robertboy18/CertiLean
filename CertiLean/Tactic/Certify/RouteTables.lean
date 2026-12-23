@@ -23,11 +23,10 @@ tie:
 | the exported `Nat` functions | `NatExternal.natCallsRefineAtWith` at `TableKeeps.callInvariant` |
 | the Nat arithmetic of `lean.h` | `CalleeEntryReady.natArithPrimitivesRefineAtTable` |
 | the exact quotients of `Nat` and `Int` | `TableKeeps.exactCallsRefineAt` |
-| the reads of arrays, strings and thunks | `ReadTie.tableCallsRefineAt_of_gives` |
 | the reads of byte arrays | `ByteArrayCall.byteArrayCallsRefineAt` |
 
-The last two change no big number, so they need only the tie that they read (`ReadTie`,
-`PayloadTie ByteArrayHeld`) and, for the owned reads, the law of an increment.
+The last one changes no big number, so it needs only the tie that it reads (`PayloadTie
+ByteArrayHeld`). The calls of the `Array` table are in `RouteArrays.lean`.
 
 * `RouteTie.tableKeeps`: the tie of a counted body has these laws at a headed ghost, at every
   `need`. A headed ghost gives the header of a new big number, so the header tags (`OtherHeaders`)
@@ -53,7 +52,6 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.Tactic.Header
 open CertiLean.Source.Model (intObject)
-open CertiLean.Tactic.Certify.ArrayCall (ReadTie)
 open CertiLean.Tactic.Certify.ByteArrayCall
   (PayloadTie ByteArrayHeld byteArrayHeld_agrees PayloadTie.keepsAllocation)
 
@@ -360,51 +358,6 @@ theorem TableKeeps.exactCallsRefineAt {program : CheckedProgram} {runtime : Runt
             built typed)
 
 end CertiLean.CompCert.V318.Concrete.Runtime
-
-namespace CertiLean.Tactic.Certify.ArrayCall
-
-open Lean.Compiler.LCNF (Decl)
-open CertiLean.CompCert.V318
-open CertiLean.CompCert.V318.Concrete
-open CertiLean.CompCert.V318.Concrete.Runtime
-open CertiLean.EmitC
-
-/-- **The reads of the `Array` table refine under the counts and every tie that gives the read tie**
-(`gives`) and survives an increment (`keeps`): `ReadTie.tableCallsRefineAt_of_reads`, whose other
-tie is the whole one. -/
-theorem ReadTie.tableCallsRefineAt_of_gives
-    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (keeps : KeepsIncrementZero good)
-    {program : CheckedProgram}
-    (gives : ∀ ⦃allocation state memory⦄, good allocation state memory →
-      ReadTie (StringsDefined program) allocation state memory)
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
-    {directContext : Direct.Context} {caller : Clight.Function} {P : List (Decl .impure)}
-    {primitives : CertiLean.Runtime.Primitives} {R : Source.CallRel (Runtime.model primitives)}
-    (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
-    (defines :
-      ∀ (op : CertiLean.Source.Model.ArrayOp) (identifier : Clight.Ident)
-        (fundef : Clight.Fundef),
-        LP64ClightContext.context.identifier op.symbol = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions → fundef = callee op)
-    (closed :
-      ∀ name arguments state finalState result, R name arguments state finalState result →
-        Source.closedCall (rt := Runtime.model primitives) P primitives.withArrayCalls.call
-          Source.Model.enter Source.Model.leave name arguments state finalState result)
-    (changes : definesOps (fun op => !readOp op) program = false) :
-    TableCallsRefineAt Source.Model.ArrayOp.table (WithCounts 0 good) program runtime projectionIds
-      P primitives directContext caller R := by
-  have reads := ReadTie.tableCallsRefineAt_of_reads (projectionIds := projectionIds)
-    (directContext := directContext) (caller := caller) keeps includes defines closed changes
-  have same : (fun allocation state memory =>
-      good allocation state memory ∧ ReadTie (StringsDefined program) allocation state memory) =
-        good := by
-    funext allocation state memory
-    exact propext ⟨And.left, fun held => ⟨held, gives held⟩⟩
-  rwa [same] at reads
-
-end CertiLean.Tactic.Certify.ArrayCall
 
 namespace CertiLean.EndToEnd.Closing.Input
 

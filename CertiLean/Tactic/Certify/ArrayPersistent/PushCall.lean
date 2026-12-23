@@ -35,7 +35,8 @@ inductive Step (stored : Name → Option SourceValue) (a : SourceAddress) (cap :
         some ((CertiLean.Source.Model.arrayObject cap vs).withReferences .uncounted))
       (all : ∀ b o, s.heap b = some o → o.header.references = .uncounted)
       (children : ∀ y ∈ vs, s.Persistent y) (object : CertiLean.Runtime.Value.IsObject v)
-      (live : s.Persistent v) (fits : arrayDataOffset + 8 * expandedCapacity cap < UInt64.size) :
+      (live : s.Persistent v)
+      (fits : arrayDataOffset + 8 * pushCapacity vs.length cap < UInt64.size) :
       Step stored a cap vs ``Array.push [.erased, .heap a, v] s
         (pushed s cap vs v) (.heap s.next)
 

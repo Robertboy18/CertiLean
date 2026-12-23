@@ -147,7 +147,7 @@ theorem BodyModule.countedProjectionStep
       program runtime primitives projectionIds callee.directContext callee.lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
       sourceResult resultRelation (.let declaration next) [] none [WithCounts 0 extra] := by
-  simp only [BodyModule.checkAtWith, BodyProfile.checkValueNode, BodyProfile.checkValue,
+  simp only [BodyModule.checkAtWith, BodyModule.checkBody, BodyProfile.checkValueNode, BodyProfile.checkValue,
     BodyProfile.checkScalarConstructor, valueShape, Bool.or_false,
     Bool.and_eq_true, Option.isSome_iff_exists] at checked
   obtain ⟨⟨⟨⟨⟨⟨projectionIds_eq⟩, _⟩, ⟨⟨certificate⟩, _⟩⟩, ⟨⟨composites_eq⟩, _⟩⟩,

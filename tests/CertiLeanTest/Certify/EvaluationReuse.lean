@@ -111,7 +111,7 @@ elab "evaluation_stages " id:ident : command => liftTermElabM do
   let seen : Verdict.Last.Seen ← IO.mkRef []
   if let .ok _ ← (certify (.old seen)).run then
     throwError "the decision before the passes certifies {f}"
-  unless (← seen.get).any (·.2 ()) do throwError "no pass is marked"
+  unless (← seen.get).any (·.holds) do throwError "no pass is marked"
   restoreReusingChecks ready
   let passes ← evaluationHeartbeats (← decided (certify (.passes seen))).kernelHeartbeats
   restoreReusingChecks ready

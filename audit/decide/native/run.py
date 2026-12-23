@@ -43,7 +43,12 @@ A run that the kernel's OOM killer stopped at the memory cap is recorded as such
 `python3 run.py recheck [--results FILE]` finds those recorded as crashed before the runner told
 them apart, from the journal, and writes them to the -rerun file.
 
-`report` adds results-native.json, `certified_decide +native` (method `certified-native`) on some of
+`report` adds results-kfirst.json, `certified_decide` with Lean's kernel decision first:
+
+    AUDIT_ROOT=CHECKOUT python3 run.py measure --methods certified --results results-kfirst.json \
+        --same-goals results.json --jobs 1
+
+It also adds results-native.json, `certified_decide +native` (method `certified-native`) on some of
 the same goals: a read-only copy of the file that another checkout writes with its copy of this runner, which adds
 that method.
 
@@ -816,7 +821,8 @@ def cmd_report(args):
     import report
     report.main(load(SOURCES, {}), load(CORPUS, {}), with_unlimited("results"), TABLE,
                 load(HERE / "sample.json", {}), args, with_unlimited("results-after"),
-                load(HERE / "results-native.json", {}), load(HERE / "results-final.json", {}))
+                load(HERE / "results-native.json", {}), load(HERE / "results-final.json", {}),
+                load(HERE / "results-kfirst.json", {}))
 
 
 def main():

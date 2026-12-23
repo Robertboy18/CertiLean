@@ -40,6 +40,9 @@ namespace CertiLean.Tactic.DecideTests.SIntDispatcher
 
 open Lean Meta
 
+-- These tests are about proofs from certified C code, so Lean's kernel decision does not run.
+set_option certified.kernelShare 0
+
 theorem int8_min_lt : Int8.minValue.toInt < 0 := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.SIntDispatcher.int8_min_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/

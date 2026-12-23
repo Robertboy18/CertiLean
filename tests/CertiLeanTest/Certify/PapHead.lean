@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
 import Std.Do.PostCond
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Releases before partial applications at the inline-closure header
@@ -35,39 +36,38 @@ copy of `Option.instForMOfMonad` that partially applies `Option.forM` of another
 captures the first, are certified at `EndToEnd.ModuleEntryClosureOwnedRootsRefines`; `altS`, whose
 callee calls a function before a case block, stays rejected.
 
-A body may also be one `cases` block whose arms each release before partial applications or
-before a return (`Counted.papCases?`): `spAnd` and `spNot`, copies of `Std.Do.SPred.and` and
+A body may also be one `cases` block whose arms each release before partial applications or before a
+return (`Counted.papCases?`): `spAnd` and `spNot`, copies of `Std.Do.SPred.and` and
 `Std.Do.SPred.not`, are certified at `EndToEnd.ModuleEntryClosureOwnedRootsRefines`. A reduceArity
 wrapper whose callee is one such `cases` block on an object parameter is certified with the call
-node `ClosureOwnedBodyReady.papCallNodeCases`, which reads the constructor tag of the
-discriminant off the callee's own run: `spPure`, `spExists` and `spForall`, copies of
-`Std.Do.SPred.pure`, `Std.Do.SPred.exists` and `Std.Do.SPred.forall`, are certified at
+node `ClosureOwnedBodyReady.papCallNodeCases`, which reads the constructor tag of the discriminant
+off the callee's own run: `spPure`, `spExists` and `spForall`, copies of `Std.Do.SPred.pure`,
+`Std.Do.SPred.exists` and `Std.Do.SPred.forall`, are certified at
 `EndToEnd.ModuleEntryClosureOwnedRootsRefines`, with the node
 `ClosureOwnedBodyReady.papCallNodeCasesAt`; `spTwo`, whose callee has a second `cases` block in an
-arm, stays rejected. The same node certifies a wrapper whose callee is one `cases` block on an
-object parameter whose arms release and apply closures, with no partial application:
-`liftE` and `sumElim`, copies of `liftExcept` and `Sum.elim`, and `orElseL` and `orElseS`, whose
-callees' arms project no field, the first a copy of `Except.orElseLazy`, are certified at
-`EndToEnd.ModuleEntryClosureOwnedRootsRefines`, with the node
-`ClosureOwnedBodyReady.papCallNodeCasesAt` at the pointed closure relation. A wrapper whose
-callee inspects several object parameters on every path, in nested `cases` blocks after releases
+arm, is outside these nodes, and the counted route certifies it. The same node certifies a wrapper
+whose callee is one `cases` block on an object parameter whose arms release and apply closures, with
+no partial application: `liftE` and `sumElim`, copies of `liftExcept` and `Sum.elim`, and `orElseL`
+and `orElseS`, whose callees' arms project no field, the first a copy of `Except.orElseLazy`, are
+certified at `EndToEnd.ModuleEntryClosureOwnedRootsRefines`, with the node
+`ClosureOwnedBodyReady.papCallNodeCasesAt` at the pointed closure relation. A wrapper whose callee
+inspects several object parameters on every path, in nested `cases` blocks after releases
 (`PathsCases.pathsTree?`), is certified with the call node
 `ClosureOwnedBodyReady.papCallNodeTaggedAt` at the pointed closure relation, the tags of the
 arguments from `CasesOnPathsWith.keptFacts_of_closedCall`: `optBeq4`, of the shape of the derived
 `BEq (Option α)` with all four pairs of constructors, and `instDecidableEqSumD.decEq`, the derived
-`DecidableEq` of a copy of `Sum`, are certified at
-`EndToEnd.ModuleEntryClosureOwnedRootsRefines`; `optBeq`, whose callee's inner `cases` blocks
-have a `default` alternative, so that the other option is not inspected on every path, stays
-rejected. A reduceArity wrapper whose callee partially applies among its closure applications,
-or in an arm of its `cases` block (`Counted.papsApply`), the shape of a `bind` after the instance
-is taken apart, is certified: `forMC`, of the shape of `List.forM`, `applyThenPap`, whose partial
-application comes after an application, `mapThen`, `x >>= fun a => pure (f a)` at a monad parameter, at
-`EndToEnd.ModuleEntryClosureOwnedRootsRefines`, and `applyLoop`, of the shape of
-`WellFounded.fixC`, whose lambda calls the callee again and which keeps no parameter, at
-`EndToEnd.ModuleEntryClosureOwnedUnkeptRefines`; `papThenSucc`, whose callee adds to the result
-of its application, stays rejected.
-These are examples of one general step for every body of these shapes, not proofs about these
-functions.
+`DecidableEq` of a copy of `Sum`, are certified at `EndToEnd.ModuleEntryClosureOwnedRootsRefines`;
+`optBeq`, whose callee's inner `cases` blocks have a `default` alternative, so that the other option
+is not inspected on every path, is certified at `EndToEnd.ClosureWrapperRefines`. A reduceArity
+wrapper whose callee partially applies among its closure applications, or in an arm of its `cases`
+block (`Counted.papsApply`), the shape of a `bind` after the instance is taken apart, is certified:
+`forMC`, of the shape of `List.forM`, `applyThenPap`, whose partial application comes after an
+application, `mapThen`, `x >>= fun a => pure (f a)` at a monad parameter, at
+`EndToEnd.ModuleEntryClosureOwnedRootsRefines`, and `applyLoop`, of the shape of `WellFounded.fixC`,
+whose lambda calls the callee again and which keeps no parameter, at
+`EndToEnd.ModuleEntryClosureOwnedUnkeptRefines`; `papThenSucc`, whose callee adds to the result of
+its application, is outside these nodes, and the counted route certifies it. These are examples of
+one general step for every body of these shapes, not proofs about these functions.
 
 The premise that the closure route keeps at partial applications is the claim's binder `pointers`
 (`Counted.namedPremise`), the code pointers of the partially applied functions: the last test
@@ -289,7 +289,9 @@ certilean instDecidableEqSumD.decEq
 
 open Std.Do in
 /-- `spPure` on two list cells: the callee `spTwo._redArg` has a second `cases` block in an arm,
-which `Counted.papCases?` does not read, so the wrapper stays rejected. -/
+which `Counted.papCases?` does not read, so the earlier routes reject the wrapper; the counted
+route, one of the last passes, certifies it. No body applies a closure, so the claim assumes nothing
+about the runs of closures. -/
 def spTwo {σs : List (Type u)} (P : Prop) : SPred σs := match σs with
   | [] => ULift.up P
   | [_] => fun _ => spTwo (σs := []) P
@@ -299,7 +301,13 @@ def spTwo {σs : List (Type u)} (P : Prop) : SPred σs := match σs with
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.PapHeadTests.spTwo (witness hole): let _x.25 := CertiLean.Tactic.PapHeadTests.spTwo._redArg σs.23; the residual CertiLean.Tactic.PapHeadTests.spTwo.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ spTwo.certified.holes → CompCert.V318.Concrete.Runtime.CalleeBodyReady spTwo.certified.input.programCertificate spTwo.certified.program (EndToEnd.dispatcher spTwo.certified.program) EndToEnd.dispatcherIds [spTwo.certified.declaration] (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [spTwo.certified.declaration])) spTwo.certified.input.functions (spTwo.certified.ready.callee spTwo.certified.program (EndToEnd.dispatcher spTwo.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes spTwo
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean spTwo
+example := (spTwo.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- The instance of `StateRefT'.instAlternativeOfMonad` restated: its callee calls that instance
 and branches before its partial applications, so its head does not release before partial
@@ -335,7 +343,9 @@ certilean applyLoop
 
 /-- A pap callee that adds to the result of its closure application: the callee
 `papThenSucc._redArg` calls `Nat.add` after the application, which the closure steps do not take,
-so the wrapper stays rejected. -/
+so the earlier routes reject the wrapper; the counted route, one of the last passes, certifies it
+with its callee and the lambda. The claim assumes of the closures that come from the arguments that
+their calls are runs of C functions, at each nesting depth (`EndToEnd.RouteForeignClosuresAt`). -/
 def papThenSucc {α : Type} [Inhabited α] (f : Nat → (Nat → Nat) → Nat) (k x : Nat) : Nat :=
   f x (fun y => y + k) + 1
 
@@ -343,7 +353,13 @@ def papThenSucc {α : Type} [Inhabited α] (f : Nat → (Nat → Nat) → Nat) (
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.PapHeadTests.papThenSucc (witness hole, without node checks): let _x.19 := CertiLean.Tactic.PapHeadTests.papThenSucc._redArg f.16 k.17 x.18; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes papThenSucc
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean papThenSucc
+example := (papThenSucc.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- The shape of `List.forM`: the callee `forMC._redArg` is one `cases` block on the list whose
 `cons` arm partially applies the recursive lambda, applies `f` to the head and applies `bind` to

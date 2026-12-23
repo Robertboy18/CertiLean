@@ -115,7 +115,7 @@ theorem DropsKeeps.readDropModuleCallWith (funded shared : Bool)
   have laws := ((keeps.and (PayloadHeaders.dropsKeeps
     (select := CertiLean.Runtime.Payload.ScalarOf) (counted := true) projectionIds
     fun _ _ _ _ => CertiLean.Runtime.Payload.ScalarOf.not_constructor)).and
-      (ReadTie.dropsKeeps (StringsDefined program) projectionIds))
+      (ReadTie.dropsKeeps (reading := .strict) (StringsDefined program) projectionIds))
   have bodies := laws.readDropBodiesWith (primitives := prims.withPartialApply (GlobalInfo.ofDecls P))
     (fun h => h.1.2) rfl (fun _ _ _ _ h => h) checkedProgramInput callees funded shared
     (fun decl mem _ value => ⟨fuel, (facts decl mem).2 _ value⟩)
@@ -252,7 +252,7 @@ theorem CalleeEntryReady.readDropCallRefinesWith (funded shared : Bool)
   intro ghost
   have laws : DropsKeeps ids (fun _ _ _ => True) := by
     constructor
-    · constructor <;> intros <;> trivial
+    · exact .trivial _
     all_goals repeat intro
     all_goals trivial
   have own : input.functions input.declaration.name = some input.function := ite_eq_left rfl

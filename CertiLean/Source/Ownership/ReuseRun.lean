@@ -565,7 +565,7 @@ theorem Exec.resetSwitch_arm {primitives : Primitives} {joins : JoinEnv} {fuel :
     change (state.write sw.check _).read sw.check = some _ at hdiscrRead
     simp only [State.read, State.write, ↓reduceIte] at hdiscrRead
     obtain rfl := Option.some.inj hdiscrRead
-    change some _ = some _ at htag
+    simp only [Runtime.model, Runtime.Value.readTag?_uint8] at htag
     obtain rfl := Option.some.inj htag
     refine ⟨fast, slow, hreleased, hmasked, fun hname => hne (congrArg FVarId.mk hname), ?_⟩
     cases hexclusive : object.header.references.isExclusive

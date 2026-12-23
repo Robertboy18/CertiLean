@@ -126,6 +126,12 @@ def Kind.bigSymbol : Kind → String
   | .uint64 => "lean_uint64_of_big_nat"
   | .usize => "lean_usize_of_big_nat"
 
+/-- Whether the words of `kind` have 64 bits. Only these hold numbers that are not tagged, so only at
+these kinds does a conversion of a number that fits in the word reach the big branch. -/
+def Kind.wide : Kind → Bool
+  | .uint64 | .usize => true
+  | _ => false
+
 /-- The C symbol of the signed function of `kind`: `lean_int8_of_nat`, …,
 `lean_isize_of_nat`. -/
 def Kind.intSymbol : Kind → String

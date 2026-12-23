@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The wrapper route over a callee whose members have join points
@@ -27,9 +28,10 @@ are leaves of the scalar-prefix route; the claim of `ModeRight.bits` comes first
 `ModeRight.flags` comes from it (`CalleeEntryReady.scalarPrefixMemberCallRefines_of_callees`). So
 `certilean` certifies `ModeFile.flagsWrapped` and `ModeFile.flagsOf`.
 
-`NatRight.flagsWrapped` and `NatRight.flagsOf` stay rejected: the body validator leaves as a hole
-the call of `NatRight.flagsOf` in the first and the call of the member `NatRight.bits` in the
-second, since `NatRight.bits` computes on `Nat` (objects) rather than on fixed-width scalars.
+`NatRight.flagsWrapped` and `NatRight.flagsOf` are outside this route: the body validator leaves as
+a hole the call of `NatRight.flagsOf` in the first and the call of the member `NatRight.bits` in
+the second, since `NatRight.bits` computes on `Nat` (objects) rather than on fixed-width scalars
+(`certilean_before_passes`). The counted route, one of the last passes, certifies both.
 -/
 
 namespace CertiLeanTest.Certify.WrapperPrefix
@@ -93,13 +95,25 @@ def NatRight.flagsWrapped (first second : NatRight) : Nat := NatRight.flagsOf fi
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.WrapperPrefix.NatRight.flagsWrapped (witness hole, without node checks): let _x.17 := CertiLeanTest.Certify.WrapperPrefix.NatRight.flagsOf first.15 second.16; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes NatRight.flagsWrapped
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean NatRight.flagsWrapped
+example := (NatRight.flagsWrapped.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /--
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.WrapperPrefix.NatRight.flagsOf (witness hole, without node checks): let _x.12 := CertiLeanTest.Certify.WrapperPrefix.NatRight.bits first.10; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes NatRight.flagsOf
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean NatRight.flagsOf
+example := (NatRight.flagsOf.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- Rights with a sticky bit. -/
 structure ModeRight where

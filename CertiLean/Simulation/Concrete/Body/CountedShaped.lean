@@ -128,7 +128,7 @@ theorem heapInvariant_altShapes {primitives : Runtime.Primitives} {shapes : Shap
   cases alternative with
   | ctorAlt info code _ =>
       obtain ⟨_, read, tagRead⟩ := selected
-      exact invariant.narrowed read tagRead
+      exact invariant.narrowed read (Runtime.Value.caseTag?_of_readTag? tagRead)
   | alt => exact invariant
   | default => exact invariant
 
@@ -374,7 +374,7 @@ theorem emitJoinPoints_eq
         pointers cells claims shapes tails leaf code) :
     Direct.emitJoinPoints callee.directContext code = .ok [] := by
   induction ready with
-  | body ready _ => exact CalleeBodyReadyWith.emitJoinPoints_eq ready
+  | body ready _ => exact BodyReadyWith.emitJoinPoints_eq ready
   | objectTag => simp [Direct.emitJoinPoints, Pure.pure, Except.pure]
   | fieldProjection _ _ _ _ _ _ _ nextJoins => simpa only [Direct.emitJoinPoints] using nextJoins
 

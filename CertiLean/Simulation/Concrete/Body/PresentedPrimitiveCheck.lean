@@ -47,7 +47,7 @@ structure PresentedPrimitiveTarget (program : CheckedProgram) (runtime : Runtime
 /-- Check the exact primitive name and reuse the full existing erased-extern lowering check. -/
 def PresentedPrimitiveTargetData.checkCall (data : PresentedPrimitiveTargetData)
     {program : CheckedProgram} {runtime : Runtime.Interface}
-    (callee : GeneratedCallee program runtime) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime) (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
   match declaration.value with
   | .fap name arguments =>
@@ -66,17 +66,17 @@ theorem PresentedPrimitiveTarget.checkCall_sound
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives} {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime} {counted drops tails : Bool}
+    {callee : JoinedCallee program runtime} {counted drops tails applies : Bool}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
     {declaration : LetDecl .impure} {next : Code .impure}
     (target : PresentedPrimitiveTarget program runtime projectionIds primitives)
     (allowed : drops = true) (counted_eq : counted = true)
     (checked : target.data.checkCall callee P declaration next = true)
-    (nextReady : CalleeBodyReadyWith certified program runtime projectionIds P primitives
-      functions callee counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+    (nextReady : BodyReadyWith certified program runtime projectionIds P primitives
+      functions callee counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold PresentedPrimitiveTargetData.checkCall at checked
   split at checked
   · rename_i name arguments shape

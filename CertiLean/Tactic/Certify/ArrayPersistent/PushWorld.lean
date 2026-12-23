@@ -25,9 +25,9 @@ structure Image (w : BlockAllocation) (s : CertiLean.Runtime.State) (m : Memory.
   target : ∃ xs, Readable m (w.embedding a) cap xs ∧ vs.length = xs.length ∧
     ∀ i (hv : i < vs.length) (hx : i < xs.length), w.ValueRelation vs[i] xs[i]
 
-/-- The fresh array carries the appended sequence and the expanded capacity. -/
+/-- The fresh array carries the appended sequence and the capacity of the copy. -/
 def result (cap : Nat) (vs : List SourceValue) (v : SourceValue) :=
-  CertiLean.Source.Model.arrayObject (expandedCapacity cap) (vs ++ [v])
+  CertiLean.Source.Model.arrayObject (pushCapacity vs.length cap) (vs ++ [v])
 
 /-- The source state after allocating the copied array. -/
 def pushed (s : CertiLean.Runtime.State) (cap : Nat) (vs : List SourceValue) (v : SourceValue) :=
@@ -45,7 +45,7 @@ theorem Image.push (image : Image w s m a cap vs)
     (valid : ∀ b, reserved b → m.validBlock b)
     (persistent : ∀ a o, s.heap a = some o → o.header.references = .uncounted)
     (object : CertiLean.Runtime.Value.IsObject v) (related : w.ValueRelation v x)
-    (fits : arrayDataOffset + 8 * expandedCapacity cap < UInt64.size) :
+    (fits : arrayDataOffset + 8 * pushCapacity vs.length cap < UInt64.size) :
     ∃ n next, ArrayPushCopy [.pointer (w.embedding a) Offset.zero, x] m
         (.pointer m.nextBlock Offset.zero) n ∧
       w.Extends next ∧ m.PreservesExistingBlocks n ∧
@@ -56,14 +56,15 @@ theorem Image.push (image : Image w s m a cap vs)
   have canonical : Canonical x := by
     cases related.representation <;>
       first | trivial | simp [CertiLean.Runtime.Value.IsObject] at object
-  obtain ⟨n, call, frame, fresh, writable, block⟩ := array.push canonical fits
+  obtain ⟨n, call, frame, fresh, writable, block⟩ := array.push canonical (length ▸ fits)
   have notReserved : ¬ reserved m.nextBlock := fun h => Nat.lt_irrefl _ (valid _ h)
   have old := relation.sourceWellFormed.validObjects _ _ image.source
   obtain ⟨_, _, _, room, _, objects⟩ := old
   have good : (result cap vs v).Valid CertiLean.RuntimeLimits.lean64 := by
     apply CertiLean.Source.Model.ArrayOp.arrayObject_valid
     · change vs.length ≤ cap at room
-      simp [expandedCapacity]; omega
+      rw [List.length_append]
+      exact lt_pushCapacity room
     · intro y mem
       rcases List.mem_append.mp mem with earlier | last
       · exact objects y earlier

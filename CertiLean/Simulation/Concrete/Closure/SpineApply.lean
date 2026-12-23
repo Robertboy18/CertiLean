@@ -13,7 +13,6 @@ The premise `ApplicationsKeepFrameShapes` of `SpineConstructors.applyClosure` at
 applications `MatchedApplyClosure call`, from a premise on the calls of `call`, for every call
 relation:
 
-* `Increments.keepsPayloads`: increments keep every object, with its payload.
 * `ReachesWith.of_payloads`: a path survives into a state of single-threaded or saturated objects
   that keeps the payload of every object on it.
 * `SynchronousRelease.keepsPayloads`: the release of the front of a ready worklist keeps the
@@ -21,8 +20,7 @@ relation:
 * `MatchedApplyClosure.keepsFrameShapes`: calls that keep the payloads of what the further values
   of the caller reach (`CallsKeepFrameShapes`) meet `ApplicationsKeepFrameShapes`. An exclusive
   application erases its closure, which no further value reaches, and runs the call on its fixed
-  arguments; a shared one increments the fixed arguments, runs the call with the closure among the
-  further values and decrements the closure, which stays allocated.
+  arguments; a shared one increments the fixed arguments, releases the closure and runs the call.
 * `ReleasingWordCalls.keepsFrameShapes`: calls that release their arguments meet
   `CallsKeepFrameShapes`.
 * `SpineConstructors.applyClosure_erased`: the spine value of an owned local that an application of
@@ -30,28 +28,6 @@ relation:
 -/
 
 namespace CertiLean.Runtime
-
-/-- Increments keep every object, with its payload: they change counts only. -/
-theorem Increments.keepsPayloads {values : List Value} {state final : State}
-    (steps : Increments values state final) {address : Address} {object : HeapObject}
-    (lookup : state.heap address = some object) :
-    ∃ object', final.heap address = some object' ∧ object'.payload = object.payload := by
-  induction steps generalizing object with
-  | nil => exact ⟨object, lookup, rfl⟩
-  | @cons value values state middle final first _ ih =>
-    cases value with
-    | tagged => cases first; exact ih lookup
-    | heap holder =>
-      cases first with
-      | heap found =>
-        by_cases same : address = holder
-        · subst same
-          rw [lookup] at found
-          cases found
-          obtain ⟨object', finalLookup, payload⟩ := ih (Heap.insert_self _ _ _)
-          exact ⟨object', finalLookup, payload⟩
-        · exact ih (by simpa [State.replaceObject, Heap.insert, same] using lookup)
-    | scalar => cases first
 
 /-- A path survives into a state of single-threaded or saturated objects that keeps, at its
 address, the payload of every object that the worklist reaches there: by induction on the path,
@@ -70,7 +46,7 @@ theorem ReachesWith.of_payloads {state later : State} {worklist : List Value} {a
   | closureField _ lookup _ payload member path =>
     obtain ⟨object', lookup', payload'⟩ := kept _ _ path lookup
     exact .closureField path lookup' (single _ _ lookup') (payload'.trans payload) member
-  | arrayElement flag => cases flag
+  | element _ _ _ held => cases held
 
 /-- **A release keeps the payloads of what the rest of a ready worklist reaches.** A synchronous
 release from an `ArgumentsReady` worklist down to `rest` leaves `rest` ready, so every object that
@@ -97,115 +73,102 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- `CallsKeepFrameShapes call`: every call of `call` whose arguments, in front of the further
 values `frame` of the caller, form an `ArgumentsReady` worklist keeps, at its address, the payload
-of every object that `frame` reaches; `erased` names the exclusive closure being applied, which
-stays in place during the call and is erased on the side of the worklists. -/
+of every object that `frame` reaches. -/
 def CallsKeepFrameShapes (call : Lean.Name → List CertiLean.Runtime.Value →
     CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) :
     Prop :=
   ∀ ⦃function arguments state returnState result⦄,
     call function arguments state returnState result →
-    ∀ erased : Option CertiLean.Runtime.Address,
-      (∀ address, erased = some address → returnState.heap address = state.heap address) →
-      ∀ frame : List CertiLean.Runtime.Value,
-        CertiLean.Runtime.ArgumentsReady (arguments ++ frame)
-          (erased.elim state state.eraseObject) true →
-        ∀ address object, CertiLean.Runtime.Reaches (erased.elim state state.eraseObject)
-            frame address → state.heap address = some object →
-          ∃ object', returnState.heap address = some object' ∧ object'.payload = object.payload
+    ∀ frame : List CertiLean.Runtime.Value,
+      CertiLean.Runtime.ArgumentsReady (arguments ++ frame) state true →
+      ∀ address object, CertiLean.Runtime.Reaches state frame address →
+        state.heap address = some object →
+        ∃ object', returnState.heap address = some object' ∧ object'.payload = object.payload
 
 /-- **The matched applications of calls that keep the shapes of the further values keep them.**
-An exclusive application runs the call on the fixed arguments of its closure with the closure
-erased on the side of the worklists, where the further values reach only allocated objects, so
-not the closure, and the same objects with the same payloads; a shared one increments the fixed
-arguments, which keeps every payload, runs the call with the closure among the further values and
-decrements the closure, which stays allocated. -/
+An exclusive application runs the call on the fixed arguments of its closure from the state with
+the closure erased, where the further values reach only allocated objects, so not the closure, and
+the same objects with the same payloads; a shared one increments the fixed arguments, which keeps
+every payload, and releases the closure, which keeps the payload of what the further values reach
+(`SynchronousRelease.keepsPayloads`), before the call. -/
 theorem MatchedApplyClosure.keepsFrameShapes
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (calls : CallsKeepFrameShapes call) :
     ApplicationsKeepFrameShapes (MatchedApplyClosure call) := by
   intro _ values state _ result applied rest ready target targetObject reaches lookup
-  rcases applied with ⟨⟨address, object, function, fixedArgs, returnState, rfl, closureLookup, one,
-      payload, _, _, called, rfl⟩, inPlace⟩ |
-    ⟨⟨address, object, function, fixedArgs, incremented, returnState, rfl, closureLookup, _,
-      payload, _, _, increments, called, release⟩, kept⟩
+  have inFrame : ∀ (front : List CertiLean.Runtime.Value) holder,
+      CertiLean.Runtime.Value.heap holder ∈ rest →
+        CertiLean.Runtime.Value.heap holder ∈ front ++ rest :=
+    fun _ _ member => List.mem_append_right _ member
+  rcases applied with ⟨address, object, function, fixedArgs, rfl, closureLookup, one, payload, _, _,
+      called⟩ |
+    ⟨⟨address, object, function, fixedArgs, incremented, released, rfl, closureLookup, _,
+      payload, _, _, increments, release, called⟩, _⟩
   · have erasedReady : CertiLean.Runtime.ArgumentsReady ((fixedArgs ++ values) ++ rest)
         (state.eraseObject address) true := by
       rw [List.append_assoc]
       exact CertiLean.Runtime.ArgumentsReady.eraseExclusiveClosure closureLookup one payload ready
-    have inFrame : ∀ holder, CertiLean.Runtime.Value.heap holder ∈ rest →
-        CertiLean.Runtime.Value.heap holder ∈ (fixedArgs ++ values) ++ rest :=
-      fun _ member => List.mem_append_right _ member
     have kept : ∀ holder holderObject,
         CertiLean.Runtime.Reaches (state.eraseObject address) rest holder →
         state.heap holder = some holderObject →
           ∃ object', (state.eraseObject address).heap holder = some object' ∧
             object'.payload = holderObject.payload := by
       intro holder holderObject path holderLookup
-      obtain ⟨_, erasedLookup, -⟩ := erasedReady.1 holder (path.mono inFrame)
+      obtain ⟨_, erasedLookup, -⟩ := erasedReady.1 holder (path.mono (inFrame _))
       obtain ⟨-, before⟩ := CertiLean.Runtime.State.eraseObject_heap_some erasedLookup
       rw [holderLookup] at before
       cases before
       exact ⟨_, erasedLookup, rfl⟩
     have path := CertiLean.Runtime.ReachesWith.of_payloads erasedReady.2.2.1 kept reaches
-    obtain ⟨_, erasedLookup, -⟩ := erasedReady.1 target (path.mono inFrame)
-    have different := (CertiLean.Runtime.State.eraseObject_heap_some erasedLookup).1
-    obtain ⟨object', returned, samePayload⟩ := calls called (some address)
-      (fun _ same => by cases same; exact inPlace _ _ _ _ _ rfl called) rest erasedReady target
-      targetObject path lookup
-    exact ⟨object', (CertiLean.Runtime.Heap.erase_other returnState.heap address target
-      different).trans returned, samePayload⟩
+    obtain ⟨erasedObject, erasedLookup, samePayload⟩ := kept target targetObject path lookup
+    obtain ⟨object', returned, laterPayload⟩ :=
+      calls called rest erasedReady target erasedObject path erasedLookup
+    exact ⟨object', returned, laterPayload.trans samePayload⟩
   · have reached : ∀ fixed, CertiLean.Runtime.Value.heap fixed ∈ fixedArgs →
         CertiLean.Runtime.Reaches state (.heap address :: values ++ rest) fixed :=
       fun _ member => .closureField (.root (List.mem_cons_self ..)) closureLookup
         (ready.2.2.1 address object closureLookup) payload member
     have incrementedReady :=
       CertiLean.Runtime.ArgumentsReady.increments increments ready reached
-    have frame : CertiLean.Runtime.ArgumentsReady
-        ((fixedArgs ++ values) ++ (.heap address :: rest)) incremented true :=
+    have front : CertiLean.Runtime.ArgumentsReady
+        ([.heap address] ++ ((fixedArgs ++ values) ++ rest)) incremented true :=
       incrementedReady.perm (List.perm_iff_count.mpr fun _ => by
-        simp only [List.count_append, List.count_cons]
+        simp only [List.count_append, List.count_cons, List.count_nil]
         omega)
+    have away := release.append ((fixedArgs ++ values) ++ rest)
+    have releasedReady : CertiLean.Runtime.ArgumentsReady ((fixedArgs ++ values) ++ rest)
+        released true := front.release away
     obtain ⟨middleObject, middleLookup, middlePayload⟩ := increments.keepsPayloads lookup
-    obtain ⟨object', returned, samePayload⟩ := calls called none (fun _ none => nomatch none)
-      (.heap address :: rest) frame target middleObject
-      ((CertiLean.Runtime.ReachesWith.of_payloads incrementedReady.2.2.1
-        (fun _ _ _ holderLookup => increments.keepsPayloads holderLookup) reaches).mono
-        fun _ member => List.mem_cons_of_mem _ member) middleLookup
-    by_cases same : target = address
-    · obtain ⟨finalObject, finalLookup⟩ := Option.isSome_iff_exists.mp (kept address rfl)
-      obtain ⟨returnedObject, returnedLookup, finalPayload, _⟩ :=
-        release.shapesOf address finalObject finalLookup
-      rw [← same, returned] at returnedLookup
-      cases returnedLookup
-      exact ⟨finalObject, by rw [same]; exact finalLookup,
-        finalPayload.trans (samePayload.trans middlePayload)⟩
-    · exact ⟨object', (release.heap_of_kept (kept address rfl) same).trans returned,
-        samePayload.trans middlePayload⟩
+    have middleReaches : CertiLean.Runtime.Reaches incremented rest target :=
+      CertiLean.Runtime.ReachesWith.of_payloads incrementedReady.2.2.1
+        (fun _ _ _ holderLookup => increments.keepsPayloads holderLookup) reaches
+    have kept : ∀ holder holderObject, CertiLean.Runtime.Reaches released rest holder →
+        incremented.heap holder = some holderObject →
+          ∃ object', released.heap holder = some object' ∧
+            object'.payload = holderObject.payload := by
+      intro holder holderObject path holderLookup
+      obtain ⟨object', releasedLookup, -⟩ := releasedReady.1 holder (path.mono (inFrame _))
+      obtain ⟨_, beforeLookup, samePayload, -⟩ := release.shapesOf holder object' releasedLookup
+      rw [holderLookup] at beforeLookup
+      cases beforeLookup
+      exact ⟨object', releasedLookup, samePayload⟩
+    have path := CertiLean.Runtime.ReachesWith.of_payloads releasedReady.2.2.1 kept middleReaches
+    obtain ⟨releasedObject, releasedLookup, releasedPayload⟩ :=
+      kept target middleObject path middleLookup
+    obtain ⟨object', returned, laterPayload⟩ :=
+      calls called rest releasedReady target releasedObject path releasedLookup
+    exact ⟨object', returned, laterPayload.trans (releasedPayload.trans middlePayload)⟩
 
 /-- Releasing calls keep the shapes of the further values: the release of the arguments keeps the
-payload of every object that the frame reaches, also from the state with the applied closure
-erased, where it takes the same steps and where the frame reaches only allocated objects, so not
-the erased closure. -/
+payload of every object that the frame reaches. -/
 theorem ReleasingWordCalls.keepsFrameShapes
     {call : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (releasing : ReleasingWordCalls call) : CallsKeepFrameShapes call := by
-  intro _ _ state returnState _ called erased _ frame ready target targetObject reaches lookup
+  intro _ _ _ _ _ called frame ready _ _ reaches lookup
   obtain ⟨release, -⟩ := releasing called
-  cases erased with
-  | none => exact (release.append frame).keepsPayloads ready reaches lookup
-  | some address =>
-    change CertiLean.Runtime.ArgumentsReady _ (state.eraseObject address) true at ready
-    change CertiLean.Runtime.Reaches (state.eraseObject address) frame target at reaches
-    obtain ⟨erasedRelease, -⟩ := (release.append frame).eraseObject_ready ready.1 ready.2.1
-    obtain ⟨_, erasedLookup, -⟩ :=
-      ready.1 target (reaches.mono fun _ member => List.mem_append_right _ member)
-    have different := (CertiLean.Runtime.State.eraseObject_heap_some erasedLookup).1
-    obtain ⟨object', returned, samePayload⟩ := erasedRelease.keepsPayloads ready reaches
-      ((CertiLean.Runtime.Heap.erase_other state.heap address target different).trans lookup)
-    exact ⟨object', (CertiLean.Runtime.Heap.erase_other returnState.heap address target
-      different).symm.trans returned, samePayload⟩
+  exact (release.append frame).keepsPayloads ready reaches lookup
 
 /-- **The spine of an owned local that an application leaves alone survives it.** Under
 `ApplicationsKeepFrameShapes`, an application of an owned closure to the values `values`, which are

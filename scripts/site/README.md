@@ -22,20 +22,27 @@ python3 scripts/site/test_site.py
 ## The census
 
 A tab-separated table with a header and a row per name, from `lake exe certify --json --blockers` reports of every
-module. An empty field means none.
+module. An empty field means none. The names of `nocode`, `gone` and `libm` can never be proved: the site lists them once, on
+`never.html`, and leaves them out of every other count and of every percentage.
 
 | Column | Holds |
 | --- | --- |
 | `module` | the module the name is counted in |
 | `name` | the name |
 | `dec19` | its category on December 19: `green`, `conditional`, `red`, `noSource`, `missing` or `unreported` |
-| `now` | its category: `green`, `assumed` (green under stated assumptions), `conditional`, `red`, `nocode` (no code of its own), `gone` (no longer in Lean), `missing` (not in its module's report) or `unreported` |
+| `now` | its category: `green`, `initializers` (certified if the initializers of its once cells terminate), `assumed` (green under stated assumptions), `conditional`, `red`, `nocode` (no code of its own), `gone` (no longer in Lean), `libm` (a function of the C mathematics library, opaque in Lean), `missing` (not in its module's report) or `unreported` |
 | `level3` | `1` when certify proves level 3 |
-| `nolevel3` | `partial`, `opaque` or `unsafe` for a green name whose level 3 is impossible to verify |
+| `nolevel3` | `partial`, `opaque` or `unsafe` for a green name whose level 3 can never be proved |
 | `memory` | `1` for a green name that lists additional memory premises |
 | `assumptions`, `premises` | JSON lists of the stated assumptions and of the premises left |
 | `blockers`, `calls` | JSON lists of the classes that keep a red name red and of the modules its calls go to |
 | `reason` | what certify says of a name it does not certify |
+| `given` (optional last column) | `1` if the theorem assumes that closures passed in as arguments run correctly, `0` if it does not, empty if unknown |
+
+The incoming closure count is a subset of green. Initializers are a separate class. Use the matching module
+reports for `given`. The premise list alone can miss the hypothesis. Count an `ArgumentClosuresRun ` premise
+or a nonempty `arguments` in `closuresRun`. Only when the report lacks `closuresRun`, also count
+`CalleesRun` in `totalReason`. If any green row lacks a flag, the site shows the count as unknown.
 
 ## Files
 

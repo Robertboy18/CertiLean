@@ -54,6 +54,19 @@ theorem arrayAllocationMemory_preservesExistingBlocks {memory finalMemory : Memo
   exact ((((Memory.State.malloc_preservesExistingBlocks mallocEquation).store fresh
     countedStore).store fresh headedStore).store fresh sizedStore).store fresh capacityStore
 
+/-- The `m_rc` field of the fresh array of `arrayAllocationMemory` is a writable 32-bit location:
+its store succeeds, and the later stores keep every access permission. -/
+theorem arrayAllocationMemory_countWritable {memory finalMemory : Memory.State} {capacity : Nat}
+    (allocated : arrayAllocationMemory memory capacity =
+      some finalMemory) :
+    finalMemory.validAccess .int32 memory.nextBlock 0 .writable = true := by
+  simp only [arrayAllocationMemory, Option.bind_eq_some_iff] at allocated
+  obtain ⟨_, -, counted, countedStore, headed, headedStore, sized, sizedStore, capacityStore⟩ :=
+    allocated
+  rw [Memory.State.validAccess_store capacityStore, Memory.State.validAccess_store sizedStore,
+    Memory.State.validAccess_store headedStore, Memory.State.validAccess_store countedStore]
+  exact Memory.State.validAccess_of_store countedStore
+
 /--
 The calls of `lean_object * lean_mk_empty_array_with_capacity(b_lean_obj_arg capacity)` that the
 contract admits: the argument is `lean_box(capacity)` (`taggedWord`) of a capacity below the

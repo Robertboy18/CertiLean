@@ -8,6 +8,7 @@ import CertiLean.EndToEnd.Evaluation
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Simulation.Concrete.Body.CoveredScalarCasesCheck
 import CertiLeanTest.Heap.CoveredResetScalar
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Byte `cases` whose arms read scalar fields before a reset block
@@ -31,8 +32,9 @@ whose simulation is `LocatedRecursiveWith.scalarIfJoins`.
 It takes `updateKeepAlive` with budget 6 (the allocation of the slow arm) and not with budget 5;
 `checkScalarJoinsWith` rejects it with budget 11. certify takes `updateKeepAlive` by
 `Closing.Input.coveredScalarJoinsEntryRefinesWith` (before, it rejected it at the byte read).
-`closeIfKept`, whose reset block in the arm binds a string constant, stays rejected. These verdicts
-are examples; the soundness theorems hold for every program.
+`closeIfKept`, whose reset block in the arm binds a string constant, is outside
+this fragment (`certilean_before_passes` pins the rejection), and the counted route, one of the last
+passes, certifies it. These verdicts are examples; the soundness theorems hold for every program.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -128,6 +130,12 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point resetjp.13 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes closeIfKept
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean closeIfKept
+example := (closeIfKept.certified.refines : ∀ value _typed,
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 end CertiLeanTest.Heap.ScalarCasesReads

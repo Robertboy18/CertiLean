@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.CompCert.V318.Concrete.Memory.ByteLoad
+import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
 import CertiLean.Program.InitMem.Preserved
 
 /-!
@@ -14,12 +16,15 @@ fresh block, each at the sum of the sizes of those before it. This module reads 
 address initializers back with typed loads: `initDataLoad` gives the chunk and value of
 `Init_int8` (of a value that fits in 8 bits), `Init_int16` (of a value that fits in 16 bits),
 `Init_int32`, `Init_int64` and `Init_addrof`, and `InitializersReadback` says that a block holds
-every such initializer of a list at its offset, readable. A non-volatile global variable holds
+every such initializer of a list at its offset, readable. `InitializersCells` says it of the memory
+cells: the block holds the encoded value of the initializer, so the bytes of an `Init_int64` can
+also be read one by one (`InitializersCells.loadByte`), as `sproj` reads the scalar fields that a
+constructor static packs into words. A non-volatile global variable holds
 its initializers in the block that `allocateGlobal` gives it
-(`allocateGlobal_initializersReadback`), and the initial memory of a program with uniquely named
+(`allocateGlobal_initializersCells`), and the initial memory of a program with uniquely named
 definitions holds the initializers of each of its global variables in the block of its symbol
-(`initialMemory_initializersReadback`). The initializers may be any list: the result holds for
-every global variable of every program whose initial memory exists.
+(`initialMemory_initializersCells`, `initialMemory_initializersReadback`). The initializers may be
+any list: the result holds for every global variable of every program whose initial memory exists.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Global
@@ -257,20 +262,100 @@ theorem InitializersReadback.ofAgreesAt {earlier later : State} {environment : E
   exact readback before initializer after chunk value initializers_eq load
 
 /--
-Initializing a non-volatile global variable leaves its fresh block holding, readable, every
-initializer of its list that `initDataLoad` reads, at its offset.
+The block `block` of `memory` holds, readable, the encoded value of every initializer of
+`initializers` that `initDataLoad` reads in `environment`, at its offset: `InitializersReadback` at
+the level of the memory cells.
 -/
-theorem allocateGlobal_initializersReadback {environment : Environment}
+def InitializersCells (memory : State) (environment : Environment) (block : Block)
+    (initializers : List Clight.InitData) : Prop :=
+  ∀ before initializer after chunk value,
+    initializers = before ++ initializer :: after →
+      initDataLoad environment initializer = some (chunk, value) →
+        memory.validAccess chunk block (initDataListSize before) .readable = true ∧
+          getCells (memory.contents block) (initDataListSize before) (chunkSize chunk) =
+            encode chunk value
+
+namespace InitializersCells
+
+variable {memory : State} {environment : Environment} {block : Block}
+  {initializers : List Clight.InitData}
+
+/-- Later activity preserving an initialized block preserves the cells of its initializers. -/
+theorem ofAgreesAt {later : State} (cells : InitializersCells memory environment block initializers)
+    (agreement : memory.AgreesAt later block) :
+    InitializersCells later environment block initializers := by
+  intro before initializer after chunk value initializers_eq load
+  rw [← agreement.validAccess, ← agreement.contents]
+  exact cells before initializer after chunk value initializers_eq load
+
+/-- A block that holds the encoded initializers holds the initializers. -/
+theorem readback (cells : InitializersCells memory environment block initializers) :
+    InitializersReadback memory environment block initializers := by
+  intro before initializer after chunk value initializers_eq load
+  obtain ⟨access, held⟩ := cells before initializer after chunk value initializers_eq load
+  obtain ⟨-, -, decode_eq⟩ := initDataLoad_spec load
+  show
+    (if memory.validAccess chunk block (initDataListSize before) .readable then
+      some (decode chunk (getCells (memory.contents block) (initDataListSize before)
+        (chunkSize chunk)))
+    else none) = some value
+  rw [ite_eq_left access, held, decode_eq]
+
+/-- **The bytes of an `Init_int64` are read one by one**: byte `index` of the word `word`, the low
+byte first, is the unsigned 8-bit load at `index` bytes from its offset. -/
+theorem loadByte (cells : InitializersCells memory environment block initializers)
+    {before after : List Clight.InitData} {word : UInt64}
+    (initializers_eq : initializers = before ++ .int64 word :: after) {index : Nat} {byte : UInt8}
+    (found : (bytesOfNat 8 word.toNat)[index]? = some byte) :
+    memory.load .int8Unsigned block (initDataListSize before + index) =
+      some (.int byte.toUInt32) := by
+  obtain ⟨access, held⟩ := cells before _ after .int64 _ initializers_eq rfl
+  have below : index < 8 := by
+    have bound := (List.getElem?_eq_some_iff.mp found).1
+    rwa [bytesOfNat_length] at bound
+  have cell : memory.contents block (initDataListSize before + index) = .byte byte := by
+    have dropped :=
+      drop_getCells (memory.contents block) (initDataListSize before) index (8 - index)
+    rw [show index + (8 - index) = chunkSize .int64 by simp only [chunkSize]; omega, held,
+      show 8 - index = (7 - index) + 1 by omega, getCells] at dropped
+    have first := congrArg List.head? dropped
+    simp only [encode, List.head?_drop, injectBytes, List.getElem?_map, found, Option.map_some,
+      List.head?_cons, Option.some.injEq] at first
+    exact first.symm
+  simp only [State.validAccess, Bool.and_eq_true] at access
+  have valid : memory.validAccess .int8Unsigned block (initDataListSize before + index)
+      .readable = true := by
+    simp only [State.validAccess, Bool.and_eq_true]
+    refine ⟨memory.rangePermission_of_subrange .current block (initDataListSize before)
+      (initDataListSize before + Int.ofNat (chunkSize .int64)) _ _ .readable access.1
+      (by simp only [Int.ofNat_eq_natCast]; omega) (by omega)
+      (by simp only [Int.ofNat_eq_natCast, chunkSize]; omega)
+      (by simp only [Int.ofNat_eq_natCast]; omega), ?_⟩
+    simp [aligned, chunkAlignment]
+  show
+    (if memory.validAccess .int8Unsigned block (initDataListSize before + index) .readable then
+      some (decode .int8Unsigned (getCells (memory.contents block)
+        (initDataListSize before + index) (chunkSize .int8Unsigned)))
+    else none) = some (.int byte.toUInt32)
+  rw [ite_eq_left valid]
+  simp only [chunkSize, getCells, cell, decode_byte]
+
+end InitializersCells
+
+/--
+Initializing a non-volatile global variable leaves its fresh block holding, readable, the encoded
+value of every initializer of its list that `initDataLoad` reads, at its offset.
+-/
+theorem allocateGlobal_initializersCells {environment : Environment}
     {memory allocated : State} {identifier : Clight.Ident}
     {globalVariable : Clight.GlobVar Clight.CType}
     (volatile_eq : globalVariable.volatile = false)
     (allocatedEquation :
       allocateGlobal environment memory (identifier, .variable globalVariable) =
         some allocated) :
-    InitializersReadback allocated environment memory.nextBlock
-      globalVariable.initializers := by
+    InitializersCells allocated environment memory.nextBlock globalVariable.initializers := by
   intro before initializer after chunk value initializers_eq load
-  obtain ⟨-, size_eq, decode_eq⟩ := initDataLoad_spec load
+  obtain ⟨-, size_eq, -⟩ := initDataLoad_spec load
   have readable : (globalPermission globalVariable).implies .readable = true := by
     unfold globalPermission
     rw [volatile_eq]
@@ -334,13 +419,50 @@ theorem allocateGlobal_initializersReadback {environment : Environment}
                   (initDataListSize_nonnegative _) beforeNonnegative
                   (by rw [total, size_eq]; omega)
                   (by simp only [Int.ofNat_eq_natCast]; omega)
-              show
-                (if allocated.validAccess chunk memory.nextBlock (initDataListSize before)
-                    .readable then
-                  some (decode chunk (getCells (allocated.contents memory.nextBlock)
-                    (initDataListSize before) (chunkSize chunk)))
-                else none) = some value
-              rw [ite_eq_left access, dropPermission_contents finalEquation, cells, decode_eq]
+              exact ⟨access, by rw [dropPermission_contents finalEquation, cells]⟩
+
+/--
+Initializing a non-volatile global variable leaves its fresh block holding, readable, every
+initializer of its list that `initDataLoad` reads, at its offset.
+-/
+theorem allocateGlobal_initializersReadback {environment : Environment}
+    {memory allocated : State} {identifier : Clight.Ident}
+    {globalVariable : Clight.GlobVar Clight.CType}
+    (volatile_eq : globalVariable.volatile = false)
+    (allocatedEquation :
+      allocateGlobal environment memory (identifier, .variable globalVariable) =
+        some allocated) :
+    InitializersReadback allocated environment memory.nextBlock
+      globalVariable.initializers :=
+  (allocateGlobal_initializersCells volatile_eq allocatedEquation).readback
+
+/--
+In the initial memory of a program with uniquely named definitions, the block of the symbol of
+each non-volatile global variable is valid and holds, readable, the encoded value of every
+initializer of its list that `initDataLoad` reads in the environment of the program, at its offset.
+-/
+theorem initialMemory_initializersCells {program : Clight.ProgramInput} {memory : State}
+    {identifier : Clight.Ident} {globalVariable : Clight.GlobVar Clight.CType}
+    (volatile_eq : globalVariable.volatile = false)
+    (namesNodup : (program.definitions.map Prod.fst).Nodup)
+    (member : (identifier, .variable globalVariable) ∈ program.definitions)
+    (memoryEquation : initialMemory program = some memory) :
+    ∃ block,
+      (ofProgram program).findSymbol identifier = some block ∧
+      memory.validBlock block ∧
+      InitializersCells memory (ofProgram program) block globalVariable.initializers := by
+  obtain ⟨before, after, allocation, symbolOf, valid, preservation⟩ :=
+    allocateGlobals_mem_allocateGlobal
+      (ofProgram program) (empty program.publicNames)
+      Memory.empty memory program.definitions identifier
+      (.variable globalVariable) rfl namesNodup member
+      (by simpa only [initialMemory] using memoryEquation)
+  exact
+    ⟨before.nextBlock,
+      by simpa only [ofProgram, ofDefinitions] using symbolOf,
+      preservation.validBlock valid,
+      (allocateGlobal_initializersCells volatile_eq allocation).ofAgreesAt
+        (preservation.agrees before.nextBlock valid)⟩
 
 /--
 In the initial memory of a program with uniquely named definitions, the block of the symbol of
@@ -357,17 +479,8 @@ theorem initialMemory_initializersReadback {program : Clight.ProgramInput} {memo
       (ofProgram program).findSymbol identifier = some block ∧
       memory.validBlock block ∧
       InitializersReadback memory (ofProgram program) block globalVariable.initializers := by
-  obtain ⟨before, after, allocation, symbolOf, valid, preservation⟩ :=
-    allocateGlobals_mem_allocateGlobal
-      (ofProgram program) (empty program.publicNames)
-      Memory.empty memory program.definitions identifier
-      (.variable globalVariable) rfl namesNodup member
-      (by simpa only [initialMemory] using memoryEquation)
-  exact
-    ⟨before.nextBlock,
-      by simpa only [ofProgram, ofDefinitions] using symbolOf,
-      preservation.validBlock valid,
-      (allocateGlobal_initializersReadback volatile_eq allocation).ofAgreesAt
-        (preservation.agrees before.nextBlock valid)⟩
+  obtain ⟨block, symbol, valid, cells⟩ :=
+    initialMemory_initializersCells volatile_eq namesNodup member memoryEquation
+  exact ⟨block, symbol, valid, cells.readback⟩
 
 end CertiLean.CompCert.V318.Concrete.Global

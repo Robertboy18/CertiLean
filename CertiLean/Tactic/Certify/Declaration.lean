@@ -11,6 +11,7 @@ import CertiLean.Tactic.Certify.ClosureForward
 import CertiLean.Tactic.Certify.CountedRoute
 import CertiLean.Tactic.Certify.RetainedHelper
 import CertiLean.Tactic.Certify.Heartbeats
+import CertiLean.Tactic.Certify.OwnAccount
 
 /-!
 # The certification of one declaration and the names of its certificates
@@ -23,9 +24,9 @@ of the current module is certified, adding the theorems that certify it: it reco
 and, when that route takes the body and does not certify it, again without it; when
 `optionParameter f` holds, first at the object-tag route and then under `Config.lp64`. A simple
 ground declaration goes to the ground route first (`groundVerdict?`).
-`certificateSuffixes`, `certificateOwner?` and `certificateSuffix` name the constants that the
-certification adds; `headerCallsOf` and `calleesOf` give the functions of `lean.h` and the external
-C functions that the C code of a declaration calls.
+`certificateSuffixes`, `certificateParts`, `certificateOwner?` and `certificateSuffix` name the
+constants that the certification adds; `headerCallsOf` and `calleesOf` give the functions of
+`lean.h` and the external C functions that the C code of a declaration calls.
 -/
 
 namespace CertiLean.Tactic.Certify
@@ -281,7 +282,8 @@ the claim of the covered read routes `ReadCallRefines`, whose outcome `CoveredCa
 C function from the arguments of the parameters that are not void, and the claims of the modules
 that release owned objects of any kind `ReleasedModuleCallRefines` and
 `HeaderReleasedModuleCallRefines`, and the claims of the counted route
-`HeaderRouteModuleCallRefines` and `HeaderRouteTablesModuleCallRefines`. Every
+`HeaderRouteModuleCallRefines`, `HeaderRouteTablesModuleCallRefines`,
+`HeaderRouteBuiltModuleCallRefines` and `HeaderRouteClosuresModuleCallRefines`. Every
 other claim relates the argument values of the C function to the arguments of all of the
 parameters, and the C function of a declaration with a void parameter has no C parameter at it
 (`emitDefinitionParameters`), so there no argument values meet that premise and such a claim holds
@@ -289,6 +291,7 @@ of every C function.
 -/
 def nonvoidClaims : List Name :=
   [``HeaderRouteModuleCallRefines, ``HeaderRouteTablesModuleCallRefines,
+    ``HeaderRouteBuiltModuleCallRefines, ``HeaderRouteClosuresModuleCallRefines,
     ``ReleasedModuleCallRefines, ``HeaderReleasedModuleCallRefines,
     ``ModuleCallRefinesAt, ``ModuleCallRefines, ``CallRefines, ``EntryCountedRefines,
     ``ModuleEntryCountedRefinesAt, ``ModuleEntryCountedRefinesWith, ``ModuleEntryCountedRefines,
@@ -368,11 +371,86 @@ def voidParameterCheck (f : Name) (recording : Recording) (certified : Certified
 
 /-- What `certifyRecordedWithMembers` decides: the decision before the last passes and, when it
 rejects the body, the passes (`whole`); that decision alone, marking the passes in `seen` (`old`);
-or the passes alone that `seen` marks (`passes`). -/
+or the passes alone that `seen` marks (`passes`). With `cells` the decision before the passes adds
+the claim from the filled once cells (`withFilledCells`), as at `whole`. -/
 inductive Verdict.Last.Stage where
   | whole
-  | old (seen : Verdict.Last.Seen)
+  | old (seen : Verdict.Last.Seen) (cells : Bool := true)
   | passes (seen : Verdict.Last.Seen)
+
+/-- The claims that start at the initial memory of the program and fill the once cells that the
+function reads. -/
+def filledClaims : List Name :=
+  [`refines_initial_cells, `refines_initial_closed, `refines_initial_nested]
+
+register_option certified.cellsHeartbeats : Nat := {
+  defValue := 4000000
+  descr := "the limit, in thousands of heartbeats, of the step that adds to a verdict the claim from \
+    the filled once cells of the function, counted from the start of the step, the kernel's checks and \
+    the attempts that fail included, and never above the limit of the decision (0: that limit alone). \
+    A step past its limit adds no claim. Neither the limit nor the cost of the decision counts the step"
+}
+
+/-- No claim from the filled once cells of `f`, with the reason in the trace `CertiLean.kernel`. -/
+private def noCellsClaim {α : Type} (f : Name) (reason : MessageData) : TermElabM (Option α) := do
+  trace[CertiLean.kernel] "certilean {f}: no claim from its filled once cells: {reason}"
+  return none
+
+/-- The claim `f.certified.refines_initial_cells` of the counted route, decided from the state `entry`
+when that route takes `f` with the initializers of its once cells (`CountedRoute.fills`) and added to
+the environment of the state `decided` with every constant that it uses (`graftAudited`): its axioms,
+the kernel's part of the decision of the route, and the size of the declarations added. None when the
+route states no such claim, or the graft or the audit fails (`noCellsClaim`). The limit of heartbeats
+is checked after the evaluation of `CountedRoute.fills`, which does not check it, and once more after
+all the work of the step, the size of the declarations included. -/
+private def filledCells? (entry decided : Before Term.SavedState) (f ns : Name)
+    (recording : Recording) : TermElabM (Option (Array Name × KernelCost × Nat)) := do
+  unless CountedRoute.fills f recording do return none
+  Core.checkMaxHeartbeats "filled once cells"
+  trace[CertiLean.kernel] "certilean {f}: decided again by the counted route for the claim from its \
+    filled once cells"
+  entry.restore
+  let second ← match ← (CountedRoute.build f recording).run with
+    | .ok second => pure second
+    | .error rejection => return ← noCellsClaim f rejection.reason
+  let secondEnv ← getEnv
+  let claim := ns ++ `refines_initial_cells
+  unless secondEnv.contains claim do return ← noCellsClaim f "the counted route states none"
+  decided.restore
+  let some axioms ← graftAudited secondEnv entry.env ns [claim]
+    | noCellsClaim f "the declarations of the claim do not pass the audit"
+  let added := (← getEnv).constants.map₂.foldl (init := []) fun names name _ =>
+    if decided.env.contains name then names else name :: names
+  let size ← declarationSize added
+  Core.checkMaxHeartbeats "filled once cells"
+  return some (axioms, (StepCost.total second.costs).kernel, size)
+
+/-- The verdict `certified` on `f`, decided from the state `entry`, with the claim from its filled once
+cells when it states none (`filledClaims`) and the counted route states one (`filledCells?`). When it
+states none, or the step fails (other than by an interrupt) or passes its limit
+(`certified.cellsHeartbeats`), the verdict and its environment are those of the decision.
+
+The step is on an account of its own (`withOwnAccount`), the evaluation that looks for once cells
+included: the heartbeats of the thread after it are those of the decision, so the limit of the
+decision, the allowance of a linked retry and the costs of the verdict (`Certified.costs`,
+`Certified.kernelHeartbeats`) are what they are without the step. Its cost is `Certified.cells?`. -/
+def withFilledCells (entry : Before Term.SavedState) (f : Name) (recording : Recording)
+    (certified : Certified) : DecisionM Certified := do
+  let decided ← Before.now
+  let ns := certileanNamespace entry.env f
+  if filledClaims.any (decided.env.contains <| ns ++ ·) then return certified
+  let started ← IO.monoMsNow
+  let limit := 1000 * CertiLean.Tactic.Certify.certified.cellsHeartbeats.get (← getOptions)
+  let step : TermElabM (Option (Array Name × KernelCost × Nat)) :=
+    attemptOr (keep := Option.isSome) (filledCells? entry decided f ns recording)
+      fun error => noCellsClaim f error.toMessageData
+  let (claim?, heartbeats) ← withOwnAccount limit step
+  let (axioms, kernel, size) := claim?.getD (#[], {}, 0)
+  return { certified with
+    axioms := certified.axioms ++ axioms.filter (!certified.axioms.contains ·)
+    cells? := some {
+      step := "refines_initial_cells", milliseconds := (← IO.monoMsNow) - started
+      heartbeats := heartbeats / 1000, kernel, size } }
 
 /--
 `certifyRecordedCostingWithMembers`, with the nodes of the impure LCNF body and the
@@ -391,25 +469,36 @@ That is the decision before the last passes (`Verdict.Last`), which marks the pa
 take in `seen` (each with its test). At the stage `.whole`, a body that it rejects is decided again
 at each pass that it marked with a test that holds (the test is evaluated only then), in their
 order: the shaped candidate at `fieldMembers` (`Shaped.candidate?`), the contract module route at
-the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry, and the contract route at the reads
+the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry, the contract route at the reads
 of the `Array` table at header rows, those conversions and a body that the array route leaves to
-the residual, and the counted route (`CountedRoute.build`) for a module that it may take
-(`CountedRoute.takes`), without requested members or a residual tactic. A pass is the decision of the routes above (with the retry under `Config.lp64`,
+the residual, the counted route (`CountedRoute.build`) for a module that it may take
+(`CountedRoute.untaken?`), with the requested members and without a residual tactic, and the older
+counted route with closure applications between the other nodes of the bodies (`applied`). A pass is
+the decision of the routes above (with the retry under `Config.lp64`,
 without the ground, forwarding and constructor-index routes, which do not depend on it) at that
-pass, which marks nothing, in the environment before the first decision and without counting the
-heartbeats since its start (counting them under `certified.sharedHeartbeats`); the verdict is the one of the first pass that certifies the body, and
-when none does (a rejection or an error other than an interrupt), the rejection is the first one.
-At `.old seen` it is the decision before the passes alone, marking them in `seen`; at `.passes seen`
-it is the passes alone that `seen` marks. A caller with a fallback after the decision runs `.old`,
-its fallbacks, and `.passes` only when they rejected the body: certify for every function it
-decides, those of its report and the auxiliaries of `--blockers`, after the rerun of
-`generateVerdict` with the module's proof of the residual and, for a function of its report, the
+pass, which marks nothing, in the environment before the first decision, with its messages dropped
+when it does not certify the body, and without counting the heartbeats since its start (counting
+them under `certified.sharedHeartbeats`); the verdict is the one of the first pass that certifies
+the body, and when none does (a rejection or an error other than an interrupt), the rejection is the
+first one, with the reason of every marked pass that does not take the body and of every pass that
+ran (`Rejection.passes`). At `.old seen` it is the decision before the passes alone, marking them in
+`seen`; at `.passes seen` it is the passes alone that `seen` marks. A caller with a fallback after
+the decision runs `.old`, its fallbacks, and `.passes` only when they rejected the body: certify for
+every function it decides, those of its report and the auxiliaries of `--blockers`, after the rerun
+of `generateVerdict` with the module's proof of the residual and, for a function of its report, the
 linked retry (`decideLast`), and `certified_decide` after its replay (`checkedTotals`). The callers
 at `.whole`, the `certilean` command, `Imported.certifyImported` and the diagnostics of
 `calleeVerdicts`, have no fallback after the decision. So for every caller a function that the
 decision before the passes, with the fallbacks of its caller, certifies keeps that verdict, and
 those routes run with the heartbeats they have without the passes: the passes run only after all of
 them rejected it.
+
+A verdict of the decision before the passes gets one more claim at `.whole` and at `.old` with
+`cells`, without requested members or a residual tactic: the claim that starts at the initial memory
+and fills the once cells the function reads, by the counted route, when no claim of the verdict does
+(`withFilledCells`). The verdict keeps its principal claim, its limit and its costs: the step has an
+account of its own (`Certified.cells?`). `certified_decide` and the auxiliaries of `--blockers`, which
+show no claim, ask for none.
 -/
 def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List (Option Nat))
     (optionParameter : Bool) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
@@ -421,7 +510,7 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   let start ← IO.getNumHeartbeats
   let seen : Verdict.Last.Seen ← match stage with
     | .whole => IO.mkRef []
-    | .old seen | .passes seen => pure seen
+    | .old seen _ | .passes seen => pure seen
   -- The other routes, at the pass `last?`.
   let routes (last? : Option Verdict.Last) : DecisionM Certified := do
     let attempt (object : Bool) : DecisionM Certified := do
@@ -446,8 +535,9 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
         throwThe Rejection other
     voidParameterCheck f recording certified
   let old : DecisionM Certified := do
-    if memberRoots.isEmpty && closeResidual?.isNone then
-      Verdict.Last.see (some seen) .counted fun _ => CountedRoute.takes f recording
+    if closeResidual?.isNone then
+      Verdict.Last.seeUnless (some seen) .counted fun _ =>
+        CountedRoute.untaken? f recording memberRoots
     let ground ← if memberRoots.isEmpty then groundVerdict? f recording else pure none
     if let some (.ok certified) := ground then return certified
     -- The other routes; a rejection of theirs in S ends with the reason of the ground route.
@@ -478,24 +568,36 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
         fun error => do
           entry.restore
           throwThe Rejection { error with reason := s!"{error.reason}\n  Other routes: {rejection.reason}" }
-  -- The passes that `seen` marks with a test that holds; `rejection` when none certifies `f`.
+  -- The passes that `seen` marks with a test that holds; `rejection` when none certifies `f`, with
+  -- the reason of each marked pass that does not take the body, and of each pass that ran.
   let passes (rejection : Rejection) : DecisionM Certified := do
     let failed ← Before.now
-    for last in ([.fieldMembers, .registry, .arrays, .counted] : List Verdict.Last) do
-      unless (← seen.get).any fun (pass, applies) => pass == last && applies () do continue
+    let marks ← seen.get
+    let mut tried : Array PassRejection := #[]
+    for last in ([.fieldMembers, .registry, .arrays, .counted, .applied] : List Verdict.Last) do
+      unless marks.any fun mark => mark.1 == last && mark.holds do continue
       entry.restore
       let skipped := (← IO.getNumHeartbeats) - start
-      let pass : TermElabM (Option (Except Rejection Certified)) :=
-        attemptOr (some <$> (withTheReader Core.Context (skipHeartbeats skipped)
+      let pass : TermElabM (Except Rejection Certified) :=
+        attemptOr (withTheReader Core.Context (skipHeartbeats skipped)
             (if last == .counted then do
-              voidParameterCheck f recording (← CountedRoute.build f recording)
-            else routes (some last)).run)) fun _ => pure none
-      if let some (.ok certified) ← pass then return certified
+              voidParameterCheck f recording (← CountedRoute.build f recording memberRoots)
+            else routes (some last)).run) fun error => return .error {
+          phase := "X (runtime exception)", reason := ← error.toMessageData.toString }
+      match ← (liftM pass : DecisionM (Except Rejection Certified)) with
+      | .ok certified => return certified
+      | .error why =>
+        tried := tried.push { pass := last.text, phase := why.phase, reason := why.reason }
     failed.restore
-    throwThe Rejection rejection
+    throwThe Rejection { rejection with
+      passes := rejection.passes ++ Verdict.Last.untaken marks ++ tried }
+  let filled : DecisionM Certified := do
+    let certified ← old
+    unless memberRoots.isEmpty && closeResidual?.isNone do return certified
+    withFilledCells entry f recording certified
   match stage with
-  | .whole => tryCatchThe Rejection old passes
-  | .old _ => old
+  | .whole => tryCatchThe Rejection filled passes
+  | .old _ cells => if cells then filled else old
   | .passes _ => passes { phase := "S (selection)", reason := s!"no last pass certifies {f}" }
 
 /-- The original entry point, with no explicitly requested members. -/
@@ -527,32 +629,49 @@ module route (`Module.certify`) `callee.g.input`, `callee.g.ready` and
 objects of any kind beside its other claims, with its body facts `released_ready` and
 `callee.g.released_ready` (`ReleasedRoute`). The tables of the ground statics and the once cells that
 a module reads are `module_statics` and `cells`, or `tables_statics` and `tables_cells` on the routes
-of `WarmModule` and `CountedRead`.
+of `WarmModule` and `CountedRead`. `static_plan` is the plan of the static objects that the closed
+terms of a module of the counted route reach, for its claim `refines_initial_statics`
+(`StaticInitial.add`).
 -/
 def certificateSuffixes : List Name :=
   [`record, `evaluation, `evaluation_eq, `valid, `sections, `sections_eq, `sections_render,
     `checks, `input, `ready, `program, `function, `params, `declaration, `code, `parameter,
     `links, `statics, `holes, `residual, `body_ready, `forward, `refines, `returns, `computes, `total,
     `released, `released_ready,
-    `refines_reached, `refines_trees, `refines_fresh, `refines_initial_cells,
+    `refines_reached, `refines_reached_complete, `refines_trees, `refines_fresh,
+    `refines_initial_cells, `static_plan, `refines_initial_statics,
     `typed_reached, `typed_layout, `refines_initial_closed_reached,
     `refines_initial_closures, `refines_published, `refines_published_static,
     `refines_published_tagged, `refines_published_array, `refines_packed,
     `refines_initial_nested_reached, `refines_reached_initial, `typed_reached_initial,
     `initializers, `initializers_eq, `byteIndex, `byteIndexBody, `byteIndexRuns, `byteIndexEncoding,
     `objectIndex, `objectIndexLayout, `objectIndexClosure, `objectIndexCallRun, `runtime,
-    `returnsValue, `module_statics, `cells, `tables_statics, `tables_cells] ++ Assumed.sources.map (·.appendAfter "_assumed")
+    `returnsValue, `module_statics, `cells, `tables_statics, `tables_cells, `refines_cold,
+    `body_ready_cold, `once_members, `once_statics, `once_units, `once_inits] ++
+      Assumed.sources.map (·.appendAfter "_assumed")
+
+/-- The components below `f.certified` under which the certification of `f` puts the constants of a
+part of its module: those of a member `g` (`callee.g`), of the initializers of once cells (`init`,
+`initAt`, `nested`, `arrayInit`, `literal`), of an initializer with its helper (`initializer`, `pack`)
+and of a chain of initializers (`chain`) that publish a value, of the claim from the initial memory of a
+body of object `cases` (`cases`), and those that a second decision adds beside other constants of their
+names (`again`). The constants of a ground batch (`batch`) are those of several functions. -/
+def certificateParts : List Name :=
+  [`callee, `init, `initAt, `nested, `arrayInit, `literal, `initializer, `pack, `chain, `cases, `again]
 
 /--
 The function `f` when `name`, without a private prefix, is named like a constant that
 `certifyDeclaration f` or `certilean_record f` adds: `f.certified.s` for `s` in
-`certificateSuffixes`, or `f.certified.callee.g.s` for a name `g` and `s` among `input` and
-`computes` (the call route, `callsTotal`) and `ready` and `body_ready` (the module route,
-`Module.certify`). `f` is never anonymous, so a declaration named
-`certified` or `A.certified` is not named like a certificate; for a name of both forms the first
-gives `f`. The executable validates every constant of the module named like a certificate of
-one of its functions (`checkCertificate`), and lists a definition so named as a function unless it
-is the constant that the certification of `f` generates under its name. A name with macro scopes
+`certificateSuffixes`, or a name below `f.certified.p` for a part `p` of `certificateParts`, such as
+`f.certified.callee.g.input` (`Module.certify`) and `f.certified.initAt.c.certified.input`
+(`ContractCells.add`), except the names that the elaborator gives to the auxiliary constants of a
+declaration (`_proof_1`, `eq_1`). `f` is never anonymous, so a declaration named `certified` or
+`A.certified` is not named like a certificate. For a name of several of these forms the first
+`certified` that has one gives `f`: the names below a part belong to the function whose certification
+adds them, whatever the names `g` and `c` are. The executable validates every constant of the module
+named like a certificate of one of its functions (`checkCertificate`), and lists a definition so named
+as a function unless it is the constant that the certification of `f` generates under its name. A name
+with macro scopes
 is matched without them (`Name.append` puts `certified.total` before the scopes), and `f` gets them
 back, so that `f` is the hygienic name of the function.
 -/
@@ -566,23 +685,19 @@ where
   /-- `certificateOwner?` for a name without a private prefix and without macro scopes. -/
   plainOwner? (name : Name) : Option Name :=
     let components := name.components
-    match components.reverse with
-    | suffix :: certified :: owner@(_ :: _) =>
-        if certified == `certified && certificateSuffixes.contains suffix then
-          some (owner.foldr (fun component name => name ++ component) .anonymous)
-        else calleeOwner? components
-    | _ => none
-  /-- `f` for the components of `f.certified.callee.g.s` for `s` among `input`, `computes`,
-  `ready`, `body_ready` and `released_ready`, with the first `certified.callee` that leaves `f` and `g` nonempty. -/
-  calleeOwner? (components : List Name) : Option Name := Id.run do
-    let last := components.getLast?.getD .anonymous
-    unless [`input, `computes, `ready, `body_ready, `released_ready].contains last do
-      return none
-    for i in [1:components.length] do
-      if components[i]? == some `certified && components[i + 1]? == some `callee &&
-          i + 3 < components.length then
-        return some ((components.take i).foldl (· ++ ·) .anonymous)
-    return none
+    (List.range components.length).findSome? fun i =>
+      match components.drop i with
+      | `certified :: below@(_ :: _) =>
+          if i != 0 && isBelow below then some ((components.take i).foldl (· ++ ·) .anonymous)
+          else none
+      | _ => none
+  /-- Whether the certification of `f` names a constant `f.certified.below`. -/
+  isBelow : List Name → Bool
+    | [suffix] => certificateSuffixes.contains suffix
+    | part :: inner =>
+        let last := inner.getLast?.getD .anonymous
+        part ∈ certificateParts && !last.isInternalDetail && last != `eq_def
+    | [] => false
 
 /--
 The suffix `s` of a constant `f.certified.s` for `ns = f.certified`, read without the private

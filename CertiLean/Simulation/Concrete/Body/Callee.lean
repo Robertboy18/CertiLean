@@ -452,7 +452,8 @@ theorem framedLocatedRecursive
   | setTag counted_eq => exact absurd counted_eq Bool.false_ne_true
   | objectSet counted_eq => exact absurd counted_eq Bool.false_ne_true
   | checkedDec allowed => exact absurd allowed Bool.false_ne_true
-  | mixedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | mixedDec allowed | externalDec allowed | apply allowed =>
+      exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall call found internal notTail parameterTypes variables declared mask
       resultType caller other _ nextRecursive =>
       obtain ⟨d, member, named⟩ := declared
@@ -595,7 +596,7 @@ function section `resolved` (`baseContext_eq`), whose Clight function `functions
 to (`functionLookup`), is a `ModuleCallee` when its body is certified (`CalleeBodyReady`): the
 framed simulation of the body under every call relation of the closed calls of `P` whose typed
 calls refine is `CalleeBodyReady.framedLocatedRecursive`, at the declaration's result type, whose
-representation every return of the body has (`GeneratedCallee.returnTypesReady`), when no
+representation every return of the body has (`JoinedCallee.returnTypesReady`), when no
 declaration of `P` has a void parameter (`nonvoid`), needed only when the callee's name is the name
 of a declaration of `P` and another declaration of `P` has a different name: the calls then also
 refine from the arguments that the C functions take (`CallsRefineWith.entries_of_nonvoid`). For a

@@ -280,9 +280,9 @@ nonpersistent decrement) sets `runCasesSeen` without `runCases`, and is taken by
 with a call of a member of its module whose body begins with object `cases`), which is taken by
 `TaggedCall.certify?` with `runCases` at the inline-closure header. At a last pass `last?`
 (`Verdict.Last`: the shaped candidate at `fieldMembers`, the contract module route at the
-conversions of the registry, the widened contract route at the reads of the `Array` table) the body
-is decided with that pass; without it, a body that a pass may take marks it in `seen?`
-(`Verdict.routeFlagsWithRoots`, `Verdict.contractArrayOr`).
+conversions of the registry, the widened contract route at the reads of the `Array` table, the
+counted route with closure applications) the body is decided with that pass; without it, a body that
+a pass may take marks it in `seen?` (`Verdict.routeFlagsWithRoots`, `Verdict.contractArrayOr`).
 -/
 def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bool)
     (callsFailure : IO.Ref (Option Rejection)) (runCases : Bool) (runCasesSeen : IO.Ref Bool)
@@ -337,7 +337,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   -- S on the compiled evaluation (`Verdict.selectCompiled`).
   let selected? : Option (Except Rejection BodySelection) ←
     Verdict.selectCompiled spent f recording object compiled configName flags lineAllowed candidate?
-      (!memberRoots.isEmpty) closeResidual?.isNone
+      (!memberRoots.isEmpty) closeResidual?.isNone (last? == some .applied)
   let frame : Verdict.Frame :=
     { spent, f, ns, recording, recordE, object, inline, configName, compiled, flags, wrapperCandidate?,
       candidate?, totalCandidate?, lineAllowed, closeResidual?, noTotal?, counts, memberRoots, runCases,

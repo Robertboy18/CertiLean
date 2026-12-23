@@ -12,8 +12,8 @@ import CertiLean.EndToEnd.Closing.Callee
 `calleeParametersCheck directContext state declaration targets` is one Boolean on the recorded
 data of a declaration: no parameter is of the void type (tested on the UTF-8 bytes of the type's
 name, `Utf8.Expr.bytesIsVoid`), and each parameter is ready for the C parameter of its position
-in `targets`, in the lowering locals of `state`, as a scalar of one of the five integer rows or
-as an object (`calleeParametersReady`). For every declaration whose check passes:
+in `targets`, in the lowering locals of `state`, as a scalar of a row (`ScalarRow`) or as an
+object (`calleeParametersReady`). For every declaration whose check passes:
 
 * `nonvoid_of_calleeParametersCheck`: the parameters that are not void are all the parameters;
 * `ready_of_calleeParametersCheck`: the `CalleeParameterReady` facts of the parameters that are

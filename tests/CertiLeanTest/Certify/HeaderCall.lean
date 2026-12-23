@@ -40,14 +40,10 @@ import CertiLean.Tactic.Kernel
   `callsRefine` through `Source.Claim.totalCorrect_of_closedCall_values`; its function is
   closed under calls (`add_externalCallsClosed`).
 * `checkExtern_add`: `CallResultType.checkExtern` accepts the call with its type `UInt32`.
-* `toFloatOf x = x.toFloat`: its stored body calls `UInt32.toFloat`, an extern without a row of
-  the header table, and `checkExtern_toFloat` rejects the call.
-* The final `run_meta` check: every extern of the header table has a theorem in
-  `Tactic.Header.headerTheorem?` at the `lean.h` symbol of its row.
-
-`certilean` does not accept `addOne`: its selection phase (S) rejects the body before any
-extern check, since the `let` values of the straight-line and cases-line fragments are erased
-values, small natural literals and scalar literals (`Certify/Certify.lean`).
+* `toFloatOf x = x.toFloat`: the call of `UInt32.toFloat` accepts result type `Float` and
+  rejects `Float32`. The cast `Float.toUSize` remains outside the table.
+* The final `run_meta` check requires a registered theorem at the C symbol of every row,
+  or the corresponding theorem on bits for floating arithmetic and precision conversions.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -127,6 +123,12 @@ theorem execution_41 :
           (.scalar (.uint32 42)))) :=
   execution 41
 
+/-- The declaration of `addOne` has no header row. Both linked maps use this lookup. -/
+private theorem undeclared (d : Decl .impure) (member : d ∈ [declaration]) :
+    Source.rowOf? d.name = none := by
+  rw [List.mem_singleton.1 member]
+  kernel_rfl
+
 /-- **The closed calls of `[declaration]` refine over the header functions**, for every program,
 runtime, projection identifiers and injective naming `ident` of the C names:
 `callsRefine_closeCalls` with `Header.callsRefine_prim` (the module declares no header-table
@@ -138,11 +140,12 @@ theorem callsRefine (program : CheckedProgram) (runtime : Concrete.Runtime.Inter
       (Header.headerFunctions ident)
       (Source.Model.prims.closeCalls [declaration]).call :=
   callsRefine_closeCalls
-    (Header.callsRefine_prim program runtime projectionIds injective
-      (fun d member => by rw [List.mem_singleton.1 member]; rfl))
+    (Header.callsRefine_prim program runtime projectionIds injective undeclared)
     (fun _ _ _ d member _ _ function mapped => by
-      rw [List.mem_singleton.1 member] at mapped
-      cases mapped)
+      obtain ⟨_, found, _⟩ := Option.map_eq_some_iff.1 mapped
+      have named := Header.rowOf?_of_rowBodyOf? found
+      rw [undeclared d member] at named
+      cases named)
 
 /-- **The call of `UInt32.add` in the body of `addOne` runs on Clight.** For every program,
 runtime, injective naming and state, the call on `x` and `1` is a `ClightCallRun` of the
@@ -193,8 +196,7 @@ theorem linked_primitiveRuns (program : CheckedProgram) (runtime : Concrete.Runt
     (injective : Function.Injective ident) (emittedCaller : Clight.Function) :
     CallsRefine program runtime projectionIds [declaration]
       (linkedFunctions emittedCaller ident) Source.Model.prims.call :=
-  Header.callsRefine_linkFunctions program runtime projectionIds injective
-    (fun d member => by rw [List.mem_singleton.1 member]; rfl)
+  Header.callsRefine_linkFunctions program runtime projectionIds injective undeclared
     (fun _ _ _ _ _ call => call)
     (fun name _ _ _ _ call => ite_eq_right fun same => by
       subst same
@@ -327,19 +329,33 @@ theorem toFloat_localDeclarations_eq :
     toFloatOf.certified.record.localDeclarations = #[toFloatDeclaration] := by
   kernel_rfl
 
-/-- `CallResultType.checkExtern` rejects the call of `UInt32.toFloat` in `toFloatOf`, an extern
-without a row of the header table. -/
+/-- The header row for `UInt32.toFloat` gives the recorded result type. -/
 theorem checkExtern_toFloat :
     CallResultType.checkExtern [toFloatDeclaration] ``UInt32.toFloat (.const ``Float []) =
+      true := by
+  decide +kernel
+
+/-- A wrong result type and a conversion with no row are both rejected. -/
+example :
+    CallResultType.checkExtern [toFloatDeclaration] ``UInt32.toFloat (.const ``Float32 []) =
+      false ∧
+    CallResultType.checkExtern [toFloatDeclaration] ``Float.toUSize (.const ``USize []) =
       false := by
   decide +kernel
 
--- Every extern of the header table has a header theorem (`Tactic.Header.headerTheorem?`, read
--- from the `@[header_row]` attribute of the environment) at the `lean.h` symbol of its row.
+-- Arithmetic and precision conversions have theorems on bits. Check their exact names
+-- and symbols, and require a registered header theorem for every other row.
 run_meta do
   for name in Source.rowNames do
     let some row := Source.rowOf? name | throwError "{name} has no header row"
-    unless (← Tactic.Header.headerTheorem? name row.symbol).isSome do
-      throwError "{name} has no header theorem at {row.symbol}"
+    if (← Tactic.Header.headerTheorem? name row.symbol).isSome then continue
+    let some bits := Tactic.Header.Generate.floatRows.find? fun r =>
+        r.function.1 == name && r.symbol == row.symbol
+      | throwError "{name} has no header theorem at {row.symbol}"
+    match bits with
+    | .arithmetic .. | .neg .. | .convert .. =>
+      unless (← getConstInfo bits.header).isTheorem do
+        throwError "{bits.header} is not a theorem"
+    | _ => throwError "{name} has no registered theorem at {row.symbol}"
 
 end CertiLeanTest.Certify.HeaderCall

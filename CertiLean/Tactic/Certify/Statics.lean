@@ -249,7 +249,7 @@ partial def BodyWitness.reads : BodyWitness → Bool
   | .read _ => true
   | .value next | .setters next | .call _ next | .rc next | .pap next | .once _ next
     | .arrayCall next | .rowCall _ next | .isShared next | .objectSet next
-    | .setTag next =>
+    | .setTag next | .apply next =>
       BodyWitness.reads next
   | .cases arms => arms.any BodyWitness.reads
   | .hole | .leaf => false

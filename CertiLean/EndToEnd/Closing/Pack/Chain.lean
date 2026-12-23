@@ -14,7 +14,8 @@ open CertiLean.CompCert.V318.Concrete.Laws
 
 variable {input : Input} {read : input.ObjectColdRead} {program : CheckedProgram}
   {ps globals : Pointers} {cs : Cells} {empty : Option Name}
-  {done : List (Name × Clight.Ident × Clight.Ident)} {arrays : List (Name × Nat)} {path : Path}
+  {done : List (Name × Clight.Ident × Clight.Ident)} {arrays : List (Name × Nat × Nat)}
+  {path : Path}
 
 /-- The initial memory, executed stages, publication stores and warm getter.
 The initializer calls use the stated runtime for each stage. This is a setup

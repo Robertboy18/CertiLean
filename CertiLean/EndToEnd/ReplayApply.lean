@@ -103,6 +103,7 @@ private structure Ready (p : CheckedProgram) (base : Runtime.Interface) (m : Mem
     (rc : UInt32) (n : Nat) (fixed : List Value) (callee : Value) (f : Clight.Function) : Prop where
   fit : n + xs.length ≤ RuntimeHeaderClight.closureMaxArgs
   count : m.load .int32 b 0 = some (.int rc)
+  tag : ClosureTagRead m b
   arity : m.load .int16Unsigned b 16 = some (halfwordValue (n + xs.length))
   size : m.load .int16Unsigned b 18 = some (halfwordValue n)
   read : m.load .int64 b 8 = some callee
@@ -110,31 +111,41 @@ private structure Ready (p : CheckedProgram) (base : Runtime.Interface) (m : Mem
   lookup : (clightModel p base).findFunction callee = some (.internal f)
   ty : functionType f = calleeFunctionType (n + xs.length)
 
-/-- The reference count selects exactly one ownership branch. The checked
-callee fixes the returned value and memory before the closure is freed or released. -/
-private theorem effect {ef m b xs rc n fixed callee f mid v ret final}
+/-- What `lean_apply_n` does to a closure of count `rc` before the call: it frees the block at the
+count 1, and otherwise increments the fixed arguments and releases the closure. -/
+private def Prepared (m : Memory.State) (b : Block) (rc : UInt32) (fixed : List Value)
+    (mid : Memory.State) : Prop :=
+  if rc = 1 then m.mallocFree b = some mid else
+    ∃ more, FixedIncrements m fixed more ∧ DecRefRuntimeLayer.Release more b mid
+
+/-- The reference count selects exactly one ownership branch. The closure is freed or released
+before the call, and the checked callee fixes the returned value and memory. -/
+private theorem effect {ef m b xs rc n fixed callee f mid v final}
     (silent : ∀ t : base.Trace, t = base.emptyTrace)
     (a : Arity) (ext : ef = applyExternal LP64ClightContext.context a)
     (key : application? ef (.pointer b Offset.zero :: xs) = some a)
     (len : xs.length = a.value) (h : Ready p base m b xs rc n fixed callee f)
-    (run : Returned (p := p) (base := base) (.calling (.internal f) (fixed ++ xs) .stop mid) (v, ret))
-    (before : if rc = 1 then mid = m else FixedIncrements m fixed mid)
-    (after : if rc = 1 then ret.mallocFree b = some final else DecRefRuntimeLayer.Release ret b final) :
+    (run : Returned (p := p) (base := base) (.calling (.internal f) (fixed ++ xs) .stop mid)
+      (v, final))
+    (before : Prepared m b rc fixed mid) :
     Effect (layer p base) ef (.pointer b Offset.zero :: xs) m (v, final) := by
-  obtain ⟨fit, count, arity, size, read, loads, lookup, ty⟩ := h
+  obtain ⟨fit, count, tag, arity, size, read, loads, lookup, ty⟩ := h
   obtain ⟨ts, path⟩ := run.steps
   refine ⟨⟨base.emptyTrace, ?_⟩, ?_⟩
   · simp only [layer, key]
     by_cases one : rc = 1
-    · rw [ite_eq_left one] at before after
-      subst mid rc
+    · unfold Prepared at before
+      rw [ite_eq_left one] at before
+      subst rc
       exact .exclusive ext rfl len
-        ⟨⟨len ▸ a.positive, fit⟩, b, fixed, rfl, count, arity, size, read, loads, rfl⟩
-        lookup (by rw [← len]; exact ty) path (fun t _ => silent t) rfl ⟨b, rfl, after⟩
-    · rw [ite_eq_right one] at before after
-      exact .shared ext rfl len (by rw [← len]; exact fit) count one
-        (by rw [← len]; exact arity) size read loads before lookup (by rw [← len]; exact ty)
-        path (fun t _ => silent t) rfl after
+        ⟨⟨len ▸ a.positive, fit⟩, b, fixed, rfl, count, tag, arity, size, read, loads, rfl⟩
+        ⟨b, rfl, before⟩ lookup (by rw [← len]; exact ty) path (fun t _ => silent t) rfl
+    · unfold Prepared at before
+      rw [ite_eq_right one] at before
+      obtain ⟨more, inc, drop⟩ := before
+      exact .shared ext rfl len (by rw [← len]; exact fit) count one tag
+        (by rw [← len]; exact arity) size read loads inc drop lookup
+        (by rw [← len]; exact ty) path (fun t _ => silent t) rfl
   · intro t w m' other
     suffices ∀ {trace : base.Trace},
         Call p base ef (.pointer b Offset.zero :: xs) m trace w m' →
@@ -143,51 +154,46 @@ private theorem effect {ef m b xs rc n fixed callee f mid v ret final}
     clear other t
     intro trace call'
     cases call' with
-    | exclusive _ args length call find type steps _ _ free =>
+    | exclusive _ args length call free find type steps _ _ =>
       cases args
-      obtain ⟨_, block, captures, eq, count', _, _, read', loads', rfl⟩ := call
+      obtain ⟨_, block, captures, eq, count', _, _, _, read', loads', rfl⟩ := call
       cases eq
       cases count.symm.trans count'
-      rw [ite_eq_left rfl] at before after
-      subst mid
-      cases read.symm.trans read'
-      cases lookup.symm.trans find
-      rw [← length] at type
-      cases fixedCount_eq_of_calleeType ty type
-      cases loads.symm.trans loads'
-      obtain ⟨rfl, rfl⟩ := run.unique steps
+      unfold Prepared at before
+      rw [ite_eq_left rfl] at before
       obtain ⟨_, eq, freed⟩ := free
       cases eq
-      exact ⟨rfl, Option.some.inj (freed.symm.trans after)⟩
-    | shared _ args length _ count' ne _ _ read' loads' inc find type steps _ _ drop =>
-      cases args
-      cases count.symm.trans count'
-      rw [ite_eq_right ne] at before after
+      cases before.symm.trans freed
       cases read.symm.trans read'
       cases lookup.symm.trans find
       rw [← length] at type
       cases fixedCount_eq_of_calleeType ty type
       cases loads.symm.trans loads'
-      cases before.functional inc
-      obtain ⟨rfl, rfl⟩ := run.unique steps
-      exact ⟨rfl, drop.functional after⟩
+      exact run.unique steps
+    | shared _ args length _ count' ne _ _ _ read' loads' inc drop find type steps _ _ =>
+      cases args
+      cases count.symm.trans count'
+      unfold Prepared at before
+      rw [ite_eq_right ne] at before
+      obtain ⟨_, inc', drop'⟩ := before
+      cases read.symm.trans read'
+      cases lookup.symm.trans find
+      rw [← length] at type
+      cases fixedCount_eq_of_calleeType ty type
+      cases loads.symm.trans loads'
+      cases inc'.functional inc
+      cases drop'.functional drop
+      exact run.unique steps
 
-private def prepare (m : Memory.State) (rc : UInt32) (fixed : List Value) :
-    Option { mid // if rc = 1 then mid = m else FixedIncrements m fixed mid } := do
-  if one : rc = 1 then return ⟨m, by simp [one]⟩
-  else
-    let ⟨mid, inc⟩ ← retain m fixed
-    return ⟨mid, by simpa only [one, ↓reduceIte] using inc⟩
-
-private def finish (fuel : Nat) (m : Memory.State) (b : Block) (rc : UInt32) :
-    Option { final // if rc = 1 then m.mallocFree b = some final else
-      DecRefRuntimeLayer.Release m b final } := do
+private def prepare (fuel : Nat) (m : Memory.State) (b : Block) (rc : UInt32)
+    (fixed : List Value) : Option { mid // Prepared m b rc fixed mid } := do
   if one : rc = 1 then
-    let ⟨final, freed⟩ ← (m.mallocFree b).attach
-    return ⟨final, by simpa only [one, ↓reduceIte] using freed⟩
+    let ⟨mid, freed⟩ ← (m.mallocFree b).attach
+    return ⟨mid, by simpa only [Prepared, one, ↓reduceIte] using freed⟩
   else
-    let ⟨final, drop⟩ ← release fuel m b
-    return ⟨final, by simpa only [one, ↓reduceIte] using drop⟩
+    let ⟨more, inc⟩ ← retain m fixed
+    let ⟨mid, drop⟩ ← release fuel more b
+    return ⟨mid, by simpa only [Prepared, one, ↓reduceIte] using ⟨more, inc, drop⟩⟩
 
 /-- Each nested application evaluates its callee in the preceding runtime, down to
 literal and heap operations. The bound limits the nesting of external applications. -/
@@ -259,26 +265,28 @@ private def applyLayer (p : CheckedProgram) (fuel nLayers : Nat)
     match args : vs with
     | .pointer b o :: xs =>
       let ⟨.int rc, count⟩ ← (m.load .int32 b 0).attach | none
+      let ⟨.int carrier, header⟩ ← (m.load .int32 b 4).attach | none
       let ⟨.int k, size⟩ ← (m.load .int16Unsigned b 18).attach | none
       let n := k.toNat
       if h : o = Offset.zero ∧ ef = applyExternal LP64ClightContext.context a ∧
           xs.length = a.value ∧ n + xs.length ≤ RuntimeHeaderClight.closureMaxArgs ∧
+          Memory.extractBitfield .i32 .unsigned 24 8 carrier = UInt32.ofNat closureTag ∧
           m.load .int16Unsigned b 16 = some (halfwordValue (n + xs.length)) ∧
           Value.int k = halfwordValue n then
         let ⟨callee, read⟩ ← (m.load .int64 b 8).attach
         let ⟨fixed, loads⟩ ← (closureArgumentLoads m b 0 n).attach
         let ⟨.internal f, find⟩ ← ((clightModel p (tier p nLayers)).findFunction callee).attach | none
         if ty : typeBeq (functionType f) (calleeFunctionType (n + xs.length)) then
-          let ⟨mid, inc⟩ ← prepare m rc fixed
-          let ⟨(v, ret), run⟩ ← executeClosure (p := p) (scalarTier p nLayers) handler fuel
+          let ⟨mid, before⟩ ← prepare fuel m b rc fixed
+          let ⟨(v, final), run⟩ ← executeClosure (p := p) (scalarTier p nLayers) handler fuel
             (.calling (.internal f) (fixed ++ xs) .stop mid) .empty
-          let ⟨final, drop⟩ ← finish fuel ret b rc
           return ⟨(v, final), by
-            obtain ⟨rfl, ext, len, fit, arity, eq⟩ := h
+            obtain ⟨rfl, ext, len, fit, tag, arity, eq⟩ := h
             subst vs
             exact effect (silentTier p nLayers) a ext key len
-              ⟨fit, count, arity, by rw [size, eq], read, loads, find, eq_of_typeBeq ty⟩
-              run inc drop⟩
+              ⟨fit, count, ⟨carrier, header, tag⟩, arity, by rw [size, eq], read, loads, find,
+                eq_of_typeBeq ty⟩
+              run before⟩
         else none
       else none
     | _ => none

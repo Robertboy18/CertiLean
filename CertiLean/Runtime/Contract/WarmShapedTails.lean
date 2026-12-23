@@ -56,14 +56,14 @@ pass the shape check (`module`) and whose primitives preserve the shapes (`primi
 premise `premise` that survives a step that keeps the heap (`jumps`, `KeepsJumpUp`) and every
 family `relation` of result relations that relates a returned result only to a `returning` state
 of the continuation in a final world with `premise` (`opens`), every closed call is in
-`f.StartRunsAtOn … rooted premise` at that frame, when, for every call relation `R` of closed calls
-whose calls are in `StartRunsAtOn` at that frame, the body of `f` under the shaped calls of `R` is
-a located recursive simulation at that frame (at the root frame type `frameType`) on the states of
-the heap-shape invariant, from every root allocation of `rooted` and every located entry with
-`premise`, with the result relation `relation R` framed at the declaration's type (`body`). A self
-tail call restarts the body at the frame and root allocation of its caller
-(`restartAtOn_of_callsPre`), so the body is needed only there. By `Source.closedCall_induction`:
-the run of a closed call is restricted to shaped calls (`HeapInvariant.exec_shapedCalls`), and
+`f.callee.StartRunsAtOn … rooted premise` at that frame, when, for every call relation `R` of closed
+calls whose calls are in `StartRunsAtOn` at that frame, the body of `f` under the shaped calls of
+`R` is a located recursive simulation at that frame (at the root frame type `frameType`) on the
+states of the heap-shape invariant, from every root allocation of `rooted` and every located entry
+with `premise`, with the result relation `relation R` framed at the declaration's type (`body`). A
+self tail call restarts the body at the frame and root allocation of its caller
+(`restartAtOn_of_callsPre`), so the body is needed only there. By `Source.closedCall_induction`: the
+run of a closed call is restricted to shaped calls (`HeapInvariant.exec_shapedCalls`), and
 `startRunsAtOn_of_locatedOn` gives its runs from the body at the calls of the induction.
 -/
 theorem startRunsAtOn_of_closedCall (f : SelfTailCallee program runtime)
@@ -125,7 +125,7 @@ theorem startRunsAtOn_of_closedCall (f : SelfTailCallee program runtime)
             (primitives.withPartialApply (GlobalInfo.ofDecls [f.callee.declaration])).call
             Source.Model.enter Source.Model.leave name arguments state finalState result) →
         (∀ name arguments state finalState result, R name arguments state finalState result →
-          f.StartRunsAtOn [f.callee.declaration] signature
+          f.callee.StartRunsAtOn [f.callee.declaration] signature
             (some ⟨reserved, rootMemory, f.callee.declaration.type⟩) rooted premise
             (primitives.withPartialApply (GlobalInfo.ofDecls [f.callee.declaration]))
             projectionIds name arguments state finalState result) →
@@ -153,14 +153,14 @@ theorem startRunsAtOn_of_closedCall (f : SelfTailCallee program runtime)
           [f.callee.declaration]
           (primitives.withPartialApply (GlobalInfo.ofDecls [f.callee.declaration])).call
           Source.Model.enter Source.Model.leave name arguments state finalState result →
-        f.StartRunsAtOn [f.callee.declaration] signature
+        f.callee.StartRunsAtOn [f.callee.declaration] signature
           (some ⟨reserved, rootMemory, f.callee.declaration.type⟩) rooted premise
           (primitives.withPartialApply (GlobalInfo.ofDecls [f.callee.declaration]))
           projectionIds name arguments state finalState result := by
   intro name arguments state finalState result closed
   refine Source.closedCall_induction
     (T := fun name arguments state finalState result =>
-      f.StartRunsAtOn [f.callee.declaration] signature
+      f.callee.StartRunsAtOn [f.callee.declaration] signature
         (some ⟨reserved, rootMemory, f.callee.declaration.type⟩) rooted premise
         (primitives.withPartialApply (GlobalInfo.ofDecls [f.callee.declaration]))
         projectionIds name arguments state finalState result)
@@ -175,11 +175,13 @@ theorem startRunsAtOn_of_closedCall (f : SelfTailCallee program runtime)
     injection sameValue
   subst code_eq
   intro shaped below named
-  exact f.startRunsAtOn_of_locatedOn jumps
+  exact f.callee.startRunsAtOn_of_locatedOn jumps
     (calls := shapedCalls [f.callee.declaration] signature R)
     (invariant := some (HeapInvariant (signature.locals f.callee.declaration.name)))
     (relation := relation R) opens
-    (fun rootedAt allocated => body R closedR runs _ _ _ _ _ rootedAt allocated) bound
+    (fun rootedAt allocated admissible =>
+      .ofJoinFree f.callee.joinPoints admissible
+        (body R closedR runs _ _ _ _ _ rootedAt allocated)) bound
     (fun shaped below =>
       HeapInvariant.bindParams_enter (shaped _ (List.mem_singleton.mpr rfl) rfl) below bound)
     (HeapInvariant.exec_shapedCalls
@@ -220,13 +222,13 @@ statics are placed (`StaticValues.PlacedAt`) and whose cells are warm (`OnceStat
 
 A self tail call restarts the body at the root frame and the root allocation of its caller, so the
 statics are placed and the cells are filled at every restart as at the first entry. The closed
-calls of the module are in `f.StartRunsAtOn` at the root frame of the caller world and the root
-allocations that extend the caller world (`startRunsAtOn_of_closedCall`), whose body is
+calls of the module are in `f.callee.StartRunsAtOn` at the root frame of the caller world and the
+root allocations that extend the caller world (`startRunsAtOn_of_closedCall`), whose body is
 `CountedShapedReadyAt.countedRecursiveAt` with the statics transported along the extension
-(`StaticValues.PlacedAt.transport`), the cells filled by `RootFrame.OnceFilled.of_warm` and the
-self tail calls restarted by `restartAtOn_of_callsPre`; the first entry is that body at the closed
-calls, and the call is `ClightCallRunAt.of_locatedRecursiveOn_warm`. It holds for every program,
-every pair of tables and every stored value.
+(`StaticValues.PlacedAt.transport`), the cells filled by `RootFrame.OnceFilled.of_warm` and the self
+tail calls restarted by `restartAtOn_of_callsPre`; the first entry is that body at the closed calls,
+and the call is `ClightCallRunAt.of_locatedRecursiveOn_warm`. It holds for every program, every pair
+of tables and every stored value.
 -/
 theorem SelfTailCallee.warmShapedOnCallRefinesAt (f : SelfTailCallee program runtime)
     {claims : ObjectShape → Prop}
@@ -362,7 +364,7 @@ theorem SelfTailCallee.warmShapedOnCallRefinesAt (f : SelfTailCallee program run
             (primitives.withPartialApply (GlobalInfo.ofDecls [f.callee.declaration])).call
             Source.Model.enter Source.Model.leave name arguments state finalState result) →
         (∀ name arguments state finalState result, R name arguments state finalState result →
-          f.StartRunsAtOn [f.callee.declaration] signature
+          f.callee.StartRunsAtOn [f.callee.declaration] signature
             (some ⟨callerReserved, callerMemory, f.callee.declaration.type⟩)
             callerAllocation.Extends (WithCounts 0 good)
             (primitives.withPartialApply (GlobalInfo.ofDecls [f.callee.declaration]))
@@ -415,7 +417,7 @@ theorem SelfTailCallee.warmShapedOnCallRefinesAt (f : SelfTailCallee program run
             (shapedCalls_closeCalls_of_ne (onceReads entry member).1
               ⟨closedR _ _ _ _ _ call.1, call.2⟩))
         (fun _ _ argumentArray resultId =>
-          f.restartAtOn_of_callsPre (KeepsJump.up (KeepsJump.withCounts jumps 0))
+          f.callee.restartAtOn_of_callsPre (KeepsJump.up (KeepsJump.withCounts jumps 0))
             (fun _ _ _ held => held _ List.mem_cons_self)
             (calls := shapedCalls [f.callee.declaration] signature R)
             (pre := fun _ _ _ => True) (fun _ _ _ _ _ call _ => runs _ _ _ _ _ call.1)

@@ -76,7 +76,7 @@ theorem not_ready : ¬ ReleaseReady start [.heap 0] := by
   simp only [start, ↓reduceIte, Option.some.injEq] at lookup
   subst lookup
   rcases counted with uncounted | stuck | ⟨_, _, ⟨_, _, _, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ |
-      ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩, _⟩
+      ⟨⟨⟩, _⟩ | ⟨_, ⟨⟩, _⟩, _⟩
   · cases uncounted
   · cases stuck
   · cases payload

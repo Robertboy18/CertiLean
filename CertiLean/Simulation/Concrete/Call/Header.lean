@@ -10,8 +10,8 @@ import CertiLean.Simulation.Concrete.Call.Rows
 /-!
 # Calls of the header-row externs
 
-A full application of an extern with a header row (`Source.rowOf?`: the integer and `Bool`
-functions that `lean.h` defines as static inline functions) is the step `Source.Model.Prim.row`
+A full application of an extern with a header row (`Source.rowOf?`: the integer, `Bool`, `Float`
+and `Float32` functions that `lean.h` defines as static inline functions) is the step `Source.Model.Prim.row`
 of the source model: it keeps the state and returns `Row.eval` of the row on the decoded
 arguments (`Source.Model.rowCall?`). This file runs that step on Clight, from the table bodies of
 `Call.Rows` (`rowBodyOf?`, each with its header theorem `RowComputes`, through
@@ -45,32 +45,33 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC
 open CertiLean.Runtime.Header.Inline
 
-/-- A target value related (in a world `allocation`) to an unboxed scalar with a word of kind
-`kind` is the Clight value of the word (`scalarValue`). -/
-theorem value_of_word? {allocation : BlockAllocation} {kind : Source.ScalarKind}
+/-- A target value related (in a world `allocation`) to an unboxed scalar with a word of the row
+kind `kind` is the Clight value of the word (`rowValue`). -/
+theorem value_of_word? {allocation : BlockAllocation} {kind : Source.RowKind}
     {s : CertiLean.Runtime.Scalar} {w : kind.Word} {v : Value}
     (decoded : kind.word? s = some w) (related : allocation.ValueRelation (.scalar s) v) :
-    v = scalarValue kind w := by
+    v = rowValue kind w := by
   obtain ⟨representation, -⟩ := related
-  cases representation <;> cases kind <;>
-    simp only [Source.ScalarKind.word?, reduceCtorEq, Option.some.injEq] at decoded <;>
+  cases representation <;> rcases kind with (_ | _ | _ | _ | _) | _ | _ <;>
+    simp only [Source.RowKind.word?, Source.ScalarKind.word?, reduceCtorEq,
+      Option.some.injEq] at decoded <;>
     subst decoded <;> rfl
 
 /-- Target values related to source arguments with words of the kinds `kinds` are the Clight
-values of the words (`scalarValues`). -/
+values of the words (`rowValues`). -/
 theorem argumentValues_of_words? {allocation : BlockAllocation} :
-    ∀ {kinds : List Source.ScalarKind} {arguments : List CertiLean.Runtime.Value}
-      {words : Source.ScalarKind.Words kinds} {argumentValues : List Value},
-      Source.ScalarKind.words? kinds arguments = some words →
+    ∀ {kinds : List Source.RowKind} {arguments : List CertiLean.Runtime.Value}
+      {words : Source.RowKind.Words kinds} {argumentValues : List Value},
+      Source.RowKind.words? kinds arguments = some words →
       allocation.ArgumentsRelation arguments argumentValues →
-        argumentValues = scalarValues kinds words
+        argumentValues = rowValues kinds words
   | [], [], _, _, _, related => by
       cases related
       rfl
-  | [], _ :: _, _, _, decoded, _ => by simp [Source.ScalarKind.words?] at decoded
-  | _ :: _, [], _, _, decoded, _ => by simp [Source.ScalarKind.words?] at decoded
-  | _ :: _, .tagged _ :: _, _, _, decoded, _ => by simp [Source.ScalarKind.words?] at decoded
-  | _ :: _, .heap _ :: _, _, _, decoded, _ => by simp [Source.ScalarKind.words?] at decoded
+  | [], _ :: _, _, _, decoded, _ => by simp [Source.RowKind.words?] at decoded
+  | _ :: _, [], _, _, decoded, _ => by simp [Source.RowKind.words?] at decoded
+  | _ :: _, .tagged _ :: _, _, _, decoded, _ => by simp [Source.RowKind.words?] at decoded
+  | _ :: _, .heap _ :: _, _, _, decoded, _ => by simp [Source.RowKind.words?] at decoded
   | _ :: _, .scalar _ :: _, _, _, decoded, .cons head tail => by
       obtain ⟨w, decodedHead, decoded⟩ := Option.bind_eq_some_iff.1 decoded
       obtain ⟨ws, decodedTail, rfl⟩ := Option.map_eq_some_iff.1 decoded
@@ -86,6 +87,15 @@ theorem scalarValue_related (allocation : BlockAllocation) (kind : Source.Scalar
   · exact ⟨.uint32 w, trivial⟩
   · exact ⟨.uint64 w, trivial⟩
   · exact ⟨.usize w, trivial⟩
+
+/-- The unboxed scalar of a word of a row kind is related in every world to the Clight value of the
+word. -/
+theorem rowValue_related (allocation : BlockAllocation) (kind : Source.RowKind) (w : kind.Word) :
+    allocation.ValueRelation (.scalar (kind.scalar w)) (rowValue kind w) := by
+  cases kind with
+  | word kind => exact scalarValue_related allocation kind w
+  | float => exact ⟨.floatBits w, trivial⟩
+  | float32 => exact ⟨.float32Bits w, trivial⟩
 
 /-- **The header theorems at the source arguments.** For a name with the table body `body`,
 every injective naming `ident` of the C names, argument values related (in
@@ -116,7 +126,7 @@ theorem computes_of_rowCall?
   obtain rfl := Option.some.inj named
   obtain rfl := argumentValues_of_words? decoded related
   exact ⟨_, body.computes program runtime ident injective words w evaluated,
-    fun laterAllocation => scalarValue_related laterAllocation _ _⟩
+    fun laterAllocation => rowValue_related laterAllocation _ _⟩
 
 /-- **A computing call is a Clight call run.** A source call from `state` back to `state` with
 result `result` satisfying `resultTyped`, such that argument values related to `arguments` (in

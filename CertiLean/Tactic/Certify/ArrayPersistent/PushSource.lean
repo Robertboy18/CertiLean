@@ -35,7 +35,7 @@ theorem Builder.run {item array : Name} {code : Code .impure} (builder : Builder
     (image : Image w s mem a cap vs)
     (all : ∀ b o, s.heap b = some o → o.header.references = .uncounted)
     (object : CertiLean.Runtime.Value.IsObject v) (live : s.Persistent v)
-    (fits : arrayDataOffset + 8 * expandedCapacity cap < UInt64.size) :
+    (fits : arrayDataOffset + 8 * pushCapacity vs.length cap < UInt64.size) :
     ∃ last, Exec (CertiLean.Runtime.model (primitives stored a cap vs))
       JoinEnv.empty (CertiLean.Source.Model.enter s) code (.returned (.heap s.next) last) ∧
       CertiLean.Source.Model.leave s last = pushed s cap vs v := by

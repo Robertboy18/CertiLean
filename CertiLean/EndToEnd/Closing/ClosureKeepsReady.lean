@@ -51,8 +51,8 @@ theorem BodyKeepsReady.sublist {primitives : CertiLean.Runtime.Primitives}
     {parameters parameters' : List FVarId} {code : Code .impure}
     (law : BodyKeepsReady primitives parameters' code) (sublist : parameters'.Sublist parameters) :
     BodyKeepsReady primitives parameters code := by
-  intro entryState _ _ erased frame kept ready execution
-  exact law erased frame kept ⟨ready.1.sub fun item =>
+  intro entryState _ _ frame ready execution
+  exact law frame ⟨ready.1.sub fun item =>
       ((sublist.filterMap entryState.read).append (List.Sublist.refl frame)).count_le item,
     ready.2⟩ execution
 
@@ -69,7 +69,7 @@ primitives and parameter list. -/
 theorem BodyKeepsReady.unreachable {primitives : CertiLean.Runtime.Primitives}
     {parameters : List FVarId} (type : Expr) :
     BodyKeepsReady primitives parameters (.unreach type) := by
-  intro _ _ _ _ _ _ _ execution
+  intro _ _ _ _ _ execution
   cases (CertiLean.Exec.unreachable_iff _ _ _ _ _).1 execution
 
 /-- A case on a local keeps worklists ready (`BodyKeepsReady`) when the code of every alternative
@@ -80,10 +80,10 @@ theorem BodyKeepsReady.cases {primitives : CertiLean.Runtime.Primitives}
     (alternatives : ∀ alternative ∈ split.alts.toList,
       BodyKeepsReady primitives parameters alternative.getCode) :
     BodyKeepsReady primitives parameters (.cases split) := by
-  intro _ _ _ erased frame kept ready execution
+  intro _ _ _ frame ready execution
   obtain ⟨_, _, _, _, _, selection, run⟩ := (CertiLean.Exec.cases_iff _ _ _ _ _).1 execution
   obtain ⟨alternative, member, rfl⟩ := CertiLean.selectAlt?_mem selection
-  exact alternatives alternative member erased frame kept ready run
+  exact alternatives alternative member frame ready run
 
 /-- A `let` whose value keeps the state keeps worklists ready (`BodyKeepsReady`) when its
 continuation does on the same parameters and the bound local is none of them (`fresh`): the
@@ -96,16 +96,15 @@ theorem BodyKeepsReady.letKept {primitives : CertiLean.Runtime.Primitives}
       decl.value later value → later = state)
     (law : BodyKeepsReady primitives parameters next) :
     BodyKeepsReady primitives parameters (.let decl next) := by
-  intro entryState _ _ erased frame inPlace ready execution
+  intro entryState _ _ frame ready execution
   obtain ⟨_, value, evaluated, run⟩ := (CertiLean.Exec.let_iff _ _ _ _ _ _).1 execution
   rw [kept _ _ _ evaluated] at run
-  refine law (entryState := entryState.write decl.fvarId value) erased frame
-    (fun address same => inPlace address same) ?_ run
+  refine law (entryState := entryState.write decl.fvarId value) frame ?_ run
   have reads : parameters.filterMap (entryState.write decl.fvarId value).read =
       parameters.filterMap entryState.read :=
     CertiLean.Runtime.State.filterMap_read_write fresh
   rw [reads]
-  exact ready.of_heap_eq (by cases erased <;> rfl) (by cases erased <;> rfl)
+  exact ready.of_heap_eq rfl rfl
 
 /-- A `let` of an erased value keeps worklists ready (`BodyKeepsReady`) when its continuation does
 on the same parameters, none of them the bound local (`BodyKeepsReady.letKept`). -/
@@ -270,21 +269,14 @@ theorem ReadyBody.keepsReady {primitives : CertiLean.Runtime.Primitives}
     {parameters : List FVarId} {code : Code .impure}
     (ready : ReadyBody primitives parameters code) :
     BodyKeepsReady primitives parameters code := by
-  intro entryState bodyState result erased frame _ entryReady execution
+  intro entryState bodyState result frame entryReady execution
   obtain ⟨member, heap, next⟩ := ReadyBody.returns execution ReadyJoins.empty ready rfl
   have fewer : CertiLean.Runtime.ArgumentsReady (result :: frame)
-      (erased.elim entryState entryState.eraseObject) true :=
+      entryState true :=
     ⟨entryReady.1.sub fun item =>
       ((List.singleton_sublist.2 member).append (List.Sublist.refl frame)).count_le item,
       entryReady.2⟩
-  cases erased with
-  | none => exact fewer.of_heap_eq heap next
-  | some address =>
-      exact fewer.of_heap_eq
-        (by
-          show bodyState.heap.erase address = entryState.heap.erase address
-          rw [heap])
-        next
+  exact fewer.of_heap_eq heap next
 
 /-- `keptLetValue value`: `value` is an erased value, a projection of an object, `usize` or scalar
 field, or a sharedness test, whose evaluation keeps the state in the model of every primitives

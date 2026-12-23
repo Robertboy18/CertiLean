@@ -1,7 +1,8 @@
 # Check exported `certified_decide` proofs
 
 The [challenge](Challenge.lean) imports only Lean's prelude. The
-[solution](../../tests/CertiLeanTest/Decide/Kernel.lean) uses plain `certified_decide`.
+[solution](../../tests/CertiLeanTest/Decide/Kernel.lean) uses `certified_decide` with
+`certified.kernelShare 0`, so that its proofs are from certified C code.
 Its `all_fact` proof depends on the checked Clight replay equation. The other two
 goals cover natural arithmetic and machine words.
 

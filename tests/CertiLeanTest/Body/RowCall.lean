@@ -17,7 +17,7 @@ primitives of the source model with the typed calls of the table
 (`EndToEnd.CalleeRow.withCalls`) and the profile whose field `rowResults` is
 `EndToEnd.CalleeRow.moduleResultTyped`, one kernel evaluation of `BodyModule.validate` on the
 witness `rowCall 0 leaf` certifies the body (`BodyModule.validate_sound`, through
-`BodyModule.checkRowCall_sound` and the body constructor `CalleeBodyReadyWith.rowCall`).
+`BodyModule.checkRowCall_sound` and the body constructor `BodyReadyWith.rowCall`).
 
 Rejections: the node `call` (a call of a declaration of the module) rejects the same body in the
 module `[mid]`, and the node `rowCall` rejects it in the module `[leaf, mid]`, where `leaf` is a

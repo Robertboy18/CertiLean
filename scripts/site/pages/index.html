@@ -15,7 +15,7 @@
   certified_decide</code></pre></div>
 <p>That proof checks. Now ask a different question. Does the C that Lean emits for <code>Array.allDiff</code> agree with the compiler’s intermediate code for every allowed input?</p>
 <div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Array.Basic</code></pre></div>
-<p>Look up <a href="{{name:Array.allDiff}}"><code>Array.allDiff</code></a> in the report. The checker gets stuck validating part of the function body. A successful run on one input can’t tell us what happens on every other path.</p>
+<p>Look up <a href="{{name:Array.allDiff}}"><code>Array.allDiff</code></a> in the report. The census lists it as {{block:array-result}}. A successful run on one input can’t tell us what happens on every other path.</p>
 <details class="more"><summary>Try three more closed decisions</summary>
 <div class="code"><pre><code>example : #[0, 1].map (· + 1) = #[1, 2] := by
   certified_decide
@@ -58,7 +58,7 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <p>Nothing particularly exciting about <code>x + 1</code>, of course. The nice part is that we're proving this about the C text Lean really emits, and for every runtime interface, so it doesn't depend on what the external C functions do.</p>
 {{block:readme-decide}}
 <h2>How much of Lean checks?</h2>
-<p>The census of commit {{block:census}} ({{block:date}}) checks the {{num:names}} names of Init and Std in Lean {{block:lean}}. <strong>{{pct:green/names}} are green</strong>, against {{pct:dec19:green/names}} on December 19. <a href="progress.html">See every name, by module</a>.</p>
+<p>The census of commit {{block:census}} ({{block:date}}) checks the {{num:names}} names of Init and Std in Lean {{block:lean}} that can be proved (<a href="never.html">{{num:never}} more never can</a>). <strong>{{pct:green/names}} are green</strong>, against {{pct:dec19:green/names}} on December 19. <a href="progress.html">See every name, by module</a>.</p>
 {{block:stats}}
 <h2>Read more</h2>
 <div class="cards"><a class="card" href="how.html"><div class="t">How it works</div><div class="d">What <code>certilean</code> does, the three claim levels, and what we trust.</div></a><a class="card" href="assembly.html"><div class="t">Down to assembly</div><div class="d">How the two CompCert packages connect a checked call to x86-64.</div></a><a class="card" href="compare.html"><div class="t">Comparison</div><div class="d">Verified compilers vs. a verified checker: CertiRocq, LeanExe and CertiLean.</div></a><a class="card" href="progress.html"><div class="t">Progress</div><div class="d">Every name of Init and Std, by module, with what it waits on.</div></a><a class="card" href="roadmap.html"><div class="t">Roadmap</div><div class="d">What's left, with good first tasks.</div></a><a class="card" href="start.html"><div class="t">Get started</div><div class="d">Build it, run <code>lake exe certify</code> on your own module, and the licenses.</div></a></div>

@@ -30,6 +30,14 @@ def claimTrees? (refines : Name) (added : Array Name) : Option Name :=
   let trees := refines.appendAfter "_trees"
   if added.contains trees then some trees else none
 
+/-- What the scope of a claim at arguments built from argument trees, or held as roots of emitted
+allocations, says of their scalar fields: a tree has a constructor and its object fields only, and
+its layout allocates the object with every scalar and `size_t` field zero (`ArgumentTree.layout`,
+`State.allocateConstructor`), as does `ClosureRootsReached.construct`. The memories of
+`ClosureEntryReached` and `ClosureStaticReached` have scalar fields of any values (`setScalar`). -/
+def zeroScalars : String :=
+  "every scalar and size_t field of their constructor objects is zero"
+
 /-- The hypotheses of `type` before its conclusion, through its binders, `let`s and the
 alternatives of a `match` (the function that is the last argument of an application whose head
 is not a constant of `stops`), and that conclusion. Bound variables stay loose. -/
@@ -54,7 +62,9 @@ for another statement:
   from them the types of the parameters (`ParametersTyped`), in place of `ParametersSpines` of the
   claim from reached memories;
 * on the counted route (`EndToEnd.CountedTreeRuns`), there is one tree per parameter and each
-  builds (`ArgumentTree.Builds`). -/
+  builds (`ArgumentTree.Builds`).
+
+The scope of both says that the scalar fields of the trees are zero (`zeroScalars`). -/
 def treesForm? (type : Expr) : Option (Array String × String) :=
   let run := `CertiLean.EndToEnd.ClosureRootsRun
   let counted := `CertiLean.EndToEnd.CountedTreeRuns
@@ -62,15 +72,16 @@ def treesForm? (type : Expr) : Option (Array String × String) :=
   let mentions (premise : Expr) (n : Name) := (premise.find? (·.isAppOf n)).isSome
   if conclusion.isAppOf counted then
     some (#["one argument tree per parameter", "ArgumentTree.Builds on each tree"],
-      "the run from the initial world, with the caller memory and the arguments laid out from the \
-        trees (EndToEnd.CountedTreeRuns)")
+      s!"the run from the initial world, with the caller memory and the arguments laid out from \
+        the trees (EndToEnd.CountedTreeRuns); {zeroScalars}")
   else if conclusion.isAppOf run &&
       premises.any (mentions · `CertiLean.Runtime.ArgumentTree.Spine) &&
       premises.any (·.isAppOf `CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped) then
     some (#["ArgumentTree.Spine on the trees at the forwarded spines",
       "ParametersTyped on the arguments laid out from the trees"],
-      "the run of the wrapper from the arguments laid out from the trees from any memory \
-        (ArgumentTree.layoutAll), whose forwarded values are owned roots (EndToEnd.ClosureRootsRun)")
+      s!"the run of the wrapper from the arguments laid out from the trees from any memory \
+        (ArgumentTree.layoutAll), whose forwarded values are owned roots \
+        (EndToEnd.ClosureRootsRun); {zeroScalars}")
   else none
 
 end CertiLeanCertify

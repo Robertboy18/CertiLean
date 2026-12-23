@@ -456,21 +456,26 @@ theorem closureApplicationLowering
       assignmentLowering
 
 /--
-**The closure-application `let` in the closure simulations at further entry premises.**
+**The closure-application `let` in the located simulations, before every Clight tail and at every
+lexical root.**
 
 For a `let x := f y₁ … yₙ` (`declaration.value = .fvar closure arguments`, `n = arity.value`) of
-an object type in the generated function `lowered.function`, every closure simulation of the
-continuation `next` at headroom `headroom`, fact `nextFact` and the further entry premises `extra`
-(`ClosureCountedRecursiveWith`) extends to the `let` at the same headroom and premises and the fact
-`fact`, at every result relation, under the premises of
-`LocatedEntryRelation.countedClosureApplicationLetRecursive` with the application contract at
-`extra` (`applications`, `CountedApplicationsRefineWith`), when every member of `extra` survives
-target-only activity that preserves every existing block (`preserves`, for the argument setup) and
-the assignment of a local block (`letAssigns`, `KeepsLetAssign`, for the store of the result).
-The members of `extra` cross the setup by `preserves`, the call by `applications`, and the store
-into the destination local by `letAssigns` at a call that changes nothing.
+an object type in the generated function `lowered.function`, every simulation of the continuation
+`next` whose entry premises are `CountsReady headroom`, `nextFact`, the closure blocks at `code`
+(`EmbeddedClosureHeapRelation`) and `extra` extends to the `let` at the same premises with `fact` in
+place of `nextFact`, at every result relation, Clight tail, lexical root and return type of the root
+frame, under the premises of `LocatedEntryRelation.countedClosureApplicationLetRecursive` with the
+application contract at `extra` and `within` (`applications`, `CountedApplicationsRefineWith`), when
+every member of `extra` survives target-only activity that preserves every existing block
+(`preserves`, for the argument setup) and the assignment of a local block (`letAssigns`,
+`KeepsLetAssign`, for the store of the result), and every member of `within` holds at every world
+that extends the root world and every memory that preserves the reserved blocks of the root frame
+(`rooted`). The members of `extra` cross the setup by `preserves`, the call by `applications`, and
+the store into the destination local by `letAssigns` at a call that changes nothing. Those of
+`within`, for example the once cells that the called functions read, hold before every call of the
+body, so they are no premises of the simulations.
 -/
-theorem ClosureCountedRecursiveWith.closureApplicationLet
+theorem LocatedRecursiveWith.closureApplicationLet
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -483,6 +488,9 @@ theorem ClosureCountedRecursiveWith.closureApplicationLet
     {rootAllocation : BlockAllocation}
     {reserved : Block → Prop}
     {rootMemory : Memory.State}
+    {returnType : Expr}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
     {sourceJoins : JoinEnv}
     {sourceResult : ExecResult (Runtime.model primitives)}
     {resultRelation :
@@ -497,7 +505,7 @@ theorem ClosureCountedRecursiveWith.closureApplicationLet
     {arguments : Array (Arg .impure)}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
-    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    {extra within : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
     (header :
       ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate LP64ClightContext.context
         runtimeHeader arity)
@@ -522,7 +530,7 @@ theorem ClosureCountedRecursiveWith.closureApplicationLet
           (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)))
     (applications :
       CountedApplicationsRefineWith runtime projectionIds code primitives.applyClosure headroom
-        extra)
+        (extra ++ within))
     (resultsObjects :
       ∀ {closureValue : Runtime.Value} {values : List Runtime.Value}
         {state finalState : Runtime.State} {result : Runtime.Value},
@@ -535,13 +543,32 @@ theorem ClosureCountedRecursiveWith.closureApplicationLet
         nextFact (evaluatedState.write declaration.fvarId value))
     (preserves : ∀ premise ∈ extra, KeepsPreserveTarget premise)
     (letAssigns : ∀ premise ∈ extra, KeepsLetAssign premise)
+    (rooted :
+      ∀ premise ∈ within, ∀ ⦃allocation : BlockAllocation⦄ ⦃state : Runtime.State⦄
+        ⦃memory : Memory.State⦄,
+        RootFrame.Premises (some ⟨reserved, rootMemory, returnType⟩) targetLocals
+            rootAllocation →
+          rootAllocation.Extends allocation →
+          rootMemory.PreservesReservedBlocks reserved memory → premise allocation state memory)
     (nextRecursive :
-      ClosureCountedRecursiveWith program runtime primitives projectionIds directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-        sourceJoins sourceResult resultRelation code headroom nextFact extra next) :
-    ClosureCountedRecursiveWith program runtime primitives projectionIds directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation code headroom fact extra (.let declaration next) := by
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) none program runtime
+        primitives projectionIds directContext lowered functionContinuation executionContinuation
+        targetLocals rootAllocation sourceJoins sourceResult resultRelation next clightTail root
+        (entryPremises :=
+          CountsReady headroom :: (fun _ sourceState _ => nextFact sourceState) ::
+            (fun allocation sourceState targetMemory =>
+              EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap
+                targetMemory) ::
+              extra)) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) none program runtime
+      primitives projectionIds directContext lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation (.let declaration next)
+      clightTail root
+      (entryPremises :=
+        CountsReady headroom :: (fun _ sourceState _ => fact sourceState) ::
+          (fun allocation sourceState targetMemory =>
+            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap targetMemory) ::
+            extra) := by
   intro reservedValid rootAvoids rootBelow localsUnreserved loweringState targetTemps allocation
     targetMemory sourceState located
   refine withEntryPremises_iff.mpr fun held => ?_
@@ -667,7 +694,11 @@ theorem ClosureCountedRecursiveWith.closureApplicationLet
         avoidsReserved := fun address below member =>
           member.elim (setup.finalRelation.runtime.avoidsReserved address below)
             (setupAvoids address below) }
-      setupCounts setupClosures setupExtra
+      setupCounts setupClosures
+      (fun premise member =>
+        (List.mem_append.mp member).elim (setupExtra premise) fun listed =>
+          rooted premise listed ⟨reservedValid, rootAvoids, rootBelow, localsUnreserved⟩
+            (rootExtension.trans setup.allocationExtension) setupFrame)
       (fun block member =>
         member.elim (fun ⟨_, _, lookup⟩ => setup.finalRelation.callerLocals.blockValid lookup)
           (fun isReserved => setupFrame.validBlock (reservedValid block isReserved)))
@@ -745,7 +776,8 @@ theorem ClosureCountedRecursiveWith.closureApplicationLet
     fun premise member =>
       letAssigns premise member callRelation.runtime outcome.finalRelation.runtime rfl
         (BlockAllocation.Extends.refl _) (Memory.State.PreservesExistingBlocks.refl _)
-        destinationLookup assignment (extraAfter premise member)
+        destinationLookup assignment
+        (extraAfter premise (List.mem_append_left _ member))
   -- The target steps of the statement.
   have destinationExprType :
       (ToClight.localExpr destination.generatedLocal.binding).typeOf =
@@ -776,7 +808,7 @@ theorem ClosureCountedRecursiveWith.closureApplicationLet
     simpa [ToClight.localExpr, destination.generatedLocal.kind, Clight.Expr.typeOf,
       clightModel] using assignment
   let continuation : ClightSemantics.Continuation (clightModel program runtime) :=
-    .sequence (Clight.Statement.sourceSeq (childClight ++ [])) executionContinuation
+    .sequence (Clight.Statement.sourceSeq (childClight ++ clightTail)) executionContinuation
   have resolution := target setup.finalTemps setup.finalMemory
   have findFunction :
       (clightModel program runtime).findFunction resolution.target.functionValue =
@@ -838,11 +870,12 @@ theorem ClosureCountedRecursiveWith.closureApplicationLet
             (.assign (ToClight.localExpr destination.generatedLocal.binding)
               (.tempVariable fresh.identifier
                 (RuntimeHeaderClight.objectPointerType LP64ClightContext.context))))
-          (.sequence (Clight.Statement.sourceSeq (childClight ++ [])) executionContinuation)
+          (.sequence (Clight.Statement.sourceSeq (childClight ++ clightTail))
+            executionContinuation)
           targetLocals targetTemps targetMemory)
         _
         (.executing lowered.function .skip
-          (.sequence (Clight.Statement.sourceSeq (childClight ++ [])) executionContinuation)
+          (.sequence (Clight.Statement.sourceSeq (childClight ++ clightTail)) executionContinuation)
           targetLocals (setup.finalTemps.set fresh.identifier resultValue) finalMemory) :=
     ClightSemantics.Steps.sequence_then lowered.function _ _ continuation targetLocals
       targetLocals targetTemps (setup.finalTemps.set fresh.identifier resultValue) targetMemory
@@ -897,6 +930,87 @@ theorem ClosureCountedRecursiveWith.closureApplicationLet
       (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
       (emitBasicBlock_let_singleton notTail prefixEmission child.simulation.emission)
       statementLowering steps (by simp)⟩
+
+/--
+**The closure-application `let` in the closure simulations at further entry premises**:
+`LocatedRecursiveWith.closureApplicationLet` for `ClosureCountedRecursiveWith`, the simulations at
+no Clight tail and no lexical root.
+-/
+theorem ClosureCountedRecursiveWith.closureApplicationLet
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {code : Name → Value}
+    {runtimeHeader : Program.HeaderBoundary}
+    {arity : ClosureApplicationHeaderClight.FixedArity}
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+    {closure : FVarId}
+    {arguments : Array (Arg .impure)}
+    {headroom : Nat}
+    {fact nextFact : Runtime.State → Prop}
+    {extra : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    (header :
+      ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate LP64ClightContext.context
+        runtimeHeader arity)
+    (value_eq : declaration.value = .fvar closure arguments)
+    (size_eq : arguments.size = arity.value)
+    (objectType : Direct.ofImpureType declaration.type = .ok Surface.CType.leanObjectPointer)
+    (notTail : Direct.isTailCall directContext (.let declaration next) = false)
+    (target :
+      ∀ (temps : ClightSemantics.TempEnvironment (clightModel program runtime))
+        (memory : Memory.State),
+        ClosureApplicationExecution.FixedResolvedTarget (clightModel program runtime) targetLocals
+          temps memory LP64ClightContext.context arity header)
+    (argumentsSetup :
+      CallArgumentsSetups primitives program runtime projectionIds directContext targetLocals
+        (.fvar closure :: arguments.toList)
+        (List.replicate (arity.value + 1)
+          (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)))
+    (bounded : arguments.size ≤ directContext.closureMaxArgs)
+    (argumentTypes :
+      CallArgumentTypes directContext (.fvar closure :: arguments.toList)
+        (List.replicate (arity.value + 1)
+          (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)))
+    (applications :
+      CountedApplicationsRefineWith runtime projectionIds code primitives.applyClosure headroom
+        extra)
+    (resultsObjects :
+      ∀ {closureValue : Runtime.Value} {values : List Runtime.Value}
+        {state finalState : Runtime.State} {result : Runtime.Value},
+        primitives.applyClosure closureValue values state finalState result → result.IsObject)
+    (transport :
+      ∀ {sourceState evaluatedState : Runtime.State} {value : Runtime.Value},
+        fact sourceState → CountsFit headroom sourceState →
+        EvalLet (Runtime.model primitives) sourceState declaration.type declaration.value
+          evaluatedState value →
+        nextFact (evaluatedState.write declaration.fvarId value))
+    (preserves : ∀ premise ∈ extra, KeepsPreserveTarget premise)
+    (letAssigns : ∀ premise ∈ extra, KeepsLetAssign premise)
+    (nextRecursive :
+      ClosureCountedRecursiveWith program runtime primitives projectionIds directContext lowered
+        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+        sourceJoins sourceResult resultRelation code headroom nextFact extra next) :
+    ClosureCountedRecursiveWith program runtime primitives projectionIds directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
+      sourceJoins sourceResult resultRelation code headroom fact extra (.let declaration next) :=
+  LocatedRecursiveWith.closureApplicationLet (within := []) header value_eq size_eq objectType
+    notTail target argumentsSetup bounded argumentTypes (by rwa [List.append_nil]) resultsObjects
+    transport preserves letAssigns (fun _ listed => nomatch listed) nextRecursive
 
 namespace LocatedEntryRelation
 
@@ -1018,8 +1132,8 @@ theorem MatchedApplyClosure.isObject
     (applied : MatchedApplyClosure call closure arguments state finalState result) :
     result.IsObject := by
   rcases applied with
-    ⟨⟨_, _, _, _, _, _, _, _, _, _, _, run, _⟩, -⟩ |
-      ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, _, run, _⟩, -⟩
+    ⟨_, _, _, _, _, _, _, _, _, _, run⟩ |
+      ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, run⟩, -⟩
   · exact results run
   · exact results run
 

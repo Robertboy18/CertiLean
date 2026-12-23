@@ -26,13 +26,15 @@ every invariant (all programs, not one example):
   `good` in every module that declares no name whose canonical name is `Int.natAbs`;
 * `reads_of_mpzTied` and `admits_of_mpzTiedRoute`: the premises `reads` and `admits` of
   `natAbs_callReturn` at the tie `MpzTied`;
-* `natAbsKept_dropped`: at `CountsReady 0` and the tie `MpzTied` of a ghost with the frame law,
-  at every count of the argument (a count without room included, which becomes `stuck`), the
-  state after `NatAbsKept` is related, with the counts and the tie, to the memory `dropped` of the
-  C reference (the dropped count word stored on a nonnegative heap argument, the memory itself
-  otherwise), which meets the premises `counted` and `otherwise` of `natAbs_callReturn`;
+* `natAbsKept_dropped`: at `CountsReady 0` and every tie that survives an increment and a decrement
+  with their count writes, at every count of the argument (a count without room included, which
+  becomes `stuck`), the state after `NatAbsKept` is related, with the counts and the tie, to the
+  memory `dropped` of the C reference (the dropped count word stored on a nonnegative heap argument,
+  the memory itself otherwise), which meets the premises `counted` and `otherwise` of
+  `natAbs_callReturn`;
 * `returns_of_withCounts`: the premise `returns` of `clightCallRunAt` for the Clight1
-  `lean_nat_abs` at `WithCounts 0` of the tie, at every count of the argument;
+  `lean_nat_abs` at `WithCounts 0` of every such tie that gives `MpzTied`, at every count of the
+  argument;
 * `callsRefineAt_counted`: the call route holds on the Clight1 `lean_nat_abs` at the invariant
   `WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)` of the counted route.
 -/
@@ -239,32 +241,32 @@ theorem _root_.CertiLean.Runtime.RefCount.Encodes.live
 /--
 **The memory of the reference of `lean_nat_abs` under the counts.** Let the C value `x` be related
 to a source value `va` that represents `i`, at a world related to `memory` with the counts
-`CountsReady 0` and the tie `MpzTied ghost entry` of a ghost with the frame law. For the source
-state `kept` after `Source.Model.NatAbsKept`, at every count (a count without room included, which
-becomes `stuck`), there is a memory `dropped` related to `kept` with the counts and the tie that
-keeps the reserved blocks of `memory`. On a nonnegative heap argument of a counted object it is
-`memory` with the word `rc'` stored in the writable count of the block of the argument, where one
-increment and one drop take the count word `rc` there to `rc'` (`AllocationStateRelation.increment`
-at the store of the increment, then `AllocationStateRelation.decrement`,
-`CountsReady.increment_zero` and `CountsReady.decrement`, `MpzGhost.Framed.keepsIncrementZero` and
-`MpzGhost.Framed.keepsDecrement`, and `Memory.State.store_store`); on an uncounted object the count
-word is 0, the source steps keep the state (`State.replaceObject_withReferences_self`) and it is
-`memory`; otherwise it is `memory`. So it meets the premises `counted` and `otherwise` of
-`natAbs_callReturn`.
+`CountsReady 0` and a tie `good` that survives an increment and a decrement with their count writes
+(`increments`, `decrements`). For the source state `kept` after `Source.Model.NatAbsKept`, at every
+count (a count without room included, which becomes `stuck`), there is a memory `dropped` related to
+`kept` with the counts and the tie that keeps the reserved blocks of `memory`. On a nonnegative heap
+argument of a counted object it is `memory` with the word `rc'` stored in the writable count of the
+block of the argument, where one increment and one drop take the count word `rc` there to `rc'`
+(`AllocationStateRelation.increment` at the store of the increment, then
+`AllocationStateRelation.decrement`, `CountsReady.increment_zero` and `CountsReady.decrement`, and
+`Memory.State.store_store`); on an uncounted object the count word is 0, the source steps keep the
+state (`State.replaceObject_withReferences_self`) and it is `memory`; otherwise it is `memory`. So it
+meets the premises `counted` and `otherwise` of `natAbs_callReturn`. The tie `MpzTied` of a ghost with
+the frame law is one (`MpzGhost.Framed.keepsIncrementZero`, `MpzGhost.Framed.keepsDecrement`).
 -/
-theorem natAbsKept_dropped {ghost : MpzGhost} (framed : ghost.Framed) {entry : BlockAllocation}
+theorem natAbsKept_dropped {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (increments : KeepsIncrementZero good) (decrements : KeepsDecrement good)
     {projectionIds : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
     {allocation : BlockAllocation} {state kept : CertiLean.Runtime.State}
     {memory : Memory.State}
     (relation : AllocationStateRelation projectionIds reserved allocation state memory)
-    (counts : CountsReady 0 allocation state memory)
-    (tied : MpzTied ghost entry allocation state memory) {va : CertiLean.Runtime.Value}
-    {x : Value} {i : Int} (rep : Source.Model.IntRep state i va)
+    (counts : CountsReady 0 allocation state memory) (tied : good allocation state memory)
+    {va : CertiLean.Runtime.Value} {x : Value} {i : Int} (rep : Source.Model.IntRep state i va)
     (related : allocation.ValueRelation va x)
     (step : Source.Model.NatAbsKept i va state kept) :
     ∃ dropped : Memory.State,
       AllocationStateRelation projectionIds reserved allocation kept dropped ∧
-        CountsReady 0 allocation kept dropped ∧ MpzTied ghost entry allocation kept dropped ∧
+        CountsReady 0 allocation kept dropped ∧ good allocation kept dropped ∧
         memory.PreservesReservedBlocks reserved dropped ∧
         (0 ≤ i → ∀ block : Block, x = .pointer block Offset.zero →
           memory.validBlock block ∧ ∃ rc rc' : Int32, DecRef.CountAt memory block Offset.zero rc ∧
@@ -349,8 +351,8 @@ theorem natAbsKept_dropped {ghost : MpzGhost} (framed : ghost.Framed) {entry : B
       refine ⟨dropped, middleRelation.decrement drop dropEffect,
         (counts.increment_zero relation small incrementStep effect).decrement middleRelation drop
           dropEffect,
-        framed.keepsDecrement entry middleRelation drop dropEffect
-          (framed.keepsIncrementZero entry relation small incrementStep effect tied),
+        decrements middleRelation drop dropEffect
+          (increments relation small incrementStep effect tied),
         Memory.State.PreservesReservedBlocks.store
           (relation.avoidsReserved address (relation.heapAddressBelow found)) stored,
         fun _ block pointer => ?_, fun other => ?_⟩
@@ -369,13 +371,14 @@ theorem natAbsKept_dropped {ghost : MpzGhost} (framed : ghost.Framed) {entry : B
 **The `returns` premise of `clightCallRunAt` for the Clight1 `lean_nat_abs` under the counts.** In
 every program and at every runtime with the call targets, layers and contracts of
 `natAbs_callReturn`, for a ghost with the frame law and a function `negFunction` of `lean_int_neg`
-with the return `IntArithRun.ReturnsEval`: at the invariant `WithCounts 0 (MpzTied ghost entry)`,
-when the tie gives the contracts of `Contract.NatAbs.family` (`admits`) and of
-`Contract.IntArith.family` (`intAdmits`) in every memory whose frontier is not below that of the
-call memory, the call of `lean_nat_abs` on every C value related to an argument `va` that
-represents `i` returns `i.natAbs` past the memory `dropped` of `natAbsKept_dropped`, which is
-related to the source state after `Source.Model.NatAbsKept` with the counts and the tie, at every
-count of the argument: `natAbs_callReturn` with `reads_of_mpzTied` and
+with the return `IntArithRun.ReturnsEval`: at the invariant `WithCounts 0 good` of every tie `good`
+that gives the tie `MpzTied ghost entry` (`tie`) and survives an increment and a decrement with their
+count writes (`increments`, `decrements`), when `MpzTied` gives the contracts of
+`Contract.NatAbs.family` (`admits`) and of `Contract.IntArith.family` (`intAdmits`) in every memory
+whose frontier is not below that of the call memory, the call of `lean_nat_abs` on every C value
+related to an argument `va` that represents `i` returns `i.natAbs` past the memory `dropped` of
+`natAbsKept_dropped`, which is related to the source state after `Source.Model.NatAbsKept` with the
+counts and the tie, at every count of the argument: `natAbs_callReturn` with `reads_of_mpzTied` and
 `negReturns_of_returnsEval`.
 -/
 theorem returns_of_withCounts {ids : NatAbsClight.Identifiers}
@@ -414,7 +417,13 @@ theorem returns_of_withCounts {ids : NatAbsClight.Identifiers}
     (framed : ghost.Framed)
     (negReturns :
       IntArithRun.ReturnsEval program runtime ghost (IntArithRun.intOp .neg) negFunction)
-    {entry : BlockAllocation} {projectionIds : ProjectionHeaderClight.Identifiers}
+    {entry : BlockAllocation}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (tie : ∀ ⦃allocation : BlockAllocation⦄ ⦃state : CertiLean.Runtime.State⦄
+      ⦃memory : Memory.State⦄,
+      good allocation state memory → MpzTied ghost entry allocation state memory)
+    (increments : KeepsIncrementZero good) (decrements : KeepsDecrement good)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
     {state : CertiLean.Runtime.State} {va : CertiLean.Runtime.Value}
     (admits : ∀ ⦃reserved : Block → Prop⦄ ⦃allocation : BlockAllocation⦄ ⦃memory : Memory.State⦄,
       AllocationStateRelation projectionIds reserved allocation state memory →
@@ -430,25 +439,25 @@ theorem returns_of_withCounts {ids : NatAbsClight.Identifiers}
     ∀ ⦃reserved : Block → Prop⦄ ⦃allocation : BlockAllocation⦄ ⦃memory : Memory.State⦄
       ⦃x : Value⦄ ⦃i : Int⦄ ⦃kept : CertiLean.Runtime.State⦄,
       AllocationStateRelation projectionIds reserved allocation state memory →
-        WithCounts 0 (MpzTied ghost entry) allocation state memory →
+        WithCounts 0 good allocation state memory →
           allocation.ValueRelation va x → Source.Model.IntRep state i va →
             Source.Model.NatAbsKept i va state kept →
               ∃ dropped : Memory.State,
                 AllocationStateRelation projectionIds reserved allocation kept dropped ∧
-                  WithCounts 0 (MpzTied ghost entry) allocation kept dropped ∧
+                  WithCounts 0 good allocation kept dropped ∧
                   memory.PreservesReservedBlocks reserved dropped ∧
                   NatArithRun.CallReturnsNatAfter program runtime ghost
                     (NatAbsClight.function Contract.NatComparison.objectPointer ids) [x] memory
                     dropped i.natAbs := by
   intro _ _ _ _ _ _ relation holds related rep step
   obtain ⟨dropped, droppedRelation, droppedCounts, droppedTied, frame, counted, otherwise⟩ :=
-    natAbsKept_dropped framed relation holds.1 holds.2 rep related step
+    natAbsKept_dropped increments decrements relation holds.1 holds.2 rep related step
   exact ⟨dropped, droppedRelation, ⟨droppedCounts, droppedTied⟩, frame,
     natAbs_callReturn slice isScalar refCounts bigTarget boxTarget compareSlice lessTarget
       incTarget negTarget negSignature toNatTarget compareContracts contracts framed
-      (reads_of_mpzTied framed relation holds.2 rep related) counted otherwise
-      (fun _ => negReturns_of_returnsEval negReturns (intAdmits relation holds.2))
-      (admits relation holds.2)⟩
+      (reads_of_mpzTied framed relation (tie holds.2) rep related) counted otherwise
+      (fun _ => negReturns_of_returnsEval negReturns (intAdmits relation (tie holds.2)))
+      (admits relation (tie holds.2))⟩
 
 /--
 **A source step of `Int.natAbs` runs on the Clight1 `lean_nat_abs` under the counts, at every ghost
@@ -509,7 +518,8 @@ theorem clightCallRunAt_countedRoute {ids : NatAbsClight.Identifiers}
   clightCallRunAt
     (returns_of_withCounts slice isScalar refCounts bigTarget boxTarget compareSlice lessTarget
       incTarget negTarget negSignature toNatTarget compareContracts contracts route.framed
-      negReturns
+      negReturns (fun _ _ _ tied => tied) (route.framed.keepsIncrementZero entry)
+      (route.framed.keepsDecrement entry)
       (fun _ _ _ relation tied _ grown =>
         admits_of_mpzTiedRoute Contract.NatAbs.family relation tied grown)
       (fun _ _ _ relation tied _ grown =>

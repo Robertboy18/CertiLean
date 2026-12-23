@@ -276,7 +276,7 @@ of `P` has the name; the parameter count is the argument count; the arguments at
 parameters (`presentBy dropped`) are variables with the parameter types of the definition; and
 the function type of the emitted call translates to that of the definition. -/
 def checkExternCall {program : CheckedProgram} {runtime : Runtime.Interface}
-    (callee : GeneratedCallee program runtime) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime) (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) (name : Name)
     (arguments : Array (Arg .impure)) (identifier : Clight.Ident) (definition : Clight.Fundef)
     (symbol : String) (dropped : List Bool) (resultScalar : Option Name) : Bool :=
@@ -335,7 +335,7 @@ in `callees`, and the `let` passes `checkExternCall` at that definition, at the 
 `op.symbol`, at the parameters that `op.dropped` marks (`ArrayOp.dropped`: the erased type
 argument of an `Array` extern) and at the scalar result of `op` (`ArrayOp.resultScalar`). -/
 def ArrayCallees.checkCall {program : CheckedProgram} {runtime : Runtime.Interface}
-    (callees : ArrayCallees program) (callee : GeneratedCallee program runtime)
+    (callees : ArrayCallees program) (callee : JoinedCallee program runtime)
     (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
   match declaration.value with
   | .fap name arguments =>
@@ -371,10 +371,10 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {program : CheckedProgram} {runtime : Runtime.Interface}
   {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
   {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-  {callee : GeneratedCallee program runtime} {counted : Bool}
+  {callee : JoinedCallee program runtime} {counted : Bool}
   {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-  {tails drops : Bool}
+  {tails drops applies : Bool}
 
 /-- **`checkExternCall` is sound.** A `let` of `name arguments` that passes `checkExternCall` at
 a function `definition` of `program` at `identifier`, the identifier of `symbol` in the LP64
@@ -513,10 +513,10 @@ theorem ArrayCallees.checkCall_sound (callees : ArrayCallees program)
           Source.Model.Prim name arguments state finalState result)
     (checked : callees.checkCall callee P declaration next = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold ArrayCallees.checkCall at checked
   split at checked
   · rename_i name arguments valueShape
@@ -559,7 +559,7 @@ runtime functions, followed by `next`: the value is the full application of `op.
 context (`functionAt`), and the `let` passes `checkExternCall` at that function, at the C name
 `op.symbol`, with no dropped parameter and a result that emits to `lean_object *`. -/
 def _root_.CertiLean.Source.Model.NatCallOp.checkCall (program : CheckedProgram)
-    {runtime : Runtime.Interface} (callee : GeneratedCallee program runtime)
+    {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
     (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
   match declaration.value with
   | .fap name arguments =>
@@ -609,10 +609,10 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {program : CheckedProgram} {runtime : Runtime.Interface}
   {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
   {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-  {callee : GeneratedCallee program runtime} {counted : Bool}
+  {callee : JoinedCallee program runtime} {counted : Bool}
   {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-  {tails drops : Bool}
+  {tails drops applies : Bool}
 
 /-- **`NatCallOp.checkCall` is sound.** In a program with distinct definition names, at every
 primitives whose calls are modeled extern steps (`externCalls`), a `let` that passes
@@ -630,10 +630,10 @@ theorem _root_.CertiLean.Source.Model.NatCallOp.checkCall_sound
           Source.Model.Prim name arguments state finalState result)
     (checked : Source.Model.NatCallOp.checkCall program callee P declaration next = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) := by
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
   unfold Source.Model.NatCallOp.checkCall at checked
   split at checked
   · rename_i name arguments valueShape

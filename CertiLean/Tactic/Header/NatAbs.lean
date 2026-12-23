@@ -267,15 +267,6 @@ namespace CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
-/-- The count write of an increment of the object at `block` changes no other block. -/
-theorem RefCountRuntimeLayer.IncrementMemory.agreesAt_of_ne {memory incremented : Memory.State}
-    {block other : Block} {n : USize}
-    (increment : RefCountRuntimeLayer.IncrementMemory memory block n incremented)
-    (ne : other ≠ block) : memory.AgreesAt incremented other := by
-  obtain ⟨_, _, stored | ⟨_, rfl⟩⟩ := increment
-  · exact Memory.State.store_agreesAt_of_ne ne stored
-  · exact Memory.State.AgreesAt.refl _ _
-
 /-- The increment by `n` of the count `rc` of the object at `block` leaves the count
 `RcModel.incRefN rc n` there. -/
 theorem RefCountRuntimeLayer.IncrementMemory.countAt {memory incremented : Memory.State}

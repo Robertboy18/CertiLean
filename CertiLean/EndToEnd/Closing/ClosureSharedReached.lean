@@ -107,8 +107,7 @@ for every program:
   `ClosureSharedReached.exists_returnReady`: with released closures, so does a run from a memory
   whose roots are all the arguments, when the body runs keep worklists ready (`CallsKeepReady`,
   which `RunCallTarget.bodyRuns_keepsReadyWith` derives from the law of the body,
-  `BodyKeepsReady`, with the erased closure kept in place (`BodyKeepsReady.returned` for a body
-  that returns its one owned local), and
+  `BodyKeepsReady` (`BodyKeepsReady.returned` for a body that returns its one owned local), and
   `RunCallTarget.bodyRuns_keepsReadyClosed` in the closed model of every module from the laws of
   its bodies at calls that keep worklists ready, `Primitives.closeCallsAt_keepsReady`).
   The three take their final step of the class from
@@ -752,7 +751,7 @@ theorem ClosureSharedReached.calledReady
     (ready : ClosureCallerReady projectionIds code later returnState laterMemory) :
     ClosureSharedReached projectionIds program code true (increments + extra) later returnState
       laterMemory (result :: rest) :=
-  .returned reached (calls called none rest fun _ none => nomatch none) bounded grown ready
+  .returned reached (calls called rest) bounded grown ready
 
 /-- **A closure application that keeps worklists ready.** From every `ClosureSharedReached` with
 released closures whose roots are a closure, its arguments and `rest`, a source application of a
@@ -1017,20 +1016,18 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.bodyRuns_s
 
 /-- `BodyKeepsReady primitives parameters code`: the law of a body with released closures. Every
 terminating execution of `code` in the model of `primitives`, from an entry state where the values
-of the locals `parameters` and a frame `frame` form an `ArgumentsReady` worklist, with the erased
-closure `erased` (if any) erased from the state and kept in place by the execution, returns a
-result that forms one with `frame`, in the final state with the same closure erased. -/
+of the locals `parameters` and a frame `frame` form an `ArgumentsReady` worklist, returns a result
+that forms one with `frame` in the final state. An applied closure is released before the call, so
+the law names none. -/
 def BodyKeepsReady (primitives : CertiLean.Runtime.Primitives) (parameters : List FVarId)
     (code : Code .impure) : Prop :=
   ∀ ⦃entryState bodyState : CertiLean.Runtime.State⦄ ⦃result : CertiLean.Runtime.Value⦄
-    (erased : Option CertiLean.Runtime.Address) (frame : List CertiLean.Runtime.Value),
-    (∀ address, erased = some address → bodyState.heap address = entryState.heap address) →
-      CertiLean.Runtime.ArgumentsReady (parameters.filterMap entryState.read ++ frame)
-          (erased.elim entryState entryState.eraseObject) true →
-        Exec (CertiLean.Runtime.model primitives) JoinEnv.empty entryState code
-            (.returned result bodyState) →
-          CertiLean.Runtime.ArgumentsReady (result :: frame)
-            (erased.elim bodyState bodyState.eraseObject) true
+    (frame : List CertiLean.Runtime.Value),
+    CertiLean.Runtime.ArgumentsReady (parameters.filterMap entryState.read ++ frame)
+        entryState true →
+      Exec (CertiLean.Runtime.model primitives) JoinEnv.empty entryState code
+          (.returned result bodyState) →
+        CertiLean.Runtime.ArgumentsReady (result :: frame) bodyState true
 
 /-- A body that returns its one owned local keeps worklists ready (`BodyKeepsReady`): its
 execution keeps the state of its entry and returns the value of the local. For every primitives
@@ -1038,7 +1035,7 @@ and local. -/
 theorem BodyKeepsReady.returned {primitives : CertiLean.Runtime.Primitives}
     (localId : FVarId) :
     BodyKeepsReady primitives [localId] (.return localId) := by
-  intro entryState _ _ _ _ _ ready execution
+  intro entryState _ _ _ ready execution
   obtain ⟨value, readValue, returned⟩ := (CertiLean.Exec.return_iff _ _ _ _ _).1 execution
   have readValue : entryState.read localId = some value := readValue
   cases returned
@@ -1058,25 +1055,17 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.RunCallTarget.bodyRuns_k
     (run : BodyKeepsReady primitives (declaration.params.toList.map Param.fvarId) code)
     (nodup : (declaration.params.toList.map fun param => param.fvarId.name).Nodup) :
     CallsKeepReady (RunCallTarget.bodyRuns primitives declaration code) := by
-  intro _ arguments state _ result called erased frame inPlace ready
+  intro _ arguments state _ result called frame ready
   obtain ⟨_, entryState, bodyState, bound, execution, rfl⟩ := called
   obtain ⟨read, heap, next, _⟩ :=
     CertiLean.Runtime.State.filterMap_read_of_bindParams nodup bound
   have entry :
       CertiLean.Runtime.ArgumentsReady
         ((declaration.params.toList.map Param.fvarId).filterMap entryState.read ++ frame)
-        (erased.elim entryState entryState.eraseObject) true := by
+        entryState true := by
     rw [read]
-    cases erased with
-    | none => exact ready.of_heap_eq heap next
-    | some address =>
-      exact ready.of_heap_eq
-        (show entryState.heap.erase address = state.heap.erase address by rw [heap]; try rfl) next
-  have after := run erased frame
-    (fun address named => by rw [heap]; exact inPlace address named) entry execution
-  cases erased with
-  | none => exact after.of_heap_eq rfl rfl
-  | some address => exact after.of_heap_eq rfl rfl
+    exact ready.of_heap_eq heap next
+  exact (run frame entry execution).of_heap_eq rfl rfl
 
 /-- **The closed model of a module keeps worklists ready, from the laws of its bodies.** Every call
 of `primitives.closeCallsAt globals P` keeps worklists ready with released closures
@@ -1103,12 +1092,9 @@ theorem _root_.CertiLean.Runtime.Primitives.closeCallsAt_keepsReady
     (rt := CertiLean.Runtime.model (primitives.withPartialApply globals))
     (T := fun (_ : Name) (arguments : List CertiLean.Runtime.Value)
         (state returnState : CertiLean.Runtime.State) (result : CertiLean.Runtime.Value) =>
-      ∀ (erased : Option CertiLean.Runtime.Address) (frame : List CertiLean.Runtime.Value),
-        (∀ address, erased = some address → returnState.heap address = state.heap address) →
-          CertiLean.Runtime.ArgumentsReady (arguments ++ frame)
-              (erased.elim state state.eraseObject) true →
-            CertiLean.Runtime.ArgumentsReady (result :: frame)
-              (erased.elim returnState returnState.eraseObject) true)
+      ∀ frame : List CertiLean.Runtime.Value,
+        CertiLean.Runtime.ArgumentsReady (arguments ++ frame) state true →
+          CertiLean.Runtime.ArgumentsReady (result :: frame) returnState true)
     (fun _ _ _ _ _ step => base step)
     (fun R _ inner declaration member body value arguments state entryState result bodyState
         bound run => by

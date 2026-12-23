@@ -36,7 +36,8 @@ to 0, with the premise `Runtime.ArgumentsReady` of the arguments, which `keepOr_
 satisfies on a real argument state.
 
 `firstOwn` projects a field of the result of a call and then releases that result; the run check
-has no call node and the counted route takes no nonpersistent decrement, so it stays rejected.
+has no call node and the counted route before the last passes takes no nonpersistent decrement, so
+the earlier routes reject it. The counted route of the last passes certifies it.
 
 `keepOrNo` releases its parameter with a nonpersistent decrement and reads a ground static, an
 extracted closed term: the run-check route certifies it beside the statics that it reads, and
@@ -118,14 +119,23 @@ structure Lists where
 def own (p : Lists) : Lists := ⟨p.second, p.first⟩
 
 /-- The first list of `own p`: the body releases `own p` after the projection. The run check has
-no call node, so the run-check route does not take the body. -/
+no call node, so the run-check route does not take the body; the counted route of the last
+passes does. -/
 def firstOwn (p : Lists) : List Nat := (own p).first
 
 /--
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.CountedProjectionTests.firstOwn (witness hole, without node checks): let _x.12 := CertiLean.Tactic.CountedProjectionTests.own p.11; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes firstOwn
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean firstOwn
+example := (firstOwn.certified.refines :
+  EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _)
 
 /-- The lists, or one list. -/
 inductive Two where

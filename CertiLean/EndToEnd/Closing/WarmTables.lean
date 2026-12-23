@@ -191,6 +191,44 @@ theorem of_tablesUnmapped {functions : Name → Option Clight.Function}
   · exact Option.isNone_iff_eq_none.mp (checked.1 entry member)
   · exact Option.isNone_iff_eq_none.mp (checked.2 entry member)
 
+/-- `functions` without the names of the entries of the table of statics `pointers` and of the
+table of once cells `cells`, whose values the claims read from the memory. -/
+def withoutTables (functions : Name → Option Clight.Function)
+    (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) : Name → Option Clight.Function :=
+  fun name =>
+    if pointers.any (·.1 == name) then none
+    else if cells.any (·.1 == name) then none
+    else functions name
+
+/-- `withoutTables` has only entries of the map. -/
+theorem eq_some_of_withoutTables {functions : Name → Option Clight.Function}
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {name : Name}
+    {function : Clight.Function}
+    (found : withoutTables functions pointers cells name = some function) :
+    functions name = some function := by
+  unfold withoutTables at found
+  split at found
+  · cases found
+  · split at found
+    · cases found
+    · exact found
+
+/-- `withoutTables` maps no name of the tables. -/
+theorem withoutTables_unmapped (functions : Name → Option Clight.Function)
+    (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) :
+    tablesUnmapped (withoutTables functions pointers cells) pointers cells = true := by
+  rw [tablesUnmapped, Bool.and_eq_true, List.all_eq_true, List.all_eq_true]
+  refine ⟨fun entry found => ?_, fun entry found => ?_⟩
+  · have listed : (pointers.any fun other => other.1 == entry.1) = true :=
+      List.any_eq_true.mpr ⟨entry, found, beq_self_eq_true entry.1⟩
+    simp only [withoutTables, listed, ↓reduceIte, Option.isNone_none]
+  · have listed : (cells.any fun other => other.1 == entry.1) = true :=
+      List.any_eq_true.mpr ⟨entry, found, beq_self_eq_true entry.1⟩
+    simp only [withoutTables, listed, ↓reduceIte, ite_self, Option.isNone_none]
+
 namespace Input
 
 variable {input : Input}

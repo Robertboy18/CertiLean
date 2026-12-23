@@ -102,7 +102,7 @@ theorem array_represented (projectionIds : ProjectionHeaderClight.Identifiers) :
       (CertiLean.Source.Model.ArrayOp.arrayObject_valid (by decide) fun _ mem => by simp at mem)
       (fun _ _ _ equal => nomatch equal) valid,
     represented_single ⟨⟨⟨1, exclusive, by decide, by decide⟩, fun _ =>
-      CertiLean.Tactic.Certify.ArrayCall.arrayAllocationMemory_countWritable allocated⟩, [], block,
+      CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayAllocationMemory_countWritable allocated⟩, [], block,
       fun _ he _ => absurd he (Nat.not_lt_zero _)⟩⟩
 
 /-- The state with the string `text` at address 0 and the array `#[text]` at address 1, whose
@@ -207,7 +207,7 @@ theorem arrayOfString_represented (projectionIds : ProjectionHeaderClight.Identi
         CertiLean.Tactic.Certify.ArrayCall.ArrayBlock.of_rep rep fields writable exclusive,
         fun i he hv => ?_⟩
       · exact (Contract.ArrayPushes.validAccess pushes _ _ _ _).trans
-          (CertiLean.Tactic.Certify.ArrayCall.arrayAllocationMemory_countWritable emptied)
+          (CertiLean.CompCert.V318.Concrete.Runtime.Contract.arrayAllocationMemory_countWritable emptied)
       · match i, he with
         | 0, _ => exact ⟨.heap 0, Nat.zero_lt_two⟩
   · exact .cons ⟨.heap 1, Nat.one_lt_two⟩ .nil

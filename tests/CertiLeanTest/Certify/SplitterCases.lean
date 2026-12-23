@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Blocks on the tail of a list parameter
@@ -133,6 +134,14 @@ def appTail (h0 : Unit → Nat × List Nat) (h1 : Unit → Nat) (h2 : Nat → Na
 
 /-- error: certilean: G (residual): callee: the body validator leaves 2 holes in the body of CertiLean.Tactic.SplitterCasesTests.appTail (witness value (rc (rc (cases [rc (hole), rc (value (rc (rc (hole))))]))), without node checks): let _x.7 := h1.2 _uniq.4; let _x.9 := h2.3 _uniq.8; the search has no case for these nodes, and the search with node checks leaves a hole at each of them or above it, so certify stops before the kernel evaluation -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes appTail
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean appTail
+example := (appTail.certified.refines :
+  EndToEnd.HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 end CertiLean.Tactic.SplitterCasesTests

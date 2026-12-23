@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `cases` on fields of a structure parameter, with comparisons of the contract registry
@@ -20,9 +21,8 @@ program and every shape context; `Span.exact` is one example. `Constraint.isImpo
 `Constraint.isExact` make the same `cases` on fields of type `Option Int` and compare by
 `Int.decLt` and `Int.decEq`; the same claim holds.
 
-`Span.width` subtracts by `Nat.sub`, which is no comparison of the contract registry: it stays
-rejected. `Span.both` makes no call at all, and the contract route only runs on bodies with calls
-of the contract registry: it stays rejected too.
+`Span.width` subtracts by `Nat.sub`. `Span.both` makes no call at all. The counted route
+takes the field reads in both functions without a comparison from the contract registry.
 -/
 
 namespace CertiLeanTest.Certify.ContractFields
@@ -78,7 +78,15 @@ def Span.width : Span → Nat
 
 /-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ContractFields.Span.width (witness hole): let lo.2 := proj[0] x.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLeanTest.Certify.ContractFields.Span.width.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ Span.width.certified.holes → CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady Span.width.certified.input.programCertificate Span.width.certified.program (CertiLean.EndToEnd.dispatcher Span.width.certified.program) CertiLean.EndToEnd.dispatcherIds [Span.width.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [Span.width.certified.declaration])) Span.width.certified.input.functions (Span.width.certified.ready.callee Span.width.certified.program (CertiLean.EndToEnd.dispatcher Span.width.certified.program)) hole -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes Span.width
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean Span.width
+example := (Span.width.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ false true)
 
 /-- Whether both bounds are present: no call. -/
 def Span.both : Span → Bool
@@ -87,6 +95,14 @@ def Span.both : Span → Bool
 
 /-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ContractFields.Span.both (witness hole): let lo.2 := proj[0] x.1; the residual CertiLeanTest.Certify.ContractFields.Span.both.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ Span.both.certified.holes → CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady Span.both.certified.input.programCertificate Span.both.certified.program (CertiLean.EndToEnd.dispatcher Span.both.certified.program) CertiLean.EndToEnd.dispatcherIds [Span.both.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [Span.both.certified.declaration])) Span.both.certified.input.functions (Span.both.certified.ready.callee Span.both.certified.program (CertiLean.EndToEnd.dispatcher Span.both.certified.program)) hole -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes Span.both
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean Span.both
+example := (Span.both.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ false true)
 
 end CertiLeanTest.Certify.ContractFields

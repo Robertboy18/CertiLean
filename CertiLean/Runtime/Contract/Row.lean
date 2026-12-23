@@ -341,7 +341,8 @@ initialize registerBuiltinAttribute {
 
 /-- `contract_rows%`: the list of the entries of the contract rows of the environment, in the order
 of their entry names, each once, a family row as `all.map entry` and the row of a
-`Contract.Family` constant as `family.entries`. `contract_rows% [f₁, …, fₙ]`:
+`Contract.Family` constant as `family.entries`. Two rows of one family with different member lists
+give both lists. `contract_rows% [f₁, …, fₙ]`:
 the same for the rows that name one of the extern Lean functions `fᵢ` as a function or a caller;
 it rejects a function that no row names. -/
 syntax (name := contractRowsTerm) "contract_rows%" (" [" ident,* "]")? : term
@@ -359,9 +360,10 @@ private def elabContractRows : Term.TermElab := fun stx _ => do
           throwError "no contract row names {MessageData.ofConstName function}"
       pure (rows.filter fun row => (names row).any functions.contains)
     | _ => throwUnsupportedSyntax
+  let key (row : Row) := s!"{row.entry} {row.family.getD .anonymous}"
   let unique := selected.foldl (init := #[]) fun unique row =>
-    if unique.any (·.entry == row.entry) then unique else unique.push row
-  let sorted := unique.qsort (·.entry.toString < ·.entry.toString)
+    if unique.any (key · == key row) then unique else unique.push row
+  let sorted := unique.qsort (key · < key ·)
   let entry := mkConst entryName
   sorted.foldrM (init := mkApp (mkConst ``List.nil [0]) entry) fun row list => do
     let entries ← match row.family, row.familyConstant with

@@ -122,7 +122,8 @@ def untaggedTags (type : Expr) : TermElabM Expr := do
 callee `calleeE` over `programE` and `runtimeE`. -/
 def pointedIndex (programE runtimeE calleeE : Expr) : Expr :=
   mkApp3 (mkConst ``PointedClosureRelation) programE runtimeE
-    (mkApp3 (mkConst ``GeneratedCallee.directContext) programE runtimeE calleeE)
+    (mkApp3 (mkConst ``JoinedCallee.directContext) programE runtimeE
+      (mkApp3 (mkConst ``GeneratedCallee.toJoinedCallee) programE runtimeE calleeE))
 
 /-- The last index of the certificate of the generated callee `calleeE`: `pointedIndex` when
 `pointed`, the default `afterDefault ``ClosureCasesReady` otherwise. -/

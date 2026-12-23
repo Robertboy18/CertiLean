@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Runtime.Contract.NatScalar
 import CertiLeanCertify.Claim
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Certifying exact quotients
@@ -73,9 +74,17 @@ the search with node checks under BodyProfile.exactAt leaves 1 hole (witness arr
 _x.3 := Int.ofNat _uniq.2
 -/
 #guard_msgs (drop warning, all) in
-certilean badNat
+certilean_before_passes badNat
 
-/-- The integer quotient does not license a following absolute value. -/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean badNat
+example := (badNat.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := false, scalars := false, arrays := false }
+    _ _ _ _ _ true)
+
+/-- The counted route can take an absolute value after the integer quotient. -/
 def badInt (a : Int) := Int.natAbs (Int.divExact a a (Int.dvd_refl _))
 
 /--
@@ -85,7 +94,15 @@ Int.divExact a.1 a.1 ◾; the search has no case for this node, and the search w
 a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes badInt
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean badInt
+example := (badInt.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := false, scalars := false, arrays := false }
+    _ _ _ _ _ true)
 
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime

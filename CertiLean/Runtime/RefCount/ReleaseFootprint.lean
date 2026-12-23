@@ -70,8 +70,8 @@ theorem ReachesWith.after_erase {closures bigs : Bool} {state : State} {worklist
       holderSingle holderPayload member, ?_⟩
     intro same
     rw [same] at member
-    have named := State.refsTo_le_heapRefs (arrays := false) (address := address) holderLookup
-      (bounded _ _ holderLookup)
+    have named := State.refsTo_le_heapRefs (arrays := false) (thunks := false) (address := address)
+      holderLookup (bounded _ _ holderLookup)
     rw [holderPayload] at named
     simp only [Payload.refsTo] at named
     have := List.count_pos_iff.mpr member
@@ -83,13 +83,13 @@ theorem ReachesWith.after_erase {closures bigs : Bool} {state : State} {worklist
       holderSingle holderPayload member, ?_⟩
     intro same
     rw [same] at member
-    have named := State.refsTo_le_heapRefs (arrays := false) (address := address) holderLookup
-      (bounded _ _ holderLookup)
+    have named := State.refsTo_le_heapRefs (arrays := false) (thunks := false) (address := address)
+      holderLookup (bounded _ _ holderLookup)
     rw [holderPayload] at named
     simp only [Payload.refsTo] at named
     have := List.count_pos_iff.mpr member
     omega
-  | arrayElement flag => cases flag
+  | element _ _ _ held => cases held
 
 /-- **A release step keeps what the rest reaches.** Every object that `rest` reaches before a
 step of the release of `worklist`, from a state where `worklist ++ rest` is `ReleaseReady` on a

@@ -288,7 +288,8 @@ theorem releaseCode_slow (primitives : Runtime.Primitives) (joins : JoinEnv)
   refine (Exec.let_iff _ _ _ _ _ _).mpr ⟨taggedCell, .scalar (.uint8 1), ?_, ?_⟩
   · exact (EvalLet.isShared_iff _ _ _ _ _ _).mpr
       ⟨.heap 0, hp, IsSharedLogical.heap (object := ReuseBody.oldCell) rfl⟩
-  refine (Exec.cases_iff _ _ _ _ _).mpr ⟨.scalar (.uint8 1), 1, _, rfl, rfl, rfl, ?_⟩
+  refine (Exec.cases_iff _ _ _ _ _).mpr
+    ⟨.scalar (.uint8 1), 1, _, rfl, Runtime.Value.readTag?_uint8 _ _ _, rfl, ?_⟩
   refine (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mpr ⟨.heap 0, _, rfl, rfl, ?_⟩
   exact (Exec.jump_iff _ _ _ _ _ _).mpr
     ⟨resetJoin body, [.erased, .scalar (.uint8 1)], taggedLogicalEntry, rfl,
@@ -302,7 +303,8 @@ theorem releaseCode_logical_exec (primitives : Runtime.Primitives) (joins : Join
       (.unreachable taggedLogicalStored) := by
   refine releaseCode_slow primitives joins (body := .jp targetJoin (.cases flagCases)) ?_
   refine (Exec.joinPoint_iff _ _ _ _ _ _).mpr ?_
-  refine (Exec.cases_iff _ _ _ _ _).mpr ⟨.scalar (.uint8 1), 1, _, rfl, rfl, rfl, ?_⟩
+  refine (Exec.cases_iff _ _ _ _ _).mpr
+    ⟨.scalar (.uint8 1), 1, _, rfl, Runtime.Value.readTag?_uint8 _ _ _, rfl, ?_⟩
   refine (Exec.let_iff _ _ _ _ _ _).mpr
     ⟨(taggedLogicalEntry.allocate taggedAllocated).1, .heap 1, ?_, ?_⟩
   · exact (EvalLet.constructor_iff _ _ _ _ _ _ _).mpr

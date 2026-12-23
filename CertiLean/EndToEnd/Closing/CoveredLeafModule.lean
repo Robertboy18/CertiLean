@@ -209,9 +209,8 @@ theorem CoveredLeafModule.coveredEntryRefines
     (signature_eq : signatures name = some signature) :
     CoveredEntryRefines projectionIds primitives P name signature := by
   intro inputs initialMemory _ room typed unshared casted
-  refine module.returning_of_mpzTied framed (tie := fun _ _ _ => True) ⟨?_, ?_, ?_, ?_, ?_⟩
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ signature_eq inputs initialMemory room typed unshared casted ?_ <;>
-    (repeat intro) <;> trivial
+  refine module.returning_of_mpzTied framed (.trivial _) ?_ ?_ ?_ ?_ ?_ ?_ ?_ signature_eq inputs
+    initialMemory room typed unshared casted ?_ <;> (repeat intro) <;> trivial
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 

@@ -34,6 +34,9 @@ namespace CertiLean.Tactic.DecideTests.IntArithDispatcher
 
 open Lean Meta
 
+-- These tests are about proofs from certified C code, so Lean's kernel decision does not run.
+set_option certified.kernelShare 0
+
 theorem add_lt : (2 : Int) + 3 < 6 := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.IntArithDispatcher.add_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/

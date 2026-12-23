@@ -139,12 +139,13 @@ theorem firstFunction_computes (fixed applied : UInt64) :
       var = declaredParameterValue? firstFunction.parameters [.long fixed, .long applied], rfl, ?_⟩
   exact .tail fun _ _ _ hS => by subst hS; rfl
 
-/-- The closure object at `closure` in `memory`: the count word `count`, arity 2, one fixed
-argument `.long fixed`, the function pointer `function`, the size word and the freeable range of
-`lean_alloc_closure`, and a writable count word. -/
+/-- The closure object at `closure` in `memory`: the count word `count`, the closure tag, arity 2,
+one fixed argument `.long fixed`, the function pointer `function`, the size word and the freeable
+range of `lean_alloc_closure`, and a writable count word. -/
 structure ClosureAt (memory : Memory.State) (closure : Block) (count : UInt32) (function : Value)
     (fixed : UInt64) : Prop where
   countRead : memory.load .int32 closure 0 = some (.int count)
+  tagRead : ClosureTagRead memory closure
   arityRead : memory.load .int16Unsigned closure 16 = some (halfwordValue 2)
   fixedCountRead : memory.load .int16Unsigned closure 18 = some (halfwordValue 1)
   functionRead : memory.load .int64 closure 8 = some function
@@ -169,6 +170,10 @@ theorem ClosureAt.of_allocation {memory allocated stored : Memory.State} {functi
     rw [Memory.State.load_store_other_same_block store
       (by simp [Memory.chunkSize, closureArgumentOffset])]
     exact closureAllocationMemory_referenceCountRead allocation
+  tagRead := ClosureTagRead.of_load_eq
+    ⟨_, closureAllocationMemory_headerRead allocation, extractBitfield_closureHeaderWord⟩
+    (Memory.State.load_store_other_same_block store
+      (by simp [Memory.chunkSize, closureArgumentOffset]))
   arityRead := by
     rw [Memory.State.load_store_other_same_block store
       (by simp [Memory.chunkSize, closureArgumentOffset])]
@@ -211,6 +216,8 @@ theorem ClosureAt.storeCount {memory stored : Memory.State} {closure : Block} {c
     rw [Memory.State.load_store_same store,
       Memory.decode_encode_of_canonical (type := CtorReleaseHeaderClight.signedIntType)
         (chunk := .int32) (value := .int count') rfl rfl]
+  tagRead := object.tagRead.of_load_eq
+    (Memory.State.load_store_other_same_block store (by simp [Memory.chunkSize]))
   arityRead := by
     rw [Memory.State.load_store_other_same_block store (by simp [Memory.chunkSize])]
     exact object.arityRead
@@ -246,6 +253,7 @@ theorem ClosureAt.preserved {memory later : Memory.State} {closure : Block} {cou
   have agrees := preservation.agrees closure object.valid
   exact
     { countRead := by rw [← agrees.load]; exact object.countRead
+      tagRead := object.tagRead.of_load_eq (agrees.load _ _).symm
       arityRead := by rw [← agrees.load]; exact object.arityRead
       fixedCountRead := by rw [← agrees.load]; exact object.fixedCountRead
       functionRead := by rw [← agrees.load]; exact object.functionRead
@@ -364,28 +372,28 @@ theorem sharedFunction_computes {block : Block}
           ⟨by decide, .tail _ (.tail _ (.head _)), by decide⟩
           (fun memory _ _ hS => by
             obtain ⟨object, rfl, rfl⟩ := hS
-            obtain ⟨returnMemory, calleePreservation, calleeRun⟩ :=
-              firstFunction_computes fixed applied memory
+            have one : ((2 : UInt32).toInt32 - 1).toUInt32 = 1 := by decide
+            obtain ⟨callMemory, store⟩ := DecRef.store_some
+              (.int ((2 : UInt32).toInt32 - 1).toUInt32) object.countWritable
+            obtain ⟨finalMemory, calleePreservation, calleeRun⟩ :=
+              firstFunction_computes fixed applied callMemory
             obtain ⟨calleeTraces, calleeSteps⟩ := calleeRun .stop
             have internal := Concrete.InternalSteps.ofSilent calleeSteps
-            have returned := object.preserved calleePreservation
-            have one : ((2 : UInt32).toInt32 - 1).toUInt32 = 1 := by decide
-            obtain ⟨exitMemory, store⟩ := DecRef.store_some
-              (.int ((2 : UInt32).toInt32 - 1).toUInt32) returned.countWritable
             refine ⟨.long applied, .pointer block Offset.zero, bodyMemory.nextBlock, 2,
               [.long fixed], 1, firstFunction, rfl, Nat.le_refl _, by decide, object.countRead,
-              by decide, object.arityRead, object.fixedCountRead, object.functionRead, ?_,
-              fun _ member => by simp at member, found, rfl, .long fixed, memory, returnMemory,
-              exitMemory, calleeTraces, .scalar odd .nil, internal.toSteps, internal.traces_empty,
-              calleePreservation.outside _,
-              .decrement returned.countAt (by decide) store,
-              (Memory.State.PreservesBlocksOutside.refl _ returnMemory).release_of_lt
-                (.inr (Nat.le_refl _)) returned.countAt (by decide)
-                (.decrement returned.countAt (by decide) store), ?_, rfl, rfl⟩
+              by decide, object.tagRead, object.arityRead, object.fixedCountRead,
+              object.functionRead, ?_,
+              fun _ member => by simp at member, found, rfl, .long fixed, memory, callMemory,
+              finalMemory, calleeTraces, .scalar odd .nil,
+              .decrement object.countAt (by decide) store,
+              (Memory.State.PreservesBlocksOutside.refl _ memory).release_of_lt
+                (.inr (Nat.le_refl _)) object.countAt (by decide)
+                (.decrement object.countAt (by decide) store),
+              internal.toSteps, internal.traces_empty, calleePreservation.outside _, ?_, rfl, rfl⟩
             · simp only [closureArgumentLoads, object.argumentRead]
               rfl
             · rw [one] at store
-              exact returned.storeCount store)
+              exact (object.storeCount store).preserved calleePreservation)
           (.next (.sequence (CallsReturnOwned.applyOneExclusive
             (S' := fun _ var temps =>
               var = declaredParameterValue? sharedFunction.parameters
@@ -396,21 +404,21 @@ theorem sharedFunction_computes {block : Block}
             ⟨by decide, .tail _ (.tail _ (.head _)), by decide⟩
             (fun memory _ _ hS => by
               obtain ⟨object, rfl, rfl⟩ := hS
-              obtain ⟨returnMemory, calleePreservation, calleeRun⟩ :=
-                firstFunction_computes fixed applied memory
+              have freeing := Memory.State.mallocFree_eq_clearRange
+                (size := closureAllocationBytes 1) object.sizeWordRead (by decide)
+                (by decide) object.freeable
+              obtain ⟨finalMemory, calleePreservation, calleeRun⟩ :=
+                firstFunction_computes fixed applied _
               obtain ⟨calleeTraces, calleeSteps⟩ := calleeRun .stop
               have internal := Concrete.InternalSteps.ofSilent calleeSteps
-              have returned := object.preserved calleePreservation
               refine ⟨.pointer bodyMemory.nextBlock Offset.zero, .long applied,
                 .pointer block Offset.zero, [.long fixed, .long applied], 1, firstFunction,
                 bodyMemory.nextBlock, rfl, rfl, Nat.le_refl _,
                 ⟨by simp only [List.length_singleton]; decide, bodyMemory.nextBlock,
-                  [.long fixed], rfl, object.countRead,
+                  [.long fixed], rfl, object.countRead, object.tagRead,
                   object.arityRead, object.fixedCountRead, object.functionRead, ?_, rfl⟩,
-                found, rfl, .long fixed, returnMemory, _, calleeTraces, internal.toSteps,
-                internal.traces_empty, calleePreservation.outside _,
-                Memory.State.mallocFree_eq_clearRange (size := closureAllocationBytes 1)
-                  returned.sizeWordRead (by decide) (by decide) returned.freeable, rfl, rfl⟩
+                found, rfl, .long fixed, _, finalMemory, calleeTraces, freeing, internal.toSteps,
+                internal.traces_empty, calleePreservation.outside _, rfl, rfl⟩
               simp only [closureArgumentLoads, object.argumentRead]
               rfl)
             (.next (.tail fun _ _ _ hS => by obtain ⟨rfl, rfl⟩ := hS; rfl)))))))))))))))

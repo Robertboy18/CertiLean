@@ -1776,7 +1776,7 @@ theorem HeapInvariant.exec {P : List (Decl .impure)} {signature : ShapeSignature
   | cases discriminant tag selection _ body =>
       intro ready invariant
       obtain ⟨alternative, member, rfl, selected⟩ :=
-        invariant.selected discriminant tag selection
+        invariant.selected discriminant (Runtime.Value.caseTag?_of_readTag? tag) selection
       exact body (codeShapeOk_cases ready alternative member) selected
   | «return» read =>
       intro ready invariant

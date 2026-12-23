@@ -154,7 +154,7 @@ def concreteCaseValueRefinement
   scalarTag := by
     intro sourceState sourceValue sourceTag targetValue targetType
       targetMemory _ relation htag
-    exact relation.tagRelation htag
+    exact relation.tagRelation (Runtime.Value.caseTag?_of_readTag? htag)
 
 /--
 Source-state and object-value relations strong enough to justify the exact
@@ -260,8 +260,8 @@ theorem LeanObjectTagExternalLaws.toExternalContract
       targetMemory targetMemory' external trace hstate hvalue
       htag hnamed hcall
     have hcaseTag :
-        sourceValue.caseTag? sourceState = some sourceTag := by
-      exact htag
+        sourceValue.caseTag? sourceState = some sourceTag :=
+      Runtime.Value.caseTag?_of_readTag? htag
     have hfit : sourceTag < UInt32.size :=
       (relations.objectTagBounded hvalue).caseTag_lt_uint32
         (relations.stateWellFormed hstate) hcaseTag

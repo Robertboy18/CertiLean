@@ -44,23 +44,44 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 
+/-- **Reached counts have room when those of every start have.** At every world, source state and
+memory reached from one of `initial` (`ReachedFrom`), every count has room for increments by
+`headroom` in total (`CountsFit headroom`) when this holds at each of `initial` (`started`) and
+`1 + headroom < 2 ^ 31`: each placed closure and constructor object has the count 1
+(`CountsFit.allocate`), an object whose scalar field is set keeps its count, and a store into the
+reserved blocks keeps the source state. For every start, code map and reserved set. -/
+theorem ReachedFrom.countsFit
+    {initial : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {code : Name → Value} {reserved : Block → Prop} {allocation : BlockAllocation}
+    {state : CertiLean.Runtime.State} {memory : Memory.State}
+    (reached : ReachedFrom initial code reserved allocation state memory)
+    {headroom : Nat} (fits : 1 + headroom < 2 ^ 31)
+    (started : ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+      {memory : Memory.State}, initial allocation state memory → CountsFit headroom state) :
+    CountsFit headroom state := by
+  induction reached with
+  | start start => exact started start
+  | place _ _ _ _ _ _ _ _ _ counts => exact counts.allocate fits
+  | construct _ _ _ _ _ _ _ counts => exact counts.allocate fits
+  | setScalar _ step counts =>
+      intro address object lookup
+      rcases step.object_cases lookup with old | ⟨_, _, _, _, _, _, old, header, _, _⟩
+      · exact counts address object old
+      · exact header ▸ counts address _ old
+  | store _ _ _ counts => exact counts
+
 /-- **Reached source states have room for the increments of a claim.** In every source state
 reached from an initial world with statics (`ClosureStaticReached`), every count has room for
-increments by `headroom` in total (`CountsFit headroom`) when `1 + headroom < 2 ^ 31`: by induction,
-the objects of the initial world have room for every headroom
-(`GroundValueInitialWorld.countsReady`), each placed closure and constructor object has the count 1
-(`CountsFit.allocate`), and a store keeps the source state. For every program, code map and
-reserved set. -/
+increments by `headroom` in total (`CountsFit headroom`) when `1 + headroom < 2 ^ 31`:
+`ReachedFrom.countsFit`, where the objects of the initial world have room for every headroom
+(`GroundValueInitialWorld.countsReady`). For every program, code map and reserved set. -/
 theorem ClosureStaticReached.countsFit {program : CheckedProgram} {code : Name → Value}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory : Memory.State}
     (reached : ClosureStaticReached program code reserved allocation state memory)
-    {headroom : Nat} (fits : 1 + headroom < 2 ^ 31) : CountsFit headroom state := by
-  induction reached with
-  | initial _ world _ => exact CountsFit.of_countsReady (world.countsReady headroom)
-  | place _ _ _ _ _ _ _ _ _ counts => exact counts.allocate fits
-  | construct _ _ _ _ _ _ _ counts => exact counts.allocate fits
-  | store _ _ _ counts => exact counts
+    {headroom : Nat} (fits : 1 + headroom < 2 ^ 31) : CountsFit headroom state :=
+  ReachedFrom.countsFit reached fits fun ⟨_, _, _, _, _, _, world, _, same⟩ =>
+    same ▸ CountsFit.of_countsReady (world.countsReady headroom)
 
 /-- **Reached memories have the counts of a claim.** Every memory reached from an initial world
 with statics (`ClosureStaticReached`) is `CountsReady headroom` at its world and source state when

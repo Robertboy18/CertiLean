@@ -6,17 +6,19 @@ Authors: Robert Joseph George
 import CertiLean.Simulation.Concrete.Closure.Application
 import CertiLean.EndToEnd.Dispatcher
 import CertiLean.Passes.Boxing.Calls
-import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Closure.AppliedPass
 import CertiLeanTest.Header.NatAddSmall
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Closure callees that run: `lean_nat_add` and a generated function on small naturals
 
-Two satisfiability instances of `CalleesRun`, the callee premise of `exists_sharedCall`,
-`exists_exclusiveCall` and `countedApplicationsRefine`, at the checked program `testProgram` of
-`NatAddSmall` and the runtime `natAddRuntime` (`lean_is_scalar` over the interface without
-external calls), and at the dispatcher of every program whose callee table holds the generated
-function of `natId` (`NatIdTable`), the generated program `natId.certified.input.program` among them:
+Two satisfiability instances of `CalleesRun`, the callee premise of `countedApplicationsRefine` and,
+at `extra := []`, of `exists_sharedCallWith` and `exists_exclusiveCallWith`, at the checked program
+`testProgram` of `NatAddSmall` and the runtime `natAddRuntime` (`lean_is_scalar` over the interface
+without external calls), and at the dispatcher of every program whose callee table holds the
+generated function of `natId` (`NatIdTable`), the generated program `natId.certified.input.program`
+among them:
 
 * `natAddCall`: the source calls of `Nat.add` on two tagged naturals whose sum is below `2 ^ 63`,
   from every state back to the same state, with the tagged sum.
@@ -57,13 +59,16 @@ A wrapper that applies a closure and then calls generated functions of its modul
   `certilean` certifies it on the counted route with the module of the body, whose program
   holds the generated functions of `natPair` and `natId`.
 * `applyThenId` applies its closure parameter, then calls `natId`, which borrows its parameter, so
-  the body releases the result of the application after the call: it stays rejected.
+  the body releases the result of the application after the call: the earlier routes reject it, the
+  counted route (`Tactic.Certify.CountedRoute`) certifies it.
 * `appliedTo` applies its closure parameter, and `pairApplied` calls it, then `natPair` on the
   result, and adds two `UInt8` parameters (`lean_uint8_add` of the header): `certilean`
   certifies it on the counted route with `natPair` and `natId` as members and `appliedTo` as the
   callee whose body applies a closure, at the function map of `appliedTo`, with the claim
   `ModuleEntryClosureCountedReachedRefines` (from every memory reached from the initial memory by
   emitted closure placements, whose closure blocks it returns).
+* `pairThenApply` calls `natPair`, then applies its closure parameter: the module route with closure
+  applications certifies it.
 
 Natural literals before a closure application:
 * `applyAtZero` applies its closure parameter to a parameter and the literal `0`, the shape of
@@ -90,7 +95,8 @@ Constructors before a closure application:
   the store as a `ClosureBodyReadyOn.scalarSet` step.
 * `applyNatWordByte` applies its closure parameter to a structure with a `USize` field and a
   `UInt8` field, stored by a `uset` and an `sset` after the constructor: the line route takes both
-  stores, and the body validator has no case for the closure application, so it stays rejected.
+  stores, and the body validator has no case for the closure application, so the earlier routes
+  reject it; the counted route certifies it.
 
 Increments before a closure application:
 * `applyTwice` applies its closure parameter to a parameter twice, so the code increments it
@@ -112,7 +118,8 @@ Projections before an application:
   returns), whose two added premises on the pair hold on a
   real entry state (`applyFirst_entryReady`); its third, on the arguments of the parameters that a
   head `cases` reads, selects none here.
-* `applyFirstPair` reuses the pair by a reset instead: it stays rejected.
+* `applyFirstPair` reuses the pair by a reset instead: the earlier routes reject it, the counted
+  route certifies it.
 
 Boxed scalars before a closure application:
 * `applyNone` applies its closure parameter to `none`, a constructor without fields that lowers to
@@ -129,7 +136,8 @@ Partial applications before a closure application:
 * `papThen` applies its closure parameter to the partial application `addTo a`, `papTwo` to two
   partial applications and `papNatAdd` to a partial application of `Nat.add`: `certilean`
   certifies each, with the partial applications as `ClosureBodyReadyOn.pap` steps.
-* `papThenId` calls `natId` on the result of the application: it stays rejected.
+* `papThenId` calls `natId` on the result of the application: the earlier routes reject it, the
+  counted route certifies it.
 * `papBox` boxes a parameter before the partial application, and `refGet` (`ST.Ref.get`) applies
   an instance to erased arguments and a partial application of erased arguments: certified.
 * `exceptBind` (`ExceptT.bind`) projects and increments a field of the instance before the
@@ -142,14 +150,15 @@ Partial applications before a closure application:
   (`StateT.bind`) and `readerBind` (`ReaderT.bind`) release the instance in the same place and are
   certified too.
 * `exceptMapPair` pairs `exceptMap` with its argument: the pair is built through a reset join
-  point, which the validator route does not take, so it stays rejected.
+  point, which the validator route does not take; the counted route certifies it.
 * `guardIf` (`guard`) releases its instance in both arms of a `Decidable` branch, after projecting
   the field that the arm applies: certified at the inline-closure header, with the branch as a
   `ClosureOwnedBodyReady.scalarIf` step. Its two instance parameters share one binder
   name.
 * `controlLift` (`controlAt`) and `coeLift` (`coeM`) release instances of two instance parameters
   of one name before their applications: certified.
-* `guardTwice` branches again in an arm: it stays rejected.
+* `guardTwice` branches again in an arm: the earlier routes reject it, the counted route certifies
+  it.
 -/
 
 namespace CertiLeanTest.Header.ApplyCallees
@@ -262,15 +271,14 @@ def closureAllocation : CertiLean.Runtime.State × CertiLean.Runtime.Value :=
   CertiLean.Runtime.State.empty.allocateClosure ``Nat.add 2 [.tagged 3]
 
 /-- **The matched class is not empty.** Applying the closure `pap Nat.add 3` to the tagged `5` is
-an exclusive saturating application of `natAddCall` whose callee leaves the closure in place,
-with result the tagged `8`. -/
+an exclusive saturating application of `natAddCall`, which erases the closure and calls
+`Nat.add`, with result the tagged `8`. -/
 theorem natAddApplication :
     MatchedApplyClosure natAddCall closureAllocation.2 [.tagged 5] closureAllocation.1
       (closureAllocation.1.eraseObject 0) (.tagged 8) :=
-  .inl ⟨⟨0, _, ``Nat.add, [.tagged 3], closureAllocation.1, rfl,
+  .inl ⟨0, _, ``Nat.add, [.tagged 3], rfl,
     CertiLean.Runtime.State.allocateClosure_lookup _ _ _ _, rfl, rfl, by decide, by decide,
-    ⟨rfl, rfl, 3, 5, by decide, rfl, rfl⟩, rfl⟩,
-    by rintro _ _ _ _ _ - ⟨-, rfl, -⟩; rfl⟩
+    rfl, rfl, 3, 5, by decide, rfl, rfl⟩
 
 /-- The closure `pap Nat.add 3` at address 0 with count 2. -/
 abbrev sharedClosure : CertiLean.Runtime.HeapObject :=
@@ -282,25 +290,24 @@ abbrev sharedState : CertiLean.Runtime.State :=
   { closureAllocation.1 with heap := closureAllocation.1.heap.insert 0 sharedClosure }
 
 /-- **The shared branch of the matched class is not empty.** Applying the closure of `sharedState`
-to the tagged `5` is a shared saturating application of `natAddCall`, with result the tagged `8`,
-after which the closure, with count 1 again, is still in the heap. -/
+to the tagged `5` is a shared saturating application of `natAddCall`, with result the tagged `8`:
+the release before the call takes the count of the closure back to 1. -/
 theorem natAddSharedApplication :
     MatchedApplyClosure natAddCall (.heap 0) [.tagged 5] sharedState
       (sharedState.replaceObject 0 (sharedClosure.withReferences (.singleThreaded 1)))
       (.tagged 8) := by
   have lookup : sharedState.heap 0 = some sharedClosure :=
     CertiLean.Runtime.Heap.insert_self closureAllocation.1.heap 0 sharedClosure
-  refine .inr ⟨⟨0, sharedClosure, ``Nat.add, [.tagged 3], sharedState, sharedState, rfl, lookup,
+  refine .inr ⟨⟨0, sharedClosure, ``Nat.add, [.tagged 3], sharedState, _, rfl, lookup,
     ?_, rfl, by decide, by decide, .cons (.taggedChecked 3 1 _) (.nil _),
-    ⟨rfl, rfl, 3, 5, by decide, rfl, rfl⟩,
-    .tail (.nonfinal lookup rfl) (.refl _ _)⟩, ?_⟩
+    .tail (.nonfinal lookup rfl) (.refl _ _), ⟨rfl, rfl, 3, 5, by decide, rfl, rfl⟩⟩, ?_⟩
   · intro equal
     injection equal with equal
     omega
-  · intro address closure_eq
+  · intro address object closure_eq found
     cases closure_eq
-    simp only [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert_self,
-      Option.isSome_some]
+    cases lookup.symm.trans found
+    rfl
 
 /-! ## A generated callee: `natId` -/
 
@@ -346,7 +353,15 @@ applyThenId.certified.program) dispatcherIds [applyThenId.certified.declaration]
 applyThenId.certified.program)) hole
 -/
 #guard_msgs in
+certilean_before_passes applyThenId
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean applyThenId
+example := (applyThenId.certified.refines :
+  HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := false, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- The closure parameter `f` applied to `a`: a generated function whose body is one closure
 application (`let _x.1 := f a; return _x.1`). It is not inlined, so the body of `pairApplied`
@@ -373,6 +388,16 @@ run_meta do
   forallTelescope info.type fun _ body =>
     unless body.getAppFn.constName? == some ``ModuleEntryClosureCountedReachedRefines do
       throwError "pairApplied: unexpected claim {body}"
+
+/-- The pair of `natPair a` and `f a`: the closure application comes after the call of a member that
+applies no closure, so the older closure routes do not take the body. The certificate is that of the
+module route with closure applications (`Counted.certifyApplied`), which `certilean_applied` runs
+alone. -/
+def pairThenApply (f : Nat → Nat) (a : Nat) : (Nat × Nat) × Nat := (natPair a, f a)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean_applied pairThenApply
 
 /-! ## Natural literals before an application -/
 
@@ -485,7 +510,15 @@ let _x.6 := f.1 _uniq.5; the search has no case for this node, and the search wi
 leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs in
+certilean_before_passes applyNatWordByte
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean applyNatWordByte
+example := (applyNatWordByte.certified.refines :
+  HeaderRouteClosuresModuleCallRefines
+    { drops := false, closures := true, tags := false, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-! ## Increments before an application -/
 
@@ -623,7 +656,15 @@ constructors: join point resetjp.5 is not a let, a cases block on a byte or a re
 unreachable
 -/
 #guard_msgs (whitespace := lax) in
+certilean_before_passes applyFirstPair
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean applyFirstPair
+example := (applyFirstPair.certified.refines :
+  HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- The closure `f` applied to `none`, a constructor without fields that lowers to `lean_box(0)`:
 `certilean` certifies the body, with the constructor as a `ClosureBodyReadyOn.boxedScalar`
@@ -734,7 +775,15 @@ the search with node checks leaves a hole at it or above it, so certify stops be
 evaluation
 -/
 #guard_msgs (whitespace := lax) in
+certilean_before_passes papThenId
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean papThenId
+example := (papThenId.certified.refines :
+  HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := false, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- The box of a `UInt8` parameter before the partial application of the closure that reads it
 (`let _x.1 := box b; let _f.2 := pap papBox._lam_0._boxed _x.1; let _x.3 := f _f.2`): a `let` of
@@ -809,7 +858,7 @@ certilean readerBind
 
 /-- `exceptMap` paired with its argument: the releases and the partial application are those of
 `exceptMap`, but the pair is built through a reset join point, which the validator route does not
-take. It stays rejected. -/
+take. The counted route certifies it. -/
 @[always_inline, inline] def exceptMapPair {ε : Type} {m : Type → Type} {α β : Type} [Monad m]
     (f : α → β) (x : ExceptT ε m α) : ExceptT ε m β × ExceptT ε m α :=
   (ExceptT.mk <| x >>= fun a => match a with
@@ -820,7 +869,15 @@ take. It stays rejected. -/
 casesLine after increments, field projections, UInt32 unboxes, partial applications and
 constructors: join point resetjp. -/
 #guard_msgs (drop warning, all, whitespace := lax, substring := true) in
+certilean_before_passes exceptMapPair
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean exceptMapPair
+example := (exceptMapPair.certified.refines :
+  HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 universe u v w
 
@@ -856,14 +913,22 @@ abbrev coeLift {m : Type u → Type v} {α β : Type u} [∀ a, CoeT α a β] [M
 certilean coeLift
 
 /-- `guardIf` with a second branch in an arm: the closure route reads no branch inside an arm.
-It stays rejected. -/
+The counted route certifies it. -/
 @[always_inline, inline] def guardTwice {f : Type → Type v} [Alternative f] (p q : Prop)
     [Decidable p] [Decidable q] : f Unit :=
   if p then (if q then pure () else failure) else failure
 
 /-- certilean: G (residual): callee: the body validator leaves 3 holes in the body of -/
 #guard_msgs (drop warning, all, whitespace := lax, substring := true) in
+certilean_before_passes guardTwice
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean guardTwice
+example := (guardTwice.certified.refines :
+  HeaderRouteClosuresModuleCallRefines
+    { drops := true, closures := true, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
 
 open Meta Elab Term CertiLean.Tactic.Certify in
 /-- The name of the generated declaration `f` and its evaluation at the LP64 configuration of

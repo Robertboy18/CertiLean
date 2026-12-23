@@ -32,7 +32,9 @@ its C with `Direct`, lowers it to Clight and tries its routes in turn. Each rout
 for every program that meets the route's conditions. certify checks those conditions on `f` by kernel evaluation and
 states `f`'s theorems as instances. The kernel checks each instance, and `#assert_axioms` checks that it uses only
 `propext`, `Classical.choice` and `Quot.sound`. A theorem `f.certified.*` is about the one function `f`. Nothing is
-claimed about a function that certify rejects, and its report gives the phase and the reason.
+claimed about a function that certify rejects, and its report gives the phase and the reason. Every name below
+`f.certified` belongs to certify: a source that declares one of its own there, such as `f.certified.once_units`, can
+make certify reject `f`.
 
 The theorems, by claim level (`CertiLean/Source/Claim.lean`):
 
@@ -63,7 +65,12 @@ contracts assumed of the big-number functions.
 
 ## Closed decision procedures
 
-`certified_decide` records the decision and checks its compiler bridge once. When the root
+`certified_decide` first tries Lean's own kernel decision, the proof of `decide +kernel`. That proof
+is checked by the kernel and uses only the standard axioms, so this adds no trusted item. It says
+nothing about C code. The rest of this section is about the proofs from C code. The tactic tries
+them when the kernel decision gives no proof, and `certified_decide (share := 0)` tries only them.
+
+For these the tactic records the decision and checks its compiler bridge once. When the root
 and a separate callee both allocate closures, it tries replay first to avoid expanding the
 same calls during symbolic search. Otherwise it starts with the ordinary certifier. The
 [replay proof](../CertiLean/EndToEnd/Replay.lean) checks a closed entry in the linked Clight
@@ -73,8 +80,8 @@ terminate and return the specified value. Each accepted step has a derivation an
 successor, including calls of external functions. Fuel limits proof search. It adds no
 termination assumption to the theorem.
 
-When the goal has fixed-width integer literals (`UInt8` to `UInt64`, `Int8` to `Int64`),
-`certified_decide` first tries the [run route](../CertiLean/Tactic/Decide/Run.lean). The
+When the goal has fixed-width integer literals (`UInt8` to `UInt64`, `Int8` to `Int64`), the
+first of them is the [run route](../CertiLean/Tactic/Decide/Run.lean). The
 literals become parameters of a decision function `g`, and `certify` proves level 3 for `g` over
 every input. Compiled code proposes a run of the C function of `g` on the literals; nothing
 about that evaluation is trusted. The kernel checks the equation
@@ -114,9 +121,16 @@ The body of `lean_uint64_mix_hash` in `lean.h` is proved to compute the hash mod
 ([MixHash.lean](../CertiLean/Runtime/Contract/MixHash.lean)). Agreement of the `lean_name_eq`
 model with its runtime implementation remains an assumption, stated as a contract
 ([NameEq.lean](../CertiLean/Runtime/Contract/NameEq.lean)): on two names whose cached
-hash words are `Lean.Name.hash`, the call answers whether the names are equal and leaves
-the memory unchanged. The domain needs the hash words because on two different pointers the C
-function answers "different" as soon as they differ. No route of certify uses this contract yet.
+hash words come from one function of the name, whichever it is, the call answers whether the
+names are equal and leaves the memory unchanged. The domain needs the hash words because on two
+different pointers the C function (`object.cpp:2883-2913`) answers "different" as soon as they
+differ. The counted route uses this contract for the calls of `Lean.Name.beq`. Its source step
+exists only on such names (`NameAt`), and certify prints this as the domain of the claim: the
+claim says nothing about a call on a name with another hash word. Compiled code builds no such
+name, since the constructors of `Lean.Name` compute the word from the hash of the prefix and
+that of the component. A test has a memory with two such objects of one name at different
+addresses, under all conditions of the route
+([NameObjects](../tests/CertiLeanTest/Certify/NameObjects.lean)).
 
 String and slice hashes use the runtime's
 64-bit hash on the selected UTF-8 bytes. Replay checks the canonical decimal representation of large
@@ -148,14 +162,29 @@ width, sign-extending narrow signed returns.
 List conversion transfers the fields of an exclusive spine to an array, freeing each cell.
 An owned read increments a pointer’s reference count. Tagged scalar reads leave memory unchanged.
 The dispatcher handles releases in both modes (`releaseCall`). Its deletion worklist follows
-constructor fields, closure captures and array elements. Strings, scalar arrays and MPZ objects
-have no object fields to follow. These contracts describe the runtime effects. The C++
-implementations remain outside the proof.
+constructor fields, closure captures, array elements, the value and the closure of a thunk and the
+value of a reference. Strings, scalar arrays and MPZ objects have no object fields to follow. These
+contracts describe the runtime effects. The C++ implementations remain outside the proof.
+
+A closure application releases the closure before the call, as Lean 4.37's `lean_apply_1` to `lean_apply_16`
+(`src/runtime/apply.cpp`) do. An exclusive closure block is freed, then its function runs on the captured values and
+the arguments. A shared one has its captured values incremented and its count decremented, then its function runs.
+The source rules (`CertiLean/Runtime/ClosureApplication.lean` and `ClosureApplication/Shared.lean`) and the C rules
+(`ClosureApplicationRuntimeLayer.Call`) take these steps in this order. A script compared the 272 branches of
+`apply.cpp` at v4.37.0 that pass all the remaining arguments (every arity 1 to 16, both cases) with this order: all
+agree. The comparison is of text, not a proof about the C++ file. The claims cover shared closures of every live
+count except one, named by `SharedClosureKept` (`sharedClosureKept_iff`): a thread-shared closure with a single
+reference left (count word -1). There the C release frees the closure and releases its captured values before the call
+(`release_lastThreadShared`), and no claim speaks about such an application. The rules step
+only an application that passes all the remaining arguments of a closure object of total arity at most 16.
+The C rule for an exclusive closure (`ApplyExclusiveCall`) reads its count, function, arity and captured values, not
+its tag, so by itself it also admits a block of another kind with these words, which the C would free otherwise. In a
+claim the applied value is a closure object of a well-formed heap, related to its block, so no claim uses such a step.
 
 [Closure replay](../CertiLean/EndToEnd/ReplayApply.lean) layers the existing
 `ClosureApplicationRuntimeLayer.Call` relation over literal replay. Each saturated application
 uses the preceding layer for its callee. The checker proves the callee returns with a unique
-result and memory, then checks the closure release. The depth limit is eight. Unsaturated
+result and memory, from the memory after the closure release. The depth limit is eight. Unsaturated
 calls and calls requiring the array convention are outside this route.
 
 For single-threaded object initialization, replay checks `OnceColdRuntimeLayer.Call`.
@@ -230,14 +259,95 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
   [counted route](../CertiLean/Tactic/Certify/RouteClaim.lean). At an arbitrary memory its claim also states the parts of
   [`RouteTie`](../CertiLean/Tactic/Certify/RouteTie.lean) that the body needs, and the report lists them:
   every big number is the one of the model of big numbers (always); for a release, every object has a persistent or
-  stuck count, or is a constructor object, closure, big number, string or scalar array with a single-threaded count, and
-  each counted string and scalar array has the header of its kind; for a release or a closure, every closure is related
+  stuck count, or is a constructor object, closure, big number, string, scalar array, object array, thunk or reference
+  with a single-threaded count, each counted string, scalar array and object array has the header of its kind, a
+  capacity that can be read and a block of the size computed from it, and each counted object array, thunk and reference
+  has its header and the words of its children at its block; for a release or a closure, every closure is related
   to its block at one map of the function pointers; for `cases` on an object, the block of every object that is no
-  constructor object holds its tag. At the memories of `f.certified.refines_reached` all of them are proved.
+  constructor object holds its tag; for a read of a scalar or `size_t` field, these fields of every constructor object
+  are at its block (`ScalarHeapReady`). At the memories of `f.certified.refines_reached` all of them are proved but the
+  last one, which stays a premise there (`ScalarsFilled`) for a body with scalar reads: `lean_alloc_ctor` leaves a
+  scalar area of 8 bytes or more undefined, and a memory of the program may have one that no setter has filled yet.
+  Such a body has a second claim without this premise, `f.certified.refines_reached_complete`. That claim is from the
+  memories where each constructor object is placed together with all its scalar fields, set by the setters of `lean.h`
+  to any values ([`CompleteFrom`](../CertiLean/EndToEnd/Closing/CompleteReached.lean)). It says nothing about a call
+  between an allocation and the setters after it.
   Other premises include `OnceStatics.Warm` (every listed once cell is already filled), `ParametersShaped` and `HeapBelowNext` on the shaped
   route (the arguments have the shapes that `f.certified.shapes` claims, and the heap's addresses are below its
   allocation frontier), and `GroundStatics.Placed`. The README counts these functions apart from the ones at level (1)
   with no premise.
+- **Runs of initializers.** A function that reads once cells can have the claim `f.certified.refines_initial_cells` of
+  the counted route. certify evaluates the body of each initializer in the source, one after another from the initial
+  memory of the program. When each evaluation has a result, the claim is
+  [`CountedEvaluatedCellRuns`](../CertiLean/EndToEnd/Closing/FilledCells.lean): the initializers run in the source, they
+  run in C and fill the cells, and the function refines from every memory reached from there, with no premise on the
+  memory or on the arguments. Otherwise it is `CountedFilledCellRuns`, which has the terminating source runs of the
+  initializers as its hypothesis. certify then lists the cells in the report's field `initializersRun`, apart from
+  `premises`, because it does not show that their initializers terminate. When the report states another claim of the
+  function first, this one is in `listedClaims` with its cells in the same field. Both claims store each result as
+  `lean_obj_once` does, but they do not run `lean_obj_once` or its lock, so they do not say that a call of
+  `lean_obj_once` reaches that memory. When the function, a function of its module or an initializer reads a scalar
+  field or compares names, the memories after the initializers are those where each constructor object is placed together
+  with all its scalar fields, as in `f.certified.refines_reached_complete`, so the claim says nothing about a call between
+  an allocation and the setters after it.
+- **Static objects.** When a module reads closed terms but no once cell, the counted route can give
+  `f.certified.refines_initial_statics`
+  ([`StaticModuleRunsAt`](../CertiLean/EndToEnd/Closing/StaticRuns.lean)). Its initial memory already contains the
+  static objects of the C file. The claim covers calls from there and from memories reached by placing closures
+  and constructor objects with their scalar fields. It adds no premise on memory or arguments. It holds for every
+  map that gives the functions of the program their pointers. Program startup is outside this claim.
+- **Arguments that the memories of a claim do not hold.** The memories of `f.certified.refines_reached` are those that
+  a caller makes from the initial one with closures and constructor objects
+  ([`ReachedFrom`](../CertiLean/EndToEnd/Closing/ClosureStaticReached.lean)). No array, string, thunk, task or mutable
+  reference of a caller is in any of them. Other claims are only from the start of the program: its initial memory, or
+  the one after its initializers. No object of a caller is there at all. certify reports a claim without premises as one
+  only when its memories can hold what the function takes, on every route. Otherwise it puts `f.certified.refines`, the
+  claim at any memory, first, with the premises of that claim. `listedClaims` then has the others, each with its
+  `scope`: the reached claim, and the claim from the start of the program in the role `start`. When the only claim is
+  from the start of the program, its premise says that. certify looks for arrays and the like in the type of each
+  argument and in the fields of its constructors, at any depth, and for other objects in the signature of the C
+  function. When it cannot tell, it takes the argument for such an object: at an opaque type, at a type that depends on
+  a value and does not reduce, after 256 types, and when a limit stops the search.
+  A claim at these memories can cover some calls of a function and not others. The report states what it leaves out as a
+  domain, and its field `argumentDomains` has the name of each one:
+  - `reachedNumbers`, for a function that takes a `Nat` or an `Int`. The memories hold no big number of a caller, so the
+    claim is for the numbers that `lean.h` keeps in a boxed scalar.
+  - `reachedValues`, for a function that takes a value of a type variable or a function value. Its type does not say
+    what it holds: a list at a type variable can be a list of arrays, and a closure can have captured a string. The
+    claim covers the calls where that value holds no array, string, thunk, task, mutable reference or big number.
+- **Runs of closures.** A claim about a body that applies closures assumes that every call of their functions is a run of
+  a C function of the same file, which returns an object and keeps the caller's locals and the premises on its memory.
+  certify reads this hypothesis off the statement of each claim into the report's field `closuresRun`. There `arguments`
+  says that it covers closures that the module does not build, such as those from the arguments, and `built` names the
+  functions that the module partially applies itself and whose runs the claim assumes. The counted route derives the runs
+  of the functions that it certifies in the same module, at every nesting depth, and lists the hypothesis on the others
+  as the premise `ArgumentClosuresRun`. It has this hypothesis once for each nesting depth
+  ([`RouteForeignClosuresAt`](../CertiLean/Tactic/Certify/RouteClosures.lean)), and a call at one depth may apply
+  closures whose calls are at the depth below. For the closures of any set of functions of one program that have such a
+  claim it is a theorem, [`World.closuresRun`](../CertiLean/EndToEnd/Closing/ClosureWorld.lean), and
+  [`certilean_world f`](../CertiLean/Tactic/Certify/RouteWorld.lean) states the claim of `f` over the closures of the
+  functions of its own module, and of those that `with_members` adds to it, with no such hypothesis. A closure of a function
+  with a borrowed, void or scalar parameter or a scalar result has the boxed version of the function, and the command adds
+  this version for `f` and for the requested functions. The hypothesis stays open for a closure whose function has no such
+  claim in the same C file. A last pass takes some modules that this route rejects. It
+  lists the runs of the functions that the module partially applies and that this pass cannot certify as
+  `BuiltClosuresRun`. The older closure routes state the hypothesis for every closure (`CalleesRun`), and there it is in
+  `closuresRun` only, not in `premises`. These two and the hypothesis of the last pass ask for the runs in the runtime
+  without the rules of `lean_apply_n`, where a C function that applies a closure has no run, so they cover only calls that
+  apply no closure themselves. For a function that has a claim of an older route, `certilean_world f` in place of
+  `certilean f` asks for the claim of the counted route.
+- **Default arms on objects.** The C code of a `cases` reads the tag of an object with `lean_obj_tag`, whose result has 32
+  bits, and a boxed scalar can hold a payload of 63 bits. At a payload of 2^32 or more the C code can take the arm of a
+  constructor where the source takes the default arm. The test
+  [`CountedDefaults`](../tests/CertiLeanTest/Certify/CountedDefaults.lean) shows both at `2 ^ 32 + 1` (`source_default`,
+  `target_dark`). So the counted route claims a function with such an arm for a source model with a bound (the switch
+  [`Primitives.smallTags`](../CertiLean/Runtime/Model.lean), `true` in the claim): a `cases` with a default arm is taken only
+  on tags below 2^32; no inductive type has more constructors. The claim loses no value of a Lean type, because the tag
+  of a value is the index of its constructor, and each constructor is a declaration of its own in the environment. This
+  last step is an argument about Lean, not a theorem. The bound holds for every `cases` on an object of the function and
+  of the functions in the same claim. certify lists it in the report's field `domains`, not in `premises`, with the fixed
+  first words `cases default arm`, and its summary counts these functions in a line of its own. A function without such an
+  arm keeps the model without the bound.
 - **Literals.** Some results take `literalRefinement` (every literal step of the source primitives is a step of the
   concrete literal relation), which `Runtime.withConcreteLiteral_refines` shows satisfiable, and
   `Runtime.Lean64ImmediateNatContract` (`Lean.maxSmallNat + 1 = 2 ^ 63`), which the kernel cannot derive from the
@@ -287,8 +397,7 @@ region (an `.olean` file). Marked objects can't be covered: `markLinear` sets a 
 environment variable `LEAN_ABORT_ON_NONLINEAR` is set, a later call that finds the marked array or string shared panics
 instead of copying it, while the source program returns a value. The header field `m_cs_sz` may hold anything: it is 0
 in a fresh or a static string and 1 in one of a compacted region, and the contracts of the functions that read a string
-(`stringObjectRep`) take every value, since these C functions never read the field; the contract of `lean_string_hash`
-is stated at the value 0 only. The claim without the assumption
+(`stringObjectRep`) take every value, since these C functions never read the field. The claim without the assumption
 asks for 0. The registered instance is a string argument (`ArgumentObjectsRepresented.lean`); the tests prove it at a
 counted array that holds a counted string and at a forced thunk
 ([ObjectRepresented.lean](../tests/CertiLeanTest/Header/ObjectRepresented.lean)).
@@ -331,8 +440,10 @@ counted array that holds a counted string and at a forced thunk
   check separately, not their total: the kernel's synchronous checks have a heartbeat count of their own
   (`Tactic/Heartbeats.lean`), and the step budget of each check rests on Lean's `addDecl` starting each check from
   a step count of zero with `Elab.async` off too, which `tests/CertiLeanTest/Tactic/Heartbeats.lean` pins for Lean
-  4.37.0. Costs count the kernel's allocations too. Under certify's limits (`--linked-heartbeats` for each step of
-  a linked retry, `--publication-budget` for the publication retries of a module) the checks have no count of
+  4.37.0. The first kernel decision stops at `certified.kernelShare` percent of `maxHeartbeats` (10 by default), the
+  routes from C code then have the limits they have without it, and a kernel decision that stopped at its share runs
+  once more, with the whole limit, when they give no proof. Costs count the kernel's allocations too. Under
+  certify's limits (`--linked-heartbeats` for each step of a linked retry, `--publication-budget` for the publication retries of a module) the checks have no count of
   their own and count toward the limit (`certified.checkHeartbeats`, `Tactic/Certify/Heartbeats.lean`). The kernel
   stops a check at its steps, not at its allocations, and allocates three to five small objects a step on the
   checks measured, so a check of certify's does not start once the limit is spent, stops its steps at a sixth of
@@ -350,8 +461,14 @@ counted array that holds a counted string and at a forced thunk
   check that allocates more than six objects a step, and by a check that Lean runs; certify then drops the result of a publication
   retry that has spent more than its allowance (`allHeartbeats`) and keeps the first verdict, so no verdict
   comes from more than the allowance, and the module's spend passes its budget by at most what its last retry
-  spent over its allowance. Nor is any of these a bound on a run as a whole: certify's default for its other actions is no
-  limit (`CertiLeanCertify/Context.lean`).
+  spent over its allowance. The claim from the filled once cells is added to a verdict by a step that has an account
+  of its own (`withOwnAccount`, `Tactic/Certify/OwnAccount.lean`): no limit and no cost of the decision counts that
+  step, so the verdict of the decision is the one without it. Certify compares the certificates that the module
+  stores with the generated ones after the step, so a function whose module stores this claim is rejected when the
+  step does not add it, as under a lower limit. The step has its own limit (`certified.cellsHeartbeats`,
+  `--cells-heartbeats`, 4,000,000 thousand by default, never above the limit of the decision), past which it adds no
+  claim, and `--timings` gives its cost apart, also before a rejection. Nor is any of these a bound on a run as a
+  whole: certify's default for its other actions is no limit (`CertiLeanCertify/Context.lean`).
 - The `native_decide` benchmark (`audit/decide/native`) measures, it proves nothing. Its numbers assume:
   - that the wrapper tactic, which replaces each use in place, meets the goal that `native_decide` met there;
   - CPU times on a shared machine, which vary up to 2.6 times between runs of the same goal;
@@ -403,13 +520,20 @@ Each item is assumed, not proved, by the results above.
   objects with flexible array members that Lean prints for ground declarations, so they are lowered from an adapted
   form (`CertiLean/ToClight/Ground.lean`).
 - **The transcribed header bodies.** Bodies such as `OnceHeaderClight.onceFunction`, the Clight form of `lean_obj_once`
-  from Lean 4.37.0's `lean.h` (lines 3821-3826), are transcribed by hand.
-- **The order of a closure call.** The model of `lean_apply_n` calls the closure's function first and releases the
-  closure after the function returns (`CertiLean/Runtime/ClosureApplication.lean` and `ClosureApplication/Shared.lean`,
-  `CertiLean/Runtime/Concrete/ClosureApply.lean`). That is the order of Lean 4.35. Lean 4.37 first frees the closure, or
-  runs `lean_dec_ref` on it, and then calls the function. So in the model the function runs while the closure still
-  exists, or with a count one higher than in Lean 4.37. This can decide whether an object is updated in place or copied.
-  No theorem connects the two orders, so for a function that applies closures the certificate is about the 4.35 order.
+  from Lean 4.37.0's `lean.h` (lines 3821-3826), are transcribed by hand. So are the bodies of the rows of
+  `CertiLean/Tactic/Header/Inline`, the claims of externs whose C function is `static inline` in `lean.h`; each has its
+  C text in a docstring. Among them are the reads of arrays, strings and scalar arrays
+  ([ObjectBodies](../CertiLean/Tactic/Header/Inline/ObjectBodies.lean)), the writes into arrays and scalar arrays and
+  the reads that add a reference
+  ([UpdateBodies](../CertiLean/Tactic/Header/Inline/UpdateBodies.lean)), the mark of a linear object
+  ([Marks](../CertiLean/Tactic/Header/Inline/Marks.lean)), the conversions of floats
+  ([Floats](../CertiLean/Tactic/Header/Inline/Floats.lean)), `lean_isize_to_int`
+  ([ToInt](../CertiLean/Tactic/Header/Inline/ToInt.lean)) and the constants of the build, with the values that
+  `lean/version.h` and `lean/config.h` have in the release of Lean 4.37.0
+  ([Constants](../CertiLean/Tactic/Header/Inline/Constants.lean)). The constants, `Float.toFloat32`, `Float32.toFloat`
+  and `isExclusiveUnsafe` ([Exclusive](../CertiLean/Tactic/Header/Inline/Exclusive.lean)) are opaque in Lean, so their
+  claims say what the C function returns and nothing about a Lean definition. The value of a thunk is an `_Atomic`
+  field in `lean.h`. Clight has no atomic access, so the body of `lean_thunk_get` reads it with an ordinary load.
 - **The runtime contracts.** Each external C function that a proved run calls enters as a named relation of a runtime
   layer (`IsScalarRuntimeLayer.Call`, `ConstructorRuntimeLayer.Call`, `RefCountRuntimeLayer.Call`,
   `OnceColdRuntimeLayer.Call`, `ImportRuntimeLayer.Call`, `StringDataRuntimeLayer.Call`, `Contract.layerRegistry` and
@@ -422,7 +546,22 @@ Each item is assumed, not proved, by the results above.
   Their result is a `uint8_t` code of the byte comparison: 1 if the slices are equal and 0 otherwise
   for `lean_string_memcmp`, 1 if the first is smaller and 0 otherwise for `_lt`, and 0, 1, 2 for smaller, equal,
   greater for `_compare`; memory is unchanged. They are stated only where both slices fit in their strings, as the
-  proof arguments of the Lean functions require. The C function of `StringDataRuntimeLayer.Call`,
+  proof arguments of the Lean functions require. `lean_string_lt` (`object.cpp:2264-2269`), which `lean_string_dec_lt`
+  calls, has a contract for any two strings: its result is the order `<` of `String`, since it compares the bytes with
+  `memcmp` on the shorter length and then the lengths, and it writes nothing. The slow paths of the fast UTF-8 reads
+  ([StringCold](../CertiLean/Runtime/Contract/StringCold.lean)) have contracts for a first byte with the bit `0x80`:
+  `lean_string_utf8_get_fast_cold` (`object.cpp:2384-2416`) returns the code point of the character that Lean decodes at
+  the position, since it takes the same bits from the same two to four bytes, and
+  `lean_string_utf8_next_fast_cold` (`object.cpp:2485-2491`) returns the position plus the size that the first byte
+  gives, for every byte and every sum below 2^63. Neither writes. The two allocators that the inline constructors of
+  arrays, scalar arrays and thunks call ([Allocate](../CertiLean/Runtime/Contract/Allocate.lean)) have contracts for a
+  call that returns: `lean_alloc_object` (`object.cpp`) for every size from the 8 bytes of a header on, below 2^64, and
+  `lean_alloc_small_object_core` (`mimalloc.cpp`) for the multiples of 8 from 8 to 1024 return a new block of the size.
+  Of its header they set only the field `m_cs_sz`, to 0 for the first and to the size for the second. The bytes
+  `m_other` and `m_tag` have any value: it is a parameter of the contract, and the theorems hold for all of them, since
+  `lean_set_st_header` writes both. They write no other block. The runtime stops the program when memory runs out, and
+  no contract covers such a run. No row uses these two contracts yet. The C function of
+  `StringDataRuntimeLayer.Call`,
   `lean_string_data`, exists only in Lean 4.35 (`lean.h:1460` there); the `lean.h` and the runtime library of Lean
   4.37 have no such function, so the layer models the Lean 4.35 runtime only
   (`CertiLean/Source/Claim/StringData.lean`). The cold path of `OnceColdRuntimeLayer.Call` marks the initializer's
@@ -430,29 +569,154 @@ Each item is assumed, not proved, by the results above.
   `lean_mark_persistent` in Lean 4.37's `object.cpp`: its rules cover tagged values, objects already marked,
   constructors, closures, arrays, scalar arrays, strings and big numbers, and none covers thunks, tasks, promises,
   references, external objects or arrays of structures.
+  Some contracts are about a `static inline` function of `lean.h`. For these it is proved, not trusted, that the
+  transcribed body returns the value that the contract gives and leaves every block of the memory as the contract
+  says (`Meets`, [Contracted](../CertiLean/Tactic/Header/Inline/Contracted.lean)). They are the reads
+  `lean_array_get_size`, `lean_array_size`, `lean_array_uget_borrowed`, `lean_array_fget_borrowed`,
+  `lean_array_get_borrowed`, `lean_string_utf8_byte_size`, `lean_string_length`, `lean_string_get_byte_fast` and
+  `lean_string_utf8_at_end`, `lean_string_dec_eq` over the contract of `lean_string_eq_cold`,
+  `lean_string_utf8_get_fast` and `lean_string_utf8_next_fast` ([Utf8](../CertiLean/Tactic/Header/Inline/Utf8.lean))
+  over those of `lean_string_utf8_get_fast_cold` and `lean_string_utf8_next_fast_cold`, and the writes
+  `lean_array_uset`, `lean_array_fset`, `lean_array_pop`, `lean_array_fswap` and `lean_array_swap`
+  ([ArrayUpdates](../CertiLean/Tactic/Header/Inline/ArrayUpdates.lean)). The contracts of the writes, and so the
+  claims, are about an array with one owner; the first three also ask that the element they release is a scalar
+  object. Nothing is said of a shared array, which these functions copy first.
+  The claim of a row holds from the memories in which its tie holds. certify reads the tie off the statement
+  ([TieText](../CertiLean/Tactic/Header/Inline/TieText.lean)). The conditions on the counts of all objects, on the
+  arrays, strings and thunks of the state and on the headers of marked objects are premises of the claim, so the
+  verdict is conditional. The tie of the big numbers and the one of the elements of scalar arrays are part of the
+  scope, as in the claims of modules. A restriction of the source step (one owner, an index in bounds, a thunk that has
+  its value) is a domain of the claim. The report names the external functions that the body calls and whose contracts
+  the theorem has as premises, `lean_inc` and `lean_is_scalar` among them, and the other functions that the body calls,
+  such as `lean_copy_expand_array_nonlinear`, which no covered call reaches. Both lists are read off the body. A row is
+  accepted only if its source step and the C types of its body are those of its extern, and each row proves that some
+  call and some memory satisfy all premises together (`Refines.covered`,
+  [Claim](../CertiLean/Tactic/Header/Inline/Claim.lean)). Where neither a primitive nor a table of the source model has
+  a step of the extern, as for `ByteArray.get!`, the statement of the claim has one, and certify prints its conditions
+  as the domain. The statement also has a proof that every call of this step is a call of the Lean function
+  (`Step.of`, [Calls](../CertiLean/Tactic/Header/Inline/Calls.lean)): the arguments stand for Lean values, and the
+  result stands for the value of the function on them. Trusted is which values of the source model stand for a Lean
+  value, as an argument and as a result (`Represents`): a `Nat` result, for example, is a tagged number only below
+  2^63. A row can only use the instances of these classes that the library declares with them, and only the tables of
+  source steps that `sourceTables` lists by name ([Row](../CertiLean/Tactic/Header/Inline/Row.lean)): those of
+  `RuntimeTable`, `ArrayOp.table` and `ExactOp.table`. Trusted is also what the step does to the reference counts and
+  to the other objects, as for the rules of the source model: the proof is about the arguments and the result. A
+  polymorphic function is taken at the type of the values of the source model, since it does not look at the elements
+  of an array. Nine externs are `opaque` in Lean, so there is no definition to compare the step with: the four version
+  functions `getMajor`, `getMinor`, `getPatch` and `getIsRelease`, `Lean.Internal.isStage0`, `isExclusiveUnsafe`,
+  `String.Internal.ugetUTF8Byte`, `Float.toFloat32` and `Float32.toFloat`. For these the claim gives the step
+  (`Step.given`). That it is what the extern does is trusted, as for the rules of the source model, and the report of
+  each says so.
+  Other rows use no contract of their function. `lean_array_uget`, `lean_array_fget`, `lean_array_get` and
+  `lean_thunk_get_own` ([Owned](../CertiLean/Tactic/Header/Inline/Owned.lean)) are proved from their bodies over the
+  contract of `lean_inc` (`RefCountRuntimeLayer.Call`), for an index in bounds and a thunk that has its value.
+  `lean_sarray_dec_eq`, `lean_string_dec_lt` and `lean_int_dec_nonneg`
+  ([ColdTests](../CertiLean/Tactic/Header/Inline/ColdTests.lean)) are proved over the contracts of the tests of the
+  runtime library that they call: `lean_sarray_eq_cold`, `lean_string_lt` and `lean_int_big_nonneg`
+  ([contracts](../CertiLean/Runtime/Contract/ColdTests.lean)). The writes `set`, `uset` and `set!` of `ByteArray` and
+  `FloatArray` ([ScalarUpdates](../CertiLean/Tactic/Header/Inline/ScalarUpdates.lean)) rest on their bodies alone, for
+  an array with one owner. So do `markLinear` and `propagateMark` of `Array`, `ByteArray`, `FloatArray` and `String`
+  ([Marks](../CertiLean/Tactic/Header/Inline/Marks.lean)), which set a bit of the header of an object with one owner.
+  The contract of `lean_dec_ref_cold` (`RefCountRuntimeLayer.ColdRelease`,
+  [RefCount](../CertiLean/Simulation/Concrete/Layers/RefCount.lean)) is transcribed from
+  [the deletion loop of Lean 4.37](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/object.cpp#L339-L489),
+  with one rule for each kind of object that the loop frees by itself: constructors, closures, arrays, thunks,
+  references, big numbers, strings and scalar arrays. A rule drops the children in the order of the C, skips the null
+  words of a thunk, and frees the block. A string, an array and a scalar array are freed by `mi_free_size` with a size
+  that the C computes from the object: `32 + capacity` (`lean.h:1442`), `24 + 8 * capacity` (`lean.h:1042`), and
+  `24 + size * capacity` with the size of a scalar in the header (`lean.h:1250-1257`). So the rules of these three
+  kinds ask that the capacity word at byte 16 can be read and that the block has exactly this size (`SizedBlock`); on
+  a shorter block the C reads out of bounds, and the contract has no step. The size of a closure comes from the number
+  of its fixed arguments, which its rule reads. That rule does not ask that the block has this size: in this release
+  `mi_free_size` ignores the size and calls `mi_free` (`lean.h:596`). The other kinds are freed without a size.
+
+  Three kinds have no rule, so no proved run releases them. A task: with a task manager, its release takes the lock of
+  the manager, and a task that has not finished is freed later by the thread that runs it. Without one, as for a value
+  of `Task.pure` in a program that starts no task manager, `deactivate_task` drops the value and frees the task without
+  a lock (`object.cpp:1173-1180`); the contract leaves this case out too. A promise: its release lets the tasks that
+  wait for it run. An external object: its finalizer is a foreign C function.
+
+  A decrement of a thread-shared count is one store in the contract, which holds only while no other thread changes
+  that count. So the claims for bodies that may free an owned object ask of the caller's heap that no count is
+  thread-shared, that no task, promise or external object has a count that a release changes, and that every closure
+  and every counted string, array, scalar array, thunk and reference has at its block the words that its release
+  reads (`ReleasedTie`): for a string, an array and a scalar array also the capacity word and the size computed from it.
+
   The contract of `lean_string_hash` (`Contract.StringHash`) states its result as
   `ToClight.stringHash`, MurmurHash64A of the UTF-8 bytes with seed 11, the hash that the ground values of `Name`
-  literals store; trusted is that the runtime's C++ `hash_str` computes this model, which no proof covers and which
-  `CertiLeanTest.Program.NameHash` checks against the compiled `String.hash` on strings of every byte length from 0
-  to 17, ASCII and not.
-- **The contracts of scalar arrays, number functions and IP addresses.** The four families below are contract rows
-  too: trusted specifications of C code, each with a model that meets it. The kernel does not relate them to the C
-  code. The lines are those of Lean 4.37's
+  literals store. It holds on every string object, whatever its count, its capacity and its `m_cs_sz`: the C function
+  reads the size word and the bytes only (`object.cpp:2599-2603`). Trusted is that the runtime's C++ `hash_str`
+  (`hash.cpp:15-59`) computes this model, which no proof covers and which `CertiLeanTest.Program.NameHash` checks
+  against the compiled `String.hash` on strings of every byte length from 0 to 17, ASCII and not. The counted route
+  uses the contract for the calls of `String.hash`. That function is opaque in Lean, so the source step returns the
+  model, and no theorem relates the result to the Lean constant.
+- **Panics.** The [contract of `lean_panic_fn_borrowed`](../CertiLean/Runtime/Contract/Panic.lean) covers a
+  process that continues after a panic, with `LEAN_ABORT_ON_PANIC` and exit on panic both disabled. It assumes
+  the program has kept the default standard error stream. A replacement set via `IO.setStderr` can run code
+  that changes the program's objects. The default gains a reference before the message loses one, even if
+  they are the same object. The contract says nothing about the text printed when reporting is enabled.
+- **Exported functions.** Lean can declare an `@[extern "s"]` function for callers and an `@[export s]` function
+  for its implementation. The [linker](../CertiLean/Tactic/Decide/Linker.lean) requires a unique export among
+  the modules it knows, equal types up to annotations and binder names, equal impure types and the same borrowed
+  parameters. The extern must have no erased parameter, apart from the two cases below. Given
+  [`Source.Implements`](../CertiLean/Simulation/Concrete/Layers/Forward.lean) and extern steps defined by
+  their implementations, `Runtime.exec_exportCalls` carries terminating runs to the redirected program.
+  The C file defines `s` with that body. We trust that the program links against this implementation.
+- **Array wrappers.** The checked C file defines two runtime functions by their calls (`runtimeForwards`).
+  We trust that Lean's `src/runtime/object.cpp` implements `lean_array_to_list(a)` as
+  `lean_array_to_list_impl(lean_box(0), a)` and `lean_array_mk(l)` as `lean_list_to_array(lean_box(0), l)`.
+- **The contracts of the unboxes that read an object.** The box of a `UInt64`, a `USize`, a `Float` or a `Float32` is
+  an object with the number at byte 8. The program declares `lean_unbox_uint64`, `lean_unbox_usize`,
+  `lean_unbox_float` and `lean_unbox_float32` (`lean.h:3253-3285`) by their prototypes, so their calls are contracts
+  (`Contract.ObjectUnbox`, [ScalarUnbox](../CertiLean/Runtime/Contract/ScalarUnbox.lean)): the call returns the number
+  and leaves the memory unchanged. Trusted is the text of the four bodies, `return lean_ctor_get_<type>(o, 0);`.
+  `AllocatingBoxedScalar.getterRuns` proves that this getter call returns the number of the contract. No route of
+  certify uses these contracts yet.
+- **The contracts of the writes of arrays, scalar arrays, number functions, IP addresses and floats.** The families
+  below are trusted specifications of C code. The first has the contract of the initializers that push on published
+  arrays and those of the claims with the calls of the tables beside reference counts; the other five are contract rows
+  too, each with a model that meets it. The kernel does not relate them to the C code.
+  The lines are those of Lean 4.37's
   [`lean.h`](https://github.com/leanprover/lean4/blob/v4.37.0/src/include/lean/lean.h),
   [`object.cpp`](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/object.cpp) and
   [`net_addr.cpp`](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/uv/net_addr.cpp).
   certify prints what a source step asks of the arguments as the domain of the claim: a run with a call outside it is
   not covered.
+  - *Writes of arrays with any number of references* ([ArrayWrites](../CertiLean/Runtime/Contract/ArrayWrites.lean),
+    [ArrayPushCopy](../CertiLean/Runtime/Contract/ArrayPushCopy.lean)): `lean_array_push` (`object.cpp:2862-2878`),
+    `lean_array_uset` and `lean_array_fset` (`lean.h:1169-1179`), `lean_array_pop` (`lean.h:1192-1202`),
+    `lean_array_fswap` and `lean_array_swap` (`lean.h:1204-1224`). On an array that has other references, and for a push
+    also on a full one, each of them first runs `lean_copy_expand_array`
+    (`object.cpp:2828-2851`, [ArrayCopy](../CertiLean/Runtime/Contract/ArrayCopy.lean)). Only `lean_array_swap` checks its
+    indices: it returns the array as it is, without a copy, when one is out of bounds. Domain: an array that
+    `markLinear` has not marked, whose header, size, capacity and elements are in memory, and a copy whose size in bytes
+    fits in 64 bits. A call that gives up the last reference of an array shared between threads is not covered. Neither is
+    `Array.swapIfInBounds` at an index of 2^63 or more: such a number is a heap object, for which the C code returns the
+    array as it is, and the source model has no step there. Reason:
+    the C code allocates the copy, moves the elements of an exclusive array and frees it, or copies each element of any
+    other array with `lean_inc` and then runs `lean_dec` on the array: this changes its count by one, or leaves the count
+    of a persistent array and a count that Lean has stopped. Then the copy is exclusive, and the write is done in place
+    as on any such array: a push stores the value in a free slot, `uset` and `fset` run `lean_dec` on the old element
+    and store the new one, a pop runs it on the last element, and a swap exchanges two. The capacity of the copy for a
+    push is `(capacity + 1) * 2`; only an array with other references whose capacity is at least twice its size plus one
+    keeps its capacity. The copy of the other functions keeps it. `CertiLeanTest.Runtime.ArrayPushCopy` pins the
+    capacities that the runtime library gives in nine pushes in a row.
   - *Reads of byte and float arrays* ([ScalarArray](../CertiLean/Runtime/Contract/ScalarArray.lean),
     [ByteArray](../CertiLean/Runtime/Contract/ByteArray.lean)): `lean_byte_array_size`, `_uget` and `_fget`
     (`lean.h:1318-1336`), `lean_float_array_size`, `_uget` and `_fget` (`lean.h:1378-1392`),
     `lean_string_validate_utf8` (`object.cpp:2170`), `lean_sarray_dec_eq` (`lean.h:1299-1303`, `object.cpp:2259`) and
     `lean_byte_array_dec_lt` (`lean.h:1366`, `object.cpp:2271`). Domain: an array whose size word and elements are in
     memory as its heap object says; for the size functions a size below 2^63, so that the box is a tagged number; for
-    `_uget` and `_fget` an index inside the array, as the proof argument of the Lean functions requires (the checked
-    getters, which return 0 outside the array, have no row). Reason: each function loads the size word at offset 8 or
-    the element at offset 24 plus the index times the element size (1 or 8), or compares or scans the bytes, and writes
-    nothing. A float is read as its 64 bits.
+    `_uget` and `_fget` an index inside the array, as the proof argument of the Lean functions requires. The checked
+    getters `ByteArray.get!` and `FloatArray.get!`, which return 0 outside the array, need no contract: their claims are
+    about their transcribed bodies ([ScalarGet](../CertiLean/Tactic/Header/Inline/ScalarGet.lean)). Reason: each
+    function loads the size word at offset 8 or the element at offset 24 plus the index times the element size (1 or 8),
+    or compares or scans the bytes, and writes nothing. A float is read as its 64 bits. `lean_sarray_eq_cold`
+    (`object.cpp:2259-2262`), which `lean_sarray_dec_eq` calls on two arrays of the same size, compares with `memcmp` as
+    many bytes as the size times the element size in the header of the first array. Its contract asks that this element
+    size is 1, as it is in every byte array that Lean allocates. For the size functions, `_uget` and `_fget` this is
+    proved of the transcribed bodies ([ScalarArrays](../CertiLean/Tactic/Header/Inline/ScalarArrays.lean)), so that only
+    the transcription is trusted.
   - *Writes of byte arrays* ([ByteArrayGrow](../CertiLean/Runtime/Contract/ByteArrayGrow.lean),
     [ByteArrayCopySlice](../CertiLean/Runtime/Contract/ByteArrayCopySlice.lean)): `lean_byte_array_push`
     (`object.cpp:2733-2740`) and `lean_byte_array_copy_slice` (`object.cpp:2742-2760`), with
@@ -466,12 +730,20 @@ Each item is assumed, not proved, by the results above.
     offset past the end returns the destination unchanged. The contract has these cases and no other. Trusted too is
     that the allocation succeeds: Lean's runtime stops the program when memory runs out.
   - *Numbers* ([Number](../CertiLean/Runtime/Contract/Number.lean),
-    [NatCall](../CertiLean/Runtime/Contract/NatCall.lean)): `lean_int_trailing_zeros` (`object.cpp:1741-1745`), whose
-    count must be below 2^64, the range of the `size_t` it returns through; `lean_int_neg_succ_of_nat`
-    (`lean.h:1997-2002`), which releases its argument; `lean_uint64_of_big_nat` (`object.cpp:1949-1951`), called by
-    `lean_uint64_of_nat` (`lean.h:2365`), at `UInt64.ofNatLT` only on a number below 2^64, so that the remainder modulo
-    2^64 is the number; `lean_big_int64_to_int` (`object.cpp:1781-1787`), called by `lean_int64_to_int_sint`
-    (`lean.h:2945-2948`); `lean_nat_big_div_exact` (`object.cpp:1500`) and `lean_int_big_div_exact`
+    [NatCall](../CertiLean/Runtime/Contract/NatCall.lean)): `lean_nat_trailing_zeros` and `lean_int_trailing_zeros`
+    (`object.cpp:1736-1745`), whose count must be below 2^64, the range of the `size_t` that they return through;
+    `lean_int_neg_succ_of_nat` (`lean.h:1997-2002`), which releases its argument; `lean_uint8_of_big_nat` to
+    `lean_usize_of_big_nat` (`object.cpp:1937-1955`) and `lean_int8_of_big_int` to `lean_isize_of_big_int`
+    (`object.cpp:1960-1983`, [BigWord](../CertiLean/Runtime/Contract/BigWord.lean)), called by the conversions of
+    `lean.h` from a number to a word of 8, 16, 32 or 64 bits, which return the low bits of a big number and write
+    nothing (at `UInt64.ofNatLT` and `USize.ofNatLT` only on a number below 2^64, so that the remainder modulo 2^64 is
+    the number; the conversions with a bound to a shorter word never call their helper: a number in range is tagged);
+    `lean_big_uint64_to_nat` (`object.cpp:1433-1439`), called by `lean_uint64_to_nat` (`lean.h:1717-1722`) on a word of
+    at least 2^63; `lean_int_big_nonneg` (`object.cpp:1930-1932`), called by `lean_int_dec_nonneg` (`lean.h:2228-2233`)
+    on a big integer, which returns whether it is at least 0 and writes nothing; `lean_big_int64_to_int`
+    (`object.cpp:1781-1787`), called by `lean_int64_to_int_sint` and `lean_isize_to_int` (`lean.h:2945-2948` and
+    `3087-3090`; the shorter conversions `lean_int8_to_int` to `lean_int32_to_int` never reach it);
+    `lean_nat_big_div_exact` (`object.cpp:1500`) and `lean_int_big_div_exact`
     (`object.cpp:1834`), called by `lean_nat_div_exact` (`lean.h:1781-1792`) and `lean_int_div_exact`
     (`lean.h:2052-2074`), only where the divisor divides the dividend, as the proof argument requires; and
     `lean_nat_shiftl` (`lean.h:1891-1908`), `lean_nat_pow` (`object.cpp:1636-1652`), `lean_nat_powmod`
@@ -494,6 +766,14 @@ Each item is assumed, not proved, by the results above.
     value. That libuv's `uv_inet_pton` and `uv_inet_ntop` agree with them is trusted, and so is that they are functions
     of their argument. No theorem says which texts they accept or print, and none relates the parser to the printer.
     In a build of Lean without libuv (Emscripten) these functions stop the program, and the contract does not hold.
+  - *Exported functions on floats* ([ScalarExport](../CertiLean/Runtime/Contract/ScalarExport.lean)):
+    `lean_float_to_bits`, `lean_float_of_bits`, `lean_float_isnan`, `lean_float_isfinite`, `lean_float_isinf`
+    (`object.cpp:2007-2035`) and the same five of `float32` (`object.cpp:2059-2087`). Domain: every bit pattern. The
+    result is the Lean definition on the float that `Float.ofBits` reads from the bits, and memory is unchanged. Proved,
+    not trusted: this is what the C++ text returns on the bits (`Call.text`). Trusted: that the compiled functions
+    return what their text says. For a NaN, `lean_float_of_bits` returns `std::numeric_limits<double>::quiet_NaN()`,
+    whose bits the C++ standard leaves to the implementation. The contract says `0x7ff8000000000000` (`0x7fc00000` for
+    `float`). These are the constants in the machine code of `libleanrt.a` of Lean 4.37.0 on x86-64.
 - **The hash functions.** It is trusted that the compiled `mixHash` and `mixHash32`, which are opaque in Lean, are the
   functions `lean_uint64_mix_hash` and `lean_uint32_mix_hash` of `lean.h` (lines 2415 and 2425). What these functions
   return is proved, not trusted ([MixHash](../CertiLean/Runtime/Contract/MixHash.lean)): in every program and every
@@ -506,8 +786,11 @@ Each item is assumed, not proved, by the results above.
   module that a certificate depends on (`replayClosure`). Computed outside the kernel and trusted: the impure LCNF of
   certify's own run of Lean's compiler (`compileControlled`), the argument types and type tables of the claims under
   the assumption on the arguments (from that declaration, its source types and the compiler's layouts), the bridge
-  check, the list of reported functions, the statement comparison of the verdict, and the report's trusted-base
-  lines, premise lines and level labels. A function `f` with `@[implemented_by g]` and no `@[extern]` is reported with
+  check, the list of reported functions, the comparison of the module's declarations with those of the same names in
+  the environment that checks the certificates (`originDisagreement`; it also decides whether an `@[extern]` function
+  of the module is the one that a header row is about), the statement comparison of the verdict, and the report's
+  trusted-base lines, premise lines and level labels.
+  A function `f` with `@[implemented_by g]` and no `@[extern]` is reported with
   the level-(1) claims of `g` (the end of the chain) and without level (3) (`replaceImplemented`). This trusts that the
   C that runs for `f` is `g`'s. In Lean 4.37 it is: the compiler emits no code for `f`
   (`Lean.Compiler.LCNF.shouldGenerateCode`) and replaces each call of `f` by a call of `g` on the same arguments

@@ -41,23 +41,19 @@ private theorem copy_keeps {block : Block} {inc : Bool} {i : Nat} {xs : List Val
 Even the free in the exclusive branch can affect only a freeable block. -/
 theorem copyPush_keeps {args : List Value} {m n : Memory.State} {result : Value}
     (call : ArrayPushCopy args m result n) : m.PreservesReadOnlyBlocks n := by
-  obtain ⟨b, size, cap, x, xs, allocated, copied, released, _, _, _, _, _, _, _, alloc,
-    branch, stores, _⟩ := call
-  obtain ⟨filled, write, setSize⟩ : ∃ filled,
-      released.store .int64 m.nextBlock ((arrayDataOffset + 8 * size : Nat) : Int) x =
-        some filled ∧
-      filled.store .int64 m.nextBlock 8 (.long (UInt64.ofNat (size + 1))) = some n := by
-    simpa [arrayPushStores, Option.bind_eq_some_iff] using stores
-  have before := (arrayAllocationMemory_preservesExistingBlocks alloc).preservesReadOnlyBlocks
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _,
+    ⟨_, _, _, alloc, sized, branch⟩, _, size, _, x, _, _, _, _, _, stores, _⟩ := call
+  obtain ⟨_, write, setSize⟩ := Option.bind_eq_some_iff.mp stores
+  have before := (arrayAllocationMemory_preservesExistingBlocks alloc).preservesReadOnlyBlocks.trans
+    (Memory.State.preservesReadOnlyBlocks_store sized)
   have after := (Memory.State.preservesReadOnlyBlocks_store write).trans
     (Memory.State.preservesReadOnlyBlocks_store setSize)
   refine before.trans (Memory.State.PreservesReadOnlyBlocks.trans ?_ after)
-  rcases branch with ⟨_, _, copy, free⟩ | ⟨_, copy, release⟩
+  rcases branch with ⟨_, copy, free⟩ | ⟨_, copy, _, _, _, _, ⟨_, rfl⟩ | ⟨_, store⟩⟩
   · obtain ⟨_, _, freed⟩ := Memory.State.mallocFree_eq_some free
     exact (copy_keeps copy).trans (Memory.State.preservesReadOnlyBlocks_free freed)
-  · rcases release with ⟨_, _, _, store⟩ | ⟨_, rfl⟩
-    · exact (copy_keeps copy).trans (Memory.State.preservesReadOnlyBlocks_store store)
-    · exact copy_keeps copy
+  · exact copy_keeps copy
+  · exact (copy_keeps copy).trans (Memory.State.preservesReadOnlyBlocks_store store)
 
 /-- Every call of the extended dispatcher keeps all earlier read-only blocks. -/
 theorem pushRuntime_keeps (program : CheckedProgram) (ghost : MpzGhost) :

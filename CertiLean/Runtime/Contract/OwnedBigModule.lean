@@ -60,7 +60,7 @@ too (`primitiveEntries`), then the typed calls of the closed calls of `P`
 (`primitives.closeCalls P`) refine from the calls of `pre` (`CallsRefineOn`) under the counts and
 the tie of the headed ghost `(ghostOf entry entryHeap).headed`: the knot
 `callsRefineEntriesOn_closeCalls`, with one C parameter per non-void parameter of each declaration
-of `P` (`GeneratedCallee.parameters_length`), and `CallsRefineOn.ofEntries`. -/
+of `P` (`JoinedCallee.parameters_length`), and `CallsRefineOn.ofEntries`. -/
 theorem moduleCallsRefineOn_of {primitives : CertiLean.Runtime.Primitives}
     {base : MpzGhost → Runtime.Interface}
     {ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost}

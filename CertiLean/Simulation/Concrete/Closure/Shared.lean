@@ -175,7 +175,7 @@ theorem OwnedLocalsReady.replaceShared {owned borrowed : List Lean.FVarId} {stat
     rw [lookup] at foundLookup
     cases foundLookup
     rcases kind with uncounted | stuck | ⟨_, _, ⟨_, _, _, constructor⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ |
-      ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩, _⟩
+      ⟨⟨⟩, _⟩ | ⟨_, ⟨⟩, _⟩, _⟩
     · rw [counted] at uncounted
       cases uncounted
     · rw [counted] at stuck

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on a join point whose body is a `cases` on an object parameter
@@ -29,8 +30,9 @@ pins one example of each side of the checks:
   route with call `let`s: `callJoin.certified.refines` is its `ShapedCallRefines`, with the typed
   claim `callJoin.certified.typed`;
 * `natJoin`, the same body on `Nat`, calls `Nat.add`, which has no header row and so no target in
-  that call table; it is decided again without the routes of the inline-closure header and keeps
-  the rejection of the callee route.
+  that call table; it is decided again without the routes of the inline-closure header and has the
+  rejection of the callee route there (`certilean_before_passes`). The counted route, one of the
+  last passes, certifies it.
 -/
 
 namespace CertiLean.Tactic.JoinShapedTests
@@ -114,6 +116,12 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point _jp.5 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes natJoin
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean natJoin
+example := (natJoin.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLean.Tactic.JoinShapedTests

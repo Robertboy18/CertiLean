@@ -44,6 +44,11 @@ inductive Failure where
   | nonBoolean
   /-- The route reached the heartbeat limit (option `maxHeartbeats`). -/
   | heartbeats
+  /-- The kernel does not reduce the decision to `true`: the proposition is false, or a definition
+  that the kernel does not unfold blocks the evaluation. -/
+  | notTrue
+  /-- The kernel did not finish the evaluation of the decision within `limit` thousand steps. -/
+  | steps (limit : Nat)
   /-- An error of the elaborator or the kernel. -/
   | error (detail : MessageData)
 
@@ -63,6 +68,8 @@ def Failure.toMessageData : Failure → MessageData
   | .fuel rounds => m!"replay did not return within {rounds} rounds (option `rounds`)"
   | .nonBoolean => "the call returned a value that encodes no Boolean"
   | .heartbeats => "Lean reached the heartbeat limit (option `maxHeartbeats`)"
+  | .notTrue => "the kernel does not reduce the decision to `true`"
+  | .steps limit => m!"the kernel did not finish within {limit} thousand steps (option `maxHeartbeats`)"
   | .error detail => detail
 
 instance : ToMessageData Failure := ⟨Failure.toMessageData⟩

@@ -261,21 +261,20 @@ theorem rootFunction_computes (x : UInt64) :
           ⟨by decide, .tail _ (.head _), by decide⟩
           (fun applyMemory _ _ hS => by
             obtain ⟨rfl, rfl, rfl⟩ := hS
-            obtain ⟨returnMemory, calleePreservation, calleeRun⟩ :=
-              codeFunction_computes x applyMemory
+            have freeing := Memory.State.mallocFree_eq_clearRange (size := closureAllocationBytes 0)
+              object.sizeWordRead (by decide) (by decide) object.freeable
+            obtain ⟨finalMemory, calleePreservation, calleeRun⟩ :=
+              codeFunction_computes x _
             obtain ⟨calleeTraces, calleeSteps⟩ := calleeRun .stop
             have internal := Concrete.InternalSteps.ofSilent calleeSteps
-            have returned := object.preserved calleePreservation
             refine ⟨.pointer bodyMemory.nextBlock Offset.zero, .long x,
               .pointer block Offset.zero, [.long x], 0, codeFunction,
               bodyMemory.nextBlock, rfl, rfl, Or.inl rfl,
               ClosureObject.applyOneExclusiveCall (values := []) (argument := .long x) object
                 (Nat.le_of_ble_eq_true rfl),
               found, rfl,
-              .long x, returnMemory, _, calleeTraces, internal.toSteps,
-              internal.traces_empty, calleePreservation.outside _,
-              Memory.State.mallocFree_eq_clearRange (size := closureAllocationBytes 0)
-                returned.sizeWordRead (by decide) (by decide) returned.freeable, rfl, rfl⟩)
+              .long x, _, finalMemory, calleeTraces, freeing, internal.toSteps,
+              internal.traces_empty, calleePreservation.outside _, rfl, rfl⟩)
           (.next (.tail fun _ _ _ hS => by obtain ⟨rfl, rfl⟩ := hS; rfl))))
       (.next (.tail fun _ _ _ hS => by obtain ⟨rfl, rfl⟩ := hS; rfl))))))
 

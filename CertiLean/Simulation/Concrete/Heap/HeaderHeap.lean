@@ -181,7 +181,7 @@ theorem ofConstructors {ids : ProjectionHeaderClight.Identifiers}
 or objects whose block holds their tag already (`HeaderTagRelation`, for instance a string or a
 big number, `Heap/HeaderAlloc.lean`), from the constructor heap relation and the closure heap
 relation (`ofConstructors`): a closure block holds its tag in its header word
-(`ClosureBlockRelation.headerWordRead`). -/
+(`ClosureBlockRelation.tagLoad`). -/
 theorem ofKinds {ids : ProjectionHeaderClight.Identifiers} {code : Lean.Name → Value}
     (constructors : EmbeddedConstructorHeapRelation ids embedding heap memory)
     (closures : EmbeddedClosureHeapRelation embedding code heap memory)
@@ -201,8 +201,7 @@ theorem ofKinds {ids : ProjectionHeaderClight.Identifiers} {code : Lean.Name →
     refine Or.inr ⟨block.validBlock, ?_, ?_⟩
     · have wide : (256 : Nat) ≤ UInt32.size := by decide
       omega
-    · exact DecRefRuntimeLayer.tagRead_of_headerLoad (objectFields := object.header.other)
-        (blockBytes := 0) block.headerWordRead small
+    · exact block.tagLoad small
   · exact Or.inr held
 
 /-- The header relation of a heap whose objects are constructors, and closures with a tag below

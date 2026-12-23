@@ -30,6 +30,9 @@ namespace CertiLean.Tactic.DecideTests.IntDispatcher
 
 open Lean Meta
 
+-- These tests are about proofs from certified C code, so Lean's kernel decision does not run.
+set_option certified.kernelShare 0
+
 theorem one_ne_zero : (1 : Int) ≠ 0 := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.IntDispatcher.one_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/

@@ -22,7 +22,7 @@ theorem ReleaseReady.keepIncrement {s : State} {xs : List Value} {a : Address}
     rfl (fun _ => .inr ⟨r, single⟩)
   rw [State.replaceObject_replaceObject, State.replaceObject_withReferences_self lookup] at back
   obtain ⟨old, found, info⟩ := ready _ back
-  have same := State.heapRefs_replaceObject (arrays := false) (address := target)
+  have same := State.heapRefs_replaceObject (arrays := false) (thunks := false) (address := target)
     (replacement := o.withReferences (o.header.references.increment n)) lookup rfl
   rw [same]
   by_cases eq : target = a

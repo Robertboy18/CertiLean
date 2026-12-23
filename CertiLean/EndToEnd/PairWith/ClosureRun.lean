@@ -23,8 +23,8 @@ runtime of the closed theorems, `dispatcher checked`, and derives the two halves
   every runtime that includes the closure layer (`dispatcher checked` among them), the fresh block
   represents `HeapObject.initialClosure pair 2 [x]` in every block embedding, `lean_apply_1` on it
   reaches the exclusive saturating call of `pair`'s code pointer on the target of `x` and the
-  applied argument, and after every callee run that leaves the closure block unchanged the free of
-  the closure block succeeds.
+  applied argument, and the free of the closure block succeeds in every memory that agrees with
+  the memory after the setter on that block.
 * `closure_stateRelation`: the same two helper calls from the empty source state and its entry
   world carry the generated-function state relation and the closure heap relation to the source
   state holding the closure, the final memory preserves every block of the initial memory, and the
@@ -77,9 +77,8 @@ a code map `code` that sends `pair` to a pointer, from every memory `memory`, in
 `closureAllocationMemory` and `closureSetMemory`, reached by external calls with the empty trace); the block then represents `HeapObject.initialClosure pair 2 [x]` in every
 block embedding; `lean_apply_1(p, argument)` reaches its exclusive saturating call with the direct
 calling convention (arity 2), the call of `code pair` on `[taggedWord payload, argument]` in the
-memory after the setter; and for every memory `returnMemory` in which the callee returns and which
-agrees with that memory on the closure block, the free of the closure block that follows the call
-succeeds.
+memory after the setter; and in every memory `callMemory` that agrees with that memory on the
+closure block, the free of the closure block that precedes the call succeeds.
 -/
 theorem closure_applyOneCall
     {runtime : Runtime.Interface} (includes : ClosureRuntimeLayer.Includes runtime)
@@ -106,10 +105,10 @@ theorem closure_applyOneCall
             ``pair 2 [.tagged payload] finalMemory memory.nextBlock) ∧
         ApplyExclusiveCall finalMemory (.pointer memory.nextBlock Offset.zero) [argument]
           (code ``pair) [.long (taggedWord payload), argument] 1 ∧
-        ∀ returnMemory, finalMemory.AgreesAt returnMemory memory.nextBlock →
-          ∃ exitMemory,
-            ApplyOneExclusiveRelease (.pointer memory.nextBlock Offset.zero) returnMemory
-              exitMemory := by
+        ∀ callMemory, finalMemory.AgreesAt callMemory memory.nextBlock →
+          ∃ freedMemory,
+            ApplyOneExclusiveRelease (.pointer memory.nextBlock Offset.zero) callMemory
+              freedMemory := by
   have objects := taggedArgument_objects payload
   obtain ⟨allocatedMemory, allocated⟩ :=
     exists_closureAllocationMemory memory (code ``pair) 2 1
@@ -130,7 +129,7 @@ theorem closure_applyOneCall
   let embedding := (BlockAllocation.entry memory.nextBlock).embedding
   obtain ⟨targets, call, length, targetsRelated⟩ :=
     (block embedding).exists_applyExclusiveCall (fixedArgs := [.tagged payload]) [argument] rfl
-      Nat.one_pos
+      rfl Nat.one_pos
       (by simp only [List.length_singleton]; decide)
   obtain ⟨target, rfl⟩ : ∃ target, targets = [target] := by
     match targets, length with
@@ -144,7 +143,7 @@ theorem closure_applyOneCall
     includes.setterCalls (numFixed := 1) (by decide) (closureAllocationMemory_headerRead allocated)
       (closureAllocationMemory_fixedCountRead allocated) (by simp) set,
     block, call, fun _ agreement =>
-      (block embedding).exists_applyOneExclusiveRelease
+      (block embedding).exists_applyOneExclusiveRelease nofun
         (show closureAllocationBytes 1 < 2 ^ 64 by decide) agreement⟩
 
 /--

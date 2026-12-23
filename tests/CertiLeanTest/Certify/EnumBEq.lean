@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Comparisons of the constructor indices of an enumeration
@@ -31,8 +32,9 @@ which the module of the instance reaches too (`Tactic.Certify.Module.members?`).
 certifies that comparison as a member with field reads and calls of `lean.h`, its claim from and
 to the scalar heap relation (`Closing.Input.scalarMemberCallRefines`), and the callee over the
 calls of that member (`Closing.Input.memberCallsOf`). The instance of a structure of two `Quad`s,
-`instDecidableEqOct`, is not: the comparison of `Quad` that its callee calls is no such member,
-since it calls the comparison of `Pair` in turn.
+`instDecidableEqOct`, is outside this route: the comparison of `Quad` that its callee calls is no
+such member, since it calls the comparison of `Pair` in turn. The counted route, one of the last
+passes, certifies it.
 -/
 
 namespace CertiLean.Tactic.EnumBEqTests
@@ -95,6 +97,12 @@ structure Oct where
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.EnumBEqTests.instDecidableEqOct (witness hole, without node checks): let _x.27 := CertiLean.Tactic.EnumBEqTests.instDecidableEqOct.decEq x.25 x.26; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes instDecidableEqOct
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean instDecidableEqOct
+example := (instDecidableEqOct.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLean.Tactic.EnumBEqTests

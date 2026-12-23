@@ -58,7 +58,8 @@ initial memory by emitted closure placements and constructor objects (`ClosureEn
 object of the heap has the single-threaded count 1 and lies below the frontier: the initial world
 has no static, so its source heap is empty, and each step allocates one closure
 (`HeapObject.initialClosure`) or one constructor object (`HeapObject.initialConstructor`) at the
-frontier. For every program and code map. -/
+frontier, or sets a scalar field of an object, which keeps its header. For every program and code
+map. -/
 theorem ClosureEntryReached.heap_singleThreaded_one {program : CheckedProgram}
     {code : Name → Value} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory : Memory.State} (reached : ClosureEntryReached program code allocation state memory) :
@@ -99,6 +100,12 @@ theorem ClosureEntryReached.heap_singleThreaded_one {program : CheckedProgram}
           at lookup
         obtain ⟨count, below⟩ := heap address object lookup
         exact ⟨count, Nat.lt_succ_of_lt below⟩
+  | setScalar _ step heap =>
+      intro address object lookup
+      rw [step.next_eq]
+      rcases step.object_cases lookup with old | ⟨_, _, _, _, _, _, old, header, _, _⟩
+      · exact heap address object old
+      · exact header ▸ heap address _ old
 
 /-- **Reached source states have room for the increments of a claim.** In every source state reached
 from the initial memory by emitted closure placements and constructor objects

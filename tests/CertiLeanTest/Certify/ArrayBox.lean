@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLeanTest.Certify.EarlierDecision
 import CertiLeanTest.Certify.Verdict
 
 /-!
@@ -24,8 +25,8 @@ so it increments it, and the array route certifies it under the counts. `Marks.m
 an array of flags in a structure indexed by its size, whose index the compiler erases (the shape
 of the cache of `Std.Sat.AIG.toCNF`): the array module route certifies the wrapper and its copy.
 
-The box of a `UInt64` allocates (`lean_box_uint64`), which the line check does not take, and
-`pushWord` stays rejected.
+The box of a `UInt64` allocates (`lean_box_uint64`), which the line check does not take, so the
+array route rejects `pushWord` (`certilean_before_passes`). The counted route certifies it.
 -/
 
 namespace CertiLeanTest.Certify.ArrayBox
@@ -147,13 +148,23 @@ example : ∃ P, CertiLean.EndToEnd.ArrayModuleCallRefines Marks.mark.certified.
     Marks.mark.certified.function Marks.mark.certified.declaration Marks.mark.certified.code :=
   ⟨_, Marks.mark.certified.refines⟩
 
-/-- `pushByte` at `UInt64`, whose box allocates: the line check does not take it. -/
+/-- `pushByte` at `UInt64`, whose box allocates: the line check does not take it, the counted route
+does. -/
 def pushWord (xs : Array UInt64) (a : UInt64) : Array UInt64 := xs.push a
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayBox.pushWord (witness value (hole), without node checks): let _x.4 := Array.push ◾ xs.1 _uniq.3; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayBox.pushWord (witness value (hole), without node checks): let _x.4 := Array.push ◾ xs.1 _uniq.3; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``pushWord
+certilean_before_passes pushWord
+
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (drop warning, all) in
+certilean pushWord
+
+example := (pushWord.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
 
 end CertiLeanTest.Certify.ArrayBox

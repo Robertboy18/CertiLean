@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLeanCertify.Claim
 import CertiLeanTest.Certify.Verdict
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The contract route at the reads of the `Array` table, at every registry extern and header row
@@ -20,8 +21,7 @@ every input that meets its premises: `sizeWord` (`Array.size` and `USize.ofNat`)
 (`Array.size`, `UInt64.ofNat` and the header row of `UInt64.add`), `sizeScaled` (`Array.size`,
 `UInt32.ofNat` and the header row of `UInt32.mul`) and `smallWord` (`Array.size`, `USize.ofNat` and
 the header row of `USize.decLt`). `forcedPlus` reads a forced thunk (`Thunk.get`, an operation of
-the table) and adds an integer (`Int.add`, the `Int` arithmetic of `lean.h`), which the route
-does not take: its runtime has no contract of the `Int` arithmetic.
+the table) and adds an integer (`Int.add`). The counted route combines the two tables.
 -/
 
 namespace CertiLeanTest.Certify.ContractArrayTable
@@ -79,6 +79,14 @@ certilean? smallWord
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ContractArrayTable.forcedPlus (witness hole, without node checks): let _x.3 := Thunk.get ◾ x.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: array: a `let` of a body of the module that the body drops calls an operation of the `Array` table whose result can be a heap address (`immediateBigLets`)
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes forcedPlus
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean forcedPlus
+example := (forcedPlus.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := false, scalars := false, arrays := true }
+    _ _ _ _ _ true)
 
 end CertiLeanTest.Certify.ContractArrayTable

@@ -327,7 +327,8 @@ theorem framedObjectTagTwoConstructorRecursive
       objectTagAbsent compatibility discriminantLookup objectType
       discriminantRead
       (tagCallee _ allocation sourceState targetMemory sourceInvariant held
-        located.entry.invariant.state.runtime sourceDiscriminant discriminantRead sourceTag tagRead)
+        located.entry.invariant.state.runtime sourceDiscriminant discriminantRead sourceTag
+        (Runtime.Value.caseTag?_of_readTag? tagRead))
       parent.tagEmission optimized.literalEmission
       optimized.conditionLowering
       (reserved := targetMemory.validBlock) (fun _ valid => valid)
@@ -499,7 +500,8 @@ theorem framedObjectTagConstructorDefaultRecursive
       objectTagAbsent compatibility discriminantLookup objectType
       discriminantRead
       (tagCallee _ allocation sourceState targetMemory sourceInvariant held
-        located.entry.invariant.state.runtime sourceDiscriminant discriminantRead sourceTag tagRead)
+        located.entry.invariant.state.runtime sourceDiscriminant discriminantRead sourceTag
+        (Runtime.Value.caseTag?_of_readTag? tagRead))
       parent.tagEmission optimized.literalEmission
       optimized.conditionLowering
       (reserved := targetMemory.validBlock) (fun _ valid => valid)
@@ -870,7 +872,8 @@ theorem framedObjectTagSwitchJoinsRecursive
     exists_framedObjectTagSetup_of_callee slice identifier leanObjectType located
       objectTagAbsent discriminantLookup objectType discriminantRead
       (tagCallee _ allocation sourceState targetMemory sourceInvariant held
-        located.entry.invariant.state.runtime sourceDiscriminant discriminantRead sourceTag tagRead)
+        located.entry.invariant.state.runtime sourceDiscriminant discriminantRead sourceTag
+        (Runtime.Value.caseTag?_of_readTag? tagRead))
       parent.tagEmission
       (reserved := targetMemory.validBlock) (fun _ valid => valid)
       (.sequence

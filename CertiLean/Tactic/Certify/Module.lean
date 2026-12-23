@@ -220,14 +220,14 @@ def memberBodiesWithRoots? (evaluation : Evaluation) (index : Nat)
 /-- Whether the witness search of the body validator without node checks (`Body.search` with
 `checkNodes := false`) at `counted`, with the call targets `targetNames`, leaves no hole in any of
 the impure bodies `bodies`. At `counted = true` a partial application is a `pap` node, not a hole
-(`BodyProfile.checkPap` holds at `counted = true` only): the counted route's search
-(`Counted.takesCalls`). -/
-def holeFreeAt (counted : Bool) (targetNames : Array (Option Name)) (bodies : List (Code .impure)) :
-    MetaM Bool :=
+(`BodyProfile.checkPap` holds at `counted = true` only), and with `applies` a closure application is
+an `apply` node: the counted route's search (`Counted.takesCalls`). -/
+def holeFreeAt (counted : Bool) (targetNames : Array (Option Name)) (bodies : List (Code .impure))
+    (applies : Bool := false) : MetaM Bool :=
   let unused := mkConst ``Unit.unit
   let context : Body.SearchContext :=
     { profile := unused, module := unused, P := unused, callee := unused, targetNames,
-      checkNodes := false, counted }
+      checkNodes := false, counted, applies }
   bodies.allM fun code => do
     let .ok codeE := Quote.quoteCode code | return false
     let (witness, _) ← (Body.search context codeE).run #[]
@@ -465,13 +465,17 @@ def lookupInput (input : Expr) : Expr :=
 def lookupOf (member : Member) : Expr := lookupInput member.input
 
 /-- A proof of the premise `type` (`∃ callee, callee.declaration = … ∧ callee.baseContext = … ∧
-functions … = some callee.lowered.function ∧ …`) of a member: the generated callee of the body check
-`ready` (its argument of type `GeneratedCallee`), its declaration and base context by `rfl`, the
-lookup `lookup` and `ready`. -/
+functions … = some callee.lowered.function ∧ …`) of a member: the callee of the body check `ready`
+(its argument of type `GeneratedCallee`, also where the check takes it as a `JoinedCallee`, or
+`JoinedCallee`), its declaration and base context by `rfl`, the lookup `lookup` and `ready`. -/
 def existsCallee (type lookup ready : Expr) : TermElabM Expr := do
-  let some callee ← (← instantiateMVars (← inferType ready)).getAppArgs.findM? fun argument =>
-      return (← inferType argument).isAppOf ``GeneratedCallee
-    | throwError "no generated callee in the body check {ready}"
+  let some callee ← (← instantiateMVars (← inferType ready)).getAppArgs.findSomeM? fun argument => do
+      let callee := if argument.isAppOfArity ``GeneratedCallee.toJoinedCallee 3 then argument.appArg!
+        else argument
+      let type ← inferType callee
+      return if type.isAppOf ``GeneratedCallee || type.isAppOf ``JoinedCallee then some callee
+        else none
+    | throwError "no callee in the body check {ready}"
   let proof ← Term.elabTermEnsuringType (← `(⟨$(← Term.exprToSyntax callee), rfl, rfl,
     $(← Term.exprToSyntax lookup), $(← Term.exprToSyntax ready)⟩)) type
   Term.synthesizeSyntheticMVarsNoPostponing

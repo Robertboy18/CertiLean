@@ -252,26 +252,9 @@ theorem transportAt
     (extension : earlier.Extends later)
     (frame :
       earlierMemory.PreservesReservedBlocks (fun candidate => candidate = block) laterMemory) :
-    ClosureBlockRelation later code header function arity fixedArgs laterMemory block where
-  validBlock := Nat.lt_of_lt_of_le relation.validBlock frame.frontierMonotone
-  rcRead := by
-    obtain ⟨rc, read, encodes⟩ := relation.rcRead
-    exact ⟨rc, ((frame.agrees block rfl).load .int32 0).symm.trans read, encodes⟩
-  headerWordRead := ((frame.agrees block rfl).load .int32 4).symm.trans relation.headerWordRead
-  functionRead := ((frame.agrees block rfl).load .int64 8).symm.trans relation.functionRead
-  arityRead := ((frame.agrees block rfl).load .int16Unsigned 16).symm.trans relation.arityRead
-  fixedCountRead :=
-    ((frame.agrees block rfl).load .int16Unsigned 18).symm.trans relation.fixedCountRead
-  fixedArgumentRead := by
-    intro index sourceValue field
-    obtain ⟨targetValue, represented, read⟩ :=
-      relation.fixedArgumentRead index sourceValue field
-    exact ⟨targetValue, represented.transport extension,
-      ((frame.agrees block rfl).load .int64 (closureArgumentOffset index)).symm.trans read⟩
-  sizeWord := ((frame.agrees block rfl).load .int64 (-8)).symm.trans relation.sizeWord
-  freeable :=
-    ((frame.agrees block rfl).rangePermission .current (-8) _ .freeable).symm.trans
-      relation.freeable
+    ClosureBlockRelation later code header function arity fixedArgs laterMemory block :=
+  relation.move extension (Nat.lt_of_lt_of_le relation.validBlock frame.frontierMonotone)
+    (frame.agrees block rfl)
 
 end ClosureBlockRelation
 
@@ -1254,7 +1237,7 @@ theorem closureApplicationArgumentsSetups
       Program.Certificate moduleName declarationNames output resolved
         runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {program : CheckedProgram} {runtime : Runtime.Interface} {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {callee : GeneratedCallee program runtime}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {callee : JoinedCallee program runtime}
     {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
     {closure : FVarId} {arguments : Array (Arg .impure)} {types : List Clight.CType}
     (checkedProgramInput : program.input = certified.program)
@@ -1810,7 +1793,7 @@ theorem closureCountedRecursive
   LocatedEntryRelation.ClosureCountedRecursive.strengthen
     (ClosureBodyReadyOn.guardedRecursive checkedProgramInput baseContext_eq
       (after := fun _ _ _ => True)
-      (by constructor <;> intros <;> trivial) closureRefined applications resultsObjects
+      (TieKeeps.trivial projectionIds) closureRefined applications resultsObjects
       codePointers keeps
       (fun ready returnsReady =>
         LocatedEntryRelation.ClosureCountedRecursive.strengthen

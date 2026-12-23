@@ -64,7 +64,7 @@ the counted runtime. `someZeroFin` exercises the same source expression inside `
 `EndToEnd.CountedDropsModuleCallRefines` of `[pickOwnedOf, pickOwned]`, from
 `Closing.Input.CalleeEntryReady.countedDropsModuleCallRefinesOver_linked` at the dispatcher,
 whose decrement step is
-`CalleeBodyReadyWith.externalDec` (the call of `lean_dec`). It is one example of the route with
+`BodyReadyWith.externalDec` (the call of `lean_dec`). It is one example of the route with
 drops, which takes every module whose bodies pass `ContractLine.checkCountedWith true` and call
 the comparisons of the registry and whose `let`s pass `countedBigLetsModule`, at the LP64 header.
 `remainderAfter` releases the result of `addMax` after the call of `Nat.mod` (a `dec` that is not

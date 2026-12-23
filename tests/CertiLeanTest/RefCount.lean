@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Runtime.RefCount.KeptFields
 import CertiLean.Simulation.Concrete.Layers.RefCount
-import CertiLean.Simulation.Concrete.Layers.RefCountLinked
+import CertiLean.Simulation.Concrete.Layers.RefCountLinkReady
 import CertiLean.Simulation.Concrete.Data.ReleaseMpz
 
 /-!
@@ -26,7 +26,9 @@ memory, following the cases of `dec` in Lean 4.35 `object.cpp` and of `RcModel.d
 
 The next two check the constructor-tag boundary of `lean.h` on a count-1 object without fields:
 with `m_tag = 243` (`LeanMaxCtorTag`) the release frees the block, and with `m_tag = 244`
-(`LeanPromise`) no `ColdRelease` transition exists. `not_coldRelease_of_undercounted` checks
+(`LeanPromise`) no `ColdRelease` transition exists. None exists either for an array, a scalar array
+or a string in a block of 16 bytes (`not_coldRelease_of_short`): the C reads the capacity at byte 16
+for the size that it passes to `mi_free_size`. `not_coldRelease_of_undercounted` checks
 an undercounted heap (a count-1 root with fields `[B, C, C]`, `B` of count 1, `C` of
 thread-shared count -1): the worklist condition `fieldFresh` fails on the third field, so no
 `ColdRelease` transition exists, where the real loop corrupts its worklist.
@@ -42,16 +44,22 @@ two object blocks holds (`heapWithLocal_linkReady`), and the loop with its links
 objects and leaves the local holding 7 (`linkedRelease_with_local`). A count-1 big number
 (`leaf 250`, `LeanMPZ`) is released and its block freed (`release_of_mpz`), also by the loop with
 its links (`linkedRelease_of_mpz`, over `mpzLeaf_linkReady`). Its block has the header of a big
-number (`mpzLeaf_mpzHeader`), so the headed ghost of every ghost reads it as that ghost does.
+number (`mpzLeaf_mpzHeader`), so the headed ghost of every ghost reads it as that ghost does. A
+store of the word at byte 16 keeps that header (`mpzHeader_of_storeWord`).
 A count-1 closure (`closureHeap`, `LeanClosure`) whose one fixed argument names a count-1 leaf is
 released with the leaf (`release_of_closure`), also by the loop with its links
-(`linkedRelease_of_closure`, over `closureHeap_linkReady`). A count-1 string (`leaf 249`,
-`LeanString`) and scalar array (`leaf 248`, `LeanScalarArray`) are released and their blocks freed
-(`release_of_string`, `release_of_scalarArray`), the string also by the loop with its links
-(`linkedRelease_of_string`, over `leaf_linkReady`, which covers the three leaf tags 248 to 250).
+(`linkedRelease_of_closure`, over `closureHeap_linkReady`). A count-1 string (`LeanString`) and
+two count-1 scalar arrays (`LeanScalarArray`), with elements of one and of 8 bytes, each in a block
+of the size that the C computes from the capacity (`scalarHeap`), are released and their blocks
+freed (`release_of_string`, `release_of_scalarArray`), the string also by the loop with its links
+(`linkedRelease_of_string`, over `oneBlock_linkReady`, which also gives `mpzLeaf_linkReady`).
 A count-1 array (`arrayHeap`, `LeanArray`) whose one element names a count-1 leaf is released with
 the leaf (`release_of_array`), also by the loop with its links (`linkedRelease_of_array`, over
-`twoBlocks_linkReady`, which also gives `closureHeap_linkReady`).
+`twoBlocks_linkReady`, which also gives `closureHeap_linkReady`), and an array of two count-1 leaves
+(`pairHeap`) is released with both (`release_of_pair`). A count-1 thunk (`cellHeap`, `LeanThunk`) is
+released with the leaf of its value (`release_of_forcedThunk`) or of its closure
+(`release_of_unforcedThunk`), and a reference (`LeanRef`) with the leaf of its value
+(`release_of_ref`), also by the loop with its links (`linkedRelease_of_ref`).
 
 `KeptFieldsChecks` evaluates the source premise `KeptFields` of the final `dec` of a
 constructor on source states built here: a field naming a leaf of count 2 once is kept and its
@@ -236,20 +244,33 @@ theorem release_of_maxCtorTag :
     by decide⟩
 
 /--
-A count-1 object with `m_tag = 244`, `LeanPromise`, has no `ColdRelease` transition: its count
-sends it to the deletion loop, whose rules read a constructor tag of at most
-`RuntimeLimits.lean64.maxCtorTag` or one of the tags 245, 246, 248, 249 and 250 of closures,
-arrays, scalar arrays, strings and big numbers.
+A count-1 object at `parentBlock` has no `ColdRelease` transition in two cases. The first is
+`m_tag = 244`, `LeanPromise`: the deletion loop has rules for a constructor tag of at most
+`RuntimeLimits.lean64.maxCtorTag` and for the tags 245, 246, 248, 249, 250, 251 and 253 of closures,
+arrays, scalar arrays, strings, big numbers, thunks and references only. The second is an array, a
+scalar array or a string without a word at byte 16: `lean_del_core` reads the capacity there, for
+the size that it passes to `mi_free_size` (`SizedBlock`). The array has no elements.
 -/
-theorem not_coldRelease_of_promise :
-    ¬ ∃ final, ColdRelease (leaf 244) parentBlock final := by
+theorem not_coldRelease {memory : Memory.State} {tag : Nat}
+    (one : DecRef.CountAt memory parentBlock Offset.zero 1)
+    (tagWord :
+      Memory.dereferenceLocation ProjectionHeaderClight.signedIntType memory parentBlock
+        Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) = some (.int (UInt32.ofNat tag)))
+    (kind : tag = 244 ∨ (tag = 246 ∨ tag = 248 ∨ tag = 249) ∧
+      memory.load .int64 parentBlock 8 = some (.long 0) ∧
+        memory.load .int64 parentBlock 16 = none) :
+    ¬ ∃ final, ColdRelease memory parentBlock final := by
   rintro ⟨final, release⟩
-  have one : DecRef.CountAt (leaf 244) parentBlock Offset.zero 1 := by read_heap
-  have tagWord :
-      Memory.dereferenceLocation ProjectionHeaderClight.signedIntType (leaf 244) parentBlock
-        Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) = some (.int 244) := by
-    decide
   have released : RcModel.decRefCold 1 = none := by decide
+  have same {other : Nat} (small : other < 256)
+      (read : Memory.dereference ProjectionHeaderClight.signedIntType memory parentBlock
+        Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat other))) :
+      tag = other := by
+    unfold Memory.dereference at read
+    rw [tagWord] at read
+    have word := congrArg UInt32.toNat (Value.int.inj (Option.some.inj read))
+    rwa [UInt32.toNat_ofNat_of_lt' (Nat.lt_of_lt_of_le (m := 256) (by omega) (by decide)),
+      UInt32.toNat_ofNat_of_lt' (Nat.lt_of_lt_of_le small (by decide))] at word
   cases release with
   | retained count cold =>
       cases DecRef.CountAt.unique one count
@@ -263,40 +284,79 @@ theorem not_coldRelease_of_promise :
       cases cascade with
       | next constructor _ =>
           cases constructor with
-          | @intro tag _ _ _ _ tagRead tagFit _ _ _ _ =>
-              unfold Memory.dereference at tagRead
-              rw [tagWord] at tagRead
-              have fit : tag ≤ 243 := tagFit
-              have word : (244 : UInt32).toNat = (UInt32.ofNat tag).toNat :=
-                congrArg UInt32.toNat (Value.int.inj (Option.some.inj tagRead))
-              rw [UInt32.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt fit (by decide))] at word
-              have promise : (244 : UInt32).toNat = 244 := rfl
+          | @intro other _ _ _ _ tagRead tagFit _ _ _ _ =>
+              have fit : other ≤ 243 := tagFit
+              have read := same (by omega) tagRead
               omega
       | mpz release _ =>
           cases release with
           | intro tagRead _ =>
-              unfold Memory.dereference at tagRead
-              rw [tagWord] at tagRead
-              exact absurd (Value.int.inj (Option.some.inj tagRead)) (by decide)
+              have read : tag = 250 := same (by decide) tagRead
+              omega
       | closure release _ =>
           cases release with
           | intro tagRead =>
-              unfold Memory.dereference at tagRead
-              rw [tagWord] at tagRead
-              exact absurd (Value.int.inj (Option.some.inj tagRead)) (by decide)
+              have read : tag = 245 := same (by decide) tagRead
+              omega
       | scalar release _ =>
           cases release with
-          | intro scalarKind tagRead _ =>
-              unfold Memory.dereference at tagRead
-              rw [tagWord] at tagRead
-              rcases scalarKind with rfl | rfl <;>
-                exact absurd (Value.int.inj (Option.some.inj tagRead)) (by decide)
+          | intro scalarKind tagRead sized _ =>
+              rcases scalarKind with rfl | rfl
+              · have read : tag = 249 := same (by decide) tagRead
+                obtain ⟨_, capacity, _⟩ := sized
+                rw [(kind.resolve_left (by omega)).2.2] at capacity
+                cases capacity
+              · have read : tag = 248 := same (by decide) tagRead
+                obtain ⟨_, _, _, capacity, _⟩ := sized
+                rw [(kind.resolve_left (by omega)).2.2] at capacity
+                cases capacity
       | array release _ =>
           cases release with
-          | intro tagRead =>
-              unfold Memory.dereference at tagRead
-              rw [tagWord] at tagRead
-              exact absurd (Value.int.inj (Option.some.inj tagRead)) (by decide)
+          | intro tagRead sizeRead drops sized _ =>
+              have read : tag = 246 := same (by decide) tagRead
+              obtain ⟨_, empty, short⟩ := kind.resolve_left (by omega)
+              rw [empty] at sizeRead
+              cases sizeRead
+              cases drops
+              obtain ⟨_, capacity, _⟩ := sized
+              rw [short] at capacity
+              cases capacity
+      | cell release _ =>
+          cases release with
+          | @intro kind _ _ _ _ slots tagRead =>
+              cases kind <;> cases slots
+              · have read : tag = 251 := same (by decide) tagRead
+                omega
+              · have read : tag = 253 := same (by decide) tagRead
+                omega
+
+/-- A count-1 object with `m_tag = 244`, `LeanPromise`, has no `ColdRelease` transition. -/
+theorem not_coldRelease_of_promise :
+    ¬ ∃ final, ColdRelease (leaf 244) parentBlock final :=
+  not_coldRelease (tag := 244) (by read_heap) (by decide) (.inl rfl)
+
+/--
+The memory with one 16-byte object at `parentBlock`, allocated by `malloc`: count 1, `m_cs_sz` 0,
+`m_tag = tag` and the word 0 at byte 8, which is `m_size` of an array, a scalar array and a string.
+The block ends before byte 16, where these objects have their capacity.
+-/
+def shortHeap (tag : Nat) : Memory.State :=
+  Option.getD
+    (do
+      let first ← Memory.empty.malloc 16
+      let counted ← first.store .int32 parentBlock 0 (.int (1 : Int32).toUInt32)
+      let header ← counted.store .int32 parentBlock 4 (.int (UInt32.ofNat (tag * 0x1000000)))
+      header.store .int64 parentBlock 8 (.long 0))
+    Memory.empty
+
+/-- **An array, a scalar array or a string in a block of 16 bytes has no `ColdRelease` transition**:
+the C would read its capacity behind the end of the block. -/
+theorem not_coldRelease_of_short {tag : Nat} (kind : tag = 246 ∨ tag = 248 ∨ tag = 249) :
+    ¬ ∃ final, ColdRelease (shortHeap tag) parentBlock final :=
+  not_coldRelease (tag := tag) (by rcases kind with rfl | rfl | rfl <;> read_heap)
+    (by rcases kind with rfl | rfl | rfl <;> decide)
+    (.inr ⟨kind, by rcases kind with rfl | rfl | rfl <;> decide,
+      by rcases kind with rfl | rfl | rfl <;> decide⟩)
 
 /-- The third block of `undercounted`. -/
 def cBlock : Block :=
@@ -394,6 +454,18 @@ theorem not_coldRelease_of_undercounted :
           unfold Memory.dereference at tagRead
           rw [tagWord] at tagRead
           exact absurd (Value.int.inj (Option.some.inj tagRead)) (by decide)
+  | cell release _ =>
+      cases release with
+      | @intro kind _ _ _ _ slots tagRead =>
+          have tagWord :
+              Memory.dereferenceLocation ProjectionHeaderClight.signedIntType undercounted
+                parentBlock Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) =
+                  some (.int 0) := by
+            decide
+          unfold Memory.dereference at tagRead
+          rw [tagWord] at tagRead
+          cases kind <;> cases slots <;>
+            exact absurd (Value.int.inj (Option.some.inj tagRead)) (by decide)
   | next constructor _ =>
   cases constructor with
   | @intro _ objectFields _ _ _ _ _ otherRead _ drops _ =>
@@ -686,6 +758,15 @@ theorem heapWithLocal_linkReady : LinkReady LinkEncoding.spaced heapObjects heap
       unfold Memory.dereference at tagRead
       rw [tagWord] at tagRead
       exact absurd (Value.int.inj (Option.some.inj tagRead)) (by decide)
+  closedCells block kind words index target member _ slots tagRead _ _ _ := by
+    have tagWord :
+        Memory.dereferenceLocation ProjectionHeaderClight.signedIntType heapWithLocal block
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) = some (.int 0) := by
+      rcases member with rfl | rfl <;> decide
+    unfold Memory.dereference at tagRead
+    rw [tagWord] at tagRead
+    cases kind <;> cases slots <;>
+      exact absurd (Value.int.inj (Option.some.inj tagRead)) (by decide)
 
 /-- The release of the parent of `heapWithLocal` pushes the child and frees both blocks. -/
 theorem release_with_local :
@@ -738,64 +819,52 @@ theorem release_of_mpz :
       (.mpz (.intro (by read_heap) (Option.eq_some_of_isSome (by decide))) .done),
     by decide⟩
 
-/--
-`leaf tag` for the tags 248, 249 and 250 (a scalar array, a string or a big number) satisfies
-`LinkReady` over its one block: a writable 8-byte header, the size word 8 at byte `-8`, the address
-16, no object field (`m_other` 0) and a tag that is neither a closure nor an array.
--/
-theorem leaf_linkReady {tag : Nat} (kind : tag = 248 ∨ tag = 249 ∨ tag = 250) :
-    LinkReady LinkEncoding.spaced (· = parentBlock) (leaf tag) where
-  writable block member _ := by
-    subst member
-    rcases kind with rfl | rfl | rfl <;> decide
-  size block size member _ read := by
-    subst member
-    have word : (leaf tag).load .int64 parentBlock (-8) = some (.long 8) := by
-      rcases kind with rfl | rfl | rfl <;> decide
-    rw [word] at read
-    cases read
-    decide
-  fits block member _ := by
-    subst member
-    decide
-  closed block objectFields index target member _ otherRead fit below _ _ := by
-    subst member
-    have otherWord :
-        Memory.dereferenceLocation ProjectionHeaderClight.signedIntType (leaf tag) parentBlock
-          Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8) = some (.int 0) := by
-      rcases kind with rfl | rfl | rfl <;> decide
-    unfold Memory.dereference at otherRead
-    rw [otherWord] at otherRead
-    have word : (0 : UInt32).toNat = (UInt32.ofNat objectFields).toNat :=
-      congrArg UInt32.toNat (Value.int.inj (Option.some.inj otherRead))
-    rw [UInt32.toNat_ofNat_of_lt' fit] at word
-    have zero : (0 : UInt32).toNat = 0 := rfl
-    omega
-  closedFixed block fixed index target member _ tagRead _ _ _ _ _ _ := by
-    subst member
-    have tagWord :
-        Memory.dereferenceLocation ProjectionHeaderClight.signedIntType (leaf tag) parentBlock
-          Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) = some (.int (UInt32.ofNat tag)) := by
-      rcases kind with rfl | rfl | rfl <;> decide
-    unfold Memory.dereference at tagRead
-    rw [tagWord] at tagRead
-    have same := Value.int.inj (Option.some.inj tagRead)
-    rcases kind with rfl | rfl | rfl <;> exact absurd same (by decide)
-  closedElements block size index target member _ tagRead _ _ _ _ _ := by
-    subst member
-    have tagWord :
-        Memory.dereferenceLocation ProjectionHeaderClight.signedIntType (leaf tag) parentBlock
-          Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) = some (.int (UInt32.ofNat tag)) := by
-      rcases kind with rfl | rfl | rfl <;> decide
-    unfold Memory.dereference at tagRead
-    rw [tagWord] at tagRead
-    have same := Value.int.inj (Option.some.inj tagRead)
-    rcases kind with rfl | rfl | rfl <;> exact absurd same (by decide)
+/-- A block without a permission at byte 0 has no count that can be read. -/
+theorem not_readable {memory : Memory.State} {block : Block}
+    (cleared : memory.currentPermission block 0 = none) :
+    ¬ memory.validAccess .int32 block 0 .readable = true := by
+  intro readable
+  simp only [Memory.State.validAccess, Memory.State.rangePermission, Memory.State.hasPermission,
+    Memory.State.permissionAt, Bool.and_eq_true] at readable
+  rw [show ((0 : Int) + Int.ofNat (Memory.chunkSize .int32) - 0).toNat = 3 + 1 from rfl]
+    at readable
+  simp only [Memory.allOffsets, cleared, Bool.false_and, Bool.false_eq_true, false_and] at readable
 
-/-- `leaf 250` satisfies `LinkReady` over its one block (`leaf_linkReady`). -/
+/-- A memory with the permissions of one allocation of 8 or 40 bytes and this size at byte `-8` of
+`parentBlock` satisfies `LinkReady` over the blocks whose count can be read: `parentBlock` alone,
+which has a writable 8-byte header. -/
+theorem oneBlock_linkReady {memory : Memory.State} {size : Nat} (sizes : size = 8 ∨ size = 40)
+    (permission : memory.currentPermission =
+      (Memory.empty.allocate (-8) size).1.currentPermission)
+    (sizeWord : memory.load .int64 parentBlock (-8) = some (.long (UInt64.ofNat size))) :
+    LinkReady LinkEncoding.spaced
+      (fun block => memory.validAccess .int32 block 0 .readable = true) memory := by
+  have only : ∀ block, memory.validAccess .int32 block 0 .readable = true → block = parentBlock :=
+    fun block readable => Classical.byContradiction fun other => not_readable (by
+      rw [permission]
+      show Memory.updateBlock (fun _ _ => none : Block → Int → Option Memory.Permission) .one _
+        block 0 = none
+      simp only [parentBlock] at other
+      simp only [Memory.updateBlock, other, ↓reduceIte]) readable
+  refine LinkReady.ofReadable (fun block readable => ?_) (fun block size readable read => ?_)
+    (fun block readable => ?_) <;> obtain rfl := only block readable
+  · have range : memory.rangePermission .current parentBlock 0 8 .writable =
+        (Memory.empty.allocate (-8) size).1.rangePermission .current parentBlock 0 8 .writable := by
+      simp only [Memory.State.rangePermission, Memory.State.hasPermission,
+        Memory.State.permissionAt, permission]
+    rw [range]
+    rcases sizes with rfl | rfl <;> decide
+  · rw [sizeWord] at read
+    cases read
+    rcases sizes with rfl | rfl <;> decide
+  · decide
+
+/-- `leaf 250` satisfies `LinkReady` over the blocks whose count can be read. -/
 theorem mpzLeaf_linkReady :
-    LinkReady LinkEncoding.spaced (· = parentBlock) (leaf (SpecialTag.encode .mpz)) :=
-  leaf_linkReady (.inr (.inr rfl))
+    LinkReady LinkEncoding.spaced
+      (fun block => (leaf (SpecialTag.encode .mpz)).validAccess .int32 block 0 .readable = true)
+      (leaf (SpecialTag.encode .mpz)) :=
+  oneBlock_linkReady (size := 8) (.inl rfl) rfl rfl
 
 /--
 The loop with its links frees the big number of `leaf 250`: `lean_del_core_other` frees the
@@ -806,15 +875,30 @@ theorem linkedRelease_of_mpz :
     ∃ final, LinkedColdRelease LinkEncoding.spaced (leaf (SpecialTag.encode .mpz)) parentBlock
         final ∧ final.load .int32 parentBlock 0 = none := by
   obtain ⟨_, run, freed⟩ := release_of_mpz
-  obtain ⟨final, _, linkedRun, agree, _⟩ := ColdRelease.linked mpzLeaf_linkReady rfl run
+  obtain ⟨final, _, linkedRun, agree, _⟩ :=
+    ColdRelease.linked mpzLeaf_linkReady run.count_readable run
   exact ⟨final, linkedRun, load_none_of_agree agree freed⟩
+
+/-- A store of the word at byte 16 keeps the header of a big number, whose release computes no size:
+`SpecialHeader.iff_of_eq` asks for the capacity word of a string, an array and a scalar array
+only. -/
+theorem mpzHeader_of_storeWord {memory later : Memory.State} {block : Block} {word : Value}
+    (stored : memory.store .int64 block 16 word = some later) :
+    MpzHeader later block ↔ MpzHeader memory block :=
+  SpecialHeader.iff_of_eq
+    (by
+      simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
+        ProjectionHeaderClight.signedIntType, Memory.bitfieldCarrierChunk]
+      rw [Memory.State.load_store_other_same_block stored (.inr (by decide))])
+    (Memory.State.load_store_other_same_block stored (.inr (by decide)))
+    fun high => Memory.State.rangePermission_store stored .current block (-8) high .freeable
 
 /--
 `leaf 250` has the header of a big number at `parentBlock` (`MpzHeader`): the `m_tag` byte 250
 and the size word 8 at byte `-8`, whose bytes are freeable.
 -/
 theorem mpzLeaf_mpzHeader : MpzHeader (leaf (SpecialTag.encode .mpz)) parentBlock :=
-  ⟨by read_heap, 8, by decide, by decide⟩
+  ⟨by read_heap, ⟨8, by decide, by decide⟩, trivial⟩
 
 /-- The headed ghost of every ghost reads the block of `leaf 250` as that ghost does. -/
 example (ghost : MpzGhost) :
@@ -824,37 +908,63 @@ example (ghost : MpzGhost) :
 
 /-! ## A string and a scalar array -/
 
-/-- A count-1 string, `m_tag = 249` (`LeanString`), is released by `lean_del_core` on a string
-(`ScalarRelease`), which frees its block and pushes nothing. -/
+/--
+The memory with a string or a scalar array at `parentBlock`, allocated by `malloc` with count 1: the
+block of `size` bytes has `m_cs_sz` 0, `m_other` `other`, the `m_tag` of `kind` (249, `LeanString`,
+or 248, `LeanScalarArray`) and the capacity 8 at byte 16.
+-/
+def scalarHeap (kind : SpecialTag) (other : Nat) (size : Int) : Memory.State :=
+  Option.getD
+    (do
+      let first ← Memory.empty.malloc size
+      let counted ← first.store .int32 parentBlock 0 (.int (1 : Int32).toUInt32)
+      let header ← counted.store .int32 parentBlock 4
+        (.int (UInt32.ofNat (other * 0x10000 + SpecialTag.encode kind * 0x1000000)))
+      header.store .int64 parentBlock 16 (.long 8))
+    Memory.empty
+
+/-- A count-1 string of capacity 8 is released by `lean_del_core` on a string (`ScalarRelease`),
+which frees its block of `32 + 8` bytes and pushes nothing. -/
 theorem release_of_string :
-    ∃ final, ColdRelease (leaf (SpecialTag.encode .string)) parentBlock final ∧
+    ∃ final, ColdRelease (scalarHeap .string 0 40) parentBlock final ∧
       final.load .int32 parentBlock 0 = none :=
   ⟨_,
     .released (rc := 1) (by read_heap) (by decide)
-      (.scalar (.intro (.inl rfl) (by read_heap) (Option.eq_some_of_isSome (by decide))) .done),
+      (.scalar (.intro (.inl rfl) (by read_heap) ⟨8, by decide, by decide⟩
+        (Option.eq_some_of_isSome (by decide))) .done),
     by decide⟩
 
-/-- A count-1 scalar array, `m_tag = 248` (`LeanScalarArray`), is released by `lean_del_core` on
-a scalar array (`ScalarRelease`), which frees its block and pushes nothing. -/
+/-- A count-1 scalar array of capacity 8 is released by `lean_del_core` on a scalar array
+(`ScalarRelease`), which frees its block and pushes nothing: with elements of one byte (`m_other` 1)
+the block has `24 + 8` bytes, and with elements of 8 bytes and the linearity mark (`m_other` 0x88)
+it has `24 + 8 * 8`. -/
 theorem release_of_scalarArray :
-    ∃ final, ColdRelease (leaf (SpecialTag.encode .scalarArray)) parentBlock final ∧
+    (∃ final, ColdRelease (scalarHeap .scalarArray 1 32) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none) ∧
+    ∃ final, ColdRelease (scalarHeap .scalarArray 0x88 88) parentBlock final ∧
       final.load .int32 parentBlock 0 = none :=
-  ⟨_,
+  ⟨⟨_,
     .released (rc := 1) (by read_heap) (by decide)
-      (.scalar (.intro (.inr rfl) (by read_heap) (Option.eq_some_of_isSome (by decide))) .done),
+      (.scalar (.intro (.inr rfl) (by read_heap) ⟨1, 8, by read_heap, by decide, by decide⟩
+        (Option.eq_some_of_isSome (by decide))) .done),
+    by decide⟩, _,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.scalar (.intro (.inr rfl) (by read_heap) ⟨0x88, 8, by read_heap, by decide, by decide⟩
+        (Option.eq_some_of_isSome (by decide))) .done),
     by decide⟩
 
 /--
-The loop with its links frees the string of `leaf 249`: `lean_del_core_other` frees the block and
+The loop with its links frees the string of `scalarHeap`: `lean_del_core_other` frees the block and
 keeps the empty worklist (`LinkedSpecialRelease`). This is `ColdRelease.linked` on
 `release_of_string`.
 -/
 theorem linkedRelease_of_string :
-    ∃ final, LinkedColdRelease LinkEncoding.spaced (leaf (SpecialTag.encode .string)) parentBlock
-        final ∧ final.load .int32 parentBlock 0 = none := by
+    ∃ final, LinkedColdRelease LinkEncoding.spaced (scalarHeap .string 0 40) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none := by
   obtain ⟨_, run, freed⟩ := release_of_string
   obtain ⟨final, _, linkedRun, agree, _⟩ :=
-    ColdRelease.linked (leaf_linkReady (.inr (.inl rfl))) rfl run
+    ColdRelease.linked (oneBlock_linkReady (memory := scalarHeap .string 0 40) (size := 40)
+      (.inr rfl) rfl rfl) run.count_readable run
   exact ⟨final, linkedRun, load_none_of_agree agree freed⟩
 
 /-! ## A closure -/
@@ -913,19 +1023,13 @@ theorem twoBlocks_readable {memory : Memory.State} {block : Block}
   · exact .inl one
   by_cases two : block = childBlock
   · exact .inr two
-  exfalso
-  have cleared : memory.currentPermission block 0 = none := by
-    rw [permission]
-    show Memory.updateBlock
-      (Memory.updateBlock (fun _ _ => none : Block → Int → Option Memory.Permission) .one _)
-      (.bit0 .one) _ block 0 = none
-    simp only [parentBlock, childBlock] at one two
-    simp only [Memory.updateBlock, one, two, ↓reduceIte]
-  simp only [Memory.State.validAccess, Memory.State.rangePermission, Memory.State.hasPermission,
-    Memory.State.permissionAt, Bool.and_eq_true] at readable
-  rw [show ((0 : Int) + Int.ofNat (Memory.chunkSize .int32) - 0).toNat = 3 + 1 from rfl]
-    at readable
-  simp only [Memory.allOffsets, cleared, Bool.false_and, Bool.false_eq_true, false_and] at readable
+  refine absurd readable (not_readable ?_)
+  rw [permission]
+  show Memory.updateBlock
+    (Memory.updateBlock (fun _ _ => none : Block → Int → Option Memory.Permission) .one _)
+    (.bit0 .one) _ block 0 = none
+  simp only [parentBlock, childBlock] at one two
+  simp only [Memory.updateBlock, one, two, ↓reduceIte]
 
 /-- A memory with the permissions of a 32-byte and then an 8-byte allocation and the size words 32
 and 8 at byte `-8` of `parentBlock` and `childBlock` satisfies `LinkReady` over the blocks whose
@@ -1015,7 +1119,7 @@ theorem release_of_array :
       (.array
         (.intro (size := 1) (by read_heap) (by decide)
           (.next (by decide) (by decide) (.last (block := childBlock) (by read_heap)) .done)
-          (Option.eq_some_of_isSome (by decide)))
+          ⟨1, by decide, by decide⟩ (Option.eq_some_of_isSome (by decide)))
         (.next (block := childBlock)
           (.intro (tag := 0) (objectFields := 0) (by read_heap) (by decide)
             (by read_heap) (by decide) .done (Option.eq_some_of_isSome (by decide)))
@@ -1039,6 +1143,156 @@ theorem linkedRelease_of_array :
   obtain ⟨_, run, parentFreed, childFreed⟩ := release_of_array
   obtain ⟨final, _, linkedRun, agree, _⟩ :=
     ColdRelease.linked (twoBlocks_linkReady arrayHeap_currentPermission rfl rfl)
+      run.count_readable run
+  exact ⟨final, linkedRun, load_none_of_agree agree parentFreed,
+    load_none_of_agree agree childFreed⟩
+
+/-- The block of the second leaf of `pairHeap`. -/
+def secondChildBlock : Block :=
+  .bit1 .one
+
+/--
+The memory with an array of two leaves, all three allocated by `malloc` with count 1: the 40-byte
+array at `parentBlock` has `m_tag = 246` (`LeanArray`), `m_size` and `m_capacity` 2 and its elements
+at bytes 24 and 32, which point to the 8-byte leaves at `childBlock` and `secondChildBlock`.
+-/
+def pairHeap : Memory.State :=
+  Option.getD
+    (do
+      let first ← Memory.empty.malloc 40
+      let second ← first.malloc 8
+      let third ← second.malloc 8
+      let arrayCount ← third.store .int32 parentBlock 0 (.int (1 : Int32).toUInt32)
+      let arrayHeader ← arrayCount.store .int32 parentBlock 4
+        (.int (UInt32.ofNat (SpecialTag.encode .array * 0x1000000)))
+      let size ← arrayHeader.store .int64 parentBlock 8 (.long 2)
+      let capacity ← size.store .int64 parentBlock 16 (.long 2)
+      let element ← capacity.store .int64 parentBlock 24 (.pointer childBlock 0)
+      let elements ← element.store .int64 parentBlock 32 (.pointer secondChildBlock 0)
+      let childCount ← elements.store .int32 childBlock 0 (.int (1 : Int32).toUInt32)
+      let childHeader ← childCount.store .int32 childBlock 4 (.int (UInt32.ofNat 8))
+      let secondCount ← childHeader.store .int32 secondChildBlock 0 (.int (1 : Int32).toUInt32)
+      secondCount.store .int32 secondChildBlock 4 (.int (UInt32.ofNat 8)))
+    Memory.empty
+
+/-- **The release of a count-1 array of two count-1 constructors frees all three blocks**: the `dec`
+of each element in order pushes its leaf (`ArrayRelease`), and the loop frees the second leaf, which
+it pushed last, before the first. -/
+theorem release_of_pair :
+    ∃ final, ColdRelease pairHeap parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ final.load .int32 childBlock 0 = none ∧
+        final.load .int32 secondChildBlock 0 = none :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.array
+        (.intro (size := 2) (by read_heap) (by decide)
+          (.next (by decide) (by decide) (.last (block := childBlock) (by read_heap))
+            (.next (by decide) (by decide) (.last (block := secondChildBlock) (by read_heap))
+              .done))
+          ⟨2, by decide, by decide⟩ (Option.eq_some_of_isSome (by decide)))
+        (.next (block := secondChildBlock)
+          (.intro (tag := 0) (objectFields := 0) (by read_heap) (by decide)
+            (by read_heap) (by decide) .done (Option.eq_some_of_isSome (by decide)))
+          (.next (block := childBlock)
+            (.intro (tag := 0) (objectFields := 0) (by read_heap) (by decide)
+              (by read_heap) (by decide) .done (Option.eq_some_of_isSome (by decide)))
+            .done))),
+    by decide, by decide, by decide⟩
+
+/-! ## A thunk and a reference -/
+
+/--
+The memory with a thunk or a reference at `parentBlock` and a leaf constructor at `childBlock`,
+both allocated by `malloc` with count 1: the parent has the `m_tag` of `kind` (251, `LeanThunk`, or
+253, `LeanRef`), the word `value` at byte 8 (`m_value`) and the word `closure` at byte 16
+(`m_closure`, which a reference does not have), and the 8-byte leaf has `m_tag = 0`.
+-/
+def cellHeap (kind : SpecialTag) (value closure : Value) : Memory.State :=
+  Option.getD
+    (do
+      let first ← Memory.empty.malloc 32
+      let second ← first.malloc 8
+      let cellCount ← second.store .int32 parentBlock 0 (.int (1 : Int32).toUInt32)
+      let cellHeader ← cellCount.store .int32 parentBlock 4
+        (.int (UInt32.ofNat (SpecialTag.encode kind * 0x1000000)))
+      let valueWord ← cellHeader.store .int64 parentBlock 8 value
+      let closureWord ← valueWord.store .int64 parentBlock 16 closure
+      let childCount ← closureWord.store .int32 childBlock 0 (.int (1 : Int32).toUInt32)
+      childCount.store .int32 childBlock 4 (.int (UInt32.ofNat 8)))
+    Memory.empty
+
+/-- A count-1 forced thunk is released by `lean_del_core` on a thunk (`CellRelease`): its closure
+word is null and is skipped, the `dec` of its value pushes the count-1 leaf, and the loop frees both
+blocks. -/
+theorem release_of_forcedThunk :
+    ∃ final, ColdRelease (cellHeap .thunk (.pointer childBlock 0) (.long 0)) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ final.load .int32 childBlock 0 = none :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.cell
+        (.intro (kind := .thunk) rfl (by read_heap)
+          (.null (by decide)
+            (.drop
+              (.next (by decide) (by decide) (.last (block := childBlock) (by read_heap)) .done)
+              .done))
+          (Option.eq_some_of_isSome (by decide)))
+        (.next (block := childBlock)
+          (.intro (tag := 0) (objectFields := 0) (by read_heap) (by decide)
+            (by read_heap) (by decide) .done (Option.eq_some_of_isSome (by decide)))
+          .done)),
+    by decide, by decide⟩
+
+/-- A count-1 thunk that was not forced is released with its closure: the `dec` of its closure word
+pushes the count-1 leaf, its value word is null and is skipped, and the loop frees both blocks. -/
+theorem release_of_unforcedThunk :
+    ∃ final, ColdRelease (cellHeap .thunk (.long 0) (.pointer childBlock 0)) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ final.load .int32 childBlock 0 = none :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.cell
+        (.intro (kind := .thunk) rfl (by read_heap)
+          (.drop
+            (.next (by decide) (by decide) (.last (block := childBlock) (by read_heap)) .done)
+            (.null (by decide) .done))
+          (Option.eq_some_of_isSome (by decide)))
+        (.next (block := childBlock)
+          (.intro (tag := 0) (objectFields := 0) (by read_heap) (by decide)
+            (by read_heap) (by decide) .done (Option.eq_some_of_isSome (by decide)))
+          .done)),
+    by decide, by decide⟩
+
+/-- A count-1 reference is released by `lean_del_core` on a reference (`CellRelease`): the `dec` of
+its value pushes the count-1 leaf, and the loop frees both blocks. -/
+theorem release_of_ref :
+    ∃ final, ColdRelease (cellHeap .ref (.pointer childBlock 0) (.long 0)) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ final.load .int32 childBlock 0 = none :=
+  ⟨_,
+    .released (rc := 1) (by read_heap) (by decide)
+      (.cell
+        (.intro (kind := .ref) rfl (by read_heap)
+          (.drop
+            (.next (by decide) (by decide) (.last (block := childBlock) (by read_heap)) .done)
+            .done)
+          (Option.eq_some_of_isSome (by decide)))
+        (.next (block := childBlock)
+          (.intro (tag := 0) (objectFields := 0) (by read_heap) (by decide)
+            (by read_heap) (by decide) .done (Option.eq_some_of_isSome (by decide)))
+          .done)),
+    by decide, by decide⟩
+
+/--
+The loop with its links frees the reference of `cellHeap` and the leaf its value names:
+`lean_del_core_other` pushes the leaf with a link (`LinkedCellRelease`). This is
+`ColdRelease.linked` on `release_of_ref`, over `twoBlocks_linkReady`.
+-/
+theorem linkedRelease_of_ref :
+    ∃ final, LinkedColdRelease LinkEncoding.spaced
+        (cellHeap .ref (.pointer childBlock 0) (.long 0)) parentBlock final ∧
+      final.load .int32 parentBlock 0 = none ∧ final.load .int32 childBlock 0 = none := by
+  obtain ⟨_, run, parentFreed, childFreed⟩ := release_of_ref
+  obtain ⟨final, _, linkedRun, agree, _⟩ :=
+    ColdRelease.linked
+      (twoBlocks_linkReady (memory := cellHeap .ref (.pointer childBlock 0) (.long 0)) rfl rfl rfl)
       run.count_readable run
   exact ⟨final, linkedRun, load_none_of_agree agree parentFreed,
     load_none_of_agree agree childFreed⟩

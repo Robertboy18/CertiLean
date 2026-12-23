@@ -397,7 +397,8 @@ theorem Exec.agreesOn_dead {primitives : Primitives} {live jumps : FVarId → Pr
           obtain ⟨alt, hmem, rfl⟩ := selectAlt?_mem hselect
           obtain ⟨result', hrun, hresult⟩ := ih hjoins (halts alt hmem) hagree
           exact ⟨result', .cases ((hagree.read_eq _ hlive).symm.trans hdiscr)
-            ((hagree.caseTag?_eq _).symm.trans htag) hselect hrun, hresult⟩
+            ((Runtime.Value.readTag?_congr (hagree.caseTag?_eq _) _).symm.trans htag) hselect hrun,
+            hresult⟩
   | «return» hvalue =>
       intro hjoins hcode right hagree
       cases hcode with

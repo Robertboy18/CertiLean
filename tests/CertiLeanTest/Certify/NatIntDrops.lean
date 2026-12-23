@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Tests for the contract module route with checked drops, the Nat and the `Int` arithmetic
@@ -18,8 +19,8 @@ the exported `Nat` runtime functions (`Nat.pow`) the claim is
 `BitVec.slt` of the core library, whose body drops the two results of its calls of
 `BitVec.toInt`). Each claim here is one example; the theorems behind them hold for every program
 and every module the route accepts. `toIntL` alone keeps the claim of the route with tables
-(`CountedDropsNatIntArithTablesModuleCallRefines`), and `absL`, which calls `Int.natAbs`, stays
-rejected.
+(`CountedDropsNatIntArithTablesModuleCallRefines`), and the counted route handles the call of `Int.natAbs` in
+`absL`.
 -/
 
 namespace CertiLeanTest.Certify.NatIntDrops
@@ -34,7 +35,7 @@ def sleL (m x y : Nat) : Bool := decide (toIntL m x ≤ toIntL m y)
 def toIntP (n x : Nat) : Int :=
   if 2 * x < 2 ^ n then (x : Int) else (x : Int) - ((2 ^ n : Nat) : Int)
 
-/-- The comparison of the absolute value by `toIntL`: `Int.natAbs` is outside the route. -/
+/-- The comparison of the absolute value by `toIntL` after a call of `Int.natAbs`. -/
 def absL (m x y : Nat) : Bool := decide ((toIntL m x).natAbs ≤ y)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -94,7 +95,15 @@ theorem toIntP_countedDropsNatCallIntArithModuleCallRefines :
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.NatIntDrops.absL (witness hole, without node checks): let _x.13 := CertiLeanTest.Certify.NatIntDrops.toIntL m.10 x.11; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation; the contract module route fails: drops: a `let` whose local a body drops or passes to a call of the module calls a ground static or a closed term that the body reads (`warmBigLetsModule`)
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes absL
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean absL
+example := (absL.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ true)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

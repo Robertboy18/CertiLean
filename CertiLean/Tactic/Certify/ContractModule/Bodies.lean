@@ -237,13 +237,14 @@ def certifyBodies (request : Request) (plan : Plan) (table : Table) (shapedOnce 
                 member {member.name} is not a self call in tail position that the emitter writes \
                 in place with the parameters assigned in order (`selfTailCheck`) or through \
                 temporaries (`selfTailBufferedCheck`)"
+          let joinedE ← Body.joinedCallee calleeE
           let valid ← if selfTails then
               mkAppM ``BodyModule.checkAtWith
-                #[profileE, moduleE, declarationsE, calleeE, mkConst ``Bool.true,
+                #[profileE, moduleE, declarationsE, joinedE, mkConst ``Bool.true,
                   mkConst ``Bool.true, witnessE, codeM]
             else if drops then
               mkAppM ``BodyModule.validateAtWith
-                #[profileE, moduleE, declarationsE, calleeE, mkConst ``Bool.true,
+                #[profileE, moduleE, declarationsE, joinedE, mkConst ``Bool.true,
                   mkConst ``Bool.true, witnessE, codeM]
             else if counted then
               mkAppM ``BodyModule.validateAt
@@ -258,13 +259,13 @@ def certifyBodies (request : Request) (plan : Plan) (table : Table) (shapedOnce 
           let type ← if drops then
               mkAppM ``CalleeBodyReadyWith
                 #[certificateM, programM, runtimeE, idsE, declarationsE, primitivesE, functionsE,
-                  calleeE, mkConst ``Bool.true, if tables then staticsE else noPointers,
+                  joinedE, mkConst ``Bool.true, if tables then staticsE else noPointers,
                   if tables then cellsE else noCells, toExpr selfTails, mkConst ``Bool.true,
                   codeM]
             else if once || tables then
               mkAppM ``CalleeBodyReadyWith
                 #[certificateM, programM, runtimeE, idsE, declarationsE, primitivesE, functionsE,
-                  calleeE, toExpr counted, staticsE, cellsE, mkConst ``Bool.false,
+                  joinedE, toExpr counted, staticsE, cellsE, mkConst ``Bool.false,
                   mkConst ``Bool.false, codeM]
             else if counted then
               mkAppM ``CalleeBodyReadyAt

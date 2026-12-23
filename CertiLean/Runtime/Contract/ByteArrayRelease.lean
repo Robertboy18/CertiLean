@@ -29,7 +29,8 @@ structure Dropped (m out : Memory.State) (b : Block) (c : Nat) (rc : Int32) (xs 
 variable {m out : Memory.State} {b : Block} {c : Nat} {xs : List UInt8} {rc : Int32}
 
 /-- A count with no successor takes the cold branch and frees a single scalar
-array. The tag is read from the concrete header. -/
+array. The tag, the element size 1 and the capacity are read from the block, and
+the size that the C computes from them is the size word of the block. -/
 private theorem dropLast (buf : Buffer m b c rc)
     (last : CertiLean.Runtime.RcModel.decRef rc = none) :
     ∃ out, Dropped m out b c rc xs := by
@@ -43,12 +44,18 @@ private theorem dropLast (buf : Buffer m b c rc)
   have cold : CertiLean.Runtime.RcModel.decRefCold rc = none := by
     simpa [CertiLean.Runtime.RcModel.decRef, low, nz] using last
   obtain ⟨out, freed⟩ := buf.release nz
-  refine ⟨out, .cold buf.count low nz (.released buf.count cold
-    (.scalar (.intro (.inr rfl) ?_ freed) .done)), Memory.State.nextBlock_mallocFree freed,
-    fun _ ne => Memory.State.mallocFree_agreesAt_of_ne ne freed, by simp [last]⟩
   obtain ⟨bytes, read⟩ := buf.tag
-  exact DecRefRuntimeLayer.tagRead_of_headerLoad (objectFields := 1) (blockBytes := bytes)
-    read (by decide)
+  refine ⟨out, .cold buf.count low nz (.released buf.count cold
+    (.scalar (.intro (.inr rfl)
+      (DecRefRuntimeLayer.tagRead_of_headerLoad (objectFields := 1) (blockBytes := bytes) read
+        (by decide)) ⟨1, _, ?_, buf.capacity, (buf.allocation nz).trans ?_⟩ freed) .done)),
+    Memory.State.nextBlock_mallocFree freed,
+    fun _ ne => Memory.State.mallocFree_agreesAt_of_ne ne freed, by simp [last]⟩
+  · have other := dereference_headerField (position := 16) (width := 8) read (by decide) (by decide)
+    rwa [header, extractBitfield_otherByte_setHeaderTagOther _ _ 1 (by decide)] at other
+  · rw [Offset.ofInt_natCast, UInt64.ofNat_add,
+      show ((1 : UInt32) &&& 0x7f).toUInt64 = 1 by decide, UInt64.one_mul]
+    rfl
 
 /-- Every readable scalar buffer can be released after its live bytes are copied.
 This includes persistent buffers and count words on which decrement is stopped. -/

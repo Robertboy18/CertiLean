@@ -178,14 +178,120 @@ info: "generated-main data runtime with the assumed Array, String and Thunk cont
 /-- A string two options down: `Option` occurs in itself, at another argument. -/
 def nestedLength (x : Option (Option String)) : Nat := ((x.getD none).getD "").length
 
--- `takesArrays`: an array of strings, a string in a field, a thunk, a string two options down; not
--- a number or a list.
-/-- info: [true, true, true, true, false, false] -/
+-- `takesArrays`: an array of strings, a string in a field, a thunk, a string two options down, a task
+-- and a mutable reference; not a number or a list.
+/-- info: [true, true, true, true, true, true, false, false] -/
 #guard_msgs in
 #eval show MetaM (List Bool) from
-  [``countStrings, ``ArrayHeader.Cursor.curr, ``Thunk.get, ``nestedLength, ``Nat.add,
-    ``List.isEmpty].mapM
+  [``countStrings, ``ArrayHeader.Cursor.curr, ``Thunk.get, ``nestedLength, ``Task.get, ``ST.Ref.get,
+    ``Nat.add, ``List.isEmpty].mapM
     CertiLean.Tactic.Certify.Assumed.takesArrays
+
+/-- A type and a value of it. -/
+structure Packed where
+  /-- The type. -/
+  Carrier : Type
+  /-- The value. -/
+  value : Carrier
+
+/-- A family over types: the type of a field is an index. -/
+inductive Perfect : Type → Type 1 where
+  /-- One value. -/
+  | leaf {α : Type} (value : α) : Perfect α
+  /-- A tree of pairs. -/
+  | node {α : Type} (pairs : Perfect (α × α)) : Perfect α
+
+/-- As many different types as the number says. -/
+def Wide : Nat → Type
+  | 0 => Nat
+  | n + 1 => Fin n × Wide n
+
+/-- A type that depends on a value. -/
+def Cell : Bool → Type
+  | true => Nat
+  | false => Array Nat
+
+/-- An opaque type. -/
+opaque Handle : Type
+
+/-- Its C type is a pointer to an object, which its type does not show. -/
+def takesPacked (_ : Packed) : Nat := 0
+
+/-- The type of the second argument does not reduce. -/
+def takesCarrier (packed : Packed) (_ : packed.Carrier) : Nat := 0
+
+/-- The type of the second argument does not reduce. -/
+def takesCell (flag : Bool) (_ : Cell flag) : Bool := flag
+
+/-- A value of an opaque type. -/
+def takesHandle (_ : Handle) : Nat := 0
+
+/-- An array in an index. -/
+def takesPerfect (_ : Perfect (Array Nat)) : Nat := 0
+
+/-- More types than the search visits. -/
+def takesWide (_ : Wide 300) : Nat := 0
+
+/-- An array eight types down. -/
+def takesDeep (_ : Option (Option (Option (Option (Option (Option (Option (Array Nat)))))))) : Nat := 0
+
+/-- An array in a quotient. -/
+def takesQuotient (_ : Quot fun (_ _ : Array Nat) => True) : Nat := 0
+
+/-- A value of a type variable. -/
+def takesVariable {α : Type} (_ : List α) : Nat := 0
+
+/-- A function value and a number. -/
+def takesFunction (_ : Nat → Nat) (n : Nat) : Nat := n
+
+/-- Scalars of C and the token of the state. -/
+def takesScalars (_ : UInt64) (_ : Float) (_ : Char) (_ : Bool) : BaseIO Bool := pure true
+
+/-- A borrowed number. -/
+def takesBorrowed (_ : @& Nat) : Nat := 0
+
+-- What `takes` answers at the arrays and at the numbers. A family is one type at all its indices: a
+-- `BVExpr` holds others at other widths, and the search visits the type once. The answer is
+-- `something` for a type that shows an array, at any depth, in a quotient and in an index, and where
+-- the search cannot tell: at an opaque type, at a type that depends on a value, and after too many
+-- types. It is `hidden` at a value of a type variable or a function value.
+/--
+info: ctorIdx: nothing, something
+takesDeep: something, something
+takesQuotient: something, something
+takesPerfect: something, something
+takesHandle: something, something
+takesCarrier: something, something
+takesCell: something, something
+takesWide: something, something
+takesPacked: hidden, hidden
+takesVariable: hidden, hidden
+takesFunction: hidden, something
+takesScalars: nothing, nothing
+takesBorrowed: nothing, something
+-/
+#guard_msgs in
+#eval show MetaM Unit from open CertiLean.Tactic.Certify.Assumed in do
+  let word : Holds → String
+    | .nothing => "nothing" | .hidden => "hidden" | .something => "something"
+  for function in [``Std.Tactic.BVDecide.BVExpr.ctorIdx, ``takesDeep, ``takesQuotient,
+      ``takesPerfect, ``takesHandle, ``takesCarrier, ``takesCell, ``takesWide, ``takesPacked,
+      ``takesVariable, ``takesFunction, ``takesScalars, ``takesBorrowed] do
+    IO.println s!"{function.componentsRev.head!}: {word (← takes unreachedTypes function)}, \
+      {word (← takes numberTypes function)}"
+
+-- What the report says that a function takes (`takenBy`): a borrowed number is no object, and an
+-- object says whether a value hides in it what its type does not show.
+/-- info: [numbers, numbers, numbers, numbers, objects, objects hidden, objects hidden, arrays] -/
+#guard_msgs in
+#eval show MetaM Unit from do
+  let word : CertiLeanCertify.Takes → String
+    | .numbers => "numbers" | .objects false => "objects" | .objects true => "objects hidden"
+    | .arrays => "arrays"
+  let taken ← [``Nat.add, ``Int.natAbs, ``takesBorrowed, ``takesScalars,
+    ``Std.Tactic.BVDecide.BVExpr.ctorIdx, ``takesVariable, ``takesFunction, ``takesCell].mapM
+    CertiLeanCertify.takenBy
+  IO.println s!"{taken.map word}"
 
 /-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

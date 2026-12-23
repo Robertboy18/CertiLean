@@ -79,6 +79,10 @@ structure Frame where
 def Frame.push (frame : Frame) (cost : StepCost) : DecisionM Unit :=
   frame.spent.modify fun (nodes, costs) => (nodes, costs.push cost)
 
+/-- Whether this is the last pass of the counted route with closure applications. -/
+def Frame.applies (frame : Frame) : Bool :=
+  frame.last? == some .applied
+
 /-- The rejections before K that the body keeps when the routes after K decline it, one for each route that
 may still take it. -/
 structure Kept where

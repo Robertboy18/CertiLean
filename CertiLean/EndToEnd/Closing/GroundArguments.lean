@@ -17,8 +17,8 @@ values of the call as a premise: values that the world relates to the source arg
 (`ArgumentsCasted`). This module
 constructs them for immediate arguments (`Source.Claim.Immediate`: a scalar, or a natural number
 below the small-`Nat` bound as the tagged value `lean_box(n)`), the arguments of the parameters
-that the entry check of the callee route accepts (`Closing.CalleeParameterReady`: a scalar of one
-of the five integer rows `UInt8`, `UInt16`, `UInt32`, `UInt64` and `USize`, or an object):
+that the entry check of the callee route accepts (`Closing.CalleeParameterReady`: a scalar of a row
+of `ScalarRow`, an integer type, `Float` or `Float32`, or an object):
 
 * `Closing.CalleeParameterReady.canonicalFor`, `argumentsCasted_of_calleeParametersReady`: the
   casts to the C parameter types of parameters that pass the entry check fix every Clight values

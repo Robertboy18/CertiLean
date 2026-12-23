@@ -10,15 +10,9 @@ import CertiLeanTest.Certify.EarlierDecision
 /-!
 # An open residual is rejected and leaves nothing behind
 
-`certilean f` states the residual of a body with holes and rejects `f` when the residual stays open,
-without a tactic and with one that leaves the goal open. Both rejections must restore the
-environment. The test needs a function that every route rejects after its residual is stated: the
-text says "the residual … is open". `gcdOf` is one, because `Nat.gcd` is a C function of the runtime
-library without a contract. If a route certifies `gcdOf`, take another such function.
-
-`getHd` has the same open residual at the validator route. The counted route
-(`Tactic.Certify.CountedRoute`), one of the last passes, certifies it with the claim
-`HeaderRouteModuleCallRefines`; `certilean_before_passes` pins the decision before these passes.
+`getHd` and `gcdOf` leave open residuals at the validator route. The earlier passes must
+reject them and restore the environment. Supplying a tactic that leaves the residual of `gcdOf`
+open must also restore the environment. The full search then certifies both functions.
 -/
 
 namespace CertiLean.Tactic.ResidualTests
@@ -71,7 +65,7 @@ gcdOf.certified.program (EndToEnd.dispatcher gcdOf.certified.program) EndToEnd.d
 gcdOf.certified.program (EndToEnd.dispatcher gcdOf.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
-certilean gcdOf
+certilean_before_passes gcdOf
 
 /--
 error: unsolved goals
@@ -91,5 +85,13 @@ example : True := by
       if env.contains (`CertiLean.Tactic.ResidualTests.gcdOf.certified ++ suffix) then
         throwError "gcdOf.certified.{suffix} was added"
   trivial
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean gcdOf
+
+example := (gcdOf.certified.refines : EndToEnd.HeaderRouteModuleCallRefines
+  { drops := false, closures := false, tags := false, scalars := false, arrays := false }
+  _ _ _ _ _ true)
 
 end CertiLean.Tactic.ResidualTests

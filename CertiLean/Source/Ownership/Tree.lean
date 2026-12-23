@@ -195,7 +195,8 @@ theorem Holds.lift_finalTree {primitives primitives' : Primitives} {joins : Join
       rw [hcode] at hcheck'
       have hcountedDiscr := (h.rel.read _).trans hdiscr
       have htag' := (h.rel.caseTag?_eq (fun address heq =>
-        hpresent.locals _ _ (heq ▸ hcountedDiscr))).trans htag
+        hpresent.locals _ _ (heq ▸ hcountedDiscr))).trans
+          (Runtime.Value.caseTag?_of_readTag? htag)
       obtain ⟨resultC, hrun, hlifted⟩ := ih alt hmem hbody (h.cases cs.discr alt) hcheck'
         (fun entry hmem' => by
           have hkey : entry.1 ∈ (refineAlt state cs.discr alt).map (·.1) :=
@@ -207,7 +208,8 @@ theorem Holds.lift_finalTree {primitives primitives' : Primitives} {joins : Join
         (noFlags_refineAlt hflags cs.discr alt)
         (takesTokenAt_refineAlt h.nodup cs.discr alt htakes)
         (fun x hx => hvars x (mem_of_mem_keptVars hx)) hpresent hchildren
-      exact ⟨resultC, .cases hcountedDiscr htag' hselect hrun, hlifted⟩
+      exact ⟨resultC, .cases hcountedDiscr
+        (Runtime.Primitives.withConcreteReferenceEffects_tag htag') hselect hrun, hlifted⟩
   | @letScalar names vars decl next hdecl htype hfresh hnext ih =>
       intro logical result fuel ctx state out frame counted hexec h hcheck hnames hflags htakes
         hvars hpresent hchildren

@@ -233,7 +233,7 @@ def bodyReady (stated : Stated) (contractModuleAttempt? : Option (Except String 
                   coveredContract) do
               reject "G (residual)" reason
           let natToInt? ← tryCatchThe Rejection
-            (if closeResidual?.isNone && !checkedHoles.isEmpty then
+            (if closeResidual?.isNone && !checkedHoles.isEmpty && !inline then
               inPhase "I (instantiation)"
                 (Calls.natToIntNode? evaluation inputE programE namesNodupE inline)
             else pure none)

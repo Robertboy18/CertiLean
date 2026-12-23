@@ -7,6 +7,7 @@ import CertiLean.EndToEnd.Closing.Arguments
 import CertiLean.EndToEnd.Closing.ArrayArguments
 import CertiLean.Tactic.Certify.ArrayHeader
 import CertiLean.Tactic.Certify.Decision
+import CertiLean.Tactic.Certify.DropsInitialClaim
 import CertiLean.Tactic.Certify.Heartbeats
 
 /-!
@@ -30,9 +31,13 @@ claim under the assumption is `EndToEnd.ArgumentsArrayRuns`, by
 `EndToEnd.ArrayModuleCallRefinesAt.assumed` or `EndToEnd.CountedArrayModuleCallRefinesAt.assumed`:
 the run from the objects that the arguments reach, when each of them is the C object of `lean.h` in
 memory (the assumption `EndToEnd.ArgumentObjectsRepresented`). It does not give the claim under the
-ties again, which speaks of every object of the caller. When the function takes strings, arrays or
-thunks (`takesArrays`), certify states it even beside a claim at the memories that emitted closure
-placements and constructor objects reach, since these hold none of them (`source`).
+ties again, which speaks of every object of the caller.
+
+A claim at reached memories says nothing of a call with an array, a string, a thunk, a task or a
+mutable reference of the caller, since the steps to these memories place closures and constructor
+objects only. For a function that takes one, or for which certify cannot tell (`takesArrays`), the
+claim that the report reads is therefore the principal one, at any memory, on every route, and the
+assumption is stated of that claim (`source`); the reached claim is listed beside it.
 
 `add? name selected` adds that claim as `name`, from the claim `selected` that the report reads,
 named after it (`f.certified.typed_reached_assumed` from `f.certified.typed_reached`,
@@ -196,52 +201,109 @@ def add? (name selected : Name) :
     return ([name], cost)
   return result.map fun (cost, axioms) => some (name, cost, axioms)
 
-/-- Whether a value of the type `type` can hold a string, an array or a thunk: the type unfolds to
-one of them, or a field of one of its constructors has such a type, through at most `fuel`
-nested inductive types. `seen` holds the types above this one, each with its arguments: a type
-inside itself adds nothing, but `Option String` inside `Option (Option String)` is another type. The
-answer `false` is not a proof that no value holds one: a string below more than `fuel` types is
-missed, and so is one in a function value or under a type variable. The report then reads the claim
-at the memories that emitted closure placements and constructor objects reach. Proofs and types hold
-none. -/
-partial def holdsArray (fuel : Nat) (seen : List Expr) (type : Expr) : MetaM Bool := do
-  let type ← instantiateMVars (← whnf type)
-  let .const name levels := type.getAppFn | return false
-  if name == ``String || name == ``Array || name == ``Thunk then return true
-  if fuel == 0 || seen.contains type || (← isProp type) then return false
-  let some (.inductInfo info) := (← getEnv).find? name | return false
-  info.ctors.anyM fun ctor => do
-    let fields ← instantiateForall (← inferType (.const ctor levels))
-      (type.getAppArgs.extract 0 info.numParams)
-    forallTelescopeReducing fields fun fields _ => fields.anyM fun field => do
-      let inner ← inferType field
-      if (← isProp inner) || (← isTypeFormerType inner) then return false
-      holdsArray (fuel - 1) (type :: seen) inner
+/-- The types of the objects that no step to a reached memory makes (`EndToEnd.ReachedFrom`,
+`EndToEnd.CompleteFrom`: they place closures and constructor objects and store into reserved
+blocks): strings, arrays, thunks, tasks and mutable references. A scalar array is a structure over
+an `Array`. At an initial world with statics the only such objects are the strings that the program
+itself has as statics. -/
+def unreachedTypes : List Name := [``String, ``Array, ``Thunk, ``Task, ``ST.Ref]
 
-/-- Whether the function `function` takes a string, an array or a thunk, itself or in a field of an
-argument (`holdsArray`). The memories that emitted closure placements and constructor objects reach
-(`EndToEnd.ClosureEntryReached`) hold no such object, so for this function the claim of the array
-route at those memories says nothing of a call with one, and certify states the claim under the
-assumption beside it. `false` when the type cannot be read. -/
-def takesArrays (function : Name) : MetaM Bool := do
-  let some info := (← getEnv).find? function | return false
-  let holds : MetaM Bool :=
-    forallTelescopeReducing info.type fun parameters _ => parameters.anyM fun parameter => do
-      let type ← inferType parameter
-      if (← isProp type) || (← isTypeFormerType type) then return false
-      holdsArray 6 [] type
-  attemptOr holds fun _ => return false
+/-- The types of the numbers that are heap objects outside the range of a boxed scalar. -/
+def numberTypes : List Name := [``Nat, ``Int]
 
-/-- The claim of `function` that `add?` states under the assumption, for the principal claim
-`principal`: `principal_reached` when the environment has it, otherwise `principal`; but
-`principal` when it is a claim of the array route (`arrayHead?`) and the function takes strings,
-arrays or thunks (`takesArrays`). The report reads that claim (`claimTheorem`). -/
+/-- Whether an argument or a field of the type `type` does not exist at runtime: a proof, a type, or
+the token of the state of `ST` and `IO`, as the compiler has it (`toLCNFType`). -/
+def isErasedType (type : Expr) : MetaM Bool := do
+  if (← isProp type) || (← isTypeFormerType type) then return true
+  return (← whnf type) matches .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) _)
+
+/-- What the values of some types can hold of some kinds of objects (`takes`). -/
+inductive Holds where
+  /-- None of them. -/
+  | nothing
+  /-- None that the types show. A value of a type variable or a function value is among the values,
+  and its type does not say what it holds. -/
+  | hidden
+  /-- One of them, or the search cannot tell. -/
+  | something
+  deriving BEq, Repr, Inhabited
+
+/-- The state of the search `holds`. -/
+structure Search where
+  /-- The inductive types visited so far, each at its parameters. -/
+  visited : Std.HashSet Expr := {}
+  /-- Whether the search met a type variable or a function type. -/
+  hidden : Bool := false
+
+/-- The number of inductive types that `holds` visits before it gives up. -/
+def visitLimit : Nat := 256
+
+/-- Whether the type `type` shows that a value of it can hold a value of one of the types `kinds`:
+the type unfolds to one of them, or a field of one of its constructors has such a type, at any depth.
+A family such as `BVExpr w` is one type at all its indices, and each type is visited once. An index
+that is a type is searched as a field, since a constructor can have a field of it.
+
+What a value of a type variable or a function value holds is not in its type: the search passes over
+it and notes it (`Search.hidden`). The answer is `true` when the search cannot tell: at an opaque
+type, at a type that depends on a value and does not reduce, and after `visitLimit` types. So `false`
+means that no value of the type holds one, but for what is noted. -/
+partial def holds (kinds : List Name) (type : Expr) : StateT Search MetaM Bool := do
+  let type ← instantiateMVars type
+  if ← isErasedType type then return false
+  let type ← whnf type
+  match type.getAppFn with
+  | .forallE .. | .fvar _ =>
+      modify ({ · with hidden := true })
+      return false
+  | .const name levels =>
+      if kinds.contains name then return true
+      -- Unboxed parameters occupy no heap block, even when their Lean constructors have fields.
+      if DropsInitialClaim.scalarTypes.contains name then return false
+      if name == ``Quot then return ← holds kinds type.getAppArgs[0]!
+      let some (.inductInfo info) := (← getEnv).find? name | return true
+      let arguments := type.getAppArgs
+      let parameters := arguments.extract 0 info.numParams
+      for index in arguments.extract info.numParams do
+        if ← isType index then
+          if ← holds kinds index then return true
+        else if ← isTypeFormer index then return true
+      let visited := mkAppN type.getAppFn parameters
+      if (← get).visited.contains visited then return false
+      if visitLimit ≤ (← get).visited.size then return true
+      modify fun search => { search with visited := search.visited.insert visited }
+      info.ctors.anyM fun ctor => do
+        let fields ← instantiateForall (← inferType (.const ctor levels)) parameters
+        forallTelescopeReducing fields fun fields _ =>
+          fields.anyM fun field => do holds kinds (← inferType field)
+  | _ => return true
+
+/-- What the arguments of the function `function` can hold of the types `kinds`, each itself or in a
+field (`holds`). Types are unfolded as the compiler does, irreducible ones too. The answer is
+`something` when the type of the function cannot be read or a limit stops the search, so that no
+claim is reported as one about such arguments for want of an answer. -/
+def takes (kinds : List Name) (function : Name) : MetaM Holds := do
+  let some info := (← getEnv).find? function | return .something
+  let found : MetaM Holds := withTransparency .all do
+    let (shown, search) ← (forallTelescopeReducing info.type fun parameters _ =>
+      parameters.anyM fun parameter => do holds kinds (← inferType parameter) :
+        StateT Search MetaM Bool).run {}
+    return if shown then .something else if search.hidden then .hidden else .nothing
+  attemptOr found fun _ => return .something
+
+/-- Whether the function `function` takes a string, an array, a thunk, a task or a mutable
+reference, itself or in a field of an argument, or the search cannot tell (`takes unreachedTypes`):
+the claims at reached memories then say nothing of a call with one. What a value of a type variable
+or a function value holds is not counted here; the report states it as a domain of the claim. -/
+def takesArrays (function : Name) : MetaM Bool :=
+  return (← takes unreachedTypes function) == .something
+
+/-- The claim of `function` that the report reads (`claimTheorem`), before `add?` states it under
+the assumption, for the principal claim `principal`: `principal_reached` when the environment has it
+and the function takes no string, array, thunk, task or mutable reference (`takesArrays`), otherwise
+`principal`. The rule is the same for the claims of every route. -/
 def source (function principal : Name) : MetaM Name := do
-  let env ← getEnv
   let reached := principal.appendAfter "_reached"
-  unless env.contains reached do return principal
-  let some info := env.find? principal | return reached
-  if (arrayHead? info.type).isSome && (← takesArrays function) then return principal
-  return reached
+  if (← getEnv).contains reached && !(← takesArrays function) then return reached
+  return principal
 
 end CertiLean.Tactic.Certify.Assumed

@@ -376,7 +376,8 @@ def staticsRoute (context : Context) (hooks : Module.Hooks) (ns inlineName : Nam
       let type_ := mkAppN (mkConst (if tagged then ``TaggedStaticsCountedRefines
           else ``StaticsCountedRefines))
         #[programE, runtimeE, idsE, primitivesE,
-          ← mkAppM ``GeneratedCallee.directContext #[(named.lookup `callee).get!], staticsE,
+          ← mkAppM ``JoinedCallee.directContext
+            #[← Body.joinedCallee (named.lookup `callee).get!], staticsE,
           mkApp3 (mkConst ``OnceTarget.statics) programE oncesE value, context.functionE,
           context.declarationE, context.codeE, mkNatLit headroom, mkNatLit 0]
       let value_ := mkAppN theorem_ #[mkConst runName, ← reflOf inputType, ← reflOf contextType,

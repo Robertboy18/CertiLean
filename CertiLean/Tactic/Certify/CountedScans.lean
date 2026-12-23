@@ -86,16 +86,49 @@ def needsProfile (header : Bool) (body : Code .impure) : Bool :=
 holds and the module is `index` alone (`Module.memberBodies?`), the bodies of the members have a
 nonpersistent increment (`codeCountedIncs`) or need the profile (`needsProfile`),
 there is no nonpersistent decrement (`persistentDecs`), and the search of
-`Module.holeFreeAt true` with one call target per member and the call targets `headerNames` after
-them leaves no hole in these bodies. -/
+`Module.holeFreeAt true` at `applies` with one call target per member and the call targets
+`headerNames` after them leaves no hole in these bodies. -/
 def takesCalls (evaluation : Evaluation) (index : Nat) (code : Code .impure)
-    (headerNames : Array (Option Name) := #[]) (alone : Bool := false) (header : Bool := false) :
-    MetaM Bool := do
+    (headerNames : Array (Option Name) := #[]) (alone : Bool := false) (header : Bool := false)
+    (applies : Bool := false) : MetaM Bool := do
   let some (targetNames, bodies) := Module.memberBodies? evaluation index alone | return false
   if !(code :: bodies).any fun body =>
       codeCountedIncs body != 0 || needsProfile header body then
     return false
   if !(code :: bodies).all persistentDecs then return false
-  Module.holeFreeAt true (targetNames ++ headerNames) (code :: bodies)
+  Module.holeFreeAt true (targetNames ++ headerNames) (code :: bodies) (applies := applies)
+
+/-- The members `members` of a module of `evaluation` with the functions of the C file that they
+partially apply (`Module.memberPapTargets`), and the other definitions these reach, added as members
+while the counted route with closure applications may certify them: the added function has only
+parameters of object types, none void (`lean_apply_n` passes objects); every added definition has a
+body with no nonpersistent decrement (`persistentDecs`) and no hole in the search with closure
+applications (`Module.holeFreeAt`), with one call target per member and the call targets
+`headerNames`; and off the inline-closure header (`header`) no added body reads a field or unboxes
+(`Module.projects`). A function that fails a test is left out with the definitions it reaches. -/
+def builtMembers (evaluation : Evaluation) (members : List Nat)
+    (headerNames : Array (Option Name) := #[]) (header : Bool := false) : MetaM (List Nat) := do
+  let takes (target : Nat) (members added : List Nat) : MetaM Bool := do
+    let some definition := evaluation.definitions[target]? | return false
+    unless definition.declaration.params.all fun parameter =>
+        EmitC.Direct.isObjectType parameter.type && !parameter.type.isVoid do return false
+    let some bodies := added.mapM fun index => do
+        let .code code := (← evaluation.definitions[index]?).declaration.value | none
+        some code
+      | return false
+    unless bodies.all fun code => persistentDecs code && (header || !Module.projects code) do
+      return false
+    let names := (members.filterMap (evaluation.definitions[·]?)).map (some ·.declaration.name)
+    Module.holeFreeAt true (names.toArray ++ headerNames) bodies (applies := true)
+  let mut members := members
+  let mut refused : List Nat := []
+  for _ in [0:evaluation.definitions.length] do
+    let some target := (Module.memberPapTargets evaluation members).find? (!refused.contains ·)
+      | break
+    let added := ((Module.members? evaluation target true).getD [target]).filter
+      (!members.contains ·)
+    if ← takes target (members ++ added) added then members := members ++ added
+    else refused := target :: refused
+  return members
 
 end CertiLean.Tactic.Certify.Counted

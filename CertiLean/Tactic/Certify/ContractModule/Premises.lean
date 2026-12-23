@@ -332,7 +332,7 @@ def premises (request : Request) (plan : Plan) (table : Table) (bodies : Bodies)
         (if fields then #[setsE] else #[]) ++ #[bigLetsE]
     else arguments
   -- With the calls of the table: the distinct definition names of the program, its externals of
-  -- the table (`Verdict.natExternals`) and the function map without names of the table
+  -- the table (`Verdict.natExternalsAt`) and the function map without names of the table
   -- (`Closing.Input.contractModuleFunctionsNat_natCallOp`, whose premises on the names of the
   -- declarations and of the links the kernel decides).
   let arguments ← if natCalls then do

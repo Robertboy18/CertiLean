@@ -1708,9 +1708,7 @@ theorem DeadCodeTrace.ClosedCertificate.simulateFinite
                 (model primitives.withConcreteBoxing).tag
                     discrValue right =
                   some tag := by
-              change discrValue.caseTag? right = some tag
-              rw [← hstates.caseTag?_eq discrValue]
-              exact htag
+              exact (Value.readTag?_congr (hstates.caseTag?_eq discrValue) _).symm.trans htag
             obtain
               ⟨bodyStart, bodyFinish, targetBody, bodyTrace,
                 bodyEnvSafe, htargetSelect, hbodyFresh,
@@ -1755,9 +1753,7 @@ theorem DeadCodeTrace.ClosedCertificate.simulateFinite
             (model primitives.withConcreteBoxing).tag
                 discrValue right =
               some tag := by
-          change discrValue.caseTag? right = some tag
-          rw [← hstates.caseTag?_eq discrValue]
-          exact htag
+          exact (Value.readTag?_congr (hstates.caseTag?_eq discrValue) _).symm.trans htag
         obtain
           ⟨bodyStart, bodyFinish, targetBody, bodyTrace,
             bodyCertificate, htargetSelect, hbodyFresh,

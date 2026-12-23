@@ -28,8 +28,8 @@ call, and the body
   internal call of `applyTo` (its symbol from `applyToFunction_mem`) with `closure_applyTo` spliced
   under the call continuation (`Steps.callReturn`), the store of the result into `r`, and the
   return. The block is the `Prod.mk` object of `pair`'s run (`pair_steps`), and its fields are
-  carried from `pair_steps` through the free of the closure, the result store and the free of the
-  locals of `applyTo` and of `pairWith`, none of which touches it.
+  carried from `pair_steps` through the result store and the free of the locals of `applyTo` and of
+  `pairWith`, none of which touches it.
 
 Not covered here: the source relation `pairWith x y = (x, y)` (an LCNF execution related to this
 run), and the form over `EndToEnd.dispatcher`.
@@ -505,8 +505,9 @@ theorem steps_closed (memory : Memory.State) {payload : Nat}
     simp only [Memory.State.validBlock] at valid ⊢
     rw [closureSetMemory_nextBlock setterSet, Memory.nextBlock_assignLocation assignment]
     exact valid
-  obtain ⟨returnMemory, exitMemory, applyMemory, pairBlock, pairFresh, firstField, secondField,
-      returnPreservation, release, applyAgreement, applyFrontier, applyRun⟩ :=
+  obtain ⟨callMemory, freedMemory, returnMemory, applyMemory, pairBlock, pairFresh, firstField,
+      secondField, callPreservation, release, returnPreservation, applyAgreement,
+      applyFrontier, applyRun⟩ :=
     applyRun setMemory (closureSetMemory_agreesAt closureAgreement set setterSet) setValid
   obtain ⟨applyTraces, applyStop, applySilent⟩ := applyRun .stop
   let applyTarget :=
@@ -558,11 +559,20 @@ theorem steps_closed (memory : Memory.State) {payload : Nat}
   have applyInvariant :
       Memory.LocalAllocationInvariant checked.composites locals applyMemory :=
     setInvariant.ofAgreesAt_of_le
-      (by rw [applyFrontier, release.nextBlock_eq]; exact returnPreservation.frontierMonotone)
-      (fun lookup =>
-        ((returnPreservation.agrees _ (setInvariant.blockValid lookup)).trans
+      (by
+        rw [applyFrontier]
+        refine Nat.le_trans callPreservation.frontierMonotone ?_
+        rw [← release.nextBlock_eq]
+        exact returnPreservation.frontierMonotone)
+      (fun lookup => by
+        have callValid := callPreservation.validBlock (setInvariant.blockValid lookup)
+        refine (((callPreservation.agrees _ (setInvariant.blockValid lookup)).trans
           (release.agreesAt_of_ne (localNe lookup))).trans
-          (applyAgreement _ (setInvariant.blockValid lookup)))
+          (returnPreservation.agrees _ ?_)).trans
+          (applyAgreement _ (setInvariant.blockValid lookup))
+        simp only [Memory.State.validBlock] at callValid ⊢
+        rw [release.nextBlock_eq]
+        exact callValid)
   -- The store of the result and the free of the locals.
   obtain ⟨resultMemory, resultAssignment⟩ :=
     (Memory.LocalAllocationInvariant.toStoresAvailable (program := checked)

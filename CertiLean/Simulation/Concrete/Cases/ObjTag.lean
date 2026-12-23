@@ -24,7 +24,9 @@ containing the header slice (`Clight1ObjectTagSlice`), on two kinds of argument:
 * `exists_clight1ObjectTagHeapCallee`: on a heap object at offset zero whose
   `m_tag` byte holds `tag`, it returns `tag`;
 * `exists_clight1ObjectTagTaggedCallee`: on the tagged word `2 * payload + 1`
-  of a payload below `2^32`, it returns the payload.
+  of a payload below `2^32`, it returns the payload; for every payload below
+  `2^63` it returns the low 32 bits
+  (`exists_clight1ObjectTagTaggedCallee_of_lt`).
 
 In both cases the final memory preserves every block of the entry memory: the
 callee's own allocations and frees are an extension of the caller's world.
@@ -539,15 +541,16 @@ theorem taggedWord_readback
 
 /--
 The Clight1 `lean_unbox` callee on the tagged word of a payload below
-`2^32`, from any memory: it returns the payload as a 64-bit word.
+`2^63`, the payloads that a tagged word holds, from any memory: it returns
+the payload as a 64-bit word.
 -/
-theorem exists_clight1UnboxExecution
+theorem exists_clight1UnboxExecution_of_lt
     (program : CheckedProgram)
     (base : Runtime.Interface)
     (ids : InlineHeaderClight.Identifiers)
     {payload : Nat}
     (memory : Memory.State)
-    (payload_lt_uint32 : payload < UInt32.size) :
+    (payload_lt : payload < 2 ^ 63) :
     ∃ finalMemory,
       Nonempty
           (Σ bodyMemory,
@@ -570,33 +573,59 @@ theorem exists_clight1UnboxExecution
   let parameter :=
     Laws.GeneratedMain.Clight1Execution.Parameters.singleton entry rfl
       (taggedWord_readback program (extend base) ids _)
-  have operators :=
-    taggedOperators program base
-        (InlineHeaderClight.objectTagIdentifiers ids) bodyMemory payload_lt_uint32
   obtain ⟨finalMemory, ⟨execution⟩, preservation⟩ :=
     Laws.GeneratedMain.Clight1Execution.ObjectTag.unboxWithCleanup
       program (extend base) locals temps entry parameter
-      operators.pointerCast operators.shift operators.unboxReturnCast
+      rfl (shift_taggedWord program (extend base) bodyMemory payload payload_lt) rfl
   exact ⟨finalMemory, ⟨⟨bodyMemory, execution⟩⟩, preservation⟩
+
+/--
+The Clight1 `lean_unbox` callee on the tagged word of a payload below
+`2^32`, from any memory: it returns the payload as a 64-bit word.
+-/
+theorem exists_clight1UnboxExecution
+    (program : CheckedProgram)
+    (base : Runtime.Interface)
+    (ids : InlineHeaderClight.Identifiers)
+    {payload : Nat}
+    (memory : Memory.State)
+    (payload_lt_uint32 : payload < UInt32.size) :
+    ∃ finalMemory,
+      Nonempty
+          (Σ bodyMemory,
+            Clight1Execution.ObjectTag.UnboxExecution
+              (clightModel program (extend base))
+              (Laws.Clight1FunctionEntry program (extend base)) ids
+              (taggedScalarObjectValue (clightModel program (extend base))
+                payload)
+              (taggedScalarPayloadValue (clightModel program (extend base))
+                payload)
+              memory bodyMemory finalMemory) ∧
+        memory.PreservesExistingBlocks finalMemory :=
+  exists_clight1UnboxExecution_of_lt program base ids memory
+    (Nat.lt_trans payload_lt_uint32 (by decide))
 
 /--
 The scalar branch of the Clight1 `lean_obj_tag` in the concrete CompCert
 3.18 model with the adapted header and `function_entry1`, on the tagged word
-of a payload below `2^32`: it returns the payload, and the final memory
-preserves every block of the entry memory.
+of a payload below `2^63`, the payloads that a tagged word holds: it returns
+the low 32 bits of the payload (`taggedScalarResultValue`), and the final
+memory preserves every block of the entry memory. So a payload of `2^32` or
+more has the C tag of a smaller one, and a `switch` on it may take the arm
+of another constructor (`Primitives.smallTags`).
 
 Every step is a stock CompCert 3.18 fact proved here except the
 `lean_is_scalar` call, which is the assumed external transition
 `IsScalarRuntimeLayer.Call.tagged` of the adapted header.
 -/
-theorem exists_clight1ObjectTagTaggedCallee
+theorem exists_clight1ObjectTagTaggedCallee_of_lt
     (program : CheckedProgram)
     (base : Runtime.Interface)
     {ids : InlineHeaderClight.Identifiers}
     (slice : Clight1ObjectTagSlice program ids)
     {payload : Nat}
     (memory : Memory.State)
-    (payload_lt_uint32 : payload < UInt32.size)
+    (payload_lt : payload < 2 ^ 63)
     (result : Clight.Ident)
     (callerLocals :
       ClightSemantics.LocalEnvironment (clightModel program (extend base)))
@@ -625,13 +654,7 @@ theorem exists_clight1ObjectTagTaggedCallee
     Laws.GeneratedMain.Clight1Execution.Parameters.singleton entry rfl
       (taggedWord_readback program (extend base) ids _)
   obtain ⟨callMemory, ⟨⟨_, unbox⟩⟩, callPreservation⟩ :=
-    exists_clight1UnboxExecution program base ids bodyMemory payload_lt_uint32
-  have bodyOperators :=
-    taggedOperators program base
-        (InlineHeaderClight.objectTagIdentifiers ids) bodyMemory payload_lt_uint32
-  have callOperators :=
-    taggedOperators program base
-        (InlineHeaderClight.objectTagIdentifiers ids) callMemory payload_lt_uint32
+    exists_clight1UnboxExecution_of_lt program base ids bodyMemory payload_lt
   let globalEnvironment :=
     (Laws.globalEnvironment program (extend base) bodyMemory)
       |>.toProgramGlobalEnvironment slice.namesNodup
@@ -682,8 +705,8 @@ theorem exists_clight1ObjectTagTaggedCallee
           slice.parameter_ne_unboxTemporary)
         entry (fun _ => parameter.singletonArgument rfl) rfl rfl
         (isScalarResolution.evaluation)
-        isScalarResolution.findFunction bodyOperators.scalarTest
-        bodyOperators.boolTrue
+        isScalarResolution.findFunction (tagged_external payload)
+        (boolValue_one program (extend base) bodyMemory)
         (unboxResolution.evaluation)
         unboxResolution.findFunction
         (fun continuation =>
@@ -692,8 +715,46 @@ theorem exists_clight1ObjectTagTaggedCallee
               (taggedScalarTrueValue
                 (clightModel program (extend base))))).execute
             (Clight1Header.objectTagFunction ids) continuation)
-        callOperators.objectTagReturnCast freeLocals
+        (cast_payload_uint32 program (extend base) callMemory payload) freeLocals
         caller result callerLocals callerTemps continuation }
+
+/--
+The scalar branch of the Clight1 `lean_obj_tag` in the concrete CompCert
+3.18 model with the adapted header and `function_entry1`, on the tagged word
+of a payload below `2^32`: it returns the payload, and the final memory
+preserves every block of the entry memory.
+
+Every step is a stock CompCert 3.18 fact proved here except the
+`lean_is_scalar` call, which is the assumed external transition
+`IsScalarRuntimeLayer.Call.tagged` of the adapted header.
+-/
+theorem exists_clight1ObjectTagTaggedCallee
+    (program : CheckedProgram)
+    (base : Runtime.Interface)
+    {ids : InlineHeaderClight.Identifiers}
+    (slice : Clight1ObjectTagSlice program ids)
+    {payload : Nat}
+    (memory : Memory.State)
+    (payload_lt_uint32 : payload < UInt32.size)
+    (result : Clight.Ident)
+    (callerLocals :
+      ClightSemantics.LocalEnvironment (clightModel program (extend base)))
+    (callerTemps :
+      ClightSemantics.TempEnvironment (clightModel program (extend base))) :
+    ∃ finalMemory,
+      Nonempty
+          (RuntimeRefinement.InternalCalleeExecution
+            (clightModel program (extend base))
+            (Laws.Clight1FunctionEntry program (extend base))
+            (Clight1Header.objectTagFunction ids)
+            (taggedScalarObjectValue (clightModel program (extend base))
+              payload)
+            (taggedScalarResultValue (clightModel program (extend base))
+              payload)
+            result callerLocals callerTemps memory finalMemory) ∧
+        memory.PreservesExistingBlocks finalMemory :=
+  exists_clight1ObjectTagTaggedCallee_of_lt program base slice memory
+    (Nat.lt_trans payload_lt_uint32 (by decide)) result callerLocals callerTemps
 
 end Clight1ObjectTag
 
@@ -1881,7 +1942,7 @@ theorem objectTagIfSimulation_of_callee
         setupSteps, evaluation, comparison, -, extension, laterLocated⟩ :=
     exists_framedObjectTagCondition_of_callee slice identifier leanObjectType located
       objectTagAbsent compatibility discriminantLookup objectType
-      discriminantRead (tagCallee _ discriminantRead _ tagRead)
+      discriminantRead (tagCallee _ discriminantRead _ (Runtime.Value.caseTag?_of_readTag? tagRead))
       parent.tagEmission optimized.literalEmission
       optimized.conditionLowering
       (reserved := fun _ => False) (fun _ member => False.elim member)

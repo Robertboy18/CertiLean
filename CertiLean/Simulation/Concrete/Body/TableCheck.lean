@@ -25,7 +25,7 @@ open CertiLean.Source.Model (RuntimeTable)
 /-- Check the actual emitted extern declaration, arguments, and destination type. -/
 def _root_.CertiLean.Source.Model.RuntimeTable.checkCall (kind : RuntimeTable)
     (scalar : kind.Op → Option Name) (program : CheckedProgram)
-    {runtime : Runtime.Interface} (callee : GeneratedCallee program runtime)
+    {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
     (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
   match declaration.value with
   | .fap name arguments =>
@@ -50,7 +50,7 @@ theorem _root_.CertiLean.Source.Model.RuntimeTable.checkCall_spec
       ExternResultType (scalar op) type → kind.table.Step op arguments state finalState result →
         GeneratedValueType result type)
     {program : CheckedProgram}
-    {runtime : Runtime.Interface} {callee : GeneratedCallee program runtime}
+    {runtime : Runtime.Interface} {callee : JoinedCallee program runtime}
     {P : List (Decl .impure)} {primitives : Runtime.Primitives}
     (definitionNamesNodup : (program.input.definitions.map Prod.fst).Nodup)
     {declaration : LetDecl .impure} {next : Code .impure}
@@ -105,10 +105,10 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {program : CheckedProgram} {runtime : Runtime.Interface}
   {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
   {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-  {callee : GeneratedCallee program runtime} {counted : Bool}
+  {callee : JoinedCallee program runtime} {counted : Bool}
   {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-  {tails drops : Bool}
+  {tails drops applies : Bool}
 
 /-- The certified continuation and a valid external call give a certified body. -/
 theorem _root_.CertiLean.Source.Model.RuntimeTable.checkCall_sound
@@ -124,10 +124,10 @@ theorem _root_.CertiLean.Source.Model.RuntimeTable.checkCall_sound
           Source.Model.Prim name arguments state finalState result)
     (checked : kind.checkCall scalar program callee P declaration next = true)
     (nextReady :
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        counted pointers cells tails drops next) :
-    CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops (.let declaration next) :=
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) :=
   let ⟨op, call, named, symbol, notTail, outside, stuck, dropped, variables, typed⟩ :=
     Source.Model.RuntimeTable.checkCall_spec kind scalar typedResult definitionNamesNodup externCalls checked
   .runtimeCall ⟨kind, op⟩ call named symbol notTail outside stuck dropped variables typed nextReady

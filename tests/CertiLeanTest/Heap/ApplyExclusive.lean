@@ -11,9 +11,9 @@ import CertiLeanTest.Heap.ApplyShared
 # Instances of the ownership contract of a saturating closure application
 
 * `identity_frameOut`: the call relation `identity` of the one function `id`
-  (`CertiLeanTest.Heap.ApplyShared`) keeps the frame law `CallFrameOut`. With
-  `identity_contract` it is the satisfiable instance of the premises of
-  `ApplyContractWith.saturatingKind`, which `identity_saturatingContract` applies.
+  (`CertiLeanTest.Heap.ApplyShared`) keeps the frame law `CallFrameOut`.
+* `identity_saturatingContract`: `ApplyContractWith.saturatingKind` at `identity_contract`, the
+  satisfiable instance of its premise.
 
 Each instance is one relation or one state; the theorems hold for every call relation, signature,
 heap condition, cost and state.
@@ -40,7 +40,7 @@ theorem identity_saturatingContract (kind : Payload → Prop) (cost : Nat) :
       (fun state => state.KindHeap kind ∧
         state.AllPayloads (ClosureTyped identitySignature identityObjects cost))
       cost (saturatingApplyClosure identity) :=
-  ApplyContractWith.saturatingKind (identity_contract _) identity_frameOut
+  ApplyContractWith.saturatingKind (identity_contract _)
 
 /-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

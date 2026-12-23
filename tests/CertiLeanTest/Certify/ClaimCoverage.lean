@@ -22,6 +22,7 @@ import CertiLeanTest.Certify.ContractWarmShaped
 import CertiLeanTest.Certify.ContractWarmStatic
 import CertiLeanTest.Certify.CountedCaller
 import CertiLeanTest.Certify.CountedCalls
+import CertiLeanTest.Certify.CountedClosures
 import CertiLeanTest.Certify.CountedInitial
 import CertiLeanTest.Certify.CountedPapScalar
 import CertiLeanTest.Certify.CountedProjection
@@ -29,6 +30,7 @@ import CertiLeanTest.Certify.CountedRead
 import CertiLeanTest.Certify.DropsScalar
 import CertiLeanTest.Certify.FieldCases
 import CertiLeanTest.Certify.FieldsModule
+import CertiLeanTest.Certify.FilledCells
 import CertiLeanTest.Certify.GroundNested
 import CertiLeanTest.Certify.HeaderOnceShapedModule
 import CertiLeanTest.Certify.HeaderRoute
@@ -93,7 +95,9 @@ claim of a body whose blocks inspect the tail of a list parameter at the spines 
 (`Certify.SplitterCases`), the claim of a body with a natural literal and a comparison of the
 contract registry before its `cases` block, for every entry world, entry heap and reached memory
 (`Certify.MatchSplitter`), the claim of a body whose join points call a definition of the same C
-file that calls no definition of the file (`Certify.JoinContractModule`), and further tests of
+file that calls no definition of the file (`Certify.JoinContractModule`), the claims of modules of
+the counted route that build closures or apply them (`Certify.CountedClosures`), the claim from
+filled once cells (`Certify.FilledCells`), and further tests of
 the shaped, total, header, line-module, instruction-row and ghost-contract routes. `claimHeads`
 lists the heads of their principal theorems, and `unclassifiedClaims` over all of them is empty:
 certify states the premises of each claim. `ownedBigWithoutRoom` over the side claims
@@ -247,7 +251,9 @@ scalar field reads (`ScalarTypedCallRefinesWith`) at the empty claim context, st
 `ParametersRepresent entry` and `ScalarHeapReady caller`. The claim of
 `ShapedTable.andAt`, a self tail call down a list, states `ParametersShaped entry`; its typed
 claim over a type table (`CountedTableTypedCallRefines`) states `ParametersOfTypes entry` and
-`CountsReady entry`.
+`CountsReady entry`. The claims of the externs in `Certify.HeaderRoute` whose C function is inline in
+`lean.h`, such as `Nat.add` and `Float.toISize` (`Header.Inline.Refines`), state no premise;
+`Certify.InlineReport` tests claims of this form that do.
 -/
 
 namespace CertiLeanTest.Certify.ClaimCoverage
@@ -291,7 +297,8 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.CountedDropsNatArithNatAbsTablesModuleCallRefines,
   `CertiLean.EndToEnd.CountedDropsNatArithTablesModuleCallRefines,
   `CertiLean.EndToEnd.CountedDropsNatIntArithTablesModuleCallRefines,
-  `CertiLean.EndToEnd.CountedDropsTablesModuleCallRefines, `CertiLean.EndToEnd.CountedIntArithCallRefines,
+  `CertiLean.EndToEnd.CountedDropsTablesModuleCallRefines, `CertiLean.EndToEnd.CountedEvaluatedCellRuns,
+  `CertiLean.EndToEnd.CountedFilledCellRuns, `CertiLean.EndToEnd.CountedIntArithCallRefines,
   `CertiLean.EndToEnd.CountedNatAbsCallRefines, `CertiLean.EndToEnd.CountedNatArithCallRefines,
   `CertiLean.EndToEnd.CountedNatArithModuleCallRefines, `CertiLean.EndToEnd.CountedNatArithOnceModuleCallRefines,
   `CertiLean.EndToEnd.CountedNestedCellRuns, `CertiLean.EndToEnd.CoveredContractCallRefines,
@@ -316,6 +323,7 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.HeaderIntArithOnceCallRefines, `CertiLean.EndToEnd.HeaderNatArithCallRefines,
   `CertiLean.EndToEnd.HeaderNatArithOnceModuleCallRefines, `CertiLean.EndToEnd.HeaderNatArithScalarShapedCallRefines,
   `CertiLean.EndToEnd.HeaderNatArithShapedCallRefines, `CertiLean.EndToEnd.HeaderNatArithShapedModuleCallRefines,
+  `CertiLean.EndToEnd.HeaderRouteBuiltModuleCallRefines, `CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines,
   `CertiLean.EndToEnd.HeaderRouteModuleCallRefines, `CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines,
   `CertiLean.EndToEnd.HeaderWarmShapedStaticInitialRuns, `CertiLean.EndToEnd.IntArithCallRefines,
   `CertiLean.EndToEnd.IntArithModuleCallRefines, `CertiLean.EndToEnd.IntArithOnceCallRefines,
@@ -337,7 +345,7 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines,
   `CertiLean.EndToEnd.Closing.Input.CountedDropsNatCallIntArithModuleCallRefines,
   `CertiLean.EndToEnd.Closing.Input.CountedDropsNatCallModuleCallRefines,
-  `CertiLean.EndToEnd.Closing.Input.CountedDropsNatIntArithModuleCallRefines,
+  `CertiLean.EndToEnd.Closing.Input.CountedDropsNatIntArithModuleCallRefines, `CertiLean.Tactic.Header.Inline.Refines,
   `CertiLean.CompCert.V318.Concrete.Runtime.ArgumentsCountedRefines,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedScalarShapedCallRefines,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedScalarShapedModuleCallRefines,
@@ -400,7 +408,7 @@ info: "#[] | EndToEnd.onceColdDispatcherAt, from the initial memory of the progr
 #eval claimText ``OnceNested.twice.certified.refines_initial_nested
 
 /--
-info: "#[] | runtime CertiLean.EndToEnd.Closing.Input.headerClosureContractRuntime, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), at the entry world and heap of that memory, where CountsFit entry and MpzTied caller hold; under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), at the entry world and heap of that memory, where CountsFit entry and MpzTied caller hold; from any other memory, under CountsFit entry, CountsReady entry, EmbeddedClosureHeapRelation caller and MpzTied caller | initial false | assumptions #[]"
+info: "#[] | runtime CertiLean.EndToEnd.Closing.Input.headerClosureContractRuntime, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout; every scalar and size_t field of their constructor objects is zero), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), at the entry world and heap of that memory, where CountsFit entry and MpzTied caller hold; under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), at the entry world and heap of that memory, where CountsFit entry and MpzTied caller hold; from any other memory, under CountsFit entry, CountsReady entry, EmbeddedClosureHeapRelation caller and MpzTied caller | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText (.mkNum `_private.CertiLeanTest.Certify.MatchSplitter 0 ++
@@ -441,6 +449,14 @@ info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts and the N
 -- `StaticValues.PlacedAt caller` at no ground static.
 /--
 info: "#[ParametersShaped entry, CountsReady caller, MpzTied caller, OnceStatics.Warm caller] | generated-main data runtime with the assumed big-number contracts | initial false | assumptions #[]"
+-/
+#guard_msgs in
+#eval claimText ``CertiLean.Tactic.ContractWarmShapedTests.isUnsatEq.certified.refines (some #[])
+
+-- When the reached claim is available, only the warm cells remain as a premise
+-- on reached memories. The report still gives all four premises for other memories.
+/--
+info: "#[OnceStatics.Warm caller] | generated-main data runtime with the assumed big-number, Nat arithmetic, Int arithmetic, Array, String and Thunk contracts, from every memory reached from an initial world with statics by emitted closure placements, constructor objects and stores into the reserved blocks, at reserved blocks that are pointer blocks of the statics or valid blocks of no object of the world (ClosureStaticReached; the initial memory of every closing input is one at the empty table of statics, ClosureStaticReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under ParametersShaped entry and CountsReady caller and MpzTied caller and OnceStatics.Warm caller | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.ContractWarmShapedTests.isUnsatEq.certified.refines
@@ -512,13 +528,13 @@ info: "#[] | generated-main data runtime with the assumed big-number contracts, 
 #eval claimText ``CertiLean.Tactic.CountedCallerTests.pickIfLe.certified.refines
 
 /--
-info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, at heaps of single-threaded constructor objects and closures only: no array, string or big number object and no multi-threaded count, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ReleasedTie caller (every object is uncounted, stuck, or a single-threaded constructor object, closure, big number, string or scalar array: no multi-threaded count and no counted object array) | initial false | assumptions #[]"
+info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, at heaps of single-threaded constructor objects and closures only: no array, string or big number object and no multi-threaded count, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ReleasedTie caller (every counted string and scalar array has its header at its block, its capacity can be read, and the block has the size computed from it; every object is uncounted, stuck, or a single-threaded constructor object, closure, big number, string, scalar array, object array, thunk or reference, the last three with their children at their blocks and an object array in a block of the size computed from its capacity: no multi-threaded count and no counted task, promise or external object) | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.FieldsModuleTests.secondZeroLeast.certified.refines
 
 /--
-info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, at heaps of single-threaded constructor objects and closures only: no array, string or big number object and no multi-threaded count, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ReleasedTie caller (every object is uncounted, stuck, or a single-threaded constructor object, closure, big number, string or scalar array: no multi-threaded count and no counted object array) | initial false | assumptions #[]"
+info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, at heaps of single-threaded constructor objects and closures only: no array, string or big number object and no multi-threaded count, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ReleasedTie caller (every counted string and scalar array has its header at its block, its capacity can be read, and the block has the size computed from it; every object is uncounted, stuck, or a single-threaded constructor object, closure, big number, string, scalar array, object array, thunk or reference, the last three with their children at their blocks and an object array in a block of the size computed from its capacity: no multi-threaded count and no counted task, promise or external object) | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.FieldsModuleTests.firstSuccZero.certified.refines
@@ -622,6 +638,18 @@ info: "#[] | EndToEnd.dispatcher, from the initial memory and the initial source
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.WarmCellInitial.addBumpSucc.certified.refines
+
+/-- `addBumpSucc` has a reached claim too, which asks for warm once cells. It does not take the place
+of the claim from the initial memory, which has no premise (`claimTheorem`). -/
+example : True := by
+  have := @CertiLeanTest.Certify.WarmCellInitial.addBumpSucc.certified.refines_reached
+  trivial
+
+/-- info: `CertiLeanTest.Certify.WarmCellInitial.addBumpSucc.certified.refines -/
+#guard_msgs in
+#eval show Lean.CoreM Lean.Name from do
+  let refines := ``CertiLeanTest.Certify.WarmCellInitial.addBumpSucc.certified.refines
+  return CertiLeanCertify.claimTheorem (← Lean.getEnv) refines
 
 /--
 info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, from the initial memory and the initial source state with each once cell holding the value its initializer returns | initial false | assumptions #[]"
@@ -730,13 +758,13 @@ info: "#[ParametersRepresent entry, ScalarHeapReady caller] | runtime CertiLean.
 #eval claimText ``CertiLeanTest.Certify.ScalarReads.shouldFlatten.certified.typed
 
 /--
-info: "#[] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds, and when the source state, the memory and the kept arguments are reached as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached entry); under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), where CountsFit entry holds; from any other memory, under CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller | initial false | assumptions #[]"
+info: "#[] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout; every scalar and size_t field of their constructor objects is zero), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds, and when the source state, the memory and the kept arguments are reached as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached entry; every scalar and size_t field of their constructor objects is zero); under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), where CountsFit entry holds; from any other memory, under CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.ClosureParameterTests.mapRevAt.certified.refines
 
 /--
-info: "#[ParametersSpines entry] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, without ArgumentsReady entry and ParametersSpines entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout) and the argument of each spine parameter is the value of one of those trees that is a boxed scalar below 2^32 or a constructor object whose fields at the spine positions, where present, are again such trees (ParametersSpineTrees), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds; under ParametersSpines entry, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds, and when the source state, the memory and the kept arguments are reached as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached entry); under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), where CountsFit entry holds; from any other memory, under CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller | initial false | assumptions #[]"
+info: "#[ParametersSpines entry] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, without ArgumentsReady entry and ParametersSpines entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout; every scalar and size_t field of their constructor objects is zero) and the argument of each spine parameter is the value of one of those trees that is a boxed scalar below 2^32 or a constructor object whose fields at the spine positions, where present, are again such trees (ParametersSpineTrees), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds; under ParametersSpines entry, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout; every scalar and size_t field of their constructor objects is zero), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds, and when the source state, the memory and the kept arguments are reached as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached entry; every scalar and size_t field of their constructor objects is zero); under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), where CountsFit entry holds; from any other memory, under CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.ClosureSelfTailTests.elemLike.certified.refines
@@ -766,7 +794,7 @@ kept arguments laid out from the initial memory and at kept arguments reached as
 (`CertiLeanCertify.initialLines`). -/
 
 /--
-info: #["  reached: the call runs without ArgumentsReady entry when the kept arguments are the values of a layout of argument trees that fit (boxed scalars, constructor objects and closures, each closure with fewer than 2^16 fixed arguments and only with closures in the release cascade, ArgumentTree.Fits) by emitted constructor and closure allocations from the source state of the initial memory (InitialLayout, InitialLayout.argumentsReady), from every memory reached from the initial memory by emitted closure placements and constructor objects with the source state of that layout (ClosureEntryReached), where CountsFit entry is proved; and when the source state, the memory and the kept arguments are reached together as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached); at other kept arguments, from every such reached memory, ArgumentsReady entry stays a premise of the call, and from any other memory ArgumentsReady entry, CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller do"]
+info: #["  reached: the call runs without ArgumentsReady entry when the kept arguments are the values of a layout of argument trees that fit (boxed scalars, constructor objects and closures, each closure with fewer than 2^16 fixed arguments and only with closures in the release cascade, ArgumentTree.Fits) by emitted constructor and closure allocations from the source state of the initial memory (InitialLayout, InitialLayout.argumentsReady; every scalar and size_t field of their constructor objects is zero), from every memory reached from the initial memory by emitted closure placements and constructor objects with the source state of that layout (ClosureEntryReached), where CountsFit entry is proved; and when the source state, the memory and the kept arguments are reached together as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached; every scalar and size_t field of their constructor objects is zero); at other kept arguments, from every such reached memory, ArgumentsReady entry stays a premise of the call, and from any other memory ArgumentsReady entry, CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller do"]
 -/
 #guard_msgs in
 #eval show Lean.CoreM (Array String) from do
@@ -780,13 +808,13 @@ is a spine tree of the layout (`ParametersSpineTrees`, `InitialLayout.parameters
 certificate does not prove; the scope states it, and the plain report on a line of its own. -/
 
 /--
-info: "#[ParametersSpines entry] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, without ArgumentsReady entry and ParametersSpines entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout) and the argument of each spine parameter is the value of one of those trees that is a boxed scalar below 2^32 or a constructor object whose fields at the spine positions, where present, are again such trees (ParametersSpineTrees), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds; under ParametersSpines entry, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds, and when the source state, the memory and the kept arguments are reached as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached entry); under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), where CountsFit entry holds; from any other memory, under CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller | initial false | assumptions #[]"
+info: "#[ParametersSpines entry] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, without ArgumentsReady entry and ParametersSpines entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout; every scalar and size_t field of their constructor objects is zero) and the argument of each spine parameter is the value of one of those trees that is a boxed scalar below 2^32 or a constructor object whose fields at the spine positions, where present, are again such trees (ParametersSpineTrees), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds; under ParametersSpines entry, without ArgumentsReady entry when the kept arguments are laid out as trees of emitted constructor and closure allocations from the initial memory (InitialLayout; every scalar and size_t field of their constructor objects is zero), from every memory reached from the initial memory by emitted closure placements and constructor objects with that source state (ClosureEntryReached), where CountsFit entry holds, and when the source state, the memory and the kept arguments are reached as roots of emitted constructor and closure allocations from the initial ones (ClosureRootsReached entry; every scalar and size_t field of their constructor objects is zero); under ArgumentsReady entry, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached), where CountsFit entry holds; from any other memory, under CountsFit entry, CountsReady entry and EmbeddedClosureHeapRelation caller | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.SplitterCasesTests.splitQ.certified.refines
 
 /--
-info: "  spines: at kept arguments laid out from the initial memory (InitialLayout), the call runs without ParametersSpines entry when the argument of each spine parameter is the value of one of those trees that is a boxed scalar below 2^32 or a constructor object whose fields at the spine positions, where present, are again such trees (ParametersSpineTrees) (InitialLayout.parametersSpines); at other kept arguments and from any other memory ParametersSpines entry stays a premise of the call"
+info: "  spines: at kept arguments laid out from the initial memory (InitialLayout; every scalar and size_t field of their constructor objects is zero), the call runs without ParametersSpines entry when the argument of each spine parameter is the value of one of those trees that is a boxed scalar below 2^32 or a constructor object whose fields at the spine positions, where present, are again such trees (ParametersSpineTrees) (InitialLayout.parametersSpines); at other kept arguments and from any other memory ParametersSpines entry stays a premise of the call"
 -/
 #guard_msgs in
 #eval show Lean.CoreM String from do

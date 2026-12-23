@@ -475,7 +475,7 @@ that points at the emitted C function of every function of that context (`codePo
 index is the closure heap relation of `code` (`PointedClosureRelation.eq_of_pointers`), so
 `closureCountedRecursiveOn` applies with the laws `EmbeddedClosureHeapRelation.tieKeeps`, the leaves
 `ClosureBodyReady.closureCountedRecursiveTo` and the bodies after an owned call
-`CalleeBodyReadyWith.closureReturnAt`.
+`BodyReadyWith.closureReturnAt`.
 For every program, runtime, module, callee, code map and body.
 -/
 theorem ClosureOwnedBodyReady.closureCountedRecursivePointed
@@ -572,7 +572,7 @@ theorem ClosureOwnedBodyReady.closureCountedRecursivePointed
         applications resultsObjects codePointers returnsReady)
     (fun leaf nextReady nextReturns => by
       rw [pointed]
-      exact CalleeBodyReadyWith.closureReturnAt checkedProgramInput baseContext_eq closed refined
+      exact BodyReadyWith.closureReturnAt checkedProgramInput baseContext_eq closed refined
         entries codePointers nextReady (calls := false)
         (fun _ => leaf.2.withCalls R primitives.applyClosure) (fun _ => leaf.1) nextReturns)
     ready returnsReady

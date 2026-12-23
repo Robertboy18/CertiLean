@@ -634,7 +634,7 @@ has the literal certificate `header`, with the premises of `arrayModuleCallRunAt
 linked map takes to `function` refines its body at the source model with the `Array` calls under
 the calls of `P`, the tie and the counts (`CountedArrayModuleCallRefinesAt`). A call of a linked
 extern keeps every existing block, so it keeps the counts and the tie
-(`TieKeeps.preserveCounts` of `GatedArrayCountedTie.keeps`); the knot is
+(`TieSteps.preserveCounts` of `GatedArrayCountedTie.keeps`); the knot is
 `arrayModuleKnotRunWith`.
 -/
 theorem countedArrayModuleCallRunAt_linked [ObjectReading]

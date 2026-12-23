@@ -123,8 +123,8 @@ at the statement), `unlinked` (`rfl` for each) and the empty `pointers` of `f`. 
 def callsProofs (tools : Tools) (plan : Plan) :
     TermElabM (Array Expr × Array (Name × Nat)) := do
   let { context, others, bodyParameters, programE, runtimeE, texts, .. } := tools
-  let { hooks, ns, inputType, calleeNames, claim, premises, call, bodyReadyType, closureParameters, reflOf,
-        calls, ownedCalls, pointed, profileText, programText, runtimeText, .. } := plan
+  let { hooks, ns, inputType, calleeNames, calleeOf, claim, premises, call, bodyReadyType, closureParameters,
+        reflOf, calls, ownedCalls, pointed, profileText, programText, runtimeText, .. } := plan
   let stepsReadyAt := tools.stepsReadyAt
   let mut theorems : Array (Name × Nat) := #[]
   let mut callsProofs : Array Expr := #[]
@@ -147,8 +147,7 @@ def callsProofs (tools : Tools) (plan : Plan) :
     let mut otherProofs : List (Expr × Expr) := []
     let mut unlinkedProofs : List (Expr × Expr) := []
     for other in others do
-      let otherCalleeE ← Module.generatedCalleeE true other.input other.ready programE
-        runtimeE
+      let otherCalleeE ← calleeOf other programE runtimeE
       let otherCode := mkApp (mkConst ``Closing.Input.code) other.input
       let (otherSteps, otherTail) ← closureApplications context.header calleeNames otherCode
       if otherSteps.isEmpty then
@@ -351,13 +350,14 @@ def ownedCallProof (tools : Tools) (plan : Plan) (ownedCallNext : Option Expr) :
     let targetModuleE := mkApp3 (mkConst ``BodyModule.ofTargets) programE targetsE
       (← mkListLit (mkApp2 (mkConst ``CallTarget) programE targetsE)
         ((← Module.memberTargets others targetsE namesNodupE) programE))
+    let joinedE ← Body.joinedCallee calleeE
     let checkedE ← mkAppM ``BodyModule.checkCall
-      #[profileE, targetModuleE, moduleDeclarations, calleeE, mkNatLit index, declaration,
+      #[profileE, targetModuleE, moduleDeclarations, joinedE, mkNatLit index, declaration,
         next]
     unless ← Body.kernelTrue checkedE do
       throwError "counted: the call of {function} in {context.f} fails the call check"
     let ordinaryE := mkApp2 (mkConst ``ordinaryCall)
-      (mkApp3 (mkConst ``GeneratedCallee.directContext) programE runtimeE calleeE)
+      (mkApp3 (mkConst ``JoinedCallee.directContext) programE runtimeE joinedE)
       (mkApp2 (mkConst ``LetDecl.value) (mkConst ``Purity.impure) declaration)
     unless ← Body.kernelTrue ordinaryE do
       throwError "counted: the call of {function} in {context.f} is not an ordinary call"

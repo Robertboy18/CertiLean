@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Scalar field reads under a `cases` on a byte parameter, through the shaped route
@@ -37,13 +38,10 @@ shape. `wrapPos`, the same shape at a borrowed `Info` whose arm calls another fu
 the module, is certified on the module route, with `wrap` as a member that the counted validator
 certifies (`CountedScalarShapedModuleCallRefines`, by
 `Closing.Input.countedScalarShapedModuleCallRefines_of_members_linked`, with the same premises).
-`ownedWrapPos`, the same body at an owned `Info`, whose arms decrement it, stays rejected: the
-counted validator under the object `cases` takes no decrement that is not persistent. `bumpPos`,
-whose callee `bump` calls `Nat.add`, and `canonicalBump`, whose arm calls `canonicalOf`, a member
-that reads a field itself, stay rejected. `infoPos` has
-the whole shape of `Lean.SourceInfo.getPos?`: below the read, a `cases` on it and one on the
-`Bool` parameter `canonicalOnly`; the route takes it too, and `infoBumpPos`, whose arm under the
-`cases` on the parameter calls `bump`, stays rejected.
+The counted route also handles `ownedWrapPos`, whose arms decrement the owned `Info`,
+`bumpPos`, whose callee `bump` calls `Nat.add`, and `canonicalBump`, whose callee reads a
+field. `infoPos` has the whole shape of `Lean.SourceInfo.getPos?`, with cases on the field
+and on `canonicalOnly`. In `infoBumpPos` the arm under the latter calls `bump`.
 -/
 
 namespace CertiLeanTest.Certify.ScalarReadsByte
@@ -138,7 +136,15 @@ def bumpPos (info : Info) : Option Nat :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ScalarReadsByte.bumpPos (witness cases [hole, value (leaf)], without node checks): let canonical.5 := sproj[2, 0] info.4; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes bumpPos
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean bumpPos
+example := (bumpPos.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := true, arrays := false }
+    _ _ _ _ _ false true)
 
 /-- An optional value that the compiler keeps as a call. -/
 @[noinline] def wrap (n : Nat) : Option Nat := some n
@@ -165,7 +171,15 @@ def ownedWrapPos (info : Info) : Option Nat :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ScalarReadsByte.ownedWrapPos (witness cases [hole, rc (value (leaf))], without node checks): let canonical.4 := sproj[2, 0] info.3; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes ownedWrapPos
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean ownedWrapPos
+example := (ownedWrapPos.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := true, arrays := false }
+    _ _ _ _ _ false true)
 
 /-- Whether an `Info` is canonical synthetic: a read of the scalar field `canonical`. -/
 @[noinline] def canonicalOf (info : Info) : Bool :=
@@ -183,7 +197,15 @@ def canonicalBump (info : Info) : Option Nat :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ScalarReadsByte.canonicalBump (witness cases [hole, value (leaf)], without node checks): let canonical.5 := sproj[2, 0] info.4; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes canonicalBump
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean canonicalBump
+example := (canonicalBump.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := true, arrays := false }
+    _ _ _ _ _ false true)
 
 /-- The position of an original `Info`, or of a synthetic one that is canonical or when
 `canonicalOnly` is false (the shape of `Lean.SourceInfo.getPos?`). Its synthetic arm reads the
@@ -211,6 +233,14 @@ def infoBumpPos (info : Info) (canonicalOnly := false) : Option Nat :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ScalarReadsByte.infoBumpPos (witness cases [hole, value (leaf)], without node checks): let canonical.6 := sproj[2, 0] info.4; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes infoBumpPos
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean infoBumpPos
+example := (infoBumpPos.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := true, arrays := false }
+    _ _ _ _ _ false true)
 
 end CertiLeanTest.Certify.ScalarReadsByte

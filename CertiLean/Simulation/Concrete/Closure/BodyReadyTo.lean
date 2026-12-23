@@ -18,10 +18,10 @@ blocks of its source heap holds them again after the return. It is
 `ClosureBodyReadyOn.guardedRecursive` at `after :=` the closure heap relation, whose laws are
 `EmbeddedClosureHeapRelation.tieKeeps` (`Closure/Return.lean`), from the facts of the setter check
 at the entry. Both tails, the counted tail and the body after a call, are
-`CalleeBodyReadyWith.closureReturnAtGuarded`: every counted certified body to the closure blocks
+`BodyReadyWith.closureReturnAtGuarded`: every counted certified body to the closure blocks
 after the return at the facts of the setter check,
-`CalleeBodyReadyWith.countedReturnRecursiveAtGuarded` (`Runtime/Contract/CountedReturnAt.lean`) at
-the closure heap relation; `CalleeBodyReadyWith.closureReturnAt` is its form at the fact `True`
+`BodyReadyWith.countedReturnRecursiveAtGuarded` (`Runtime/Contract/CountedReturnAt.lean`) at
+the closure heap relation; `BodyReadyWith.closureReturnAt` is its form at the fact `True`
 for a body that passes the setter check. The further laws of the closure heap relation are
 `EmbeddedClosureHeapRelation.keepsIncrementZero`, `.keepsReplaceStore` and `.keepsPreserveTarget`
 (`Closure/Counts.lean`), the transport of the relation across a box, which adds no closure object
@@ -197,32 +197,35 @@ whose typed calls are runs at headroom 0 from the callers whose memory holds the
 the source heap at `code` back to such callers (`refined`, and `entries` for the calls of other
 declarations of the module from the arguments that their C functions take). Let `code` map every
 function to the block of its emitted C function (`codePointers`). Then every body certified by
-`CalleeBodyReadyAt … counted []`, for either value of `counted`, whose returns have the
-representation of `returnType`, has a simulation in `callee.lowered` over the primitives with
-calls `R` at the entry premises `CountsReady 0`, the facts `Q → GuardedAt calls sourceJoins state
+`BodyReadyWith … counted [] [] false false applies`, for either value of `counted`, whose returns
+have the representation of `returnType`, has a simulation in `callee.lowered` over the primitives
+with calls `R`, when at `applies = true` the closure applications of the primitives keep the closure
+heap relation at `code` (`applications`, `ApplicationsKeep.closureHeap`),
+at the entry premises `CountsReady 0`, the facts `Q → GuardedAt calls sourceJoins state
 body` of the setter check and the closure heap relation at `code`, to
 the result relation at headroom 0 and the closure heap relation framed by the `reserved` blocks of
 the root memory and `returnType`, for every returned source result, at every function and
 execution continuation, entry locals, root world, `reserved` blocks, root memory and join
 environment, for every proposition `Q` under which the primitives with calls `R` keep counted
 objects counted (`keepsOf`, calls and closure applications too at `calls = true`) and which holds
-when the body is counted (`qOf`). It is `CalleeBodyReadyWith.countedReturnRecursiveAtGuarded` at
+when the body is counted (`qOf`). It is `BodyReadyWith.countedReturnRecursiveAtGuarded` at
 the closure heap relation,
 whose laws are `EmbeddedClosureHeapRelation.tieKeeps`, `.keepsIncrementZero`, `.keepsReplaceStore`
 and `.keepsPreserveTarget`, the transport across a box (`Runtime.BoxEvaluation.closure_lookup`),
 `EmbeddedClosureHeapRelation.replaceObject` for a tag update and an object store, and
 `PapLetRun.closureRelation` for a partial application.
 -/
-theorem CalleeBodyReadyWith.closureReturnAtGuarded
+theorem BodyReadyWith.closureReturnAtGuarded
     {calls : Bool}
     {Q : Prop}
     (keepsOf : Q → ({ primitives with call := R } : Runtime.Primitives).KeepsCountedAt calls)
     {counted : Bool}
     (qOf : counted = true → Q)
+    {applies : Bool}
     {body : Code .impure}
     (ready :
-      CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
-        counted [] body)
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted [] [] false false applies body)
     {returnType : Expr}
     (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType body)
     {functionContinuation executionContinuation :
@@ -233,7 +236,13 @@ theorem CalleeBodyReadyWith.closureReturnAtGuarded
     {rootMemory : Memory.State}
     {sourceJoins : JoinEnv}
     {result : Runtime.Value}
-    {bodyState : Runtime.State} :
+    {bodyState : Runtime.State}
+    (applications :
+      applies = true →
+        ApplicationsKeep runtime projectionIds primitives.applyClosure 0
+          fun allocation sourceState memory =>
+            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory := by
+      exact fun allowed => absurd allowed Bool.false_ne_true) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
       { primitives with call := R } projectionIds callee.directContext callee.lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
@@ -250,7 +259,7 @@ theorem CalleeBodyReadyWith.closureReturnAtGuarded
           fun allocation sourceState memory =>
             EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory]) := by
   refine
-    CalleeBodyReadyWith.countedReturnRecursiveAtGuarded checkedProgramInput baseContext_eq closed
+    BodyReadyWith.countedReturnRecursiveAtGuarded checkedProgramInput baseContext_eq closed
       keepsOf (EmbeddedClosureHeapRelation.tieKeeps projectionIds code)
       (EmbeddedClosureHeapRelation.keepsIncrementZero code)
       (EmbeddedClosureHeapRelation.keepsReplaceStore code)
@@ -263,7 +272,7 @@ theorem CalleeBodyReadyWith.closureReturnAtGuarded
       (statics := ⟨[], fun _ => .tagged 0⟩) (value := fun _ => .tagged 0)
       (fun _ member => nomatch member) (fun member => nomatch member)
       (fun _ member => nomatch member) (fun _ member => nomatch member)
-      (fun _ member => nomatch member)
+      (fun _ member => nomatch member) applications
   · intro _ _ _ _ _ _ _ _ _ _ holds relation extension preservation box
       address object function arity fixedArgs lookup payload
     exact
@@ -291,23 +300,26 @@ whose typed calls are runs at headroom 0 from the callers whose memory holds the
 the source heap at `code` back to such callers (`refined`, and `entries` for the calls of other
 declarations of the module from the arguments that their C functions take). Let `code` map every
 function to the block of its emitted C function (`codePointers`). Then every body certified by
-`CalleeBodyReadyAt … counted []`, for either value of `counted`, whose returns have the
-representation of `returnType`, has a simulation in `callee.lowered` over the primitives with
-calls `R` at the entry premises `CountsReady 0`, `True` and the closure heap relation at `code`, to
+`BodyReadyWith … counted [] [] false false applies`, for either value of `counted`, whose returns
+have the representation of `returnType`, has a simulation in `callee.lowered` over the primitives
+with calls `R`, when at `applies = true` the closure applications of the primitives keep the closure
+heap relation at `code` (`applications`), at the entry premises `CountsReady 0`, `True` and the
+closure heap relation at `code`, to
 the result relation at headroom 0 and the closure heap relation framed by the `reserved` blocks of
 the root memory and `returnType`, for every returned source result, at every function and
 execution continuation, entry locals, root world, `reserved` blocks, root memory and join
 environment, when the primitives with calls `R` keep counted objects counted at a counted body
 (`keepsCounted`, calls and closure applications too at `calls = true`) and a counted body passes
-the setter check from no facts (`guarded`). It is `CalleeBodyReadyWith.closureReturnAtGuarded` at
+the setter check from no facts (`guarded`). It is `BodyReadyWith.closureReturnAtGuarded` at
 `Q := counted = true`, whose facts hold at the entry (`LocatedRecursiveWith.of_setsGuarded`).
 -/
-theorem CalleeBodyReadyWith.closureReturnAt
+theorem BodyReadyWith.closureReturnAt
     {counted : Bool}
+    {applies : Bool}
     {body : Code .impure}
     (ready :
-      CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
-        counted [] body)
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted [] [] false false applies body)
     {calls : Bool}
     (keepsCounted :
       counted = true → ({ primitives with call := R } : Runtime.Primitives).KeepsCountedAt calls)
@@ -322,7 +334,13 @@ theorem CalleeBodyReadyWith.closureReturnAt
     {rootMemory : Memory.State}
     {sourceJoins : JoinEnv}
     {result : Runtime.Value}
-    {bodyState : Runtime.State} :
+    {bodyState : Runtime.State}
+    (applications :
+      applies = true →
+        ApplicationsKeep runtime projectionIds primitives.applyClosure 0
+          fun allocation sourceState memory =>
+            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory := by
+      exact fun allowed => absurd allowed Bool.false_ne_true) :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
       { primitives with call := R } projectionIds callee.directContext callee.lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
@@ -339,8 +357,8 @@ theorem CalleeBodyReadyWith.closureReturnAt
           fun allocation sourceState memory =>
             EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory]) :=
   LocatedRecursiveWith.of_setsGuarded guarded
-    (CalleeBodyReadyWith.closureReturnAtGuarded checkedProgramInput baseContext_eq closed refined
-      entries codePointers keepsCounted id ready returnsReady)
+    (BodyReadyWith.closureReturnAtGuarded checkedProgramInput baseContext_eq closed refined
+      entries codePointers keepsCounted id ready returnsReady applications)
 
 end ClosureReturnAt
 
@@ -366,7 +384,7 @@ the result relation at headroom 0 and the closure heap relation at `code` framed
 blocks of the root memory and `returnType`, for every returned source result, at every function
 and execution continuation, entry locals, root world, `reserved` blocks, root memory and join
 environment. It is `ClosureBodyReadyOn.guardedRecursive` with the tails
-`CalleeBodyReadyWith.closureReturnAtGuarded` at `calls := false` and `Q := True`, from the facts of
+`BodyReadyWith.closureReturnAtGuarded` at `calls := false` and `Q := True`, from the facts of
 the setter check at the entry (`ClosureLeafReady`).
 -/
 theorem closureCountedRecursiveTo
@@ -454,11 +472,11 @@ theorem closureCountedRecursiveTo
               · exact held _ (.head _)
               · exact fun _ => held _ (.tail _ (.head _))
               · exact held _ (.tail _ (.tail _ (.head _))))
-            (CalleeBodyReadyWith.closureReturnAtGuarded checkedProgramInput baseContext_eq closed
+            (BodyReadyWith.closureReturnAtGuarded checkedProgramInput baseContext_eq closed
               refined entries codePointers (calls := false) (Q := True) (fun _ => keeps)
               (fun _ => trivial) nextReady nextReturns))
       (fun nextReady nextReturns =>
-        CalleeBodyReadyWith.closureReturnAtGuarded checkedProgramInput baseContext_eq closed
+        BodyReadyWith.closureReturnAtGuarded checkedProgramInput baseContext_eq closed
           refined entries codePointers (calls := false) (Q := True) (fun _ => keeps)
           (fun _ => trivial) nextReady nextReturns)
       ready.1 returnsReady)

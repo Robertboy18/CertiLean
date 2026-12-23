@@ -8,6 +8,22 @@ import CertiLean.Runtime.Contract.Registry
 import CertiLean.Tactic.Certify.Validation
 import CertiLean.Tactic.Certify.HeaderRoute
 import CertiLean.Tactic.Certify.Imported
+import CertiLean.Tactic.Header.Inline.ArrayUpdates
+import CertiLean.Tactic.Header.Inline.ColdTests
+import CertiLean.Tactic.Header.Inline.Compare
+import CertiLean.Tactic.Header.Inline.Constants
+import CertiLean.Tactic.Header.Inline.ExactDivision
+import CertiLean.Tactic.Header.Inline.Exclusive
+import CertiLean.Tactic.Header.Inline.Floats
+import CertiLean.Tactic.Header.Inline.Marks
+import CertiLean.Tactic.Header.Inline.NatArith
+import CertiLean.Tactic.Header.Inline.NumberCalls
+import CertiLean.Tactic.Header.Inline.OfNat
+import CertiLean.Tactic.Header.Inline.Owned
+import CertiLean.Tactic.Header.Inline.ScalarUpdates
+import CertiLean.Tactic.Header.Inline.Strings
+import CertiLean.Tactic.Header.Inline.ToInt
+import CertiLean.Tactic.Header.Inline.Utf8
 import CertiLean.Tactic.Names
 
 /-!
@@ -113,8 +129,10 @@ name, as written, the `private` declaration of one imported module (`resolveCons
 `certilean f with_members [g, ...]` retains the explicitly named local functions as
 members of the same checked contract module even when the compiler has inlined their calls.
 Each member is recorded through `codeName` and must have a real emitted body. Repeated code
-roots are retained once; at least one must be distinct from the primary root. This form rejects
-unsupported module bodies, imported roots, extern roots and residual tactics.
+roots are retained once; at least one must be distinct from the primary root. A module that the
+contract module route does not take goes to the counted route with the same members, whose claims
+`certilean_world f` states. This form rejects unsupported module bodies, imported roots, extern
+roots and residual tactics.
 -/
 syntax (name := certifyCertiLean) "certilean " ident
   (" with_members " "[" ident,* "]")? (" by " tacticSeq)? : command

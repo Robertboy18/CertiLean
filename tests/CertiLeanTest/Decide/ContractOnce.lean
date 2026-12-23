@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Certify
 import CertiLeanTest.Certify.OnceRead
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Tests for the contract route at once reads and constructor allocations
@@ -34,8 +35,9 @@ EndToEnd.ContractOnceCallRefines ...`
 claim level 1 under the contract scope and the premise that the once cells read are warm
 (`OnceStatics.Warm` of the caller world). It certifies `Pair.ofNats` with
 `EndToEnd.ContractCallRefines`. It does not take `Pair.twice`, whose body increments the
-constructor it allocates (a nonpersistent `inc`, which `ContractLine.check` rejects): certify
-rejects it before the kernel evaluation (G).
+constructor it allocates (a nonpersistent `inc`, which `ContractLine.check` rejects): the
+earlier routes reject it before the kernel evaluation (G, pinned by `certilean_before_passes`), and
+the counted route, one of the last passes, certifies it.
 
 The premises `MpzTied` and `OnceStatics.Warm` of `ContractOnceCallRefines` hold together:
 `MpzTied` holds at the ghost `MpzGhost.withWord allocation state.heap` at the entry world
@@ -90,7 +92,13 @@ certilean Pair.ofNats
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Decide.ContractOnce.Pair.twice (witness hole): let _x.4 := Int.ofNat n.3; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLeanTest.Decide.ContractOnce.Pair.twice.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ Pair.twice.certified.holes → CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady Pair.twice.certified.input.programCertificate Pair.twice.certified.program (CertiLean.EndToEnd.dispatcher Pair.twice.certified.program) CertiLean.EndToEnd.dispatcherIds [Pair.twice.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [Pair.twice.certified.declaration])) Pair.twice.certified.input.functions (Pair.twice.certified.ready.callee Pair.twice.certified.program (CertiLean.EndToEnd.dispatcher Pair.twice.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes Pair.twice
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean Pair.twice
+example := (Pair.twice.certified.refines : ∀ value _typed,
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 /-- The table of `Pair.ofNat` holds the closed term of the other declaration. -/
 example : Pair.ofNat.certified.cells.map (·.1) =

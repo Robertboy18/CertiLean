@@ -13,9 +13,9 @@ heartbeat limit, with the reason and the exact first line of Lean's error as `me
 of its own, at the default maxHeartbeats 200000 and a recursion depth limit of 4,000. Each Lean
 process runs in its own `systemd-run --user --scope` with a memory cap (16 GB by default), at
 most two at a time. A goal is proved when Lean reports no error and `auditGoal` depends on no
-axiom other than `propext`, `Classical.choice` and `Quot.sound`. The route is read from the
-proof term: `Replay.of_checkRounds` (the run route) or `TotalCorrect.of_totalCorrect_true` (the
-kernel route).
+axiom other than `propext`, `Classical.choice` and `Quot.sound`. The route is the
+one that `certified_decide` recorded: `decide` (Lean's kernel decision, with no claim about C
+code), `run` (the run route) or `kernel` (the kernel route).
 
 ```bash
 python3 audit/decide/run.py run --slice <slice>   # writes results.json and results.md

@@ -92,7 +92,7 @@ theorem ReachesWith.ownedReach {state : State} {worklist : List Value} {address 
       exact .child owned lookup (by rw [payload]; rfl) member
   | closureField _ lookup _ payload member owned =>
       exact .child owned lookup (by rw [payload]; rfl) member
-  | arrayElement flag => cases flag
+  | element _ _ _ held => cases held
 
 /-- **A step of the release cascade owns no new address, for every state and worklist.** -/
 theorem SynchronousReleaseStep.ownedReach {worklist worklist' : List Value}

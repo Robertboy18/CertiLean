@@ -54,6 +54,24 @@ theorem elements_pack (xs : List UInt64) : ScalarKind.float.elements (pack xs) =
   simp only [elements, List.getElem_map, List.getElem_range, chunk_at xs i hi,
     natOfBytes_bytesOfUInt64, UInt64.ofNat_toNat]
 
+/-- The bytes of a list of elements, in the layout that `elements` reads. -/
+def bytes : (k : ScalarKind) → List k.Element → List UInt8
+  | .byte, xs => xs
+  | .float, xs => pack xs
+
+/-- Each element takes its width. -/
+theorem bytes_length (k : ScalarKind) (xs : List k.Element) :
+    (k.bytes xs).length = k.width * xs.length := by
+  cases k with
+  | byte => exact (Nat.one_mul _).symm
+  | float => exact pack_length xs
+
+/-- The elements of these bytes are those of the list. -/
+theorem elements_bytes (k : ScalarKind) (xs : List k.Element) : k.elements (k.bytes xs) = xs := by
+  cases k with
+  | byte => rfl
+  | float => exact elements_pack xs
+
 /-- Encode Lean's actual `FloatArray` without any floating-point arithmetic. -/
 def payload (a : FloatArray) := pack (a.data.toList.map Float.toBits)
 
@@ -70,6 +88,22 @@ theorem get_bits (a : FloatArray) (i : Nat) (h : i < a.size) :
   | mk data =>
     rw [Array.getElem?_eq_getElem (show i < data.size from h)]
     rfl
+
+/-- Lean's `ByteArray.set` replaces the element at the index. -/
+theorem byte_set (a : ByteArray) (i : Nat) (b : UInt8) (h : i < a.size) :
+    (a.set i b h).data.toList =
+      ScalarKind.byte.bytes ((ScalarKind.byte.elements a.data.toList).set i b) := by
+  cases a
+  exact Array.toList_set _ i b h
+
+/-- Lean's `FloatArray.set` replaces the bits of the element at the index. -/
+theorem float_set (a : FloatArray) (i : Nat) (x : Float) (h : i < a.size) :
+    payload (a.set i x h) =
+      ScalarKind.float.bytes ((ScalarKind.float.elements (payload a)).set i x.toBits) := by
+  cases a
+  simp only [payload, bytes, elements_pack]
+  exact congrArg pack
+    ((congrArg (List.map Float.toBits) (Array.toList_set _ i x h)).trans List.map_set)
 
 /-- With a word index the same layout gives the bits of Lean's `FloatArray.uget`. -/
 theorem uget_bits (a : FloatArray) (i : USize) (h : i.toNat < a.size) :

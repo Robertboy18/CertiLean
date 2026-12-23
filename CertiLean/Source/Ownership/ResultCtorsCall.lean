@@ -49,6 +49,7 @@ with `resultCtors P`, from caller states that meet `inv`, is the contract at the
 `P` from those states, when the primitive calls return values of the constructors that
 `resultCtors P` names (`ResultTags`). -/
 theorem OwningCall.of_annotateResultCtors_model {base primitives primitives' : Primitives}
+    (plain : primitives.smallTags = false)
     {P : List (Decl .impure)} (hnodup : (P.map (·.name)).Nodup)
     {prim : CallRel (ghostRC (model primitives))} (hprim : ResultTags prim (resultCtors P))
     {inv : Name → List Runtime.Value → Runtime.State → Prop} {function : Name}
@@ -65,7 +66,7 @@ theorem OwningCall.of_annotateResultCtors_model {base primitives primitives' : P
             closedCall P prim Model.enter Model.leave function values state state' result }
       primitives' function values owned borrowed :=
   h.of_fewerCalls fun _ _ _ hcall =>
-    ⟨hcall.1, closedCall_annotateResultCtors_model hnodup hprim hcall.2⟩
+    ⟨hcall.1, closedCall_annotateResultCtors_model plain hnodup hprim hcall.2⟩
 
 /-- **The ownership contract of the closed calls of a program from that of its annotation**, for
 every program whose declarations have distinct names and whose primitive calls are of functions
@@ -73,6 +74,7 @@ outside it: the contract of a call of `function` at the closed calls of the decl
 annotated with `resultCtors P`, from caller states that meet `inv`, is the contract at the closed
 calls of `P` from those states. -/
 theorem OwningCall.of_annotateResultCtors {base primitives primitives' : Primitives}
+    (plain : primitives.smallTags = false)
     {P : List (Decl .impure)} (hnodup : (P.map (·.name)).Nodup)
     {prim : CallRel (ghostRC (model primitives))}
     (houtside : ∀ f values state state' result, prim f values state state' result →
@@ -90,6 +92,6 @@ theorem OwningCall.of_annotateResultCtors {base primitives primitives' : Primiti
           inv function values state ∧
             closedCall P prim Model.enter Model.leave function values state state' result }
       primitives' function values owned borrowed :=
-  h.of_annotateResultCtors_model hnodup (resultTags_outside houtside)
+  h.of_annotateResultCtors_model plain hnodup (resultTags_outside houtside)
 
 end CertiLean.Source.Ownership.Invariant

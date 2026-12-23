@@ -367,8 +367,8 @@ def plan (request : Request) (reads : List Once.Read) (shapedOnce : Bool) : Term
   -- At the reads of the `Array` table: the marking `marksOf (closingMarks P)` is closed for the module
   -- (`closedMarks`), every body passes `immediateBigLets` at the locals that it drops or passes at a
   -- marked position of a call, and the program defines the C function of no
-  -- operation of the table other than the reads and the owned reads `getInternal` and `uget`
-  -- (`ArrayCall.readOp`), by the kernel's reduction of `ArrayCall.definesOps`.
+  -- operation of the table other than the reads and the owned reads `getInternal`, `uget` and
+  -- `thunkGet` (`ArrayCall.readOp`), by the kernel's reduction of `ArrayCall.definesOps`.
   if array && !released then
     let immediate := declarations.all fun declaration => match declaration.value with
       | .code code => immediateBigLets declarations
@@ -386,7 +386,8 @@ def plan (request : Request) (reads : List Once.Read) (shapedOnce : Bool) : Term
       programE
     unless ← Body.kernelTrue (mkApp (mkConst ``Bool.not) changesE) do
       throwError "array: the program defines the C function of an operation of the `Array` table \
-        other than the reads and the owned reads `getInternal` and `uget` (`ArrayCall.readOp`)"
+        other than the reads and the owned reads `getInternal`, `uget` and `thunkGet` \
+        (`ArrayCall.readOp`)"
   -- The proof that the definition names of the program of a member are distinct, at the reads of
   -- the `Array` table (`memberRuntimeProfile`).
   let arrayNodup? (input : Expr) : MetaM (Option Expr) := do

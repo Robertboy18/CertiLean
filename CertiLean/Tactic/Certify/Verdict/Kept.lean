@@ -35,6 +35,7 @@ def keptRejections (frame : Frame) (selection? : Option (Except Rejection BodySe
         runCasesSeen, .. } := frame
   let { shapedCandidate?, runHeader, coveredHeader, coveredContract, contractModule?, closureHeader,
         countedHeader, .. } := flags
+  let applies := frame.applies
   let mut selected? := selection?
   -- The rejection before K of a body that the once route reads first (the holes that its once
   -- reads leave, or its first read when they leave none), which it keeps when the once route does
@@ -87,7 +88,8 @@ def keptRejections (frame : Frame) (selection? : Option (Except Rejection BodySe
       if selection.callee then
         let module := match compiled with
           | .ok evaluation =>
-            if selection.line then
+            if selection.line || applies && selection.papLine &&
+                callsClosure evaluation selection.code then
               Module.memberBodies? evaluation selection.index
                 (Module.callsItself evaluation selection.index)
             else none
@@ -121,7 +123,8 @@ def keptRejections (frame : Frame) (selection? : Option (Except Rejection BodySe
         -- With calls of other definitions, the closure applications at the head of the body are
         -- the counted route's on the module of the body (`Counted.certifyClosure` with members):
         -- the search reads the body after them, with one call target per member.
-        let searched := if selection.line && module.isSome && staticNames.isEmpty then
+        let searched := if (selection.line || applies && selection.papLine) && module.isSome &&
+            staticNames.isEmpty then
             { searched with code := Counted.closureTail searched.code countedHeader }
           else searched
         -- At the inline-closure header, the calls of comparisons of the contract registry before
@@ -138,7 +141,8 @@ def keptRejections (frame : Frame) (selection? : Option (Except Rejection BodySe
             Verdict.closureMemberBodies countedHeader module else module
         if let some reason :=
             (← uncheckedHoleRejection? f searched searchedModule headerNames staticNames outside
-              (moduleStaticNames := ArrayModule.memberStatics compiled module)) <|>
+              (moduleStaticNames := ArrayModule.memberStatics compiled module)
+              (applies := applies)) <|>
             Counted.papRejection? compiled selection.index then
           -- A candidate of the contract module route, whose member bodies call comparisons of the
           -- registry, goes on to the route (`contractModuleRejection?`). A body with once reads
@@ -196,14 +200,15 @@ def keptRejections (frame : Frame) (selection? : Option (Except Rejection BodySe
             else
               if let some onceReason :=
                   (← uncheckedHoleRejection? f selection module headerNames
-                    (staticNames ++ onceNames) outside) <|>
+                    (staticNames ++ onceNames) outside (applies := applies)) <|>
                   Counted.papRejection? compiled selection.index then
                 reject "G (residual)" onceReason
               onceRejection? := some ((← uncheckedHoleRejection? f selection module headerNames
-                (staticNames ++ onceNames) outside (contract := false)).getD reason)
+                (staticNames ++ onceNames) outside (contract := false)
+                (applies := applies)).getD reason)
         else
           leftHoleReason? ← uncheckedHoleRejection? f searched module headerNames staticNames
-            outside (contract := false) (reasonOnly := true)
+            outside (contract := false) (reasonOnly := true) (applies := applies)
   return (selected?,
     { onceRejection?, contractModuleRejection?, holeRejection?, leftHoleReason?, joinedRejection?,
       warmRejection?, taggedRejection?, warmSelection?, warmFailure })

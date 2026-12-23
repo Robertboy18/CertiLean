@@ -438,7 +438,7 @@ ground read are the counted reads of the global of their static (`countedGroundR
 `countedErasedObjectSetRecursive` for the erased value); a call of another declaration of `P` with
 a void parameter (`ordinaryMemberCall`) is the counted call `let` from the arguments that its C
 function takes (`countedOrdinaryCallLetRecursive`, from `entries`). When `tails = true`, a self
-tail call (direct or buffered) is `GeneratedCallee.selfTailLetWith` (`selfTailBufferedLetWith`) at
+tail call (direct or buffered) is `JoinedCallee.selfTailLetWith` (`selfTailBufferedLetWith`) at
 the counted frame, from the restarts of the self tail calls at `_start` at every continuation under
 `CountsReady headroom` at the call, to the counted result relation (`restarts`,
 `SelfTailRestartWith`); at `tails = false` there is no self tail call and `restarts` holds by
@@ -809,7 +809,8 @@ theorem countedReturnRecursiveGuarded
   | selfTailBuffered allowed site =>
       exact callee.selfTailBufferedLetWith site (selfTailRestart_of_true (restarts allowed _ _ _))
   | checkedDec allowed => exact absurd allowed Bool.false_ne_true
-  | mixedDec allowed | externalDec allowed => exact absurd allowed Bool.false_ne_true
+  | mixedDec allowed | externalDec allowed | apply allowed =>
+      exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall call found internal notTail parameterTypes variables declared mask
       resultType caller other _ nextRecursive =>
       exact
@@ -935,7 +936,7 @@ ground read are the counted reads of the global of their static (`countedGroundR
 `countedErasedObjectSetRecursive` for the erased value); a call of another declaration of `P` with
 a void parameter (`ordinaryMemberCall`) is the counted call `let` from the arguments that its C
 function takes (`countedOrdinaryCallLetRecursive`, from `entries`). When `tails = true`, a self
-tail call (direct or buffered) is `GeneratedCallee.selfTailLetWith` (`selfTailBufferedLetWith`) at
+tail call (direct or buffered) is `JoinedCallee.selfTailLetWith` (`selfTailBufferedLetWith`) at
 the counted frame, from the restarts of the self tail calls at `_start` at every continuation under
 `CountsReady headroom` at the call, to the counted result relation (`restarts`,
 `SelfTailRestartWith`); at `tails = false` there is no self tail call and `restarts` holds by
@@ -1325,7 +1326,11 @@ bodies at cost `0`, and the typed primitive calls are counted runs:
   its name (`member`, `name_eq`) and every declaration of `P` with that name
   (`declaration_eq`); `functions` maps its name to the callee's lowered function
   (`functionLookup`); the callee is emitted in the context of the function section of `certified`
-  (`baseContext_eq`) and its body is certified (`ready`, `CalleeBodyReadyAt … counted`);
+  (`baseContext_eq`) and its body is certified (`ready`, `BodyReadyWith … counted [] [] false false
+  applies`: `CalleeBodyReadyAt … counted` at the default `applies = false`,
+  and a body that may apply
+  closures at `applies = true`, whose calls refine at the closure heap relation only,
+  `ReadySignaturesAt.countedCallsAt`);
 * no primitive call answers the name of a signature (`primitive`);
 * the typed calls of `primitives.call` are `CountedCallsRefine` at every headroom with
   `HeadroomFits` (`primitiveRuns`).
@@ -1353,7 +1358,8 @@ structure CertifiedSignaturesAt
     (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
     (primitives : Runtime.Primitives) (functions : Name → Option Clight.Function)
-    (counted : Bool) (signatures : Name → Option (CallSignature program runtime)) : Prop where
+    (counted : Bool) (signatures : Name → Option (CallSignature program runtime))
+    (applies : Bool := false) : Prop where
   /-- The program is the one assembled from `certified`. -/
   checkedProgramInput : program.input = certified.program
   /-- Every signature has cost `0`. -/
@@ -1380,8 +1386,8 @@ structure CertifiedSignaturesAt
   /-- The body of the callee of a signature is certified. -/
   ready :
     ∀ {name signature}, signatures name = some signature →
-      CalleeBodyReadyAt certified program runtime projectionIds P primitives functions
-        signature.callee counted [] signature.callee.code
+      BodyReadyWith certified program runtime projectionIds P primitives functions
+        signature.callee counted [] [] false false applies signature.callee.code
   /-- No primitive call answers the name of a signature. -/
   primitive :
     ∀ name arguments state finalState result,
@@ -1417,10 +1423,11 @@ structure ReadySignaturesAt
     (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
     (primitives : Runtime.Primitives) (functions : Name → Option Clight.Function)
-    (counted : Bool) (signatures : Name → Option (CallSignature program runtime)) : Prop
+    (counted : Bool) (signatures : Name → Option (CallSignature program runtime))
+    (applies : Bool := false) : Prop
     extends
       CertifiedSignaturesAt certified program runtime projectionIds P primitives functions counted
-        signatures where
+        signatures applies where
   /-- `functions` maps no declaration of `P` with a body and no signature. -/
   unmapped :
     ∀ d ∈ P, ∀ body, d.value = .code body → signatures d.name = none → functions d.name = none
@@ -1521,13 +1528,13 @@ declarations. No claim level: the interface holds.
 -/
 theorem exists_of_chosen
     (checkedProgramInput : program.input = certified.program)
-    (chosen : Decl .impure → Prop)
+    {applies : Bool} (chosen : Decl .impure → Prop)
     (callees :
       ∀ d ∈ P, chosen d → ∃ callee : GeneratedCallee program runtime,
         callee.declaration = d ∧ callee.baseContext = resolved.context runtimeBoundary ∧
           functions d.name = some callee.lowered.function ∧
-          CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
-            counted [] callee.code)
+          BodyReadyWith certified program runtime projectionIds P primitives functions callee
+            counted [] [] false false applies callee.code)
     (nodup : (P.map (·.name)).Nodup)
     (primitive :
       ∀ name arguments state finalState result,
@@ -1542,7 +1549,7 @@ theorem exists_of_chosen
       by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ∃ signatures,
       CertifiedSignaturesAt certified program runtime projectionIds P primitives functions counted
-          signatures ∧
+          signatures applies ∧
         ∀ d ∈ P, signatures d.name = none → ¬chosen d := by
   classical
   have mem_chosen : ∀ {d}, d ∈ P.filter (fun d => decide (chosen d)) ↔ d ∈ P ∧ chosen d := by
@@ -1550,8 +1557,8 @@ theorem exists_of_chosen
     simp only [List.mem_filter, decide_eq_true_eq]
   obtain ⟨signatures, facts, unnamed, named⟩ :=
     CallSignature.exists_of_callees
-      (fun callee => CalleeBodyReadyAt certified program runtime projectionIds P primitives
-        functions callee counted [] callee.code)
+      (fun callee : GeneratedCallee program runtime => BodyReadyWith certified program runtime
+        projectionIds P primitives functions callee counted [] [] false false applies callee.code)
       (fun d mem => callees d (mem_chosen.1 mem).1 (mem_chosen.1 mem).2)
       ((List.Sublist.map (fun d : Decl .impure => d.name) List.filter_sublist).nodup nodup)
   exact ⟨signatures,
@@ -1856,14 +1863,14 @@ of it at cost `0`, and no other name, are ready (`ReadySignaturesAt … counted`
 `CertifiedSignaturesAt.exists_of_chosen` at those declarations. The declarations of `P` whose names
 `functions` does not map are the callees of other routes. No claim level: the interface holds.
 -/
-theorem exists_of_mapped
+theorem exists_of_mapped {applies : Bool}
     (checkedProgramInput : program.input = certified.program)
     (callees :
       ∀ d ∈ P, functions d.name ≠ none → ∃ callee : GeneratedCallee program runtime,
         callee.declaration = d ∧ callee.baseContext = resolved.context runtimeBoundary ∧
           functions d.name = some callee.lowered.function ∧
-          CalleeBodyReadyAt certified program runtime projectionIds P primitives functions callee
-            counted [] callee.code)
+          BodyReadyWith certified program runtime projectionIds P primitives functions callee
+            counted [] [] false false applies callee.code)
     (nodup : (P.map (·.name)).Nodup)
     (primitive :
       ∀ name arguments state finalState result,
@@ -1878,7 +1885,7 @@ theorem exists_of_mapped
       by exact fun allowed => absurd allowed Bool.false_ne_true) :
     ∃ signatures,
       ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
-        signatures :=
+        signatures applies :=
   let ⟨signatures, signed, unchosen⟩ :=
     CertifiedSignaturesAt.exists_of_chosen checkedProgramInput (fun d => functions d.name ≠ none)
       callees nodup primitive primitiveRuns guarded

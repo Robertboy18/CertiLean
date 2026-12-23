@@ -52,12 +52,12 @@ theorem allocated_lookup :
   State.allocateClosure_lookup _ _ _ _
 
 /-- With the count one, the saturating application of the closure to `lean_box(1)` takes the
-exclusive rule: the callee runs and the closure is erased. -/
+exclusive rule: the closure is erased and the callee runs. -/
 theorem exclusive_of_alloc :
     saturatingApplyClosure boxZero (.heap 0) [.tagged 1] allocated (allocated.eraseObject 0)
       (.tagged 0) :=
-  .inl ⟨0, _, `f, [.tagged 3], allocated, rfl, allocated_lookup, rfl, rfl, by decide, by decide,
-    ⟨rfl, rfl⟩, rfl⟩
+  .inl ⟨0, _, `f, [.tagged 3], rfl, allocated_lookup, rfl, rfl, by decide, by decide,
+    rfl, rfl⟩
 
 /--
 info: 'CertiLean.Tactic.DecideTests.SharedApplication.exclusive_of_alloc' depends on axioms: [propext]
@@ -81,8 +81,8 @@ info: 'CertiLean.Tactic.DecideTests.SharedApplication.not_shared_of_alloc' depen
 #print axioms not_shared_of_alloc
 
 /-- After one `inc` of the closure (count two), its application to `lean_box(1)` is shared: the
-increment of the fixed argument `lean_box(3)` changes nothing, the callee runs, and the release
-leaves the closure with the count one. -/
+increment of the fixed argument `lean_box(3)` changes nothing, the release leaves the closure with
+the count one, and the callee runs. -/
 theorem shared_of_inc :
     ∃ counted final,
       Increment (.heap 0) 1 true false allocated counted ∧
@@ -93,9 +93,9 @@ theorem shared_of_inc :
   have lookup : counted.heap 0 = some (closure.withReferences (.singleThreaded 2)) := rfl
   refine ⟨counted, counted.replaceObject 0
       ((closure.withReferences (.singleThreaded 2)).withReferences (.singleThreaded 1)),
-    .heap allocated_lookup, ⟨0, _, `f, [.tagged 3], counted, counted, rfl, lookup, nofun, rfl,
-      by decide, by decide, .cons (.taggedChecked 3 1 _) (.nil _), ⟨rfl, rfl⟩,
-      .tail (.nonfinal lookup rfl) (.refl _ _)⟩, rfl⟩
+    .heap allocated_lookup, ⟨0, _, `f, [.tagged 3], counted, _, rfl, lookup, nofun, rfl,
+      by decide, by decide, .cons (.taggedChecked 3 1 _) (.nil _),
+      .tail (.nonfinal lookup rfl) (.refl _ _), rfl, rfl⟩, rfl⟩
 
 /--
 info: 'CertiLean.Tactic.DecideTests.SharedApplication.shared_of_inc' depends on axioms: [propext]
@@ -107,7 +107,7 @@ info: 'CertiLean.Tactic.DecideTests.SharedApplication.shared_of_inc' depends on 
 arguments over-saturates it and has no transition. -/
 theorem overApplication_open {state' : State} {result : Value} :
     ¬ saturatingApplyClosure boxZero (.heap 0) [.tagged 1, .tagged 1] allocated state' result := by
-  rintro (⟨address, object, function, fixedArgs, _, haddress, hlookup, -, hpayload, -⟩ |
+  rintro (⟨address, object, function, fixedArgs, haddress, hlookup, -, hpayload, -⟩ |
       ⟨address, object, function, fixedArgs, _, _, haddress, hlookup, -, hpayload, -⟩) <;>
   · cases haddress
     rw [allocated_lookup] at hlookup
@@ -138,8 +138,8 @@ theorem applyLet_runs (globals : GlobalInfo) :
       (.returned (.tagged 0) ((bound.eraseObject 0).write ⟨`y⟩ (.tagged 0))) :=
   .letStep
     (.closureApply rfl (.cons (.fvar rfl) .nil)
-      (.inl ⟨0, _, `f, [.tagged 3], bound, rfl, allocated_lookup, rfl, rfl, Nat.one_pos,
-        Nat.le_of_ble_eq_true rfl, ⟨rfl, rfl⟩, rfl⟩))
+      (.inl ⟨0, _, `f, [.tagged 3], rfl, allocated_lookup, rfl, rfl, Nat.one_pos,
+        Nat.le_of_ble_eq_true rfl, rfl, rfl⟩))
     (.return rfl)
 
 /--

@@ -113,7 +113,7 @@ theorem BodyModule.countedMemberStep
     {declaration : LetDecl .impure}
     {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop}
     {pre : Name → List Runtime.Value → Runtime.State → Prop}
-    (checked : module.checkMemberCall P callee index declaration next = true)
+    (checked : module.checkMemberCall P callee.toJoinedCallee index declaration next = true)
     (keeps : TieKeeps projectionIds extra)
     (rootWarm : warm reserved rootAllocation rootMemory)
     (entries : CallsRefineWith
@@ -141,7 +141,7 @@ theorem BodyModule.countedMemberStep
 separately checked continuation. This also supports a caller executing
 with the module's closed call relation. -/
 theorem CalleeBodyReadyWith.countedDropStep
-    {objectId : FVarId} {tails : Bool}
+    {objectId : FVarId} {tails containers : Bool}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
     {base : Runtime.Primitives}
@@ -151,7 +151,8 @@ theorem CalleeBodyReadyWith.countedDropStep
       true pointers cells tails true (.dec objectId 1 true false none next))
     (checkedProgramInput : program.input = certified.program)
     (keepsPreserve : KeepsPreserveTarget extra)
-    (site : CountedDropFrees projectionIds extra here objectId false after)
+    (site : CountedDropFrees projectionIds extra here objectId false after
+      (containers := containers))
     (suffix : LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) after
       program runtime primitives projectionIds callee.directContext callee.lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins

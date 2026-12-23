@@ -206,8 +206,7 @@ theorem Exec.resetSwitchWith {primitives : Primitives}
     change (state.write sw.check _).read sw.check = some _ at hdiscrRead
     simp only [State.read, State.write, ↓reduceIte] at hdiscrRead
     obtain rfl := Option.some.inj hdiscrRead
-    change some _ = some _ at htag
-    obtain rfl := Option.some.inj htag
+    obtain rfl := Option.some.inj ((Runtime.Value.readTag?_uint8 _ _ _).symm.trans htag)
     have hjoin : (joins.insert decl) decl.fvarId = some decl := by simp [JoinEnv.insert]
     cases hexclusive : object.header.references.isExclusive
     · have hflag : object.header.references.sharedFlag = 1 := by

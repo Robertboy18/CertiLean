@@ -10,7 +10,11 @@ import CertiLeanTest.Decide.LinkedCallees
 /-!
 # Tests for the options and the failure reasons of `certified_decide`
 
-* Without options, `certified_decide` proves `(7 : UInt64) + 1 = 8` on the run route: the proof is
+The goals about the two routes from C code have `certified.kernelShare 0`, so that Lean's kernel
+decision, which proves them, does not run. The order of the routes is in
+`CertiLeanTest.Decide.KernelDecision`.
+
+* Without other options, `certified_decide` proves `(7 : UInt64) + 1 = 8` on the run route: the proof is
   `EndToEnd.Replay.of_checkRounds` applied to the level-(3) claim of the decision function and to
   the checked run `root.certified.run`. `+verbose` says which route proved the goal and gives the
   same proof.
@@ -35,6 +39,10 @@ namespace CertiLean.Tactic.DecideTests.Options
 
 open Lean
 open CertiLean.Tactic.DecideTests.Linked
+
+section
+
+set_option certified.kernelShare 0
 
 theorem run_fact : (7 : UInt64) + 1 = 8 := by certified_decide
 
@@ -61,6 +69,8 @@ set_option maxHeartbeats 12000 in
 theorem beats_fact :
     (1 : UInt64) + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16 = 136 := by
   certified_decide +verbose
+
+end
 
 theorem fast_fact : (7 : UInt64) + 1 = 8 := by certified_decide +fast
 
@@ -115,6 +125,10 @@ Lean needs a source equation for the opaque function `CertiLean.Tactic.DecideTes
 #guard_msgs in
 example : wind 3 = 3 := by certified_decide +fast +verbose
 
+section
+
+set_option certified.kernelShare 0
+
 /--
 error: certified_decide: certify rejects the root CertiLean.Tactic.DecideTests.Options._example.certified_decide_1: S (selection): no fragment accepts the body of CertiLean.Tactic.DecideTests.Options._example.certified_decide_1:…
 closed replay of the root: replay has no checked transition at round 7, at the external call lp_certiLean_CertiLean_Tactic_DecideTests_Linked_flipTwice
@@ -131,6 +145,8 @@ modules)
 -/
 #guard_msgs (substring := true, whitespace := lax) in
 example : flipTwice true = true := by certified_decide +verbose (links := 0)
+
+end
 
 /--
 error: certified_decide: the proposition has metavariables:

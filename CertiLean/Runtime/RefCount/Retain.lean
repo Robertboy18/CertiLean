@@ -92,7 +92,8 @@ theorem ReleaseReady.keptFields {s : State} {roots fields : List Value}
   refine ⟨child, found, count.imp id <| Or.imp id ?_⟩
   rintro ⟨n, single, _, bound⟩
   refine ⟨n, single, ?_⟩
-  have parentRefs := State.refsTo_le_heapRefs (arrays := arrays) (address := a) lookup below
+  have parentRefs := State.refsTo_le_heapRefs (arrays := arrays) (thunks := false) (address := a)
+    lookup below
   rw [payload] at parentRefs
   change fields.count (.heap a) ≤ s.heapRefs a arrays at parentRefs
   have extra := List.count_pos_iff.mpr root

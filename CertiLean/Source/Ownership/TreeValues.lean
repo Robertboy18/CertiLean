@@ -270,7 +270,8 @@ theorem Tracks.lift_finalTree {primitives primitives' : Primitives}
       have hap := hbacked.alivePresent h hchildren
       have hcountedDiscr := (h.rel.read _).trans hdiscr
       have htag' := (h.rel.caseTag?_eq (fun address heq =>
-        hap _ (alive_of_check_cases hcheck) _ (heq ▸ hcountedDiscr))).trans htag
+        hap _ (alive_of_check_cases hcheck) _ (heq ▸ hcountedDiscr))).trans
+          (Runtime.Value.caseTag?_of_readTag? htag)
       obtain ⟨resultC, hrun, hlifted, hgrow⟩ := ih alt hmem hsigns hfits
           (fun hj => (hready hj).congr (keys_refineAlt state cs.discr alt)) hbody
           (LetsHold.cases htyped alt (Array.mem_toList_iff.mp hmem))
@@ -306,7 +307,8 @@ theorem Tracks.lift_finalTree {primitives primitives' : Primitives}
           · rw [get?_refineAlt_of_ne alt hne]
             exact htagged payload hv) hpresent
         (hbacked.refineAlt h.nodup cs.discr alt) hchildren
-      exact ⟨resultC, .cases hcountedDiscr htag' hselect hrun, hlifted,
+      exact ⟨resultC, .cases hcountedDiscr
+        (Runtime.Primitives.withConcreteReferenceEffects_tag htag') hselect hrun, hlifted,
         fun hj _ hfs _ hbelow hstart hfr =>
           hgrow hj (by cases hfs with | cases halts => exact halts alt hmem) hbelow hstart hfr⟩
   | @letScalar names vars decl next hdecl htype hfresh hnext ih =>

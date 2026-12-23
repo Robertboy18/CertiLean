@@ -303,19 +303,20 @@ theorem DecrementReady.readyAt {objectId : FVarId} {source : Runtime.State}
     (ready read lookup final).imp_right fun released => .inl ⟨released.1, released.2, headers⟩
 
 /--
-`DecrementFreesAt objectId allocation source memory closures bigs scalars` is weaker than
-`DecrementReadyAt` in the case of an object of count 1 (`DecrementReadyAt.frees`): it asks only
-that the objects its release reaches are of kinds that the deletion loop frees
-(`ReleaseKinds source [.heap address] closures bigs scalars`), with no bound on their counts, since
-the source decrement of the step says that the release ends. With the flags `closures`, `bigs` and
-`scalars` (default `false`) the release may also reach closures, big numbers, and strings and scalar
-arrays. With `bigs` every big number of the heap then has its header (`MpzHeaders`); the counted
-step asks the blocks of the closures and the headers of the others of its entry premise. The final
-`dec` of `objectId` has a counted step through `lean_dec` or `lean_dec_ref` at these states
-(`LocatedEntryRelation.countedDecCallAtRecursiveWith`).
+`DecrementFreesAt objectId allocation source memory closures bigs scalars containers` is weaker
+than `DecrementReadyAt` in the case of an object of count 1 (`DecrementReadyAt.frees`): it asks only
+that the objects its release reaches are of kinds that the deletion loop frees (`ReleaseKindsAt`),
+with no bound on their counts, since the source decrement of the step says that the release ends.
+With the flags `closures`, `bigs` and `scalars` (default `false`) the release may also reach
+closures, big numbers, and strings and scalar arrays. With `bigs` every big number of the heap then
+has its header (`MpzHeaders`); the counted step asks the blocks of the closures and the headers of
+the others of its entry premise. With the flag `containers` (default `false`) the release may also
+reach counted arrays, thunks and references, and those of the heap have their words at their blocks
+(`ContainersHeld`). The final `dec` of `objectId` has a counted step through `lean_dec` or
+`lean_dec_ref` at these states (`LocatedEntryRelation.countedDecCallAtRecursiveWith`).
 -/
 def DecrementFreesAt (objectId : FVarId) (allocation : BlockAllocation) (source : Runtime.State)
-    (memory : Memory.State) (closures bigs scalars : Bool := false) : Prop :=
+    (memory : Memory.State) (closures bigs scalars containers : Bool := false) : Prop :=
   ∀ {address : CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject},
     source.read objectId = some (.heap address) → source.heap address = some object →
       object.header.references.Final →
@@ -323,7 +324,8 @@ def DecrementFreesAt (objectId : FVarId) (allocation : BlockAllocation) (source 
           object.payload = .constructor objectFields usizeFields scalarBytes ∧
             CertiLean.Runtime.KeptFields source objectFields) ∨
           (object.header.references = .singleThreaded 1 ∧
-            CertiLean.Runtime.ReleaseKinds source [.heap address] closures bigs scalars ∧
+            ReleaseKindsAt allocation source memory [.heap address] closures bigs scalars
+                containers ∧
               (bigs = true → MpzHeaders allocation source memory)) ∨
           ((∃ value, object.payload = .mpz value) ∧
             (address < allocation.sourceNext → MpzHeader memory (allocation.embedding address)))
@@ -346,15 +348,16 @@ object of count 1 whose release reaches only objects of kinds that the deletion 
 `bigs = true` the big numbers of the heap have their headers in that case. -/
 theorem DecrementFreesAt.freeable {objectId : FVarId} {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {source : Runtime.State}
-    {memory : Memory.State} {closures bigs scalars : Bool}
+    {memory : Memory.State} {closures bigs scalars containers : Bool}
     {address : CertiLean.Runtime.Address} {object : CertiLean.Runtime.HeapObject}
     (relation : AllocationStateRelation ids reserved allocation source memory)
-    (ready : DecrementFreesAt objectId allocation source memory closures bigs scalars)
+    (ready : DecrementFreesAt objectId allocation source memory closures bigs scalars containers)
     (read : source.read objectId = some (.heap address))
     (lookup : source.heap address = some object) (final : object.header.references.Final) :
     (∃ heapFields, Freeable allocation source memory heapFields address object) ∨
       object.header.references = .singleThreaded 1 ∧
-        CertiLean.Runtime.ReleaseKinds source [.heap address] closures bigs scalars ∧
+        ReleaseKindsAt allocation source memory [.heap address] closures bigs scalars
+            containers ∧
           (bigs = true → MpzHeaders allocation source memory) := by
   rcases ready read lookup final with
     ⟨objectFields, usizeFields, scalarBytes, payload, kept⟩ | released | ⟨big, header⟩
@@ -410,8 +413,9 @@ release reaches only objects of kinds that the loop frees, or a big number whose
 header of a big number; the target call of the last is `Call.heapDec` with the cold release, whose
 deletion loop frees the block with `lean_del_core` (`exists_finalReleaseStep_of_mpz`); with
 `bigs = true` the release of an object of count 1 may free big numbers too (`exists_coldRelease`),
-whose headers that case of `live` gives, and with `scalars = true` strings and scalar arrays, when
-`extra` gives the headers of the counted ones (`scalarHeaders`, `nofun` at `scalars = false`).
+whose headers that case of `live` gives, with `scalars = true` strings and scalar arrays, when
+`extra` gives the headers of the counted ones (`scalarHeaders`, `nofun` at `scalars = false`), and
+with `containers = true` arrays, thunks and references, whose words `live` gives.
 `closureHeap` is the premise of `countedDecCallRecursiveWith`, and so are the others. It holds for
 every program, function, continuation, result relation and following Clight code
 (`clightTail`).
@@ -424,11 +428,11 @@ theorem countedDecCallAtRecursiveWith
     {root : Option LexicalRoot} {clightTail : List Clight.Statement}
     {headroom : Nat}
     {fact nextFact : Runtime.State → Prop}
-    {closures bigs scalars : Bool}
+    {closures bigs scalars containers : Bool}
     (live :
       ∀ {allocation : BlockAllocation} {source : Runtime.State} {memory : Memory.State},
         fact source → extra allocation source memory →
-          DecrementFreesAt objectId allocation source memory closures bigs scalars)
+          DecrementFreesAt objectId allocation source memory closures bigs scalars containers)
     (includes : RefCountRuntimeLayer.Includes runtime)
     (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
     (checkedProgramInput : program.input = certified.program)
@@ -605,14 +609,14 @@ theorem countedDecCallAtRecursiveWith
       by_cases final : object.header.references.Final
       · rcases live holds extraHolds valueRead lookup final with
             ⟨objectFields, usizeFields, scalarBytes, payload, kept⟩ |
-              ⟨single, kinds, headers⟩ | ⟨⟨big, payload⟩, mpzHeader⟩
+              ⟨single, released, headers⟩ | ⟨⟨big, payload⟩, mpzHeader⟩
         rotate_left
         · have relation := located.entry.invariant.state
           obtain ⟨cascadeMemory, coldRelease, cascadeRelation, cascadeCounts, keeps, agree, frame,
               _, _⟩ :=
-            relation.exists_coldRelease counts lookup single kinds release
+            relation.exists_coldRelease counts lookup single released.kinds.1 release
               (fun freed => closureHeap freed extraHolds) headers
-              (fun scalar => scalarHeaders scalar extraHolds)
+              (fun scalar => scalarHeaders scalar extraHolds) released.kinds.2
           have preservation := Memory.State.PreservesExistingBlocks.refl cascadeMemory
           obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
             cascadeRelation.preserveTarget preservation

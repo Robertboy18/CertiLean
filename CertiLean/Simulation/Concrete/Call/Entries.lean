@@ -465,7 +465,7 @@ theorem EntriesCallee.bodyRefines
     execution
 
 /-- The function that `functions` maps an `EntriesCallee` to has one C parameter per non-void
-parameter of its declaration (`GeneratedCallee.parameters_length`). -/
+parameter of its declaration (`JoinedCallee.parameters_length`). -/
 theorem EntriesCallee.parameters_length
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}

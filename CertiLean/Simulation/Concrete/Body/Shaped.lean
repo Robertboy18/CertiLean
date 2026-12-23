@@ -282,7 +282,7 @@ tails code` certifies the body `code` of the generated function `callee` of the 
 
 * a body certified by `CalleeBodyReadyWith … false [] [] tails false`: with no nonpersistent reference
   count, ground read or once read, and with self tail calls when `tails = true`
-  (`CalleeBodyReadyWith.selfTail`);
+  (`BodyReadyWith.selfTail`);
 * a `cases` on a local of object type that the emitter lowers to a C `if` on `lean_obj_tag`
   (`caseAlternativesUseSwitch alternatives = false`) or to a C `switch` on it (`= true`), whose
   discriminant has a constructor shape in `shapes`, over the object-tag layer `layer` of
@@ -1034,7 +1034,7 @@ the parameters to the arguments in the frame `Source.Model.enter state`, giving 
 primitives with calls `R` gives a `ClightCallRun` of `callee.lowered.function` from `state` to
 `Source.Model.leave state bodyState` with `result`, which has the generated type
 `callee.declaration.type`. The entry state is typed by the body's context because the context
-types each parameter at its LCNF type (`GeneratedCallee.parameterTypes`).
+types each parameter at its LCNF type (`JoinedCallee.parameterTypes`).
 -/
 theorem clightCallRun_of_arguments
     {arguments : List Runtime.Value} {state : Runtime.State}

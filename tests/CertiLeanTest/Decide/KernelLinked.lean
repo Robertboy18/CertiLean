@@ -65,6 +65,9 @@ namespace CertiLean.Tactic.DecideTests.Linked
 
 open Lean
 
+-- These tests are about proofs from certified C code, so Lean's kernel decision does not run.
+set_option certified.kernelShare 0
+
 /-- The root of this goal calls `isListedCode` of another module, linked into its C file. -/
 theorem listed_fact : ¬isListedCode 209 = true := by certified_decide
 

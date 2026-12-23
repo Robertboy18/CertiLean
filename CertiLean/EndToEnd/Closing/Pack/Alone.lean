@@ -52,7 +52,8 @@ theorem markTagged {vs : List SourceValue} (tagged : ∀ v ∈ vs, ∃ n, v = .t
 
 variable {input : Input} {read : input.ObjectColdRead} {program : CheckedProgram}
   {ps globals : Pointers} {cs : Cells} {empty : Option Name}
-  {done : List (Name × Clight.Ident × Clight.Ident)} {arrays : List (Name × Nat)} {path : Path}
+  {done : List (Name × Clight.Ident × Clight.Ident)} {arrays : List (Name × Nat × Nat)}
+  {path : Path}
 
 /-- **The publication of the object of an initializer that reads no global**, after any stages
 and at any runtime. The object is valid, counted, no constructor, and its fields are tagged. -/

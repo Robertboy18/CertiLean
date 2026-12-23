@@ -18,9 +18,10 @@ calls are functional there, the `ExternalsFunctional` premise of level (3)
 * the release calls `lean_dec`, `lean_dec_ref` and `lean_dec_ref_known` (`ReleaseExternal`,
   `externalsFunctional_dispatcher_release`);
 * the big-number functions of `lean.h` (`BignumExternal`: an `EF_external` function whose C name
-  starts with `lean_nat_big_`, `lean_int_big_` or `lean_big_` or ends with `_of_big_int`,
-  `bignumName`), such as the slow path `lean_big_size_t_to_int` of `lean_nat_to_int`,
-  `lean_int_big_eq` of `lean_int_dec_eq` and `lean_int8_of_big_int` of `lean_int8_of_nat`. No layer
+  starts with `lean_nat_big_`, `lean_int_big_` or `lean_big_` or ends with `_of_big_nat` or
+  `_of_big_int`, `bignumName`), such as the slow path `lean_big_size_t_to_int` of
+  `lean_nat_to_int`, `lean_int_big_eq` of `lean_int_dec_eq`, `lean_uint64_of_big_nat` of
+  `lean_uint64_of_nat` and `lean_int8_of_big_int` of `lean_int8_of_nat`. No layer
   of the dispatcher has a rule for them (`bignumName_eq_false_of_externalCall`, by cases on the six
   layers, `externalCall_dispatcher_iff`), so the dispatcher has no call of them
   (`not_externalCall_dispatcher_of_bignum`) and they are functional there for want of a call
@@ -47,12 +48,13 @@ open CertiLean.EmitC
 open CertiLean.EmitC.RuntimeRefinement
 
 /-- Whether `name` is the C name of a big-number function of `lean.h`: it starts with
-`lean_nat_big_`, `lean_int_big_` or `lean_big_`, or it ends with `_of_big_int`
-(`lean_int8_of_big_int` to `lean_isize_of_big_int`, `lean.h` lines 2499, 2640, 2780, 2920 and
-3062) (a definition of the runtime model, no claim level). -/
+`lean_nat_big_`, `lean_int_big_` or `lean_big_`, or it ends with `_of_big_nat`
+(`lean_uint8_of_big_nat` to `lean_usize_of_big_nat`, `lean.h` lines 2251, 2289, 2326, 2364 and
+2442) or with `_of_big_int` (`lean_int8_of_big_int` to `lean_isize_of_big_int`, lines 2499, 2640,
+2780, 2920 and 3062) (a definition of the runtime model, no claim level). -/
 def bignumName (name : String) : Bool :=
   name.startsWith "lean_nat_big_" || name.startsWith "lean_int_big_" ||
-    name.startsWith "lean_big_" || name.endsWith "_of_big_int"
+    name.startsWith "lean_big_" || name.endsWith "_of_big_nat" || name.endsWith "_of_big_int"
 
 section Names
 

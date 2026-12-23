@@ -82,7 +82,7 @@ run_meta do
   let claims := env.constants.map₁.fold (init := #[]) fun claims name info =>
     let body := info.type.consumeMData.getForallBody.consumeMData
     if name matches .str (.str _ "certified") "refines" && (body.getAppFn.constName?.bind
-        (tableClaim? · body.getAppArgs "")).isSome then claims.push name else claims
+        (tableClaim? env · body.getAppArgs "")).isSome then claims.push name else claims
   -- The claims of the imported tests: every family of tables has some.
   unless claims.size ≥ 20 do throwError "only {claims.size} claims through a table"
   for claim in claims do

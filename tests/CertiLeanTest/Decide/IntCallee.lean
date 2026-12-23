@@ -32,6 +32,9 @@ namespace CertiLean.Tactic.DecideTests.IntCallee
 
 open Lean Meta
 
+-- These tests are about proofs from certified C code, so Lean's kernel decision does not run.
+set_option certified.kernelShare 0
+
 /-- Whether an integer is below another, in a function of its own: a call of `Int.decLt` on its
 two borrowed `Int` parameters. -/
 @[noinline] def intBelow (a b : @& Int) : Bool := decide (a < b)

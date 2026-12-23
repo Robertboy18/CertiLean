@@ -25,7 +25,8 @@ This is the call-route form of the scalar branch: no contract of `lean_unbox` is
 contract's. The `n < 2 ^ 63` premise is the scope of the row: a larger `Nat` is a big object, whose
 branch calls the runtime's `lean_uintN_of_big_nat` (`LEAN_EXPORT`), and the row says nothing. The
 row holds for every program and runtime with these call targets and every kind, not for one
-example. No dispatcher node takes it yet.
+example. `Tactic.Certify.Calls.intOfNatDispatcherNodes` takes it at the dispatcher for the four
+fixed widths, in imported and linked recordings.
 
 Here a call *has an execution returning* a value when it `Computes` that value: for every initial
 memory there exists a final memory preserving its existing blocks such that, for every continuation,

@@ -508,7 +508,7 @@ theorem answer_run (primitives : CertiLean.Runtime.Primitives)
   cases b with
   | false =>
       obtain ⟨object, lookup, uncounted⟩ := no
-      exact ⟨_, Exec.cases (tag := 0) argument rfl rfl
+      exact ⟨_, Exec.cases (tag := 0) argument (Runtime.Value.readTag?_uint8 _ _ _) rfl
         (.letStep (.fullApply .nil (GroundStatics.withGroundStatics_read primitives
           (statics := GroundStatics.mk answerPointers address) (List.mem_cons_self ..) lookup
           uncounted))
@@ -518,7 +518,7 @@ theorem answer_run (primitives : CertiLean.Runtime.Primitives)
               CertiLean.Runtime.State.write]))))⟩
   | true =>
       obtain ⟨object, lookup, uncounted⟩ := yes
-      exact ⟨_, Exec.cases (tag := 1) argument rfl rfl
+      exact ⟨_, Exec.cases (tag := 1) argument (Runtime.Value.readTag?_uint8 _ _ _) rfl
         (.letStep (.fullApply .nil (GroundStatics.withGroundStatics_read primitives
           (statics := GroundStatics.mk answerPointers address)
           (List.mem_cons_of_mem _ (List.mem_cons_self ..)) lookup uncounted))

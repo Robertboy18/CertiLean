@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.ArrayCounted
+import CertiLean.Tactic.Certify.ArrayTieKeeps
 import CertiLean.Simulation.Concrete.SelfTail.Counted
 import CertiLean.Simulation.Concrete.Jump.Shaped
 import CertiLean.Runtime.Contract.CountedShaped
@@ -18,17 +19,14 @@ The bodies of a module with calls of the `Array` table and count steps, some of 
 self tail callees (a body that jumps back to its own entry, `SelfTailCallee`), run under the tie of
 the array route and the counts of every heap object, for every program and every such module.
 
-* `ArrayTieAt.keepsJump`, `StringTie.keepsJump`, `ThunkTie.keepsJump`,
-  `GatedRouteTieAt.keepsJump` (at every count), `GatedRouteTie.keepsJump` and
-  `GatedArrayCountedTie.keepsJump`: the ties survive a step that keeps the heap
-  (`KeepsJump`): the block of each heap object is that of the earlier world, and the later memory
-  agrees with the earlier one there.
+* `GatedArrayCountedTie.keepsJump`: the tie survives a step that keeps the heap (`KeepsJump`), since
+  the tie of the array route does (`GatedRouteTie.keepsJump`).
 * `GatedArrayCountedTie.selfTailCallsRefineWith`: the closed calls of such a module refine under
   `WithCounts 0 (GatedArrayCountedTie (StringsDefined program) thunks)`. The bodies of the self
   tail members are `CalleeBodyReadyWith.countedFramedLocatedRecursiveOn` with the restarts of
   `SelfTailCallee.restartAt_of_callsPre`, the other bodies are
   `CalleeBodyReadyWith.countedFramedLocatedRecursive_at`, and the knot is
-  `SelfTailCallee.startRunsAt_of_module`.
+  `JoinedCallee.startRunsAt_of_module`.
 * `EndToEnd.countedArraySelfTailModuleCallRunWith`: the claim of the bodies of such a module
   (`CountedArrayModuleCallRefinesAt`) from the runs of the calls of the primitives, and its
   instance `EndToEnd.countedArraySelfTailModuleCallRunAt_linked` (with `lean.h` links): the module
@@ -40,66 +38,6 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
-
-/-- The array tie at the counts `count` survives a step that keeps the heap (`KeepsJump`): the
-block of each array object is that of the earlier world, the later memory agrees with the earlier
-one there, and the related elements stay related in the later world. -/
-theorem ArrayTieAt.keepsJump [ObjectReading]
-    (count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount) :
-    KeepsJump (ArrayTieAt count) := by
-  intro ids reserved allocation laterAllocation source later memory laterMemory relation sameHeap
-    extension agrees tie address object size capacity elements found payload
-  rw [sameHeap] at found
-  obtain ⟨values, array, related⟩ := tie address object size capacity elements found payload
-  have block : laterAllocation.embedding address = allocation.embedding address :=
-    extension.toBlock_eq (relation.heapAddressBelow found)
-  refine ⟨values, ?_, fun i he hv => (related i he hv).transport extension⟩
-  rw [block]
-  exact array.ofAgreesAt (agrees address object found)
-
-/-- The string tie survives a step that keeps the heap (`KeepsJump`): the block of each string
-object is that of the earlier world, and the later memory agrees with the earlier one there
-(`StringCall.stringRep_holds_ofAgreesAt`). -/
-theorem StringTie.keepsJump [ObjectReading] : KeepsJump StringCall.StringTie := by
-  intro ids reserved allocation laterAllocation source later memory laterMemory relation sameHeap
-    extension agrees tie address object size capacity length bytes found payload
-  rw [sameHeap] at found
-  obtain ⟨text, encoded, holds⟩ := tie address object size capacity length bytes found payload
-  refine ⟨text, encoded, ?_⟩
-  rw [extension.toBlock_eq (relation.heapAddressBelow found)]
-  exact StringCall.stringRep_holds_ofAgreesAt holds (agrees address object found)
-
-/-- The thunk tie survives a step that keeps the heap (`KeepsJump`): the word at offset 8 of the
-block of each forced thunk object loads the same in the later memory, which agrees with the earlier
-one at that block, and stays related to the value of the thunk in the later world. -/
-theorem ThunkTie.keepsJump : KeepsJump ThunkCall.ThunkTie := by
-  intro ids reserved allocation laterAllocation source later memory laterMemory relation sameHeap
-    extension agrees tie address object value closure found payload
-  rw [sameHeap] at found
-  obtain ⟨word, loaded, related⟩ := tie address object value closure found payload
-  have block : laterAllocation.embedding address = allocation.embedding address :=
-    extension.toBlock_eq (relation.heapAddressBelow found)
-  refine ⟨word, ?_, related.transport extension⟩
-  rw [block, ← (agrees address object found).load]
-  exact loaded
-
-/-- The tie of the array route at the counts `count`, with the string tie under `strings` and the
-thunk tie under `thunks`, survives a step that keeps the heap (`KeepsJump`;
-`ArrayTieAt.keepsJump`, `StringTie.keepsJump`, `ThunkTie.keepsJump`). -/
-theorem GatedRouteTieAt.keepsJump [ObjectReading]
-    (count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount)
-    (strings thunks : Prop) : KeepsJump (GatedRouteTieAt count strings thunks) := by
-  intro ids reserved allocation laterAllocation source later memory laterMemory relation sameHeap
-    extension agrees tie
-  exact ⟨ArrayTieAt.keepsJump count relation sameHeap extension agrees tie.1, fun present =>
-    ⟨StringTie.keepsJump relation sameHeap extension agrees (tie.2 present).1, fun forced =>
-      ThunkTie.keepsJump relation sameHeap extension agrees ((tie.2 present).2 forced)⟩⟩
-
-/-- The tie of the array route survives a step that keeps the heap: `GatedRouteTieAt.keepsJump`
-at the count of each header. -/
-theorem GatedRouteTie.keepsJump [ObjectReading] (strings thunks : Prop) :
-    KeepsJump (GatedRouteTie strings thunks) :=
-  GatedRouteTieAt.keepsJump _ strings thunks
 
 /-- `GatedArrayCountedTie strings thunks` survives a step that keeps the heap (`KeepsJump`):
 the tie by `GatedRouteTie.keepsJump`, the live counts of the array objects because the heap is the
@@ -146,7 +84,7 @@ that holds when the program defines `lean_thunk_get_own` (`thunked`), as a run o
 the called declaration from the arguments of its parameters that are not void (`EntriesRun`). A
 body may call any declaration of `P`.
 
-The knot is `SelfTailCallee.startRunsAt_of_module` at the entry premise of the tie and the counts,
+The knot is `JoinedCallee.startRunsAt_of_module` at the entry premise of the tie and the counts,
 which survives a step that keeps the heap (`GatedArrayCountedTie.keepsJump`, `KeepsJump.withCounts`,
 `KeepsJump.up`). A self tail body is `CalleeBodyReadyWith.countedFramedLocatedRecursiveOn`, its
 restarts are `SelfTailCallee.restartAt_of_callsPre` and its call is
@@ -246,7 +184,7 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedArrayCountedTie.selfTailC
                 (nonvoidEntries h.callee.declaration.params.toList arguments) state finalState
                 result) ∧
             ∀ (reserved : Block → Prop) (rootMemory : Memory.State),
-              h.StartRunsAtOn P ⟨fun _ _ => none, fun _ => none⟩
+              h.callee.StartRunsAtOn P ⟨fun _ _ => none, fun _ => none⟩
                 (some ⟨reserved, rootMemory, h.callee.declaration.type⟩) (fun _ => True)
                 (WithCounts 0 (GatedArrayCountedTie (StringsDefined program) thunks)) primitives
                 projectionIds name arguments state finalState result) ∧
@@ -280,7 +218,8 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedArrayCountedTie.selfTailC
     · exact (runs _ _ _ _ _ typed.2).2 (fun h hMember same => tail ⟨h, hMember, same.symm⟩)
         typed.1 function mapped
   have knot :=
-    SelfTailCallee.startRunsAt_of_module P tails unique (primitives := primitives)
+    JoinedCallee.startRunsAt_of_module (fun g : SelfTailCallee program runtime =>
+        g.callee.toJoinedCallee) P tails unique (primitives := primitives)
       (base := primitives.withArrayCalls.call) (signature := ⟨fun _ _ => none, fun _ => none⟩)
       primitiveCalls
       (other := fun name arguments state finalState result =>
@@ -387,7 +326,9 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.GatedArrayCountedTie.selfTailC
               ResultRelationAt.returned_iff.mpr
                 ⟨_, _, rfl, _, extension, related, holds, valueRelated⟩)
             argumentArray resultId (fun _ _ _ _ _ _ => trivial))
-    refine ⟨fun reserved rootMemory _ _ _ _ _ _ => located reserved rootMemory _ _ _ _ _,
+    refine ⟨fun reserved rootMemory _ _ _ _ _ _ _ allocated admissible =>
+        .ofJoinFree g.callee.joinPoints admissible
+          (located reserved rootMemory _ _ _ _ _ allocated),
       fun arguments state entryState result bodyState _ bound execution typedArguments => ?_⟩
     have boundHeap := (CertiLean.Runtime.State.heap_next_of_bindParams bound).1
     intro reserved allocation memory argumentValues caller callerLocals callerTemps continuation
@@ -600,7 +541,7 @@ model with the `Array` calls under the calls of `P`, the tie and the counts
 (`CountedArrayModuleCallRefinesAt`). A call of a modeled extern is of no name of `P`
 (`undeclared`), so of no self tail callee, and a call of the table is of a name that the linked map
 does not map. A call of a linked extern keeps every existing block, so it keeps the counts and the
-tie (`TieKeeps.preserveCounts` of `GatedArrayCountedTie.keeps`, `Header.callsRefineAt_externLinks`).
+tie (`TieSteps.preserveCounts` of `GatedArrayCountedTie.keeps`, `Header.callsRefineAt_externLinks`).
 -/
 theorem countedArraySelfTailModuleCallRunAt_linked [ObjectReading]
     {moduleName : Name} {declarationNames : Array Name} {output : String}

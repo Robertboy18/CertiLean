@@ -99,7 +99,7 @@ private theorem path_kept {roots : List CertiLean.Runtime.Value} {a : Address}
   | closureField old lookup _ payload member ih =>
     obtain ⟨_, later, eq⟩ := same _ _ old lookup
     exact .closureField ih later (single _ _ later) (eq.trans payload) member
-  | arrayElement flag => cases flag
+  | element _ _ _ held => cases held
 
 /-- Framing preserves both the loan and the recursive constructor shape of each borrower. -/
 private theorem frame {laterOwned : List FVarId}

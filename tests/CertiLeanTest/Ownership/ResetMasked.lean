@@ -209,7 +209,8 @@ theorem maskCode_logical_of (primitives : Runtime.Primitives) (joins : JoinEnv)
   refine (Exec.let_iff _ _ _ _ _ _).mpr ⟨state, .scalar (.uint8 1), ?_, ?_⟩
   · exact (EvalLet.isShared_iff _ _ _ _ _ _).mpr
       ⟨.heap 0, hp, IsSharedLogical.heap (object := object) hobject⟩
-  refine (Exec.cases_iff _ _ _ _ _).mpr ⟨.scalar (.uint8 1), 1, _, rfl, rfl, rfl, ?_⟩
+  refine (Exec.cases_iff _ _ _ _ _).mpr
+    ⟨.scalar (.uint8 1), 1, _, rfl, Runtime.Value.readTag?_uint8 _ _ _, rfl, ?_⟩
   refine (Exec.increment_iff _ _ _ _ _ _ _ _ _).mpr ⟨.heap 1, _, hy, rfl, ?_⟩
   refine (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mpr ⟨.heap 0, _, hp, rfl, ?_⟩
   refine (Exec.jump_iff _ _ _ _ _ _).mpr

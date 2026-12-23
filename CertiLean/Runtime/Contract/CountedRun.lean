@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Contract.CountedLine
 import CertiLean.Runtime.Contract.Increment
 import CertiLean.Runtime.Contract.Route
+import CertiLean.Simulation.Concrete.Call.AllTables
 import CertiLean.Simulation.Concrete.Heap.CountedSteps
 import CertiLean.Simulation.Concrete.Heap.CountedCascade
 import CertiLean.Simulation.Concrete.Heap.CountedRelease
@@ -24,8 +25,8 @@ in `Runtime/Contract/Counted.lean`.
 
 
 * `WithCounts headroom good`: `CountsReady headroom` and `good` at once;
-* `TieKeeps.preserveCounts`, `TieKeeps.writeCounts` and
-  `TieKeeps.freeListCounts`: the laws `preserve`, `write` and `freeList` of `TieKeeps` hold for
+* `TieSteps.preserveCounts`, `TieSteps.writeCounts` and
+  `TieSteps.freeListCounts`: the laws `preserve`, `write` and `freeList` of `TieKeeps` hold for
   `WithCounts headroom good` when they hold for `good` (the law `allocateConstructor` does not:
   the count word of a new object is written after the allocation; a constructor runs the counted
   step `countedReferenceConstructorLetRecursiveWith` with `good` as its further entry premise);
@@ -50,7 +51,7 @@ in `Runtime/Contract/Counted.lean`.
   relates to the source closures, and `CountedDropReady.closures_true` lifts every drop to it;
 * `CountedDropFrees`: the weaker premise that the steps of the route take
   (`CountedDropReady.frees`): a single-threaded object of count 1 asks only that its release reach
-  objects of kinds that the deletion loop frees (`ReleaseKinds`), with no bound on their counts;
+  objects of kinds that the deletion loop frees (`ReleaseKindsAt`), with no bound on their counts;
   `CountedDropSites` is `CountedSites` with it at the decrements (`CountedSites.frees`);
 * `CountedRun`: what the steps ask of the program, the tie, the calls and the reads, beside the
   certificate of the node. `CountedRun.letStep`, `CountedRun.incStep` and `CountedRun.decStep` are the
@@ -85,11 +86,45 @@ abbrev WithCounts (headroom : Nat)
   fun allocation state memory =>
     CountsReady headroom allocation state memory ∧ good allocation state memory
 
-/-- The law `preserve` of `TieKeeps` for `WithCounts headroom good`: a step that keeps the source
-state and every existing block keeps the counts (`CountsReady.preserveTarget`) and `good`. -/
-theorem TieKeeps.preserveCounts {projectionIds : ProjectionHeaderClight.Identifiers}
+/-- `KeepsConstructor projectionIds good info`: `good` survives the allocation of a constructor
+object `info` with the write of its local, at every later world and every memory that keeps the
+block of each allocated source address. The last hypothesis gives the scalar areas of the
+constructor objects after the step from those before it, for a constructor with no `size_t` field
+and fewer than eight scalar bytes: `lean_alloc_ctor` zeroes the last word of the block, so a wider
+scalar area is undefined until its setters run. A predicate with the laws of `TieKeeps` has the law
+at every constructor (`TieKeeps.keepsConstructor`). -/
+def KeepsConstructor (projectionIds : ProjectionHeaderClight.Identifiers)
+    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop) (info : CtorInfo) :
+    Prop :=
+  ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+    ⦃state : CertiLean.Runtime.State⦄ ⦃memory laterMemory : Memory.State⦄
+    ⦃fields : List CertiLean.Runtime.Value⦄ ⦃fvarId : FVarId⦄ ⦃value : CertiLean.Runtime.Value⦄,
+    good allocation state memory →
+      AllocationStateRelation projectionIds reserved allocation state memory →
+      allocation.Extends laterAllocation →
+      (∀ ⦃address : SourceAddress⦄ ⦃object : CertiLean.Runtime.HeapObject⦄,
+        state.heap address = some object →
+          memory.PreservesReservedBlocks (· = allocation.embedding address) laterMemory) →
+      (info.usize = 0 → info.ssize < 8 →
+        EmbeddedConstructorScalarHeapRelation allocation.embedding state.heap memory →
+          EmbeddedConstructorScalarHeapRelation laterAllocation.embedding
+            ((state.allocateConstructor info fields).1.write fvarId value).heap laterMemory) →
+      good laterAllocation ((state.allocateConstructor info fields).1.write fvarId value)
+        laterMemory
+
+/-- A predicate with the laws of `TieKeeps` survives the allocation of every constructor. -/
+theorem TieKeeps.keepsConstructor {projectionIds : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (keeps : TieKeeps projectionIds good) {headroom : Nat} {reserved : Block → Prop}
+    (keeps : TieKeeps projectionIds good) (info : CtorInfo) :
+    KeepsConstructor projectionIds good info :=
+  fun _ _ _ _ _ _ _ _ _ holds relation extension frames _ =>
+    keeps.allocateConstructor holds relation extension frames
+
+/-- The law `preserve` of `TieSteps` for `WithCounts headroom good`: a step that keeps the source
+state and every existing block keeps the counts (`CountsReady.preserveTarget`) and `good`. -/
+theorem TieSteps.preserveCounts {projectionIds : ProjectionHeaderClight.Identifiers}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (keeps : TieSteps projectionIds good) {headroom : Nat} {reserved : Block → Prop}
     {allocation laterAllocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory laterMemory : Memory.State}
     (both : WithCounts headroom good allocation state memory)
@@ -100,13 +135,13 @@ theorem TieKeeps.preserveCounts {projectionIds : ProjectionHeaderClight.Identifi
   ⟨both.1.preserveTarget relation extension preserved,
     keeps.preserve both.2 relation extension preserved⟩
 
-/-- The law `write` of `TieKeeps` for `WithCounts headroom good`: the write of a source local
+/-- The law `write` of `TieSteps` for `WithCounts headroom good`: the write of a source local
 keeps the heap, and the assignment of a local block keeps the block of every heap object, which
 is no local block (`AllocationStateRelation.heapBlock_not_reserved`), with its count word and
 its access rights (`Memory.assignLocation_agreesAt_of_ne`). -/
-theorem TieKeeps.writeCounts {projectionIds : ProjectionHeaderClight.Identifiers}
+theorem TieSteps.writeCounts {projectionIds : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (keeps : TieKeeps projectionIds good) {headroom : Nat}
+    (keeps : TieSteps projectionIds good) {headroom : Nat}
     {composites assignedComposites : CompositeEnvironment}
     {locals : ClightSemantics.LocalEnvironmentData Block} {allocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory laterMemory : Memory.State} {fvarId : FVarId}
@@ -135,12 +170,12 @@ theorem TieKeeps.writeCounts {projectionIds : ProjectionHeaderClight.Identifiers
   · rw [← agreement.validAccess .int32 0 .writable]
     exact writable
 
-/-- The law `freeList` of `TieKeeps` for `WithCounts headroom good`: the release of blocks of
+/-- The law `freeList` of `TieSteps` for `WithCounts headroom good`: the release of blocks of
 `reserved`, which the world avoids, keeps the block of every heap object with its count word and
 its access rights (`Memory.State.freeList_agreesAt_of_blocks_ne`). -/
-theorem TieKeeps.freeListCounts {projectionIds : ProjectionHeaderClight.Identifiers}
+theorem TieSteps.freeListCounts {projectionIds : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (keeps : TieKeeps projectionIds good) {headroom : Nat} {reserved : Block → Prop}
+    (keeps : TieSteps projectionIds good) {headroom : Nat} {reserved : Block → Prop}
     {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory freed : Memory.State} {ranges : List (Block × Int × Int)}
     (both : WithCounts headroom good allocation state memory)
@@ -450,28 +485,29 @@ theorem CountedDropReady.closures_true {projectionIds : ProjectionHeaderClight.I
           headers⟩)
 
 /--
-`CountedDropFrees projectionIds good invariant objectId bigs after closures scalars` is weaker than
-`CountedDropReady` (`CountedDropReady.frees`) and enough for every step of the route: `good` is kept
-by count writes (`KeepsDecrement`) and releases (`KeepsRelease`); at every state of `invariant` and
-`good` the local is `DecrementFreesAt` (at a final count: a constructor whose fields stay alive, a
-single-threaded object of count 1 whose release reaches only objects of kinds that the deletion loop
-frees, `ReleaseKinds`, or a big number with its header), with no bound on the counts of the objects
-that the release reaches; every decrement of the value of `objectId` from a state of `invariant`
-ends in a state of `after` (`invariant` by default). With `closures` (default `false`) the release
-may reach closures, whose blocks `good` relates to the source closures
+`CountedDropFrees projectionIds good invariant objectId bigs after closures scalars containers` is
+weaker than `CountedDropReady` (`CountedDropReady.frees`) and enough for every step of the route:
+`good` is kept by count writes (`KeepsDecrement`) and releases (`KeepsRelease`); at every state of
+`invariant` and `good` the local is `DecrementFreesAt` (at a final count: a constructor whose fields
+stay alive, a single-threaded object of count 1 whose release reaches only objects of kinds that the
+deletion loop frees, `ReleaseKindsAt`, or a big number with its header), with no bound on the counts
+of the objects that the release reaches; every decrement of the value of `objectId` from a state of
+`invariant` ends in a state of `after` (`invariant` by default). With `closures` (default `false`)
+the release may reach closures, whose blocks `good` relates to the source closures
 (`EmbeddedClosureHeapRelation`). With `bigs` it may reach big numbers, and `DecrementFreesAt` asks
-their headers in that case only.
+their headers in that case only. With `containers` (default `false`) it may reach counted arrays,
+thunks and references, and `DecrementFreesAt` asks their words at their blocks.
 -/
 def CountedDropFrees (projectionIds : ProjectionHeaderClight.Identifiers)
     (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
     (invariant : Option (CertiLean.Runtime.State → Prop)) (objectId : FVarId)
     (bigs : Bool := false) (after : Option (CertiLean.Runtime.State → Prop) := invariant)
-    (closures scalars : Bool := false) : Prop :=
+    (closures scalars containers : Bool := false) : Prop :=
   KeepsDecrement good ∧ KeepsRelease good ∧
     (∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
       {memory : Memory.State},
       InvariantHolds invariant source → good allocation source memory →
-        DecrementFreesAt objectId allocation source memory closures bigs scalars) ∧
+        DecrementFreesAt objectId allocation source memory closures bigs scalars containers) ∧
     (∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
       {check : Bool},
       InvariantHolds invariant source → source.read objectId = some value →
@@ -876,7 +912,7 @@ structure CountedDropSites (projectionIds : ProjectionHeaderClight.Identifiers)
     (primitives : CertiLean.Runtime.Primitives)
     (pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop)
     (drops bigs : Bool) (facts : Code .impure → Option (CertiLean.Runtime.State → Prop))
-    (code : Code .impure) (closures scalars : Bool := false) : Prop where
+    (code : Code .impure) (closures scalars containers : Bool := false) : Prop where
   /-- The premises of the nodes that are no nonpersistent decrement. -/
   steps : CountedSites projectionIds good primitives pre false bigs facts code closures scalars
   /-- Every nonpersistent decrement is `CountedDropFrees` from its fact to the next one. -/
@@ -887,7 +923,7 @@ structure CountedDropSites (projectionIds : ProjectionHeaderClight.Identifiers)
         CountedSuffix code (.dec objectId count check false objects next h) →
           CountedDropFrees projectionIds good
             (facts (.dec objectId count check false objects next h)) objectId bigs (facts next)
-            closures scalars
+            closures scalars containers
 
 /-- The `CountedSites` of a code are its `CountedDropSites` (`CountedDropReady.frees`). -/
 theorem CountedSites.frees {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -907,12 +943,14 @@ theorem CountedDropSites.sub {projectionIds : ProjectionHeaderClight.Identifiers
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {primitives : CertiLean.Runtime.Primitives}
     {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
-    {drops bigs closures scalars : Bool}
+    {drops bigs closures scalars containers : Bool}
     {facts : Code .impure → Option (CertiLean.Runtime.State → Prop)} {code sub : Code .impure}
     (sites :
-      CountedDropSites projectionIds good primitives pre drops bigs facts code closures scalars)
+      CountedDropSites projectionIds good primitives pre drops bigs facts code closures scalars
+        containers)
     (suffix : CountedSuffix code sub) :
-    CountedDropSites projectionIds good primitives pre drops bigs facts sub closures scalars :=
+    CountedDropSites projectionIds good primitives pre drops bigs facts sub closures scalars
+      containers :=
   ⟨sites.steps.sub suffix, fun dropping => fun found => sites.decs dropping (suffix.trans found)⟩
 
 /-- A `let` whose value is no full application is no self tail call. -/
@@ -933,6 +971,39 @@ theorem notTail_of_read {context : Direct.Context} {declaration : LetDecl .impur
   injection same with named
   exact absurd other (by simp [named])
 
+/-- `CallResultType.of_checkExtern_withArrayCalls` over the primitives with the calls of all tables:
+a name that `CallResultType.checkExtern` accepts is the name of no operation of a table, so its
+closed calls are those over `primitives`. -/
+theorem CallResultType.of_checkExtern_withTables {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives} {name : Name} {type : Expr}
+    {arguments : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value}
+    (checked : CallResultType.checkExtern P name type = true)
+    (externCalls :
+      ∀ arguments state finalState result,
+        primitives.call name arguments state finalState result →
+          Source.Model.Prim name arguments state finalState result)
+    (call :
+      Source.closedCall (rt := CertiLean.Runtime.model primitives) P primitives.withTables.call
+        Source.Model.enter Source.Model.leave name arguments state finalState result) :
+    GeneratedValueType result type := by
+  have other {candidate : Name} (absent : CallResultType.externType? candidate = none) :
+      candidate ≠ name := by
+    rintro rfl
+    simp [CallResultType.checkExtern, absent] at checked
+  have outside : ∀ d ∈ P, d.name ≠ name := fun d member named => by
+    have parts := checked
+    rw [CallResultType.checkExtern, Bool.and_eq_true] at parts
+    have undeclared := List.all_eq_true.mp parts.1 d member
+    simp [named] at undeclared
+  exact CallResultType.of_prim checked (externCalls _ _ _ _
+    (CertiLean.Runtime.Primitives.call_of_withTables
+      (fun op => other (CallResultType.externType?_arrayOp op))
+      (fun op => other (CallResultType.externType?_natCallOp op))
+      (fun op => other (CallResultType.externType?_exactOp op))
+      (fun kind op => other (CallResultType.externType?_runtimeOp kind op))
+      (Source.prim_of_closedCall_outside outside call)))
+
 /-- Every `CountedLetSite` is a `CountedLetCall`: a value that is no call has no precondition. -/
 theorem CountedLetSite.letCall {primitives : CertiLean.Runtime.Primitives}
     {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
@@ -947,9 +1018,10 @@ theorem CountedLetSite.letCall {primitives : CertiLean.Runtime.Primitives}
 **What the steps of the counted route ask beside the certificate of a node**, at the callee
 `callee` of a program with the certificate `certified`: the program and context of the callee, the
 tie `good` with the laws of the steps (`TieKeeps`, `KeepsIncrementZero`, `KeepsPreserveTarget`), and
-the runs of the calls of `R`, the closed calls over `primitives` with the tables. Every call of
+the runs of the calls of `R`, the closed calls over `primitives` with the calls of all tables
+(`Primitives.withTables`). Every call of
 `functions` refines under `WithCounts 0 good` and the frame condition `within` (`refined`,
-`entries`), and so do the calls of the tables (`arrays`, `nats`, `exacts`, `bytes`); `rows` types
+`entries`), and so do the calls of the tables (`arrays`, `nats`, `exacts`, `runtimeCalls`); `rows` types
 the calls of the names outside `P`; the static values of `pointers` and the once cells `cells` hold
 the values `staticValue` and `cellValue` that their reads return. `within` holds at the entry of
 every callee and outlives the memory changes of the caller. None of these mentions a code, so one
@@ -973,7 +1045,7 @@ structure CountedRun
     (P : List (Decl .impure))
     (primitives : CertiLean.Runtime.Primitives)
     (functions : Name → Option Clight.Function)
-    (callee : GeneratedCallee program runtime)
+    (callee : JoinedCallee program runtime)
     (R : Source.CallRel (CertiLean.Runtime.model primitives))
     (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
     (pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop)
@@ -991,11 +1063,9 @@ structure CountedRun
   baseContext_eq : callee.baseContext = resolved.context runtimeBoundary
   closed :
     ∀ name arguments state finalState result, R name arguments state finalState result →
-      Source.closedCall (rt := CertiLean.Runtime.model primitives) P
-        ((primitives.withArrayCalls.withNatCalls.withTable Source.Model.ExactOp.table).withTable
-          Source.Model.ByteArrayOp.table).call
+      Source.closedCall (rt := CertiLean.Runtime.model primitives) P primitives.withTables.call
         Source.Model.enter Source.Model.leave name arguments state finalState result
-  keeps : TieKeeps projectionIds good
+  keeps : TieSteps projectionIds good
   keepsIncrement : KeepsIncrementZero good
   keepsPreserve : KeepsPreserveTarget good
   refined :
@@ -1003,7 +1073,7 @@ structure CountedRun
         WithCounts 0 good allocation state memory ∧ within allocation state memory)
       program runtime projectionIds P functions R
   arrays :
-    TableCallsRefineAt Source.Model.ArrayOp.table (WithCounts 0 good) program runtime
+    TableCallsRefineAt Source.Model.ArrayOp.countedTable (WithCounts 0 good) program runtime
       projectionIds P primitives callee.directContext
       callee.lowered.function R
   nats :
@@ -1012,9 +1082,10 @@ structure CountedRun
   exacts :
     TableCallsRefineAt Source.Model.ExactOp.table (WithCounts 0 good) program runtime
       projectionIds P primitives callee.directContext callee.lowered.function R
-  bytes :
-    TableCallsRefineAt Source.Model.ByteArrayOp.table (WithCounts 0 good) program runtime
-      projectionIds P primitives callee.directContext callee.lowered.function R
+  runtimeCalls :
+    ∀ kind : Source.Model.RuntimeTable,
+      TableCallsRefineAt kind.table (WithCounts 0 good) program runtime projectionIds P primitives
+        callee.directContext callee.lowered.function R
   rows :
     ∀ ⦃name arguments state finalState result⦄ ⦃function : Clight.Function⦄,
       functions name = some function → (∀ d ∈ P, d.name ≠ name) →
@@ -1089,7 +1160,7 @@ variable
     {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives}
     {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime}
+    {callee : JoinedCallee program runtime}
     {R : Source.CallRel (CertiLean.Runtime.model primitives)}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {pre : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State → Prop}
@@ -1149,9 +1220,11 @@ variable {functionContinuation executionContinuation :
 `ContractLine.checkValue`, moves a simulation of any code `next` at the fact `there` to one of
 `.let declaration next` at the fact `here`, both under the entry premise `WithCounts 0 good`, when
 neither `let` is a self tail call and the `let` steps from `here` to `there`, with the
-precondition of its call at `here` (`CountedLetCall`). The two codes are unrelated: the certificate
-of a `let` reads its code only to exclude a self tail call. A constructor is the step of the
-allocation and its object fields; the scalar setters after it are nodes of their own.
+precondition of its call at `here` (`CountedLetCall`), and when `good` survives the allocation of
+the constructor of the `let` (`constructors`, `TieKeeps.keepsConstructor` at every constructor).
+The two codes are unrelated: the certificate of a `let` reads its code only to exclude a self tail
+call. A constructor is the step of the allocation and its object fields; the scalar setters after
+it are nodes of their own.
 -/
 theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
     (ready :
@@ -1162,6 +1235,9 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
     {excluded : List Name}
     (checkedValue : ContractLine.checkValue excluded checked declaration.value = true)
     (site : CountedLetCall { primitives with call := R } pre here there declaration)
+    (constructors :
+      ∀ ⦃info : CtorInfo⦄ ⦃arguments : Array (Arg .impure)⦄,
+        declaration.value = .ctor info arguments → KeepsConstructor projectionIds good info)
     (nextRecursive :
       LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) there program runtime
         { primitives with call := R } projectionIds callee.directContext callee.lowered
@@ -1261,29 +1337,29 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
         nextRecursive
   | constructor includes setterHeader valueShape reference _ =>
       exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
-        (LocatedEntryRelation.countedReferenceConstructorLetRecursiveWith
+        (LocatedEntryRelation.countedReferenceConstructorLetRecursiveScalar
           (certified := certified) (functionDeclaration := callee.declaration) includes
           run.programInput run.directContext_eq callee.functionNames setterHeader valueShape
           reference (by decide) (fact := InvariantHolds here)
           (nextFact := InvariantHolds there)
           (fun holds _ evaluation => site.1 holds evaluation) (extra := good)
-          (fun allocated extension frames ⟨_, relation⟩ holds => by
+          (fun allocated extension frames ⟨_, relation⟩ scalarHeap holds => by
             obtain ⟨rfl, rfl⟩ := Prod.ext_iff.mp allocated
-            exact run.keeps.allocateConstructor holds relation extension
-              fun address object found => (frames address object found).2)
+            exact constructors valueShape holds relation extension
+              (fun address object found => (frames address object found).2) scalarHeap)
           (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
   | constructorSetters includes _ setterHeader _ _ valueShape reference _ =>
       exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
-        (LocatedEntryRelation.countedReferenceConstructorLetRecursiveWith
+        (LocatedEntryRelation.countedReferenceConstructorLetRecursiveScalar
           (certified := certified) (functionDeclaration := callee.declaration) includes
           run.programInput run.directContext_eq callee.functionNames setterHeader valueShape
           reference (by decide) (fact := InvariantHolds here)
           (nextFact := InvariantHolds there)
           (fun holds _ evaluation => site.1 holds evaluation) (extra := good)
-          (fun allocated extension frames ⟨_, relation⟩ holds => by
+          (fun allocated extension frames ⟨_, relation⟩ scalarHeap holds => by
             obtain ⟨rfl, rfl⟩ := Prod.ext_iff.mp allocated
-            exact run.keeps.allocateConstructor holds relation extension
-              fun address object found => (frames address object found).2)
+            exact constructors valueShape holds relation extension
+              (fun address object found => (frames address object found).2) scalarHeap)
           (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
   | projection projectionIds_eq certificate composites_eq valueShape objectType _ =>
       subst projectionIds_eq
@@ -1387,13 +1463,8 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
               Except.ok.inj (argumentsEmission.symm.trans call.argumentsEmission)
             exact ⟨_, _, call.lowering_setup destination argumentsLength argumentsLowering fresh⟩)
           (fun _ _ _ _ called _ =>
-            CallResultType.of_checkExtern_withArrayCalls resultType externCalls
-              (CallResultType.closedCall_of_checkExtern resultType
-                (CallResultType.closedCall_of_checkExtern_table (T := Source.Model.ExactOp.table)
-                  CallResultType.externType?_exactOp resultType
-                  (CallResultType.closedCall_of_checkExtern_table
-                    (T := Source.Model.ByteArrayOp.table) CallResultType.externType?_byteArrayOp
-                    resultType (run.closed _ _ _ _ _ called)))))
+            CallResultType.of_checkExtern_withTables resultType externCalls
+              (run.closed _ _ _ _ _ called))
           site.1
           (nextRecursive.change_entryPremise
             fun _ _ _ _ _ _ tied => tied.1)).change_entryPremise
@@ -1441,19 +1512,10 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
           (fun destination _ _ _ emission _ lowering fresh =>
             call.callLowering destination emission lowering fresh)
           (fun _ _ _ _ called _ =>
-            resultTyped _ _ _ _
-              (Source.Model.CallTable.step_of_closedCall (T := Source.Model.ArrayOp.table) named
-                outside stuck
-                (Source.Model.CallTable.closedCall_of_withTable (T := Source.Model.NatCallOp.table)
-                  outside (fun op' same => op'.name_ne_arrayOp op (same.trans named))
-                  (Source.Model.CallTable.closedCall_of_withTable (T := Source.Model.ExactOp.table)
-                    outside (fun op' same => op'.name_ne_arrayOp op (same.trans named))
-                    (Source.Model.CallTable.closedCall_of_withTable
-                      (T := Source.Model.ByteArrayOp.table) outside
-                      (fun op' same => op'.name_outside.2.1
-                        ((show op'.name = op.name from same.trans named) ▸
-                          List.mem_map_of_mem (Source.Model.ArrayOp.mem_all op)))
-                      (run.closed _ _ _ _ _ called))))))
+            have ⟨_, _, _, step⟩ := (Source.Model.ArrayOp.step_of_withTables named stuck
+              (Source.prim_of_closedCall_outside outside
+                (run.closed _ _ _ _ _ called))).exists_step
+            resultTyped _ _ _ _ step)
           (fun _ _ _ _ _ _ _ outcome _ _ _ tied =>
             run.keeps.writeCounts tied outcome.finalRelation outcome.destinationLookup
               outcome.assignment)
@@ -1513,18 +1575,8 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
             call.callLowering destination emission lowering fresh)
           (fun _ _ _ _ called _ =>
             resultTyped _ _ _ _
-              (Source.Model.CallTable.step_of_closedCall (T := Source.Model.NatCallOp.table)
-                (p := primitives.withArrayCalls) named outside
-                (fun _ _ _ _ withArrays =>
-                  stuck _ _ _ _ (named ▸ op.call_of_withArrayCalls (named ▸ withArrays)))
-                (Source.Model.CallTable.closedCall_of_withTable (T := Source.Model.ExactOp.table)
-                  outside (fun op' same => op'.name_ne_natCallOp op (same.trans named))
-                  (Source.Model.CallTable.closedCall_of_withTable
-                    (T := Source.Model.ByteArrayOp.table) outside
-                    (fun op' same => op'.name_outside.2.2.1
-                      ((show op'.name = op.name from same.trans named) ▸
-                        List.mem_map_of_mem (Source.Model.NatCallOp.mem_all op)))
-                    (run.closed _ _ _ _ _ called)))))
+              (Source.Model.NatCallOp.step_of_withTables named stuck
+                (Source.prim_of_closedCall_outside outside (run.closed _ _ _ _ _ called))))
           (fun _ _ _ _ _ _ _ outcome _ _ _ tied =>
             run.keeps.writeCounts tied outcome.finalRelation outcome.destinationLookup
               outcome.assignment)
@@ -1540,7 +1592,7 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
           (fun _ _ _ _ _ typed =>
             semantic.runs (WithCounts 0 good)
               (fun {_ _ _ _ _ _} relation tied => run.keeps.preserveCounts tied relation)
-              _ _ _ _ ⟨typed.1, semantic.sourceStepBytes outside
+              _ _ _ _ ⟨typed.1, semantic.sourceStepTables outside
                 (run.closed _ _ _ _ _ typed.2)⟩)
           notTail (fun d member same => absurd same (outside d member))
           (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
@@ -1548,7 +1600,7 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
           (fun destination _ _ _ emission _ lowering fresh =>
             call.callLowering destination emission lowering fresh)
           (fun _ _ _ _ called _ => semantic.resultTyped _ _ _ _
-            (semantic.sourceStepBytes outside (run.closed _ _ _ _ _ called)))
+            (semantic.sourceStepTables outside (run.closed _ _ _ _ _ called)))
           (fun _ _ _ _ _ _ _ outcome _ _ _ tied =>
             run.keeps.writeCounts tied outcome.finalRelation outcome.destinationLookup
               outcome.assignment)
@@ -1569,23 +1621,13 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
             call.callLowering destination emission lowering fresh)
           (fun _ _ _ _ called _ =>
             resultTyped _ _ _ _
-              (Source.Model.CallTable.step_of_closedCall (T := Source.Model.ExactOp.table)
-                (p := primitives.withArrayCalls.withNatCalls) named outside
-                (fun _ _ _ _ withNats =>
-                  stuck _ _ _ _ (Source.Model.ExactOp.call_of_withNatCalls named withNats))
-                (Source.Model.CallTable.closedCall_of_withTable
-                  (T := Source.Model.ByteArrayOp.table) outside
-                  (fun op' same => op'.name_outside.2.2.2.1 (by
-                    rw [show op'.name = op.name from same.trans named]
-                    cases op <;> simp))
-                  (run.closed _ _ _ _ _ called))))
+              (Source.Model.ExactOp.step_of_withTables named stuck
+                (Source.prim_of_closedCall_outside outside (run.closed _ _ _ _ _ called))))
           (fun _ _ _ _ _ _ _ outcome _ _ _ tied =>
             run.keeps.writeCounts tied outcome.finalRelation outcome.destinationLookup
               outcome.assignment)
           site.1 nextRecursive
   | runtimeCall row call named symbol _ outside stuck dropped variables resultTyped _ =>
-      obtain ⟨runs, step⟩ := TableCallsRefineAt.runtimeOp .bytes run.bytes run.closed row call named
-        symbol outside stuck dropped
       exact
         LocatedRecursiveWith.presentCallLetStep_of_lowering
           (pre := WithCounts 0 good) (post := WithCounts 0 good)
@@ -1593,19 +1635,23 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
           (fun _ _ _ _ _ relation _ _ extension _ preserved tied =>
             run.keeps.preserveCounts tied relation.runtime extension preserved)
           call.toPresentLetTarget
-          (fun _ _ _ _ _ => runs _ _ _ _)
+          (fun _ _ _ _ _ =>
+            run.runtimeCalls row.kind call row.op named symbol outside stuck dropped _ _ _ _)
           notTail (fun d member same => absurd same (outside d member))
           (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
             variables)
           (fun destination _ _ _ emission _ lowering fresh =>
             call.callLowering destination emission lowering fresh)
           (fun _ _ _ _ called _ =>
-            resultTyped _ _ _ _ (step _ _ _ _ called))
+            resultTyped _ _ _ _
+              (row.step_of_withTables named stuck
+                (Source.prim_of_closedCall_outside outside (run.closed _ _ _ _ _ called))))
           (fun _ _ _ _ _ _ _ outcome _ _ _ tied =>
             run.keeps.writeCounts tied outcome.finalRelation outcome.destinationLookup
               outcome.assignment)
           site.1 nextRecursive
 
+  | apply allowed => exact absurd allowed Bool.false_ne_true
   | selfTail _ site _ | selfTailBuffered _ site =>
       exact absurd (site.selected.symm.trans restNotTail) (by decide)
   | unboxUInt32 _ _ _ valueShape | unboxNarrow _ _ _ valueShape
@@ -1654,12 +1700,12 @@ heap helper in the unit (`LocatedEntryRelation.countedCheckedDecFreeingRecursive
 (`countedCheckedDecFreeingRecursiveOver`), and the call of an external decrement
 (`countedDecCallAtRecursiveWith`). -/
 theorem decStep {objectId : FVarId} {count : Nat} {check : Bool} {objects : Option Nat}
-    {rest next : Code .impure} {bigs closures scalars : Bool}
+    {rest next : Code .impure} {bigs closures scalars containers : Bool}
     (ready :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         true pointers cells tails drops (.dec objectId count check false objects rest))
     (frees :
-      CountedDropFrees projectionIds good here objectId bigs there closures scalars)
+      CountedDropFrees projectionIds good here objectId bigs there closures scalars containers)
     (scalarHeaders :
       scalars = true → ∀ {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
         {memory : Memory.State}, good allocation source memory →

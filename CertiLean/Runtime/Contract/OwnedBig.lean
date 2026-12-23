@@ -52,7 +52,7 @@ theorem ReachesWith.kept {state later : State} {worklist : List Value} {address 
     exact .field path (kept reached lookup) single payload member
   | closureField reached lookup single payload member path =>
     exact .closureField path (kept reached lookup) single payload member
-  | arrayElement flag => cases flag
+  | element _ _ _ held => cases held
 
 /-- After a step that keeps each object that a `ReleaseReady` worklist reaches, the worklist
 reaches only those objects: each holder on a later path is allocated before the step, so it is the
@@ -72,7 +72,7 @@ theorem ReleaseReady.reaches_kept {closures : Bool} {state later : State}
     obtain ⟨found, foundLookup, _⟩ := ready _ reached
     obtain rfl := Option.some.inj ((kept reached foundLookup).symm.trans lookup)
     exact .closureField reached foundLookup single payload member
-  | arrayElement flag => cases flag
+  | element _ _ _ held => cases held
 
 /-- `ReleaseReady` survives every step that keeps each object the worklist reaches and names each
 of them in the heap (`State.heapRefs`) at most as often as before. -/
@@ -269,7 +269,7 @@ theorem OwnedLocalsReady.decrementBig {closures : Bool} {owned borrowed bigs : L
     · obtain ⟨_, payload⟩ := number lookup
       rw [payload]
       unfold Payload.Cascades
-      rintro (⟨_, _, _, same⟩ | ⟨_, _, _, _, same, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩) <;>
+      rintro (⟨_, _, _, same⟩ | ⟨_, _, _, _, same, _⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ | ⟨_, same, _⟩) <;>
         cases same
     · obtain ⟨_, payload⟩ := number lookup
       rw [payload]

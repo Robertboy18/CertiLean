@@ -255,7 +255,8 @@ theorem CasesOnPathsWith.fact_of_exec {primitives : Primitives}
           have equal :=
             Option.some.inj ((show state.read x = _ from discriminant).symm.trans read)
           subst equal
-          exact facts.atBlock wellFormed object alternatives caseTag selected
+          exact facts.atBlock wellFormed object alternatives (Value.caseTag?_of_readTag? caseTag)
+            selected
   | arms _ ih =>
       intro state result run wellFormed read
       match run with

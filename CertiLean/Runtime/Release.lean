@@ -832,12 +832,26 @@ theorem ReferenceDecrement.nonfinal
 
 /--
 Replace the abstract decrement and direct-deletion fields by the concrete
-runtime relations.
+runtime relations. The result reads every case tag (`smallTags` is off), whatever `primitives`
+does: it is the counted side of the lifts from a logical run, which may read any tag.
 -/
 def Primitives.withConcreteReferenceEffects
     (primitives : Primitives) : Primitives :=
   { primitives with
     decrement := ReferenceDecrement
-    delete := DeleteObject }
+    delete := DeleteObject
+    smallTags := false }
+
+/-- The model with the concrete reference effects reads every case tag. -/
+theorem Primitives.withConcreteReferenceEffects_smallTags (primitives : Primitives) :
+    primitives.withConcreteReferenceEffects.smallTags = false :=
+  rfl
+
+/-- The model with the concrete reference effects reads the case tag of every value that has one. -/
+theorem Primitives.withConcreteReferenceEffects_tag {primitives : Primitives} {value : Value}
+    {state : State} {tag : Nat} (found : value.caseTag? state = some tag) :
+    (model primitives.withConcreteReferenceEffects).tag value state = some tag :=
+  Value.readTag?_of_caseTag? found fun on =>
+    nomatch primitives.withConcreteReferenceEffects_smallTags.symm.trans on
 
 end CertiLean.Runtime

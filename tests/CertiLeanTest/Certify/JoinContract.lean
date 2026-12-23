@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on a join point after a `cases` on a field, with comparison calls
@@ -179,7 +180,15 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point _jp.7 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes satShift
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean satShift
+example := fun value typed => (satShift.certified.refines value typed :
+  EndToEnd.HeaderRouteTablesModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _)
 
 /-- `pick x` with a weight at least `UInt32.size`. -/
 def pickBig (x : UInt8) : Nat :=

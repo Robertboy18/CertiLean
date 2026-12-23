@@ -467,9 +467,10 @@ partial def bigReady (context : NatContext) (big after owned borrowed : Expr)
 /-- The first target of the call table of the context whose call check `BodyModule.checkCall`
 the kernel reduces to `true` at the `let` `declaration` and the body `next` after it. -/
 def natSubIndex (context : NatContext) (declaration next : Expr) : MetaM Nat := do
+  let callee ← Body.joinedCallee context.owned[14]!
   for index in [0:context.targets] do
     let check ← mkAppM ``BodyModule.checkCall #[context.profile, context.module,
-      context.owned[11]!, context.owned[14]!, mkNatLit index, declaration, next]
+      context.owned[11]!, callee, mkNatLit index, declaration, next]
     if ← Body.kernelTrue check then return index
   throwError "counted: no target of the call table takes the Nat.sub let"
 

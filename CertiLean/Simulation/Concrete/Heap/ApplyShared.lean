@@ -15,8 +15,8 @@ import CertiLean.Source.Ownership.ResetEntry
 # The ownership contract of a shared closure application
 
 A shared application (`sharedApplyClosure call`, `lean_apply_n` at a closure whose count is not
-an exclusive 1) increments the fixed arguments of the closure, calls its function on the fixed
-arguments and the new arguments, and releases the closure once. This module gives it the
+an exclusive 1) increments the fixed arguments of the closure, releases the closure once, and calls
+its function on the fixed arguments and the new arguments. This module gives it the
 ownership contract `ApplyContractWith` from the call contract `CallContractWith` of `call`:
 
 * `State.AllPayloads kind state`: every object of `state`, counted or not, has a payload of kind
@@ -131,8 +131,8 @@ theorem Increments.entry {heap : State → Prop} {values tokens : List Value} {s
 contract `CallContractWith heap`, at every heap condition `heap` that an increment by one with room
 for one keeps (`keepsIncrement`), that every synchronous release keeps (`keepsRelease`) and whose
 objects have `ClosureTyped` payloads (`typed`): the increments of the fixed arguments add them to
-`Entry` and use room for their number, the call consumes the fixed and the new arguments with the
-closure in its frame, and the release of the closure leaves `Entry` for the result and the frame. -/
+`Entry` and use room for their number, the release of the closure takes it out of `Entry`, and the
+call consumes the fixed and the new arguments and leaves `Entry` for the result and the frame. -/
 theorem ApplyContractWith.shared {heap : State → Prop}
     {signature : Name → Option (List Bool × Nat)} {objects : Name → List Bool × Bool}
     {call : Name → List Value → State → State → Value → Prop} {cost : Nat}
@@ -147,8 +147,8 @@ theorem ApplyContractWith.shared {heap : State → Prop}
     ApplyContractWith heap cost (sharedApplyClosure call) := by
   intro closure arguments state state' result frame headroom run entry scope fits allocated
     boxed bounded
-  obtain ⟨address, object, function, fixedArgs, incremented, returnState, rfl, lookup, _,
-    payload, _, _, increments, called, release⟩ := run
+  obtain ⟨address, object, function, fixedArgs, incremented, released, rfl, lookup, _,
+    payload, _, _, increments, release, called⟩ := run
   have closureTyped := typed scope.2 lookup
   rw [payload] at closureTyped
   obtain ⟨calleeCost, signed, within, objectResult⟩ := closureTyped
@@ -160,11 +160,12 @@ theorem ApplyContractWith.shared {heap : State → Prop}
     increments.entry keepsIncrement entry scope.1 scope.2
       (headroom := headroom + calleeCost) (fits.mono (by omega))
   have perm : (fixedArgs ++ (Value.heap address :: arguments ++ frame)).Perm
-      (ownedArguments (List.replicate (fixedArgs.length + arguments.length) false)
-        (fixedArgs ++ arguments) ++ (Value.heap address :: frame)) := by
+      (Value.heap address :: (ownedArguments
+        (List.replicate (fixedArgs.length + arguments.length) false)
+        (fixedArgs ++ arguments) ++ frame)) := by
     rw [← List.length_append, ownedArguments_replicate_false]
     simp only [List.append_assoc, List.cons_append]
-    exact List.Perm.append_left _ List.perm_middle.symm
+    exact List.perm_middle
   have presentAll : ∀ value ∈ fixedArgs ++ arguments,
       Source.Ownership.Invariant.PresentValue incremented value := by
     intro value member
@@ -175,26 +176,29 @@ theorem ApplyContractWith.shared {heap : State → Prop}
       | .tagged _, _ => trivial
       | .heap address', _ => exact allocated address' (List.mem_cons_of_mem _ argument)
       | .scalar scalar, notScalar => exact absurd rfl (notScalar scalar)
+  have front := entered.perm perm
+  have afterRelease := front.release release
+  have releasedEntry := Source.Ownership.Invariant.Entry.refl afterRelease.below
+    afterRelease.covers afterRelease.live
   have allocated' : ∀ address', Value.heap address' ∈ fixedArgs ++ arguments →
-      (incremented.heap address').isSome :=
-    fun address' member => presentAll _ member
+      (released.heap address').isSome := fun address' member =>
+    releasedEntry.live address' (List.mem_append_left _ (by
+      rw [← List.length_append, ownedArguments_replicate_false]
+      exact member))
   have boxed' : ObjectArgumentsBoxed (objects function).1 (fixedArgs ++ arguments) := by
     intro value member scalar same
     subst same
     exact presentAll _ (List.of_mem_zip member).2
   obtain ⟨readsCalled, entryCalled, childrenCalled, heapCalled, fitsCalled, resultBoxed⟩ :=
-    contract function _ calleeCost (fixedArgs ++ arguments) incremented returnState result
-      (Value.heap address :: frame) headroom signed called (entered.perm perm)
-      ⟨childrenEntered, heapEntered⟩ fitsEntered allocated' boxed' (by omega)
-  have swapped := entryCalled.perm (List.Perm.swap (Value.heap address) result frame)
-  have released := swapped.release release
-  refine ⟨fun fvarId => ?_,
-    Source.Ownership.Invariant.Entry.refl released.below released.covers released.live,
-    release.childrenPresent swapped.below swapped.covers_cons childrenCalled,
-    keepsRelease heapCalled release,
-    CertiLean.CompCert.V318.Concrete.Runtime.CountsFit.release fitsCalled release,
+    contract function _ calleeCost (fixedArgs ++ arguments) released state' result frame headroom
+      signed called releasedEntry
+      ⟨release.childrenPresent front.below front.covers_cons childrenEntered,
+        keepsRelease heapEntered release⟩
+      (CertiLean.CompCert.V318.Concrete.Runtime.CountsFit.release fitsEntered release)
+      allocated' boxed' (by omega)
+  refine ⟨fun fvarId => ?_, entryCalled, childrenCalled, heapCalled, fitsCalled,
     resultBoxed objectResult⟩
-  rw [release.preserves_read, readsCalled, readsEntered]
+  rw [readsCalled, release.preserves_read, readsEntered]
 
 /-- An increment by one with room for one keeps `State.KindHeap kind` with payloads of kind
 `typed`, for every kind, value and state. -/

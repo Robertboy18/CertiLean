@@ -4,36 +4,42 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.CompCert.V318.Concrete.Value
 import CertiLean.EmitC.NameBytes
-import CertiLean.Tactic.Header.Generate.Signed
+import CertiLean.Tactic.Header.Generate.FloatRows
 
 /-!
 # The header rows of the source model
 
-The externs whose `lean.h` functions have a header theorem (`@[header_row]`, `Tactic.Header.Row`)
-on unboxed integer and `Bool` arguments, as a plain list of rows (`Row`): the extern name, the
-`lean.h` symbol, the scalar kinds of the arguments and of the result (`ScalarKind`), and the kernel
-function of the extern on the words of the arguments (`Row.eval`).
+The externs whose `lean.h` functions have a theorem on unboxed integer, `Bool` and floating-point
+arguments, as a plain list of rows (`Row`): the extern name, the `lean.h` symbol, the kinds of the
+arguments and of the result (`RowKind`), and the kernel function of the extern on the words of the
+arguments (`Row.eval`).
 
-* `ScalarKind`, `ScalarKind.Word`, `ScalarKind.Words`: the `uint8_t` ... `size_t` words, and the
-  words of a list of kinds as nested pairs.
+* `ScalarKind`, `ScalarKind.Word`: the `uint8_t` ... `size_t` words.
+* `RowKind`, `RowKind.Word`, `RowKind.Words`: a machine word, or a `double` or `float` given by its
+  bits, and the words of a list of kinds as nested pairs.
 * `boolOf?`, `boolOf?_map`: the `Bool` of a `uint8_t` word (a `Bool` argument).
-* `Rows.uint8Add` ... `Rows.isizeToInt64`: the 210 rows. The 100 rows of `UInt8` to `USize`
+* `Rows.uint8Add` ... `Rows.float32ToFloat`: the 268 rows. The 100 rows of `UInt8` to `USize`
   are generated from the widths and the operations (`unsigned_source_rows`,
   `Tactic.Header.Generate`), the 15 rows of the comparisons of `Int8`, …, `Int64` and `ISize` from
   the signed types and the comparisons (`signed_compare_source_rows`,
   `Tactic.Header.Generate.Signed`), the 20 rows of their bitwise operations `land`, `lor`,
   `xor` and `complement` from the signed types and those operations, with the 10 rows of the
   shifts of `Int8` … `ISize`, the 5 rows of `abs` and the 10 rows of `div` and `mod` of `Int8` …
-  `ISize` (`signed_bitwise_source_rows`), and the 12 rows of `ISize` as the
+  `ISize` (`signed_bitwise_source_rows`), the 12 rows of `ISize` as the
   64-bit word (`add`, `sub`, `mul`, `neg` and the conversions from and to `Int8` … `Int64`) from
-  the one table `Tactic.Header.Generate.wordRows` (`isize_word_source_rows`).
+  the one table `Tactic.Header.Generate.wordRows` (`isize_word_source_rows`), and the 58 rows of
+  `Float` and `Float32` from the one table `Tactic.Header.Generate.floatRows`
+  (`float_source_rows`).
 * `rowTable`, `rowNames`, `rowOf? name`, `rowOf?_mem`: the table, its names and the row of a name.
 
 The table holds every `@[header_row]` row of `Tactic.Header.UInt8`, `UInt16`, `UInt32`, `UInt64`,
 `USize`, `Signed`, `SignedConversion`, `Bool`, `SignedCompare`, `SignedBitwise`, `SignedShift`,
-`SizeShift`, `SignedArithmetic` and `SignedWord`.
-It leaves out the rows of `Tactic.Header.LeanFloat`. The `USize` of a `size_t` word depends on
+`SizeShift`, `SignedArithmetic`, `SignedWord`, `LeanFloat`, `LeanFloat32` and `FloatCast`. The
+arithmetic of floats and the conversions between the two formats have a row here and no
+`@[header_row]` theorem: the C functions return bits that Lean sees only through `Float.ofBits`
+(`Tactic.Header.Generate.FloatRows`). The `USize` of a `size_t` word depends on
 `System.Platform.numBits`: the rows of `USize`, of `UInt64.toUSize` and of the comparisons,
 bitwise operations, shifts, arithmetic and conversions of `ISize` evaluate to `none` unless
 `System.Platform.numBits = 64`, a family of rows for 64-bit targets only.
@@ -45,8 +51,8 @@ open Lean
 
 namespace CertiLean.Source
 
-/-- The kind of an unboxed scalar argument or result of a header row: the `uint8_t`, `uint16_t`,
-`uint32_t`, `uint64_t` and `size_t` words of `lean.h` (`Runtime.Scalar.uint8` ... `usize`). -/
+/-- The kind of a machine word of `lean.h`: `uint8_t`, `uint16_t`, `uint32_t`, `uint64_t` or
+`size_t` (`Runtime.Scalar.uint8` ... `usize`). -/
 inductive ScalarKind where
   | uint8
   | uint16
@@ -64,11 +70,46 @@ abbrev ScalarKind.Word : ScalarKind → Type
   | .uint64 => UInt64
   | .usize => UInt64
 
-/-- The words of a list of scalar kinds, one of each kind in order, as nested pairs ending in
-`Unit`. -/
-abbrev ScalarKind.Words : List ScalarKind → Type
+/-- The kind of an unboxed argument or result of a header row: a machine word (`ScalarKind`), or a
+C `double` or `float` given by its bits (`Runtime.Scalar.floatBits`, `Runtime.Scalar.float32Bits`). -/
+inductive RowKind where
+  | word (kind : ScalarKind)
+  | float
+  | float32
+  deriving Repr
+
+namespace RowKind
+
+instance : Coe ScalarKind RowKind := ⟨.word⟩
+
+/-- `uint8_t`. -/
+@[match_pattern] abbrev uint8 : RowKind := .word .uint8
+
+/-- `uint16_t`. -/
+@[match_pattern] abbrev uint16 : RowKind := .word .uint16
+
+/-- `uint32_t`. -/
+@[match_pattern] abbrev uint32 : RowKind := .word .uint32
+
+/-- `uint64_t`. -/
+@[match_pattern] abbrev uint64 : RowKind := .word .uint64
+
+/-- `size_t`. -/
+@[match_pattern] abbrev usize : RowKind := .word .usize
+
+/-- The words of a row kind: those of a machine word, the `UInt64` of the bits of a `double` and the
+`UInt32` of the bits of a `float`. -/
+abbrev Word : RowKind → Type
+  | .word kind => kind.Word
+  | .float => UInt64
+  | .float32 => UInt32
+
+/-- The words of a list of row kinds, one of each kind in order, as nested pairs ending in `Unit`. -/
+abbrev Words : List RowKind → Type
   | [] => Unit
-  | kind :: kinds => kind.Word × ScalarKind.Words kinds
+  | kind :: kinds => kind.Word × Words kinds
+
+end RowKind
 
 /-- A header row: the extern `name`, its `lean.h` function `symbol`, the kinds of its unboxed
 arguments and result, and its kernel function `eval` on the words of the arguments (`none` where
@@ -76,9 +117,9 @@ the extern has no result on those words, for a `Bool` argument other than 0 and 
 structure Row where
   name : Name
   symbol : String
-  arguments : List ScalarKind
-  result : ScalarKind
-  eval : ScalarKind.Words arguments → Option result.Word
+  arguments : List RowKind
+  result : RowKind
+  eval : RowKind.Words arguments → Option result.Word
 
 /-- The `Bool` of the `uint8_t` word `w` (`Bool.toUInt8`): `false` for 0, `true` for 1, `none` for
 every other word. -/
@@ -440,6 +481,11 @@ signed_bitwise_source_rows
 
 isize_word_source_rows
 
+/-! The 58 rows of the functions on `double` and `float`, from `floatAdd` to `float32ToFloat`,
+generated from `Tactic.Header.Generate.floatRows`. -/
+
+float_source_rows
+
 end Rows
 
 /-- The header rows of the source model, in the order of `Tactic.Header.UInt8`, `UInt16`, `UInt32`,
@@ -486,7 +532,8 @@ def rowTable : List Row :=
     Rows.boolToInt16,
     Rows.boolToInt32,
     Rows.boolToInt64,
-    Rows.boolToISize]) ++ signed_compare_rows% ++ signed_bitwise_rows% ++ isize_word_rows%
+    Rows.boolToISize]) ++ signed_compare_rows% ++ signed_bitwise_rows% ++ isize_word_rows% ++
+    float_rows%
 
 /-- The extern names of the header rows. -/
 def rowNames : List Name :=

@@ -24,7 +24,10 @@ runtime, distinct parameter identifiers and argument values:
   `computes_mul`, `computes_div`, `computes_negate` (the call of the body returns `B.add a b`, …,
   `B.neg a`) and `computes_beq`, `computes_decLe`, `computes_decLt` (the Boolean of `B.equal`,
   `B.lessEqual` and `B.less` as a `uint8_t`), each by `header_computes` (`Tactic.Header.Basic`);
-* `float_header_theorems`, in the namespace `Tactic.Header.F`: the header rows (`@[header_row]`,
+* `float_header_theorems`, in the namespace `Tactic.Header.F`: `computes_beq_bits`,
+  `computes_lt_bits`, `computes_decLt_bits`, `computes_le_bits` and `computes_decLe_bits` (the
+  comparison of the floats that `F.ofBits` reads from two bit patterns), and from them the header
+  rows (`@[header_row]`,
   `Tactic.Header.Row`) on the bits `F.toBits` of the arguments `computes_beq_toBits`,
   `computes_lt_toBits`, `computes_decLt_toBits`, `computes_le_toBits` and `computes_decLe_toBits`
   of `F.beq`, `F.lt`, `F.decLt`, `F.le` and `F.decLe`; and, in the namespace `Tactic.Header.LeanF`,
@@ -190,7 +193,20 @@ elab "float_header_theorems " F:ident V:ident B:ident ctype:str : command => do
   let ctype := ctype.getString
   let Fn := fun (s : String) => mkIdent (F.getId ++ s.toName)
   let mut cmds : Array Command := #[]
+  let W := mkIdent (if f == "Float32" then `UInt32 else `UInt64)
+  let ofBits := Fn "ofBits"
   for (suffix, _, lemma, lean) in floatComparisons do
+    cmds := cmds.push (← `(
+      $(docComment (s!"`{sym}_{suffix}` on every two bit patterns returns `{f}.{lean}` of the " ++
+          s!"floats that `{f}.ofBits` reads from them, as a `uint8_t`.")):docComment
+      theorem $(nsIdent H s!"computes_{lean}_bits") {program : CheckedProgram}
+          {runtime : Concrete.Runtime.Interface} {first second : Clight.Ident}
+          (distinct : first ≠ second) (a b : $W) :
+          Computes program runtime ($(nsIdent C suffix) first second) [$V a, $V b]
+            (.int ($(Fn lean) ($ofBits a) ($ofBits b)).toUInt8.toUInt32) := by
+        have h := $(nsIdent H s!"computes_{suffix}") (program := program) (runtime := runtime)
+          distinct a b
+        rwa [$(nsIdent B lemma):ident] at h))
     cmds := cmds.push (← `(
       $(docComment (s!"`{sym}_{suffix}` on the bits of `a` and `b` returns `{f}.{lean} a b` as " ++
           s!"a `uint8_t`.")):docComment
@@ -200,12 +216,25 @@ elab "float_header_theorems " F:ident V:ident B:ident ctype:str : command => do
           (distinct : first ≠ second) (a b : $T) :
           Computes program runtime ($(nsIdent C suffix) first second) [$V a.toBits, $V b.toBits]
             (.int ($(Fn lean) a b).toUInt8.toUInt32) := by
-        have h := $(nsIdent H s!"computes_{suffix}") (program := program) (runtime := runtime)
+        have h := $(nsIdent H s!"computes_{lean}_bits") (program := program) (runtime := runtime)
           distinct a.toBits b.toBits
-        rwa [$(nsIdent B lemma):ident, $ofBitsToBits:ident, $ofBitsToBits:ident] at h))
+        rwa [$ofBitsToBits:ident, $ofBitsToBits:ident] at h))
   for (suffix, lean, decide, relation) in
       [("decLt", "lt", "decide_lt", "<"), ("decLe", "le", "decide_le", "≤")] do
     let statement ← if relation == "<" then `(decide (a < b)) else `(decide (a ≤ b))
+    let onBits ← if relation == "<" then `(decide ($ofBits a < $ofBits b))
+      else `(decide ($ofBits a ≤ $ofBits b))
+    cmds := cmds.push (← `(
+      $(docComment (s!"`{sym}_{suffix}` on every two bit patterns returns the decision of " ++
+          s!"`{relation}` (`{f}.{suffix}`) on the floats that `{f}.ofBits` reads from them, as a " ++
+          s!"`uint8_t`.")):docComment
+      theorem $(nsIdent H s!"computes_{suffix}_bits") {program : CheckedProgram}
+          {runtime : Concrete.Runtime.Interface} {first second : Clight.Ident}
+          (distinct : first ≠ second) (a b : $W) :
+          Computes program runtime ($(nsIdent C suffix) first second) [$V a, $V b]
+            (.int ($onBits).toUInt8.toUInt32) := by
+        rw [$(nsIdent L decide):ident]
+        exact $(nsIdent H s!"computes_{lean}_bits") distinct a b))
     cmds := cmds.push (← `(
       $(docComment (s!"`{sym}_{suffix}` on the bits of `a` and `b` returns `decide (a " ++
           s!"{relation} b)` (`{f}.{suffix}`) as a `uint8_t`.")):docComment

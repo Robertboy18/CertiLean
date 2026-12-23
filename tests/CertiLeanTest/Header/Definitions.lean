@@ -8,12 +8,12 @@ import CertiLean.Runtime.Header.Inline.UIntDefinitions
 import CertiLean.Tactic.Header.Table
 
 /-!
-# Tests for the table of the integer and `Bool` header functions
+# Tests for the table of the header functions on unboxed scalars
 
 `UIntHeaderClight.definitions` against the header rows (`@[header_row]`): its symbols are distinct
 and are the symbols of the integer and `Bool` rows (`lean_uintN_*`, `lean_usize_*`, `lean_intN_*`,
-`lean_isize_*` and `lean_bool_*`) other than the `*_to_float` rows of `Tactic.Header.LeanFloat`,
-together with the three conversions `lean_uint8_to_nat`, `lean_uint16_to_nat` and
+`lean_isize_*` and `lean_bool_*`) and of the 58 rows on floats (`Tactic.Header.Generate.floatRows`,
+each checked against its header theorem `FloatRow.header`), together with the three conversions `lean_uint8_to_nat`, `lean_uint16_to_nat` and
 `lean_uint32_to_nat` of `UIntHeaderClight.toNatDefinitions` and `lean_uint64_to_nat`
 (`UIntHeaderClight.uint64ToNatDefinition`), which have no row (their result is a `lean_object *`;
 their routes are `Clight1Literal.callsRefine_uintToNat` and
@@ -31,8 +31,9 @@ theorem with the body of `lean_uint8_sub` for `lean_uint8_add`, with that of `le
 `lean_int64_shift_left`, with that of `lean_uint64_shift_left` (no `sizeof`) for
 `lean_usize_shift_left`, with that of `lean_int64_shift_right` for `lean_isize_shift_left`, with
 that of `lean_int8_mod` for `lean_int8_div`, with that of
-`lean_int32_div` (widened) for `lean_int64_div` (checked) and with that of `lean_int32_abs` for
-`lean_isize_abs`.
+`lean_int32_div` (widened) for `lean_int64_div` (checked), with that of `lean_int32_abs` for
+`lean_isize_abs`, with that of `lean_float_sub` for `lean_float_add` and with that of
+`lean_float32_to_uint8` for `lean_float_to_uint8`.
 -/
 
 namespace CertiLeanTest.Header.Definitions
@@ -43,7 +44,7 @@ open CertiLean.EmitC
 open CertiLean.Runtime.Header.Inline
 open CertiLean.Tactic.Header
 
-example : UIntHeaderClight.symbols.length = 214 := by decide +kernel
+example : UIntHeaderClight.symbols.length = 268 := by decide +kernel
 
 /-- `lean_uint8_to_nat` and `lean_uint32_to_nat` have the body `toNat` at `.i8` and `.i32`
 (`UIntHeaderClight.toNatFunction`), over every naming. -/
@@ -109,7 +110,7 @@ def integerRows : MetaM (Array Row) :=
       !row.symbol.endsWith "_to_float32"
 
 /--
-info: 210 integer and Bool header rows, each the body of its symbol in
+info: 210 integer and Bool header rows and 58 rows on floats, each the body of its symbol in
 `UIntHeaderClight.definitions`
 -/
 #guard_msgs (whitespace := lax) in
@@ -118,13 +119,16 @@ run_meta do
   for row in rows do
     addDecl (← bodyTheorem (`CertiLeanTest.Header.Definitions.body ++ row.computes) row.symbol
       row.computes)
+  for row in Generate.floatRows do
+    addDecl (← bodyTheorem (`CertiLeanTest.Header.Definitions.body ++ row.rowName) row.symbol
+      row.header)
   for symbol in UIntHeaderClight.symbols do
-    unless rows.any (·.symbol == symbol) ||
+    unless rows.any (·.symbol == symbol) || Generate.floatRows.any (·.symbol == symbol) ||
         UIntHeaderClight.toNatDefinitions.any (·.symbol == symbol) ||
         symbol == UIntHeaderClight.uint64ToNatDefinition.symbol do
       throwError "{symbol} has no header row"
-  IO.println s!"{rows.size} integer and Bool header rows, each the body of its symbol in \
-    `UIntHeaderClight.definitions`"
+  IO.println s!"{rows.size} integer and Bool header rows and {Generate.floatRows.length} rows on \
+    floats, each the body of its symbol in `UIntHeaderClight.definitions`"
   unless outside.isEmpty do
     throwError "integer header rows not in the table: {outside.map (·.symbol)}"
 
@@ -145,6 +149,18 @@ rejected -/
 run_meta do
   for (symbol, computes) in [("lean_isize_add", ``CertiLean.Tactic.Header.ISize.computes_sub),
       ("lean_int8_to_isize", ``CertiLean.Tactic.Header.Int16.computes_toISize)] do
+    let declaration ← bodyTheorem `CertiLeanTest.Header.Definitions.wrongBody symbol computes
+    match Kernel.Environment.addDecl (← getEnv).toKernelEnv (← getOptions) declaration with
+    | .ok _ => IO.println "accepted"
+    | .error _ => IO.println "rejected"
+
+-- The same at the floats: another operation, and the same operation at the other format.
+/-- info: rejected
+rejected -/
+#guard_msgs in
+run_meta do
+  for (symbol, computes) in [("lean_float_add", ``CertiLean.Tactic.Header.Float.computes_sub),
+      ("lean_float_to_uint8", ``CertiLean.Tactic.Header.Float32.computes_toUInt8_bits)] do
     let declaration ← bodyTheorem `CertiLeanTest.Header.Definitions.wrongBody symbol computes
     match Kernel.Environment.addDecl (← getEnv).toKernelEnv (← getOptions) declaration with
     | .ok _ => IO.println "accepted"

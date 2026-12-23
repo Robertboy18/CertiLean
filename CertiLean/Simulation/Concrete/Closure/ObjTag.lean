@@ -1792,7 +1792,7 @@ the counts (`CountsReady.assignLocation`), the closure blocks
 write keeps the fact (`ClosureCasesReadyOn.write_fact`); for a `cases` on a `uint8` local
 `LocatedEntryRelation.scalarIfSimulation` or `LocatedEntryRelation.scalarSwitchSimulation` over
 the arms on the same state; for a self tail call
-`GeneratedCallee.selfTailLetWith` at the restart of the call at `_start` at the entry premises of
+`JoinedCallee.selfTailLetWith` at the restart of the call at `_start` at the entry premises of
 the conclusion (`restarts`, `SelfTailRestartWith`), which only `tails = true` asks for; for a
 contract call `let`, which only a function of `contracts` asks for,
 `LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering`, whose calls of `R` outside `P` are

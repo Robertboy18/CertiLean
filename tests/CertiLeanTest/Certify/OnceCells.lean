@@ -147,7 +147,7 @@ example {program : CheckedProgram} {functions : Name → Option Clight.Function}
     {runtime : Runtime.Interface} (module : BodyModule program functions)
     (callee : GeneratedCallee program runtime) {index : Nat} (declaration : LetDecl .impure)
     (missing : module.onces[index]? = none) :
-    module.checkOnceRead callee index declaration = false := by
+    module.checkOnceRead callee.toJoinedCallee index declaration = false := by
   unfold BodyModule.checkOnceRead BodyModule.checkOnceReadAt
   rw [missing]
 
@@ -159,7 +159,7 @@ example {program : CheckedProgram} {functions : Name → Option Clight.Function}
     {declaration : LetDecl .impure} {name : Name} {arguments : Array (Arg .impure)}
     (found : module.onces[index]? = some target) (value : declaration.value = .fap name arguments)
     (other : name ≠ target.name) :
-    module.checkOnceRead callee index declaration = false := by
+    module.checkOnceRead callee.toJoinedCallee index declaration = false := by
   unfold BodyModule.checkOnceRead BodyModule.checkOnceReadAt
   rw [found, value]
   simp only

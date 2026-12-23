@@ -68,7 +68,8 @@ theorem afterPublication {program : Clight.ProgramInput} {stored walked publishe
     (release : published.store .int32 cell 4 (.int 0) = some n)
     (finish : MarkState ids reserved w 0 (marked s cap vs v) n)
     (children : ∀ y ∈ vs ++ [v], (marked s cap vs v).Persistent y) :
-    Image w (marked s cap vs v) n s.next (Contract.expandedCapacity cap) (vs ++ [v]) := by
+    Image w (marked s cap vs v) n s.next (Contract.pushCapacity vs.length cap)
+      (vs ++ [v]) := by
   have found : (pushed s cap vs v).heap s.next = some (result cap vs v) :=
     CertiLean.Runtime.State.allocate_lookup _ _
   have final : (marked s cap vs v).heap s.next = some ((result cap vs v).withReferences .uncounted) :=

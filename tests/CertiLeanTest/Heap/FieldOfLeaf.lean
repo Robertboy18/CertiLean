@@ -16,7 +16,7 @@ fst.2; return _x.3`, as a `CoveredLeafReady` body whose first node is the constr
 owned parameter, for every runtime, caller frame, room, list of declarations, function map and
 further entry premise `extra`. The premises of the constructor hold at the recorded module: the
 emitted program and its composites (`emittedProgram`, `checked_composites`), the emitted function
-names of the generated function of `field` (`GeneratedCallee.functionNames`) and the Nat literal
+names of the generated function of `field` (`JoinedCallee.functionNames`) and the Nat literal
 target compatibility of its context (`programNatLiteralTargetCompatibilityAtDeclaration`).
 `field_checkedLeafReady`: the same body passes `checkLeafBodyAt true` with one `let` in front, so
 it is `CoveredLeafReady` by `checkLeafBodyAt_sound`, whose premise `projectionFacts` holds at the

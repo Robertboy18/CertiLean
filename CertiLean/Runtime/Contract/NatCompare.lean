@@ -464,6 +464,43 @@ theorem heapBranch_of_not_tagged (isScalar : IsScalarRuntimeLayer.Includes runti
   · cases c.test a b <;> rfl
 
 /--
+**The call of `lean_unbox` at either header.** The function of `program` at an identifier `unbox` that
+is the header's `lean_unbox` (`UnboxMember`: the external of `unboxEntry`, or the inline-closure
+header's body, `Tactic.Header.Unbox.computes_unbox`) has the type of `lean_unbox`, and its call on a
+word `w`, at a runtime that includes the contracts at `ghost`, runs from `memory` and every caller
+frame back to the caller, which executes `skip` with `w >>> 1` in the temporary, in a memory that
+preserves every block of `memory`. The traces do not depend on the caller frame.
+-/
+theorem UnboxMember.callReturn {unbox : Clight.Ident} (unboxMember : UnboxMember program unbox)
+    {ghost : MpzGhost} (contracts : ContractLayer.Includes runtime ghost) (w : UInt64)
+    (memory : Memory.State) :
+    ∃ fundef : Clight.Fundef, (unbox, .function fundef) ∈ program.input.definitions ∧
+      ClightSemantics.fundefType fundef = NatCompareClight.unboxType objectPointer ∧
+      ∃ finalMemory : Memory.State, memory.PreservesExistingBlocks finalMemory ∧
+        ∃ traces, ∀ (caller : Clight.Function) (target : Clight.Ident)
+          (callerLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+          (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
+          (continuation : ClightSemantics.Continuation (clightModel program runtime)),
+          ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+            (.calling fundef [.long w]
+              (.call (some target) caller callerLocals callerTemps continuation) memory)
+            traces
+            (.executing caller .skip continuation callerLocals
+              (callerTemps.set target (.long (w >>> 1))) finalMemory) := by
+  cases unboxMember with
+  | external member =>
+      exact ⟨_, member, rfl, memory, .refl memory, _, fun _ _ _ _ _ =>
+        .cons (.externalFunction (contracts.external unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩))
+          (.cons .returnState (.refl _))⟩
+  | internal pointer_eq member =>
+      obtain ⟨finalMemory, preservation, run⟩ :=
+        Tactic.Header.Unbox.computes_unbox (program := program) (runtime := runtime) _ w memory
+      obtain ⟨_, stop⟩ := run .stop
+      exact ⟨_, member, by rw [← pointer_eq]; rfl, finalMemory, preservation, _,
+        fun _ target locals temps continuation =>
+          stop.callReturn (some target) _ locals temps continuation⟩
+
+/--
 The call of the Clight1 `lean_scalar_to_int` at the identifiers `unbox`, `first` and `temporary`
 and the return type `returnType` in the concrete model on a word `w`, where `unbox` is the header's
 `lean_unbox` (`UnboxMember`: the external of `unboxEntry`, or the inline-closure header's body,
@@ -503,37 +540,17 @@ theorem scalarToInt_callReturn_at (namesNodup : (program.input.definitions.map P
   obtain ⟨read⟩ := GeneratedMain.Clight1Execution.Parameters.selected_nonempty entry
     (by exact .head _ _)
     ((byValueAssignment program runtime).byValueReadback (.pointer _ _) (fun _ => rfl))
-  cases unboxMember with
-  | external unboxMember =>
-      obtain ⟨finalMemory, freeLocals, preservation⟩ :=
-        Memory.functionEntry_freeLocals program runtime entry
-      let unboxFunction :=
-        (Laws.globalEnvironment program runtime bodyMemory).resolveFunctionMember namesNodup
-          unboxMember locals (entry.localAbsent unbox_not_mem)
-      exact ⟨finalMemory, preservation, NatCompareClight.clight1_scalarToInt_steps entry rfl rfl
-        (fun _ => read.evaluation) rfl rfl
-        ⟨unboxFunction.value, unboxFunction.evaluation, unboxFunction.findFunction⟩
-        (contracts.external unboxEntry_mem_registry ⟨w, rfl, rfl, rfl⟩) rfl rfl (returnCast _)
-        freeLocals⟩
-  | internal pointer_eq unboxMember =>
-      let unboxFunction :=
-        (Laws.globalEnvironment program runtime bodyMemory).resolveFunctionMember namesNodup
-          unboxMember locals (entry.localAbsent unbox_not_mem)
-      obtain ⟨unboxMemory, unboxPreservation, unboxRun⟩ :=
-        Tactic.Header.Unbox.computes_unbox (program := program) (runtime := runtime) _ w
-          bodyMemory
-      obtain ⟨_, unboxStop⟩ := unboxRun .stop
-      obtain ⟨finalMemory, freeLocals, preservation⟩ :=
-        Memory.functionEntry_freeLocalsAfterPreservation program runtime entry unboxPreservation
-      exact ⟨finalMemory, preservation,
-        NatCompareClight.clight1_scalarToInt_steps_of_unboxSteps entry rfl rfl
-          (fun _ => read.evaluation) rfl rfl
-          ⟨unboxFunction.value, by rw [← pointer_eq]; exact unboxFunction.evaluation,
-            unboxFunction.findFunction⟩
-          (by rw [← pointer_eq]; rfl)
-          (fun _ target locals temps continuation =>
-            unboxStop.callReturn (some target) _ locals temps continuation)
-          rfl rfl (returnCast _) freeLocals⟩
+  obtain ⟨_, member, type, unboxMemory, unboxPreservation, _, unboxSteps⟩ :=
+    unboxMember.callReturn contracts w bodyMemory
+  let unboxFunction :=
+    (Laws.globalEnvironment program runtime bodyMemory).resolveFunctionMember namesNodup member
+      locals (entry.localAbsent unbox_not_mem)
+  obtain ⟨finalMemory, freeLocals, preservation⟩ :=
+    Memory.functionEntry_freeLocalsAfterPreservation program runtime entry unboxPreservation
+  exact ⟨finalMemory, preservation, NatCompareClight.clight1_scalarToInt_steps_of_unboxSteps entry
+    rfl rfl (fun _ => read.evaluation) rfl rfl
+    ⟨unboxFunction.value, type ▸ unboxFunction.evaluation, unboxFunction.findFunction⟩ type
+    unboxSteps rfl rfl (returnCast _) freeLocals⟩
 
 /--
 The call of the Clight1 `lean_scalar_to_int` of the `int` facts `intSlice` in the concrete model

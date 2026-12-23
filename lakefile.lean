@@ -21,20 +21,20 @@ lean_lib CertiLeanTest where
 /--
 The importable modules of `lake exe certify`, including its root for the report tests:
 the elaboration context, the blockers of
-`--blockers`, the claims of certified functions as the report states them, the header and extern
-checks, the trust policy of the report and the compilation by
+`--blockers`, the claims of certified functions as the report states them, what they assume about
+the runs of closures, the header and extern checks, the trust policy of the report and the compilation by
 Lean's compiler of certify's binary.
 -/
 lean_lib CertiLeanCertify where
   globs := #[.one `CertiLeanCertify.Blockers, .one `CertiLeanCertify.Builtin,
-    .one `CertiLeanCertify.Claim,
+    .one `CertiLeanCertify.Claim, .one `CertiLeanCertify.ClosureRuns,
     .one `CertiLeanCertify.Context, .one `CertiLeanCertify.Extern,
     .one `CertiLeanCertify.CompilerData, .one `CertiLeanCertify.Controlled,
     .one `CertiLeanCertify.Main, .one `CertiLeanCertify.Report,
     .one `CertiLeanCertify.PublicationRetries, .one `CertiLeanCertify.Residual,
-    .one `CertiLeanCertify.Returns,
-    .one `CertiLeanCertify.Statement, .one `CertiLeanCertify.TableClaim, .one `CertiLeanCertify.Trees,
-    .one `CertiLeanCertify.TrustPolicy]
+    .one `CertiLeanCertify.Returns, .one `CertiLeanCertify.Selection,
+    .one `CertiLeanCertify.Statement, .one `CertiLeanCertify.TableClaim, .one `CertiLeanCertify.Takes,
+    .one `CertiLeanCertify.Trees, .one `CertiLeanCertify.TrustPolicy]
 
 /--
 `lake exe certify [--json] [--strict] [--allow-axiom <name>]... <Module>`: elaborate

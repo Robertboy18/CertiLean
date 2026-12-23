@@ -205,7 +205,7 @@ theorem tieKeeps (projectionIds : ProjectionHeaderClight.Identifiers) (code : Na
 end EmbeddedClosureHeapRelation
 
 /-- The counts survive the release of blocks of `reserved`, which the world of the heap avoids:
-`TieKeeps.freeListCounts` at the predicate `True`, which has every law of `TieKeeps`. -/
+`TieSteps.freeListCounts` at the predicate `True`, which has every law of `TieSteps`. -/
 theorem CountsReady.freeList {projectionIds : ProjectionHeaderClight.Identifiers}
     {headroom : Nat} {reserved : Block → Prop} {allocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory freed : Memory.State}
@@ -215,10 +215,8 @@ theorem CountsReady.freeList {projectionIds : ProjectionHeaderClight.Identifiers
     (freedReserved : ∀ range ∈ ranges, reserved range.1)
     (freedEquation : memory.freeList ranges = some freed) :
     CountsReady headroom allocation state freed :=
-  (TieKeeps.freeListCounts (good := fun _ _ _ => True)
-    ⟨by intros; trivial, by intros; trivial, by intros; trivial, by intros; trivial,
-      by intros; trivial⟩
-    ⟨counts, trivial⟩ relation freedReserved freedEquation).1
+  ((TieKeeps.trivial projectionIds).freeListCounts ⟨counts, trivial⟩ relation freedReserved
+    freedEquation).1
 
 /--
 **A `return` of the closure route with the counts and the closure blocks at the return.** For

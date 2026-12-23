@@ -31,6 +31,9 @@ namespace CertiLean.Tactic.DecideTests.NatDecDispatcher
 
 open Lean Meta
 
+-- These tests are about proofs from certified C code, so Lean's kernel decision does not run.
+set_option certified.kernelShare 0
+
 /-- Whether `n` is `3` (`Nat.decEq`). -/
 @[noinline] def isThree (n : Nat) : Bool := n == 3
 

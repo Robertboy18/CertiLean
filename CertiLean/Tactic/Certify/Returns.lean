@@ -28,12 +28,13 @@ open Lean Meta
 open Lean.Compiler.LCNF
 open CertiLean.EndToEnd
 
-/-- The type of the variable a parameter of a row takes in the statement of `returns`. -/
+/-- The type of the variable a parameter of a row takes in the statement of `returns`: the word of
+its scalar, for a floating-point row the word of the bits. -/
 def _root_.CertiLean.EndToEnd.ScalarRow.binderType : ScalarRow → Expr
   | .uint8 => mkConst ``UInt8
   | .uint16 => mkConst ``UInt16
-  | .uint32 => mkConst ``UInt32
-  | .uint64 | .usize => mkConst ``UInt64
+  | .uint32 | .float32 => mkConst ``UInt32
+  | .uint64 | .usize | .float => mkConst ``UInt64
 
 /-- The `Runtime.Scalar` a scalar literal denotes, as a numeral, or `none`. -/
 def literalScalar? : LetValue .impure → MetaM (Option Expr)

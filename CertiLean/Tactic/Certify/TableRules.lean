@@ -2,12 +2,14 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Runtime.Contract.Header
+import CertiLean.Simulation.Concrete.Call.AllTables
 import CertiLean.Tactic.Certify.TableMembers
 import CertiLean.Tactic.Certify.ByteArrayClosing
 import CertiLean.Tactic.Certify.ByteWriteClosing
 import CertiLean.Tactic.Certify.FloatClosing
 import CertiLean.Tactic.Certify.IPClosing
 import CertiLean.Tactic.Certify.NumberClosing
+import CertiLean.Tactic.Certify.ScalarExportClosing
 
 /-!
 # The contracts of a checked module
@@ -88,6 +90,19 @@ def rules (k : ScalarKind) (program : CheckedProgram) (ids : ProjectionHeaderCli
 
 end ScalarTable
 
+/-- The rules of a table that only the counted route takes. No program that defines one of its
+operations passes the check, so the standalone route takes no call of it. -/
+def TableRules.none (kind : RuntimeTable) (program : CheckedProgram)
+    (ids : ProjectionHeaderClight.Identifiers) : TableRules kind program ids where
+  entries := []
+  tie := MpzTied
+  check := definesAny (kind.all.map kind.table.symbol) program = false
+  keeps _ entry route := route.framed.keeps ids entry
+  calls _ none _ _ _ := by
+    intro _ _ _ _
+    exact .of_undefined fun op _ _ named =>
+      not_mem_of_definesAny none (List.mem_map_of_mem (kind.mem_all op)) named
+
 /-- The only external assumptions of each table are its own runtime contracts. -/
 def tableRules (program : CheckedProgram) (ids : ProjectionHeaderClight.Identifiers) :
     (kind : RuntimeTable) → TableRules kind program ids
@@ -108,6 +123,14 @@ def tableRules (program : CheckedProgram) (ids : ProjectionHeaderClight.Identifi
       check := Number.Checks program
       keeps := fun _ _ route => Tactic.Header.NumberExternal.Tied.keeps _ route ids
       calls := fun nodup checks => Number.calls nodup checks }
+  | .scalars => {
+      entries := Contract.ScalarExport.entries, tie := fun _ _ _ _ _ => True
+      check := ScalarExport.Externals program
+      keeps := fun _ _ _ => TieKeeps.trivial ids
+      calls := fun nodup checks ghost _ _ => ScalarExport.calls nodup checks
+        (ContractLayer.includesOf_union _ (DataRuntime dispatcherBase program ids) ghost) }
+  | .names => .none .names program ids
+  | .panics => .none .panics program ids
 
 /-- Only a body that needs projection or unboxing helpers uses the inline header. -/
 def tableIds (inline : Bool) : ProjectionHeaderClight.Identifiers :=
@@ -127,7 +150,7 @@ noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.he
       (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.headerContractOver input inline globals
       ((DataRuntimeIncludes.dataRuntime _ _ _).lift _) with
-    tableCalls := some ⟨kind, ⟨nodup⟩⟩ }
+    tableCalls := some ⟨[kind], ⟨nodup⟩⟩ }
 
 /-- Every call of a module member runs with this table and its memory invariant. -/
 def RuntimeModuleRefines (kind : RuntimeTable) (inline : Bool) (program : CheckedProgram)

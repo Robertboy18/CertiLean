@@ -24,8 +24,8 @@ states `refines` as `ModuleCallRefines` over its declaration, from
 `Closing.selfTailsModuleCallRefines_at` with one member. `swapDown` calls itself in tail position with its first two
 parameters swapped, which the emitter assigns through temporaries in a block
 (`Direct.overwritesLaterParameter`): the route certifies its body with the hole at the call
-checked by `selfTailBufferedCheck` (`CalleeBodyReadyWith.selfTailBuffered`). `swapDown` is one
-example; the proof of the buffered call (`GeneratedCallee.selfTailBufferedFramed`) holds for every
+checked by `selfTailBufferedCheck` (`BodyReadyWith.selfTailBuffered`). `swapDown` is one
+example; the proof of the buffered call (`JoinedCallee.selfTailBufferedFramed`) holds for every
 program.
 
 `bumpUp` calls itself in tail position and calls `bump`, so its module has two members. The route

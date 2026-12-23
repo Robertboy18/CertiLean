@@ -53,20 +53,20 @@ structure NatToIntNode where
 /-- The `lean_nat_to_int` that the lowered file of `evaluation` defines, with the adapted
 `lean_is_scalar` and the external `lean_big_size_t_to_int` at `Contract.IntOfNat.lp64Identifiers`,
 with the membership proofs over `input`, whose program is `program` with the distinct definition
-names `namesNodup`; the slice calls the external `lean_unbox` of the LP64 header, so none is taken
-when `inline` (the inline-closure header, whose `lean_unbox` is an internal function). -/
+names `namesNodup`, and the `lean_unbox` of the header (`unboxMember?`: the external of the LP64
+header, or the function that the inline-closure header defines when `inline`). -/
 def natToIntNode? (evaluation : Evaluation) (input program namesNodup : Expr) (inline : Bool) :
     MetaM (Option NatToIntNode) := do
-  if inline then return none
   let ids := CompCert.V318.Concrete.Runtime.Contract.IntOfNat.lp64Identifiers
   let symbol := LP64ClightContext.sourceIdentifier NatToIntClight.symbol
   let some (.function (.internal function)) := evaluation.lowered.definitions.lookup symbol
     | return none
   let some isScalar := evaluation.lowered.definitions.lookup ids.isScalar | return none
   let some big := evaluation.lowered.definitions.lookup ids.big | return none
+  let some unbox ← unboxMember? input ids.unbox inline | return none
   let slice := mkAppN (mkConst ``CompCert.V318.Concrete.Runtime.Contract.IntOfNat.Slice.lp64)
-    #[program, namesNodup, ← loweredMember input ids.isScalar isScalar,
-      ← unboxHeaderMember input ids.unbox, ← loweredMember input ids.big big]
+    #[program, namesNodup, ← loweredMember input ids.isScalar isScalar, unbox,
+      ← loweredMember input ids.big big]
   let sliced ← withLocalDeclD `chosen (← mkEq (mkConst ``Bool.true) (mkConst ``Bool.true))
     fun chosen => mkLambdaFVars #[chosen] slice
   return some { function, sliced

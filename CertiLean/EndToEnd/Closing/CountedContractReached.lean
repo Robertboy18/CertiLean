@@ -116,6 +116,11 @@ theorem ClosureEntryReached.payload_fits {program : CheckedProgram} {code : Name
           CertiLean.Runtime.State.allocate, CertiLean.Runtime.Heap.insert_other _ _ _ _ fresh]
           at lookup
         exact heap address object lookup
+  | setScalar _ step heap =>
+      intro address object lookup
+      rcases step.object_cases lookup with old | ⟨_, _, _, _, _, _, _, _, _, after⟩
+      · exact heap address object old
+      · exact .inr ⟨_, _, _, after⟩
 
 /-- **Reached source heaps hold closures and constructor objects only**
 (`ClosureEntryReached.payload_fits` without the bound). -/
@@ -138,7 +143,8 @@ theorem ClosureEntryReached.releasedTie {program : CheckedProgram} {code : Name 
     {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
     (reached : ClosureEntryReached program code allocation state memory) :
     ReleasedTie allocation state memory := by
-  refine ⟨fun address object lookup => .inr (.inr ⟨1, (reached.heap_singleThreaded_one address object lookup).1, ?_⟩),
+  refine ⟨.of_releasedHeap (fun address object lookup =>
+      .inr (.inr ⟨1, (reached.heap_singleThreaded_one address object lookup).1, ?_⟩)) _ _,
     fun address object kind lookup selected _ _ => ?_,
     code, (reached.ready dispatcherIds).2.2⟩
   · rcases reached.payload_fits address object lookup with

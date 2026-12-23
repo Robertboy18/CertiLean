@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.Runtime.Contract.MixHash
 import CertiLean.Runtime.Contract.NumberScalar
 import CertiLean.EndToEnd.ReplayNat
+import CertiLean.Tactic.Header.SignedWord
 import CertiLean.Tactic.Axioms
 
 /-!
@@ -18,13 +19,28 @@ namespace CertiLeanTest.Runtime.Number
 open CertiLean.CompCert.V318.Concrete.Runtime
 
 example : contract_rows% [Int.trailingZeros] = Contract.Number.trailing.entries := rfl
+example : contract_rows% [Nat.trailingZeros] = Contract.Number.trailing.entries := rfl
 example : contract_rows% [Int64.toInt] = Contract.IntArith.family.entries := rfl
+example : contract_rows% [Int8.toInt, Int16.toInt, Int32.toInt, ISize.toInt] =
+    Contract.IntArith.family.entries := rfl
 example : contract_rows% [Int.negSucc] = Contract.Number.negative.entries := rfl
-example : contract_rows% [UInt64.ofNatLT] = [Contract.Number.bigNat, Contract.unboxEntry] := rfl
+example : contract_rows% [UInt64.ofNatLT] = Contract.Number.bigNats ++ [Contract.unboxEntry] := rfl
+example : contract_rows% [USize.ofNatLT] = Contract.Number.bigNats ++ [Contract.unboxEntry] := rfl
+/-- A word below 64 bits holds no big number, so its conversion has no contract for the helper. -/
+example : contract_rows% [UInt8.ofNatLT, UInt16.ofNatLT, UInt32.ofNatLT, Char.ofNatAux] =
+    [Contract.unboxEntry] := rfl
 example : contract_rows% [mixHash] = Contract.MixHash.entries := rfl
 example : contract_rows% [mixHash32] = Contract.MixHash.entries := rfl
 
 open CertiLean.CompCert.V318.Concrete
+
+/-- The step of a signed conversion returns the integer of the Lean function: at the word of an `Int8`,
+and on the 64-bit runtime at the word of an `ISize`. -/
+example (x : Int8) : CertiLean.Source.Model.signedInt .uint8 x.toUInt8 = x.toInt := rfl
+example (size : System.Platform.numBits = 64) (x : ISize) :
+    CertiLean.Source.Model.signedInt .usize x.toUSize.toUInt64 = x.toInt := by
+  rw [CertiLean.Tactic.Header.ISize.toUSize_toUInt64 size]
+  exact ISize.toInt_toInt64 x
 
 /-- The last fully tagged intermediate and the first one that needs an MPZ.
 The latter can still have a small negative result. -/
@@ -35,12 +51,12 @@ example :
 
 variable (ghost : MpzGhost) (m m' : Memory.State)
 
-/-- An even word has no integer tag, so the trailing-zero counter cannot read it. -/
-theorem untaggedInt (n : Nat) :
-    ¬ Contract.Number.trailing.Domain () ghost m [.long 0] n := by
+/-- An even word has no integer tag, so neither trailing-zero counter can read it. -/
+theorem untaggedInt (domain : Contract.NumberDomain) (n : Nat) :
+    ¬ Contract.Number.trailing.Domain domain ghost m [.long 0] n := by
   rintro ⟨x, i, h, read, -⟩
   cases h
-  cases read
+  cases domain <;> cases read
 
 /-- The large signed-word helper rejects a pointer where it expects raw bits. -/
 theorem pointerWord (b : Block) (i : Int) :
@@ -61,9 +77,9 @@ theorem unboxPointer (b : Block) (v : Value) :
   rintro ⟨w, h, -⟩
   cases h
 
-/-- The heap helper rejects every raw word, including tagged naturals. -/
-theorem bigWord (w : UInt64) (v : Value) :
-    ¬ Contract.Number.bigNat.rule ghost [.long w] m v m' := by
+/-- The heap helpers reject every raw word, including tagged naturals. -/
+theorem bigWord (kind : CertiLean.Source.ScalarKind) (w : UInt64) (v : Value) :
+    ¬ (Contract.Number.bigNat kind).rule ghost [.long w] m v m' := by
   rintro ⟨b, n, h, -⟩
   cases h
 

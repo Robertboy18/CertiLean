@@ -11,26 +11,22 @@ import CertiLean.Simulation.Concrete.Heap.CallFrame
 # The ownership contract of a saturating closure application
 
 An exclusive application (`exclusiveApplyClosure call`, `lean_apply_n` at a closure whose count is
-an exclusive 1) calls the function of the closure on its fixed arguments and the new arguments
-while the closure cell is still allocated, and frees the cell after the call without touching the
-fixed arguments, which the call consumed. This module gives it the ownership contract
-`ApplyContractWith` from the call contract `CallContractWith` and the frame law `CallFrameOut` of
-`call`, and joins it with the shared case:
+an exclusive 1) frees the closure cell without touching the fixed arguments, then calls the
+function of the closure on its fixed arguments and the new arguments, which the call consumes. This
+module gives it the ownership contract `ApplyContractWith` from the call contract `CallContractWith`
+of `call`, and joins it with the shared case:
 
-* `ApplyContractWith.exclusive`: under `CallContractWith heap` and `CallFrameOut call`, at every
-  heap condition `heap` that a synchronous release keeps and whose closures are `ClosureTyped`,
-  the exclusive application of `call` satisfies `ApplyContractWith heap cost`. The closure is the
-  sole holder of its cell, so no object reaches the cell and no fixed argument is the cell; the
-  frame law runs the call from the state where the closure is released (its fixed arguments handed
-  to the call), and the cell freed after the call is the one the frame law puts back.
+* `ApplyContractWith.exclusive`: under `CallContractWith heap`, at every heap condition `heap` that
+  a synchronous release keeps and whose closures are `ClosureTyped`, the exclusive application of
+  `call` satisfies `ApplyContractWith heap cost`. The closure is the sole holder of its cell, so no
+  object reaches the cell and no fixed argument is the cell; the call runs from the state where the
+  closure is released and its fixed arguments are handed to the call.
 * `ApplyContractWith.saturating`: the same for every saturating application
   (`saturatingApplyClosure call`), with `ApplyContractWith.shared` at the shared case;
   `ApplyContractWith.saturatingKind` is its case at `State.KindHeap kind` with
   `State.AllPayloads (ClosureTyped signature objects cost)`.
 
 All three hold for every call relation, signature, heap condition, cost and state.
-`closedCall_frameKeep` and `CallFrameKeep.frameOut` give the frame law for the closed calls of
-every program.
 -/
 
 namespace CertiLean.Runtime
@@ -38,15 +34,14 @@ namespace CertiLean.Runtime
 open Lean
 
 /-- **The ownership contract of an exclusive closure application.** Under the call contract
-`CallContractWith heap` and the frame law `CallFrameOut` of `call`, at every heap condition `heap`
-that every synchronous release keeps (`keepsRelease`) and whose objects have `ClosureTyped`
-payloads (`typed`), the exclusive application of `call` satisfies `ApplyContractWith heap cost`:
-the call runs as from the state where the closure is released, at `Entry` for its fixed arguments,
-the new arguments and the frame, and freeing the cell after the call gives back its result. -/
+`CallContractWith heap` of `call`, at every heap condition `heap` that every synchronous release
+keeps (`keepsRelease`) and whose objects have `ClosureTyped` payloads (`typed`), the exclusive
+application of `call` satisfies `ApplyContractWith heap cost`: the call runs from the state where
+the closure is released, at `Entry` for its fixed arguments, the new arguments and the frame. -/
 theorem ApplyContractWith.exclusive {heap : State → Prop}
     {signature : Name → Option (List Bool × Nat)} {objects : Name → List Bool × Bool}
     {call : Name → List Value → State → State → Value → Prop} {cost : Nat}
-    (contract : CallContractWith heap signature objects call) (frameLaw : CallFrameOut call)
+    (contract : CallContractWith heap signature objects call)
     (keepsRelease : ∀ {worklist worklist' : List Value} {state later : State}, heap state →
       SynchronousRelease worklist state worklist' later → heap later)
     (typed : ∀ {state : State} {address : Address} {object : HeapObject}, heap state →
@@ -54,8 +49,8 @@ theorem ApplyContractWith.exclusive {heap : State → Prop}
     ApplyContractWith heap cost (exclusiveApplyClosure call) := by
   intro closure arguments state state' result frame headroom run entry scope fits allocated
     boxed bounded
-  obtain ⟨address, object, function, fixedArgs, returnState, rfl, lookup, single, payload, _,
-    _, called, rfl⟩ := run
+  obtain ⟨address, object, function, fixedArgs, rfl, lookup, single, payload, _, _, called⟩ :=
+    run
   have closureTyped := typed scope.2 lookup
   rw [payload] at closureTyped
   obtain ⟨calleeCost, signed, within, objectResult⟩ := closureTyped
@@ -82,17 +77,6 @@ theorem ApplyContractWith.exclusive {heap : State → Prop}
         held
       omega
     · exact tokensAway _ (List.mem_append_left _ argument) rfl
-  have noEdges : state.heapOwnedCountExcept [address] address = 0 := by
-    have le := Heap.ownedCountUpToExcept_le state.heap [address] state.next address
-    have count : state.heapOwnedCount address = state.heap.ownedCountUpTo state.next address := rfl
-    show state.heap.ownedCountUpToExcept [address] state.next address = 0
-    omega
-  obtain ⟨erased', erasedRun, gone, _, rfl⟩ :=
-    frameLaw function (fixedArgs ++ arguments) state returnState result address object lookup
-      entry.below away noEdges (fun holder found _ lookupH =>
-        let ⟨children, synchronous, _⟩ := scope.1 holder found lookupH
-        ⟨children, synchronous⟩) called
-  rw [State.eraseObject_insert_of_none gone]
   -- the release of the closure hands its fixed arguments to the call
   have release : SynchronousRelease [.heap address] state (fixedArgs ++ [])
       (state.eraseObject address) :=
@@ -135,8 +119,8 @@ theorem ApplyContractWith.exclusive {heap : State → Prop}
     subst same
     exact presentErased _ (List.of_mem_zip member).2
   obtain ⟨readsCalled, entryCalled, childrenCalled, heapCalled, fitsCalled, resultBoxed⟩ :=
-    contract function _ calleeCost (fixedArgs ++ arguments) (state.eraseObject address) erased'
-      result frame headroom signed erasedRun erasedEntry
+    contract function _ calleeCost (fixedArgs ++ arguments) (state.eraseObject address) state'
+      result frame headroom signed called erasedEntry
       ⟨release.childrenPresent entry.below entry.covers_cons scope.1,
         keepsRelease scope.2 release⟩
       ((CertiLean.CompCert.V318.Concrete.Runtime.CountsFit.release fits release).mono
@@ -145,14 +129,14 @@ theorem ApplyContractWith.exclusive {heap : State → Prop}
   exact ⟨fun fvarId => readsCalled fvarId, entryCalled, childrenCalled, heapCalled, fitsCalled,
     resultBoxed objectResult⟩
 
-/-- **The ownership contract of a saturating closure application.** Under `CallContractWith heap`
-and `CallFrameOut call`, at every heap condition `heap` that an increment by one with room for one
+/-- **The ownership contract of a saturating closure application.** Under `CallContractWith heap`,
+at every heap condition `heap` that an increment by one with room for one
 and every synchronous release keep and whose objects have `ClosureTyped` payloads, every saturating
 application of `call`, exclusive or shared, satisfies `ApplyContractWith heap cost`. -/
 theorem ApplyContractWith.saturating {heap : State → Prop}
     {signature : Name → Option (List Bool × Nat)} {objects : Name → List Bool × Bool}
     {call : Name → List Value → State → State → Value → Prop} {cost : Nat}
-    (contract : CallContractWith heap signature objects call) (frameLaw : CallFrameOut call)
+    (contract : CallContractWith heap signature objects call)
     (keepsIncrement : ∀ {value : Value} {state later : State}, heap state →
       CertiLean.CompCert.V318.Concrete.Runtime.CountsFit 1 state →
         Increment value 1 true false state later → heap later)
@@ -163,8 +147,8 @@ theorem ApplyContractWith.saturating {heap : State → Prop}
     ApplyContractWith heap cost (saturatingApplyClosure call) := by
   intro closure arguments state state' result frame headroom run
   rcases run with exclusive | shared
-  · exact ApplyContractWith.exclusive contract frameLaw keepsRelease typed closure arguments
-      state state' result frame headroom exclusive
+  · exact ApplyContractWith.exclusive contract keepsRelease typed closure arguments state
+      state' result frame headroom exclusive
   · exact ApplyContractWith.shared contract keepsIncrement keepsRelease typed closure arguments
       state state' result frame headroom shared
 
@@ -175,11 +159,11 @@ theorem ApplyContractWith.saturatingKind {kind : Payload → Prop}
     {call : Name → List Value → State → State → Value → Prop} {cost : Nat}
     (contract : CallContractWith
       (fun state => state.KindHeap kind ∧ state.AllPayloads (ClosureTyped signature objects cost))
-      signature objects call) (frameLaw : CallFrameOut call) :
+      signature objects call) :
     ApplyContractWith
       (fun state => state.KindHeap kind ∧ state.AllPayloads (ClosureTyped signature objects cost))
       cost (saturatingApplyClosure call) :=
-  ApplyContractWith.saturating contract frameLaw
+  ApplyContractWith.saturating contract
     (fun holds fits step => State.KindHeap.incrementTyped holds fits step)
     (fun holds release => State.KindHeap.releaseTyped holds release)
     (fun holds lookup => holds.2 _ _ lookup)

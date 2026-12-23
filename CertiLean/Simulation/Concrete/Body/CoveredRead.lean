@@ -56,7 +56,7 @@ attribute [local instance high] EmitC.Utf8.Name.bytesBEq
 theorem BodyModule.checkGroundRead_covered {module : BodyModule program functions}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {headroom : Nat}
     {owned : List FVarId} {declaration : LetDecl .impure} {next : Code .impure}
-    (checked : module.checkGroundRead callee declaration = true)
+    (checked : module.checkGroundRead callee.toJoinedCallee declaration = true)
     (fresh : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
     (nextReady :
       CoveredReadReady certified program runtime projectionIds primitives callee.directContext
@@ -98,7 +98,7 @@ attribute [local instance high] EmitC.Utf8.Name.bytesBEq EmitC.Utf8.Name.bytesDe
 theorem BodyModule.checkOnceRead_covered {module : BodyModule program functions} {index : Nat}
     {pointers : List (Name × Clight.Ident)} {headroom : Nat}
     {owned : List FVarId} {declaration : LetDecl .impure} {next : Code .impure}
-    (checked : module.checkOnceRead callee index declaration = true)
+    (checked : module.checkOnceRead callee.toJoinedCallee index declaration = true)
     (fresh : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
     (nextReady :
       CoveredReadReady certified program runtime projectionIds primitives callee.directContext
@@ -149,8 +149,9 @@ attribute [local instance high] CertiLean.EmitC.Utf8.FVarId.bytesBEq
 (`BodyModule.checkOnceRead`). -/
 def BodyModule.checkCoveredRead (module : BodyModule program functions)
     (callee : GeneratedCallee program runtime) (declaration : LetDecl .impure) : Bool :=
-  module.checkGroundRead callee declaration ||
-    (List.range module.onces.length).any fun index => module.checkOnceRead callee index declaration
+  module.checkGroundRead callee.toJoinedCallee declaration ||
+    (List.range module.onces.length).any fun index =>
+      module.checkOnceRead callee.toJoinedCallee index declaration
 
 /-- The check of a body of `callee` that begins with reads of the tables of `module`, with at most
 `fuel` nested nodes, within the headroom `budget`: a `let` that passes `checkCoveredRead`, whose

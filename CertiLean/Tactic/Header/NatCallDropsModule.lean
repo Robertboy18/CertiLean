@@ -55,16 +55,16 @@ open CertiLean.EmitC
 
 /-- The counts of the heap beside the MPZ tie (`WithCounts 0`) are an invariant of the calls of the
 table of the exported `Nat` runtime functions, at every ghost of the route
-(`NatArithRun.withCounts_keeps`, `NatArithRun.withCounts_grows`). -/
+(`NatArithRun.withCounts_keeps`, `NatArithRun.withCounts_growsObject`). -/
 theorem CallInvariant.withCounts {projectionIds : ProjectionHeaderClight.Identifiers}
     {ghost : MpzGhost} {entry : BlockAllocation} [route : ghost.Route entry] :
     CallInvariant projectionIds ghost entry (WithCounts 0 (MpzTied ghost entry)) where
   tie _ _ _ both := both.2
   keeps _ _ _ _ _ _ relation both extension preserved :=
     NatArithRun.withCounts_keeps relation both extension preserved
-  grows _ _ _ _ _ _ _ relation both extension laterNext preserved reading count writable :=
-    NatArithRun.withCounts_grows (by decide) rfl relation both extension laterNext preserved
-      reading count writable
+  grows i _ _ _ _ _ _ relation both extension laterNext preserved reading count writable :=
+    NatArithRun.withCounts_growsObject (object := Source.Model.intObject i) (by decide) rfl rfl rfl
+      relation both extension laterNext preserved reading count writable
 
 /-- The runtime `NatArithRun.extend base ghost` with the contracts of `Contract.NatCall.family` at
 `ghost` added as external calls (`ContractLayer.Call`). -/

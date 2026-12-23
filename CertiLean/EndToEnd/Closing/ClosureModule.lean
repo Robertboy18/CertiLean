@@ -121,8 +121,9 @@ a list of extern names with Clight functions with `Header.ExternLink` of each (`
 no name of `others` (`unlinked`), and let every member have a generated callee of its declaration,
 emitted in the context of the function section of `input`, whose lowered function
 `moduleLinkedFunctions members links` maps the member's name to and whose body is
-`CalleeBodyReadyAt … counted` for the module `(members ++ others).map Input.declaration`, the
-primitives `(Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals` and that
+`BodyReadyWith … counted [] [] false false applies` (with or without closure applications) for the
+module `(members ++ others).map Input.declaration`, the primitives
+`(Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals` and that
 function map (`callees`). Then the signatures of the members are ready
 (`ReadySignaturesAt.exists_of_mapped`: the function map maps no name of `others`), with the calls
 of the linked names header-row or conversion runs (`Header.countedCallsRefine_externLinks`), when
@@ -130,7 +131,7 @@ at `counted = true` the members' bodies pass the setter check `setsGuarded false
 steps other than calls and closure applications keep counted objects counted,
 `Source.Model.closurePrims_keepsCountedSteps`). No claim level: the interface holds.
 -/
-theorem moduleSignaturesReady {input : Input} {members others : List Input}
+theorem moduleSignaturesReady {input : Input} {members others : List Input} {applies : Bool}
     {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     (checkedProgramInput : program.input = input.programCertificate.program)
@@ -147,10 +148,11 @@ theorem moduleSignaturesReady {input : Input} {members others : List Input}
             callee.baseContext = input.resolved.context input.runtime ∧
             moduleLinkedFunctions members links member.declaration.name =
               some callee.lowered.function ∧
-            CalleeBodyReadyAt input.programCertificate program runtime projectionIds
+            BodyReadyWith input.programCertificate program runtime projectionIds
               ((members ++ others).map Input.declaration)
               ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
-              (moduleLinkedFunctions members links) callee counted [] callee.code)
+              (moduleLinkedFunctions members links) callee counted [] [] false false
+              applies callee.code)
     (unlinked : ∀ other ∈ others, links.lookup other.declaration.name = none)
     (notExtern : ∀ member ∈ members ++ others, member.declaration.name ∉ Source.primNames)
     (nodup : ((members ++ others).map fun member => member.declaration.name).Nodup)
@@ -162,7 +164,7 @@ theorem moduleSignaturesReady {input : Input} {members others : List Input}
       ReadySignaturesAt input.programCertificate program runtime projectionIds
         ((members ++ others).map Input.declaration)
         ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
-        (moduleLinkedFunctions members links) counted signatures := by
+        (moduleLinkedFunctions members links) counted signatures applies := by
   have undeclared :
       ∀ d ∈ (members ++ others).map Input.declaration, d.name ∉ Source.primNames := by
     intro d declarationMem

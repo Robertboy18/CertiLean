@@ -406,8 +406,9 @@ profile (`fresh`). Each header certificate of `profile` is transported (`without
 of the LP64 context); the scalar setters are transported when every setter is external
 (`ScalarSetters.externalWithoutDefined`), and the `internal` case of `ScalarSetters` (the setters
 are Clight1 bodies of the header) gives no setters, and the exclusivity chain (`exclusive`) and
-the release facts of the checked decrement (`release`) and the decrement declarations
-(`decrementHeader`) are not transported. Every other fact is
+the release facts of the checked decrement (`release`), the decrement declarations
+(`decrementHeader`) and the declarations of `lean_apply_n` (`applications`) are not transported.
+Every other fact is
 the fact of `profile`.
 This holds for every program, runtime, projection identifiers, header, primitives and lowered
 definitions.
@@ -463,7 +464,8 @@ noncomputable def BodyProfile.withoutDefined {program : CheckedProgram}
         ⟨certificate.withoutDefined (keep _ (by decide)) (keep _ (by decide))⟩⟩
     exclusive := none
     release := none
-    decrementHeader := none }
+    decrementHeader := none
+    applications := none }
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 

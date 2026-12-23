@@ -277,10 +277,10 @@ under calls in `clightModel program base` and the calls of `E` there are functio
 give the applied values, hence the arity of both calls, the count of the closure block selects one
 rule (1 for `exclusive`, any other count for `shared`), both calls read the same
 callee and arguments from the closure block, the increments of the shared rule are a function
-(`FixedIncrements.functional`), the callee's runs from its calling state to `stop` agree
-(`ClightSemantics.ExternalCallsState.steps_returning_unique`), and the free of the closure block
-and `lean_dec_ref` (`DecRefRuntimeLayer.Release.functional`) are functions (a runtime-model fact,
-no claim level). -/
+(`FixedIncrements.functional`), the free of the closure block and `lean_dec_ref`
+(`DecRefRuntimeLayer.Release.functional`) are functions, and the callee's runs from its calling
+state to `stop` agree (`ClightSemantics.ExternalCallsState.steps_returning_unique`; a runtime-model
+fact, no claim level). -/
 theorem ClosureApplicationRuntimeLayer.Call.functional
     (closed : ClightSemantics.ExternalCallsClosed (clightModel program base)
       (Laws.Clight1FunctionEntry program base) S E callee)
@@ -297,14 +297,14 @@ theorem ClosureApplicationRuntimeLayer.Call.functional
       result' finalMemory') :
     trace = trace' ∧ result = result' ∧ finalMemory = finalMemory' := by
   cases h with
-  | exclusive _ arguments_eq length_eq call lookup type run _ trace_eq release =>
-    obtain ⟨_, block, fixed, rfl, countRead, -, -, read, loads, rfl⟩ := call
+  | exclusive _ arguments_eq length_eq call release lookup type run _ trace_eq =>
+    obtain ⟨_, block, fixed, rfl, countRead, -, -, -, read, loads, rfl⟩ := call
     cases h' with
-    | exclusive _ arguments_eq' length_eq' call' lookup' type' run' _ trace_eq' release' =>
+    | exclusive _ arguments_eq' length_eq' call' release' lookup' type' run' _ trace_eq' =>
       subst arguments_eq trace_eq trace_eq'
       simp only [List.cons.injEq] at arguments_eq'
       obtain ⟨rfl, rfl⟩ := arguments_eq'
-      obtain ⟨_, block', fixed', closure_eq, -, -, -, read', loads', rfl⟩ := call'
+      obtain ⟨_, block', fixed', closure_eq, -, -, -, -, read', loads', rfl⟩ := call'
       cases closure_eq
       cases read.symm.trans read'
       cases lookup.symm.trans lookup'
@@ -312,24 +312,25 @@ theorem ClosureApplicationRuntimeLayer.Call.functional
       rw [← length_eq'] at type'
       cases fixedCount_eq_of_calleeType type type'
       cases loads.symm.trans loads'
+      obtain ⟨_, freedBlock, freed⟩ := release
+      obtain ⟨_, freedBlock', freed'⟩ := release'
+      cases freedBlock
+      cases freedBlock'
+      cases freed.symm.trans freed'
       obtain ⟨-, rfl, rfl⟩ := ClightSemantics.ExternalCallsState.steps_returning_unique
         (Laws.stepFunctional program base) closed functional
         (.internal (.calling (callees lookup type)
           (ClightSemantics.Continuation.IsCall.callsWithinTo_self trivial)))
         run run'
-      obtain ⟨_, freedBlock, freed⟩ := release
-      obtain ⟨_, freedBlock', freed'⟩ := release'
-      cases freedBlock
-      cases freedBlock'
-      exact ⟨rfl, rfl, Option.some.inj (freed.symm.trans freed')⟩
+      exact ⟨rfl, rfl, rfl⟩
     | shared _ arguments_eq' _ _ countRead' notExclusive' =>
       subst arguments_eq
       simp only [List.cons.injEq, Value.pointer.injEq, and_true] at arguments_eq'
       obtain ⟨⟨rfl, -⟩, rfl⟩ := arguments_eq'
       cases countRead.symm.trans countRead'
       exact absurd rfl notExclusive'
-  | shared _ arguments_eq length_eq _ countRead notExclusive _ _ read loads increments lookup type
-      run _ trace_eq release =>
+  | shared _ arguments_eq length_eq _ countRead notExclusive _ _ _ read loads increments release
+      lookup type run _ trace_eq =>
     cases h' with
     | exclusive _ arguments_eq' _ call' =>
       subst arguments_eq
@@ -339,8 +340,8 @@ theorem ClosureApplicationRuntimeLayer.Call.functional
       cases closure_eq
       cases countRead.symm.trans countRead'
       exact absurd rfl notExclusive
-    | shared _ arguments_eq' length_eq' _ _ _ _ _ read' loads' increments' lookup' type' run' _
-        trace_eq' release' =>
+    | shared _ arguments_eq' length_eq' _ _ _ _ _ _ read' loads' increments' release' lookup'
+        type' run' _ trace_eq' =>
       subst arguments_eq trace_eq trace_eq'
       simp only [List.cons.injEq, Value.pointer.injEq, and_true] at arguments_eq'
       obtain ⟨⟨rfl, -⟩, rfl⟩ := arguments_eq'
@@ -351,12 +352,13 @@ theorem ClosureApplicationRuntimeLayer.Call.functional
       cases fixedCount_eq_of_calleeType type type'
       cases loads.symm.trans loads'
       cases ClosureApplicationRuntimeLayer.FixedIncrements.functional increments increments'
+      cases DecRefRuntimeLayer.Release.functional release release'
       obtain ⟨-, rfl, rfl⟩ := ClightSemantics.ExternalCallsState.steps_returning_unique
         (Laws.stepFunctional program base) closed functional
         (.internal (.calling (callees lookup type)
           (ClightSemantics.Continuation.IsCall.callsWithinTo_self trivial)))
         run run'
-      exact ⟨rfl, rfl, DecRefRuntimeLayer.Release.functional release release'⟩
+      exact ⟨rfl, rfl, rfl⟩
 
 /-- **The calls of `extend program base` are functional at `lean_apply_n`.** When the calls of
 `E'` are functional in `clightModel program' base` and `base` has no transition for

@@ -27,12 +27,14 @@ import CertiLean.EndToEnd.PairWith.ClosureRun
   `CountsReady 0` of the source state, whose heap holds the closure only, and `exists_fixedIncrements`
   runs the increment of the fixed argument, the tagged `1`, of `lean_apply_1` to a memory where the
   world-indexed state relation and `CountsReady 0` hold.
+* `not_applied_of_tag`: neither rule of `lean_apply_n` applies to a block whose header has a tag
+  other than the closure tag;
 * `sharedApplication` and `pairWith_sharedDecode`: after one increment of the count of the closure
   (`EmbeddedClosureHeapRelation.increment`), its application to `0` is a shared saturating
   application (`sharedApplyClosure`), and `decode_sharedApplyClosure` gives the count word, other
   than `1`, and the code pointer of `pair` that `lean_apply_1` reads.
 * `pairWith_sharedRelease`: after the same increment, `exists_nonfinalRelease` matches the release
-  of the closure at the end of `sharedApplication`, which takes the count back to 1, with
+  of the closure in `sharedApplication`, which takes the count back to 1, with
   `lean_dec_ref` on the fresh block, keeping the world-indexed state relation, `CountsReady 0` and
   the closure heap relation.
 -/
@@ -59,9 +61,9 @@ abbrev closureAllocation : CertiLean.Runtime.State × CertiLean.Runtime.Value :=
 theorem pairApplication :
     CertiLean.Runtime.exclusiveApplyClosure pairCall closureAllocation.2 [.tagged 0]
       closureAllocation.1 (closureAllocation.1.eraseObject 0) (.tagged 0) :=
-  ⟨0, _, ``pair, [.tagged 1], closureAllocation.1, rfl,
+  ⟨0, _, ``pair, [.tagged 1], rfl,
     CertiLean.Runtime.State.allocateClosure_lookup _ _ _ _, rfl, rfl, by decide, by decide,
-    ⟨rfl, rfl, rfl⟩, rfl⟩
+    rfl, rfl, rfl⟩
 
 /-- **The decoded closure block of `pairWith`.** For a code map `code` that sends `pair` to a
 pointer, after the C construction of `pap pair 1` from every memory `memory`, `lean_apply_1` on
@@ -73,12 +75,40 @@ theorem pairWith_decode {code : Lean.Name → Value} {functionBlock : Block}
     ∃ finalMemory calleeArguments fixedCount,
       ApplyExclusiveCall finalMemory (.pointer memory.nextBlock Offset.zero)
         [.long (taggedWord 0)] (code ``pair) calleeArguments fixedCount := by
-  obtain ⟨_, finalMemory, -, -, -, closures, -, closureRelated⟩ :=
+  obtain ⟨_, finalMemory, -, -, relation, closures, -, closureRelated⟩ :=
     closure_stateRelation codePointer ids composites memory (payload := 1) (by decide)
-  obtain ⟨_, _, _, _, _, -, applyCall, -, ⟨rfl, -, -⟩, -⟩ :=
-    decode_exclusiveApplyClosure pairApplication closures
+  obtain ⟨_, _, _, _, -, applyCall, -, rfl, -, -⟩ :=
+    decode_exclusiveApplyClosure pairApplication relation.runtime.sourceWellFormed closures
       (.cons closureRelated (.cons ⟨.tagged 0 (by decide), trivial⟩ .nil))
   exact ⟨finalMemory, _, _, applyCall⟩
+
+/-- **A block of another kind is not applied.** At a block whose header word has a tag other than
+the closure tag, `lean_apply_n` has no rule at any arity, over every program and base runtime: the
+exclusive rule frees no such block, and the shared rule does not read it as a closure. -/
+theorem not_applied_of_tag {program : CheckedProgram} {base : Runtime.Interface}
+    {external : Clight.ExternalFunction} {memory finalMemory : Memory.State} {block : Block}
+    {carrier : UInt32} {tag other : Nat} (fits : tag < 256) (different : tag ≠ closureTag)
+    (header : memory.load .int32 block 4 = some (.int (setHeaderTagOther carrier tag other)))
+    {applied : List Value} {trace : base.Trace} {result : Value} :
+    ¬ ClosureApplicationRuntimeLayer.Call program base external
+        (.pointer block Offset.zero :: applied) memory trace result finalMemory := by
+  have untagged : ¬ ClosureTagRead memory block := by
+    rintro ⟨_, read, tagged⟩
+    cases header.symm.trans read
+    rw [extractBitfield_setHeaderTagOther _ _ _ fits] at tagged
+    have same := congrArg UInt32.toNat tagged
+    simp only [UInt32.toNat_ofNat', closureTag] at same
+    exact different (by unfold closureTag; omega)
+  intro call
+  cases call with
+  | exclusive _ arguments_eq _ call =>
+    cases arguments_eq
+    obtain ⟨_, _, _, same, _, tagRead, _⟩ := call
+    cases same
+    exact untagged tagRead
+  | shared _ arguments_eq _ _ _ _ tagRead =>
+    cases arguments_eq
+    exact untagged tagRead
 
 /-- **The free of the closure block of `pairWith` against the source erasure.** For a code map
 `code` that sends `pair` to a pointer, after the C construction of `pap pair 1` from every memory
@@ -106,7 +136,7 @@ theorem pairWith_release {code : Lean.Name → Value} {functionBlock : Block}
   have block_eq := (EmbeddedValueRelation.heap_iff.mp closureRelated).2
   obtain ⟨exitMemory, freeing⟩ :=
     (closures 0 _ ``pair 2 [.tagged 1] lookup rfl).exists_applyOneExclusiveRelease
-      (show closureAllocationBytes 1 < 2 ^ 64 by decide) (Memory.State.AgreesAt.refl _ _)
+      nofun (show closureAllocationBytes 1 < 2 ^ 64 by decide) (Memory.State.AgreesAt.refl _ _)
   obtain ⟨erased, keeps⟩ := ApplyOneExclusiveRelease.release relation.runtime lookup freeing
   exact ⟨finalMemory, exitMemory, by rw [block_eq]; exact freeing, erased,
     keeps _ (EmbeddedClosureHeapRelation.keepsRelease code) closures⟩
@@ -161,16 +191,16 @@ abbrev sharedState : CertiLean.Runtime.State :=
   { closureAllocation.1 with heap := closureAllocation.1.heap.insert 0 sharedClosure }
 
 /-- The application of the closure at address 0 of `sharedState` to `0` is shared and saturating
-for `pairCall`: the count goes back to 1 afterwards. -/
+for `pairCall`: the release before the call takes the count back to 1. -/
 theorem sharedApplication :
     CertiLean.Runtime.sharedApplyClosure pairCall (.heap 0) [.tagged 0] sharedState
       (sharedState.replaceObject 0 (sharedClosure.withReferences (.singleThreaded 1)))
       (.tagged 0) := by
   have lookup : sharedState.heap 0 = some sharedClosure :=
     CertiLean.Runtime.Heap.insert_self closureAllocation.1.heap 0 sharedClosure
-  refine ⟨0, sharedClosure, ``pair, [.tagged 1], sharedState, sharedState, rfl, lookup, ?_, rfl,
-    by decide, by decide, .cons (.taggedChecked 1 1 _) (.nil _), ⟨rfl, rfl, rfl⟩,
-    .tail (.nonfinal lookup rfl) (.refl _ _)⟩
+  refine ⟨0, sharedClosure, ``pair, [.tagged 1], sharedState, _, rfl, lookup, ?_, rfl,
+    by decide, by decide, .cons (.taggedChecked 1 1 _) (.nil _),
+    .tail (.nonfinal lookup rfl) (.refl _ _), rfl, rfl, rfl⟩
   intro equal
   injection equal with equal
   omega
@@ -193,7 +223,7 @@ theorem pairWith_sharedDecode {code : Lean.Name → Value} {functionBlock : Bloc
   have block := closures 0 _ ``pair 2 [.tagged 1] lookup rfl
   obtain ⟨_, read, -⟩ := block.rcRead
   obtain ⟨laterMemory, effect⟩ :=
-    RefCountRuntimeLayer.exists_incrementMemory (n := 1) read block.countWritable
+    RefCountRuntimeLayer.exists_incrementMemory (n := 1) read (block.countWritable nofun)
   have one : (1 : USize).toNat = 1 := USize.toNat_one
   have small : (1 : USize) ≤ CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX := by
     rw [USize.le_iff_toNat_le, one, CertiLean.Runtime.RcModel.toNat_LEAN_RC_INC_MAX]
@@ -205,7 +235,7 @@ theorem pairWith_sharedDecode {code : Lean.Name → Value} {functionBlock : Bloc
       EmbeddedClosureHeapRelation (BlockAllocation.entry memory.nextBlock).extend.embedding code
         sharedState.heap laterMemory := incremented
   obtain ⟨_, function, _, _, _, _, count, closure_eq, countRead, notOne, -, -, -, -,
-      functionRead, -, -, -, ⟨rfl, -, -⟩, -⟩ :=
+      functionRead, -, -, -, -, rfl, -, -⟩ :=
     decode_sharedApplyClosure sharedApplication sharedClosures
       (.cons closureRelated (.cons ⟨.tagged 0 (by decide), trivial⟩ .nil))
   injection closure_eq with block_eq
@@ -244,7 +274,7 @@ theorem pairWith_sharedRelease {code : Lean.Name → Value} {functionBlock : Blo
   have block := closures 0 _ ``pair 2 [.tagged 1] lookup rfl
   obtain ⟨_, read, -⟩ := block.rcRead
   obtain ⟨laterMemory, effect⟩ :=
-    RefCountRuntimeLayer.exists_incrementMemory (n := 1) read block.countWritable
+    RefCountRuntimeLayer.exists_incrementMemory (n := 1) read (block.countWritable nofun)
   have one : (1 : USize).toNat = 1 := USize.toNat_one
   have small : (1 : USize) ≤ CertiLean.Runtime.RcModel.LEAN_RC_INC_MAX := by
     rw [USize.le_iff_toNat_le, one, CertiLean.Runtime.RcModel.toNat_LEAN_RC_INC_MAX]

@@ -22,7 +22,7 @@ of that run. The goals are one example each:
   (the status check is that of `Native.observe`, the only function that adds the axiom);
 - `+native` with `+fast` is an error;
 - `default_mode`, `certified_decide` without `+native` in a file that imports
-  `CertiLeanAsm.Native`, adds no axiom.
+  `CertiLeanAsm.Native`, adds no axiom. With `(share := 0)` its proof is from certified C code.
 -/
 
 theorem native_int8 : (-2147483649 : Int8).toInt16 = -1 := by certified_decide +native
@@ -71,7 +71,7 @@ example : (200 : UInt8) + 100 = 45 := by certified_decide +native
 #guard_msgs in
 example : (7 : UInt64) + 1 = 8 := by certified_decide +native +fast
 
-theorem default_mode : (7 : UInt64) + 1 = 8 := by certified_decide
+theorem default_mode : (7 : UInt64) + 1 = 8 := by certified_decide (share := 0)
 
 /-- info: 'default_mode' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

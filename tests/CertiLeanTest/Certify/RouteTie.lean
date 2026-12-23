@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Axioms
+import CertiLean.Tactic.Certify.ReadyReleases
+import CertiLean.Tactic.Certify.RouteArrays
 import CertiLean.Tactic.Certify.RouteReached
 
 /-!
@@ -14,6 +16,11 @@ counted body carries, one part for each kind of node:
 
 * `everySwitch`: it holds with every switch on at one closed memory, whose heap has an object for
   each part, so no theorem about it is vacuous;
+* `containerRelease`: it holds with every switch on at a closed memory with a counted array of a
+  constructor object, a thunk and a reference, whose release frees every object of the heap, and it
+  holds after the release;
+* `unroundedByteArray`: a byte array of capacity 1 meets its conditions in the block of 25 bytes that
+  `lean_alloc_sarray` asks for, whose size is no multiple of 8;
 * `scalarHeapReady_laws`: `ScalarHeapReady`, its part for the reads of scalar fields, survives the
   count changes, a release, the setters of scalar fields, a jump and the allocation of a closure;
 * the calls of each contract table refine under the counts and the tie;
@@ -32,7 +39,7 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.EndToEnd (dispatcherIds)
 open CertiLean.Source.Model (intObject)
-open CertiLean.Tactic.Certify.ArrayCall (StringsDefined arrayEntries definesOps readOp)
+open CertiLean.Tactic.Certify.ArrayCall (StringsDefined arrayEntries)
 open CertiLean.Tactic.Header
 
 /-- The tie holds with every switch on, with the state relation and the counts, at a heap with a
@@ -43,7 +50,7 @@ theorem everySwitch :
       (state : CertiLean.Runtime.State) (memory : Memory.State),
       ghost.Framed ∧ ghost.headed.Route entry ∧
       TieReady dispatcherIds
-        (RouteTie ⟨true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
+        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
         state memory ∧
       state.heap 0 = some (.initialString "Lean") ∧
       state.heap 1 = some ⟨⟨.singleThreaded 1, 1, 2⟩, .constructor [.heap 0, .tagged 5] [7] [9]⟩ ∧
@@ -53,6 +60,68 @@ theorem everySwitch :
       state.heap 5 = some ⟨⟨.uncounted, 251, 0⟩, .thunk (some (.tagged 5)) none⟩ ∧
       state.heap 6 = some ⟨⟨.uncounted, 248, 1⟩, .scalarArray 1 2 2 [1, 2]⟩ :=
   RouteTie.exists_every_kind dispatcherIds
+
+/-- The tie holds with every switch on at a heap with a counted array of a constructor object that
+holds a string, a forced thunk and a reference. The source release of the array empties the heap,
+and it is a cold release of the block of the array, after which the tie holds again. -/
+theorem containerRelease :
+    ∃ (code : Name → Value) (ghost : MpzGhost) (entry allocation : BlockAllocation)
+      (state later : CertiLean.Runtime.State) (memory finalMemory : Memory.State),
+      ghost.Framed ∧ ghost.headed.Route entry ∧
+      TieReady dispatcherIds
+        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
+        state memory ∧
+      state.heap 0 = some (.initialString "Lean") ∧
+      state.heap 1 = some ⟨⟨.singleThreaded 1, 1, 1⟩, .constructor [.heap 0] [] []⟩ ∧
+      state.heap 2 = some ⟨⟨.singleThreaded 1, 251, 0⟩, .thunk (some (.tagged 5)) none⟩ ∧
+      state.heap 3 = some ⟨⟨.singleThreaded 1, 253, 0⟩, .ref (.tagged 5)⟩ ∧
+      state.heap 4 = some ⟨⟨.singleThreaded 1, 246, 0⟩, .array 3 3 [.heap 1, .heap 2, .heap 3]⟩ ∧
+      CertiLean.Runtime.SynchronousRelease [.heap 4] state [] later ∧
+      (∀ address, later.heap address = none) ∧
+      RefCountRuntimeLayer.ColdRelease memory (allocation.embedding 4) finalMemory ∧
+      TieReady dispatcherIds
+        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
+        later finalMemory :=
+  RouteTie.exists_containerRelease dispatcherIds
+
+/-- The memory with a byte array that holds the byte 7 at its only block, with the capacity 1: the
+`24 + 1 * 1` bytes that `lean_alloc_sarray` asks `malloc` for, and the count 0 that
+`lean_mark_persistent` leaves. -/
+def unroundedMemory : Memory.State :=
+  Option.getD
+    (do
+      let allocated ← Memory.empty.malloc 25
+      let counted ← allocated.store .int32 .one 0 (.int 0)
+      let headed ← counted.store .int32 .one 4 (.int (setHeaderTagOther 0 248 1))
+      let sized ← headed.store .int64 .one 8 (.long 1)
+      let bounded ← sized.store .int64 .one 16 (.long 1)
+      bounded.store .int8Unsigned .one 24 (.int 7))
+    Memory.empty
+
+/-- `unroundedMemory` holds the count, the header word, the size, the capacity and the byte. -/
+theorem unroundedMemory_objectBlock :
+    ObjectBlock 0 (setHeaderTagOther 0 LeanHeader.constants.scalarArrayTag 1) [1, 1] [7]
+      unroundedMemory .one where
+  valid := by unfold Memory.State.validBlock; decide
+  count := by unfold DecRef.CountAt; decide
+  headerRead := by decide
+  contents :=
+    { usizeRead := fun index _ field => by
+        match index with
+        | 0 | 1 => cases field; decide
+      scalarRead := fun index _ field => by
+        match index with
+        | 0 => cases field; decide }
+  countWritable := by decide
+  writable := by decide
+
+/-- **A byte array in a block of 25 bytes meets the conditions of the tie**: `ObjectBlock` says
+nothing of the size of the block, which the runtime does not round for a scalar array. -/
+theorem unroundedByteArray (need : RouteNeeds) (code : Name → Value) (strings : Prop)
+    (ghost : MpzGhost) (allocation : BlockAllocation) :
+    RouteTie.Fresh need code strings ghost allocation
+      ⟨⟨.uncounted, 248, 1⟩, .scalarArray 1 1 1 [7]⟩ unroundedMemory .one :=
+  .byteArray (bytes := [7]) rfl rfl (by decide) unroundedMemory_objectBlock
 
 /-- The scalar areas of the heap survive each node of a counted body, the setters of scalar and
 `size_t` fields included. -/
@@ -135,9 +204,11 @@ example (framed : ghost.Framed) [ghost.headed.Route entry] (slices : DivExact.Sl
   (RouteTie.tableKeeps framed).exactCallsRefineAt slices isScalar layer natContracts intContracts
     (fun _ _ _ _ _ => id) closed
 
-/-- The reads of arrays, strings and thunks, with the switch `arrays`. -/
-example (framed : ghost.Framed) (on : need.arrays = true)
+/-- Every operation of the `Array` table on arrays with any number of references, with the switches
+`drops`, `arrays` and `writes`. -/
+example (framed : ghost.Framed)
     (includes : ContractLayer.IncludesOf arrayEntries runtime ghost)
+    (writes : ContractLayer.IncludesOf Contract.arrayWriteEntries runtime ghost)
     (defines :
       ∀ (op : Source.Model.ArrayOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier op.symbol = some identifier →
@@ -146,15 +217,15 @@ example (framed : ghost.Framed) (on : need.arrays = true)
     (closed :
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := CertiLean.Runtime.model primitives) P
-          primitives.withArrayCalls.call Source.Model.enter Source.Model.leave name arguments state
-          finalState result)
-    (changes : definesOps (fun op => !readOp op) program = false) :
-    TableCallsRefineAt Source.Model.ArrayOp.table
-      (WithCounts 0 (RouteTie need code (StringsDefined program) ghost entry)) program runtime
-      projectionIds P primitives directContext caller R :=
-  Tactic.Certify.ArrayCall.ReadTie.tableCallsRefineAt_of_gives
-    (RouteTie.step (projectionIds := projectionIds) framed).increment
-    (fun _ _ _ tied => tied.reads on) includes defines closed changes
+          (primitives.withTable Source.Model.ArrayOp.countedTable).call Source.Model.enter
+          Source.Model.leave name arguments state finalState result) :
+    TableCallsRefineAt Source.Model.ArrayOp.countedTable
+      (WithCounts 0 (RouteTie { need with drops := true, arrays := true, writes := true } code
+        (StringsDefined program) ghost.headed entry)) program runtime projectionIds P primitives
+      directContext caller R :=
+  RouteTie.arrayCallsRefineAt framed includes (fun _ => writes) defines
+    (fun op off =>
+      Bool.noConfusion (off.symm.trans (RouteNeeds.hasArrayCall_eq_true rfl rfl rfl op))) id closed
 
 /-- The reads of byte arrays, with the switch `bytes`. -/
 example (on : need.bytes = true)
@@ -181,8 +252,8 @@ example (on : need.bytes = true)
 
 end Tables
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#assert_axioms everySwitch scalarHeapReady_laws
+#assert_axioms everySwitch containerRelease unroundedByteArray scalarHeapReady_laws
 
 end CertiLeanTest.Certify.RouteTie

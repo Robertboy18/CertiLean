@@ -351,7 +351,7 @@ theorem OwnedPersistentReady.constructor_of_owned {owned borrowed persistent : L
       cases single
   · exact .inl stuck
   · rcases cascades with ⟨objectFields, usizeFields, scalarBytes, payload⟩ | ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩ |
-      ⟨⟨⟩, _⟩ | ⟨⟨⟩, _⟩
+      ⟨⟨⟩, _⟩ | ⟨_, ⟨⟩, _⟩
     exact .inr ⟨objectFields, usizeFields, scalarBytes, payload⟩
 
 /-- **The `isShared` result keeps the owned locals ready.** Writing the result of `isShared` to a

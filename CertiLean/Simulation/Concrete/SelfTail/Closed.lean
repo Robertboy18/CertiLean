@@ -153,6 +153,162 @@ theorem RootFrame.withPreserves.intro {frame : Option RootFrame} {memory : Memor
   · exact proof trivial
   · exact proof
 
+namespace JoinedCallee
+
+variable {program : CheckedProgram} {runtime : Runtime.Interface}
+
+/-- The emitter context of the body is the one of the declaration. -/
+theorem currentParameters_eq (callee : JoinedCallee program runtime) :
+    callee.directContext.currentParameters = callee.declaration.params := by
+  rw [callee.context_eq]
+
+/-- The function being emitted in the body is the declaration. -/
+theorem currentFunction_eq (callee : JoinedCallee program runtime) :
+    callee.directContext.currentFunction = callee.declaration.name := by
+  rw [callee.context_eq]
+
+/--
+The frame after the assignments of a self tail call of `callee` and the callee frame of the call
+agree at every non-`void` parameter: the callee frame `entry` binds the parameters to the
+argument values in a frame without locals, and the frame `bound` after the assignments reads
+each non-`void` parameter with the same value.
+-/
+theorem entry_read_eq (callee : JoinedCallee program runtime)
+    {primitives : CertiLean.Runtime.Primitives} {argumentArray : Array (Arg .impure)}
+    {sourceState entryFrame bound entry : CertiLean.Runtime.State}
+    {values assignedValues : List CertiLean.Runtime.Value}
+    (arity :
+      callee.directContext.currentParameters.toList.length = argumentArray.toList.length)
+    (evaluated :
+      EvalArgs (CertiLean.Runtime.model primitives) sourceState argumentArray.toList values)
+    (assignedEvaluated :
+      EvalArgs (CertiLean.Runtime.model primitives) sourceState
+        ((selfTailAssignedPairs callee.directContext argumentArray).map Prod.snd)
+        assignedValues)
+    (assigned :
+      bindParams (CertiLean.Runtime.model primitives)
+          ((selfTailAssignedPairs callee.directContext argumentArray).map Prod.fst)
+          assignedValues sourceState =
+        some bound)
+    (entryBound :
+      bindParams (CertiLean.Runtime.model primitives) callee.declaration.params.toList
+          values entryFrame =
+        some entry)
+    {parameter : Param .impure} (member : parameter ∈ callee.declaration.params.toList)
+    (nonvoid : parameter.type.isVoid = false) :
+    entry.read parameter.fvarId = bound.read parameter.fvarId := by
+  have currentMember : parameter ∈ callee.directContext.currentParameters.toList := by
+    rw [callee.currentParameters_eq]
+    exact member
+  obtain ⟨_, zipped⟩ := exists_mem_zip_of_length_eq arity currentMember
+  have nodup := callee.parametersNodup
+  rw [← callee.currentParameters_eq] at nodup entryBound
+  exact selfTailAssignedPairs_bindParams_read nodup evaluated assignedEvaluated assigned
+    entryBound zipped nonvoid
+
+/--
+**The callee frame of a self tail call of `callee` is typed.** When the frame `bound` after the
+assignments is typed and every `void` parameter gets the erased argument
+(`SelfTailVoidErased`), the callee frame `entry` is typed: a non-`void` parameter reads as in
+`bound` (`entry_read_eq`), and a `void` parameter reads the erased value, a tagged value of a
+type emitted as an object pointer.
+-/
+theorem entry_typed (callee : JoinedCallee program runtime)
+    {primitives : CertiLean.Runtime.Primitives} {argumentArray : Array (Arg .impure)}
+    {sourceState bound entry : CertiLean.Runtime.State}
+    {values assignedValues : List CertiLean.Runtime.Value}
+    (arity :
+      callee.directContext.currentParameters.toList.length = argumentArray.toList.length)
+    (voidErased : SelfTailVoidErased callee.directContext argumentArray)
+    (evaluated :
+      EvalArgs (CertiLean.Runtime.model primitives) sourceState argumentArray.toList values)
+    (assignedEvaluated :
+      EvalArgs (CertiLean.Runtime.model primitives) sourceState
+        ((selfTailAssignedPairs callee.directContext argumentArray).map Prod.snd)
+        assignedValues)
+    (assigned :
+      bindParams (CertiLean.Runtime.model primitives)
+          ((selfTailAssignedPairs callee.directContext argumentArray).map Prod.fst)
+          assignedValues sourceState =
+        some bound)
+    (entryBound :
+      bindParams (CertiLean.Runtime.model primitives) callee.declaration.params.toList
+          values (Source.Model.enter sourceState) =
+        some entry)
+    (typed : SourceStateTyped callee.directContext bound) :
+    SourceStateTyped callee.directContext entry := fun {fvarId} {value} found => by
+  rcases bindParams_read_of_read_eq_some entryBound found with
+    ⟨parameter, member, sameName⟩ | entered
+  · obtain rfl := CertiLean.EmitC.SemanticBridge.fvarId_eq_of_name_eq sameName
+    cases isVoid : parameter.type.isVoid with
+    | false =>
+        rw [callee.entry_read_eq arity evaluated assignedEvaluated assigned entryBound member
+          isVoid] at found
+        exact typed found
+    | true =>
+        have currentMember : parameter ∈ callee.directContext.currentParameters.toList := by
+          rw [callee.currentParameters_eq]
+          exact member
+        obtain ⟨argument, zipped⟩ := exists_mem_zip_of_length_eq arity currentMember
+        obtain ⟨erased, emission⟩ := voidErased _ zipped isVoid
+        have nodup := callee.parametersNodup
+        rw [← callee.currentParameters_eq] at nodup entryBound
+        have none :
+            ((callee.directContext.currentParameters.toList.zip argumentArray.toList).filter
+              fun _ => false) = [] := by
+          simp
+        obtain ⟨argumentValue, argumentEvaluated, entryRead, -⟩ :=
+          bindParams_filter_read (fun _ => false) (keptValues := []) (state := sourceState)
+            (bound := sourceState) nodup evaluated (by rw [none]; exact .nil)
+            (by rw [none]; rfl) entryBound zipped
+        dsimp only at erased
+        subst erased
+        obtain rfl := EvalArg.erased_value argumentEvaluated
+        rw [entryRead] at found
+        obtain rfl := Option.some.inj found
+        exact ⟨parameter.type, callee.parameterTypes parameter member, .tagged 0 _ emission⟩
+  · simp [Source.Model.enter, CertiLean.Runtime.State.read] at entered
+
+/-- A non-`void` parameter of `callee` is in the scope after the assignments of a self tail call
+whose arguments are in the scope `scope`: it is assigned, or it is its own argument. -/
+theorem addParams_variables_of_mem (callee : JoinedCallee program runtime)
+    {argumentArray : Array (Arg .impure)} {scope : Scope}
+    (arity :
+      callee.directContext.currentParameters.toList.length = argumentArray.toList.length)
+    (ready : Every (ArgReady scope) argumentArray.toList)
+    {parameter : Param .impure} (member : parameter ∈ callee.declaration.params.toList)
+    (nonvoid : parameter.type.isVoid = false) :
+    (scope.addParams
+        ((selfTailAssignedPairs callee.directContext argumentArray).map Prod.fst)).variables
+      parameter.fvarId := by
+  have currentMember : parameter ∈ callee.directContext.currentParameters.toList := by
+    rw [callee.currentParameters_eq]
+    exact member
+  obtain ⟨argument, zipped⟩ := exists_mem_zip_of_length_eq arity currentMember
+  by_cases assignedMember :
+      (parameter, argument) ∈ selfTailAssignedPairs callee.directContext argumentArray
+  · exact Scope.addParams_variables
+      (.inl (List.mem_map.mpr ⟨parameter, List.mem_map.mpr ⟨_, assignedMember, rfl⟩, rfl⟩))
+  · have nonvoidMember :
+        (parameter, argument) ∈ selfTailNonvoidPairs callee.directContext argumentArray :=
+      List.mem_filter.mpr ⟨zipped, by simp [nonvoid]⟩
+    have equal : Direct.parameterEqualsArgument parameter argument = true := by
+      cases equal : Direct.parameterEqualsArgument parameter argument with
+      | true => rfl
+      | false =>
+          exact absurd (List.mem_filter.mpr ⟨nonvoidMember, by simp [equal]⟩) assignedMember
+    cases argument with
+    | erased => simp [Direct.parameterEqualsArgument] at equal
+    | type _ impure => cases impure
+    | fvar fvarId =>
+        obtain rfl : parameter.fvarId = fvarId :=
+          @LawfulBEq.eq_of_beq _ Utf8.FVarId.bytesBEq Utf8.FVarId.bytesLawfulBEq _ _ equal
+        have argumentReady : ArgReady scope (.fvar parameter.fvarId) :=
+          Every.of_mem ready (List.of_mem_zip zipped).2
+        exact Scope.addParams_variables (.inr argumentReady)
+
+end JoinedCallee
+
 namespace SelfTailCallee
 
 variable {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -215,8 +371,7 @@ def BodyAt (f : SelfTailCallee program runtime) (frame : Option RootFrame)
 /--
 **The located root at `_start`.** In every frame whose generated state relation, reads of the
 parameters at the lowering state at `_start`, and local allocation hold, the body is an exact
-located root under every continuation: the root runtime invariant of a function entry
-(`AllocationRootRuntimeInvariant.ofFunctionEntry`) with the readiness facts of the callee.
+located root under every continuation (`JoinedCallee.startRootAt`), from unanchored entries.
 -/
 theorem rootAt (f : SelfTailCallee program runtime)
     (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -240,24 +395,8 @@ theorem rootAt (f : SelfTailCallee program runtime)
       (LocatedRoot program runtime projectionIds f.callee.directContext
         f.callee.lowered continuation targetLocals targetTemps allocation targetMemory JoinEnv.empty
         sourceState f.callee.code (f.placement continuation)) := by
-  have environment :
-      RootEnvironment program runtime projectionIds f.callee.directContext
-        f.callee.lowered continuation targetLocals targetTemps allocation JoinEnv.empty sourceState
-        f.callee.code (f.placement continuation) (fun memory => memory = targetMemory) :=
-    ⟨fun _ atEntry => by
-      subst atEntry
-      exact
-        AllocationRootRuntimeInvariant.ofFunctionEntry _ relation f.callee.globals
-          f.callee.globalsCovered f.callee.ready f.callee.origins reads localEntry⟩
-  exact
-    environment.toLocatedEntry rfl f.callee.context_eq f.callee.functionInfo f.callee.active
-      f.callee.value f.callee.functionEmission f.callee.parametersReady
-      f.callee.boxedParametersReady f.callee.labelsUnique
-      LP64ClightContext.sourceIdentifiersInjective f.callee.cNamesReady
-      f.callee.joinResolutionReady f.callee.jumpTypesReady f.callee.selfCallsReady
-      f.callee.partialApplicationsReady f.callee.objectRepresentationsReady
-      f.callee.scalarBoxingReady f.callee.returnTypesReady
-      f.callee.partialApplicationLocalsReady
+  obtain ⟨root⟩ := f.callee.startRootAt projectionIds continuation relation reads localEntry
+  exact ⟨⟨root.singleton, root.located.unanchored⟩⟩
 
 /--
 The runs of the lowered body from `_start` at the root frame `frame`, as a call relation over the
@@ -332,156 +471,6 @@ def RecursiveUnder (f : SelfTailCallee program runtime)
         f.callee.directContext f.callee.lowered continuation continuation targetLocals rootAllocation
         JoinEnv.empty sourceResult f.callee.code []
 
-/-- The emitter context of the body is the one of the declaration. -/
-theorem currentParameters_eq (f : SelfTailCallee program runtime) :
-    f.callee.directContext.currentParameters = f.callee.declaration.params := by
-  rw [f.callee.context_eq]
-
-/-- The function being emitted in the body is the declaration. -/
-theorem currentFunction_eq (f : SelfTailCallee program runtime) :
-    f.callee.directContext.currentFunction = f.callee.declaration.name := by
-  rw [f.callee.context_eq]
-
-/--
-The frame after the assignments of a self tail call of `f` and the callee frame of the call
-agree at every non-`void` parameter: the callee frame `entry` binds the parameters to the
-argument values in a frame without locals, and the frame `bound` after the assignments reads
-each non-`void` parameter with the same value.
--/
-theorem entry_read_eq (f : SelfTailCallee program runtime)
-    {primitives : CertiLean.Runtime.Primitives} {argumentArray : Array (Arg .impure)}
-    {sourceState entryFrame bound entry : CertiLean.Runtime.State}
-    {values assignedValues : List CertiLean.Runtime.Value}
-    (arity :
-      f.callee.directContext.currentParameters.toList.length = argumentArray.toList.length)
-    (evaluated :
-      EvalArgs (CertiLean.Runtime.model primitives) sourceState argumentArray.toList values)
-    (assignedEvaluated :
-      EvalArgs (CertiLean.Runtime.model primitives) sourceState
-        ((selfTailAssignedPairs f.callee.directContext argumentArray).map Prod.snd)
-        assignedValues)
-    (assigned :
-      bindParams (CertiLean.Runtime.model primitives)
-          ((selfTailAssignedPairs f.callee.directContext argumentArray).map Prod.fst)
-          assignedValues sourceState =
-        some bound)
-    (entryBound :
-      bindParams (CertiLean.Runtime.model primitives) f.callee.declaration.params.toList
-          values entryFrame =
-        some entry)
-    {parameter : Param .impure} (member : parameter ∈ f.callee.declaration.params.toList)
-    (nonvoid : parameter.type.isVoid = false) :
-    entry.read parameter.fvarId = bound.read parameter.fvarId := by
-  have currentMember : parameter ∈ f.callee.directContext.currentParameters.toList := by
-    rw [f.currentParameters_eq]
-    exact member
-  obtain ⟨_, zipped⟩ := exists_mem_zip_of_length_eq arity currentMember
-  have nodup := f.parameterNamesNodup
-  rw [← f.currentParameters_eq] at nodup entryBound
-  exact selfTailAssignedPairs_bindParams_read nodup evaluated assignedEvaluated assigned
-    entryBound zipped nonvoid
-
-/--
-**The callee frame of a self tail call of `f` is typed.** When the frame `bound` after the
-assignments is typed and every `void` parameter gets the erased argument
-(`SelfTailVoidErased`), the callee frame `entry` is typed: a non-`void` parameter reads as in
-`bound` (`entry_read_eq`), and a `void` parameter reads the erased value, a tagged value of a
-type emitted as an object pointer.
--/
-theorem entry_typed (f : SelfTailCallee program runtime)
-    {primitives : CertiLean.Runtime.Primitives} {argumentArray : Array (Arg .impure)}
-    {sourceState bound entry : CertiLean.Runtime.State}
-    {values assignedValues : List CertiLean.Runtime.Value}
-    (arity :
-      f.callee.directContext.currentParameters.toList.length = argumentArray.toList.length)
-    (voidErased : SelfTailVoidErased f.callee.directContext argumentArray)
-    (evaluated :
-      EvalArgs (CertiLean.Runtime.model primitives) sourceState argumentArray.toList values)
-    (assignedEvaluated :
-      EvalArgs (CertiLean.Runtime.model primitives) sourceState
-        ((selfTailAssignedPairs f.callee.directContext argumentArray).map Prod.snd)
-        assignedValues)
-    (assigned :
-      bindParams (CertiLean.Runtime.model primitives)
-          ((selfTailAssignedPairs f.callee.directContext argumentArray).map Prod.fst)
-          assignedValues sourceState =
-        some bound)
-    (entryBound :
-      bindParams (CertiLean.Runtime.model primitives) f.callee.declaration.params.toList
-          values (Source.Model.enter sourceState) =
-        some entry)
-    (typed : SourceStateTyped f.callee.directContext bound) :
-    SourceStateTyped f.callee.directContext entry := fun {fvarId} {value} found => by
-  rcases bindParams_read_of_read_eq_some entryBound found with
-    ⟨parameter, member, sameName⟩ | entered
-  · obtain rfl := CertiLean.EmitC.SemanticBridge.fvarId_eq_of_name_eq sameName
-    cases isVoid : parameter.type.isVoid with
-    | false =>
-        rw [f.entry_read_eq arity evaluated assignedEvaluated assigned entryBound member
-          isVoid] at found
-        exact typed found
-    | true =>
-        have currentMember : parameter ∈ f.callee.directContext.currentParameters.toList := by
-          rw [f.currentParameters_eq]
-          exact member
-        obtain ⟨argument, zipped⟩ := exists_mem_zip_of_length_eq arity currentMember
-        obtain ⟨erased, emission⟩ := voidErased _ zipped isVoid
-        have nodup := f.parameterNamesNodup
-        rw [← f.currentParameters_eq] at nodup entryBound
-        have none :
-            ((f.callee.directContext.currentParameters.toList.zip argumentArray.toList).filter
-              fun _ => false) = [] := by
-          simp
-        obtain ⟨argumentValue, argumentEvaluated, entryRead, -⟩ :=
-          bindParams_filter_read (fun _ => false) (keptValues := []) (state := sourceState)
-            (bound := sourceState) nodup evaluated (by rw [none]; exact .nil)
-            (by rw [none]; rfl) entryBound zipped
-        dsimp only at erased
-        subst erased
-        obtain rfl := EvalArg.erased_value argumentEvaluated
-        rw [entryRead] at found
-        obtain rfl := Option.some.inj found
-        exact ⟨parameter.type, f.callee.parameterTypes parameter member, .tagged 0 _ emission⟩
-  · simp [Source.Model.enter, CertiLean.Runtime.State.read] at entered
-
-/-- A non-`void` parameter of `f` is in the scope after the assignments of a self tail call whose
-arguments are in the scope `scope`: it is assigned, or it is its own argument. -/
-theorem addParams_variables_of_mem (f : SelfTailCallee program runtime)
-    {argumentArray : Array (Arg .impure)} {scope : Scope}
-    (arity :
-      f.callee.directContext.currentParameters.toList.length = argumentArray.toList.length)
-    (ready : Every (ArgReady scope) argumentArray.toList)
-    {parameter : Param .impure} (member : parameter ∈ f.callee.declaration.params.toList)
-    (nonvoid : parameter.type.isVoid = false) :
-    (scope.addParams
-        ((selfTailAssignedPairs f.callee.directContext argumentArray).map Prod.fst)).variables
-      parameter.fvarId := by
-  have currentMember : parameter ∈ f.callee.directContext.currentParameters.toList := by
-    rw [f.currentParameters_eq]
-    exact member
-  obtain ⟨argument, zipped⟩ := exists_mem_zip_of_length_eq arity currentMember
-  by_cases assignedMember :
-      (parameter, argument) ∈ selfTailAssignedPairs f.callee.directContext argumentArray
-  · exact Scope.addParams_variables
-      (.inl (List.mem_map.mpr ⟨parameter, List.mem_map.mpr ⟨_, assignedMember, rfl⟩, rfl⟩))
-  · have nonvoidMember :
-        (parameter, argument) ∈ selfTailNonvoidPairs f.callee.directContext argumentArray :=
-      List.mem_filter.mpr ⟨zipped, by simp [nonvoid]⟩
-    have equal : Direct.parameterEqualsArgument parameter argument = true := by
-      cases equal : Direct.parameterEqualsArgument parameter argument with
-      | true => rfl
-      | false =>
-          exact absurd (List.mem_filter.mpr ⟨nonvoidMember, by simp [equal]⟩) assignedMember
-    cases argument with
-    | erased => simp [Direct.parameterEqualsArgument] at equal
-    | type _ impure => cases impure
-    | fvar fvarId =>
-        obtain rfl : parameter.fvarId = fvarId :=
-          @LawfulBEq.eq_of_beq _ Utf8.FVarId.bytesBEq Utf8.FVarId.bytesLawfulBEq _ _ equal
-        have argumentReady : ArgReady scope (.fvar parameter.fvarId) :=
-          Every.of_mem ready (List.of_mem_zip zipped).2
-        exact Scope.addParams_variables (.inr argumentReady)
-
 /--
 **The restart of a self tail call of `f`**, at every root frame `frame` and over every primitives
 `primitives`. For every call relation `calls` whose calls are in `f.StartRuns frame primitives`,
@@ -516,7 +505,7 @@ theorem restart (f : SelfTailCallee program runtime) {frame : Option RootFrame}
   intro preserved
   have length :
       f.callee.declaration.params.toList.length = values.length := by
-    rw [← f.currentParameters_eq, arity]
+    rw [← f.callee.currentParameters_eq, arity]
     exact (EvalArgs.length_eq evaluated).symm
   obtain ⟨entry, entryBound⟩ :=
     bindParams_exists_of_length_eq
@@ -534,12 +523,13 @@ theorem restart (f : SelfTailCallee program runtime) {frame : Option RootFrame}
             List.mem_map.mp ((Scope.of_addParams_variables inScope).resolve_right id)
           obtain ⟨member, nonvoid⟩ := List.mem_filter.mp kept
           replace nonvoid : parameter.type.isVoid = false := by simpa using nonvoid
-          rw [f.entry_read_eq arity evaluated assignedEvaluated bound entryBound member
+          rw [f.callee.entry_read_eq arity evaluated assignedEvaluated bound entryBound member
             nonvoid] at found
           obtain ⟨origin⟩ := f.callee.origins.nonempty_of_mem kept
           exact
             ⟨(assigned.finalReads.capture
-                (f.addParams_variables_of_mem arity ready member nonvoid) found).relocateToOrigin
+                (f.callee.addParams_variables_of_mem arity ready member nonvoid)
+                found).relocateToOrigin
               assigned.finalLocalEntry.loweringIdentifiers origin f.callee.loweringIdentifiers⟩) }
   obtain ⟨entryHeap, entryNext⟩ :=
     CertiLean.Runtime.State.heap_next_of_bindParams entryBound
@@ -553,10 +543,11 @@ theorem restart (f : SelfTailCallee program runtime) {frame : Option RootFrame}
     ⟨f.callee.loweringIdentifiers, assigned.finalLocalEntry.localNamesInjective,
       assigned.finalLocalEntry.localBlocksInjective, assigned.finalLocalEntry.functionAllocation⟩
   have typed : SourceStateTyped f.callee.directContext entry :=
-    f.entry_typed arity voidErased evaluated assignedEvaluated bound entryBound assigned.finalTyped
+    f.callee.entry_typed arity voidErased evaluated assignedEvaluated bound entryBound
+      assigned.finalTyped
   obtain ⟨traces, targetValue, finalMemory, steps, ⟨finalAllocation, extension, related,
       valueRelated⟩, kept, resultTyped⟩ :=
-    runs _ _ _ _ _ call f.currentFunction_eq continuation.callContinuation targetLocals
+    runs _ _ _ _ _ call f.callee.currentFunction_eq continuation.callContinuation targetLocals
       assigned.finalTemps assigned.finalAllocation rootAllocation assigned.finalMemory entry
       ((Source.bindParams_withCall (rt := CertiLean.Runtime.model primitives) calls _ _
         _).symm.trans entryBound)

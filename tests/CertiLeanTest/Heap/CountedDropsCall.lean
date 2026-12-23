@@ -28,7 +28,7 @@ Instances of the premises of `MpzGhost.Framed.countedDropsCallRun` and
 * `return_liftDrops`: the body `return x`, certified with no checked decrement, is certified at
   `drops = true` (`CalleeBodyReadyWith.liftDrops`).
 * `dropReturn_checkAtWith`: the body validator at `drops = true` takes `dec x 1 true false none;
-  return y` and certifies it by `CalleeBodyReadyWith.checkedDec` (`BodyModule.checkAtWith_sound`).
+  return y` and certifies it by `BodyReadyWith.checkedDec` (`BodyModule.checkAtWith_sound`).
 
 They are examples; the theorems they instantiate hold for every program.
 -/
@@ -121,7 +121,7 @@ theorem emptyModule_callsRefineOn
     (fun _ member => nomatch member) (countedBigArguments_dropsPre [])
     (fun _ member => nomatch member)
 
-/-- The body `return x` certified at `drops = false` (`CalleeBodyReadyWith.return`) is certified
+/-- The body `return x` certified at `drops = false` (`BodyReadyWith.return`) is certified
 at `drops = true` (`CalleeBodyReadyWith.liftDrops`), at every program and module. -/
 theorem return_liftDrops
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -141,7 +141,7 @@ theorem return_liftDrops
 /-- The body validator at `drops = true` takes the nonpersistent checked decrement of
 `dec x 1 true false none; return y` (witness `.rc .leaf`) at every profile with the release
 facts and the decrement steps, and `BodyModule.checkAtWith_sound` certifies the body by
-`CalleeBodyReadyWith.checkedDec`, at every program and module. -/
+`BodyReadyWith.checkedDec`, at every program and module. -/
 theorem dropReturn_checkAtWith
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
@@ -160,7 +160,7 @@ theorem dropReturn_checkAtWith
       true module.statics module.cells false true (.dec x 1 true false none (.return y)) :=
   BodyModule.checkAtWith_sound (profile := profile) (.rc .leaf) _
     (fun _ member => by simp [BodyWitness.holes] at member)
-    (by simp [BodyModule.checkAtWith, release, decrement])
+    (by simp [BodyModule.checkAtWith, BodyModule.checkBody, release, decrement])
 
 end CertiLeanTest.Heap.CountedDropsCall
 

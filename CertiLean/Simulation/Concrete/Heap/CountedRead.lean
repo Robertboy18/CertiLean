@@ -486,7 +486,7 @@ theorem countedEntryCalls
                 obtain ⟨_, bound⟩ :=
                   ParametersTyped.bindParams_exists (primitives := primitives) typed state
                 exact bindParams_length_eq_of_some bound)
-              (GeneratedCallee.parameters_length _)⟩)
+              (JoinedCallee.parameters_length _)⟩)
           fits)
         (module.refineEntriesAbove nonvoid closed
           (fun signature_eq typed call =>
@@ -744,7 +744,7 @@ theorem CountedReadModule.exists_of_callees {counted : Bool}
         counted signatures pointers cells value := by
   obtain ⟨signatures, facts, unnamed, named⟩ :=
     CallSignature.exists_of_callees
-      (fun callee =>
+      (fun callee : GeneratedCallee program runtime =>
         CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
             counted pointers cells false false callee.code ∧
           ∀ reserved allocation memory, above reserved allocation memory →

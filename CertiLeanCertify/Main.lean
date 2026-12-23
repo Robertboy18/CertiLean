@@ -15,12 +15,13 @@ import CertiLeanCertify.Residual
 import CertiLeanCertify.Statement
 import CertiLeanCertify.TrustPolicy
 import CertiLeanCertify.Report
+import CertiLeanCertify.Selection
 
 /-!
 # `lake exe certify`
 
 `lake exe certify [--json] [--statements] [--strict] [--timings] [--ground] [--ground-batch <n>] [--blockers]
-[--auxiliaries] [--linked-heartbeats <n>] [--package <Package>] <Module>`
+[--functions FILE | --shard I/N] [--auxiliaries] [--linked-heartbeats <n>] [--cells-heartbeats <n>] [--package <Package>] <Module>`
 elaborates
 the source of the module `<Module>` (found under the working directory, then `tests/`, then the
 toolchain's `src/lean/`) with the module's own imports, as a module of the Lake package
@@ -34,7 +35,11 @@ for its current recording (on the call route, the closure route and the header r
 JSON report gives it the field `"certificate": "computes"`; at a level-(3) header row its
 level-(3) theorem `f.certified.total` alone, with `"certificate": "total"`; `Certified.kind`), and
 *not certified* otherwise, with the phase and
-the reason. A function is certified only when the kernel checks again, in the environment of
+the reason. When a last pass of the decision (`Verdict.Last`, the counted route among them) gives a
+reason too, the JSON object of the function has the field `lastPasses`: the name, the phase and the
+reason of each of these passes, with `"linked": true` when the functions of other modules were
+linked for it.
+A function is certified only when the kernel checks again, in the environment of
 the module's imports, the declarations of the module that the function and the constants of the
 module named like its certificates depend on, the proofs of theorems included (`replayClosure`):
 a declaration that the module adds without the kernel's check, as under
@@ -87,6 +92,17 @@ of the linked functions, which certify certifies as functions of that file,
 as it does the functions of the module that the function calls. No check compares those bodies with
 the C code that the modules of the callees compiled (an `.olean` stores no impure body), so such a
 certificate says nothing about the object code of those modules.
+
+A certified function that reads once cells also gets the claim from its filled once cells when the
+counted route states it (`Tactic.Certify.withFilledCells`). That step has an account of its own: its
+heartbeats count neither in the costs of the function nor toward `--linked-heartbeats` or
+`--publication-budget`, so the verdict of the decision and its cost are those without the step. Its
+limit (`--cells-heartbeats <n>`, in thousands, default 4000000, 0 for no limit but the one of the
+decision) is never above the limit of the decision, and a step past it adds no claim. The
+certificates that the module stores are compared after the step with the generated ones
+(`checkCertificate`): a stored claim that the step does not add, as under a lower limit than the one
+the module was elaborated with, rejects the function. Under `--timings` the standard error gets the
+sum of these steps for the module, those before a rejection included (`ownAccountHeartbeats`).
 
 The record phase runs in the environment after certify's own compilation of the module
 (`recordDeclaration`, `compileControlled`, below), the bridge phase in the module's environment
@@ -174,7 +190,7 @@ to `lean_usize_of_nat` and `lean_int8_of_nat` to `lean_isize_of_nat` and the `of
 of `lean_unbox` and of the slow paths such as `lean_uint8_of_big_nat` and `lean_int8_of_big_int`
 are among the external C functions (`ofNatExterns`), the `Int` arithmetic `lean_int_neg`,
 `lean_int_add`, `lean_int_sub` and `lean_int_mul` and the conversions `lean_int8_to_int` to
-`lean_int32_to_int` that the lowered C file defines by their bodies (`ofNatBodies`,
+`lean_isize_to_int` that the lowered C file defines by their bodies (`ofNatBodies`,
 `ToClight.intArithBodies`, `ToClight.toIntBodies`, with `lean_scalar_to_int64` and
 `lean_int64_to_int`),
 whose calls of the adapted `lean_is_scalar`, of `lean_unbox`, of the slow paths such as
@@ -263,8 +279,11 @@ gets the number of nodes of its impure LCNF body and the cost of every step
 (`StepCost`): wall-clock milliseconds, heartbeats, the kernel's share of both,
 and the size of the declarations the step adds; in the plain output as a line
 `costs: ...` after the function's line, in JSON as the fields `nodes` and
-`costs`; and the standard error gets a line `certify: elaborated <Module> in <ms> ms` after
-the elaboration of the module, followed by a line `certify: compiled <Module> again from its final
+`costs`, and apart from the total the cost of the step for the claim from the filled once cells
+(`Certified.cells?`, in JSON the field `cellsCost`; the field `cellsHeartbeats`, and a line after a
+rejection, give the heartbeats of all such steps); and the standard error gets a line
+`certify: elaborated <Module> in <ms> ms` after the elaboration of the module, followed by a line
+`certify: compiled <Module> again from its final
 definitions in <ms> ms` with the time of `compileControlled`, and a line
 `certify: <f> in <ms> ms` after each function, as they finish, so that a run stopped by a time limit
 shows where its time went. Without it the output does not depend on timings, so it can be compared
@@ -293,6 +312,16 @@ fails leaves the environment as before, and the declarations that no batch certi
 alone. With `--timings` the standard error gets a line
 `certify: ground batch of <k> (<d> declarations): <c> certified in <ms> ms` for each batch, with
 `; split` after it when the failed batch is tried again as its halves.
+
+`--functions FILE` selects one function name per line (unknown or ambiguous names are errors).
+`--shard I/N` selects rows I, I+N, … in one-based report order. The two options are exclusive.
+Each run checks the whole module and its trust policy. With `--blockers`, each includes the full
+auxiliary list. Counts and `--strict` concern the selected rows and the module's trust policy.
+The driver also decides the targets of selected functions with `@[implemented_by]`. In a module
+with certificate names, only the decisions tell which declarations are separate rows, so the
+selection there takes place after deciding all functions. Each shard has its own linked publication
+budget (`--publication-budget`, default 9000000). A retry that a whole run skips may succeed in
+a shard. Compare runs with the same partition.
 
 The report states its trust policy after the trusted base (`TrustPolicy`): the names of the
 trusted base beyond `propext`, `Classical.choice` and `Quot.sound`, the other trusted axioms and
@@ -334,6 +363,7 @@ namespace CertiLeanCertify
 
 /-- The options of a run. -/
 structure Arguments where
+  selection : Selection String := .all
   json : Bool := false
   statements : Bool := false
   strict : Bool := false
@@ -395,6 +425,10 @@ structure Arguments where
   default is about 4,400 s of one core and its reserve about 1,500 s more, which is an estimate, not
   a bound on time. -/
   publicationBudget : Nat := 9000000
+  /-- The limit of heartbeats, in thousands, of the step that adds the claim from the filled once cells
+  of a function to its verdict (`--cells-heartbeats <n>`), when given; else the default of the option
+  `certified.cellsHeartbeats`, which it sets (0: no limit but the one of the decision). -/
+  cellsHeartbeats? : Option Nat := none
 
 /-- Read the command line. -/
 def parseArguments : List String → Arguments → Option Arguments
@@ -406,12 +440,20 @@ def parseArguments : List String → Arguments → Option Arguments
   | "--ground" :: rest, parsed => parseArguments rest { parsed with ground := true }
   | "--blockers" :: rest, parsed => parseArguments rest { parsed with blockers := true }
   | "--auxiliaries" :: rest, parsed => parseArguments rest { parsed with auxiliaries := true }
+  | "--functions" :: file :: rest, parsed =>
+      (Selection.parse? parsed.selection "--functions" file).bind fun selection =>
+        parseArguments rest { parsed with selection }
+  | "--shard" :: part :: rest, parsed =>
+      (Selection.parse? parsed.selection "--shard" part).bind fun selection =>
+        parseArguments rest { parsed with selection }
   | "--ground-batch" :: size :: rest, parsed =>
       size.toNat?.bind fun size => parseArguments rest { parsed with groundBatch := size }
   | "--linked-heartbeats" :: limit :: rest, parsed =>
       limit.toNat?.bind fun limit => parseArguments rest { parsed with linkedHeartbeats := limit }
   | "--publication-budget" :: limit :: rest, parsed =>
       limit.toNat?.bind fun limit => parseArguments rest { parsed with publicationBudget := limit }
+  | "--cells-heartbeats" :: limit :: rest, parsed =>
+      limit.toNat?.bind fun limit => parseArguments rest { parsed with cellsHeartbeats? := some limit }
   | "--package" :: package :: rest, parsed =>
       parseArguments rest { parsed with package? := some package }
   | "--allow-axiom" :: name :: rest, parsed =>
@@ -1437,58 +1479,64 @@ it (the rerun with the module's proof of the residual in `generateVerdict`, and 
 the report the linked retry); only
 when that verdict is a rejection and `seen` marks a pass whose test holds, `decideFunction` at
 `.passes seen` from `certifying` with the names copied and adapted before `old`, in its own
-heartbeats (`Context.run`). When none of these passes certifies `name`, the counted route decides it
-once more with the functions of other modules linked, as in the linked retry of `old`
-(`generateVerdict` at `source`, the environment they are linked from), when that retry marked the
-route in `linkedSeen`, under the heartbeats `linkedLimit`. The result is the verdict of the first
-pass that certifies `name`, with the linked functions, else that of `old` with the names `old` copied
-and adapted. So a function that `old` certifies keeps its verdict, and every route of `old` runs
-before any pass. With `timings`, the passes it decides `name` at. -/
+heartbeats (`Context.run`). When these passes reject `name` too and the linked retry of `old` marked
+the pass `counted` or `applied` in its second list, these two alone decide `name` with the functions
+of other modules linked (`linking?`: the context of a linked retry and the environment it links
+from). The result is the first verdict that certifies `name`, with its linked functions, else that
+of `old` with the names `old` copied and adapted and with the reasons of the passes
+(`Rejection.passes`), of those with linked functions too (`PassRejection.linked`). So a function
+that `old` certifies keeps its verdict, and every route of `old` runs before any pass. With
+`timings`, the passes it decides `name` at. -/
 private def decideLast (context : Context) (moduleEnv : Environment) (provenance : Provenance)
     (certifying : Option Environment) (copied adapted : IO.Ref NameSet) (existing : Array Name)
-    (name : Name) (timings : Bool) (source : Environment) (linkedSeen : Verdict.Last.Seen)
-    (linkedLimit : Nat)
-    (old : Verdict.Last.Seen → IO (Verdict × Option Environment × Array Name)) :
+    (name : Name) (timings : Bool) (linking? : Option (Context × Environment))
+    (old : Verdict.Last.Seen → Verdict.Last.Seen → IO (Verdict × Option Environment × Array Name)) :
     IO (Verdict × Option Environment × Array Name) := do
   let copiedBefore ← copied.get
   let seen ← IO.mkRef []
-  let (verdict, env, linked) ← old seen
-  let .rejected _ := verdict | return (verdict, env, linked)
-  let passes := ((← seen.get).filter (·.2 ())).map fun
-    | (.fieldMembers, _) => "fieldMembers" | (.registry, _) => "registry" | (.arrays, _) => "arrays"
-    | (.counted, _) => "counted"
-  linkedSeen.modify (·.filter fun (pass, applies) => pass == .counted && applies ())
-  let linkable := !(← linkedSeen.get).isEmpty
-  if passes.isEmpty && !linkable then return (verdict, env, linked)
-  if timings then IO.eprintln s!"certify: {name} decided again at the last passes {passes.eraseDups}\
-    {if linkable then ", with the linked functions of other modules at the counted route" else ""}"
+  let linkedSeen ← IO.mkRef []
+  let (verdict, env, linked) ← old seen linkedSeen
+  let .rejected first := verdict | return (verdict, env, linked)
+  linkedSeen.modify (·.filter fun (pass, _) => pass == .counted || pass == .applied)
   let copiedAfter ← copied.get
   let adaptedAfter ← adapted.get
-  let decide (context : Context) (linking : Option (IO.Ref (Array Name) × Environment × Option Name))
-      (seen : Verdict.Last.Seen) : IO (Option (Certified × Option Environment)) := do
+  let linkedRef ← IO.mkRef (#[] : Array Name)
+  let mut tried := first.passes
+  let attempts := (context, none, seen) :: (linking?.map fun (retry, source) =>
+    (retry, some (linkedRef, source, none), linkedSeen)).toList
+  for (context, linking, seen) in attempts do
+    let marks ← seen.get
+    let passes := ((marks.filter (·.holds)).map (·.1.text)).eraseDups
+    if passes.isEmpty then
+      tried := tried ++ (Verdict.Last.untaken marks).map ({ · with linked := linking.isSome })
+      continue
+    if timings then
+      IO.eprintln s!"certify: {name} decided again at the last passes {passes}\
+        {if linking.isSome then " with the linked functions of other modules" else ""}"
     copied.set copiedBefore
     adapted.modify (·.erase name)
-    try
-      let (.certified c, passedEnv) ← decideFunction context moduleEnv provenance certifying copied
-          adapted existing name linking (.passes seen) | return none
-      return some (c, passedEnv)
-    catch error =>
-      let some _ ← decisionLimit? error | throw error
-      return none
-  unless passes.isEmpty do
-    if let some (c, passedEnv) ← decide context none seen then
-      return (.certified c, passedEnv, #[])
-  if linkable then
-    let linkedRef ← IO.mkRef (#[] : Array Name)
-    if let some (c, passedEnv) ← decide { context with maxHeartbeats := linkedLimit }
-        (some (linkedRef, source, none)) linkedSeen then
-      return (.certified c, passedEnv, ← linkedRef.get)
-  copied.set copiedAfter
-  adapted.set adaptedAfter
-  return (verdict, env, linked)
+    let passed ← try
+        Except.ok <$> decideFunction context moduleEnv provenance certifying copied adapted existing
+          name linking (.passes seen)
+      catch error =>
+        let some limit ← decisionLimit? error | throw error
+        pure (.error limit)
+    -- The passes together, when no pass gave a reason of its own.
+    let together (phase reason : String) : PassRejection :=
+      { pass := ", ".intercalate passes, phase, reason }
+    let rejected ← match passed with
+      | .ok (.certified c, passedEnv) => return (.certified c, passedEnv, ← linkedRef.get)
+      | .ok (.rejected why, _) =>
+        pure (if why.passes.isEmpty then #[together why.phase why.reason] else why.passes)
+      | .error limit => pure #[together runtimePhase limit]
+    tried := tried ++ rejected.map ({ · with linked := linking.isSome })
+    copied.set copiedAfter
+    adapted.set adaptedAfter
+  return (.rejected { first with passes := tried }, env, linked)
 
 /-- Certify the functions of the module and print the report; the exit code. -/
 def run (arguments : Arguments) : IO UInt32 := do
+  let some selection ← arguments.selection.read | return 2
   let sysroot ← findSysroot
   let localPath ← sourceOf arguments.module
   let some path ← (match localPath with
@@ -1500,6 +1548,9 @@ def run (arguments : Arguments) : IO UInt32 := do
   let input ← IO.FS.readFile path
   let started ← IO.monoMsNow
   let options := Elab.async.set {} false
+  let decisionOptions := if arguments.ground then certified.ground.set options true else options
+  let decisionOptions := arguments.cellsHeartbeats?.elim decisionOptions
+    (certified.cellsHeartbeats.set decisionOptions)
   let inputCtx := Parser.mkInputContext input path.toString
   let (header, parserState, messages) ← Parser.parseHeader inputCtx
   let header : HeaderSyntax := header
@@ -1510,8 +1561,7 @@ def run (arguments : Arguments) : IO UInt32 := do
       | none => if localPath.isSome then manifestPackage? else pure none)
     (headerStx? := header)
   let context : Context :=
-    { fileName := path.toString, fileMap := inputCtx.fileMap,
-      options := if arguments.ground then certified.ground.set options true else options }
+    { fileName := path.toString, fileMap := inputCtx.fileMap, options := decisionOptions }
   -- The certifying environment is imported here, after the module's imports and before its first
   -- command: code that the module runs while it elaborates comes later, so it cannot change the
   -- .olean files certify checks the certificates with before certify reads them (the threat
@@ -1557,7 +1607,14 @@ def run (arguments : Arguments) : IO UInt32 := do
   -- generates, the same declaration (`sameCopy`, or `sharedAgrees` for the sections), is not
   -- listed (`generated`, `sections`); one under a name that certification generates, but a
   -- different declaration, gets an entry, not certified.
-  let (named, plain) := functions.partition fun name => (certificateOwner? name).isSome
+  -- A pre-existing certificate may suppress a generated row or add an orphan below.
+  -- In that case only the final entries give the positions in the report.
+  let early := certificates.isEmpty
+  let some selected ← (if early then selection else .all).resolve functions | return 2
+  let inputs := match selection with
+    | .all => functions
+    | _ => if early then Selection.inputs moduleEnv functions selected else functions
+  let (named, plain) := inputs.partition fun name => (certificateOwner? name).isSome
   let mut generated : NameSet := {}
   -- The constants `f.certified.sections` of the module, with `f.certified` and their suffix, when the
   -- certification of `f` generates the sections it shares among the functions of the module:
@@ -1588,6 +1645,9 @@ def run (arguments : Arguments) : IO UInt32 := do
   let mut entries : Array Entry := #[]
   -- The linked publication retries of the module (`publicationBudget`).
   let publications ← IO.mkRef ({} : Retries)
+  -- The heartbeats so far of the steps for the claims from filled once cells: an account of its
+  -- own, which no budget counts, whatever becomes of the verdict after such a step.
+  let cellsStart ← ownAccountHeartbeats.get
   for name in plain ++ named do
     -- Lean gives the anonymous name to a definition declared under a name that ends in `_hyg`.
     if name.isAnonymous then
@@ -1628,13 +1688,13 @@ def run (arguments : Arguments) : IO UInt32 := do
     -- A runtime exception of the decision rejects `name` alone: the constants that the
     -- attempt copied are not in `certifying`, which stays the environment before it.
     let copiedBefore ← copied.get
-    -- The decision without the last passes, which marks them in `seen`, its linked retry, and
-    -- the passes only after both rejected `name` (`decideLast`).
-    -- The linked retry marks the passes that its recording may take in `linkedSeen`.
-    let linkedSeen : Verdict.Last.Seen ← IO.mkRef []
+    -- The decision without the last passes, which marks them in `seen`, its linked retry, which
+    -- marks them in `linkedSeen`, and the passes only after both rejected `name` (`decideLast`).
+    let cellsBefore ← ownAccountHeartbeats.get
     let (verdict, env, linked) ← decideLast context moduleEnv provenance certifying copied adapted
-        existing name arguments.timings linkSource linkedSeen (1000 * arguments.linkedHeartbeats)
-        fun seen => do
+        existing name arguments.timings
+        (some ({ context with maxHeartbeats := arguments.linkedHeartbeats * 1000 }, linkSource))
+        fun seen linkedSeen => do
       let (verdict, env) ← try
           decideFunction context moduleEnv provenance certifying copied adapted existing name none
             (.old seen)
@@ -1660,7 +1720,9 @@ def run (arguments : Arguments) : IO UInt32 := do
         if arguments.timings then
           IO.eprintln s!"certify: {name} keeps its first verdict: the publication budget is spent"
       let tryLink := match verdict with
-        | .rejected _ => !others.isEmpty
+        -- An extern may resolve to a Lean body under its exported C symbol, even when
+        -- the caller has no ordinary callee in another module.
+        | .rejected _ => !others.isEmpty || !externs.isEmpty
         | .certified _ => publication && fits
       let helper? := match verdict with
         | .certified c => if others.size > 1 then c.publicationHelper? else none
@@ -1729,6 +1791,7 @@ def run (arguments : Arguments) : IO UInt32 := do
               copied.set copiedAfter
               adapted.set adaptedAfter
               pure (verdict, env, #[])
+    let cellsHeartbeats := ((← ownAccountHeartbeats.get) - cellsBefore) / 1000
     -- The theorems that the certification of `name` added, whatever the step that added them.
     let copiedNames ← copied.get
     let added := match certifying, env with
@@ -1809,40 +1872,56 @@ def run (arguments : Arguments) : IO UInt32 := do
     let unlisted? := match header with
       | .ok _ => none
       | .error reason => some reason
-    let mut headerRow? : Option (String × Name × Bool × Bool) := none
-    if let (.certified certified, some env) := (verdict, certifying) then
-      if certified.fragment == headerFragment then
-        let row? := match (← context.run env (headerRowOf? name)).1 with
-          | some (symbol, row) => some (symbol, row, false)
-          | none => none
-        let row? := row? <|> ((← context.run env (totalRowOf? name)).1.map
-          fun (symbol, row) => (symbol, row, true))
-        if let some (symbol, row, total) := row? then
-          let platform := (← context.run env (do hasPlatformPremise (← getConstInfo row).type)).1
-          headerRow? := some (symbol, row, platform, total)
+    let headerRow? : Option HeaderRow ← match verdict, certifying with
+      | .certified certified, some env =>
+        if certified.fragment == headerFragment then
+          Prod.fst <$> context.run env (CertiLean.Tactic.Certify.headerRow? name)
+        else pure none
+      | _, _ => pure none
+    -- A claim about an inline body has the body defined and the functions that it calls external.
+    let (defined, external, contractTexts) := match headerRow? with
+      | some row =>
+          if row.kind == CertificateKind.refines then
+            (externs, #[], row.contracts.toArray.map headerText)
+          else (defined, external, #[])
+      | none => (defined, external, #[])
+    let claim? ← match verdict, certifying with
+      | .certified certified, some env =>
+        pure (some (← context.run env (reportedClaim name certified.refines added)).1)
+      | _, _ => pure none
+    -- The report puts the claim at any memory first when the memories of the principal claim of the
+    -- decision cannot hold what the function takes (`reportedClaim`).
+    if let (.certified certified, some claim) := (verdict, claim?) then
+      verdict := .certified { certified with refines := claim.principal }
     let mut imageParameters := #[]
     if let (.certified certified, some env) := (verdict, certifying) then
       if imageClaim env certified.refines then
         imageParameters := (← context.run env (parameterLayouts name)).1
     let mut domains : Array String := #[]
     if let (.certified certified, some env) := (verdict, certifying) then
-      domains := (← context.run env
-        (CertiLean.Tactic.Header.stepDomains (externs.map (·.1)))).1
-      -- The restrictions of the source steps of the runtime tables that the claim names.
+      -- The claim of an inline body may state a step of its own instead of the step `Prim`.
+      let primitive := !headerRow?.any (·.kind == CertificateKind.refines) ||
+        (env.find? certified.refines).any
+          (·.type.getUsedConstants.contains ``CertiLean.Source.Model.Prim)
+      if primitive then
+        domains := (← context.run env
+          (CertiLean.Tactic.Header.stepDomains (externs.map (·.1)))).1
+      -- The restrictions of the source steps of the runtime tables that the claim names, and of the
+      -- step of the row of an inline body.
       domains := domains ++
-        (← context.run env (claimDomains certified.refines (externs.map (·.1)))).1
+        (← context.run env (claimDomains certified.refines (externs.map (·.1)))).1 ++
+        (← context.run env (rowDomains certified.refines name)).1
+    let argumentDomains := (claim?.map (·.domains)).getD #[]
+    domains := domains ++ argumentDomains.map (·.text)
     let (reached?, trees?, premises, classified, level1Scope, reachedMemories?, coldClaim?,
-        initialClaim?, reachedInitial?) :=
-      match verdict, certifying with
-      | .certified certified, some env =>
-        let selected := claimTheorem env certified.refines (some added)
-        let ((premises?, scope), memories) := claimReportWithReached env selected
-        (if selected == certified.refines then none else some selected,
-          claimTrees? certified.refines added, premises?.getD #[],
-          premises?.isSome, scope, memories, claimCold? env certified.refines,
+        initialClaim?, reachedInitial?, reported?) :=
+      match verdict, certifying, claim? with
+      | .certified certified, some env, some claim =>
+        (claim.beside?, claimTrees? certified.refines added, claim.premises?.getD #[],
+          claim.premises?.isSome, claim.scope, claim.memories?, claimCold? env certified.refines,
           claimOnceInitial? env certified.refines,
-          claimReachedInitial? env certified.refines (some added))
-      | _, _ => (none, none, #[], true, "", none, none, none, none)
+          claimReachedInitial? env certified.refines (some added), some (env, claim.reported))
+      | _, _, _ => (none, none, #[], true, "", none, none, none, none, none)
     -- Only report a warm total proved during this certification. A declaration with
     -- the same suffix in an imported module does not establish this claim.
     let warmTotal? := match verdict, certifying with
@@ -1853,12 +1932,15 @@ def run (arguments : Arguments) : IO UInt32 := do
         unless info.type.isAppOfArity ``Scale.WarmTotal 9 do return none
         return some theoremName
       | _, _ => none
+    -- The claims beside the principal one (`besideClaims`).
+    let besides := (claim?.map (·.others)).getD []
     -- The claims that the verdict lists, with their roles in the report.
     let roles : List (String × Name) := match verdict with
       | .rejected _ => []
       | .certified certified =>
         [(certified.kind.text, certified.refines)] ++
           reached?.toList.map ("reached", ·) ++
+          (claimFilled? certified.refines added).toList.map ("filled", ·) ++
           trees?.toList.map ("trees", ·) ++
           certified.returns?.toList.map ("returns", ·) ++
           certified.returnsAtCalls?.toList.map ("returnsAtCalls", ·) ++
@@ -1868,17 +1950,24 @@ def run (arguments : Arguments) : IO UInt32 := do
           coldClaim?.toList.map (fun row => ("cold", row.1)) ++
           initialClaim?.toList.map (fun row => ("initial", row.1)) ++
           reachedInitial?.toList.map (fun row => ("reachedInitial", row.1)) ++
-          headerRow?.toList.map (fun row => ("headerRow", row.2.1))
+          headerRow?.toList.map (fun row => ("headerRow", row.row))
     -- The premises of the claims that the verdict lists whose premises `premises` does not give
-    -- (`listedRoles`), and of the claim from the initial cells when the certification added it
-    -- beside another principal claim.
-    let listed := match verdict, certifying with
-      | .certified certified, some env =>
-        let cells := ns ++ `refines_initial_cells
-        let initialCells := if added.contains cells && cells != certified.refines then
-          [("initialCells", cells)] else []
-        listedPremises env (listedRoles (roles ++ initialCells) (reached?.getD certified.refines))
-      | _, _ => #[]
+    -- (`listedRoles`), and of those beside the principal claim, with the initializers that run by
+    -- the hypothesis of a claim from filled cells, and the memories of the claims that no other
+    -- line gives.
+    let (listed, runs, scopes) := match reported? with
+      | some (env, reported) =>
+          let claims := listedRoles (roles ++ besides) reported
+          let unread := listedRoles (reached?.toList.map ("reached", ·) ++ besides) reported
+          (listedPremises env claims, listedRuns env claims, listedScopes env unread)
+      | none => (#[], #[], #[])
+    if let some (env, _) := reported? then
+      domains := domains ++ defaultArmDomains env ((roles ++ besides).map (·.2))
+    -- What the listed claims assume about the runs of the functions of closures.
+    let closuresRun ← match verdict, certifying with
+      | .certified _, some env =>
+        pure (← context.run env (closureRunRows (roles ++ besides) (reported?.map (·.2)))).1
+      | _, _ => pure #[]
     let statements? ← if arguments.statements then do
       match verdict with
       | .rejected _ => pure none
@@ -1887,14 +1976,15 @@ def run (arguments : Arguments) : IO UInt32 := do
         -- The claim with releases of owned objects of any kind (`ReleasedRoute.beside`), which is
         -- beside the principal claim when the other claims of its route hold too.
         let released := ns ++ `released
-        let listed := if added.contains released then roles ++ [("released", released)] else roles
+        let listed := roles ++ besides ++
+          if added.contains released then [("released", released)] else []
         let (rows, _) ← context.run env <| listed.eraseDups.toArray.mapM fun (role, thm) =>
           liftM (Statement.observe role thm)
         pure (some rows)
     else pure none
     entries := entries.push
       { name, implementation? := if code == name then none else some code,
-        verdict, externs := external.map externText ++ natExterns ++ ofNatTexts ++
+        verdict, externs := external.map externText ++ contractTexts ++ natExterns ++ ofNatTexts ++
           sectionTexts,
         initializerExterns := initializerTexts, tableBodies := defined.map externText,
         natCompareBodies := natDefined.map externText,
@@ -1902,7 +1992,11 @@ def run (arguments : Arguments) : IO UInt32 := do
         coldPathExterns := coldTexts, unlisted?,
         bridge? := BridgeComparison.ofVerdict? verdict ((← adapted.get).contains name)
           (linked := !linked.isEmpty),
-        others, linked, csimp, domains, premises, classified, level1Scope, reachedMemories?,
+        others, linked, csimp, cellsHeartbeats, domains, argumentDomains, premises, classified,
+        level1Scope, reachedMemories?, filledClaim? := reported?.bind fun (env, claim) =>
+          if fromFilledCells env claim then some (claim, initializersRun env claim) else none,
+        staticClaim? := (reported?.map (·.2)).filter (· == ns ++ `refines_initial_statics),
+        closuresRun,
         reached?, trees?, coldClaim?, initialClaim?,
         -- The assumptions of every claim that the verdict lists and of every theorem that the
         -- certification added (`addedTheorems`: the claims and facts of nested certificates and
@@ -1911,6 +2005,7 @@ def run (arguments : Arguments) : IO UInt32 := do
           | .certified _, some env => claimAssumptions env (roles.map (·.2) ++ added.toList)
           | _, _ => #[],
         reachedInitial?, listedPremises := listed, warmTotal?, headerRow?, statements?
+        listedRuns := runs, listedScopes := scopes
         layouts := match verdict, certifying with
           | .certified certified, some env => claimLayouts env certified.refines
           | _, _ => #[]
@@ -1934,11 +2029,19 @@ def run (arguments : Arguments) : IO UInt32 := do
   if ran + skipped > 0 then
     IO.eprintln s!"certify: {arguments.module}: {ran} linked publication retries in \
       {spent / 1000} thousand heartbeats (budget {arguments.publicationBudget}), {skipped} not run"
+  if arguments.timings then
+    let cells := ((← ownAccountHeartbeats.get) - cellsStart) / 1000
+    IO.eprintln s!"certify: {arguments.module}: {cells} thousand heartbeats for the claims from \
+      filled once cells, which no cost and no budget above counts"
   if arguments.ground then
     entries := entries.map fun entry =>
       { entry with ground? := groundStatus entry.name entry.verdict }
   -- A function with `@[implemented_by]` gets the level-(1) claims of its target's entry.
   entries := replaceImplemented moduleEnv entries
+  unless selection matches .all do
+    let some keep ← (if early then pure (some selected) else selection.resolve (entries.map (·.name)))
+      | return 2
+    entries := entries.filter (keep ·.name)
   -- With `--blockers`, the blockers of the module route and the auxiliaries (`Blockers`), after
   -- every verdict of the report: the decisions on the auxiliaries change none of them.
   let mut auxiliaries : Array Json := #[]
@@ -1960,17 +2063,16 @@ def run (arguments : Arguments) : IO UInt32 := do
             -- verdict.
             let adapted ← IO.mkRef {}
             let (verdict, _, _) ← decideLast context moduleEnv provenance certifying
-              auxiliaryCopied adapted #[] name arguments.timings moduleEnv (← IO.mkRef [])
-              context.maxHeartbeats fun seen => do
+              auxiliaryCopied adapted #[] name arguments.timings none fun seen _ => do
                 let (verdict, env) ← decideFunction context moduleEnv provenance certifying
-                  auxiliaryCopied adapted #[] name none (.old seen)
+                  auxiliaryCopied adapted #[] name none (.old seen (cells := false))
                 pure (verdict, env, #[])
             pure <| match verdict with
               | .certified certified =>
                   [("status", "certified"), ("fragment", certified.fragment)]
               | .rejected rejection =>
-                  [("status", "not certified"), ("phase", rejection.phase),
-                    ("reason", rejection.reason)]
+                  ([("status", "not certified"), ("phase", rejection.phase),
+                    ("reason", rejection.reason)] : List (String × Json)) ++ passesFields rejection
           catch error => pure [("status", "not run"), ("reason", toString error)]
       auxiliaries := auxiliaries.push <| Json.mkObj <|
         ([("name", toString name), ("nameComponents", nameComponents name)] :
@@ -2030,10 +2132,18 @@ def run (arguments : Arguments) : IO UInt32 := do
         ("otherModuleCalls", toJson (others.map toString))])),
       ("trustPolicy", policy.json),
       ("certified", certifiedCount), ("notCertified", rejectedCount)] : List (String × Json)) ++
+      (match selection with
+       | .shard i n => [("shard", toJson s!"{i}/{n}")]
+       | .functions _ => [("selection", toJson "functions")]
+       | .all => []) ++
       (if arguments.statements then [("statementSchema", toJson 1)] else []) ++
       (if arguments.blockers then [("auxiliaries", Json.arr auxiliaries)] else [])
   else
     IO.println s!"module {nameText arguments.module}"
+    match selection with
+    | .shard i n => IO.println s!"shard {i}/{n}"
+    | .functions _ => IO.println "selected functions"
+    | .all => pure ()
     IO.println threatModelLine
     for entry in entries do
       IO.println entry.line
@@ -2050,15 +2160,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         IO.println s!"  initial-memory claim: {nameText initial} ({scope})"
         for premise in premises do
           IO.println s!"    initial-memory premise: {premise}"
-      -- The other listed claims with premises, or that certify does not classify.
-      for (role, claim, premises?) in entry.listedPremises do
-        match premises? with
-        | some premises =>
-          unless premises.isEmpty do
-            IO.println s!"  {role} claim: {nameText claim}"
-            for premise in premises do
-              IO.println s!"    {role} premise: {premise}"
-        | none => IO.println s!"  {role} claim: {nameText claim} (unclassified)"
+      for line in entry.listedLines do IO.println line
       -- `f.certified.returnsValue` (`Certified.returnsValue?`): at every argument, the call returns the
       -- Lean definition applied, with or without `f.certified.returns` (whose result is that of the LCNF
       -- interpreter when it is not the Lean definition applied)
@@ -2073,6 +2175,9 @@ def run (arguments : Arguments) : IO UInt32 := do
         | .rejected rejection =>
             unless rejection.costs.isEmpty do
               IO.println s!"  costs: {StepCost.report rejection.nodes rejection.costs}"
+            unless entry.cellsHeartbeats == 0 do
+              IO.println s!"  apart from the costs, the claim from its filled once cells: \
+                {entry.cellsHeartbeats} thousand heartbeats"
     IO.println s!"trusted axioms: {listText (axioms.toList.map nameText)}"
     IO.println s!"trusted external C functions: {listText externs.toList}"
     IO.println s!"trusted external C functions of the module initializer: \
@@ -2095,12 +2200,12 @@ def run (arguments : Arguments) : IO UInt32 := do
       (·.startsWith s!"{CertiLean.EmitC.NatToIntClight.symbol} ")
     -- The `Int` arithmetic `lean_int_neg` to `lean_int_mul` and the quotients `lean_int_div` and
     -- `lean_int_ediv` (`EmitC.IntArithClight.Kind`) and
-    -- `lean_int8_to_int` to `lean_int32_to_int` (`EmitC.IntArithClight.Signed`) apart from the
-    -- conversions.
+    -- the signed conversions `lean_int8_to_int` to `lean_isize_to_int`
+    -- (`EmitC.IntArithClight.ToInt`) apart from the conversions.
     let (intArithBodies, ofNatBodies) := ofNatBodies.partition fun text =>
       (CertiLean.EmitC.IntArithClight.Kind.all.any fun kind => text.startsWith s!"{kind.symbol} ") ||
-        CertiLean.EmitC.IntArithClight.Signed.all.any fun signed =>
-          text.startsWith s!"{signed.symbol} "
+        CertiLean.EmitC.IntArithClight.ToInt.all.any fun conversion =>
+          text.startsWith s!"{conversion.symbol} "
     unless ofNatBodies.isEmpty do
       IO.println s!"lean.h ofNat conversions defined by their bodies (`EmitC.OfNatClight`), whose calls \
         of the adapted lean_is_scalar, of lean_unbox and of the slow paths are among the trusted \
@@ -2187,6 +2292,32 @@ def run (arguments : Arguments) : IO UInt32 := do
         f.certified.refines at those values, with the initializer of each closed term certified by \
         the call route, OnceInitRefines): \
         {listText (contractClosed.toList.map (nameText ·.name))}"
+    -- The claim from the filled once cells: its hypothesis is the terminating source runs of their
+    -- initializers (`initializersRun`), on any route whose verdict it is added to.
+    let (filled, premised) := (entries.filter (·.filledClaim?.isSome)).partition (·.premises.isEmpty)
+    let (filledCells, evaluatedCells) := filled.partition (·.filledClaim?.any (!·.2.isEmpty))
+    unless filledCells.isEmpty do
+      IO.println s!"certified at level 1 for the terminating source runs of the initializers of the \
+        once cells read, with no premise on the caller memory or on the arguments \
+        (f.certified.refines_initial_cells, EndToEnd.CountedFilledCellRuns, and \
+        EndToEnd.FilledCellRuns for a module that builds closures; the line initializers run under \
+        each function lists the cells; certify does not show that these runs terminate): \
+        {listText (filledCells.toList.map (nameText ·.name))}"
+    -- The same claim with the initializers evaluated, so without that hypothesis.
+    unless evaluatedCells.isEmpty do
+      IO.println s!"certified at level 1 from the once cells that their initializers fill, with no \
+        premise on the caller memory or on the arguments and with one source run of the initializers \
+        from the initial memory of the program (f.certified.refines_initial_cells, \
+        EndToEnd.CountedEvaluatedCellRuns, and EndToEnd.EvaluatedCellRuns for a module that builds \
+        closures): \
+        {listText (evaluatedCells.toList.map (nameText ·.name))}"
+    -- A module that applies closures keeps the premise of its claim on the closures of other functions.
+    unless premised.isEmpty do
+      IO.println s!"certified at level 1 from the once cells that their initializers fill, with no \
+        premise on the caller memory and under the premises listed under each function \
+        (f.certified.refines_initial_cells, EndToEnd.FilledCellRuns and EndToEnd.EvaluatedCellRuns; \
+        the line initializers run, when there is one, lists the cells whose initializers run by \
+        hypothesis): {listText (premised.toList.map (nameText ·.name))}"
     -- The ground route: its claim is level 1 at the initial memory of the program with the
     -- values of the statics and the run of the body (`GroundStringInitialRuns`,
     -- `claimRunsBody`), with the values (`GroundStringInitialRefines`, `claimTiesStrings`), with
@@ -2464,11 +2595,18 @@ def run (arguments : Arguments) : IO UInt32 := do
         mono-phase declarations that their modules store (bridge: linked under each function): \
         the certificates say nothing about the module's C file linked with the object code of \
         those modules: {listText (linkedEntries.toList.map (nameText ·.name))}"
-    let restricted := entries.filter (!·.domains.isEmpty)
+    let defaultArms := entries.filter (·.domains.contains defaultArmDomain)
+    unless defaultArms.isEmpty do
+      IO.println s!"certified with a `cases` on an object that has a default arm, taken only on \
+        tags below 2^32, printed under each function as domain: cases default arm (no inductive \
+        type has more constructors, so the claim leaves out no value of a Lean type): \
+        {defaultArms.size}: {listText (defaultArms.toList.map (nameText ·.name))}"
+    let restricted := entries.filter (·.domains.any (· != defaultArmDomain))
     unless restricted.isEmpty do
-      IO.println s!"certified only on the domains of the source steps of the externs they call, \
-        printed under each function as domain: (the source model has no step of such an extern \
-        outside its domain, so the claim says nothing about the runs that call it there): \
+      IO.println s!"certified only on the domains printed under each function as domain: (the \
+        source model has no step of an extern outside its domain, and the memories of a claim with \
+        the domain reachedNumbers or reachedValues cannot hold every argument, so the claim says \
+        nothing about the runs outside them): \
         {listText (restricted.toList.map (nameText ·.name))}"
     let unlisted := entries.filter (·.unlisted?.isSome)
     unless unlisted.isEmpty do
@@ -2498,5 +2636,6 @@ def main (args : List String) : IO UInt32 := do
   | none =>
       IO.eprintln "usage: lake exe certify [--json] [--statements] [--strict] [--allow-axiom <name>]... \
         [--timings] [--ground] [--ground-batch <n>] [--blockers] [--auxiliaries] \
-        [--linked-heartbeats <n>] [--package <Package>] <Module>"
+        [--functions FILE | --shard I/N] [--publication-budget <n>] \
+        [--linked-heartbeats <n>] [--cells-heartbeats <n>] [--package <Package>] <Module>"
       return 2

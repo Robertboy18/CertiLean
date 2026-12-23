@@ -1203,8 +1203,8 @@ theorem Exec.frameKeep {primitives : Primitives}
       intro result final same out locals
       obtain ⟨erased', run', rest⟩ := ih same out locals
       exact ⟨erased', .cases hdiscr
-        ((Value.caseTag?_eraseObject (State.read_away locals hdiscr)).trans htag) hselect run',
-        rest⟩
+        ((Value.readTag?_congr (Value.caseTag?_eraseObject (State.read_away locals hdiscr)) _).trans
+          htag) hselect run', rest⟩
   | «return» hvalue =>
       intro result final same out locals
       cases same

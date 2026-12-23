@@ -256,7 +256,8 @@ theorem entry_reuse_allocate :
 theorem countedEntry_exec (primitives : Runtime.Primitives) :
     Exec (Runtime.model primitives) joins countedEntry (.cases reuseCases)
       (.unreachable (countedStored.write pId (.heap 0))) := by
-  refine (Exec.cases_iff _ _ _ _ _).mpr ⟨.scalar (.uint8 0), 0, fastArm, rfl, rfl, rfl, ?_⟩
+  refine (Exec.cases_iff _ _ _ _ _).mpr
+    ⟨.scalar (.uint8 0), 0, fastArm, rfl, Runtime.Value.readTag?_uint8 _ _ _, rfl, ?_⟩
   refine (Exec.setTag_iff _ _ _ _ _ _ _).mpr ⟨.heap 0, _, rfl, countedEntry_setTag, ?_⟩
   refine (Exec.objectSet_iff _ _ _ _ _ _ _ _).mpr
     ⟨.heap 0, .heap 1, _, rfl, .fvar rfl, countedEntry_objectSet, ?_⟩
@@ -274,7 +275,8 @@ theorem logicalEntry_allocCtor :
 theorem logicalEntry_exec (primitives : Runtime.Primitives) :
     Exec (logicalModel primitives) joins logicalEntry (.cases reuseCases)
       (.unreachable (logicalStored.write pId (.heap 2))) := by
-  refine (Exec.cases_iff _ _ _ _ _).mpr ⟨.scalar (.uint8 1), 1, slowArm, rfl, rfl, rfl, ?_⟩
+  refine (Exec.cases_iff _ _ _ _ _).mpr
+    ⟨.scalar (.uint8 1), 1, slowArm, rfl, Runtime.Value.readTag?_uint8 _ _ _, rfl, ?_⟩
   refine (Exec.let_iff _ _ _ _ _ _).mpr ⟨(logicalEntry.allocate allocatedCell).1, .heap 2, ?_, ?_⟩
   · exact (EvalLet.constructor_iff _ _ _ _ _ _ _).mpr
       ⟨[.heap 1], .cons (.fvar rfl) .nil, logicalEntry_allocCtor⟩

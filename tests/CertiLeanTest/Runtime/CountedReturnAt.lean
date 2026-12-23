@@ -8,10 +8,10 @@ import CertiLean.Runtime.Contract.CountedReturnAt
 /-!
 # The counted route of a callee body at the invariant `True`
 
-`CalleeBodyReadyWith.countedReturnRecursiveAt` at `extra := True`: every law that the route takes
-of its invariant holds there (`trueKeeps` for `TieKeeps`, each of the next six by `intros; trivial`,
-and the partial-application law at the code map of each callee, `papCallee.codePointer`), so the
-route applies to every certified body at the counts alone. The theorem below holds for every
+`CalleeBodyReadyWith.countedReturnRecursiveAt` at `extra := True`: every law that the route takes of
+its invariant holds there (`TieKeeps.trivial` for `TieKeeps`, each of the next six by `intros;
+trivial`, and the partial-application law at the code map of each callee, `papCallee.codePointer`),
+so the route applies to every certified body at the counts alone. The theorem below holds for every
 program, callee, call relation, headroom and body of its premises.
 -/
 
@@ -30,11 +30,6 @@ open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 open CertiLean.EmitC.GeneratedMain
 open CertiLean.CompCert.V318.Concrete.Runtime
-
-/-- The invariant `True` has the laws of `TieKeeps`. -/
-theorem trueKeeps (projectionIds : ProjectionHeaderClight.Identifiers) :
-    TieKeeps projectionIds fun _ _ _ => True := by
-  constructor <;> intros <;> trivial
 
 /-- `CalleeBodyReadyWith.countedReturnRecursiveAt` at the invariant `True`. -/
 theorem countedReturnRecursiveAt_true
@@ -124,7 +119,7 @@ theorem countedReturnRecursiveAt_true
           targetLocals rootAllocation))
       code (entryPremises := [CountsReady headroom, fun _ _ _ => True, fun _ _ _ => True]) :=
   CalleeBodyReadyWith.countedReturnRecursiveAt checkedProgramInput baseContext_eq closed
-    (extra := fun _ _ _ => True) (trueKeeps _) (by unfold KeepsIncrementZero; intros; trivial)
+    (extra := fun _ _ _ => True) (.trivial _) (by unfold KeepsIncrementZero; intros; trivial)
     (by unfold KeepsReplaceStore; intros; trivial) (by unfold KeepsPreserveTarget; intros; trivial)
     (by intros; trivial) (by intros; trivial) (by intros; trivial)
     (fun _ _ _ papCallee => ⟨_, papCallee.codePointer, by intros; trivial⟩) refined

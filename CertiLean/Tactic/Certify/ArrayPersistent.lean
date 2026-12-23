@@ -21,13 +21,15 @@ open CertiLean.Source.Claim (arrayDataOffset arrayAllocationMemory_exists)
 
 /-- A successful zero store preserves the block for every nonexclusive
 count projection. The header and slots start after the four-byte store. -/
-private theorem ArrayBlock.afterCountStore {memory marked : Memory.State} {block : Block}
-    {before after : CertiLean.Runtime.RefCount} {size capacity : Nat} {values : List Value}
+private theorem ArrayBlock.afterCountStore {reading : ObjectReading}
+    {memory marked : Memory.State} {block : Block} {before after : CertiLean.Runtime.RefCount}
+    {size capacity : Nat} {values : List Value}
     (array : ArrayBlock memory block before size capacity values)
     (store : memory.store .int32 block 0 (.int 0) = some marked)
+    (counted : ObjectReading.readOnly → after ≠ .uncounted → before ≠ .uncounted)
     (nonexclusive : after ≠ .singleThreaded 1) :
     ArrayBlock marked block after size capacity values := by
-  refine array.count ?_ ?_ False.elim (fun h => (nonexclusive h).elim)
+  refine array.count ?_ ?_ counted (fun h => (nonexclusive h).elim)
   · intro chunk offset ge
     exact Memory.State.load_store_other_same_block store (by simp [Memory.chunkSize]; omega)
   · intro chunk offset
@@ -35,7 +37,7 @@ private theorem ArrayBlock.afterCountStore {memory marked : Memory.State} {block
 
 /-- Clearing the reference count preserves all array elements, the header,
 size, capacity and access rights. Child objects are unchanged by this store. -/
-theorem ArrayBlock.clearCount {memory : Memory.State} {block : Block}
+theorem ArrayBlock.clearCount {reading : ObjectReading} {memory : Memory.State} {block : Block}
     {references : CertiLean.Runtime.RefCount} {size capacity : Nat} {values : List Value}
     (array : ArrayBlock memory block references size capacity values)
     (writable : memory.validAccess .int32 block 0 .writable = true) :
@@ -43,7 +45,8 @@ theorem ArrayBlock.clearCount {memory : Memory.State} {block : Block}
       marked.load .int32 block 0 = some (.int 0) ∧
       ArrayBlock marked block .uncounted size capacity values := by
   obtain ⟨marked, store⟩ := memory.store_exists_of_validAccess _ _ _ (.int 0) writable
-  refine ⟨marked, store, ?_, array.afterCountStore store (by intro h; cases h)⟩
+  refine ⟨marked, store, ?_, array.afterCountStore store (fun _ counted => absurd rfl counted)
+    (by intro h; cases h)⟩
   rw [Memory.State.load_store_same store]
   rfl
 
@@ -60,12 +63,13 @@ theorem clearFreshArray {memory finalMemory : Memory.State} {capacity : Nat}
   cases allocEq
   have array : ArrayBlock finalMemory memory.nextBlock (.singleThreaded 1) 0 capacity [] :=
     ⟨fields, rfl, fun _ h => by simp at h, fun _ => writable, fun _ => count⟩
-  obtain ⟨marked, store, zero, kept⟩ := array.clearCount (arrayAllocationMemory_countWritable allocated)
+  obtain ⟨marked, store, zero, kept⟩ := array.clearCount
+    (Contract.arrayAllocationMemory_countWritable allocated)
   exact ⟨marked, store, kept, fun _ => .tail (.persistent zero) (.refl _ _)⟩
 
 /-- After the first i loads the stack has exactly the reversed prefix above rest.
 The array size fits in a machine word because the allocated block fits. -/
-theorem ArrayBlock.pushChildren {memory : Memory.State} {block : Block}
+theorem ArrayBlock.pushChildren {reading : ObjectReading} {memory : Memory.State} {block : Block}
     {references : CertiLean.Runtime.RefCount} {size capacity : Nat} {values : List Value}
     (array : ArrayBlock memory block references size capacity values) (rest : List Value) :
     pushArrayChildren memory block rest = some (values.reverse ++ rest) := by
@@ -177,6 +181,6 @@ theorem ArrayTieAt.clearCount
     ?_ False.elim False.elim).1
   intro size capacity elements payload
   obtain ⟨values, array, related⟩ := tie address object size capacity elements lookup payload
-  exact ⟨values, array.afterCountStore store nonexclusive, related⟩
+  exact ⟨values, array.afterCountStore store False.elim nonexclusive, related⟩
 
 end CertiLean.Tactic.Certify.ArrayCall

@@ -103,6 +103,17 @@ theorem Primitives.withWarmCells_call_other {primitives : Primitives}
   funext arguments state state' result
   simp [Primitives.withWarmCells, other]
 
+/-- The calls under `withWarmCells` grow with those of the primitives. -/
+theorem Primitives.withWarmCells_mono {primitives wider : Primitives} (cells : Name → Option Value)
+    {name : Name} {arguments : List Value} {state later : State} {result : Value}
+    (le : primitives.call name arguments state later result →
+      wider.call name arguments state later result)
+    (call : (primitives.withWarmCells cells).call name arguments state later result) :
+    (wider.withWarmCells cells).call name arguments state later result := by
+  cases read : cells name with
+  | some => rwa [withWarmCells_call_stored read] at call ⊢
+  | none => rw [withWarmCells_call_other read] at call ⊢; exact le call
+
 end CertiLean.Runtime
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

@@ -1555,10 +1555,12 @@ theorem Exec.resetSwitch_of_arm {primitives : Primitives} {joins : JoinEnv} {fue
       (state.write letDecl.fvarId _) _ _
     rw [hcheck]
     refine (Exec.cases_iff _ _ _ _ _).mpr
-      ⟨.scalar (.uint8 object.header.references.sharedFlag), _, _, ?_, rfl, ?_, hbody⟩
+      ⟨.scalar (.uint8 object.header.references.sharedFlag),
+        object.header.references.sharedFlag.toNat, _, ?_, ?_, ?_, hbody⟩
     · rw [hdiscr]
       change (state.write sw.check _).read sw.check = some _
       simp [State.read, State.write]
+    · simp only [Runtime.model, Runtime.Value.readTag?_uint8]
     · cases hexclusive : object.header.references.isExclusive
       · simpa [RefCount.sharedFlag, hexclusive] using hslow
       · simpa [RefCount.sharedFlag, hexclusive] using hfast
@@ -2012,8 +2014,7 @@ theorem Exec.resetSwitch_logical_bound {primitives : Runtime.Primitives} {joins 
     change (state.write sw.check _).read sw.check = some _ at hdiscrRead
     simp only [State.read, State.write, ↓reduceIte] at hdiscrRead
     obtain rfl := Option.some.inj hdiscrRead
-    change some _ = some _ at htag
-    obtain rfl := Option.some.inj htag
+    obtain rfl := Option.some.inj ((Runtime.Value.readTag?_uint8 _ _ _).symm.trans htag)
     obtain rfl := Option.some.inj (hselect.symm.trans hslow)
     intro z hz
     have hbound : ((state.write sw.check (.scalar (.uint8 1))).read z).isSome :=

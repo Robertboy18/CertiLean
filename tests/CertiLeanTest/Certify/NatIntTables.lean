@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Closing.CellStaticReached
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Modules with the Nat and the `Int` arithmetic of `lean.h` at both tables
@@ -27,8 +28,8 @@ alone, at the same claim with the empty selection of the Nat arithmetic, as it t
 with count steps, a closed term read through a once cell, the `Int` arithmetic of `lean.h` and a
 comparison of the contract registry under the same conditions.
 
-`subNN` stays rejected: the body search has no case for the `Nat.sub` node at the head of its
-body, whose result the body cases on.
+`subNN` branches on the result of `Nat.sub`. The counted route takes the subtraction
+and the following cases together.
 
 `ltI` compares by `Int.decLt` and subtracts in `Int` in both arms, without count steps or once
 reads: the search leaves the arms of the comparison unsearched, and the contract route of one body
@@ -175,7 +176,15 @@ def subNN (m n : Nat) : Int := match (n - m : Nat) with
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.NatIntTablesTests.subNN (witness hole, without node checks): let _x.3 := Nat.sub n.2 m.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes subNN
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean subNN
+example := (subNN.certified.refines :
+  EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ true)
 
 /-- `x + 1` when `a = b`, else `x`. -/
 def eqN (a b : Nat) (x : Int) : Int := if a = b then x + 1 else x

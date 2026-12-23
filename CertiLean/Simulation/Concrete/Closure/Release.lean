@@ -14,6 +14,8 @@ header, the 16-bit `m_num_fixed` at byte 18 and the fixed arguments `m_objs[i]` 
 `24 + 8 * i`. A block that represents a source closure (`ClosureBlockRelation`, the layout that
 `lean_alloc_closure` leaves) holds them where the rule reads them:
 
+* `ClosureBlockRelation.tagLoad`: the tag byte is the tag of the source header, when it is below
+  256;
 * `ClosureBlockRelation.tagRead`: the tag byte is `LeanClosure`, 245, when the source header has
   the closure tag, as every valid source closure has;
 * `ClosureBlockRelation.fixedRead`: `m_num_fixed` is the number of fixed arguments, when it is
@@ -33,6 +35,22 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 
+/-- The tag byte of a closure block whose source header has a tag below 256 is this tag, whatever
+`m_cs_sz` holds. -/
+theorem ClosureBlockRelation.tagLoad
+    {sourceNext : SourceAddress} {targetNext : Block}
+    {embedding : BlockEmbedding sourceNext targetNext} {code : Name → Value}
+    {header : CertiLean.Runtime.Header} {function : Name} {arity : Nat}
+    {fixedArgs : List SourceValue} {memory : Memory.State} {block : Block}
+    (relation : ClosureBlockRelation embedding code header function arity fixedArgs memory block)
+    (small : header.tag < 256) :
+    Memory.dereference ProjectionHeaderClight.signedIntType memory block
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat header.tag)) := by
+  obtain ⟨carrier, loaded⟩ := relation.headerWordRead
+  have read := dereference_headerField (position := 24) (width := 8) loaded
+    (by decide) (by decide)
+  rwa [extractBitfield_setHeaderTagOther _ _ _ small] at read
+
 /-- The tag byte of a closure block whose source header has the closure tag is `LeanClosure`,
 245, the tag that `lean_del_core` sends to the closure case. -/
 theorem ClosureBlockRelation.tagRead
@@ -46,8 +64,7 @@ theorem ClosureBlockRelation.tagRead
       Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
       (.int (UInt32.ofNat (CertiLean.Runtime.SpecialTag.encode .closure))) := by
   rw [← tag]
-  exact DecRefRuntimeLayer.tagRead_of_headerLoad (objectFields := header.other) (blockBytes := 0)
-    relation.headerWordRead (by rw [tag]; decide)
+  exact relation.tagLoad (by rw [tag]; decide)
 
 /-- `m_num_fixed` of a closure block with fewer than `2 ^ 16` fixed arguments is their number. -/
 theorem ClosureBlockRelation.fixedRead

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Tactic.Certify.AppliedModule
 import CertiLean.Tactic.Certify.Counted.Docs
 
 /-!
@@ -39,7 +40,7 @@ The premise of the claim is `premise`: the entry `CountsReady 0`, which asks no 
 encoding (`RefCount.Encodes.incrementFits_zero`) and accepts stuck counts. The route states no
 total. Outside the module route it returns `none` when the body has no nonpersistent
 increment and partially applies no function of the C file (`countedIncs`, `papTargetsE?`: the
-validator route takes it, `CalleeBodyReadyWith.persistentInc`, with a claim without premise) or when the
+validator route takes it, `BodyReadyWith.persistentInc`, with a claim without premise) or when the
 search leaves a hole or the check fails; the validator route then decides the body. Without `module?`, the
 search has no call target other than the header rows, so a body with another call (of an external primitive or of a function of the module) leaves
 a hole and the route declines.
@@ -118,22 +119,6 @@ open Lean.Compiler.LCNF
 open CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete.Runtime
-
-/-- The generated callee of the member `member` of the module of `f` over the program `programE` and
-the runtime interface `runtimeE` at the route `route` of its readiness (`Module.addMemberReady`):
-`Module.generatedCalleeE` on the line route; else `Closing.Input.CalleeReady.callee` or
-`Closing.Input.PapLineCalleeReady.callee` at the instance `SameInput programE` of the program of
-its input, whose equation of the inputs is `Eq.refl`, checked by the kernel. -/
-def memberCalleeE (route : Name) (member : Module.Member) (programE runtimeE : Expr) :
-    MetaM Expr := do
-  if route == ``Closing.Input.LineCalleeReady then
-    return ← Module.generatedCalleeE true member.input member.ready programE runtimeE
-  let sameE := mkApp3 (mkConst ``Closing.Input.SameInput.mk) programE
-    (mkApp (mkConst ``Closing.Input.program) member.input)
-    (← mkEqRefl (mkApp (mkConst ``Concrete.CheckedProgram.input) programE))
-  return mkAppN (mkConst (if route == ``Closing.Input.PapLineCalleeReady then
-      ``Closing.Input.PapLineCalleeReady.callee else ``Closing.Input.CalleeReady.callee))
-    #[member.input, member.ready, programE, runtimeE, sameE]
 
 /-- The premise among `premises`, the binders of the telescope of a claim, whose binder is named
 `name`: the claims of the closure route keep their premise of the code pointers of the partially
@@ -278,16 +263,18 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
     mkApp2 (mkConst ``Closing.Input.inlineHeader_build_eq) context.inputE (mkConst inlineName)
   -- The members among `calleeNames` whose heads release before partial applications and a
   -- return (`releasesBeforePap`, at the inline-closure header), that are one `cases` block with
-  -- such a head in an arm (`releasesBeforePapCases`), or that partially apply among their closure
-  -- applications (`papsApply`): the pap callees.
+  -- such a head in an arm (`releasesBeforePapCases`), or that partially apply first or among their
+  -- closure applications (`papsApply`; at the pass `context.applies` also at the other header and
+  -- when they partially apply first): the pap callees.
   let papCallees : List Name := match context.module? with
     | some module => calleeNames.filter fun name =>
       match module.evaluation.definitions.find?
           fun (definition : FunctionEvaluation) => definition.declaration.name == name with
       | some definition => match definition.declaration.value with
         | .code code =>
-          context.header &&
-            (releasesBeforePap false code || releasesBeforePapCases code || papsApply code)
+          context.applies && (papsApply code || (code matches .let { value := .pap .., .. } _)) ||
+            context.header &&
+              (releasesBeforePap false code || releasesBeforePapCases code || papsApply code)
         | .extern _ => false
       | none => false
     | none => []
@@ -327,20 +314,13 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
   let declarations ← mkListLit (← inferType context.paramsE)
     (context.paramsE :: allMembers.toList.map fun member =>
       mkApp (mkConst ``Closing.Input.declaration) member.input)
-  -- With pap callees, the arities of the functions of the C file that the members partially apply
-  -- and that are not members (`Module.memberPapTargets`) and of the functions of other modules that
-  -- they partially apply (`tablePapTargets`), as on the module route.
-  let targetsE? := match context.module? with
+  -- With pap callees, also the arities of the other functions that the members partially apply, as
+  -- on the module route.
+  let globalsE ← aritiesE declarations <| match context.module? with
     | some module =>
       if papCallees.isEmpty then context.papTargetsE? else
-        targetDeclarationsE? module.evaluationE
-          (Module.memberPapTargets module.evaluation module.members)
-          (module.members.flatMap (tablePapTargets module.evaluation)).eraseDups
+        memberTargetsE? module.evaluation module.evaluationE module.members
     | none => context.papTargetsE?
-  let globalDeclarations ← match targetsE? with
-    | some targetsE => mkAppM ``List.append #[declarations, targetsE]
-    | none => pure declarations
-  let globalsE := mkApp (mkConst ``GlobalInfo.ofDecls) globalDeclarations
   -- The functions that the steps of `f` partially apply (`ClosureStep.pap`), in order, without
   -- repetitions.
   let allSteps := applications.foldl (init := #[]) fun steps step => match step with
@@ -616,6 +596,18 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
       top ++ ((otherHeads.toList.flatMap fun (steps, _) => stepPaps steps).eraseDups.filter
         fun name => !top.contains name)
     else papNames
+  -- At the pass `context.applies`, with calls and no owned call, `f` and the pap callees are
+  -- certified at the functions that any of them partially applies; the claim is at the pointed
+  -- closure relation (`pointedBody`), whose premise `pointers` is for every function.
+  let papNames ← if context.applies && calls && !ownedCalls then do
+      let mut names := papNames
+      for other in others do
+        if papCallees.contains other.name then
+          let (steps, _) ← closureApplications context.header calleeNames
+            (mkApp (mkConst ``Closing.Input.code) other.input)
+          names := names ++ stepPaps steps
+      pure names.eraseDups
+    else pure papNames
   let papsE ← mkListLit (mkConst ``Name) (papNames.map toExpr)
   let papsSome := !papNames.isEmpty
   let pointed := ownedCalls
@@ -718,9 +710,9 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
     (some untaggedType)
   Term.synthesizeSyntheticMVarsNoPostponing
   let untaggedE ← instantiateMVars untaggedE
-  if calls && (owned || ownPaps) then
-    throwError "counted: {context.f} calls functions whose bodies apply closures and releases or \
-      partially applies"
+  if calls && (owned || ownPaps && (ownedCalls || !context.applies)) then
+    throwError "counted: {context.f} calls functions whose bodies apply closures and releases, or \
+      partially applies and calls functions that release owned parameters"
   -- The entry facts and body facts of the input at partial applications: those of the line
   -- route after partial applications (`context.papLine`) or of the line route.
   let (entryName, bodyName) := if context.papLine then
@@ -1160,28 +1152,44 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
     return { increments, premise := premiseText,
              theorems := theorems.push (context.refinesName, refines) }
 
-/-- The counted route for `f` (see the module documentation): `some` with the theorems it adds,
-or `none`, with the environment restored, when it does not take the body. -/
-def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outcome) := do
+/-- The impure body `code` after its leading partial applications. -/
+def afterPaps : Code .impure → Code .impure
+  | code@(.let declaration next) =>
+    if declaration.value matches .pap .. then afterPaps next else code
+  | code => code
+
+/-- The members of `module` other than its first whose bodies start with closure applications
+(`closureTail?`) or, at the inline-closure header
+(`header`), release before partial applications and a return (`releasesBeforePap`) or are one
+`cases` block with such a head in an arm (`releasesBeforePapCases`), and, with `applies`, the
+members that partially apply among their closure applications (`papsApply`) and those whose first
+`let` after their leading partial applications is a full application of a member of this list. The
+steps of the line route may call them (`ClosureStep.call`). -/
+def closureMembers (module : Module.Context) (header applies : Bool) : List Name :=
+  let bodies := module.members.tail.filterMap fun j => do
+    let definition ← module.evaluation.definitions[j]?
+    let .code code := definition.declaration.value | none
+    some (definition.declaration.name, code)
+  let applying := bodies.filter fun (_, code) =>
+    (closureTail? header code).isSome || applies && papsApply code || header &&
+      (releasesBeforePap false code || releasesBeforePapCases code)
+  let names := bodies.foldl (init := applying.map (·.1)) fun names _ =>
+    if !applies then names else names ++ (bodies.filter fun (name, code) => !names.contains name &&
+      match afterPaps code with
+      | .let declaration _ => match declaration.value with
+        | .fap callee _ => names.contains callee
+        | _ => false
+      | _ => false).map (·.1)
+  bodies.filterMap fun (name, _) => if names.contains name then some name else none
+
+/-- The closure route, the module route and the route of one declaration of the counted route for `f`
+(see the module documentation): `some` with the theorems they add, or `none`, with the environment
+restored, when they do not take the body. -/
+def certifyRoutes? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outcome) := do
   attemptOr (limits := false) (do
     let increments ← countedIncs context.codeE
-    -- The members of the module of `f` whose bodies start with closure applications
-    -- (`closureTail?`) or, at the inline-closure header, release before partial applications and
-    -- a return (`releasesBeforePap`) or are one `cases` block with such a head in an arm
-    -- (`releasesBeforePapCases`), which the steps of the line route may call
-    -- (`ClosureStep.call`).
-    let calleeNames := match context.module? with
-      | some module => module.members.tail.filterMap fun j =>
-        match module.evaluation.definitions[j]? with
-        | some definition => match definition.declaration.value with
-          | .code code =>
-            if (closureTail? context.header code).isSome || context.header &&
-                (releasesBeforePap false code || releasesBeforePapCases code) then
-              some definition.declaration.name
-            else none
-          | .extern _ => none
-        | none => none
-      | none => []
+    let calleeNames := if context.papLine && !context.applies then [] else
+      (context.module?.map (closureMembers · context.header context.applies)).getD []
     -- A body of the line route that starts with closure applications (`certifyClosure`), at the
     -- inline-closure header with the field projections before them; there, and with links or
     -- calls of such members, a body the closure route does not certify goes on to the module
@@ -1189,14 +1197,14 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
     -- closure goes to the closure route when its head releases before them (`papHead?`) or when
     -- it is one `cases` block with such heads in its arms (`papCases?`).
     if context.papLine then
-      let (applications, tail) ← closureApplications context.header [] context.codeE
+      let (applications, tail) ← closureApplications context.header calleeNames context.codeE
       if applications.isEmpty then
         unless context.header do return none
         let head ← papHead? context.codeE
         let some (steps, rest) ← if head.isSome then pure head else papCases? context.codeE
           | return none
         return some (← certifyClosure hooks context increments steps rest [])
-      return some (← certifyClosure hooks context increments applications tail [])
+      return some (← certifyClosure hooks context increments applications tail calleeNames)
     let note (error : Exception) : TermElabM Unit := do
       trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"
     if context.line then
@@ -1267,7 +1275,7 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
         | none => false
       if increments + memberIncrements == 0 && !profileNeeded then return none
       return some (← certifyModule hooks context module (increments + memberIncrements))
-    -- Persistent increments alone are the validator route's (`CalleeBodyReadyWith.persistentInc`);
+    -- Persistent increments alone are the validator route's (`BodyReadyWith.persistentInc`);
     -- a body with a partial application of another function of the C file is the counted route's
     -- (`BodyProfile.checkPap` holds at `counted = true` only).
     if increments == 0 && context.papTargetsE?.isNone then return none
@@ -1370,6 +1378,37 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
     fun error => do
       trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"
       return none
+
+/-- The counted route for `f`: `certifyRoutes?`. At the pass `context.applies`, first the module
+route with the functions that the module partially applies as members (`certifyBuilt`), whose claim
+derives their runs; then `certifyRoutes?`; then, when a body of the module of `f` applies a closure
+(`appliesAnywhere`), the module route with closure applications (`certifyApplied`). `some` with the
+theorems it adds, or `none`, with the environment and the messages restored, when it does not take
+the body. At that pass the claims of the last two have the runs of the closures that the module
+builds as a premise (`builtHooks`). -/
+def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outcome) := do
+  unless context.applies do return ← certifyRoutes? hooks context
+  let note (error : Exception) : TermElabM Unit := do
+    trace[Meta.debug] "counted: {context.f}: {error.toMessageData}"
+  if context.closed?.isSome then
+    if let some outcome ← attempt? (limits := false) (certifyBuilt hooks context) note then
+      return some outcome
+  let hooks := builtHooks hooks context
+  if let some outcome ← certifyRoutes? hooks context then return some outcome
+  let callees : List (Code .impure) := match context.module? with
+    | some module => module.members.tail.filterMap fun j =>
+      match module.evaluation.definitions[j]? with
+      | some definition => match definition.declaration.value with
+        | .code code => some code
+        | .extern _ => none
+      | none => none
+    | none => []
+  attemptOr (limits := false) (do
+    let applied ← codeApplies context.codeE
+    unless applied || callees.any appliesAnywhere do return none
+    let increments := (← countedIncs context.codeE) + (callees.map codeCountedIncs).sum
+    return some (← certifyApplied hooks context increments))
+    fun error => do note error; return none
 
 /--
 Why the counted route does not take a partial application `let x := pap g ys` of the body `code`

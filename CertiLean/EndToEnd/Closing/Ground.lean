@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Callee
 import CertiLean.Program.InitMem.Clight1
+import CertiLean.Runtime.ClosureApplication.Shared
 
 /-!
 # The claim of a body that reads statics
@@ -255,14 +256,16 @@ theorem groundCallRefines_iff {program : CheckedProgram} {statics : GroundStatic
 
 /--
 A body certified over the primitives `primitives` is certified over the primitives
-`{ primitives with call := call }`, whose calls are those of `primitives` at every name outside
-`replaced` (`other`), when the context of the callee calls no name of `replaced` as a standard
-extern (`externs`) and `functions` maps no name of `replaced` (`unmapped`): the two sets differ
-only in their calls, and the premises of `CalleeBodyReadyWith` on the calls are those of
+`{ primitives with call := call, applyClosure := applyClosure }`, whose calls are those of
+`primitives` at every name outside `replaced` (`other`), when the context of the callee calls no
+name of `replaced` as a standard extern (`externs`) and `functions` maps no name of `replaced`
+(`unmapped`): the two sets differ only in their calls and in their applications of closures, which
+no premise of `CalleeBodyReadyWith` reads, and the premises on the calls are those of
 `externCall`, `arrayCall` and `natCall`, at names that the context calls as standard externs, and of
-`rowCall`, at names that `functions` maps. `CalleeBodyReadyWith.withWarmCells` is its instance.
+`rowCall`, at names that `functions` maps. `CalleeBodyReadyWith.withCall` and
+`CalleeBodyReadyWith.withApplyClosure` are its instances.
 -/
-theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCall
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCallApply
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -279,7 +282,7 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
     {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives}
     {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime}
+    {callee : JoinedCallee program runtime}
     {counted : Bool}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
@@ -288,6 +291,9 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
     {code : Code .impure}
     {call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    {applyClosure :
+      CertiLean.Runtime.Value → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+        CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (replaced : Name → Bool)
     (other :
       ∀ name, replaced name = false → ∀ arguments state state' result,
@@ -301,8 +307,9 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
     (ready :
       CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells tails drops code) :
-    CalleeBodyReadyWith certified program runtime projectionIds P { primitives with call := call }
-      functions callee counted pointers cells tails drops code := by
+    CalleeBodyReadyWith certified program runtime projectionIds P
+      { primitives with call := call, applyClosure := applyClosure } functions callee counted
+      pointers cells tails drops code := by
   induction ready with
   | externCall call notTail parameterTypes variables externCalls resultType _ nextReady =>
       refine .externCall call notTail parameterTypes variables
@@ -347,6 +354,7 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
   | externalDec allowed counted_eq includes header decrement _ next =>
       exact .externalDec allowed counted_eq includes header
         ⟨decrement.decrement, decrement.delete⟩ next
+  | apply allowed => exact absurd allowed Bool.false_ne_true
   | natCall op call named symbol notTail outside stuck present variables resultTyped _
       nextReady =>
       refine .natCall op call named symbol notTail outside
@@ -357,7 +365,7 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
       | false => exact stuck _ _ _ _ (other _ replacedName _ _ _ _ step)
   | presentedPrimitiveCall allowed counted_eq call notTail outside variables semantic _ nextReady =>
       refine .presentedPrimitiveCall allowed counted_eq call notTail outside variables
-        (semantic.mono fun arguments state finalState result step => ?_) nextReady
+        { semantic.mono fun arguments state finalState result step => ?_ with } nextReady
       cases replacedName : replaced call.name with
       | true => exact absurd call.callMode (externs _ _ _ replacedName call.infoRequired)
       | false => exact other _ replacedName _ _ _ _ step
@@ -380,29 +388,119 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
   | _ =>
       first
         | exact .return _
-        | (apply CalleeBodyReadyWith.unreachable <;> assumption)
-        | (apply CalleeBodyReadyWith.erased <;> assumption)
-        | (apply CalleeBodyReadyWith.scalarConstructor <;> assumption)
-        | (apply CalleeBodyReadyWith.natural <;> assumption)
-        | (apply CalleeBodyReadyWith.scalarLiteral <;> assumption)
-        | (apply CalleeBodyReadyWith.constructor <;> assumption)
-        | (apply CalleeBodyReadyWith.constructorSetters <;> assumption)
-        | (apply CalleeBodyReadyWith.projection <;> assumption)
-        | (apply CalleeBodyReadyWith.call <;> assumption)
-        | (apply CalleeBodyReadyWith.persistentInc <;> assumption)
-        | (apply CalleeBodyReadyWith.scalarIf <;> assumption)
-        | (apply CalleeBodyReadyWith.scalarSwitch <;> assumption)
-        | (apply CalleeBodyReadyWith.inc <;> assumption)
-        | (apply CalleeBodyReadyWith.pap <;> assumption)
-        | (apply CalleeBodyReadyWith.groundRead <;> assumption)
-        | (apply CalleeBodyReadyWith.onceRead <;> assumption)
-        | (apply CalleeBodyReadyWith.selfTail <;> assumption)
-        | (apply CalleeBodyReadyWith.scalarGroundRead <;> assumption)
-        | (apply CalleeBodyReadyWith.selfTailBuffered <;> assumption)
-        | (apply CalleeBodyReadyWith.isShared <;> assumption)
-        | (apply CalleeBodyReadyWith.setTag <;> assumption)
-        | (apply CalleeBodyReadyWith.objectSet <;> assumption)
-        | (apply CalleeBodyReadyWith.ordinaryMemberCall <;> assumption)
+        | (apply BodyReadyWith.unreachable <;> assumption)
+        | (apply BodyReadyWith.erased <;> assumption)
+        | (apply BodyReadyWith.scalarConstructor <;> assumption)
+        | (apply BodyReadyWith.natural <;> assumption)
+        | (apply BodyReadyWith.scalarLiteral <;> assumption)
+        | (apply BodyReadyWith.constructor <;> assumption)
+        | (apply BodyReadyWith.constructorSetters <;> assumption)
+        | (apply BodyReadyWith.projection <;> assumption)
+        | (apply BodyReadyWith.call <;> assumption)
+        | (apply BodyReadyWith.persistentInc <;> assumption)
+        | (apply BodyReadyWith.scalarIf <;> assumption)
+        | (apply BodyReadyWith.scalarSwitch <;> assumption)
+        | (apply BodyReadyWith.inc <;> assumption)
+        | (apply BodyReadyWith.pap <;> assumption)
+        | (apply BodyReadyWith.groundRead <;> assumption)
+        | (apply BodyReadyWith.onceRead <;> assumption)
+        | (apply BodyReadyWith.selfTail <;> assumption)
+        | (apply BodyReadyWith.scalarGroundRead <;> assumption)
+        | (apply BodyReadyWith.selfTailBuffered <;> assumption)
+        | (apply BodyReadyWith.isShared <;> assumption)
+        | (apply BodyReadyWith.setTag <;> assumption)
+        | (apply BodyReadyWith.objectSet <;> assumption)
+        | (apply BodyReadyWith.ordinaryMemberCall <;> assumption)
+
+/--
+A body certified over the primitives `primitives` is certified over the primitives
+`{ primitives with call := call }`, whose calls are those of `primitives` at every name outside
+`replaced` (`other`), when the context of the callee calls no name of `replaced` as a standard
+extern (`externs`) and `functions` maps no name of `replaced` (`unmapped`): an instance of
+`CalleeBodyReadyWith.withCallApply`. `CalleeBodyReadyWith.withWarmCells` is an instance of it.
+-/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withCall
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives}
+    {functions : Name → Option Clight.Function}
+    {callee : JoinedCallee program runtime}
+    {counted : Bool}
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {tails : Bool}
+    {drops : Bool}
+    {code : Code .impure}
+    {call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (replaced : Name → Bool)
+    (other :
+      ∀ name, replaced name = false → ∀ arguments state state' result,
+        call name arguments state state' result →
+          primitives.call name arguments state state' result)
+    (externs :
+      ∀ name info cName, replaced name = true →
+        Direct.requireFunction callee.directContext name = .ok info →
+          info.callMode ≠ .standardExtern cName)
+    (unmapped : ∀ name, replaced name = true → functions name = none)
+    (ready :
+      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops code) :
+    CalleeBodyReadyWith certified program runtime projectionIds P { primitives with call := call }
+      functions callee counted pointers cells tails drops code :=
+  ready.withCallApply replaced other externs unmapped
+
+/--
+A body certified over the primitives `primitives` is certified over the primitives with other
+applications of closures: an instance of `CalleeBodyReadyWith.withCallApply`.
+-/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.withApplyClosure
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives}
+    {functions : Name → Option Clight.Function}
+    {callee : JoinedCallee program runtime}
+    {counted : Bool}
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {tails : Bool}
+    {drops : Bool}
+    {code : Code .impure}
+    (applyClosure :
+      CertiLean.Runtime.Value → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+        CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (ready :
+      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops code) :
+    CalleeBodyReadyWith certified program runtime projectionIds P
+      (primitives.withApplyClosure applyClosure) functions callee counted pointers cells tails
+      drops code :=
+  ready.withCallApply (call := primitives.call) (fun _ => false)
+    (fun _ _ _ _ _ _ step => step) (fun _ _ _ => nofun) fun _ => nofun
 
 /--
 A body certified over the primitives `primitives` is certified over the primitives that read the
@@ -427,7 +525,7 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith.with
     {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives}
     {functions : Name → Option Clight.Function}
-    {callee : GeneratedCallee program runtime}
+    {callee : JoinedCallee program runtime}
     {counted : Bool}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}

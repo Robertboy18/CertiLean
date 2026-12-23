@@ -174,6 +174,7 @@ def selfScope (type : Expr) : Scope where
     { name := `f, levelParams := [], type := Compiler.LCNF.ImpureType.object
       params := #[⟨⟨`a⟩, `a, type, false⟩], value := .code (.return ⟨`a⟩), inlineAttr? := none }
   imported _ := false
+  importedArity? _ := none
   external _ := false
   headerFunctions := {}
 

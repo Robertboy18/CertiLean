@@ -840,7 +840,8 @@ theorem reuseJoinRun {primitives : Runtime.Primitives} {joins : JoinEnv} {fuel :
   replace execution := (Exec.joinPoint_iff _ _ _ _ _ _).mp execution
   obtain ⟨value, tag, body, read, tagRead, selection, bodyExecution⟩ :=
     (Exec.cases_iff _ _ _ _ _).mp execution
-  have armHolds := armsFact holds (by exact read) (by exact tagRead) (by exact selection)
+  have armHolds := armsFact holds (by exact read)
+    (by exact Runtime.Value.caseTag?_of_readTag? tagRead) (by exact selection)
   have selection : selectAlt? tag alternatives = some body := selection
   obtain ⟨fastInfo, slowInfo, fast, next, allocArgs, rfl, fastIndex, slowIndex, fastShape,
       valueShape, -, scalarsShape⟩ := Source.Ownership.reuseSwitchOf?_eq_some switch

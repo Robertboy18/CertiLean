@@ -57,8 +57,8 @@ def picker : Decl .impure where
   value := .code pickPayload
   inlineAttr? := none
 
-/-- The body of `picker` keeps worklists ready with released closures, with an erased closure or
-none, at every primitives: every arm does on its parameters. -/
+/-- The body of `picker` keeps worklists ready with released closures, at every primitives: every
+arm does on its parameters. -/
 theorem pickPayload_keepsReady (primitives : CertiLean.Runtime.Primitives) :
     BodyKeepsReady primitives (picker.params.toList.map Param.fvarId) pickPayload :=
   BodyKeepsReady.cases fun alternative member => by
@@ -67,8 +67,8 @@ theorem pickPayload_keepsReady (primitives : CertiLean.Runtime.Primitives) :
     · exact BodyKeepsReady.unreachable _
     · exact BodyKeepsReady.returnedOwned (List.mem_cons.2 (.inr (List.mem_singleton_self _)))
 
-/-- The body runs of `picker` keep worklists ready, with released closures and an erased closure
-or none: an instance of `RunCallTarget.bodyRuns_keepsReadyWith`. For every primitives. -/
+/-- The body runs of `picker` keep worklists ready with released closures: an instance of
+`RunCallTarget.bodyRuns_keepsReadyWith`. For every primitives. -/
 example (primitives : CertiLean.Runtime.Primitives) :
     CallsKeepReady (RunCallTarget.bodyRuns primitives picker pickPayload) :=
   RunCallTarget.bodyRuns_keepsReadyWith (pickPayload_keepsReady primitives) (by decide)

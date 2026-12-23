@@ -17,7 +17,7 @@ argument back: the blocks are distinct, so a later store does not overwrite an
 earlier one, and the Clight value of a scalar is canonical for its row's type.
 
 `parametersReady` is the check, on the recorded data of one declaration, that
-each parameter has one of the five integer rows (`ScalarRow`) in its type, in
+each parameter has one of the scalar rows (`ScalarRow`) in its type, in
 the emitter context and in its lowered C parameter, and that the lowering
 binds its C name to that parameter as a variable. `of_parametersReady` turns a
 passing check into `ParameterReady` facts. From these facts and the readback,

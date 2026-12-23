@@ -19,16 +19,16 @@ depend on the caller frame:
 
 * `clight1_natToInt_heap_steps`: `lean_is_scalar(x)` answers false, and the function returns
   `x`;
-* `clight1_natToInt_scalar_steps`: `lean_is_scalar(x)` answers true, `lean_unbox(x)` is
-  stored into the local `v`, `sizeof(void *) == 8` holds, and either the read of `v` is at most
+* `clight1_natToInt_scalar_steps`: `lean_is_scalar(x)` answers true, `lean_unbox(x)`, a call of any
+  function of its type, is stored into the local `v`, `sizeof(void *) == 8` holds, and either the read of `v` is at most
   the `int` `2147483647` (`INT_MAX`) and the function returns `x`, or it is above it and the
   function returns the result of the external `lean_big_size_t_to_int` on the read of `v`, in
   the memory that external call leaves.
 
 Each theorem takes the facts of its branch as premises: the parameter and local reads and
 casts, the classification and function values of the callees, the external calls of
-`lean_is_scalar`, `lean_unbox` and `lean_big_size_t_to_int`, the store into `v`, and the
-deallocation of the locals. The 32-bit branch of `LEAN_MAX_SMALL_INT` (`sizeof(void *) != 8`)
+`lean_is_scalar` and `lean_big_size_t_to_int`, the run of the call of `lean_unbox`, the store into
+`v`, and the deallocation of the locals. The 32-bit branch of `LEAN_MAX_SMALL_INT` (`sizeof(void *) != 8`)
 is not executed.
 -/
 
@@ -108,9 +108,10 @@ theorem clight1_natToInt_heap_steps {model : Model} {functionEntry : FunctionEnt
 
 /--
 The scalar branch of the Clight1 `lean_nat_to_int` in any Clight model: `lean_is_scalar`
-answers a true `uint8_t` on `x`; the external `unboxExternal` found at `lean_unbox` returns
-`unboxed` on `[x]` without an event or a memory change; its cast `stored` is assigned to the
-local `v` at `block`, which leaves `storedMemory`; `sizeof(void *) == 8` holds and `_t'3` is the
+answers a true `uint8_t` on `x`; the function `unboxFundef` found at `lean_unbox` has the type of
+`lean_unbox` and its call on `[x]` runs from every caller frame back to the caller with `unboxed` in
+the call's temporary, in `unboxMemory`, by the traces `unboxTraces` (`unboxSteps`); its cast `stored`
+is assigned to the local `v` at `block`, which leaves `storedMemory`; `sizeof(void *) == 8` holds and `_t'3` is the
 `int` cast `bound` of `2147483647`; `test` is the comparison of the read `loaded` of `v` with
 `bound`. Then (`branch`) either `test` is true, and the function returns `x` from
 `storedMemory`; or `test` is false, and the external `bigExternal` found at
@@ -119,12 +120,12 @@ function returns `result`. The function frees its locals from `returnMemory`.
 -/
 theorem clight1_natToInt_scalar_steps {model : Model} {functionEntry : FunctionEntry model}
     {pointer : Clight.CType} {ids : Identifiers}
-    {unboxExternal bigExternal : Clight.ExternalFunction}
+    {unboxFundef : Clight.Fundef} {bigExternal : Clight.ExternalFunction}
     {x answer isScalarValue unboxValue unboxed stored wordSize bound loaded test
       result : model.Value}
-    {block : model.Block}
+    {block : model.Block} {unboxTraces : List model.Trace}
     {locals : LocalEnvironment model} {temps : TempEnvironment model}
-    {initialMemory bodyMemory storedMemory returnMemory finalMemory : model.Memory}
+    {initialMemory bodyMemory unboxMemory storedMemory returnMemory finalMemory : model.Memory}
     (entry :
       functionEntry (clight1NatToIntFunction pointer ids) [x] initialMemory locals temps
         bodyMemory)
@@ -147,15 +148,21 @@ theorem clight1_natToInt_scalar_steps {model : Model} {functionEntry : FunctionE
     (evalUnbox : ∀ temps : TempEnvironment model,
       EvalExpr model locals temps bodyMemory
         (.variable ids.unbox (NatCompareClight.unboxType pointer)) unboxValue)
-    (findUnbox :
-      model.findFunction unboxValue =
-        some (.external unboxExternal [pointer] uint64Type Clight.defaultCallingConvention))
-    (unboxCall :
-      model.externalCall unboxExternal [x] bodyMemory model.emptyTrace unboxed bodyMemory)
+    (findUnbox : model.findFunction unboxValue = some unboxFundef)
+    (unboxFundefType :
+      fundefType unboxFundef = .function [pointer] uint64Type Clight.defaultCallingConvention)
+    (unboxSteps : ∀ (function : Clight.Function) (target : Clight.Ident)
+      (locals : LocalEnvironment model) (temps : TempEnvironment model)
+      (continuation : Continuation model),
+      Steps model functionEntry
+        (.calling unboxFundef [x] (.call (some target) function locals temps continuation)
+          bodyMemory)
+        unboxTraces
+        (.executing function .skip continuation locals (temps.set target unboxed) unboxMemory))
     (valueBlock : locals ids.value = some (block, uint64Type))
-    (storeCast : model.cast unboxed uint64Type uint64Type bodyMemory = some stored)
+    (storeCast : model.cast unboxed uint64Type uint64Type unboxMemory = some stored)
     (store :
-      model.assign uint64Type bodyMemory block model.zeroOffset model.fullBitfield stored
+      model.assign uint64Type unboxMemory block model.zeroOffset model.fullBitfield stored
         storedMemory)
     (wordSizeComparison :
       model.binary .equal (model.sizeValue (model.sizeOf (.pointer .void Clight.noAttr)))
@@ -204,23 +211,12 @@ theorem clight1_natToInt_scalar_steps {model : Model} {functionEntry : FunctionE
   have isScalarSteps := fun (function : Clight.Function) => AdaptedHeader.isScalar_steps
     (functionEntry := functionEntry) (objectPointerType := pointer) isScalarCall function
     ids.isScalarTemporary
-  have unboxSteps : ∀ (function : Clight.Function) (target : Clight.Ident)
-      (locals : LocalEnvironment model) (temps : TempEnvironment model)
-      (continuation : Continuation model),
-      Steps model functionEntry
-        (.calling (.external unboxExternal [pointer] uint64Type
-            Clight.defaultCallingConvention) [x]
-          (.call (some target) function locals temps continuation) bodyMemory)
-        [model.emptyTrace, model.emptyTrace]
-        (.executing function .skip continuation locals (temps.set target unboxed)
-          bodyMemory) :=
-    fun _ _ _ _ _ => .cons (.externalFunction unboxCall) (.cons .returnState (.refl _))
   have valueLocation : ∀ temps : TempEnvironment model,
-      EvalLValue model locals temps bodyMemory (.variable ids.value uint64Type) block
+      EvalLValue model locals temps unboxMemory (.variable ids.value uint64Type) block
         model.zeroOffset model.fullBitfield :=
     fun _ => .local valueBlock
   have storedEval : ∀ temps : TempEnvironment model,
-      EvalExpr model locals (temps.set ids.unboxTemporary unboxed) bodyMemory
+      EvalExpr model locals (temps.set ids.unboxTemporary unboxed) unboxMemory
         (.tempVariable ids.unboxTemporary uint64Type) unboxed :=
     fun _ => CertiLean.Tactic.ClightSteps.EvalExpr.temp_set_self
   have wordSizeEval : ∀ temps : TempEnvironment model,
@@ -240,9 +236,9 @@ theorem clight1_natToInt_scalar_steps {model : Model} {functionEntry : FunctionE
   · apply Exists.intro
     intro caller target callerLocals callerTemps continuation
     clight_steps [entry, body, classifyIsScalar, evalIsScalar, findIsScalar, isScalarArgument,
-      isScalarSteps, scalar, classifyUnbox, evalUnbox, findUnbox, unboxSteps, valueLocation,
-      storedEval, storeCast, store, wordSizeEval, wordSizeTrue, boundEval, compareEval, small,
-      argumentAgain, returnCast, freeLocals]
+      isScalarSteps, scalar, classifyUnbox, evalUnbox, findUnbox, unboxFundefType, unboxSteps,
+      valueLocation, storedEval, storeCast, store, wordSizeEval, wordSizeTrue, boundEval, compareEval,
+      small, argumentAgain, returnCast, freeLocals]
   · have bigArgument : ∀ temps : TempEnvironment model,
         EvalExprList model locals temps storedMemory [.variable ids.value uint64Type]
           [uint64Type] [loaded] :=
@@ -260,9 +256,9 @@ theorem clight1_natToInt_scalar_steps {model : Model} {functionEntry : FunctionE
     apply Exists.intro
     intro caller target callerLocals callerTemps continuation
     clight_steps [entry, body, classifyIsScalar, evalIsScalar, findIsScalar, isScalarArgument,
-      isScalarSteps, scalar, classifyUnbox, evalUnbox, findUnbox, unboxSteps, valueLocation,
-      storedEval, storeCast, store, wordSizeEval, wordSizeTrue, boundEval, compareEval, big,
-      classifyBig, evalBig, findBig, bigArgument, bigSteps, returnCast, freeLocals]
+      isScalarSteps, scalar, classifyUnbox, evalUnbox, findUnbox, unboxFundefType, unboxSteps,
+      valueLocation, storedEval, storeCast, store, wordSizeEval, wordSizeTrue, boundEval, compareEval,
+      big, classifyBig, evalBig, findBig, bigArgument, bigSteps, returnCast, freeLocals]
 
 end Steps
 

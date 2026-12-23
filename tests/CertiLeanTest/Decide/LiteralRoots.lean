@@ -29,6 +29,7 @@ open Lean
 /-- Whether `n` is above `5`. -/
 @[noinline] def isLarge (n : Nat) : Bool := n > 5
 
+set_option certified.kernelShare 0 in
 /-- The root of this goal passes a string literal. -/
 theorem underscore_fact : startsWithUnderscore "_" = true := by certified_decide
 
@@ -38,6 +39,7 @@ info: 'CertiLean.Tactic.DecideTests.Literals.underscore_fact' depends on axioms:
 #guard_msgs in
 #print axioms underscore_fact
 
+set_option certified.kernelShare 0 in
 /-- The root of this goal passes the natural literal `2 ^ 63`. -/
 theorem large_fact : isLarge 9223372036854775808 = true := by certified_decide
 

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The module route with the calls of `Int.natAbs` at empty tables
@@ -18,9 +19,8 @@ member and both tables empty: `f.certified.refines` is
 `Int` arithmetic) or `EndToEnd.CountedDropsNatAbsTablesModuleCallRefines` (with `Int.sub`), from
 the theorems of `CertiLean/Tactic/Header/NatAbsNatArithTables.lean` and
 `CertiLean/Tactic/Header/NatAbsDropsTables.lean`. These are examples: the route takes every such
-module. `toNatL` alone stays rejected: a single declaration takes the contract module route with
-the calls of `Int.natAbs` only when it reads a ground static or a closed term
-(`ContractModule.moduleAlone`).
+module. For `toNatL` alone, `ContractModule.moduleAlone` requires a ground static or a closed
+term. The counted route certifies it with both tables empty.
 -/
 
 set_option compiler.extract_closed false
@@ -42,7 +42,15 @@ def subToNat (a b : Int) : Nat := toNatL (b - a)
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.NatAbsEmptyTables.toNatL (witness value (hole), without node checks): let intZero.3 := Int.ofNat _uniq.2; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes toNatL
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean toNatL
+example := (toNatL.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ true)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

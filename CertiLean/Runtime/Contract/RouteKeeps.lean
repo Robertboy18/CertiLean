@@ -6,21 +6,18 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Contract.ReleasedTie
 import CertiLean.Simulation.Concrete.Body.ScalarHeapPost
 import CertiLean.Simulation.Concrete.Heap.CountedSet
+import CertiLean.Simulation.Concrete.Heap.NewObject
 import CertiLean.Simulation.Concrete.Heap.ScalarHeapKeeps
 
 /-!
 # The laws of a tie at every node of a counted body
 
 A tie is a predicate of the world, the source state and the memory that the simulation of a counted
-body carries from node to node. This file states the laws that a tie needs at every node.
+body carries from node to node. This file states the laws that a tie needs at every node. Those of a
+new or a replaced object are in `Simulation/Concrete/Heap/NewObject.lean`.
 
-* `KeepsAllocation fresh good`: `good` survives the allocation of an object of any kind, when
-  `fresh` holds of the new object at its block. `KeepsJumpUp.keepsAllocation` proves it from the
-  law of a jump and the insertion of the new object into the heap at one memory.
 * `KeepsClosureAllocation code good`: the case of a partial application, whose new object is a
   closure with its block at the code map `code` (`FreshClosure`).
-* `KeepsJumpUp.keepsPreserveTarget`, `.keepsFree`, `.keepsLetAssign`: the law of a jump gives those
-  of target activity, of the free of a dead block and of a `let` run as a call.
 * `RouteKeeps projectionIds code good`: the laws of the drops (`DropsKeeps`) with those of a
   closure, a jump and an erasure. `RouteKeeps.and`, `RouteKeeps.flagged`: they hold of two ties
   together and of a tie that is asked only when a flag is set.
@@ -46,107 +43,6 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
-
-/-! ## The laws that follow from the law of a jump -/
-
-section Jump
-
-variable {premise : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-
-/-- A premise that survives a jump survives target activity that preserves every existing block. -/
-theorem KeepsJumpUp.keepsPreserveTarget (keeps : KeepsJumpUp premise) :
-    KeepsPreserveTarget premise :=
-  fun relation extension preserved holds =>
-    keeps relation rfl extension preserved.frontierMonotone
-      (fun _ _ found => preserved.agrees _ (relation.heapBlockValid found)) holds
-
-/-- A premise that survives a jump survives the free of a range of a block that holds no object of
-the heap. -/
-theorem KeepsJumpUp.keepsFree (keeps : KeepsJumpUp premise) : KeepsFree premise :=
-  fun relation avoids freed holds =>
-    keeps relation rfl (BlockAllocation.Extends.refl _)
-      (by rw [Memory.State.nextBlock_free freed]; exact Nat.le_refl _)
-      (fun _ _ found => Memory.State.free_agreesAt_of_ne (avoids found) freed) holds
-
-/-- A premise that survives a jump survives a `let` run as a call that preserves every existing
-block, followed by the assignment of a local block: no heap object has its block there
-(`AllocationStateRelation.heapBlock_not_reserved`). -/
-theorem KeepsJumpUp.keepsLetAssign (keeps : KeepsJumpUp premise) : KeepsLetAssign premise := by
-  intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ relation laterRelation heap_eq extension preserved
-    lookup assignment holds
-  refine keeps relation heap_eq extension ?_ (fun address object found => ?_) holds
-  · rw [Memory.nextBlock_assignLocation assignment]
-    exact preserved.frontierMonotone
-  · refine (preserved.agrees _ (relation.heapBlockValid found)).trans
-      (Memory.assignLocation_agreesAt_of_ne (fun equal => ?_) assignment)
-    refine laterRelation.heapBlock_not_reserved (address := address) (heap_eq ▸ found) ?_
-    rw [extension.toBlock_eq (relation.heapAddressBelow found), equal]
-    exact ⟨_, _, lookup⟩
-
-end Jump
-
-/-! ## The allocation of an object -/
-
-/-- `KeepsAllocation fresh good`: the tie `good` survives the allocation of an object, from a state
-with the allocation state relation to every later world, every later state whose heap is the earlier
-one with the new object at the source frontier, and every later memory whose frontier is at least
-the earlier one and that agrees with the earlier one at the block of every older object, when
-`fresh` holds of the new object at its block. -/
-def KeepsAllocation
-    (fresh : BlockAllocation → CertiLean.Runtime.HeapObject → Memory.State → Block → Prop)
-    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop) : Prop :=
-  ∀ ⦃ids : ProjectionHeaderClight.Identifiers⦄ ⦃reserved : Block → Prop⦄
-    ⦃allocation laterAllocation : BlockAllocation⦄ ⦃state later : CertiLean.Runtime.State⦄
-    ⦃memory laterMemory : Memory.State⦄ ⦃object : CertiLean.Runtime.HeapObject⦄,
-    AllocationStateRelation ids reserved allocation state memory →
-    later.heap = state.heap.insert state.next object →
-    allocation.Extends laterAllocation →
-    memory.nextBlock.toNat ≤ laterMemory.nextBlock.toNat →
-    (∀ address found, state.heap address = some found →
-      memory.AgreesAt laterMemory (allocation.embedding address)) →
-    fresh laterAllocation object laterMemory (laterAllocation.embedding state.next) →
-    good allocation state memory → good laterAllocation later laterMemory
-
-section Allocation
-
-variable
-  {fresh other : BlockAllocation → CertiLean.Runtime.HeapObject → Memory.State → Block → Prop}
-  {good second : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-
-/-- **The law of an allocation from the law of a jump.** A tie that survives a jump and the
-insertion of a new object into the heap, at one world and one memory, survives the allocation. -/
-theorem KeepsJumpUp.keepsAllocation (jump : KeepsJumpUp good)
-    (insert :
-      ∀ ⦃allocation : BlockAllocation⦄ ⦃state later : CertiLean.Runtime.State⦄
-        ⦃memory : Memory.State⦄ ⦃object : CertiLean.Runtime.HeapObject⦄,
-        later.heap = state.heap.insert state.next object →
-          fresh allocation object memory (allocation.embedding state.next) →
-            good allocation state memory → good allocation later memory) :
-    KeepsAllocation fresh good :=
-  fun _ _ _ _ _ _ _ _ _ relation heap_eq extension frontier agrees isFresh holds =>
-    insert heap_eq isFresh (jump relation rfl extension frontier agrees holds)
-
-/-- The law of an allocation at a stronger condition on the new object. -/
-theorem KeepsAllocation.mono (keeps : KeepsAllocation fresh good)
-    (weaker : ∀ ⦃allocation object memory block⦄,
-      other allocation object memory block → fresh allocation object memory block) :
-    KeepsAllocation other good :=
-  fun _ _ _ _ _ _ _ _ _ relation heap_eq extension frontier agrees isFresh =>
-    keeps relation heap_eq extension frontier agrees (weaker isFresh)
-
-/-- Two ties that survive an allocation survive it together, under both conditions. -/
-theorem KeepsAllocation.and (keeps : KeepsAllocation fresh good)
-    (keepsSecond : KeepsAllocation other second) :
-    KeepsAllocation
-      (fun allocation object memory block =>
-        fresh allocation object memory block ∧ other allocation object memory block)
-      fun allocation state memory =>
-        good allocation state memory ∧ second allocation state memory :=
-  fun _ _ _ _ _ _ _ _ _ relation heap_eq extension frontier agrees isFresh both =>
-    ⟨keeps relation heap_eq extension frontier agrees isFresh.1 both.1,
-      keepsSecond relation heap_eq extension frontier agrees isFresh.2 both.2⟩
-
-end Allocation
 
 /-- The new object is the closure that a partial application allocates, with fewer than `2 ^ 16`
 fixed arguments, and its block is related to it at the code map `code` (`ClosureBlockRelation`). -/
@@ -204,7 +100,7 @@ theorem and (keeps : RouteKeeps projectionIds code good)
 
 /-- The tie that always holds has the laws of the route. -/
 theorem trivial : RouteKeeps projectionIds code fun _ _ _ => True where
-  keeps := by constructor <;> intros <;> exact True.intro
+  keeps := .trivial projectionIds
   increment := fun _ _ _ _ _ => True.intro
   replaceStore := fun _ _ _ _ _ _ _ => True.intro
   decrement := fun _ _ _ _ => True.intro
@@ -288,16 +184,19 @@ theorem KeepsRouteStep.flagged {flag : Bool}
 
 end Steps
 
-/-- A lookup in a heap with a new object finds the new object at its address, or an older one. -/
-theorem _root_.CertiLean.Runtime.Heap.insert_cases {heap : CertiLean.Runtime.Heap}
-    {fresh address : CertiLean.Runtime.Address} {object found : CertiLean.Runtime.HeapObject}
-    (lookup : heap.insert fresh object address = some found) :
-    address = fresh ∧ found = object ∨ heap address = some found := by
-  by_cases here : address = fresh
-  · subst here
-    rw [CertiLean.Runtime.Heap.insert_self] at lookup
-    exact .inl ⟨rfl, (Option.some.inj lookup).symm⟩
-  · exact .inr (by rwa [CertiLean.Runtime.Heap.insert_other _ _ _ _ here] at lookup)
+/-- The scalar areas survive a new object that is no constructor or whose scalar area is related at
+its block. -/
+theorem ScalarHeapReady.keepsInsert :
+    KeepsInsert
+      (fun _ object memory block => ∀ objectFields usizeFields scalarBytes,
+        object.payload = .constructor objectFields usizeFields scalarBytes →
+          ConstructorScalarRelation objectFields usizeFields scalarBytes memory block)
+      ScalarHeapReady :=
+  fun _ _ _ _ _ _ heap_eq isFresh ready _ _ _ _ _ lookup payload => by
+    rw [heap_eq] at lookup
+    rcases CertiLean.Runtime.Heap.insert_cases lookup with ⟨rfl, rfl⟩ | old
+    · exact isFresh _ _ _ payload
+    · exact ready _ _ _ _ _ old payload
 
 /-- The scalar areas survive the allocation of an object when the new object is no constructor or
 its scalar area is related at its block. -/
@@ -307,12 +206,7 @@ theorem ScalarHeapReady.keepsAllocation :
         object.payload = .constructor objectFields usizeFields scalarBytes →
           ConstructorScalarRelation objectFields usizeFields scalarBytes memory block)
       ScalarHeapReady :=
-  KeepsJumpUp.keepsAllocation (KeepsJump.up ScalarHeapReady.keepsJump)
-    fun _ _ _ _ _ heap_eq isFresh ready _ _ _ _ _ lookup payload => by
-      rw [heap_eq] at lookup
-      rcases CertiLean.Runtime.Heap.insert_cases lookup with ⟨rfl, rfl⟩ | old
-      · exact isFresh _ _ _ payload
-      · exact ready _ _ _ _ _ old payload
+  ScalarHeapReady.keepsInsert.keepsAllocation (KeepsJump.up ScalarHeapReady.keepsJump)
 
 /-- The scalar areas survive the allocation of a closure, which is no constructor. -/
 theorem ScalarHeapReady.keepsClosureAllocation (code : Name → Value) :
@@ -422,6 +316,14 @@ theorem freeList {reserved : Block → Prop} {allocation : BlockAllocation}
   keeps (fun _ ready => ready.freeList relation freedReserved freedEquation)
     (fun _ laws held => laws.keeps.freeList held relation freedReserved freedEquation) holds
 
+/-- The tie has the laws of `TieSteps`, at both values of `scalars`. -/
+theorem tieSteps : TieSteps projectionIds good where
+  preserve := fun _ _ _ _ _ _ holds relation extension preserved =>
+    keeps.preserveTarget relation extension preserved holds
+  write := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ holds => keeps.write holds
+  freeList := fun _ _ _ _ _ _ holds => keeps.freeList holds
+  heap := fun _ _ _ _ holds => keeps.heap holds
+
 /-- The tie survives the allocation of a constructor object and the write of a source local, when at
 `scalars = true` the step keeps the scalar areas (`scalarHeap`). -/
 theorem allocateConstructor {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}
@@ -475,11 +377,7 @@ theorem KeepsRouteStep.routeKeeps {projectionIds : ProjectionHeaderClight.Identi
     (keeps : KeepsRouteStep false projectionIds code good) :
     RouteKeeps projectionIds code good where
   keeps :=
-    { preserve := fun _ _ _ _ _ _ holds relation extension preserved =>
-        keeps.preserveTarget relation extension preserved holds
-      write := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ holds => keeps.write holds
-      freeList := fun _ _ _ _ _ _ holds => keeps.freeList holds
-      heap := fun _ _ _ _ holds => keeps.heap holds
+    { toTieSteps := keeps.tieSteps
       allocateConstructor := fun _ _ _ _ _ _ _ _ _ _ holds relation extension frames =>
         keeps.allocateConstructor holds relation extension frames nofun }
   increment := keeps.increment

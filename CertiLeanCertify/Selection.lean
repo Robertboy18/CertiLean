@@ -1,0 +1,79 @@
+import CertiLeanCertify.Report
+
+/-! # Selecting rows of a certify report
+
+Selection uses report order. The order in which certify decides the functions can
+differ, and a selected function may need the verdict of its implementation.
+-/
+
+namespace CertiLeanCertify
+open Lean
+
+/-- The argument of `--functions` is a path until the driver reads it, then the requested names. -/
+inductive Selection (α : Type) where
+  | all
+  | shard (index count : Nat)
+  | functions (file : α)
+
+namespace Selection
+
+/-- Shard numbers start at one. A run accepts only one selection. -/
+def parse? (previous : Selection String) (flag value : String) : Option (Selection String) := do
+  let .all := previous | none
+  if flag == "--functions" then return .functions value
+  guard (flag == "--shard")
+  let [i, n] := value.splitOn "/" | none
+  let some i := i.toNat? | none
+  let some n := n.toNat? | none
+  guard (0 < i && i ≤ n)
+  return .shard i n
+
+/-- Read the requested names before elaborating any code from the input module. -/
+def read : Selection String → IO (Option (Selection (Array String)))
+  | .all => pure (some .all)
+  | .shard i n => pure (some (.shard i n))
+  | .functions file => do
+    try
+      let names := (← IO.FS.lines file).map (·.trimAscii.toString) |>.filter (!·.isEmpty)
+      if names.isEmpty then
+        IO.eprintln "certify: --functions: empty list"
+        return none
+      return some (.functions names)
+    catch e =>
+      IO.eprintln s!"certify: --functions: {e}"
+      return none
+
+/-- Select from the sorted names. Two names can have the same `toString`. Accept
+the escaped spelling of the plain report, and reject ambiguous spellings. -/
+def resolve (selection : Selection (Array String)) (names : Array Name) :
+    IO (Option (Name → Bool)) := do
+  let mut chosen : NameSet := {}
+  match selection with
+  | .all => return some (fun _ => true)
+  | .shard i n =>
+    for name in names, j in [:names.size] do
+      if j % n == i - 1 then chosen := chosen.insert name
+  | .functions requested =>
+    let mut index : Std.HashMap String (Option Name) := {}
+    for name in names do
+      for key in [nameText name, toString name] do
+        let unique := index.getD key (some name) == some name
+        index := index.insert key (if unique then some name else none)
+    for key in requested do
+      match index.get? key with
+      | some (some name) => chosen := chosen.insert name
+      | other =>
+        let reason := if other.isNone then "unknown" else "ambiguous"
+        IO.eprintln s!"certify: --functions: {reason} function {printable key}"
+        return none
+  return some chosen.contains
+
+/-- Keep the targets required by `replaceImplemented`, even if those targets
+will have no rows in this selection. Retain the original relative order. -/
+def inputs (env : Environment) (names : Array Name) (selected : Name → Bool) : Array Name :=
+  let targets := names.foldl (init := ({} : NameSet)) fun acc name =>
+    if selected name then acc.insert (implementationOf env name) else acc
+  names.filter fun name => selected name || targets.contains name
+
+end Selection
+end CertiLeanCertify

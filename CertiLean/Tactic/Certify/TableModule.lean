@@ -28,6 +28,7 @@ checked with a write, but on its own it needs no writable buffer. -/
 def candidate (bodies : List (Code .impure)) : Option RuntimeTable := do
   let calls := (bodies.flatMap Module.codeCalls).filterMap Body.ExternTable.ofName?
   let .runtime kind ← Body.ExternTable.cover? calls | none
+  guard (Verdict.TableRoute.of? (.runtime kind)).isSome
   guard (bodies.all (ScalarLine.check (kind == .bytes || kind == .floats) [] []))
   return kind
 
@@ -53,14 +54,6 @@ def headerCandidate (compiled : Option (Except Evaluation.Error Evaluation)) (f 
     return bodies.any Module.projects || !(indexCalls kind bodies).isEmpty ||
       !(bodies.all (ContractLine.check [] []))
   | _ => false
-
-/-- Quote the selected table directly so its indices reduce in the kernel. -/
-private def quoteTable : RuntimeTable → Expr
-  | .bytes => mkConst ``RuntimeTable.bytes
-  | .writes => mkConst ``RuntimeTable.writes
-  | .floats => mkConst ``RuntimeTable.floats
-  | .numbers => mkConst ``RuntimeTable.numbers
-  | .ip => mkConst ``RuntimeTable.ip
 
 /-- Use a type hint for equality by reduction, to avoid rechecking a large term
 in the elaborator. Every use is checked by the kernel. -/
@@ -141,7 +134,8 @@ lookups for every external the unit defines. -/
 def certify (hooks : Module.Hooks) (context : Module.Context) (kind : RuntimeTable)
     (inline : Bool) :
     TermElabM (Array (Name × Nat)) := do
-  let route := Verdict.TableRoute.of (.runtime kind)
+  let some route := Verdict.TableRoute.of? (.runtime kind)
+    | throwError "the table of {context.f} has no standalone route"
   let ns := certileanNamespace (← getEnv) context.f
   let first : Module.Member :=
     ⟨context.f, mkConst (ns ++ `input), mkConst (ns ++ `ready), ns ++ `body_ready⟩
@@ -177,7 +171,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (kind : RuntimeTab
   let checks ← route.check context.evaluation first.input program nodup
   let ready ← Module.forallMem inputType (mkConst ``Closing.Input.LineCalleeReady)
     (members.toList.map fun m => (m.input, m.ready))
-  let kindE := quoteTable kind
+  let kindE := toExpr kind
   let premise := match index with
     | none => mkAppN (mkConst ``Closing.runtimeModuleRefines)
         #[kindE, toExpr inline, first.input, list, links, nodup, checks, ready, linked]

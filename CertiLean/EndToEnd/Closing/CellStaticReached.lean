@@ -87,7 +87,7 @@ theorem Input.cellStaticReached {input : Input} {pointers : List (Name × Clight
   refine ⟨address, allocation, objects, warmMemory, cellValueEq, fun code => ?_,
     fun member memberIn => placed.placedAt (Input.of_tableObjectsCheck objectsChecked member
       memberIn), warm⟩
-  refine .store (.initial initialized world fun block inside => ?_) warmNext
+  refine .store (ClosureStaticReached.initial initialized world fun block inside => ?_) warmNext
     fun block outside => agrees block fun cell => outside (Or.inr cell)
   refine inside.imp_right fun cell => ⟨cellsValid block cell, fun source below same => ?_⟩
   exact objectNotCell source below (same ▸ cell)

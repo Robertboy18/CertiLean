@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on join points with calls of members of the module
@@ -33,9 +34,8 @@ pins examples of each side of the route:
   no join point when it or a member has an object `cases` on a parameter and one of them calls a
   comparison of the contract registry (`JoinContractModule.candidate`), and its claim is again
   `HeaderContractMemberCallRefines` at the module of `optEq`;
-* `cfgBump` calls `bumpOpt`, which calls `Nat.add`, a definition of the C file: the route does not
-  take its body and it keeps the rejection of the selection; `optOrBump`, with no join point, calls
-  `bumpOpt` too and keeps the rejection of the callee route.
+* `cfgBump` and `optOrBump` call `bumpOpt`, which calls `Nat.add`. The counted route
+  certifies both the body with a join point and the body without one.
 -/
 
 namespace CertiLean.Tactic.JoinContractModuleTests
@@ -159,7 +159,15 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point _jp.18 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes cfgBump
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean cfgBump
+example := (cfgBump.certified.refines :
+  EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := true, arrays := false }
+    _ _ _ _ _ false true)
 
 /-- Whether the two numbers are equal, and, when the first optional number is not `none`, whether
 the successor of it is the second: an object `cases` on a parameter with no join point, whose
@@ -173,6 +181,14 @@ def optOrBump (a b : Option Nat) (n m : Nat) : Bool :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.JoinContractModuleTests.optOrBump (witness hole): cases on a.10 : tobj; the holes call `Nat.decEq`, comparisons of the contract registry (`CallResultType.contractNames`): the lowered unit defines `lean_nat_dec_eq` (`ToClight.natCompareBodies`), but it has a call run only under the memory-reading invariant (`MpzTied`, `ClightCallRunAt`), and the contract route of the validator takes only bodies that pass `ContractLine.check` (lets of erased values, projections, literals other than strings and `Nat` literals at or above `2 ^ 63`, full applications of names that no declaration of the module has, constructors and the boxes of `UInt8`, `UInt16` and `UInt32`; persistent increments, byte cases lowered to an `if` or a `switch`, `return`s and `unreachable`s) or, in a body without a header comparison, cell read, `Nat` to `Int` call or `Int` arithmetic node, `ContractLine.checkCounted` (the same with increments of any count and scalar setters), which this body does not; the search with node checks leaves a hole at each of them or above it; the residual CertiLean.Tactic.JoinContractModuleTests.optOrBump.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ optOrBump.certified.holes → CompCert.V318.Concrete.Runtime.CalleeBodyReady optOrBump.certified.input.programCertificate optOrBump.certified.program (EndToEnd.dispatcher optOrBump.certified.program) EndToEnd.dispatcherIds [optOrBump.certified.declaration] (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [optOrBump.certified.declaration])) optOrBump.certified.input.functions (optOrBump.certified.ready.callee optOrBump.certified.program (EndToEnd.dispatcher optOrBump.certified.program)) hole; the contract module route fails: the witness hole of the member CertiLean.Tactic.JoinContractModuleTests.optOrBump has holes under the contract profile with node checks: cases on a.10 : tobj; the body validator takes a `cases` only on a discriminant of the type `UInt8` (`checkCases`), and a `cases` on an object is a node of the validator of bodies with object `cases` (`BodyModule.validateShaped`), which the route does not run
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes optOrBump
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean optOrBump
+example := (optOrBump.certified.refines :
+  EndToEnd.HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ false true)
 
 end CertiLean.Tactic.JoinContractModuleTests

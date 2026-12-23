@@ -902,7 +902,7 @@ namespace CertiLean.EmitC.ToClight
 
 #guard intArithSymbolBytes = EmitC.IntArithClight.Kind.all.map fun kind => Utf8.bytes kind.symbol
 
-#guard toIntSymbolBytes = EmitC.IntArithClight.Signed.all.map fun signed => Utf8.bytes signed.symbol
+#guard toIntSymbolBytes = EmitC.IntArithClight.ToInt.all.map fun conversion => Utf8.bytes conversion.symbol
 
 #guard int64ToIntNameBytes = Utf8.bytes EmitC.IntArithClight.int64ToIntName
 

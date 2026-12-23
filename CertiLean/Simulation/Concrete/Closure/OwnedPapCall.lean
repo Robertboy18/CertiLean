@@ -58,7 +58,7 @@ open CertiLean.EmitC.Simulation
 
 /-- Two generated callees of the same base context answer `requireFunction` alike: the direct
 context of a callee changes only the current function and its parameters
-(`GeneratedCallee.context_eq`). -/
+(`JoinedCallee.context_eq`). -/
 theorem GeneratedCallee.requireFunction_directContext_eq {program : CheckedProgram}
     {runtime : Runtime.Interface} {callee target : GeneratedCallee program runtime}
     (same : target.baseContext = callee.baseContext) (f : Name) :

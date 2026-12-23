@@ -149,7 +149,7 @@ theorem fieldOf_checkCall (runtime : Concrete.Runtime.Interface) :
     BodyModule.checkCall (projectionIds := Program.GeneratedMainInlineHeader.identifiers.projection)
       (runtimeHeader := EndToEnd.Config.lp64InlineClosureFacts.header)
       (primitives := basePrimitives) {} { targets := [fieldTarget runtime] } fieldDeclarations
-      (fieldOfCallee runtime) 0 fieldCallLet (.return (uniqFVarId 5)) = true := by
+      (fieldOfCallee runtime).toJoinedCallee 0 fieldCallLet (.return (uniqFVarId 5)) = true := by
   validate_rfl
 
 /-- The body of `fieldOf` is a counted run with calls at floor 0: the call of `field`, then the

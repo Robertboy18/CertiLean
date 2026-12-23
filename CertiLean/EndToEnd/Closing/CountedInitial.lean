@@ -18,7 +18,8 @@ encodes its count and has room for the increments, and that of every counted obj
 `CountsReady` holds at every headroom at every initial world of ground statics
 (`GroundValueInitialWorld.countsReady`): the count word of a ground string object is the word `0`
 of its bytes (`StringObject.countAt_of_bytesReadback`), and that of a constructor object is given
-by the constructor heap relation of the world.
+by the constructor heap relation of the world. Every object of the world is persistent
+(`GroundValueInitialWorld.persistent_below`).
 
 With an empty table of statics the initial world has no object below its frontier, so its source
 heap is empty. Every closing input has such a world at the initial memory of its program
@@ -111,6 +112,22 @@ theorem GroundValueInitialWorld.countsReady {program : CheckedProgram}
     obtain rfl := Option.some.inj stored
     exact ⟨(world.2.2.2.2.1.constructors _ _ (fields.map (StaticField.value address)) [] []
         lookup rfl).headerRead.rcRead, trivial, fun counted => (counted rfl).elim⟩
+
+/-- **In the initial world of a module with ground statics every object is persistent**: each is a
+string or a constructor object with an uncounted header. -/
+theorem GroundValueInitialWorld.persistent_below {program : CheckedProgram}
+    {declarations : List (Decl .impure)} {pointers : List (Name × Clight.Ident)}
+    {strings : List (Name × String)} {memory : Memory.State} {address : Name → SourceAddress}
+    {allocation : BlockAllocation} {objects : SourceAddress → CertiLean.Runtime.HeapObject}
+    (world : GroundValueInitialWorld program declarations pointers strings memory address
+      allocation objects) {source : SourceAddress} (below : source < allocation.sourceNext) :
+    (GroundStatics.initialSourceOf allocation.sourceNext objects).Persistent (.heap source) := by
+  intro found same
+  cases same
+  refine ⟨_, ite_eq_left below, ?_⟩
+  obtain ⟨entry, member, rfl⟩ := world.2.2.2.2.2.2 source below
+  rcases world.2.2.2.2.2.1 entry member with
+    ⟨text, -, -, heap, -⟩ | ⟨static, -, -, tag, fields, -, heap⟩ <;> rw [heap] <;> rfl
 
 /-- **The initial memory of every closing input has a world with no statics.** The initial memory
 `memory` of the program of `input` exists and, at some source addresses `address`, world

@@ -13,7 +13,7 @@ import CertiLean.Simulation.Concrete.SelfTail.Framed
 `ModuleCallee.ofReady` makes a declaration with a body certificate at `tails = false`
 (`CalleeBodyReady`) a declaration of its module. `ModuleCallee.ofSelfTail` does the same for a
 body certified at `tails = true`, whose self tail calls jump back to `_start`
-(`CalleeBodyReadyWith.selfTail`): the framed simulation of the body
+(`BodyReadyWith.selfTail`): the framed simulation of the body
 (`CalleeBodyReadyWith.framedLocatedRecursive`) takes the framed restarts of the self tail calls,
 which `SelfTailCallee.moduleCallee` gives by induction on the closed calls of the module.
 -/
@@ -60,7 +60,7 @@ refine both from all the arguments and from the arguments that the C functions t
 `BothRun`). If the body of `f` is certified at `tails = true` with no ground read and no once
 cell (`CalleeBodyReadyWith … false [] [] true`), `f` is a `ModuleCallee`: the framed simulation
 of the body (`CalleeBodyReadyWith.framedLocatedRecursive`) at the declaration's result type
-(`GeneratedCallee.returnTypesReady`) under the framed restarts of its self tail calls
+(`JoinedCallee.returnTypesReady`) under the framed restarts of its self tail calls
 (`SelfTailCallee.moduleCallee`), whose calls of the name of `f` refine by the induction and the
 others by `others` (`CallsRefine.ofSplit`, `CallsRefineEntries.ofSplit`).
 -/

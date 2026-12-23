@@ -15,7 +15,8 @@ class Report:
     """What a certify report says of one function: its census row, the premises of each claim by
     theorem name (None when certify does not classify the claim), the roles of each claim by theorem
     name, the claim that the row reads, the assumptions of all its claims, and the texts of its
-    scopes and domains, with those of its nested claims."""
+    scopes and domains, with those of its nested claims and what each claim assumes about the runs of
+    closures."""
     row: Row
     claims: dict
     roles: dict
@@ -44,6 +45,9 @@ def report(module, entry):
         roles.setdefault(name, set()).add(role)
         texts.update({f"{role} {name} {field}": text for field, text in claim.items()
                       if field.lower().endswith("scope")})
+    # What each claim assumes about the runs of the functions of closures is for a reader to judge.
+    texts.update({f"closures run of {claim['theorem']}": (claim["arguments"], claim["built"])
+                  for claim in entry.get("closuresRun", [])})
     # The premises of the entry are those of the claim at the reached memories or under a stated
     # assumption when there is one, which the report lists after the principal claim it comes from.
     reported = next((name for name in theorems[1:2] if name.startswith(theorems[0] + "_")
@@ -134,7 +138,8 @@ def regressions(a, b, allowed=frozenset()):
 
 def reviews(a, b, allowed=frozenset()):
     """The changes between the reports `a` and `b` of a function that are no regressions by rule but
-    that a reader must judge: new assumptions, new roles of a claim, changed scopes and domains."""
+    that a reader must judge: new assumptions, new roles of a claim, changed scopes and domains, and
+    changed hypotheses on the runs of closures."""
     found = [f"new assumption {name}" for name in new_assumptions(a, b, allowed)[1]]
     for name in sorted(a.roles.keys() & b.roles.keys()):
         found += [f"new role of {name}: {role}" for role in sorted(b.roles[name] - a.roles[name])]

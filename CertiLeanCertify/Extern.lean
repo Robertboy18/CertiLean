@@ -13,13 +13,14 @@ import CertiLeanCertify.Context
 The parts of `lake exe certify` (`CertiLeanCertify.Main`) about the `@[extern]` functions of a
 module and the functions of `lean.h` its C calls:
 
+* `headerText`: a function of `lean.h` as the report prints it;
 * `natCompareExterns` and `ofNatExterns`: the external C functions that the bodies of the
   comparison wrappers and of the `ofNat`, `ofInt`, `Int` arithmetic and `toInt` conversions that the
   lowered C file defines call, as the report prints them;
-* `externDisagreement` and `headerVerdict?`: the verdict of the header route (`headerRoute?`) for an
-  `@[extern]` function of the module, decided in the certifying environment, with the rejections
-  when the certifying environment's copy is not the module's declaration or binds another C
-  function;
+* `externDisagreement`, `copyDisagreement` and `headerVerdict?`: the verdict of the header route
+  (`headerRoute?`) for an `@[extern]` function of the module, decided in the certifying environment,
+  with the rejections when the certifying environment's copy is not the module's function or binds
+  another C function;
 * `implementationOf` and `implementationCallees`: the external C functions and the functions of
   other modules that a function's code calls, through `@[implemented_by]`;
 * `tableSymbols`: the symbols of the functions of `lean.h` whose table bodies a lowered unit
@@ -34,6 +35,12 @@ open CertiLean.Tactic.Certify
 
 namespace CertiLeanCertify
 
+/-- The function `symbol` of `lean.h` as the report prints it, with the mark of `lean_is_scalar`,
+whose body the model replaces by an external function. -/
+def headerText (symbol : String) : String :=
+  s!"{symbol} (lean.h{if symbol == CertiLean.EmitC.NatCompareClight.isScalarName then ", adapted"
+    else ""})"
+
 /--
 The external C functions that the bodies of the comparison wrappers `decs` call
 (`EmitC.NatCompareClight.definitionsIn`), as the report prints them: the adapted
@@ -43,7 +50,7 @@ calls it), then the slow path of each (`Comparison.big`, such as `lean_int_big_e
 def natCompareExterns (decs : Array String) : Array String :=
   let selected := CertiLean.EmitC.NatCompareClight.comparisons.filter (decs.contains ·.dec)
   if selected.isEmpty then #[]
-  else (s!"{CertiLean.EmitC.NatCompareClight.isScalarName} (lean.h, adapted)" ::
+  else (headerText CertiLean.EmitC.NatCompareClight.isScalarName ::
     ((if selected.any (·.fastPath.isInt) then
         [s!"{CertiLean.EmitC.NatCompareClight.unboxName} (lean.h)"]
       else []) ++
@@ -61,8 +68,8 @@ of both `lean_int8_of_nat` and `lean_int8_of_int`), then for `lean_nat_to_int`
 the `Int` arithmetic (`EmitC.IntArithClight.Kind`, whose `lean_scalar_to_int64` and, for the
 quotients, `lean_scalar_to_int` call `lean_unbox`) the big path of each (`Kind.bigName`, such as
 `lean_int_big_add` or `lean_int_big_div`), and for the `Int`
-arithmetic or the conversions `lean_int8_to_int` to `lean_int32_to_int`
-(`EmitC.IntArithClight.Signed`) the big path `lean_big_int64_to_int` of their `lean_int64_to_int`.
+arithmetic or the signed conversions `lean_int8_to_int` to `lean_isize_to_int`
+(`EmitC.IntArithClight.ToInt`) the big path `lean_big_int64_to_int` of their `lean_int64_to_int`.
 -/
 def ofNatExterns (symbols : Array String) : Array String :=
   let unsigned := CertiLean.EmitC.OfNatClight.Kind.all.filter (symbols.contains ·.symbol)
@@ -70,9 +77,9 @@ def ofNatExterns (symbols : Array String) : Array String :=
     symbols.contains kind.intSymbol || symbols.contains kind.ofIntSymbol
   let natToInt := symbols.contains CertiLean.EmitC.NatToIntClight.symbol
   let intArith := CertiLean.EmitC.IntArithClight.Kind.all.filter (symbols.contains ·.symbol)
-  let toInt := CertiLean.EmitC.IntArithClight.Signed.all.filter (symbols.contains ·.symbol)
+  let toInt := CertiLean.EmitC.IntArithClight.ToInt.all.filter (symbols.contains ·.symbol)
   if unsigned.isEmpty && signed.isEmpty && !natToInt && intArith.isEmpty && toInt.isEmpty then #[]
-  else (s!"{CertiLean.EmitC.NatCompareClight.isScalarName} (lean.h, adapted)" ::
+  else (headerText CertiLean.EmitC.NatCompareClight.isScalarName ::
     s!"{CertiLean.EmitC.NatCompareClight.unboxName} (lean.h)" ::
       (unsigned.map fun kind => s!"{kind.bigSymbol} (lean.h)") ++
       (signed.map fun kind => s!"{kind.intBigSymbol} (lean.h)") ++
@@ -93,25 +100,35 @@ def externDisagreement (f : Name) (symbol : String) (other : Option String) : St
     copy of {f} has another `@[extern]` attribute, with {theirs}; no header row is about the \
     module's C function"
 
+/-- The reason for an `@[extern]` function `f` of the module with the C function `symbol` when the
+certifying environment has another function under the name `f`, by `why` (`originDisagreement`): a
+header row is about that one. -/
+def copyDisagreement (f : Name) (symbol why : String) : String :=
+  s!"extern: implemented by the C function {symbol}; no header row is about the module's {f}: {why}"
+
 /-- The verdict of the header route (`headerRoute?`) for `name`, an `@[extern]` function of the
 module with a C function and without `@[implemented_by]`, decided in the certifying environment,
 which has the header table (the module's environment has it only when the module imports it);
-`none` for any other function. When the certifying environment does not have `name` as the same
-declaration as the module (`sameCopy`), or has it as a copy without its `@[extern]` attribute (the
-copy of a constant of the module that an earlier function uses), the table has no row of the
-module's `name`, which is rejected in R with `noRowReason`. When the certifying environment's copy
-has an `@[extern]` attribute other than the module's (`externDisagreement`), the row it selects is
-about a C function other than the one the module's code calls, which is rejected in R as well. -/
+`none` for any other function. When the certifying environment does not have `name`, or has it as a
+copy without its `@[extern]` attribute (the copy of a constant of the module that an earlier
+function uses), the table has no row of the module's `name`, which is rejected in R with
+`noRowReason`. When it has `name`, the row is about the module's function only if the two are the
+same declaration and so are the constants that they use, up to the names of auxiliary definitions
+and theorems, which another elaboration of the module numbers otherwise (`originDisagreement`, the
+comparison for every other constant that a certificate names); a disagreement is rejected in R
+(`copyDisagreement`). When the certifying environment's copy has an `@[extern]` attribute other than
+the module's (`externDisagreement`), the row it selects is about a C function other than the one the
+module's code calls, which is rejected in R as well. -/
 def headerVerdict? (context : Context) (moduleEnv : Environment) (certifying : Option Environment)
     (name : Name) : IO (Option (Verdict × Option Environment)) := do
   let some symbol := getExternNameFor moduleEnv `c name | return none
   if (Compiler.getImplementedBy? moduleEnv name).isSome then return none
   let some env := certifying | return none
-  let same := match env.find? name, moduleEnv.find? name with
-    | some info, some moduleInfo => sameCopy moduleInfo info
-    | _, _ => false
-  unless same do
+  unless env.contains name do
     return some (.rejected { phase := "R (record)", reason := noRowReason name symbol }, certifying)
+  if let .error (_, why) := originDisagreement moduleEnv env (fun _ => false) [name] {} then
+    let reason := copyDisagreement name symbol why
+    return some (.rejected { phase := "R (record)", reason }, certifying)
   if let some data := getExternAttrData? env name then
     unless some data == getExternAttrData? moduleEnv name do
       let reason := externDisagreement name symbol (getExternNameFor env `c name)

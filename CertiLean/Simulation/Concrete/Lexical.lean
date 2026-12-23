@@ -1165,6 +1165,36 @@ theorem SourceStateTyped.localType_of_scalar
   exact lookup
 
 /--
+A local whose source value is a tagged scalar or a heap object (any value that is not an
+unboxed scalar) in a typed source state is emitted with the Surface-C object-pointer type.
+-/
+theorem SourceStateTyped.surfaceType_of_object
+    {directContext : Direct.Context}
+    {sourceState : CertiLean.Runtime.State}
+    (typed : SourceStateTyped directContext sourceState)
+    {localId : FVarId}
+    {value : CertiLean.Runtime.Value}
+    (read : sourceState.read localId = some value)
+    (object : ∀ scalar, value ≠ .scalar scalar)
+    {name : String}
+    {surfaceType : Surface.CType}
+    (emission :
+      directContext.local localId = .ok (.local name surfaceType)) :
+    surfaceType = .leanObjectPointer := by
+  obtain ⟨sourceType, typeLookup, valueTyped⟩ := typed read
+  obtain ⟨localType, localTypeLookup, localTypeEmission⟩ :=
+    Direct.Context.local_source_type emission
+  have type_eq : localType = sourceType :=
+    Option.some.inj (localTypeLookup.symm.trans typeLookup)
+  subst type_eq
+  cases valueTyped with
+  | tagged _ _ objectEmission =>
+      exact Except.ok.inj (localTypeEmission.symm.trans objectEmission)
+  | heap _ _ objectEmission =>
+      exact Except.ok.inj (localTypeEmission.symm.trans objectEmission)
+  | scalar scalar => exact absurd rfl (object scalar)
+
+/--
 A local type that emits to the same Surface-C type as the canonical impure
 type of a scalar is that canonical type: the emitter maps exactly one impure
 type to each unboxed scalar C type.

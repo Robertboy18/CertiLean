@@ -299,13 +299,35 @@ def withProof (n : UInt8) (_ : n = 3) : UInt8 := n
 #guard_msgs (drop warning, all) in
 certilean withProof
 
-/-- The identity on `Float`, whose parameter is neither a scalar row nor an object. -/
+/-- The identity on `Float`, whose parameter and result are words of the row `double`. -/
 def floatIdentity (x : Float) : Float := x
 
-/--
-error: certilean: S (selection): parameter x.1 : Float is neither of a Runtime.Scalar row (UInt8, UInt16, UInt32, UInt64 or USize) nor an object
--/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean floatIdentity
+-- The generated C returns every bit pattern unchanged, including NaN payloads.
+example := (floatIdentity.certified.refines :
+  EndToEnd.Refines floatIdentity.certified.program floatIdentity.certified.function
+    floatIdentity.certified.params floatIdentity.certified.code EndToEnd.Fragment.return.Contract)
+
+example (x : UInt64) :
+    EndToEnd.Returns floatIdentity.certified.program floatIdentity.certified.function
+      [.floatBits x] (.floatBits x) :=
+  floatIdentity.certified.returns x
+
+/-- The parameter types of compiled code are the scalar rows and the objects, since the emitter drops
+the parameters of the erased and the void type. The selection refuses every other type by name. -/
+def natParameter : Lean.Compiler.LCNF.Param .impure where
+  fvarId := ⟨`x⟩
+  binderName := `x
+  type := .const ``Nat []
+  borrow := false
+
+/--
+info: some
+  "parameter x : Nat is neither of a Runtime.Scalar row (UInt8, UInt16, UInt32, UInt64, USize, Float or Float32) nor an object"
+-/
+#guard_msgs in
+#eval Certify.calleeParameterRejection [natParameter]
 
 end CertiLean.Tactic.CertifyTests

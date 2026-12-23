@@ -98,6 +98,12 @@ single class can cover several calls.
   `UInt64.ofNat` and `mixHash`), and the `Int` arithmetic with the
   `Array` table (`Thunk.get` with `Int.add`). *Done when* the pinned rejection of `forcedPlus` in that test
   certifies.
+- **Inline functions of `lean.h`.** 153 externs of the listed modules have a C function that is `static inline` in
+  `lean.h`. 141 of them have a row, by which certify reports the claim of the body
+  ([Claim](../CertiLean/Tactic/Header/Inline/Claim.lean) states it). Of the other 12, seven allocate
+  (`Array.emptyWithCapacity`), four run a thread (`Task.map`), and `ptrAddrUnsafe` returns the address of an object,
+  which is not a number in CompCert's memory. The rows that write cover an object with one owner; the copy of a shared
+  object is open. *Done when* each of the 153 has a row or a stated reason why it can have none.
 - **Owned reads and releases.** The [read checker](../CertiLean/Runtime/Contract/CountedReadDrops.lean)
   tracks the references needed by the remaining releases. Mutually exclusive branches
   can share a reference. Two releases on the same path each need one. Once a path has
@@ -167,12 +173,17 @@ single class can cover several calls.
   the dispatcher elsewhere. Multiple earlier cells and lock acquisition remain open.
 - **Counts, closed reads, joins and `cases` in one body.** The [counted route](../CertiLean/Tactic/Certify/CountedRoute.lean)
   certifies a module of mutually recursive functions in which they appear together, with calls of the module, of linked
-  functions and of the `Nat` and `Int` arithmetic, with in-place stores, `del`, boxes and unboxes up to 32 bits. One
+  functions and of the `Nat` and `Int` arithmetic, with in-place stores, `del`, boxes and unboxes up to 32 bits. It takes
+  the operations on arrays, strings and thunks of the `Array` table, where an array may have any number of references,
+  the exported `Nat` functions, the exact quotients, the reads of byte arrays, the conversions of the number table, the
+  exported functions on floats, the comparison of names and the hash of a string. One
   kernel evaluation checks each body ([`RouteWitness.check`](../CertiLean/Runtime/Contract/RouteCheck.lean)). A node
-  without a proof is rejected and the verdict names it. Open: `pap` and the application of a closure, a join point
-  outside the arms of its `cases`, a self tail call beside join points, void parameters of a body with join points,
-  reads of scalar fields, and `unbox` at 64 bits and at floats, whose bodies in `lean.h` are not transcribed yet.
-  *Done when* `applyAll`, `joined` and `skip` (`tests/CertiLeanTest/Certify/CountedRoute.lean`) certify.
+  without a proof is rejected and the verdict names it. A join point may stand anywhere in a body, and its body may
+  hold self tail calls. Partial applications and applications
+  that pass all the remaining arguments of a closure are covered. Open: applications with fewer or more arguments, the
+  writes of byte arrays and the calls on float arrays, IP addresses and the hash of a string slice, and `unbox` at 64
+  bits and at floats in this route (the contracts of their `lean.h` bodies exist).
+  *Done when* a function that applies a closure to fewer arguments than it needs is certified.
 - **Join points and jumps on the validator routes.** The framed steps exist. *Done when* the `jp` and `jmp` exemptions
   of the coverage inventory (`tests/CertiLeanTest/Coverage/Inventory.lean`) are gone.
 - **Object fields.** The inline header certifies `fstOf` with zero increment headroom
@@ -194,9 +205,14 @@ single class can cover several calls.
   in `tests/CertiLeanTest/Certify/Recursion.lean`.
 - **Ground and `[init]` declarations.** `Ground.lean` now proves `farewell.certified.groundRefines` for
   the reconstructed initial memory. Prove that the module initializer establishes the required global state.
-- **`Float` and `Float32`.** The `lean.h` operations of both formats and eight casts are certified at level (3)
-  through their `lean.h` rows. A function with float parameters or a float result of its own isn't yet: the
-  fragments and the readback don't take floats. *Done when* `floatIdentity` (`tests/CertiLeanTest/Certify/Certify.lean`) is certified.
+- **`Float` and `Float32`.** The `lean.h` operations of both formats and their casts to integers of 8 to 64 bits are
+  certified at level (3) through their rows. A function with float parameters, results or fields that calls them is
+  certified at level (1), and so is one that calls `toBits`, `ofBits`, `isNaN`, `isFinite` or `isInf`, whose C code is
+  in the runtime library (`tests/CertiLeanTest/Certify/Floats.lean`). Open: level (3) for such functions, since the
+  readback doesn't take floats; calls of the casts to `USize` and `ISize`, whose bodies have a claim of their own
+  ([Floats](../CertiLean/Tactic/Header/Inline/Floats.lean)); `minimum`, `maximum` and their two variants; the functions
+  of the C math library, which can return any NaN; and boxed floats. *Done when* `sumPair` and `sinPlus` in that test
+  are certified.
 - **`@[implemented_by]`.** Certify such a function from a proved equation between the replacement and the definition.
   *Done when* `fast` (`tests/CertiLeanTest/Certify/Certify.lean`) is certified once that lemma is supplied.
 - **Kernel cost.** A recording is refused past 300 `let`s on one path (`Size.maxChain`, with its measurements in
@@ -219,8 +235,14 @@ single class can cover several calls.
   `ParametersShaped` with `GroundStatics.Placed`.
   For [counted calls](../CertiLean/EndToEnd/Closing/CountedTrees.lean) with object parameters,
   `refines_trees` builds the arguments and a caller memory from the program's initial memory.
-  On the counted route `refines_initial_cells` fills the once cells with scalars and tagged words. A cell that holds
-  an object leaves `OnceStatics.Warm` as a premise (*done when* `Int.Internal.Linear.Poly.norm` reports no premise).
+  On the counted route `refines_initial_cells` runs the initializers of the once cells and fills the cells. Certify
+  evaluates bodies that build objects, call externs on tagged words and call functions without a `cases`; for the others
+  the claim is for the source runs of the initializers that terminate (the field `initializersRun` of the report). Left:
+  evaluate a `cases`, projections and decrements in an initializer (*done when* the report of `insert` in
+  `tests/CertiLeanTest/Certify/FilledCells.lean` has no such field), take initializers with `Nat` literals from
+  `2^32`, string hashes, array pushes and constants of other modules, take functions and initializers that build or
+  apply closures, and take a constructor with a `size_t` field or more than 7 scalar bytes beside reads of scalar
+  fields (`paired` in `tests/CertiLeanTest/Certify/FilledScalars.lean`).
   For [typed calls](../CertiLean/EndToEnd/Closing/TypedLayout.lean), `typed_layout` builds the
   outer constructors from the recorded layouts. Neither construction covers arbitrary shared
   heaps. [Forwarding wrappers](../CertiLean/EndToEnd/Closing/ClosureForwardRoots.lean) derive

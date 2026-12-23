@@ -330,17 +330,18 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.RouteTie.arrayCallsRefineAt [O
   exact GatedRouteTie.arrayCallsRefineAt includes defines closed notOwned fun _ => trivial
 
 open CertiLean.Tactic.Certify.ArrayCall in
-/-- **The reads of the `Array` table refine at every invariant that gives the array tie.** In every
-program whose definitions at the identifier of the C name of an operation `op` of the table are
+/-- **The reads of the `Array` table refine at every invariant that gives the array tie** at some
+count: the reads ask nothing of the counts. In every program whose definitions at the identifier of the C name of an operation `op` of the table are
 `callee op` (`defines`) and that defines no operation of the table other than the reads
 (`changes`: `definesOps` finds none outside `keptOp`), at every runtime that includes the contracts
 of `arrayEntries`, the calls of the table refine (`TableCallsRefineAt`) under every invariant
-`good` of the world that gives the array tie (`arrays`) and, in a program that defines an
-operation on strings, the string tie (`strings`), at every primitives `primitives` and every call
+`good` of the world that gives the array tie at some count (`arrays`) and, in a program that
+defines an operation on strings, the string tie (`strings`), at every primitives `primitives` and every call
 relation within the closed calls of `P` over `primitives` with the `Array` calls
 (`TableCallsRefineAt.of_runs` at `keptCallee_callRunAt`). -/
 theorem TableCallsRefineAt.of_kept [ObjectReading]
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {directContext : Direct.Context} {caller : Clight.Function} {P : List (Decl .impure)}
@@ -357,7 +358,7 @@ theorem TableCallsRefineAt.of_kept [ObjectReading]
           Source.Model.enter Source.Model.leave name arguments state finalState result)
     (changes : definesOps (fun op => !keptOp op) program = false)
     (arrays : ∀ {allocation state memory}, good allocation state memory →
-      ArrayTie allocation state memory)
+      ArrayTieAt count allocation state memory)
     (strings : StringsDefined program → ∀ {allocation state memory},
       good allocation state memory →
         CertiLean.Tactic.Certify.StringCall.StringTie allocation state memory) :

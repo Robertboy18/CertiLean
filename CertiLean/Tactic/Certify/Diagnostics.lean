@@ -363,7 +363,7 @@ def parameterRejection (parameters : List (Param .impure)) : Option String :=
     match ScalarRow.ofImpureType? parameter.type with
     | some _ => none
     | none => some s!"parameter {parameter.binderName} : {parameter.type} is not of a \
-        Runtime.Scalar row (UInt8, UInt16, UInt32, UInt64 or USize)"
+        Runtime.Scalar row (UInt8, UInt16, UInt32, UInt64, USize, Float or Float32)"
 
 /-- The body after its leading increments and `let`s of field projections, unboxes, partial
 applications, constructors and boxes, the part of a body of the validator route that
@@ -383,7 +383,7 @@ def calleeParameterRejection (parameters : List (Param .impure)) : Option String
     if (ScalarRow.ofImpureType? parameter.type).isSome ||
         EmitC.Direct.isObjectType parameter.type then none
     else some s!"parameter {parameter.binderName} : {parameter.type} is neither of a \
-        Runtime.Scalar row (UInt8, UInt16, UInt32, UInt64 or USize) nor an object"
+        Runtime.Scalar row (UInt8, UInt16, UInt32, UInt64, USize, Float or Float32) nor an object"
 
 /--
 The parts of `Closing.Input.check` the kernel evaluates past the selection

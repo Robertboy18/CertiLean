@@ -36,8 +36,8 @@ def row(module, name, dec19, now, level3="", nolevel3="", memory="", assumptions
     return [module, name, dec19, now, level3, nolevel3, memory, *lists, reason]
 
 
-# Every category, assumptions (one stated by a conditional name too), the three kinds of regression (to
-# conditional, to green under assumptions, to gone), a module with gone names only, and calls between groups in
+# Every category, assumptions (one stated by a conditional name too), the regressions (to
+# conditional and to green under assumptions), the three reasons why a name can never be proved, and calls between groups in
 # both directions.
 ROWS = [
     row("Init.Data.Array.Basic", "Array.allDiff", "red", "red", blockers=["closedRead"], calls=["Init.Core"],
@@ -62,6 +62,7 @@ ROWS = [
     row("Std.Data.HashMap.Basic", "Std.HashMap.empty", "green", "green", level3="1", memory="1"),
     row("Std.Old.Gone", "Std.Old.thing", "green", "gone"),
     row("Std.Old.Gone", "Std.Old.other", "noSource", "gone"),
+    row("Init.Data.Float", "Float.sin", "red", "libm", reason="extern: implemented by the C function sin"),
 ]
 
 
@@ -142,7 +143,39 @@ class Synthetic(unittest.TestCase):
         for page in ("index.html", "how.html", "progress.html"):
             self.assertEqual(self.fact(page, "green"), "4")
             self.assertEqual(self.fact(page, "assumed"), "3")
-        self.assertEqual(self.fact("progress.html", "green/names"), f"{100 * 4 / len(ROWS):.2f}")
+        self.assertEqual(self.fact("progress.html", "green/names"), f"{100 * 4 / 14:.2f}", "of the names that can be proved")
+
+    def test_given_and_initializers(self):
+        self.assertEqual(self.fact("index.html", "given"), "unknown")
+        rows = ROWS + [row("Init.Core", "Once.value", "red", "initializers")]
+        tsv = self.tmp / "extended.tsv"
+        flags = ["1" if r[1] in ("Array.map", "Once.value") else "0" for r in rows]
+
+        def write():
+            lines = ["\t".join(FIELDS + ("given",))]
+            lines.extend("\t".join(r + [f]) for r, f in zip(rows, flags))
+            tsv.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        write()
+        site = build_site(tsv, "HEAD", self.tmp / "extended")
+        self.assertEqual(check.Checker(site, tsv, REPO).run(), [])
+        for name in ("index.html", "how.html", "progress.html"):
+            html = (site / name).read_text()
+            for key, count in (("green", 4), ("given", 1), ("initializers", 1)):
+                self.assertIn(f'<data value="{count}" data-k="{key}">', html)
+        self.assertIn("1 initializers", (site / "progress.html").read_text())
+        self.assertIn("Once.value", (site / "progress-Init.Core.html").read_text())
+        flags[1] = ""
+        write()
+        self.assertEqual(Census(read_rows(tsv)).facts["given"], "unknown")
+        self.assertTrue(any("given" in p for p in check.Checker(site, tsv, REPO).run()))
+        flags[1] = "0"
+        write()
+        self.assertEqual(Census(read_rows(tsv)).facts["given"], 0)
+        flags[1] = "?"
+        write()
+        with self.assertRaisesRegex(ValueError, "given"):
+            read_rows(tsv)
 
     def test_assumptions(self):
         self.assertEqual(self.fact("progress.html", "assumption:NoOverflow"), "3")
@@ -154,39 +187,42 @@ class Synthetic(unittest.TestCase):
     def test_columns(self):
         self.assertEqual(self.fact("progress.html", "conditional"), "2")
         self.assertEqual(self.fact("progress.html", "red"), "3")
-        self.assertEqual(self.fact("progress.html", "impossible"), "5")
+        self.assertEqual(self.fact("progress.html", "never"), "6")
+        self.assertEqual(self.fact("progress.html", "names"), "14")
         self.assertEqual(self.fact("progress.html", "unmeasured"), "2")
         self.assertEqual(self.fact("progress.html", "level3"), "3")
         self.assertEqual(self.fact("progress.html", "nolevel3"), "1")
         self.assertEqual(self.fact("progress.html", "memory"), "2")
-        self.assertEqual(self.fact("progress-Init.Core.html", "g:Init.Core:names"), "8")
-        self.assertEqual(self.fact("progress-Init.Core.html", "m:Init.Core:impossible"), "2")
+        self.assertEqual(self.fact("progress-Init.Core.html", "g:Init.Core:names"), "6")
 
     def test_regressions(self):
         page = self.pages["progress.html"]
-        self.assertEqual(self.fact("progress.html", "regressions"), "3")
+        self.assertEqual(self.fact("progress.html", "regressions"), "2")
         self.assertEqual(self.fact("progress.html", "gained"), "1")
         self.assertEqual(self.fact("progress.html", "gained:assumed"), "2")
         regressions = page[page.index('id="changes"'):page.index('id="areas"')]
         for name in ("Array.push", "Nat.add", "Std.Old.thing", "_private.Init.Core.0.secret"):
-            self.assertEqual(name in regressions, name != "_private.Init.Core.0.secret", name)
+            self.assertEqual(name in regressions, name in ("Array.push", "Nat.add"), name)
         self.assertIn("Prod.map", self.pages["progress-Init.Core.html"])
 
-    def test_impossible(self):
-        page = self.pages["impossible.html"]
+    def test_never(self):
+        page = self.pages["never.html"]
         self.assertIn(NOCODE, page)
         self.assertEqual(page.count(NOCODE), 1, "a reason every name has is said once")
-        for name in ("Array.size_push", "«term_∘_»", "Nat.oldName", "Std.Old.thing", "Std.Old.other", "id"):
+        for name in ("Array.size_push", "«term_∘_»", "Nat.oldName", "Std.Old.thing", "Std.Old.other", "Float.sin", "id"):
             self.assertIn(f"<code>{build.esc(name)}</code>", page)
         for name in ("Std.HashMap.insert", "Std.HashMap.erase", "Task.bind"):
-            self.assertNotIn(name, page, "not measured and red are not impossible to verify")
-        self.assertIn('id="module-Std.Old.Gone"', page)
+            self.assertNotIn(name, page, "not measured and red can still be proved")
+        self.assertNotIn("Float.sin", self.pages["progress.html"])
+        for name, html in self.pages.items():
+            if name.startswith("progress-"):
+                self.assertNotRegex(html, "Nat.oldName|Array.size_push|Float.sin", name)
         self.assertNotIn("progress-Std.Old.html", self.pages)
-        self.assertIn('href="impossible.html#Std.Old.thing"', self.pages["names-O.html"])
+        self.assertIn('href="never.html#Std.Old.thing"', self.pages["names-O.html"])
 
     def test_pages(self):
         expected = {"index.html", "how.html", "assembly.html", "compare.html", "progress.html", "roadmap.html",
-                    "start.html", "impossible.html", "changes.html", "progress-Init.Core.html",
+                    "start.html", "never.html", "changes.html", "progress-Init.Core.html",
                     "progress-Init.Data.Array.html", "progress-Std.Data.HashMap.html"}
         self.assertLessEqual(expected, set(self.pages))
         self.assertEqual({p for p in self.pages if p.startswith("names-")},

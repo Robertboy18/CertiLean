@@ -44,6 +44,7 @@ theorem ClosureEntryReached.next_eq {program : CheckedProgram}
   | construct _ _ _ _ _ _ _ next =>
       simp only [CertiLean.Runtime.State.allocateConstructor, CertiLean.Runtime.State.allocate,
         BlockAllocation.extend, next]
+  | setScalar _ step next => exact step.next_eq.trans next
 
 /-- **Closure fields of reached states are below the frontier.** Every heap address that a fixed
 argument of an object of a reached source state names is below the frontier of that state
@@ -81,6 +82,14 @@ theorem ClosureEntryReached.fieldsBelowNext {program : CheckedProgram}
       refine @CertiLean.Runtime.State.FieldsBelowNext.allocate _
         (CertiLean.Runtime.HeapObject.initialConstructor _ _) ih fun _ named => ?_
       exact reached.next_eq ▸ below lengths related named
+  | setScalar _ step ih =>
+      intro _ _ _ lookup named
+      rw [step.next_eq]
+      rcases step.object_cases lookup with old | ⟨_, _, _, _, _, _, old, _, before, after⟩
+      · exact ih old named
+      · refine ih old ?_
+        rw [before]
+        rwa [after] at named
 
 /-- **Scalar arguments are ready at reached states.** Arguments of which none names a heap object
 meet `ArgumentsReady` at every source state reached by emitted closure placements and constructor
@@ -98,7 +107,7 @@ theorem ClosureEntryReached.argumentsReady_of_scalars {program : CheckedProgram}
   | root member => exact scalars _ member _ rfl
   | field _ _ _ _ _ ih => exact ih
   | closureField _ _ _ _ _ ih => exact ih
-  | arrayElement flag => cases flag
+  | element _ _ _ held => cases held
 
 /-- **Runs at reached memories from scalar arguments.** A run from every reached memory under
 `ArgumentsReady kept state closures` is a run from every reached memory (`ClosureReachedRun`) when

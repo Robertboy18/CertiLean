@@ -226,27 +226,33 @@ theorem runFunction_computes {block : Block}
         ⟨by decide, .tail _ (.tail _ (.head _)), by decide⟩
         (fun memory _ _ hS => by
           obtain ⟨allocatedMemory, allocated, stored, rfl, rfl⟩ := hS
-          have valid : memory.validBlock bodyMemory.nextBlock := by
-            unfold Memory.State.validBlock
-            rw [Memory.State.nextBlock_store stored]
-            exact closureAllocationMemory_validBlock allocated
-          obtain ⟨returnMemory, calleePreservation, calleeRun⟩ :=
-            firstFunction_computes fixed applied memory
+          have freeing := Memory.State.mallocFree_eq_clearRange (memory := memory)
+            (block := bodyMemory.nextBlock) (size := closureAllocationBytes 1)
+            (by
+              rw [Memory.State.load_store_other_same_block stored
+                (by simp [Memory.chunkSize, closureArgumentOffset])]
+              exact closureAllocationMemory_sizeWordRead allocated)
+            (by decide) (by decide)
+            (by
+              rw [Memory.State.rangePermission_store stored]
+              exact closureAllocationMemory_freeable allocated)
+          obtain ⟨finalMemory, calleePreservation, calleeRun⟩ :=
+            firstFunction_computes fixed applied _
           obtain ⟨calleeTraces, calleeSteps⟩ := calleeRun .stop
           have internal := Concrete.InternalSteps.ofSilent calleeSteps
-          have agrees := calleePreservation.agrees bodyMemory.nextBlock valid
           refine ⟨.pointer bodyMemory.nextBlock Offset.zero, .long applied,
             .pointer block Offset.zero, [.long fixed, .long applied], 1, firstFunction,
             bodyMemory.nextBlock, rfl, rfl, Nat.le_refl _,
             ⟨by simp only [List.length_singleton]; decide, bodyMemory.nextBlock, [.long fixed], rfl,
-              ?_, ?_, ?_, ?_, ?_, rfl⟩,
-            found, rfl, .long fixed, returnMemory, _, calleeTraces, internal.toSteps,
-            internal.traces_empty, calleePreservation.outside _,
-            Memory.State.mallocFree_eq_clearRange (size := closureAllocationBytes 1) ?_
-              (by decide) (by decide) ?_, rfl, rfl⟩
+              ?_, ⟨closureHeaderWord, ?_, extractBitfield_closureHeaderWord⟩, ?_, ?_, ?_, ?_, rfl⟩,
+            found, rfl, .long fixed, _, finalMemory, calleeTraces, freeing, internal.toSteps,
+            internal.traces_empty, calleePreservation.outside _, rfl, rfl⟩
           · rw [Memory.State.load_store_other_same_block stored
               (by simp [Memory.chunkSize, closureArgumentOffset])]
             exact closureAllocationMemory_referenceCountRead allocated
+          · rw [Memory.State.load_store_other_same_block stored
+              (by simp [Memory.chunkSize, closureArgumentOffset])]
+            exact closureAllocationMemory_headerRead allocated
           · rw [Memory.State.load_store_other_same_block stored
               (by simp [Memory.chunkSize, closureArgumentOffset])]
             exact closureAllocationMemory_arityRead allocated
@@ -259,13 +265,7 @@ theorem runFunction_computes {block : Block}
           · simp only [closureArgumentLoads, Memory.State.load_store_same stored,
               Memory.decode_encode_of_canonical (type := .pointer .void Clight.noAttr)
                 (chunk := .int64) (value := .long fixed) (by rfl) trivial]
-            rfl
-          · rw [← agrees.load .int64 (-8), Memory.State.load_store_other_same_block stored
-              (by simp [Memory.chunkSize, closureArgumentOffset])]
-            exact closureAllocationMemory_sizeWordRead allocated
-          · rw [← agrees.rangePermission .current (-8) _ .freeable,
-              Memory.State.rangePermission_store stored]
-            exact closureAllocationMemory_freeable allocated)
+            rfl)
         (.next (.tail fun _ _ _ hS => by obtain ⟨rfl, rfl⟩ := hS; rfl)))))))))
 
 /-- The block of `first` exists in the global environment of `ownedProgram`. -/

@@ -121,7 +121,7 @@ theorem Checked.publish {table : Table input.program} (checked : Checked input r
       m.validBlock b)
     (all : ∀ a o, s.heap a = some o → o.header.references = .uncounted)
     (object : CertiLean.Runtime.Value.IsObject v) (live : s.Persistent v)
-    (fits : arrayDataOffset + 8 * expandedCapacity cap < UInt64.size)
+    (fits : arrayDataOffset + 8 * pushCapacity vs.length cap < UInt64.size)
     (rs : reserved slot) (rc : reserved cell)
     (slotSymbol : (Global.ofProgram input.program.input).findSymbol slotIdent = some slot)
     (cellSymbol : (Global.ofProgram input.program.input).findSymbol cellIdent = some cell)
@@ -149,7 +149,7 @@ theorem Checked.publish {table : Table input.program} (checked : Checked input r
       (∀ b o, final.heap b = some o → o.header.references = .uncounted) ∧
       (OnceStatics.mk [(name, slotIdent, cellIdent)] fun _ => .heap s.next).Warm input.program.input
         reserved next released ∧
-      Image next final released s.next (expandedCapacity cap) (vs ++ [v]) ∧
+      Image next final released s.next (pushCapacity vs.length cap) (vs ++ [v]) ∧
       ∀ b c us, Image w s m b c us → Image next final released b c us := by
   obtain ⟨last, execution, restored⟩ :=
     builder.run itemOther arrayOther itemRead arrayRead image all object live fits

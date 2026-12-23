@@ -47,39 +47,53 @@ open CertiLean.EmitC
 /-- The fresh block of `stringAllocationMemory` has the header of a string (`SpecialHeader`, tag
 249) that the release of a string reads and frees: the string tag, the size word that `malloc`
 stored at byte `-8` (the five stores, the copy of the bytes and the terminator all write at byte 0
-or above) and the freeable range `[-8, stringAllocationBytes)` that `malloc` allocated. -/
+or above), the freeable range `[-8, stringAllocationBytes)` that `malloc` allocated, and the
+capacity word at byte 16, from which the C computes the same size. -/
 theorem SpecialHeader.stringAllocation {memory finalMemory : Memory.State} {source : Block}
     {sourceOffset : Int} {byteCount length : Nat}
     (allocated :
       stringAllocationMemory memory source sourceOffset byteCount length = some finalMemory) :
-    SpecialHeader .string finalMemory memory.nextBlock where
-  tagRead := (HeaderTagRelation.stringAllocation allocated).tagRead
-  sizeWord := by
-    obtain ⟨fits, blockMemory, counted, headed, sized, capacityStored, lengthStored, cells,
-      copied, mallocEquation, countedStore, headedStore, sizedStore, capacityStore, lengthStore,
-      _, copyStore, terminatorStore⟩ := stringAllocationMemory_stores allocated
-    refine ⟨Offset.ofInt (stringAllocationBytes byteCount), ?_, ?_⟩
-    · rw [Memory.State.load_store_other_same_block terminatorStore
-          (by right; simp [Memory.chunkSize]; omega),
-        Memory.State.load_storeBytes_of_le copyStore
-          (by simp [Memory.chunkSize, stringDataOffset]),
-        Memory.State.load_store_other_same_block lengthStore (by simp [Memory.chunkSize]),
-        Memory.State.load_store_other_same_block capacityStore (by simp [Memory.chunkSize]),
-        Memory.State.load_store_other_same_block sizedStore (by simp [Memory.chunkSize]),
-        Memory.State.load_store_other_same_block headedStore (by simp [Memory.chunkSize]),
-        Memory.State.load_store_other_same_block countedStore (by simp [Memory.chunkSize])]
-      exact Memory.State.load_malloc mallocEquation
-    · rw [Offset.intOfNat_toNat_ofInt (by unfold stringAllocationBytes; omega)
-          (by simp only [stringAllocationBytes]; simp [UInt64.size] at fits; omega),
-        Memory.State.rangePermission_store terminatorStore,
-        Memory.State.rangePermission_storeBytes copyStore,
-        Memory.State.rangePermission_store lengthStore,
-        Memory.State.rangePermission_store capacityStore,
-        Memory.State.rangePermission_store sizedStore,
-        Memory.State.rangePermission_store headedStore,
-        Memory.State.rangePermission_store countedStore,
-        Memory.State.rangePermission_store mallocEquation]
-      exact memory.allocate_rangePermission (-8) _ .freeable
+    SpecialHeader .string finalMemory memory.nextBlock := by
+  obtain ⟨fits, _, _, _, _, _, written, _, _, mallocEquation, countedStore, headedStore,
+    sizedStore, capacityStore, lengthStore, _, copyStore, terminatorStore⟩ :=
+    stringAllocationMemory_stores allocated
+  -- The copy and the terminator write behind the fields.
+  have fields : ∀ {offset : Int}, offset ≤ 24 →
+      finalMemory.load .int64 memory.nextBlock offset =
+        written.load .int64 memory.nextBlock offset := fun {offset} below => by
+    rw [Memory.State.load_store_other_same_block terminatorStore
+        (by right; simp [Memory.chunkSize, stringDataOffset]; omega),
+      Memory.State.load_storeBytes_of_le copyStore
+        (by simp [Memory.chunkSize, stringDataOffset]; omega)]
+  have word : finalMemory.load .int64 memory.nextBlock (-8) =
+      some (.long (Offset.ofInt (stringAllocationBytes byteCount))) := by
+    rw [fields (by decide),
+      Memory.State.load_store_other_same_block lengthStore (by simp [Memory.chunkSize]),
+      Memory.State.load_store_other_same_block capacityStore (by simp [Memory.chunkSize]),
+      Memory.State.load_store_other_same_block sizedStore (by simp [Memory.chunkSize]),
+      Memory.State.load_store_other_same_block headedStore (by simp [Memory.chunkSize]),
+      Memory.State.load_store_other_same_block countedStore (by simp [Memory.chunkSize])]
+    exact Memory.State.load_malloc mallocEquation
+  refine ⟨(HeaderTagRelation.stringAllocation allocated).tagRead, ⟨_, word, ?_⟩,
+    UInt64.ofNat (byteCount + 1), ?_, word.trans ?_⟩
+  · rw [Offset.intOfNat_toNat_ofInt (by unfold stringAllocationBytes; omega)
+        (by simp only [stringAllocationBytes]; simp [UInt64.size] at fits; omega),
+      Memory.State.rangePermission_store terminatorStore,
+      Memory.State.rangePermission_storeBytes copyStore,
+      Memory.State.rangePermission_store lengthStore,
+      Memory.State.rangePermission_store capacityStore,
+      Memory.State.rangePermission_store sizedStore,
+      Memory.State.rangePermission_store headedStore,
+      Memory.State.rangePermission_store countedStore,
+      Memory.State.rangePermission_store mallocEquation]
+    exact memory.allocate_rangePermission (-8) _ .freeable
+  · rw [fields (by decide),
+      Memory.State.load_store_other_same_block lengthStore (by simp [Memory.chunkSize]),
+      Memory.State.load_store_same capacityStore,
+      Memory.decode_encode_of_canonical (type := ProjectionHeaderClight.uint64Type)
+        (chunk := .int64) (value := .long _) (by rfl) trivial]
+  · rw [stringAllocationBytes, ← Int.ofNat_eq_natCast, Offset.ofInt_natCast, UInt64.ofNat_add]
+    rfl
 
 /-- A constructor payload is neither a string nor a scalar array. -/
 theorem _root_.CertiLean.Runtime.Payload.ScalarOf.not_constructor

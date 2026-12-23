@@ -466,7 +466,8 @@ def BodyProfile.checkRun
   | .read next, headroom, owned, borrowed, code =>
       match code with
       | .let declaration rest =>
-          ({ statics } : BodyModule program fun _ => none).checkGroundRead callee declaration &&
+          ({ statics } : BodyModule program fun _ => none).checkGroundRead callee.toJoinedCallee
+              declaration &&
             OwnedLocals.fresh declaration.fvarId owned &&
             OwnedLocals.fresh declaration.fvarId borrowed &&
             BodyProfile.checkRun profile release decHeader callee statics onces runCalls strict
@@ -475,7 +476,8 @@ def BodyProfile.checkRun
   | .once index next, headroom, owned, borrowed, code =>
       match code with
       | .let declaration rest =>
-          ({ onces } : BodyModule program fun _ => none).checkOnceRead callee index declaration &&
+          ({ onces } : BodyModule program fun _ => none).checkOnceRead callee.toJoinedCallee index
+              declaration &&
             OwnedLocals.fresh declaration.fvarId owned &&
             OwnedLocals.fresh declaration.fvarId borrowed &&
             BodyProfile.checkRun profile release decHeader callee statics onces runCalls strict
@@ -510,7 +512,7 @@ def BodyProfile.checkRun
   | .cases arms, headroom, owned, borrowed, code =>
       match code with
       | .cases (.mk _ _ discriminant alternatives) =>
-          checkCases callee discriminant alternatives.toList &&
+          checkCases callee.toJoinedCallee discriminant alternatives.toList &&
             BodyProfile.checkRunArms profile release decHeader callee statics onces runCalls strict
                 finalHeadroom arms headroom owned borrowed alternatives.toList
       | _ => false
@@ -740,7 +742,7 @@ theorem BodyProfile.runLet_sound
 is a run on the same locals, is a run on them. -/
 theorem checkCases_run {headroom : Nat} {owned borrowed : List FVarId} {typeName : Name}
     {resultType : Expr} {discriminant : FVarId} {alternatives : List (Alt .impure)}
-    (checked : checkCases callee discriminant alternatives = true)
+    (checked : checkCases callee.toJoinedCallee discriminant alternatives = true)
     (armsReady :
       ∀ alternative ∈ alternatives,
         LocalsRunReady certified program runtime projectionIds primitives callee.directContext
@@ -769,10 +771,10 @@ theorem checkCases_run {headroom : Nat} {owned borrowed : List FVarId} {typeName
   · cases checked
 
 /-- What `BodyModule.checkGroundRead` checks of a `let` of a ground read, as propositions: the
-premises of `CalleeBodyReadyWith.groundRead` and `LocalsRunReady.closedRead`. -/
+premises of `BodyReadyWith.groundRead` and `LocalsRunReady.closedRead`. -/
 theorem BodyModule.checkGroundRead_spec {functions : Name → Option Clight.Function}
     {module : BodyModule program functions} {declaration : LetDecl .impure}
-    (checked : module.checkGroundRead callee declaration = true) :
+    (checked : module.checkGroundRead callee.toJoinedCallee declaration = true) :
     ∃ name info identifier, declaration.value = .fap name #[] ∧
       Direct.isObjectType declaration.type = true ∧
       (callee.directContext.currentFunction == name) = false ∧
@@ -813,7 +815,7 @@ of once cells of `module`, is a run at that table (`LocalsRunReady.onceRead`). -
 theorem BodyModule.checkOnceRead_localsRunReady {functions : Name → Option Clight.Function}
     {module : BodyModule program functions} {index headroom : Nat}
     {owned borrowed : List FVarId} {declaration : LetDecl .impure} {next : Code .impure}
-    (checked : module.checkOnceRead callee index declaration = true)
+    (checked : module.checkOnceRead callee.toJoinedCallee index declaration = true)
     (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
     (fresh : ∀ other ∈ owned, other.name ≠ declaration.fvarId.name)
     (freshBorrowed : ∀ other ∈ borrowed, other.name ≠ declaration.fvarId.name)

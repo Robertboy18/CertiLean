@@ -27,7 +27,7 @@ the source model of the caller only asks the calls of the table whose results ha
 * `CalleeRow.rowCall_resultTyped`: every call of a row's name over `withCalls Q table primitives`
   with the `Array` calls has a result of the row's type, when `primitives` has no call of the name
   and no operation of the `Array` table has it: the premise `resultTyped` of the body constructor
-  `CalleeBodyReadyWith.rowCall`;
+  `BodyReadyWith.rowCall`;
 * `CalleeRow.moduleResultTyped`: every call over `withCalls Q table primitives` with the `Array`
   calls has the result type of a row with its name, when no call of `primitives` and no operation
   of the `Array` table names a row: the profile field `BodyProfile.rowResults` of the validator,

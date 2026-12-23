@@ -165,6 +165,31 @@ theorem run (h : references.Encodes rc) (ops : List RcModel.Op) :
       rw [← h.refCountNat nofun]
       exact RcModel.run_spec rc ops
 
+/-- A count whose non-final decrement has the same encoding is the same count: an uncounted object
+or a stuck one. -/
+theorem eq_of_decrementNonfinal {next : RefCount} (h : references.Encodes rc)
+    (decremented : references.decrementNonfinal = some next) (same : next.Encodes rc) :
+    next = references := by
+  cases references with
+  | uncounted => exact (Option.some.inj decremented).symm
+  | stuck => exact (Option.some.inj decremented).symm
+  | singleThreaded n =>
+    rcases n with _ | _ | n
+    · cases decremented
+    · cases decremented
+    · obtain rfl := Option.some.inj decremented
+      have left := h.2
+      have right := same.2
+      omega
+  | multiThreaded n =>
+    rcases n with _ | _ | n
+    · cases decremented
+    · cases decremented
+    · obtain rfl := Option.some.inj decremented
+      have left := h.2.2
+      have right := same.2.2
+      omega
+
 /-- `lean_is_exclusive` reads an encoded count as `RefCount.isExclusive` does. -/
 theorem isExclusive (h : references.Encodes rc) :
     references.isExclusive = RcModel.isExclusive rc := by

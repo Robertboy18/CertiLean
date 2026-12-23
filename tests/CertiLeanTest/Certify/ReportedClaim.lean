@@ -1,0 +1,220 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLeanCertify.Report
+
+/-!
+# Tests for the claim that the report puts first
+
+A certified function can have several claims: at any memory of a caller that meets some premises, at
+every memory reached from the initial memory by the steps of `ReachedFrom` (closures and constructor
+objects), and from the start of the program only. `CertiLeanCertify.reportedClaim` decides which of
+them the report puts first, which one gives it the premises and the scope, and which ones it lists
+beside it. A claim without premises is reported as one only when its memories can hold what the
+function takes. `stated` prints the lines of the plain report for these claims.
+
+* A function that takes an array, a string, a thunk, a task or a mutable reference is reported with
+  the premises of its claim at any memory. The report lists the reached claim beside it, with its
+  scope: `Row.first`, and `applyTo`, which calls a closure.
+* `nanoseconds` takes a pair and reads a once cell. The principal claim of its decision is from the
+  filled cells of an initial memory, which holds no pair of a caller. The report puts the claim at
+  any memory first and lists that one as `start`.
+* `labelled` is on the ground route, whose claim is only from the start of the program. No other
+  claim exists, so the premise says it. `greeting` takes a borrowed number, which is no object: it
+  keeps its claim from the start without a premise.
+* `firstOf` takes a value of a type variable. It keeps its claim at the reached memories, with the
+  domain `reachedValues`. `applyAt` takes a function value and a number, and has both domains.
+  `twice` takes a number too, but its claim is at every memory, big numbers included, so it has no
+  domain.
+-/
+
+namespace CertiLeanTest.Certify.ReportedClaim
+
+open Lean CertiLeanCertify
+open CertiLean.Tactic.Certify (certificateSuffixes)
+
+/-- The lines of the plain report about the claims of `f`, when the principal claim of its decision
+is `f.certified.principal`: the claim that the report puts first and the one that it reads
+(`reportedClaim`), its premises, domains and memories, and the other claims with theirs. A line is cut
+at 100 characters. -/
+def stated (f : Name) (principal : Name := `refines) : MetaM Unit := do
+  let env ← getEnv
+  let certified := f ++ `certified
+  let generated := (certificateSuffixes.map (certified ++ ·)).toArray.filter env.contains
+  let claim ← reportedClaim f (certified ++ principal) generated
+  let others := claim.beside?.toList.map ("reached", ·) ++ claim.others
+  let listed := listedRoles (("refines", claim.principal) :: others) claim.reported
+  let entry : Entry := {
+    name := f, externs := #[], others := #[]
+    verdict := .certified {
+      fragment := "", refines := claim.principal, returns? := none, axioms := #[]
+      kernelHeartbeats := #[] }
+    premises := claim.premises?.getD #[], classified := claim.premises?.isSome
+    domains := claim.domains.map (·.text), argumentDomains := claim.domains
+    level1Scope := claim.scope, reachedMemories? := claim.memories?
+    listedPremises := listedPremises env listed, listedRuns := listedRuns env listed
+    listedScopes := listedScopes env (listedRoles others claim.reported) }
+  let short (name : Name) := name.replacePrefix certified .anonymous
+  let cut (line : String) := if line.length ≤ 100 then line else (line.take 97).toString ++ "..."
+  let lines := #[s!"first {short claim.principal}, read {short claim.reported}"] ++
+    entry.claimText ++ entry.listedLines
+  IO.println ("\n".intercalate (lines.toList.map cut))
+
+/-! ## Values of a type variable, function values and numbers -/
+
+/-- The first of two values. -/
+def firstOf {α β : Type} (x : α) (_ : β) : α := x
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean firstOf
+
+/--
+info: first refines, read refines_reached
+  domain: reachedValues: a value of a type variable and a function value that the function takes ...
+  scope: EndToEnd.dispatcher, from every memory reached from the initial memory by emitted closur...
+  reached: ClosureEntryReached
+  other memories: CountsReady entry
+  refines claim: CertiLeanTest.Certify.ReportedClaim.firstOf.certified.refines
+    refines premise: CountsReady entry
+-/
+#guard_msgs in
+#eval stated ``firstOf
+
+/-- A number twice. -/
+def twice (n : Nat) : Nat := n + n
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean twice
+
+/--
+info: first refines, read refines
+  scope: EndToEnd.dispatcher with the assumed big-number contracts and the Nat arithmetic contracts
+-/
+#guard_msgs in
+#eval stated ``twice
+
+/-- A call of a function of the caller on a number. -/
+def applyAt (f : Nat → Nat) (n : Nat) : Nat := f n
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean applyAt
+
+/--
+info: first refines, read refines
+  domain: reachedNumbers: a Nat that the function takes is below 2^63 and an Int from -2^31 to 2^...
+  domain: reachedValues: a value of a type variable and a function value that the function takes ...
+  scope: runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, ...
+  reached: the call runs from every memory reached from the initial memory by emitted closure pla...
+  reached: ClosureEntryReached
+  other memories: CountsReady entry, EmbeddedClosureHeapRelation caller
+-/
+#guard_msgs in
+#eval stated ``applyAt
+
+/-! ## Functions that take an array -/
+
+/-- A row of a table. -/
+structure Row where
+  /-- The cells. -/
+  cells : Array Nat
+  /-- The place of the row. -/
+  place : Nat
+
+/-- The cells of a row. -/
+def Row.first (row : Row) : Array Nat := row.cells
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean Row.first
+
+/--
+info: first refines, read refines
+  premise: CountsReady entry
+  scope: runtime CertiLean.EndToEnd.Closing.Input.headerRuntime
+  reached claim: CertiLeanTest.Certify.ReportedClaim.Row.first.certified.refines_reached
+    reached scope: runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reac...
+-/
+#guard_msgs in
+#eval stated ``Row.first
+
+/-- A call of a function of the caller on an array. -/
+def applyTo (f : Array Nat → Nat) (xs : Array Nat) : Nat := f xs
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean applyTo
+
+/--
+info: first refines, read refines
+  premise: CountsReady entry
+  premise: EmbeddedClosureHeapRelation caller
+  scope: runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend, ...
+  reached: the call runs from every memory reached from the initial memory by emitted closure pla...
+  reached: ClosureEntryReached
+  other memories: CountsReady entry, EmbeddedClosureHeapRelation caller
+-/
+#guard_msgs in
+#eval stated ``applyTo
+
+/-! ## Claims from the start of the program -/
+
+/-- A string, whatever the number. -/
+def greeting (_ : @& Nat) : String := "hello"
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean greeting
+
+/--
+info: first refines, read refines
+  domain: reachedNumbers: a Nat that the function takes is below 2^63 and an Int from -2^31 to 2^...
+  scope: EndToEnd.dispatcher at the initial memory
+-/
+#guard_msgs in
+#eval stated ``greeting
+
+/-- A name and an array. -/
+def labelled (cells : Array Nat) : String × Array Nat := ("cells", cells)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean labelled
+
+/--
+info: first refines, read refines
+  premise: only from the start of the program (its initial memory, or after its initializers), be...
+  scope: EndToEnd.dispatcher at the initial memory
+-/
+#guard_msgs in
+#eval stated ``labelled
+
+/-- The nanoseconds of a time in seconds and nanoseconds. -/
+def nanoseconds (time : Int × Int) : Int := time.1 * 1000000000 + time.2
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean nanoseconds
+
+/--
+info: first refines, read refines_reached
+  premise: OnceStatics.Warm caller
+  domain: reachedNumbers: a Nat that the function takes is below 2^63 and an Int from -2^31 to 2^...
+  scope: generated-main data runtime with the assumed big-number contracts and the Int arithmetic...
+  reached: ClosureStaticReached
+  other memories: CountsReady entry
+  refines claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines
+    refines premise: OnceStatics.Warm caller
+    refines premise: CountsReady entry
+    refines premise: countedBigArguments caller arguments
+  start claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines_initial_cells
+    start scope: generated-main data runtime with the assumed big-number contracts and the Int ar...
+-/
+#guard_msgs in
+#eval stated ``nanoseconds `refines_initial_cells
+
+end CertiLeanTest.Certify.ReportedClaim

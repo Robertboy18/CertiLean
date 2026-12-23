@@ -260,7 +260,7 @@ noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.ta
     BodyProfile program (tableRuntime entries program ghost) dispatcherIds Config.lp64Facts.header
       (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.contractOver program globals ((dataRuntimeIncludes_dispatcher program).lift _) with
-    tableCalls := some ⟨kind, ⟨nodup⟩⟩ }
+    tableCalls := some ⟨[kind], ⟨nodup⟩⟩ }
 
 namespace Closing.Input
 

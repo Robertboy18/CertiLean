@@ -538,21 +538,22 @@ private def stringRead (read : String → Nat → Option Value) : Operation wher
 
 open RefCountRuntimeLayer
 
-/-- Lean 4.37 `object.cpp:404-406` frees an exclusive string without a field loop.
+/-- Lean 4.37 `object.cpp:404-406` frees an exclusive string without a field loop, with the size
+that it computes from the capacity (`sized`).
 Keep every ordinary reference-count transition and add this leaf case. -/
 inductive Leaf (m : Memory.State) (b : Block) : Memory.State → Prop
   | ordinary (h : DecRefRuntimeLayer.Release m b m') : Leaf m b m'
   | string (count : DecRef.CountAt m b Offset.zero 1)
       (tag : headerField? m b 24 8 = some (CertiLean.Runtime.SpecialTag.encode .string))
-      (freed : m.mallocFree b = some m') : Leaf m b m'
+      (sized : SizedBlock .string m b) (freed : m.mallocFree b = some m') : Leaf m b m'
 
 /-- The dispatcher now covers scalar releases directly. -/
 theorem Leaf.release {m b m'} (h : Leaf m b m') : DecRefRuntimeLayer.Release m b m' := by
   cases h with
   | ordinary old => exact old
-  | string count tag freed =>
+  | string count tag sized freed =>
     exact .cold count (by decide) (by decide) (.released count (by decide)
-      (.scalar (.intro (.inl rfl) (headerField?_sound tag) freed) .done))
+      (.scalar (.intro (.inl rfl) (headerField?_sound tag) sized freed) .done))
 
 /-- Both leaf cases follow the dispatcher’s release relation, which fixes the final memory. -/
 theorem Leaf.unique {m b m' m''} (h : Leaf m b m') (h' : Leaf m b m'') : m' = m'' :=

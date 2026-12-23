@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The covered route after reads of ground statics
@@ -20,10 +21,9 @@ the constant is persistent. `pickFlag` passes a string literal, a ground static,
 borrows it, whose `cases` is on a flag: certify takes it by the owned reads too. So does
 `pickBigX`, which passes a big integer literal, a closed term that the body reads from its once
 cell, to such a call: the claim `ReadCallRefines true` holds from every source state where the
-value of the once cell is persistent too. The others stay rejected: a callee whose body begins with
-a `cases` on a field of a borrowed parameter (`pickS`, the callee of `pickHello` and `pickName`, and
-`pick`, the callee of `pickBig`, which the covered checks do not take with or without a read), and
-a `cases` on a read (`chooseFlags`).
+value of the once cell is persistent too. The earlier passes reject `pickHello`, `pickName`
+and `pickBig`, whose callees branch on a field of a borrowed parameter, and `chooseFlags`, which
+branches on a read. The full search certifies all four.
 -/
 
 namespace CertiLeanTest.Heap.CoveredGroundRead
@@ -46,6 +46,10 @@ node, and the search with node checks leaves a hole at it or above it, so certif
 kernel evaluation
 -/
 #guard_msgs (drop warning, all, whitespace := lax) in
+certilean_before_passes pickHello
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickHello
 
 /-- The second component of a pair, or `a` when the first is empty; not inlined. -/
@@ -66,6 +70,10 @@ and the search with node checks leaves a hole at it or above it, so certify stop
 evaluation
 -/
 #guard_msgs (drop warning, all, whitespace := lax) in
+certilean_before_passes pickBig
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickBig
 
 /-- A list constant whose value the module initializer computes. -/
@@ -92,6 +100,10 @@ chooseFlags.certified.input.functions (chooseFlags.certified.ready.callee choose
 (CertiLean.EndToEnd.dispatcher chooseFlags.certified.program)) hole
 -/
 #guard_msgs (drop warning, all, whitespace := lax) in
+certilean_before_passes chooseFlags
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean chooseFlags
 
 /-- A pair constant whose value the module initializer computes. -/
@@ -109,6 +121,10 @@ this node, and the search with node checks leaves a hole at it or above it, so c
 the kernel evaluation
 -/
 #guard_msgs (drop warning, all, whitespace := lax) in
+certilean_before_passes pickName
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickName
 
 /-- One of two owned strings, chosen by a flag. -/
@@ -165,6 +181,19 @@ info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sou
 -/
 #guard_msgs (drop warning, all, whitespace := lax) in
 certilean pickBigX
+
+-- Pin the full claim and its small-tag check, including which calls read a once cell.
+local macro "checkGroundRead " f:ident cells:term : command => do
+  let proof := Lean.mkIdent (f.getId ++ `certified.refines)
+  `(example := fun value typed => ($proof value typed :
+    CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines
+      { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+      _ _ _ $cells value _ _ _ _ false true))
+
+checkGroundRead pickHello []
+checkGroundRead pickBig pickBig.certified.cells
+checkGroundRead chooseFlags []
+checkGroundRead pickName []
 
 -- `nameIf` has the claim of borrowed reads, `greetIf`, `pickFlag` and `pickBigX` the one of owned
 -- reads.

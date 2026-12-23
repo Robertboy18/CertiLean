@@ -805,9 +805,8 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (header : Bool := 
         let readyType ← mkAppM ``CalleeBodyReadyAt
           #[memberCertificateE, memberProgramE, runtimeE, idsE, declarationsE, primitivesE,
             functionsE, calleeE, mkConst ``Bool.true, noPointers, codeE]
-        let some unfolded ← unfoldDefinition? readyType
+        let some unfolded ← whnfUntil readyType ``CalleeBodyReadyWith
           | throwError "cannot unfold{indentExpr readyType}"
-        let unfolded ← whnfR unfolded
         unless unfolded.isAppOfArity ``CalleeBodyReadyWith 21 do
           throwError "unexpected statement{indentExpr unfolded}"
         let type := mkAppN unfolded.getAppFn (unfolded.getAppArgs.set! 18 (mkConst ``Bool.true))

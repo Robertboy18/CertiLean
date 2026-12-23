@@ -318,7 +318,7 @@ def arrayRefinesDoc (header : Bool) (ns f declaration : Name) : String :=
     big-number header (`MpzGhost.withMalloc`). The definitions of the program at the C names of \
     the operations are the externals of the table (`ArrayCallees.Externals`, by kernel \
     reduction), and the program defines the C function of no operation of the table other than \
-    the reads and the owned reads `getInternal` and `uget` (`ArrayCall.readOp`, by kernel \
-    reduction of `ArrayCall.definesOps`)."
+    the reads and the owned reads `getInternal`, `uget` and `thunkGet` (`ArrayCall.readOp`, by \
+    kernel reduction of `ArrayCall.definesOps`)."
 
 end CertiLean.Tactic.Certify.ContractModule

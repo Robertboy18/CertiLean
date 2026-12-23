@@ -186,7 +186,7 @@ theorem BodyModule.retainedProjectionIncWithBase
       (entryPremises :=
         [CountsReady (headroom + 1), fun _ sourceState _ =>
           Retaining objectId arity index drops sourceState, extra]) := by
-  simp only [BodyModule.checkAtWith, BodyProfile.checkValueNode, BodyProfile.checkValue,
+  simp only [BodyModule.checkAtWith, BodyModule.checkBody, BodyProfile.checkValueNode, BodyProfile.checkValue,
     BodyProfile.checkScalarConstructor, valueShape, Bool.or_false, Bool.false_or,
     Bool.true_and, Bool.and_eq_true, Option.isSome_iff_exists] at checked
   obtain ⟨⟨⟨⟨⟨⟨projectionIds_eq⟩, _⟩, ⟨⟨certificate⟩, _⟩⟩, ⟨⟨composites_eq⟩, _⟩⟩,

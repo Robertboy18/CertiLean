@@ -4,9 +4,10 @@
 Each goal is checked in its own file, by `lake env lean`, inside a `systemd-run --user --scope`
 with a memory cap (16G by default), at most two processes at a time. A goal is proved when Lean
 reports no error and the theorem depends on no axiom other than propext, Classical.choice and
-Quot.sound. The route of a proof is read from its term: `Replay.of_checkRounds` (the level-3
-claim of the decision function and a checked run of its C code) or
-`TotalCorrect.of_totalCorrect_true` (the kernel evaluates the decision in the claim of the root).
+Quot.sound. The route of a proof is the one that `certified_decide` recorded
+(`CertiLean.Tactic.Decide.lastRoute`): `run` (the level-3 claim of the decision function and a
+checked run of its C code), `kernel` (the kernel evaluates the decision in the claim of the root) or
+`decide` (Lean's kernel decision, with no claim about C code).
 
     python3 audit/decide/run.py run [--only ID ...] [--resume]   # writes results.json, results.md
     python3 audit/decide/run.py check                            # results agree with corpus.json
@@ -44,10 +45,7 @@ theorem auditGoal : {statement} := by certified_decide
 
 open Lean in
 run_meta do
-  let used := ((← getConstInfo `auditGoal).value! (allowOpaque := true)).getUsedConstants
-  let route := if used.contains ``CertiLean.EndToEnd.Replay.of_checkRounds then "run"
-    else if used.contains ``CertiLean.Source.Claim.TotalCorrect.of_totalCorrect_true then "kernel"
-    else "other"
+  let route := ((CertiLean.Tactic.Decide.lastRoute.getState (← getEnv)).map toString).getD "other"
   logInfo m!"route: {{route}}"
 
 #print axioms auditGoal
@@ -152,13 +150,14 @@ def table(corpus, run):
     lines = ["# `certified_decide` on the goals of corpus.json", "",
              f"Written by `run.py` from results.json, at commit {run['commit']}, "
              "at the default maxHeartbeats 200000.", "",
-             "| Upstream file | Goals | Proved | Run route | Kernel route | Not proved |",
-             "| --- | ---: | ---: | ---: | ---: | ---: |"]
-    totals = [0] * 5
+             "| Upstream file | Goals | Proved | Kernel decision | Run route | Kernel route | "
+             "Not proved |",
+             "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    totals = [0] * 6
     for f in files:
         rs = [by_id[g["id"]] for g in corpus["goals"] if g["file"] == f and g["id"] in by_id]
         row = [len(rs), sum(r["outcome"] == "proved" for r in rs),
-               sum(r["route"] == "run" for r in rs), sum(r["route"] == "kernel" for r in rs),
+               *(sum(r["route"] == route for r in rs) for route in ("decide", "run", "kernel")),
                sum(r["outcome"] != "proved" for r in rs)]
         totals = [a + b for a, b in zip(totals, row)]
         lines.append(f"| `{f}` | " + " | ".join(map(str, row)) + " |")

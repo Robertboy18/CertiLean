@@ -11,10 +11,12 @@ import CertiLean.Tactic.Kernel
 /-!
 # Scalar rows of generated C parameters
 
-A generated C function takes each unboxed integer parameter in one of five rows
-of `Runtime.Scalar`: `UInt8` (also the representation of `Bool`), `UInt16`,
-`UInt32`, `UInt64` and `USize`. `ScalarRow` names the row, with its impure
-LCNF type, its Surface-C type, its LP64 Clight type and memory chunk.
+A generated C function takes each unboxed parameter in one of the seven rows of
+`Runtime.Scalar`: `UInt8` (also the representation of `Bool`), `UInt16`,
+`UInt32`, `UInt64`, `USize`, `Float` (`double`) and `Float32` (`float`).
+`ScalarRow` names the row, with its impure LCNF type, its Surface-C type, its
+LP64 Clight type and memory chunk. A floating-point scalar is its bit pattern,
+so a statement about all scalars of a row covers every NaN.
 `scalarValue` is the Clight value of a scalar: the value the concrete value
 relation relates to it (`valueRelation_scalarValue`).
 
@@ -35,13 +37,15 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 
-/-- The integer rows of `Runtime.Scalar` a generated C parameter can carry. -/
+/-- The rows of `Runtime.Scalar` a generated C parameter can carry. -/
 inductive ScalarRow where
   | uint8
   | uint16
   | uint32
   | uint64
   | usize
+  | float
+  | float32
   deriving DecidableEq, Repr
 
 namespace ScalarRow
@@ -53,6 +57,8 @@ def impureType : ScalarRow → Expr
   | .uint32 => ImpureType.uint32
   | .uint64 => ImpureType.uint64
   | .usize => ImpureType.usize
+  | .float => ImpureType.float
+  | .float32 => ImpureType.float32
 
 /-- The Surface-C type the emitter gives a row. -/
 def surfaceType : ScalarRow → Surface.CType
@@ -61,6 +67,8 @@ def surfaceType : ScalarRow → Surface.CType
   | .uint32 => .uint32
   | .uint64 => .uint64
   | .usize => .size
+  | .float => .float64
+  | .float32 => .float32
 
 /-- The LP64 Clight type of a row. -/
 def ctype : ScalarRow → Clight.CType
@@ -69,6 +77,8 @@ def ctype : ScalarRow → Clight.CType
   | .uint32 => .int .i32 .unsigned Clight.noAttr
   | .uint64 => .long .unsigned Clight.noAttr
   | .usize => .long .unsigned Clight.noAttr
+  | .float => .float .f64 Clight.noAttr
+  | .float32 => .float .f32 Clight.noAttr
 
 /-- The memory chunk of the Clight type of a row. -/
 def chunk : ScalarRow → Clight.MemoryChunk
@@ -77,6 +87,8 @@ def chunk : ScalarRow → Clight.MemoryChunk
   | .uint32 => .int32
   | .uint64 => .int64
   | .usize => .int64
+  | .float => .float64
+  | .float32 => .float32
 
 section ByteComparisons
 
@@ -90,11 +102,13 @@ def ofTypeName (name : Name) : Option ScalarRow :=
   else if name = ``UInt32 then some .uint32
   else if name = ``UInt64 then some .uint64
   else if name = ``USize then some .usize
+  else if name = ``Float then some .float
+  else if name = ``Float32 then some .float32
   else none
 
 end ByteComparisons
 
-/-- The row of an impure LCNF type, if it is one of the five integer types. -/
+/-- The row of an impure LCNF type, if it is one of the seven scalar types. -/
 def ofImpureType? : Expr → Option ScalarRow
   | .const name [] => ofTypeName name
   | _ => none
@@ -113,14 +127,15 @@ theorem eq_of_ofImpureType? {type : Expr} {row : ScalarRow}
            subst_vars
            rfl)
 
-/-- The row of a scalar value, if it is an integer scalar. -/
+/-- The row of a scalar value. Every scalar has one (`ofScalar_of_impureType`). -/
 def ofScalar : CertiLean.Runtime.Scalar → Option ScalarRow
   | .uint8 _ => some .uint8
   | .uint16 _ => some .uint16
   | .uint32 _ => some .uint32
   | .uint64 _ => some .uint64
   | .usize _ => some .usize
-  | .floatBits _ | .float32Bits _ => none
+  | .floatBits _ => some .float
+  | .float32Bits _ => some .float32
 
 /-- The emitter gives the impure type of a row the Surface-C type of the row. -/
 theorem ofImpureType_eq (row : ScalarRow) :
@@ -145,6 +160,8 @@ theorem byValueType (row : ScalarRow) : ClightSemantics.ByValueType row.ctype :=
   · exact .int _ _ _
   · exact .long _ _
   · exact .long _ _
+  · exact .float _ _
+  · exact .float _ _
 
 /-- Whether a Clight type is the Clight type of a row. -/
 def isCType : ScalarRow → Clight.CType → Bool
@@ -153,6 +170,8 @@ def isCType : ScalarRow → Clight.CType → Bool
   | .uint32, .int .i32 .unsigned attr => attr == Clight.noAttr
   | .uint64, .long .unsigned attr => attr == Clight.noAttr
   | .usize, .long .unsigned attr => attr == Clight.noAttr
+  | .float, .float .f64 attr => attr == Clight.noAttr
+  | .float32, .float .f32 attr => attr == Clight.noAttr
   | _, _ => false
 
 /-- `isCType` is sound: a type it accepts is the Clight type of the row. -/
@@ -204,9 +223,7 @@ theorem canonical {scalar : CertiLean.Runtime.Scalar} {row : ScalarRow}
       scalarValue]
   · simp [Scalar.CanonicalFor, Word32.cast, Word32.ofBits, FixedWidth.zeroExtend, ctype,
       scalarValue]
-  · simp [Scalar.CanonicalFor, ctype, scalarValue]
-  · simp [Scalar.CanonicalFor, ctype, scalarValue]
-  · simp [Scalar.CanonicalFor, ctype, scalarValue]
+  all_goals simp [Scalar.CanonicalFor, ctype, scalarValue]
 
 end ScalarRow
 

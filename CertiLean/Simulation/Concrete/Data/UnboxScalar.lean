@@ -4,104 +4,121 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ScalarGet
-import CertiLean.Simulation.Concrete.Data.Unbox
+import CertiLean.Runtime.Contract.ScalarUnbox
+import CertiLean.Simulation.Concrete.Data.ScalarProjCall
 
 /-!
-# Unboxing a boxed `UInt64` on the concrete model
+# The bodies of the unboxes that read an object
 
-A `UInt64` is not a tagged immediate: `lean_box_uint64` allocates a constructor object with tag
-`0`, no object field and an 8-byte scalar area, and `lean_unbox_uint64` reads that area. This
-module states the source half of `let y : UInt64 := unbox x`:
+`lean.h` defines `lean_unbox_uint64`, `lean_unbox_usize`, `lean_unbox_float` and
+`lean_unbox_float32` by the body
 
-* `UnboxEvaluation.heap_of_uint64`: a concrete `UInt64` unbox reads a heap object with tag `0`
-  whose payload is a constructor with no object and no `size_t` field and whose scalar bytes are
-  the stored bytes of the result, and leaves the state unchanged.
-* `UnboxEvaluation.scalarProjection_of_uint64`: the same unbox is the scalar projection of word
-  index `0` and byte offset `0` at `UInt64` (`ScalarProjection`), the read that the scalar getter
-  `lean_ctor_get_uint64(o, 0)` simulates.
-* `EmbeddedConstructorScalarHeapRelation.unboxUInt64GetRead`: the target half of that read, the read
-  of `lean_ctor_get_uint64` at offset `0` (`scalarGetRead` at word index `0` and byte offset `0`).
+    return lean_ctor_get_<type>(o, 0);
+
+(lean.h:3253 to 3285). The header of a certified program declares the four by their prototypes, so
+their calls are contracts (`Contract.ObjectUnbox`), while the getters that they call are Clight
+functions of the program. `AllocatingBoxedScalar.getterRuns` proves that the contracts say what
+these bodies do: on every block for which the contract admits the call, the getter at offset `0`
+runs, returns the number of the contract, and keeps every existing block. What is left to trust is
+the text of the four bodies.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
 
-open Lean.Compiler.LCNF
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
-open CertiLean.EmitC.GeneratedMain
 open CertiLean.EmitC.Correspondence
-open CertiLean.EmitC.Clight1.InternalExecution
+open CertiLean.EmitC.GeneratedMain
+open CertiLean.CompCert.V318.Concrete.Laws
 
-/-- **The source half of a `UInt64` unbox.** A concrete unbox at `UInt64` of `value` in `source`
-reads a heap object of `source` with tag `0` and payload `.constructor [] [] bytes`, where `bytes`
-are the stored bytes of the result `.scalar (.uint64 word)` in `byteOrder`; the state is unchanged.
-It holds for every byte order, value and state. -/
-theorem UnboxEvaluation.heap_of_uint64
-    {byteOrder : CertiLean.Runtime.ByteOrder}
-    {value result : CertiLean.Runtime.Value}
-    {source evaluated : CertiLean.Runtime.State}
-    (unbox :
-      CertiLean.Runtime.UnboxEvaluation byteOrder ImpureType.uint64 value
-        source evaluated result) :
-    ∃ address object bytes word,
-      value = .heap address ∧ evaluated = source ∧ result = .scalar (.uint64 word) ∧
-        source.heap address = some object ∧ object.header.tag = 0 ∧
-        object.payload = .constructor [] [] bytes ∧
-        (CertiLean.Runtime.Scalar.uint64 word).storedBytes? byteOrder = some bytes := by
-  generalize type_eq : ImpureType.uint64 = type at unbox
-  cases unbox <;> try (simp [ImpureType.uint32, ImpureType.uint8,
-    ImpureType.uint16, ImpureType.uint64, ImpureType.usize,
-    ImpureType.float, ImpureType.float32] at type_eq)
-  case uint64 =>
-    exact ⟨_, _, _, _, rfl, rfl, rfl, ‹_›, ‹_›, ‹_›, ‹_›⟩
+/-- `lean_ctor_get_<type>` at the type of a boxed number, in the Clight form of the header: the
+function that the body of `lean_unbox_<type>` in `lean.h` calls at offset `0`. -/
+def AllocatingBoxedScalar.getter : AllocatingBoxedScalar → Clight.Function
+  | .uint64 _ =>
+      Clight1Header.scalarGetFunction ConstructorSetter.identifiers
+        (ScalarSetHeaderClight.clightValueType .uint64)
+  | .usize _ => Clight1Header.usizeGetFunction ConstructorSetter.identifiers
+  | .float _ =>
+      Clight1Header.scalarGetFunction ConstructorSetter.identifiers
+        (ScalarSetHeaderClight.clightValueType .float)
+  | .float32 _ =>
+      Clight1Header.scalarGetFunction ConstructorSetter.identifiers
+        (ScalarSetHeaderClight.clightValueType .float32)
 
-/-- **A `UInt64` unbox is a scalar projection.** A concrete unbox at `UInt64` of `value` in `source`
-to `result` leaves the state unchanged and is the scalar projection of word index `0` and byte
-offset `0` at `UInt64` from `value` to `result` in `byteOrder`. It holds for every byte order, value
-and state. -/
-theorem UnboxEvaluation.scalarProjection_of_uint64
-    {byteOrder : CertiLean.Runtime.ByteOrder}
-    {value result : CertiLean.Runtime.Value}
-    {source evaluated : CertiLean.Runtime.State}
-    (unbox :
-      CertiLean.Runtime.UnboxEvaluation byteOrder ImpureType.uint64 value
-        source evaluated result) :
-    evaluated = source ∧
-      CertiLean.Runtime.ScalarProjection byteOrder 0 0 ImpureType.uint64 value source source
-        result := by
-  obtain ⟨_, _, _, _, rfl, rfl, rfl, lookup, _, payload, stored⟩ :=
-    UnboxEvaluation.heap_of_uint64 unbox
-  exact ⟨rfl, .constructor lookup payload rfl rfl stored (by simp) (by simp)⟩
-
-/-- **The getter read of a `UInt64` unbox.** When the scalar areas of the constructor objects of
-`source` are related to `memory` (`EmbeddedConstructorScalarHeapRelation`) and a little-endian
-concrete unbox at `UInt64` of `.heap address` in `source` gives `.scalar scalar`, related to
-`target`, the read of `lean_ctor_get_uint64` at the data pointer of the object's block and the
-offset `0` yields `target`. It is `scalarGetRead` at word index `0` and byte offset `0`
-(`UnboxEvaluation.scalarProjection_of_uint64`), for every program, runtime and local environment. -/
-def EmbeddedConstructorScalarHeapRelation.unboxUInt64GetRead
-    {sourceNext : SourceAddress} {targetNext : Block}
-    {embedding : BlockEmbedding sourceNext targetNext} {blocks : SourceAddress → Block}
-    {source evaluated : CertiLean.Runtime.State} {memory : Memory.State}
-    {address : SourceAddress} {scalar : SourceScalar} {target : Value}
+/-- **The contracts of the four unboxes say what their bodies in `lean.h` do.** Let `block` be an
+allocated block that holds the number of `scalar` at byte `8` (`loaded`), the premise under which
+the contract of `lean_unbox_<type>` admits the call on `block` and returns this number
+(`Contract.ObjectUnbox`). The body of `lean_unbox_<type>` is the call
+`lean_ctor_get_<type>(o, 0)`. In every program with the inline header (`certificate`,
+`composites_eq`), under every caller, the getter runs on these arguments, returns the same number,
+and keeps every existing block. -/
+theorem AllocatingBoxedScalar.getterRuns
     {program : CheckedProgram} {runtime : Runtime.Interface}
-    {ids : ConstructorSetterClight.Identifiers}
-    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    (scalarHeap : EmbeddedConstructorScalarHeapRelation embedding source.heap memory)
-    (unbox :
-      CertiLean.Runtime.UnboxEvaluation .little ImpureType.uint64 (.heap address) source
-        evaluated (.scalar scalar))
-    (relation : ValueRelation blocks (.scalar scalar) target)
-    (offsetRead :
-      LocalRead (clightModel program runtime) locals memory
-        ids.projection.offsetParameter ProjectionHeaderClight.uint32Type
-        (.int (UInt32.ofNat 0))) :
-    Clight1Execution.Getter.ScalarReadExecution (clightModel program runtime) ids
-      (ScalarSetHeaderClight.clightValueType .uint64) locals memory
-      (.pointer (embedding address) (Offset.ofInt 8)) (.int (UInt32.ofNat 0)) target :=
-  scalarHeap.scalarGetRead (UnboxEvaluation.scalarProjection_of_uint64 unbox).2 rfl relation
-    (Nat.zero_mod _) (by decide) offsetRead
+    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    (composites_eq : program.composites = Program.GeneratedMainInlineHeader.compositeEnvironment)
+    (scalar : AllocatingBoxedScalar) {memory : Memory.State} {block : Block}
+    (valid : memory.validBlock block)
+    (loaded :
+      memory.load scalar.memoryChunk block AllocatingBoxedScalar.payloadOffset =
+        some scalar.targetValue)
+    (caller : Clight.Function)
+    (locals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+    (temps : ClightSemantics.TempEnvironment (clightModel program runtime))
+    (temporary : Clight.Ident) :
+    ∃ calleeMemory, memory.PreservesExistingBlocks calleeMemory ∧
+      ∀ continuation : ClightSemantics.Continuation (clightModel program runtime), ∃ traces,
+        ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+          (.calling (.internal scalar.getter)
+            [.pointer block Offset.zero, constructorNaturalValue 0]
+            (.call (some temporary) caller locals temps continuation) memory)
+          traces
+          (.executing caller .skip continuation locals (temps.set temporary scalar.targetValue)
+            calleeMemory) := by
+  have atField : ∀ (type : ScalarFieldType) {value : Value},
+      memory.load (ScalarSetRuntimeLayer.valueChunk type) block 8 = some value →
+      Scalar.CanonicalFor (ScalarSetHeaderClight.clightValueType type) value →
+      ∃ calleeMemory, memory.PreservesExistingBlocks calleeMemory ∧
+        ∀ continuation : ClightSemantics.Continuation (clightModel program runtime), ∃ traces,
+          ClightSemantics.Steps (clightModel program runtime)
+            (Clight1FunctionEntry program runtime)
+            (.calling
+              (.internal
+                (Clight1Header.scalarGetFunction ConstructorSetter.identifiers
+                  (ScalarSetHeaderClight.clightValueType type)))
+              [.pointer block Offset.zero, constructorNaturalValue 0]
+              (.call (some temporary) caller locals temps continuation) memory)
+            traces
+            (.executing caller .skip continuation locals (temps.set temporary value)
+              calleeMemory) := by
+    intro type value load canonical
+    have dereference :
+        Memory.dereference (ScalarSetHeaderClight.clightValueType type) memory block
+          (ScalarSetRuntimeLayer.scalarOffset 0) .full value := by
+      cases type <;> exact load
+    obtain ⟨_, _, calleeMemory, ⟨execution⟩, preservation⟩ :=
+      ConstructorSetter.exists_scalarGetExecution program runtime certificate composites_eq valid
+        (by decide) dereference canonical
+    exact ⟨calleeMemory, preservation, fun _ => ⟨_,
+      (execution.callee (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
+        ConstructorSetter.objectParameter_ne_temporary
+        (LP64ClightContext.sourceIdentifier_ne_freshIdentifier "offset" 0) temporary locals
+        temps).execute caller _⟩⟩
+  cases scalar with
+  | uint64 word => exact atField .uint64 loaded trivial
+  | float bits => exact atField .float loaded trivial
+  | float32 bits => exact atField .float32 loaded trivial
+  | usize word =>
+      have dereference :
+          Memory.dereference ProjectionHeaderClight.uint64Type memory block
+            (Layout.constructorObjectFieldOffset 0) .full (.long word) := loaded
+      obtain ⟨_, _, calleeMemory, ⟨execution⟩, preservation⟩ :=
+        ConstructorSetter.exists_usizeGetExecution program runtime certificate composites_eq valid
+          (by decide) dereference trivial
+      exact ⟨calleeMemory, preservation, fun _ => ⟨_,
+        (execution.callee (Program.GeneratedMainInlineHeader.sourceIdentifier_ne (by decide))
+          ConstructorSetter.objectParameter_ne_temporary
+          (LP64ClightContext.sourceIdentifier_ne_freshIdentifier "i" 0) temporary locals
+          temps).execute caller _⟩⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime

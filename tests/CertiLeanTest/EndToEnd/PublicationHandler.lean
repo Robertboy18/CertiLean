@@ -94,21 +94,29 @@ theorem evaluate_eq (call : Pack.Handler) (s : State) (rhs : LetValue .impure) :
 /-- A run without scalar locals does not use the record of the last constructor. -/
 theorem runWith?_eq (call : Pack.Handler) (s : State) (code : Code .impure) (own : Pack.Fresh?) :
     Pack.runWith? false call P stored names value s code [] own = run? call P stored names value s code := by
+  unfold Pack.runWith?
   cases code with
   | «let» d k =>
     have step := evaluate_eq (P := P) (stored := stored) (names := names) (value := value) call s d.value
     unfold Pack.evaluate at step
-    simp only [Pack.runWith?, run?, Pack.Words.find, step]
+    simp only [Pack.valueWith?, run?, Pack.Words.find, step]
     cases evaluate call P stored names value s d.value with
     | none => rfl
     | some r => exact runWith?_eq call _ k _
   | inc x n check persistent k =>
     cases persistent
-    · simp [Pack.runWith?, run?]
-    · simp only [Pack.runWith?, run?, runWith?_eq call s k own]
-  | sset => simp [Pack.runWith?, run?, Pack.Words.find]
-  | «return» x => rw [Pack.runWith?, run?]; rfl
-  | _ => simp [Pack.runWith?, run?]
+    · simp [Pack.valueWith?, run?]
+    · simp only [Pack.valueWith?, run?]
+      split
+      · exact runWith?_eq call s k own
+      · rfl
+  | sset => simp [Pack.valueWith?, run?, Pack.Words.find]
+  | «return» x =>
+    rw [Pack.valueWith?, run?]
+    cases s.read x with
+    | none => rfl
+    | some v => cases v <;> rfl
+  | _ => simp [Pack.valueWith?, run?]
 termination_by structural code
 
 /-- `Pack.run?` has no case for scalar locals. -/

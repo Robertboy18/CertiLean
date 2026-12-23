@@ -312,6 +312,238 @@ theorem moduleEntryClosureCountedRefinesAt_closures {input : Input}
       applications resultsObjects baseContext_eq pointers ready typed bound execution)
 
 
+/--
+**A module whose bodies apply closures between their other nodes refines back to the callers that
+hold the counts and the closure blocks (claim level 1).** The bodies have no join points and no
+nonpersistent releases.
+
+Let every member of `members` have a generated callee of its declaration, emitted in the context of
+the function section of `input`, whose lowered function `moduleLinkedFunctions members links` maps
+the member's name to and whose body is `BodyReadyWith … counted [] [] false false applies` for the
+module, its top-half primitives with the closure applications `applyClosure` and the partial
+applications at the arities `globals`, and that function map (`callees`): with `applies = true`, a
+body with partial applications, calls of members and closure applications in any order, in the arms
+of its `cases` blocks too. Let the applications refine `lean_apply_n` at `code`
+(`applications`) and return objects (`resultsObjects`), `code` point to the emitted C function of
+every function (`pointers`, in the context of the function section), the names be distinct
+(`nodup`) and none a modeled extern (`notExtern`), and the links have `Header.ExternLink`
+(`linked`). Then the function that the map gives for a member refines the body of its declaration
+under the closed calls of the module (`ModuleEntryClosureCountedRefinesAt`): the run of the body
+under the closed calls is a closed call of its name (`Source.closedCall_body`), which the knot of
+the signatures (`ReadySignaturesAt.countedCallsAt`) runs. At `counted = true` the members also pass
+the setter check at `calls = false` (`guarded`, `Runtime.declsGuarded false`).
+-/
+theorem moduleEntryAppliedRefinesAt {input : Input} {members : List Input}
+    {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (checkedProgramInput : program.input = input.programCertificate.program)
+    (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {counted applies : Bool}
+    {globals : GlobalInfo}
+    {applyClosure :
+      CertiLean.Runtime.Value → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+        CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    {code : Name → Value}
+    (callees :
+      ∀ member ∈ members,
+        ∃ callee : GeneratedCallee program runtime,
+          callee.declaration = member.declaration ∧
+            callee.baseContext = input.resolved.context input.runtime ∧
+            moduleLinkedFunctions members links member.declaration.name =
+              some callee.lowered.function ∧
+            BodyReadyWith input.programCertificate program runtime projectionIds
+              (members.map Input.declaration)
+              ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals)
+              (moduleLinkedFunctions members links) callee counted [] [] false false applies
+              callee.code)
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    (nodup : (members.map fun member => member.declaration.name).Nodup)
+    (applications : CountedApplicationsRefine runtime projectionIds code applyClosure 0)
+    (resultsObjects :
+      ∀ {closureValue : CertiLean.Runtime.Value} {values : List CertiLean.Runtime.Value}
+        {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
+        applyClosure closureValue values state finalState result → result.IsObject)
+    (pointers :
+      ∀ {f : Name} {info : Direct.FunctionInfo}
+        (source :
+          CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
+            (input.resolved.context input.runtime) LP64ClightContext.context f info) block,
+        (clightModel program runtime).findSymbol source.identifier = some block →
+          code f = .pointer block Offset.zero)
+    (guarded :
+      counted = true →
+        CertiLean.Runtime.declsGuarded false (members.map Input.declaration) = true :=
+      by exact fun allowed => absurd allowed Bool.false_ne_true)
+    {member : Input} (memberMem : member ∈ members) {function : Clight.Function}
+    (functionLookup :
+      moduleLinkedFunctions members links member.declaration.name = some function)
+    {body : Code .impure} (value : member.declaration.value = .code body) :
+    ModuleEntryClosureCountedRefinesAt program runtime projectionIds globals
+      (members.map Input.declaration) function member.declaration body code applyClosure := by
+  have undeclared :
+      ∀ d ∈ members.map Input.declaration, d.name ∉ Source.primNames := by
+    intro d declarationMem
+    obtain ⟨other, otherMem, rfl⟩ := List.mem_map.mp declarationMem
+    exact notExtern other otherMem
+  obtain ⟨signatures, ready⟩ :=
+    moduleSignaturesReady (others := []) (applies := applies) checkedProgramInput links linked
+      (by simpa only [List.append_nil] using callees) (fun _ member => nomatch member)
+      (by simpa only [List.append_nil] using notExtern)
+      (by simpa only [List.append_nil] using nodup) guarded
+  rw [List.append_nil] at ready
+  have calls :
+      CountedCallsAt
+        (fun allocation sourceState memory =>
+          EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory)
+        program runtime projectionIds _ signatures :=
+    ready.countedCallsAt (code := code)
+      (DeclaredNonvoid.of_outside (primsCall_outside undeclared))
+      (callsRefineAt_closureLinks checkedProgramInput links linked notExtern undeclared code)
+      (fun {_ _} signature_eq {f info} source block found =>
+        pointers
+          { source with
+            requireFunctionEmission := by
+              have same := ready.baseContext_eq signature_eq
+              have emission := source.requireFunctionEmission
+              rw [JoinedCallee.context_eq, same] at emission
+              exact emission }
+          block found)
+      fun _ => ApplicationsKeep.closureHeap applications resultsObjects
+  intro arguments state entryState result bodyState typed bound execution
+  have declared := List.mem_map_of_mem (f := Input.declaration) memberMem
+  obtain ⟨signature, signature_eq⟩ : ∃ signature,
+      signatures member.declaration.name = some signature := by
+    refine Option.ne_none_iff_exists'.mp fun none_eq => ?_
+    have unmapped := ready.unmapped _ declared body value none_eq
+    rw [functionLookup] at unmapped
+    cases unmapped
+  have declaration_eq := ready.declaration_eq _ _ signature_eq _ declared rfl
+  have function_eq := ready.functionLookup signature_eq
+  rw [functionLookup] at function_eq
+  obtain rfl := Option.some.inj function_eq
+  rw [declaration_eq] at typed ⊢
+  exact
+    CountedClightCallRunAbove.clightCallRunAt
+      (calls signature_eq typed
+        (Source.closedCall_body
+          (rt := Runtime.model
+            ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals))
+          declared value ((Source.bindParams_withCall
+            (Source.closedCall
+              (rt := Runtime.model
+                ((Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals))
+              (members.map Input.declaration) (Source.Model.prims.withApplyClosure applyClosure).call
+              Source.Model.enter Source.Model.leave) _ _ _).symm.trans bound) execution)).2
+
+/--
+**A module whose bodies apply matched closures between their other nodes refines back to the callers
+that hold the counts and the closure blocks (claim level 1).** `moduleEntryAppliedRefinesAt` at
+`counted = true` and `applies = true` in the runtime `ClosureApplicationRuntimeLayer.extend program
+base`, for the saturating applications `MatchedApplyClosure call` of a call relation `call`: when
+the calls of `call` are counted runs of the functions that `code` points to (`callees`), keep the
+locals of the caller (`reads`) and return objects (`results`), and `code` points to the emitted C
+function of every function (`pointers`), the function of every member refines its body.
+-/
+theorem moduleEntryMatchedRefinesAt {input : Input} {members : List Input}
+    {program : CheckedProgram} {base : Concrete.Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (checkedProgramInput : program.input = input.programCertificate.program)
+    (links : List (Name × Clight.Function))
+    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {globals : GlobalInfo}
+    {call :
+      Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+        CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (memberCallees :
+      ∀ member ∈ members,
+        ∃ callee :
+            GeneratedCallee program (ClosureApplicationRuntimeLayer.extend program base),
+          callee.declaration = member.declaration ∧
+            callee.baseContext = input.resolved.context input.runtime ∧
+            moduleLinkedFunctions members links member.declaration.name =
+              some callee.lowered.function ∧
+            BodyReadyWith input.programCertificate program
+              (ClosureApplicationRuntimeLayer.extend program base) projectionIds
+              (members.map Input.declaration)
+              ((Source.Model.prims.withApplyClosure (MatchedApplyClosure call)).withPartialApply
+                globals)
+              (moduleLinkedFunctions members links) callee true [] [] false false true
+              callee.code)
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    (nodup : (members.map fun member => member.declaration.name).Nodup)
+    (guarded :
+      CertiLean.Runtime.declsGuarded false (members.map Input.declaration) = true)
+    {member : Input} (memberMem : member ∈ members) {function : Clight.Function}
+    (functionLookup :
+      moduleLinkedFunctions members links member.declaration.name = some function)
+    {body : Code .impure} (value : member.declaration.value = .code body)
+    (code : Name → Value) (callees : CalleesRun program base projectionIds code call)
+    (reads :
+      ∀ name arguments state finalState result,
+        call name arguments state finalState result →
+          ∀ fvarId, finalState.read fvarId = state.read fvarId)
+    (results :
+      ∀ {name : Name} {arguments : List CertiLean.Runtime.Value}
+        {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value},
+        call name arguments state finalState result → result.IsObject)
+    (pointers :
+      ∀ {f : Name} {info : Direct.FunctionInfo}
+        (source :
+          CertiLean.EmitC.Simulation.PartialApplicationSourceFunction
+            (input.resolved.context input.runtime) LP64ClightContext.context f info) block,
+        (clightModel program (ClosureApplicationRuntimeLayer.extend program base)).findSymbol
+            source.identifier = some block →
+          code f = .pointer block Offset.zero) :
+    ModuleEntryClosureCountedRefinesAt program
+      (ClosureApplicationRuntimeLayer.extend program base) projectionIds globals
+      (members.map Input.declaration) function member.declaration body code
+      (MatchedApplyClosure call) :=
+  moduleEntryAppliedRefinesAt checkedProgramInput links linked memberCallees notExtern nodup
+    (countedApplicationsRefine callees reads) (MatchedApplyClosure.isObject results) pointers
+    (fun _ => guarded) memberMem functionLookup value
+
+/-- The calls of `call` to the functions `built` that a module partially applies itself are runs of
+the functions that `code` points to (`CalleesRunWith`). A claim that has it as a premise does not
+derive the runs of the closures that its module builds from the certificates of the members. -/
+def BuiltClosuresRun (program : CheckedProgram) (base : Concrete.Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (code : Name → Value)
+    (call :
+      Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+        CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (extra : List (BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop))
+    (built : List Name) : Prop :=
+  CalleesRunWith program base projectionIds code
+    (fun name arguments state finalState result =>
+      name ∈ built ∧ call name arguments state finalState result) extra
+
+/-- The calls of `call` to every other function than `built`, those of the closures that come from
+the arguments, are runs of the functions that `code` points to (`CalleesRunWith`). -/
+def ArgumentClosuresRun (program : CheckedProgram) (base : Concrete.Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (code : Name → Value)
+    (call :
+      Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+        CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (extra : List (BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop))
+    (built : List Name) : Prop :=
+  CalleesRunWith program base projectionIds code
+    (fun name arguments state finalState result =>
+      name ∉ built ∧ call name arguments state finalState result) extra
+
+/-- `CalleesRunWith` from its parts at the functions `built` and at the others. -/
+theorem calleesRun_of_built (program : CheckedProgram) (base : Concrete.Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (code : Name → Value)
+    (call :
+      Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
+        CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop)
+    (extra : List (BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop))
+    (built : List Name)
+    (builtRuns : BuiltClosuresRun program base projectionIds code call extra built)
+    (argumentRuns : ArgumentClosuresRun program base projectionIds code call extra built) :
+    CalleesRunWith program base projectionIds code call extra :=
+  fun name arguments state finalState result run =>
+    (Classical.em (name ∈ built)).elim
+      (fun mem => builtRuns name arguments state finalState result ⟨mem, run⟩)
+      (fun mem => argumentRuns name arguments state finalState result ⟨mem, run⟩)
+
 section Entry
 
 variable {input : Input} (ready : input.CalleeEntryReady) (body : input.CalleeBody)

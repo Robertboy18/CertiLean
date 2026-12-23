@@ -771,19 +771,6 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.CountsReady.replaceObjec
     · rw [← agreement.validAccess .int32 0 .writable]
       exact writable
 
-/-- The `m_rc` field of the fresh array of `arrayAllocationMemory` is a writable 32-bit location:
-its store succeeds, and the later stores keep every access permission. -/
-theorem arrayAllocationMemory_countWritable {memory finalMemory : Memory.State} {capacity : Nat}
-    (allocated : CertiLean.Source.Claim.arrayAllocationMemory memory capacity =
-      some finalMemory) :
-    finalMemory.validAccess .int32 memory.nextBlock 0 .writable = true := by
-  simp only [CertiLean.Source.Claim.arrayAllocationMemory, Option.bind_eq_some_iff] at allocated
-  obtain ⟨_, -, counted, countedStore, headed, headedStore, sized, sizedStore, capacityStore⟩ :=
-    allocated
-  rw [Memory.State.validAccess_store capacityStore, Memory.State.validAccess_store sizedStore,
-    Memory.State.validAccess_store headedStore, Memory.State.validAccess_store countedStore]
-  exact Memory.State.validAccess_of_store countedStore
-
 section
 
 variable [ObjectReading]

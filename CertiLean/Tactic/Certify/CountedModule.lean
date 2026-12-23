@@ -64,6 +64,12 @@ open CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete.Runtime
 
+/-- The proof of the equation `equation` by `Eq.refl` of its right side, which the kernel checks. -/
+def reflProof (equation : Expr) : MetaM Expr := do
+  let some (sort, _, right) := equation.eq?
+    | throwError "counted: unexpected equation {equation}"
+  mkExpectedTypeHint (mkApp2 (mkConst ``Eq.refl [← getLevel sort]) sort right) equation
+
 /-- The functions of the function table of `evaluation` (`Resolve.FunctionTable.lookup`) that are
 not its definitions and that the body of the definition `index` partially applies
 (`Module.codePartialApplications`), in order, without repetitions: the functions of other modules
@@ -109,6 +115,24 @@ applies none. -/
 def papTargetsE? (evaluation : Evaluation) (evaluationE : Expr) (index : Nat) : Option Expr :=
   targetDeclarationsE? evaluationE (Module.papTargets evaluation index)
     (tablePapTargets evaluation index)
+
+/-- The declarations of the functions that the definitions `members` of `evaluation` partially apply
+and that are not among them, over the constant `evaluationE` of `evaluation`:
+`targetDeclarationsE?` of the other definitions (`Module.memberPapTargets`) and of the functions of
+other modules (`tablePapTargets`); `none` when there are none. -/
+def memberTargetsE? (evaluation : Evaluation) (evaluationE : Expr) (members : List Nat) :
+    Option Expr :=
+  targetDeclarationsE? evaluationE (Module.memberPapTargets evaluation members)
+    (members.flatMap (tablePapTargets evaluation)).eraseDups
+
+/-- The arities of the partial applications of a module (`GlobalInfo.ofDecls`): those of its
+declarations `declarationsE` and of the declarations `targetsE?` of the other functions that it
+partially applies, if there are any. -/
+def aritiesE (declarationsE : Expr) (targetsE? : Option Expr) : MetaM Expr := do
+  let declarationsE ← match targetsE? with
+    | none => pure declarationsE
+    | some targetsE => mkAppM ``List.append #[declarationsE, targetsE]
+  return mkApp (mkConst ``GlobalInfo.ofDecls) declarationsE
 
 /-- The premise of the claim of the counted route (`Heap.CountsReady 0` of the source state and
 the memory at the entry), as the report states it. -/
@@ -171,6 +195,17 @@ structure Context where
   /-- Whether the body is on the line route after partial applications: `f.certified.ready` is its
   `Closing.Input.PapLineCalleeReady`, and only the closure route (`certifyClosure`) takes it. -/
   papLine : Bool := false
+  /-- Whether the decision is at the pass `Verdict.Last.applied`, after every other decision
+  rejected the body: only then `certify?` runs `certifyApplied` and the closure route takes calls
+  after partial applications and callees that partially apply. -/
+  applies : Bool := false
+  /-- The functions that the bodies of the module partially apply (`builtClosures`): the closures
+  that the module builds. -/
+  built : List Name := []
+  /-- At the pass `Verdict.Last.applied`, the module with the functions of the C file that it
+  partially applies as members (`builtMembers`), when it partially applies one of its members
+  (`buildsMember`), also one that it calls too. -/
+  closed? : Option Module.Context := none
   /-- Whether every parameter has a scalar type (`EndToEnd.scalarParameters`; `addClaims`). -/
   scalar : Bool := false
   /-- On the line route at the inline-closure header, the comparison nodes of the lowered file
@@ -209,6 +244,22 @@ def addMembers (hooks : Module.Hooks) (module : Module.Context) (inline : Bool)
     costs := costs.push (member.ready.constName, heartbeats)
     members := members.push (member, route)
   return (members, costs)
+
+/-- The generated callee of the member `member` of the module of `f` over the program `programE` and
+the runtime interface `runtimeE` at the route `route` of its readiness (`Module.addMemberReady`):
+`Module.generatedCalleeE` on the line route; else `Closing.Input.CalleeReady.callee` or
+`Closing.Input.PapLineCalleeReady.callee` at the instance `SameInput programE` of the program of
+its input, whose equation of the inputs is `Eq.refl`, checked by the kernel. -/
+def memberCalleeE (route : Name) (member : Module.Member) (programE runtimeE : Expr) :
+    MetaM Expr := do
+  if route == ``Closing.Input.LineCalleeReady then
+    return ← Module.generatedCalleeE true member.input member.ready programE runtimeE
+  let sameE := mkApp3 (mkConst ``Closing.Input.SameInput.mk) programE
+    (mkApp (mkConst ``Closing.Input.program) member.input)
+    (← mkEqRefl (mkApp (mkConst ``Concrete.CheckedProgram.input) programE))
+  return mkAppN (mkConst (if route == ``Closing.Input.PapLineCalleeReady then
+      ``Closing.Input.PapLineCalleeReady.callee else ``Closing.Input.CalleeReady.callee))
+    #[member.input, member.ready, programE, runtimeE, sameE]
 
 /-- The theorem `f.certified.inline_closure` that the input of `f` is evaluated with the
 inline-closure header (`Closing.Input.inlineClosure … = true`, by `rfl`), and its cost; it throws
@@ -266,19 +317,11 @@ def certifyModule (hooks : Module.Hooks) (context : Context) (module : Module.Co
     callees.map (·.2 == ``Closing.Input.LineCalleeReady)
   let membersE ← mkListLit inputType (members.toList.map (·.input))
   let declarationsE ← mkAppM ``List.map #[mkConst ``Closing.Input.declaration, membersE]
-  -- The functions of the C file that the members partially apply and that are not members
-  -- (`Module.memberPapTargets`): with some, the arities are those of the members and of these,
-  -- and the claim is `ModuleEntryCountedRefinesWith`
+  -- The functions that the members partially apply and that are not members: with some, the arities
+  -- are those of the members and of these, and the claim is `ModuleEntryCountedRefinesWith`
   -- (`Closing.moduleEntryCountedRefinesWith_linked`).
-  let papTargets := Module.memberPapTargets module.evaluation module.members
-  -- The functions of other modules that the members partially apply (`tablePapTargets`).
-  let tableTargets := (module.members.flatMap (tablePapTargets module.evaluation)).eraseDups
-  let targetsE? := targetDeclarationsE? module.evaluationE papTargets tableTargets
-  let globalsE ← match targetsE? with
-    | none => pure (mkApp (mkConst ``GlobalInfo.ofDecls) declarationsE)
-    | some targetsE => do
-      pure (mkApp (mkConst ``GlobalInfo.ofDecls)
-        (← mkAppM ``List.append #[declarationsE, targetsE]))
+  let targetsE? := memberTargetsE? module.evaluation module.evaluationE module.members
+  let globalsE ← aritiesE declarationsE targetsE?
   let primitivesE := mkApp2 (mkConst ``CertiLean.Runtime.Primitives.withPartialApply)
     (mkConst ``CertiLean.Source.Model.prims) globalsE
   -- At the header or with pap targets, the links are those of `module.links?` or none, at the

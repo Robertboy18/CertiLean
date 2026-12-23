@@ -376,7 +376,9 @@ theorem ownedModuleCallRefinesChecked {base : MpzGhost → Runtime.Interface}
       (primitives :=
         (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls P)).withArrayCalls.withNatCalls)
       (functions := fun name => (P.find? (·.name == name)).bind fun _ => functions name) costs
-      (fun callee =>
+      (fun callee : GeneratedCallee input.program
+          (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
+            (ghostOf entry entryHeap).headed) =>
         CalleeBodyReadyWith input.programCertificate input.program
           (ContractLayer.extend (base (ghostOf entry entryHeap).headed)
             (ghostOf entry entryHeap).headed) projectionIds P

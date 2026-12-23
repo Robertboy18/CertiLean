@@ -374,10 +374,13 @@ theorem Entry.exec_objectProjection {primitives primitives' : Primitives}
   exact (EvalLet.objectProjection_iff _ _ _ _ _ _ _).mpr
     ⟨objectValue, (hentry.rel.read object).trans hobject, hcounted⟩
 
-/-- `cases x`: when the value of `x` is not an object absent from the counted state, the counted
-run reads the same tag and takes the same alternative, from the same states. -/
-theorem Entry.exec_cases {primitives primitives' : Primitives} {tokens : List Runtime.Value}
-    {logical counted : Runtime.State} {joins : JoinEnv} {cases : Cases .impure}
+/-- `cases x`: when the value of `x` is not an object absent from the counted state, and the counted
+model restricts the tags only if the logical one does (`small`), the counted run reads the same tag
+and takes the same alternative, from the same states. -/
+theorem Entry.exec_cases {primitives primitives' : Primitives}
+    (small : primitives'.smallTags = true → primitives.smallTags = true)
+    {tokens : List Runtime.Value} {logical counted : Runtime.State} {joins : JoinEnv}
+    {cases : Cases .impure}
     {result : ExecResult (ghostRC (model primitives))}
     (hentry : Entry tokens logical counted)
     (hexec : Exec (ghostRC (model primitives)) joins logical (.cases cases) result)
@@ -388,8 +391,9 @@ theorem Entry.exec_cases {primitives primitives' : Primitives} {tokens : List Ru
         Exec (model primitives') joins counted (.cases cases) resultC := by
   obtain ⟨discr, tag, body, hdiscr, htag, hselect, hbody⟩ :=
     (Exec.cases_iff _ _ _ _ _).mp hexec
-  have htag' : discr.caseTag? counted = some tag :=
-    (hentry.rel.caseTag?_eq (fun address h => hlive address (h ▸ hdiscr))).trans htag
+  have htag' : (model primitives').tag discr counted = some tag :=
+    Runtime.Value.readTag?_transfer htag small
+      (hentry.rel.caseTag?_eq (fun address h => hlive address (h ▸ hdiscr))).trans
   exact ⟨body, hbody, fun _ hrun =>
     .cases ((hentry.rel.read _).trans hdiscr) htag' hselect hrun⟩
 
@@ -611,8 +615,10 @@ theorem Lifted.append {primitives primitives' : Primitives} {tokens extra : List
 code in `Fragment`, with the bodies of all join points in `Fragment`, lifts from every `Entry`
 whose counted state is `Present` to a counted run under `Runtime.model primitives'` of the same
 code that returns the same value (or reaches `unreachable`), with `Entry` at the end for the
-tokens in front of `tokens` that the `inc`s add. -/
-theorem Entry.lift {primitives primitives' : Primitives} {joins : JoinEnv}
+tokens in front of `tokens` that the `inc`s add, when `primitives'` restricts the tags only if
+`primitives` does (`small`). -/
+theorem Entry.lift {primitives primitives' : Primitives}
+    (small : primitives'.smallTags = true → primitives.smallTags = true) {joins : JoinEnv}
     {logical : (ghostRC (model primitives)).State} {code : Code .impure}
     {result : ExecResult (ghostRC (model primitives))}
     (hexec : Exec (ghostRC (model primitives)) joins logical code result)
@@ -663,10 +669,11 @@ theorem Entry.lift {primitives primitives' : Primitives} {joins : JoinEnv}
       | cases halts =>
           obtain ⟨alt, hmem, rfl⟩ := selectAlt?_mem hselect
           have hcountedDiscr := (hentry.rel.read _).trans hdiscr
-          have htag' := (hentry.rel.caseTag?_eq (fun address h => by
-            have := hpresent.locals _ _ hcountedDiscr
-            rw [h] at this
-            exact this)).trans htag
+          have htag' := Runtime.Value.readTag?_transfer htag small
+            (hentry.rel.caseTag?_eq (fun address h => by
+              have := hpresent.locals _ _ hcountedDiscr
+              rw [h] at this
+              exact this)).trans
           obtain ⟨resultC, hrun, hlifted⟩ := ih (halts alt hmem) hjoins hentry hpresent
           exact ⟨resultC, .cases hcountedDiscr htag' hselect hrun, hlifted⟩
   | «return» hvalue =>
@@ -1314,10 +1321,11 @@ theorem Entry.lift_fragmentFinal {primitives primitives' : Primitives} {joins : 
       | cases halts =>
           obtain ⟨alt, hmem, rfl⟩ := selectAlt?_mem hselect
           have hcountedDiscr := (hentry.rel.read _).trans hdiscr
-          have htag' := (hentry.rel.caseTag?_eq (fun address h => by
-            have := hpresent.locals _ _ hcountedDiscr
-            rw [h] at this
-            exact this)).trans htag
+          have htag' := Runtime.Primitives.withConcreteReferenceEffects_tag
+            (primitives := primitives') ((hentry.rel.caseTag?_eq (fun address h => by
+              have := hpresent.locals _ _ hcountedDiscr
+              rw [h] at this
+              exact this)).trans (Runtime.Value.caseTag?_of_readTag? htag))
           obtain ⟨resultC, hrun, hlifted⟩ := ih (hcode := halts alt hmem) (hjoins := hjoins)
             (hentry := hentry) (hpresent := hpresent) (hpending := hpending) (hperm := hperm)
             (hchildren := hchildren)

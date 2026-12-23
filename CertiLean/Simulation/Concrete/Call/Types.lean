@@ -213,6 +213,13 @@ def CallResultType.kindType : Source.ScalarKind → Surface.CType
   | .uint64 => .uint64
   | .usize => .size
 
+/-- The Surface C type of the scalars of the row kind `kind`: that of a machine word (`kindType`),
+`double` or `float`. -/
+def CallResultType.rowType : Source.RowKind → Surface.CType
+  | .word kind => kindType kind
+  | .float => .float64
+  | .float32 => .float32
+
 /-- The comparisons of the contract registry (`Runtime.Contract.NatComparison.source`):
 `Nat.decEq`, `Nat.decLt`, `Nat.decLe`, `Int.decEq`, `Int.decLt` and `Int.decLe`, whose source
 steps (`Source.Model.Prim.natDecEq`, `natDecLt`, `natDecLe`, `intDecEq`, `intDecLt`,
@@ -275,7 +282,7 @@ def CallResultType.ofNatKind? (name : Name) : Option Source.ScalarKind :=
       kind.ofBitVecName == name
 
 /-- The Surface C type of the result of the extern `name`: the type of the result kind
-(`kindType`) of its header row (`Source.rowOf?`, the rows of `Tactic.Header.Table`) when it has
+(`rowType`) of its header row (`Source.rowOf?`, the rows of `Tactic.Header.Table`) when it has
 one, `uint8_t` for the names whose canonical name (`Source.canonical`) is a comparison of the
 contract registry (`contractNames`), `lean_object*` for those whose canonical name has a `Nat`
 or `Int` object result (`natObjectNames`), the type of the kind for those whose canonical name is the
@@ -284,7 +291,7 @@ in particular for the other `Nat` externs. The names are compared by the UTF-8 b
 components (`EmitC.Utf8.Name.bytesBEq`). -/
 def CallResultType.externType? (name : Name) : Option Surface.CType :=
   match Source.rowOf? name with
-  | some row => some (CallResultType.kindType row.result)
+  | some row => some (CallResultType.rowType row.result)
   | none =>
     if Source.canonical name ∈ CallResultType.contractNames then some .uint8
     else if Source.canonical name ∈ CallResultType.natObjectNames then some .leanObjectPointer
@@ -295,7 +302,7 @@ end ByteComparisons
 /-- The extern type of a name with a header row is the type of the result kind of its row. -/
 theorem CallResultType.externType?_of_rowOf? {name : Name} {row : Source.Row}
     (h : Source.rowOf? name = some row) :
-    CallResultType.externType? name = some (CallResultType.kindType row.result) := by
+    CallResultType.externType? name = some (CallResultType.rowType row.result) := by
   simp [CallResultType.externType?, h]
 
 section ByteComparisons
@@ -415,11 +422,11 @@ theorem CallResultType.of_prim {P : List (Decl .impure)} {name : Name} {type : E
         obtain ⟨row, _, w, named, -, -, rfl⟩ := Source.Model.rowCall?_eq_some call
         rw [CallResultType.externType?_of_rowOf? named] at known
         cases known
-        have native : ∀ (kind : Source.ScalarKind) (w : kind.Word),
+        have native : ∀ (kind : Source.RowKind) (w : kind.Word),
             Direct.ofImpureType (kind.scalar w).impureType =
-              .ok (CallResultType.kindType kind) := by
+              .ok (CallResultType.rowType kind) := by
           intro kind w
-          cases kind <;> rfl
+          rcases kind with (_ | _ | _ | _ | _) | _ | _ <;> rfl
         exact (GeneratedValueType.scalar _).ofSameEmission
           (emitted.trans (native row.result w).symm)
     | natDecEq _ _ | natDecLt _ _ | natDecLe _ _ | intDecEq _ _ | intDecLt _ _ | intDecLe _ _ =>
@@ -460,7 +467,7 @@ theorem CallResultType.of_prim {P : List (Decl .impure)} {name : Name} {type : E
           · exact .heap _ _ emitted
         · exact .heap _ _ emitted
     | objTagNat _ =>
-        rw [CallResultType.externType?_of_natObjectNames rfl (by decide +kernel)
+        rw [CallResultType.externType?_of_natObjectNames (by kernel_rfl) (by decide +kernel)
           (by decide +kernel)] at known
         cases known
         exact .tagged _ _ emitted

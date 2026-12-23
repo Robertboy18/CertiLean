@@ -180,7 +180,7 @@ theorem BodyModule.retainedApplication
 
     (sameDec : primitives.decrement = base.decrement)
     (sameDel : primitives.delete = base.delete)
-    (member : module.checkMemberCall P callee index declaration
+    (member : module.checkMemberCall P callee.toJoinedCallee index declaration
       (IntBuilder.continuation temp body) = true)
     (dropReady : ∀ y, temp = some y →
       CalleeBodyReadyWith certified program runtime projectionIds P base functions callee

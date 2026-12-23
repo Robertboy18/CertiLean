@@ -82,7 +82,7 @@ typed arguments, a `ClightCallRunAt` of the function of `g` from the non-void en
 the body of `g` is `CalleeBodyReadyWith.countedFramedLocatedRecursiveOnDrops` at `invariant g`: a
 call of a member `h` is the C call of `Q h` from the induction (its `EntriesRun` from the non-void
 entries, and from all the arguments by `CallsRefineOn.ofEntries`, since the function of `h` has one
-parameter per non-void parameter, `GeneratedCallee.parameters_length`), a call of a name outside the
+parameter per non-void parameter, `JoinedCallee.parameters_length`), a call of a name outside the
 module is `refined`, a call of the `Array` table or of the `Nat` table is `tables`, the exact
 quotients and the reads of a byte array are not called (`TableCallsRefineAt.of_closedCall`: `calls`
 is within the primitives with both tables, whose names are no names of an exact quotient or of a
@@ -128,11 +128,11 @@ theorem SelfTailCallee.countedMembersArrayCallRefinesAtCalls
       ∀ g ∈ fs, ∀ arguments state finalState result,
         ¬ calls g.callee.declaration.name arguments state finalState result)
     {invariant : SelfTailCallee program runtime → CertiLean.Runtime.State → Prop}
-    {bigs closures scalars : Bool}
+    {bigs closures scalars containers : Bool}
     (decs :
       ∀ g ∈ fs, ∀ objectId ∈ countedDecIds g.callee.code,
         CountedDropFrees projectionIds good (some (invariant g)) objectId bigs
-          (closures := closures) (scalars := scalars))
+          (closures := closures) (scalars := scalars) (containers := containers))
     (incKeeps :
       ∀ g ∈ fs, ∀ {source later : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
         {count : Nat} {check : Bool}, invariant g source →

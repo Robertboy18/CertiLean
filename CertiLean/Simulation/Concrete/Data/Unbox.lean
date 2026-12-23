@@ -9,9 +9,14 @@ import CertiLean.Simulation.Let.BoxLowering
 import CertiLean.Tactic.Header.Word
 
 /-!
-# Unboxing a tagged `UInt32` on the concrete model
+# Unboxing on the concrete model
 
-The two halves of `let y : UInt32 := unbox x` on the concrete model:
+The step `let y := unbox x`: at every type from the run of its call
+(`LocatedEntryRelation.unboxLetSimulationOf`), and that run at the types whose box is a tagged word,
+`UInt8`, `UInt16` and `UInt32` (`ScalarUnbox`). The types whose box is an object are in
+`Simulation/Concrete/Data/UnboxObject.lean`.
+
+The two halves of `let y : UInt32 := unbox x`:
 
 * `ValueRelation.unboxUInt32`: a concrete `UInt32` unbox of a value represented
   by a target value reads a tagged immediate `.long (taggedWord payload)`, leaves
@@ -376,37 +381,14 @@ theorem unboxUInt32Assignment
             (.executing caller .skip continuation locals
               (temps.set fresh.identifier outcome.resultValue)
               outcome.finalMemory) := by
-  obtain ⟨evaluated_eq, payload, fits, target_eq, result_eq,
-      resultRelated⟩ :=
+  obtain ⟨rfl, payload, fits, rfl, rfl, resultRelated⟩ :=
     BlockAllocation.ValueRelation.unboxUInt32 unbox related
-  subst target_eq
-  subst result_eq
-  subst evaluated_eq
-  obtain ⟨bodyMemory, callMemory, calleeMemory, ⟨execution⟩,
-      preservation⟩ :=
+  obtain ⟨_, _, _, ⟨execution⟩, preservation⟩ :=
     CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Represented.Inline.unboxUInt32Tagged
       program runtime certificate (initialMemory := memory) fits
-  obtain ⟨laterAllocation, extension, _sourceNext, laterRelation⟩ :=
-    relation.preserveTarget preservation
-  have parameter_ne_temporary :
-      Program.GeneratedMainInlineHeader.identifiers.projection.objectParameter ≠
-        Program.GeneratedMainInlineHeader.identifiers.inlineCallTemporary := by
-    change
-      LP64ClightContext.sourceIdentifier "o" ≠
-        LP64ClightContext.freshIdentifier 0
-    simp [LP64ClightContext.sourceIdentifier,
-      LP64ClightContext.freshIdentifier]
-  have parameter_ne_secondTemporary :
-      Program.GeneratedMainInlineHeader.identifiers.projection.objectParameter ≠
-        Program.GeneratedMainInlineHeader.identifiers.secondCallTemporary := by
-    change
-      LP64ClightContext.sourceIdentifier "o" ≠
-        LP64ClightContext.freshIdentifier 1
-    simp [LP64ClightContext.sourceIdentifier,
-      LP64ClightContext.freshIdentifier]
   let callee :=
-    execution.callee parameter_ne_temporary parameter_ne_secondTemporary
-      fresh.identifier locals temps
+    execution.callee (LP64ClightContext.sourceIdentifier_ne_freshIdentifier "o" 0)
+      (LP64ClightContext.sourceIdentifier_ne_freshIdentifier "o" 1) fresh.identifier locals temps
   let resolution :
       CertiLean.EmitC.InternalFunctionExecution.Resolution
         (clightModel program runtime) locals memory
@@ -419,129 +401,19 @@ theorem unboxUInt32Assignment
           Program.GeneratedMainInlineHeader.identifiers) :=
     certificate.resolveInternal runtime rfl certificate.unboxUInt32Member
       unboxAbsent
-  have destinationByValue :
-      ClightSemantics.ByValueType
-        destination.generatedLocal.binding.type := by
-    rw [destinationType]
-    exact .int _ _ _
-  obtain ⟨finalMemory, assignResult⟩ :=
-    laterRelation.callerLocals.toStoresAvailable.scalar
-      (value := .int (UInt32.ofNat payload))
-      destinationByValue destinationLookup
-  have concreteAssignment :
-      Memory.assign program.composites
-        destination.generatedLocal.binding.type calleeMemory
-        destinationBlock
-        (clightModel program runtime).zeroOffset
-        (clightModel program runtime).fullBitfield
-        (.int (UInt32.ofNat payload)) finalMemory := by
-    simpa [clightModel] using assignResult
   have canonical :
       Scalar.CanonicalFor LeanObjectTagClight.uint32Type
         (.int (UInt32.ofNat payload)) := by
     simp [Scalar.CanonicalFor, LeanObjectTagClight.uint32Type, Word32.cast]
-  have castResult :
-      (clightModel program runtime).cast (.int (UInt32.ofNat payload))
-          LeanObjectTagClight.uint32Type
-          destination.generatedLocal.binding.type calleeMemory =
-        some (.int (UInt32.ofNat payload)) := by
-    rw [destinationType]
-    simpa [clightModel] using
-      (Scalar.cast_canonical
-        (Memory.scalarContext program.composites) canonical)
-  have destinationExprType :
-      (ToClight.localExpr
-        destination.generatedLocal.binding).typeOf =
-        destination.generatedLocal.binding.type := by
-    rw [ToClight.localExpr, destination.generatedLocal.kind]
-    rfl
-  have targetSteps :=
-    fun continuation : ClightSemantics.Continuation (clightModel program runtime) =>
-    ClightSemantics.Steps.sequence_skip_resolved_call_result_assign
-      (function := caller)
-      (result := fresh.identifier)
-      (functionExpression :=
-        .variable
-          Program.GeneratedMainInlineHeader.identifiers.unboxUInt32
-          (ProjectionHeaderClight.unaryFunctionType
-            (InlineHeaderClight.objectPointerType
-              Program.GeneratedMainInlineHeader.identifiers)
-            LeanObjectTagClight.uint32Type))
-      (arguments := [argument])
-      (argumentTypes :=
-        [InlineHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers])
-      (resultType := LeanObjectTagClight.uint32Type)
-      (convention := Clight.defaultCallingConvention)
-      (calledFunction :=
-        .internal
-          (Clight1Header.unboxUInt32Function
-            Program.GeneratedMainInlineHeader.identifiers))
-      (left := ToClight.localExpr destination.generatedLocal.binding)
-      (continuation := continuation)
-      (locals := locals)
-      (temps := temps)
-      (memory := memory)
-      (memory' := calleeMemory)
-      (memory'' := finalMemory)
-      (resultValue := .int (UInt32.ofNat payload))
-      (converted := .int (UInt32.ofNat payload))
-      (argumentValues := [.long (taggedWord payload)])
-      (calleeTraces := callee.traces)
-      (block := destinationBlock)
-      (offset := (clightModel program runtime).zeroOffset)
-      (bitfield := (clightModel program runtime).fullBitfield)
+  obtain ⟨outcome, preserved, result_eq, steps⟩ :=
+    relation.readAssignment
       ⟨resolution.value, rfl, resolution.evaluation temps, argumentEvaluation,
-       resolution.findFunction, rfl⟩
-      (callee.execute caller _)
-      (by
-        simpa [ToClight.localExpr, destination.generatedLocal.kind] using
-          (ClightSemantics.EvalLValue.local
-            (temps :=
-              temps.set fresh.identifier (.int (UInt32.ofNat payload)))
-            (memory := calleeMemory)
-            destinationLookup))
-      (by
-        rw [destinationExprType]
-        exact castResult)
-      (by
-        simpa [ToClight.localExpr, destination.generatedLocal.kind,
-          Clight.Expr.typeOf, clightModel] using assignResult)
-  have canonicalDestination :
-      Scalar.CanonicalFor destination.generatedLocal.binding.type
-        (.int (UInt32.ofNat payload)) := by
-    rw [destinationType]
-    exact canonical
-  have casted :
-      ClightSemantics.CastedValue (clightModel program runtime)
-        destination.generatedLocal.binding.type
-        (.int (UInt32.ofNat payload)) := by
-    intro castMemory
-    simpa [clightModel] using
-      (Scalar.cast_canonical
-        (Memory.scalarContext program.composites) canonicalDestination)
-  exact
-    ⟨rfl,
-      { resultValue := .int (UInt32.ofNat payload)
-        laterAllocation
-        callMemory := calleeMemory
-        finalMemory
-        block := destinationBlock
-        initialRelation := relation
-        allocationExtension := extension
-        frame := preservation.preservesReservedBlocks
-          (fun _ ⟨_, _, lookup⟩ => relation.callerLocals.blockValid lookup)
-        destinationLookup
-        assignment := concreteAssignment
-        valueRelated :=
-          BlockAllocation.ValueRelation.transport extension resultRelated
-        byValue := destinationByValue
-        casted
-        evaluatedRead_eq := fun _ => rfl
-        finalRelation :=
-          laterRelation.writeAssignLocal destinationLookup
-            declaration.fvarId _ concreteAssignment },
-      preservation, fun continuation => ⟨_, targetSteps continuation⟩⟩
+        resolution.findFunction, rfl⟩
+      (fun _ => ⟨_, callee.execute caller _⟩) preservation destination destinationLookup
+      (by rw [destinationType]; exact .int _ _ _)
+      (fun castMemory => by rw [destinationType]; exact canonical.cast_eq castMemory)
+      resultRelated
+  exact ⟨rfl, outcome, preserved, by rw [result_eq]; exact steps⟩
 
 end GeneratedFunctionStateRelation
 
@@ -555,28 +427,27 @@ recursive simulation (`LocatedRecursiveWith`) of a continuation `next` to
 `let y := unbox x; next` at every scalar unbox type (`ScalarUnbox`) at the projection identifiers
 of the generated-main inline header, for every checked program with the members of
 `EmittedProgram.Certificate` and every primitive interface whose unbox field
-refines the concrete `UnboxEvaluation` (`Runtime.BoxingRefinement`). At `UInt32` the step
-has three parts:
+refines the concrete `UnboxEvaluation` (`Runtime.BoxingRefinement`). The step has three parts:
 
-* `unboxUInt32Lowering`: the real emission of the `let` and its lowering at
-  the LP64 context give the statement `{ ; t = lean_unbox_uint32(x); } y = t;`
-  with the generated-main `lean_unbox_uint32` designator;
+* `unboxLowering`: the real emission of the `let` and its lowering at the LP64 context give the
+  statement `{ ; t = f(x); } y = t;`, where `f` is the runtime function of the type of `y`, at
+  every type;
 * `unboxUInt32Argument`: its argument evaluates to the object read from `x`;
-* `GeneratedFunctionStateRelation.unboxUInt32Assignment` runs the
-  statement and returns the `LetCallOutcome` that
-  `LocatedEntryRelation.afterLetCall` turns into a located
-  entry of `next`.
+* `UnboxCallRuns`: the statement runs and returns the `LetCallOutcome` that
+  `LocatedEntryRelation.afterLetCall` turns into a located entry of `next`. At `UInt32` this is
+  `GeneratedFunctionStateRelation.unboxUInt32Assignment`.
 
 The narrow unboxes `let y : UInt8 := unbox x` and `let y : UInt16 := unbox x` (`NarrowUnbox`)
 are lowered to `{ ; t = lean_unbox(x); } y = t;`: the call of `lean_unbox` returns the payload
 word of the tagged immediate `x` at `size_t`, and the assignment to `y` narrows it to the
-unsigned C type of `y` (`NarrowUnbox.unbox`, `unboxNarrowAssignment`, `unboxNarrowLowering`).
+unsigned C type of `y` (`NarrowUnbox.unbox`, `unboxNarrowAssignment`).
 `Bool` results of closure applications reach the code in this form: the application returns a
 boxed `Bool`, unboxed to `UInt8` before a branch. `ScalarUnbox` joins the two forms: its
-`scalarUnboxAssignment` and `scalarUnboxLowering` are the two parts at every scalar unbox type.
+`scalarUnboxAssignment` is the run at every scalar unbox type.
 
-`LocatedEntryRelation.unboxLetSimulation` proves the step for every `ScalarUnbox` type and every
-result relation, given a simulation of `next` from that entry;
+`LocatedEntryRelation.unboxLetSimulationOf` proves the step at every type and every result relation,
+given the run of the call and a simulation of `next` from that entry, and
+`LocatedEntryRelation.unboxLetSimulation` is its case at the `ScalarUnbox` types;
 `LocatedRecursiveWith.unboxLet` instantiates it at every root frame and invariant.
 -/
 
@@ -623,31 +494,19 @@ theorem UnboxEvaluation.tagged_of_uint32
     ImpureType.float, ImpureType.float32] at type_eq)
   case uint32 payload => exact ⟨payload, rfl, rfl⟩
 
-/--
-A local whose source value is a tagged immediate in a typed source state is
-emitted with the Surface-C object-pointer type.
--/
-theorem SourceStateTyped.surfaceType_of_tagged
-    {directContext : Direct.Context}
-    {sourceState : CertiLean.Runtime.State}
-    (typed : SourceStateTyped directContext sourceState)
-    {localId : FVarId}
-    {payload : Nat}
-    (read : sourceState.read localId = some (.tagged payload))
-    {name : String}
-    {surfaceType : Surface.CType}
-    (emission :
-      directContext.local localId = .ok (.local name surfaceType)) :
-    surfaceType = .leanObjectPointer := by
-  obtain ⟨sourceType, typeLookup, valueTyped⟩ := typed read
-  obtain ⟨localType, localTypeLookup, localTypeEmission⟩ :=
-    Direct.Context.local_source_type emission
-  have type_eq : localType = sourceType :=
-    Option.some.inj (localTypeLookup.symm.trans typeLookup)
-  subst type_eq
-  cases valueTyped with
-  | tagged _ _ objectEmission =>
-      exact Except.ok.inj (localTypeEmission.symm.trans objectEmission)
+/-- An unbox reads an object, a tagged word or a heap object, at every type. -/
+theorem UnboxEvaluation.isObject {byteOrder : CertiLean.Runtime.ByteOrder} {type : Expr}
+    {value result : CertiLean.Runtime.Value} {source evaluated : CertiLean.Runtime.State}
+    (unbox : CertiLean.Runtime.UnboxEvaluation byteOrder type value source evaluated result) :
+    value.IsObject := by
+  cases unbox <;> trivial
+
+/-- An unbox returns a value of its type. -/
+theorem UnboxEvaluation.generatedValueType {byteOrder : CertiLean.Runtime.ByteOrder} {type : Expr}
+    {value result : CertiLean.Runtime.Value} {source evaluated : CertiLean.Runtime.State}
+    (unbox : CertiLean.Runtime.UnboxEvaluation byteOrder type value source evaluated result) :
+    GeneratedValueType result type := by
+  cases unbox <;> exact .scalar _
 
 /-- The LP64 context lowers `uint32_t` to the generated-main `uint32_t`. -/
 theorem ofType_uint32_generatedMain :
@@ -656,51 +515,7 @@ theorem ofType_uint32_generatedMain :
   simp [ToClight.ofType, LeanObjectTagClight.uint32Type, ToClight.intType,
     Pure.pure, Except.pure]
 
-/--
-The LP64 context lowers the emitted `lean_unbox_uint32` designator, without
-setup, to the generated-main `lean_unbox_uint32` designator.
--/
-theorem lowerUnboxUInt32Function_generatedMain
-    (state : ToClight.State) :
-    (ToClight.lowerExpr LP64ClightContext.context
-      (Direct.runtimeFunctionWithPrototype
-        "lean_unbox_uint32" .uint32 [.leanObjectPointer])).run state =
-      .ok
-        ({ setup := []
-           value :=
-             .variable
-               Program.GeneratedMainInlineHeader.identifiers.unboxUInt32
-               (ProjectionHeaderClight.unaryFunctionType
-                 (InlineHeaderClight.objectPointerType
-                   Program.GeneratedMainInlineHeader.identifiers)
-                 LeanObjectTagClight.uint32Type) },
-          state) := by
-  have typeLowering :
-      ToClight.ofType LP64ClightContext.context
-          (.function .uint32 [.leanObjectPointer]) =
-        .ok
-          (ProjectionHeaderClight.unaryFunctionType
-            (InlineHeaderClight.objectPointerType
-              Program.GeneratedMainInlineHeader.identifiers)
-            LeanObjectTagClight.uint32Type) := by
-    simp [ProjectionHeaderClight.unaryFunctionType, ToClight.ofType,
-      ToClight.ofTypes, InlineHeaderClight.objectPointerType,
-      ofType_objectPointer_generatedMain,
-      ofType_uint32_generatedMain,
-      Bind.bind, Pure.pure, Except.bind, Except.pure]
-  simpa [Direct.runtimeFunctionWithPrototype,
-    ProjectionHeaderClight.unaryFunctionType,
-    ToClight.decayArray, Clight.Expr.typeOf] using
-    (ToClight.lower_global_expression LP64ClightContext.context state
-      "lean_unbox_uint32" (.function .uint32 [.leanObjectPointer])
-      Program.GeneratedMainInlineHeader.identifiers.unboxUInt32
-      (ProjectionHeaderClight.unaryFunctionType
-        (InlineHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers)
-        LeanObjectTagClight.uint32Type)
-      rfl typeLowering)
-
-section UnboxUInt32Lowering
+section UnboxLowering
 
 variable
     {program : CheckedProgram}
@@ -720,11 +535,12 @@ include program runtime directContext loweringState targetLocals targetTemps all
     valueId sourceValue
 
 /--
-The real emission of `let y : UInt32 := unbox x` is one assignment whose LP64
-lowering is `{ ; t = lean_unbox_uint32(x); } y = t;`, with the generated-main
-`lean_unbox_uint32` designator and the generated local read of `x`.
+The real emission of `let y := unbox x` is one assignment, at every type. Its LP64 lowering is
+`{ ; t = f(x); } y = t;`: `f` is the runtime function of the type (`Direct.unboxOperationName`) at
+its identifier (`named`), `t` a temporary of the type that `f` returns (`resultLowering`), and `x` is
+read from its generated local.
 -/
-theorem unboxUInt32Lowering
+theorem unboxLowering
     {declaration : LetDecl .impure}
     (destination :
       LetLocal directContext LP64ClightContext.context
@@ -733,50 +549,66 @@ theorem unboxUInt32Lowering
       AllocationCapturedLocalRead program runtime directContext loweringState
         targetLocals targetTemps allocation memory valueId sourceValue)
     (valueShape : declaration.value = .unbox valueId)
-    (declarationType : declaration.type = ImpureType.uint32)
+    {identifier : Clight.Ident} {resultType : Clight.CType}
+    (named :
+      LP64ClightContext.context.identifier (Direct.unboxOperationName declaration.type) =
+        some identifier)
+    (resultLowering :
+      ToClight.ofType LP64ClightContext.context
+          (Direct.unboxOperationResultType declaration.type) =
+        .ok resultType)
     (fresh :
       ToClight.FreshTemporaryCertificate LP64ClightContext.context
-        loweringState LeanObjectTagClight.uint32Type) :
+        loweringState resultType) :
     Direct.emitLet directContext declaration =
         .ok
           [scalarBoxingSurfaceStatement destination
-            (Direct.runtimeFunctionWithPrototype
-              "lean_unbox_uint32" .uint32 [.leanObjectPointer])
+            (Direct.runtimeFunctionWithPrototype (Direct.unboxOperationName declaration.type)
+              (Direct.unboxOperationResultType declaration.type) [.leanObjectPointer])
             (.local argumentRead.sourceName argumentRead.sourceSurfaceType)
-            .uint32] ∧
+            (Direct.unboxOperationResultType declaration.type)] ∧
       (ToClight.lowerStatement LP64ClightContext.context
           (scalarBoxingSurfaceStatement destination
-            (Direct.runtimeFunctionWithPrototype
-              "lean_unbox_uint32" .uint32 [.leanObjectPointer])
+            (Direct.runtimeFunctionWithPrototype (Direct.unboxOperationName declaration.type)
+              (Direct.unboxOperationResultType declaration.type) [.leanObjectPointer])
             (.local argumentRead.sourceName argumentRead.sourceSurfaceType)
-            .uint32)).run loweringState =
+            (Direct.unboxOperationResultType declaration.type))).run loweringState =
         .ok
           (scalarBoxingClightStatement destination
-            (.variable
-              Program.GeneratedMainInlineHeader.identifiers.unboxUInt32
+            (.variable identifier
               (ProjectionHeaderClight.unaryFunctionType
                 (InlineHeaderClight.objectPointerType
                   Program.GeneratedMainInlineHeader.identifiers)
-                LeanObjectTagClight.uint32Type))
+                resultType))
             (ToClight.decayArray
               (ToClight.localExpr argumentRead.sourceBinding))
-            LeanObjectTagClight.uint32Type fresh,
+            resultType fresh,
             fresh.finalState) := by
   constructor
-  · have emitted :=
+  · simpa [scalarBoxingSurfaceStatement,
+      Direct.objectParameterTypes,
+      Direct.runtimeCallWithPrototype] using
       SemanticBridge.emitLet_unbox_assignment valueShape
         destination.typeEmission argumentRead.argumentEmission
-    have operationName :
-        Direct.unboxOperationName ImpureType.uint32 = "lean_unbox_uint32" :=
-      rfl
-    have operationResultType :
-        Direct.unboxOperationResultType ImpureType.uint32 = .uint32 :=
-      rfl
-    rw [declarationType, operationName, operationResultType] at emitted
-    simpa [scalarBoxingSurfaceStatement,
-      Direct.objectParameterTypes,
-      Direct.runtimeCallWithPrototype] using emitted
-  · have leftLowering :=
+  · have typeLowering :
+        ToClight.ofType LP64ClightContext.context
+            (.function (Direct.unboxOperationResultType declaration.type)
+              [.leanObjectPointer]) =
+          .ok
+            (ProjectionHeaderClight.unaryFunctionType
+              (InlineHeaderClight.objectPointerType
+                Program.GeneratedMainInlineHeader.identifiers)
+              resultType) := by
+      simp [ProjectionHeaderClight.unaryFunctionType, ToClight.ofType,
+        ToClight.ofTypes, InlineHeaderClight.objectPointerType,
+        ofType_objectPointer_generatedMain, resultLowering,
+        Bind.bind, Pure.pure, Except.bind, Except.pure]
+    have functionLowering :=
+      ToClight.lower_global_expression LP64ClightContext.context loweringState
+        (Direct.unboxOperationName declaration.type)
+        (.function (Direct.unboxOperationResultType declaration.type) [.leanObjectPointer])
+        identifier _ named typeLowering
+    have leftLowering :=
       SemanticBridge.lower_local_lvalue LP64ClightContext.context
         loweringState destination.generatedLocal.binding
         (Direct.binderName declaration.binderName)
@@ -795,25 +627,28 @@ theorem unboxUInt32Lowering
         loweringState fresh.finalState
         (.local (Direct.binderName declaration.binderName)
           destination.destinationSurfaceType)
-        (Direct.runtimeFunctionWithPrototype
-          "lean_unbox_uint32" .uint32 [.leanObjectPointer])
+        (Direct.runtimeFunctionWithPrototype (Direct.unboxOperationName declaration.type)
+          (Direct.unboxOperationResultType declaration.type) [.leanObjectPointer])
         [.local argumentRead.sourceName argumentRead.sourceSurfaceType]
-        .uint32
+        (Direct.unboxOperationResultType declaration.type)
         (.variable
           (ToClight.localExpr destination.generatedLocal.binding))
-        (.variable
-          Program.GeneratedMainInlineHeader.identifiers.unboxUInt32
+        (.variable identifier
           (ProjectionHeaderClight.unaryFunctionType
             (InlineHeaderClight.objectPointerType
               Program.GeneratedMainInlineHeader.identifiers)
-            LeanObjectTagClight.uint32Type))
+            resultType))
         [ToClight.decayArray
           (ToClight.localExpr argumentRead.sourceBinding)]
-        LeanObjectTagClight.uint32Type
+        resultType
         fresh.identifier
-        (by intro equality; cases equality)
-        leftLowering (lowerUnboxUInt32Function_generatedMain loweringState)
-        argumentLowering ofType_uint32_generatedMain
+        (Direct.unboxOperationResultType_ne_void _)
+        leftLowering
+        (by
+          simpa [Direct.runtimeFunctionWithPrototype,
+            ProjectionHeaderClight.unaryFunctionType,
+            ToClight.decayArray, Clight.Expr.typeOf] using functionLowering)
+        argumentLowering resultLowering
         fresh.lower
     simpa [scalarBoxingSurfaceStatement,
       scalarBoxingClightStatement,
@@ -838,7 +673,7 @@ theorem unboxUInt32Argument
   .cons argumentRead.evaluation
     (argumentRead.toTargetRead.objectPointerCast sourceType) .nil
 
-end UnboxUInt32Lowering
+end UnboxLowering
 
 /-- The impure types whose `unbox` the emitter lowers to `lean_unbox` followed by a narrowing
 assignment: `UInt8` (the type of `Bool`) at the surface type `uint8_t` and the unsigned C size
@@ -1025,15 +860,10 @@ theorem unboxNarrowAssignment
             (.executing caller .skip continuation locals
               (temps.set fresh.identifier temporary)
               outcome.finalMemory) := by
-  obtain ⟨evaluated_eq, payload, fits, _, target_eq, _, resultRelated⟩ :=
-    narrow.unbox unbox related
-  subst target_eq
-  subst evaluated_eq
-  obtain ⟨bodyMemory, calleeMemory, ⟨execution⟩, preservation⟩ :=
+  obtain ⟨rfl, payload, fits, _, rfl, _, resultRelated⟩ := narrow.unbox unbox related
+  obtain ⟨_, _, ⟨execution⟩, preservation⟩ :=
     CertiLean.CompCert.V318.Concrete.Laws.GeneratedMain.Clight1Execution.Represented.ObjectTag.unboxTagged
       program runtime (initialMemory := memory) fits
-  obtain ⟨laterAllocation, extension, _sourceNext, laterRelation⟩ :=
-    relation.preserveTarget preservation
   let callee := execution.callee fresh.identifier locals temps
   let resolution :
       CertiLean.EmitC.InternalFunctionExecution.Resolution
@@ -1043,252 +873,19 @@ theorem unboxNarrowAssignment
           LeanObjectTagClight.uint64Type)
         (Clight1Header.unboxFunction Program.GeneratedMainInlineHeader.identifiers) :=
     certificate.resolveInternal runtime rfl certificate.unboxMember unboxAbsent
-  have destinationByValue :
-      ClightSemantics.ByValueType destination.generatedLocal.binding.type := by
-    rw [destinationType]
-    exact .int _ _ _
-  obtain ⟨finalMemory, assignResult⟩ :=
-    laterRelation.callerLocals.toStoresAvailable.scalar
-      (value := .int (Word64.toInt size .unsigned (UInt64.ofNat payload)))
-      destinationByValue destinationLookup
-  have concreteAssignment :
-      Memory.assign program.composites
-        destination.generatedLocal.binding.type calleeMemory
-        destinationBlock
-        (clightModel program runtime).zeroOffset
-        (clightModel program runtime).fullBitfield
-        (.int (Word64.toInt size .unsigned (UInt64.ofNat payload))) finalMemory := by
-    simpa [clightModel] using assignResult
-  have castResult :
-      ∀ castMemory,
-        (clightModel program runtime).cast (.long (UInt64.ofNat payload))
-            LeanObjectTagClight.uint64Type
-            destination.generatedLocal.binding.type castMemory =
-          some (.int (Word64.toInt size .unsigned (UInt64.ofNat payload))) := by
-    intro castMemory
-    rw [destinationType]
-    exact narrow.resultCast program runtime castMemory _
-  have destinationExprType :
-      (ToClight.localExpr destination.generatedLocal.binding).typeOf =
-        destination.generatedLocal.binding.type := by
-    rw [ToClight.localExpr, destination.generatedLocal.kind]
-    rfl
-  have targetSteps :=
-    fun continuation : ClightSemantics.Continuation (clightModel program runtime) =>
-    ClightSemantics.Steps.sequence_skip_resolved_call_result_assign
-      (function := caller)
-      (result := fresh.identifier)
-      (functionExpression :=
-        .variable
-          Program.GeneratedMainInlineHeader.identifiers.unbox
-          (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
-            LeanObjectTagClight.uint64Type))
-      (arguments := [argument])
-      (argumentTypes :=
-        [InlineHeaderClight.objectPointerType
-          Program.GeneratedMainInlineHeader.identifiers])
-      (resultType := LeanObjectTagClight.uint64Type)
-      (convention := Clight.defaultCallingConvention)
-      (calledFunction :=
-        .internal (Clight1Header.unboxFunction Program.GeneratedMainInlineHeader.identifiers))
-      (left := ToClight.localExpr destination.generatedLocal.binding)
-      (continuation := continuation)
-      (locals := locals)
-      (temps := temps)
-      (memory := memory)
-      (memory' := calleeMemory)
-      (memory'' := finalMemory)
-      (resultValue := .long (UInt64.ofNat payload))
-      (converted := .int (Word64.toInt size .unsigned (UInt64.ofNat payload)))
-      (argumentValues := [.long (taggedWord payload)])
-      (calleeTraces := callee.traces)
-      (block := destinationBlock)
-      (offset := (clightModel program runtime).zeroOffset)
-      (bitfield := (clightModel program runtime).fullBitfield)
+  obtain ⟨outcome, preserved, _, steps⟩ :=
+    relation.readAssignment
       ⟨resolution.value, rfl, resolution.evaluation temps, argumentEvaluation,
-       resolution.findFunction, rfl⟩
-      (callee.execute caller _)
-      (by
-        simpa [ToClight.localExpr, destination.generatedLocal.kind] using
-          (ClightSemantics.EvalLValue.local
-            (temps := temps.set fresh.identifier (.long (UInt64.ofNat payload)))
-            (memory := calleeMemory)
-            destinationLookup))
-      (by
-        rw [destinationExprType]
-        exact castResult calleeMemory)
-      (by
-        simpa [ToClight.localExpr, destination.generatedLocal.kind,
-          Clight.Expr.typeOf, clightModel] using assignResult)
-  have casted :
-      ClightSemantics.CastedValue (clightModel program runtime)
-        destination.generatedLocal.binding.type
-        (.int (Word64.toInt size .unsigned (UInt64.ofNat payload))) := by
-    intro castMemory
-    simpa [clightModel] using
-      (Scalar.cast_idempotent (Memory.scalarContext program.composites)
-        (by simpa [clightModel] using castResult castMemory))
-  exact
-    ⟨rfl,
-      { resultValue := .int (Word64.toInt size .unsigned (UInt64.ofNat payload))
-        laterAllocation
-        callMemory := calleeMemory
-        finalMemory
-        block := destinationBlock
-        initialRelation := relation
-        allocationExtension := extension
-        frame := preservation.preservesReservedBlocks
-          (fun _ ⟨_, _, lookup⟩ => relation.callerLocals.blockValid lookup)
-        destinationLookup
-        assignment := concreteAssignment
-        valueRelated :=
-          BlockAllocation.ValueRelation.transport extension resultRelated
-        byValue := destinationByValue
-        casted
-        evaluatedRead_eq := fun _ => rfl
-        finalRelation :=
-          laterRelation.writeAssignLocal destinationLookup
-            declaration.fvarId _ concreteAssignment },
-      .long (UInt64.ofNat payload), preservation,
-      fun continuation => ⟨_, targetSteps continuation⟩⟩
+        resolution.findFunction, rfl⟩
+      (fun _ => ⟨_, callee.execute caller _⟩) preservation destination destinationLookup
+      (by rw [destinationType]; exact .int _ _ _)
+      (fun castMemory => by
+        rw [destinationType]
+        exact narrow.resultCast program runtime castMemory _)
+      resultRelated
+  exact ⟨rfl, outcome, _, preserved, steps⟩
 
 end GeneratedFunctionStateRelation
-
-/--
-The real emission of a narrow unbox `let y := unbox x` (`NarrowUnbox`) is one assignment whose
-LP64 lowering is `{ ; t = lean_unbox(x); } y = t;`, with the generated-main `lean_unbox`
-designator, a `size_t` temporary and the generated local read of `x`.
--/
-theorem unboxNarrowLowering
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {directContext : Direct.Context}
-    {loweringState : ToClight.State}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {targetTemps :
-      ClightSemantics.TempEnvironment (clightModel program runtime)}
-    {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {valueId : FVarId}
-    {sourceValue : CertiLean.Runtime.Value}
-    {declaration : LetDecl .impure}
-    {surface : Surface.CType} {size : Clight.IntSize}
-    (narrow : NarrowUnbox declaration.type surface size)
-    (destination :
-      LetLocal directContext LP64ClightContext.context
-        loweringState declaration)
-    (argumentRead :
-      AllocationCapturedLocalRead program runtime directContext loweringState
-        targetLocals targetTemps allocation memory valueId sourceValue)
-    (valueShape : declaration.value = .unbox valueId)
-    (fresh :
-      ToClight.FreshTemporaryCertificate LP64ClightContext.context
-        loweringState LeanObjectTagClight.uint64Type) :
-    Direct.emitLet directContext declaration =
-        .ok
-          [scalarBoxingSurfaceStatement destination
-            (Direct.runtimeFunctionWithPrototype "lean_unbox" .size [.leanObjectPointer])
-            (.local argumentRead.sourceName argumentRead.sourceSurfaceType)
-            .size] ∧
-      (ToClight.lowerStatement LP64ClightContext.context
-          (scalarBoxingSurfaceStatement destination
-            (Direct.runtimeFunctionWithPrototype "lean_unbox" .size [.leanObjectPointer])
-            (.local argumentRead.sourceName argumentRead.sourceSurfaceType)
-            .size)).run loweringState =
-        .ok
-          (scalarBoxingClightStatement destination
-            (.variable
-              Program.GeneratedMainInlineHeader.identifiers.unbox
-              (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
-                LeanObjectTagClight.uint64Type))
-            (ToClight.decayArray
-              (ToClight.localExpr argumentRead.sourceBinding))
-            LeanObjectTagClight.uint64Type fresh,
-            fresh.finalState) := by
-  have sizeLowering :
-      ToClight.ofType LP64ClightContext.context .size = .ok LeanObjectTagClight.uint64Type := by
-    simp [ToClight.ofType, ToClight.sizeType, LeanObjectTagClight.uint64Type, Pure.pure,
-      Except.pure]
-  constructor
-  · have emitted :=
-      SemanticBridge.emitLet_unbox_assignment valueShape
-        destination.typeEmission argumentRead.argumentEmission
-    rw [narrow.operationName, narrow.operationResultType] at emitted
-    simpa [scalarBoxingSurfaceStatement,
-      Direct.objectParameterTypes,
-      Direct.runtimeCallWithPrototype] using emitted
-  · have typeLowering :
-        ToClight.ofType LP64ClightContext.context
-            (.function .size [.leanObjectPointer]) =
-          .ok
-            (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
-              LeanObjectTagClight.uint64Type) := by
-      simp [ToClight.ofType, ToClight.ofTypes,
-        ofType_objectPointer_generatedMain, sizeLowering,
-        Bind.bind, Pure.pure, Except.bind, Except.pure]
-      rfl
-    have functionLowering :
-        (ToClight.lowerExpr LP64ClightContext.context
-          (Direct.runtimeFunctionWithPrototype
-            "lean_unbox" .size [.leanObjectPointer])).run loweringState =
-          .ok
-            ({ setup := []
-               value :=
-                 .variable
-                   Program.GeneratedMainInlineHeader.identifiers.unbox
-                   (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
-                     LeanObjectTagClight.uint64Type) },
-              loweringState) := by
-      simpa [Direct.runtimeFunctionWithPrototype, ObjectHeaderIdentifiers.unaryFunctionType,
-        ProjectionHeaderClight.unaryFunctionType,
-        ToClight.decayArray, Clight.Expr.typeOf] using
-        (ToClight.lower_global_expression LP64ClightContext.context loweringState
-          "lean_unbox" (.function .size [.leanObjectPointer])
-          Program.GeneratedMainInlineHeader.identifiers.unbox
-          (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
-            LeanObjectTagClight.uint64Type)
-          rfl typeLowering)
-    have leftLowering :=
-      SemanticBridge.lower_local_lvalue LP64ClightContext.context
-        loweringState destination.generatedLocal.binding
-        (Direct.binderName declaration.binderName)
-        destination.destinationSurfaceType
-        destination.generatedLocal.resolves destination.generatedLocal.kind
-    have argumentLowering :=
-      ScalarBoxing.lowerExprList_singleton LP64ClightContext.context
-        loweringState
-        (.local argumentRead.sourceName argumentRead.sourceSurfaceType)
-        (ToClight.decayArray
-          (ToClight.localExpr argumentRead.sourceBinding))
-        argumentRead.toTargetRead.lowerExpression
-    have assignmentLowering :=
-      ToClight.lower_assignment_call_no_setup
-        LP64ClightContext.context loweringState loweringState loweringState
-        loweringState fresh.finalState
-        (.local (Direct.binderName declaration.binderName)
-          destination.destinationSurfaceType)
-        (Direct.runtimeFunctionWithPrototype
-          "lean_unbox" .size [.leanObjectPointer])
-        [.local argumentRead.sourceName argumentRead.sourceSurfaceType]
-        .size
-        (.variable
-          (ToClight.localExpr destination.generatedLocal.binding))
-        (.variable
-          Program.GeneratedMainInlineHeader.identifiers.unbox
-          (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
-            LeanObjectTagClight.uint64Type))
-        [ToClight.decayArray
-          (ToClight.localExpr argumentRead.sourceBinding)]
-        LeanObjectTagClight.uint64Type
-        fresh.identifier
-        (by intro equality; cases equality)
-        leftLowering functionLowering
-        argumentLowering sizeLowering
-        fresh.lower
-    simpa [scalarBoxingSurfaceStatement,
-      scalarBoxingClightStatement,
-      ToClight.assignLValue] using assignmentLowering
 
 /--
 The scalar results of `unbox` that the emitter reads back through a runtime call into a temporary:
@@ -1325,6 +922,38 @@ def identifier : ScalarUnbox type surface destinationClightType → Clight.Ident
   | .narrow _ => Program.GeneratedMainInlineHeader.identifiers.unbox
   | .uint32 => Program.GeneratedMainInlineHeader.identifiers.unboxUInt32
 
+/-- The runtime function that the emitter calls at a scalar unbox type. -/
+theorem operationName (scalar : ScalarUnbox type surface destinationClightType) :
+    Direct.unboxOperationName type = scalar.name := by
+  cases scalar with
+  | narrow narrow => exact narrow.operationName
+  | uint32 => rfl
+
+/-- The surface result type of this function. -/
+theorem operationResultType (scalar : ScalarUnbox type surface destinationClightType) :
+    Direct.unboxOperationResultType type = scalar.resultSurface := by
+  cases scalar with
+  | narrow narrow => exact narrow.operationResultType
+  | uint32 => rfl
+
+/-- The LP64 context resolves this function to its generated-main identifier. -/
+theorem named (scalar : ScalarUnbox type surface destinationClightType) :
+    LP64ClightContext.context.identifier (Direct.unboxOperationName type) =
+      some scalar.identifier := by
+  rw [scalar.operationName]
+  cases scalar <;> rfl
+
+/-- The LP64 context lowers the result type of this function to that of the temporary. -/
+theorem resultLowering (scalar : ScalarUnbox type surface destinationClightType) :
+    ToClight.ofType LP64ClightContext.context (Direct.unboxOperationResultType type) =
+      .ok scalar.temporaryType := by
+  rw [scalar.operationResultType]
+  cases scalar with
+  | narrow =>
+      simp [resultSurface, temporaryType, ToClight.ofType, ToClight.sizeType,
+        LeanObjectTagClight.uint64Type, Pure.pure, Except.pure]
+  | uint32 => exact ofType_uint32_generatedMain
+
 /-- A scalar unbox type is emitted at its surface type. -/
 theorem ofImpureType (scalar : ScalarUnbox type surface destinationClightType) :
     Direct.ofImpureType type = .ok surface := by
@@ -1338,42 +967,6 @@ theorem ofType (scalar : ScalarUnbox type surface destinationClightType) :
   cases scalar with
   | narrow narrow => exact narrow.ofType
   | uint32 => exact ofType_uint32_generatedMain
-
-/-- A concrete scalar unbox reads a tagged immediate and returns a value of the unbox type. -/
-theorem unbox (scalar : ScalarUnbox type surface destinationClightType)
-    {byteOrder : CertiLean.Runtime.ByteOrder} {allocation : BlockAllocation}
-    {value result : SourceValue} {source evaluated : CertiLean.Runtime.State} {target : Value}
-    (unbox : CertiLean.Runtime.UnboxEvaluation byteOrder type value source evaluated result)
-    (related : allocation.ValueRelation value target) :
-    (∃ payload, value = .tagged payload) ∧ GeneratedValueType result type := by
-  cases scalar with
-  | narrow narrow =>
-      obtain ⟨_, payload, _, value_eq, _, resultTyped, _⟩ := narrow.unbox unbox related
-      exact ⟨⟨payload, value_eq⟩, resultTyped⟩
-  | uint32 =>
-      obtain ⟨payload, value_eq, result_eq⟩ := UnboxEvaluation.tagged_of_uint32 unbox
-      exact ⟨⟨payload, value_eq⟩, result_eq ▸ .scalar (.uint32 payload.toUInt32)⟩
-
-/-- The runtime function of a scalar unbox is not a parameter or variable of a function with
-emitted names. -/
-theorem identifierAbsent (scalar : ScalarUnbox type surface destinationClightType)
-    {program : CheckedProgram} {runtime : Runtime.Interface} {directContext : Direct.Context}
-    {function : Clight.Function}
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext function) :
-    scalar.identifier ∉ (function.parameters ++ function.variables).map Prod.fst := by
-  cases scalar with
-  | narrow =>
-      exact functionNames.runtimeIdentifierAbsent "lean_unbox"
-        Program.GeneratedMainInlineHeader.identifiers.unbox
-        (RuntimeFunctionNames.generatedNameSeparation "lean_unbox" (by decide)) rfl
-  | uint32 =>
-      exact functionNames.runtimeIdentifierAbsent "lean_unbox_uint32"
-        Program.GeneratedMainInlineHeader.identifiers.unboxUInt32
-        (RuntimeFunctionNames.generatedNameSeparation "lean_unbox_uint32" (by decide)) rfl
 
 end ScalarUnbox
 
@@ -1475,68 +1068,285 @@ theorem scalarUnboxAssignment
 
 end GeneratedFunctionStateRelation
 
-/--
-The real emission of a scalar unbox `let y := unbox x` (`ScalarUnbox`) is one assignment whose
-LP64 lowering is `{ ; t = f(x); } y = t;`, with the generated-main designator of the runtime
-function, a temporary of its result type and the generated local read of `x`.
--/
-theorem scalarUnboxLowering
+/-- **What the call of the runtime function of an unbox does**, from the memory `memory` of a
+generated caller that is related to the source state `source`. The function at `identifier` returns a
+value of the C type `resultType`. For every source unbox at `type`, every argument expression that
+evaluates to the related target value, and every destination local of the C type
+`destinationClightType`: the source state stays the same, and the generated statement
+`{ ; t = f(argument); } y = t;` runs to `skip` and gives a `LetCallOutcome` whose call memory keeps
+every existing block. It is the premise of `LocatedEntryRelation.unboxLetSimulationOf`, the step of
+the `let` at every type. -/
+def UnboxCallRuns (program : CheckedProgram) (runtime : Runtime.Interface)
+    (byteOrder : CertiLean.Runtime.ByteOrder) (caller : Clight.Function)
+    (locals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+    (temps : ClightSemantics.TempEnvironment (clightModel program runtime))
+    (allocation : BlockAllocation) (source : CertiLean.Runtime.State) (memory : Memory.State)
+    (type : Expr) (identifier : Clight.Ident) (resultType destinationClightType : Clight.CType) :
+    Prop :=
+  ∀ ⦃value result : SourceValue⦄ ⦃evaluated : CertiLean.Runtime.State⦄ ⦃target : Value⦄
+    ⦃argument : Clight.Expr⦄ ⦃directContext : Direct.Context⦄ ⦃loweringState : ToClight.State⦄
+    ⦃declaration : LetDecl .impure⦄
+    (destination : LetLocal directContext LP64ClightContext.context loweringState declaration)
+    (fresh :
+      ToClight.FreshTemporaryCertificate LP64ClightContext.context loweringState resultType)
+    ⦃destinationBlock : Block⦄,
+    CertiLean.Runtime.UnboxEvaluation byteOrder type value source evaluated result →
+    allocation.ValueRelation value target →
+    ClightSemantics.EvalExprList (clightModel program runtime) locals temps memory [argument]
+      [InlineHeaderClight.objectPointerType Program.GeneratedMainInlineHeader.identifiers]
+      [target] →
+    locals identifier = none →
+    destination.generatedLocal.binding.type = destinationClightType →
+    locals destination.generatedLocal.binding.identifier =
+      some (destinationBlock, destination.generatedLocal.binding.type) →
+    evaluated = source ∧
+      ∃ (outcome :
+          LetCallOutcome program runtime Program.GeneratedMainInlineHeader.identifiers.projection
+            locals allocation source evaluated memory destination result)
+        (temporary : Value),
+        memory.PreservesExistingBlocks outcome.callMemory ∧
+        ∀ continuation : ClightSemantics.Continuation (clightModel program runtime), ∃ traces,
+          ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+            (.executing caller
+              (scalarBoxingClightStatement destination
+                (.variable identifier
+                  (ProjectionHeaderClight.unaryFunctionType
+                    (InlineHeaderClight.objectPointerType
+                      Program.GeneratedMainInlineHeader.identifiers)
+                    resultType))
+                argument resultType fresh)
+              continuation locals temps memory)
+            traces
+            (.executing caller .skip continuation locals (temps.set fresh.identifier temporary)
+              outcome.finalMemory)
+
+/-- The calls of `lean_unbox` and `lean_unbox_uint32` at the scalar unbox types
+(`scalarUnboxAssignment`). -/
+theorem ScalarUnbox.callRuns
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
+    (certificate :
+      GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    {byteOrder : CertiLean.Runtime.ByteOrder}
+    {caller : Clight.Function}
+    {locals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {temps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation}
+    {source : CertiLean.Runtime.State}
+    {memory : Memory.State}
+    (relation :
+      GeneratedFunctionStateRelation Program.GeneratedMainInlineHeader.identifiers.projection
+        program.composites locals allocation source memory)
+    {type : Expr} {surface : Surface.CType} {destinationClightType : Clight.CType}
+    (scalar : ScalarUnbox type surface destinationClightType) :
+    UnboxCallRuns program runtime byteOrder caller locals temps allocation source memory type
+      scalar.identifier scalar.temporaryType destinationClightType :=
+  fun _ _ _ _ _ _ _ _ destination fresh _ unbox related argumentEvaluation absent destinationType
+      destinationLookup =>
+    GeneratedFunctionStateRelation.scalarUnboxAssignment program runtime certificate relation scalar
+      unbox related argumentEvaluation absent destination fresh destinationType destinationLookup
+
+/-- No local of a function with emitted names has the name of a runtime function of an unbox. -/
+theorem unboxIdentifierAbsent
+    {program : CheckedProgram} {runtime : Runtime.Interface} {directContext : Direct.Context}
+    {function : Clight.Function} {type : Expr} {identifier : Clight.Ident}
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context)
+        directContext function)
+    (named :
+      LP64ClightContext.context.identifier (Direct.unboxOperationName type) = some identifier) :
+    identifier ∉ (function.parameters ++ function.variables).map Prod.fst :=
+  functionNames.runtimeIdentifierAbsent _ identifier
+    (RuntimeFunctionNames.generatedNameSeparation _ (by
+      unfold Direct.unboxOperationName
+      split <;> decide)) named
+
+namespace LocatedEntryRelation
+
+/--
+**The `unbox` step at every type and every result relation.** A `let y := unbox x`, from a located
+entry of the `let` at lexical root `root` followed by the Clight statements `clightTail`, a source
+state typed by `directContext` and a source execution of the `let`, has a recursive generated-body
+simulation followed by `clightTail` under `resultRelation` and `executionContinuation` when its
+continuation `next` has one from the entry after the call, at the same tail and root
+(`nextSimulation`). The emitter calls the runtime function of the type of `y` at `identifier`
+(`named`), which returns a value of the C type `resultType` (`resultLowering`) and does what the
+unbox says (`runs`). `boxing` says that the unbox field of `primitives` refines the concrete
+`UnboxEvaluation`. The step keeps the result of the call in a temporary and assigns it to the
+destination local; the source unbox leaves the state unchanged.
+-/
+theorem unboxLetSimulationOf
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
     {directContext : Direct.Context}
-    {loweringState : ToClight.State}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
     {targetLocals :
       ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {loweringState : ToClight.State}
     {targetTemps :
       ClightSemantics.TempEnvironment (clightModel program runtime)}
     {allocation : BlockAllocation}
-    {memory : Memory.State}
-    {valueId : FVarId}
-    {sourceValue : CertiLean.Runtime.Value}
+    {targetMemory : Memory.State}
+    {sourceJoins : JoinEnv}
+    {sourceState : Runtime.State}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    (functionNames :
+      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
+        (model := clightModel program runtime)
+        (clightContext := LP64ClightContext.context)
+        directContext lowered.function)
+    (boxing : CertiLean.Runtime.BoxingRefinement primitives)
     {declaration : LetDecl .impure}
-    {type : Expr} {surface : Surface.CType} {destinationClightType : Clight.CType}
-    (scalar : ScalarUnbox type surface destinationClightType)
-    (destination :
-      LetLocal directContext LP64ClightContext.context
-        loweringState declaration)
-    (argumentRead :
-      AllocationCapturedLocalRead program runtime directContext loweringState
-        targetLocals targetTemps allocation memory valueId sourceValue)
+    {next : Code .impure}
+    {valueId : FVarId}
+    {surface : Surface.CType} {identifier : Clight.Ident}
+    {resultType destinationClightType : Clight.CType}
     (valueShape : declaration.value = .unbox valueId)
-    (declarationType : declaration.type = type)
-    (fresh :
-      ToClight.FreshTemporaryCertificate LP64ClightContext.context
-        loweringState scalar.temporaryType) :
-    Direct.emitLet directContext declaration =
-        .ok
-          [scalarBoxingSurfaceStatement destination
-            (Direct.runtimeFunctionWithPrototype scalar.name scalar.resultSurface
-              [.leanObjectPointer])
-            (.local argumentRead.sourceName argumentRead.sourceSurfaceType)
-            scalar.resultSurface] ∧
-      (ToClight.lowerStatement LP64ClightContext.context
-          (scalarBoxingSurfaceStatement destination
-            (Direct.runtimeFunctionWithPrototype scalar.name scalar.resultSurface
-              [.leanObjectPointer])
-            (.local argumentRead.sourceName argumentRead.sourceSurfaceType)
-            scalar.resultSurface)).run loweringState =
-        .ok
-          (scalarBoxingClightStatement destination
-            (.variable
-              scalar.identifier
-              (Program.GeneratedMainInlineHeader.identifiers.projection.unaryFunctionType
-                scalar.temporaryType))
-            (ToClight.decayArray
-              (ToClight.localExpr argumentRead.sourceBinding))
-            scalar.temporaryType fresh,
-            fresh.finalState) := by
-  cases scalar with
-  | narrow narrow =>
-      subst declarationType
-      exact unboxNarrowLowering narrow destination argumentRead valueShape fresh
-  | uint32 => exact unboxUInt32Lowering destination argumentRead valueShape declarationType fresh
-
-namespace LocatedEntryRelation
+    (named :
+      LP64ClightContext.context.identifier (Direct.unboxOperationName declaration.type) =
+        some identifier)
+    (resultLowering :
+      ToClight.ofType LP64ClightContext.context
+          (Direct.unboxOperationResultType declaration.type) =
+        .ok resultType)
+    (ofImpureType : Direct.ofImpureType declaration.type = .ok surface)
+    (ofType : ToClight.ofType LP64ClightContext.context surface = .ok destinationClightType)
+    (located :
+      LocatedEntryRelation program runtime
+        Program.GeneratedMainInlineHeader.identifiers.projection directContext lowered.function
+        lowered.stringTable functionContinuation loweringState targetLocals targetTemps
+        allocation targetMemory sourceJoins sourceState (.let declaration next) clightTail root)
+    (runs :
+      UnboxCallRuns program runtime primitives.byteOrder lowered.function targetLocals targetTemps
+        allocation sourceState targetMemory declaration.type identifier resultType
+        destinationClightType)
+    (sourceTyped : SourceStateTyped directContext sourceState)
+    (sourceExecution :
+      Exec (Runtime.model primitives) sourceJoins sourceState (.let declaration next)
+        sourceResult)
+    (nextSimulation :
+      ∀ {value : Runtime.Value} {childLowering : ToClight.State}
+        {childTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+        {destination :
+          LetLocal directContext LP64ClightContext.context loweringState declaration}
+        (outcome :
+          LetCallOutcome program runtime Program.GeneratedMainInlineHeader.identifiers.projection
+            targetLocals allocation sourceState sourceState targetMemory destination value),
+        EvalLet (Runtime.model primitives) sourceState declaration.type declaration.value
+          sourceState value →
+        targetMemory.PreservesExistingBlocks outcome.callMemory →
+        LocatedEntryRelation program runtime
+          Program.GeneratedMainInlineHeader.identifiers.projection directContext lowered.function
+          lowered.stringTable functionContinuation childLowering targetLocals childTemps
+          outcome.laterAllocation outcome.finalMemory sourceJoins
+          (sourceState.write declaration.fvarId value) next clightTail root →
+        SourceStateTyped directContext (sourceState.write declaration.fvarId value) →
+        Exec (Runtime.model primitives) sourceJoins (sourceState.write declaration.fvarId value)
+          next sourceResult →
+        Nonempty
+          (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation directContext
+            LP64ClightContext.context childLowering (Clight1FunctionEntry program runtime)
+            lowered.function executionContinuation targetLocals childTemps outcome.finalMemory
+            sourceJoins (sourceState.write declaration.fvarId value) next sourceResult
+            clightTail)) :
+    Nonempty
+      (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation directContext
+        LP64ClightContext.context loweringState (Clight1FunctionEntry program runtime)
+        lowered.function executionContinuation targetLocals targetTemps targetMemory
+        sourceJoins sourceState (.let declaration next) sourceResult clightTail) := by
+  have notTail :
+      Direct.isTailCall directContext (.let declaration next) = false :=
+    isTailCall_let_unbox valueShape
+  obtain ⟨evaluatedState, value, valueStep, nextExecution⟩ :=
+    (Exec.let_iff _ _ _ _ _ _).mp sourceExecution
+  have unboxStep :
+      EvalLet (Runtime.model primitives) sourceState declaration.type
+        (.unbox valueId) evaluatedState value := by
+    simpa only [valueShape] using valueStep
+  have inversion :
+      ∀ {rt : RuntimeModel} {state state' : rt.State} {resultType : Expr}
+        {result : rt.Value},
+        EvalLet rt state resultType (.unbox valueId) state' result →
+          ∃ input,
+            rt.read state valueId = some input ∧
+              rt.unbox resultType input state state' result := by
+    intro rt state state' resultType result evaluation
+    cases evaluation with
+    | unbox sourceRead sourceUnbox => exact ⟨_, sourceRead, sourceUnbox⟩
+  obtain ⟨input, sourceRead, sourceUnbox⟩ := inversion unboxStep
+  have unbox :
+      CertiLean.Runtime.UnboxEvaluation primitives.byteOrder
+        declaration.type input sourceState evaluatedState value :=
+    boxing.unbox _ _ _ _ _ sourceUnbox
+  rcases located.entry.invariant.lexicalEntry with ⟨lexicalEntry⟩
+  have inScope : lexicalEntry.scope.variables valueId := by
+    have letReady := CertiLean.CodeReady.letDecl_value lexicalEntry.ready
+    rw [valueShape] at letReady
+    exact letReady.1
+  let read := lexicalEntry.capturedReads.capture inScope sourceRead
+  have sourceSurfaceType :
+      read.sourceSurfaceType = .leanObjectPointer :=
+    sourceTyped.surfaceType_of_object sourceRead
+      (by rintro _ rfl; exact UnboxEvaluation.isObject unbox) read.argumentEmission
+  rcases located.entry.leadingLetLocal notTail with ⟨destination⟩
+  obtain ⟨destinationBlock, destinationLookup⟩ :=
+    located.letTargetLookup destination
+  let fresh :=
+    LP64ClightContext.freshIdentifierSupply.certificate loweringState resultType
+  obtain ⟨prefixEmission, statementLowering⟩ :=
+    unboxLowering destination read valueShape named resultLowering fresh
+  have unboxAbsent : targetLocals identifier = none :=
+    ClightSemantics.FunctionEntry1LocalAllocation.elim
+      located.entry.invariant.localEntry.functionAllocation (·.localAbsent
+      (unboxIdentifierAbsent functionNames named))
+  have destinationSurfaceType :
+      destination.destinationSurfaceType = surface :=
+    Except.ok.inj (destination.typeEmission.symm.trans ofImpureType)
+  have destinationType :
+      destination.generatedLocal.binding.type = destinationClightType := by
+    rw [← destinationSurfaceType] at ofType
+    exact Except.ok.inj (destination.generatedLocal.typeTranslation.symm.trans ofType)
+  obtain ⟨evaluated_eq, outcome, temporary, preservation, outcomeSteps⟩ :=
+    runs destination fresh unbox read.valueRelated (unboxUInt32Argument read sourceSurfaceType)
+      unboxAbsent destinationType destinationLookup
+  subst evaluated_eq
+  have childTyped :
+      SourceStateTyped directContext
+        (evaluatedState.write declaration.fvarId value) := by
+    intro localId sourceValue childRead
+    exact
+      sourceTyped.writeEmitted destination.localEmission
+        destination.typeEmission (UnboxEvaluation.generatedValueType unbox) childRead
+  obtain ⟨child⟩ :=
+    nextSimulation outcome valueStep preservation
+      (located.afterLetCall notTail prefixEmission statementLowering
+        (by simp [scalarBoxingClightStatement,
+          Clight.StatementList.declaredLabels,
+          Clight.Statement.declaredLabels])
+        outcome temporary)
+      childTyped nextExecution
+  obtain ⟨_, steps⟩ :=
+    outcomeSteps
+      (.sequence
+        (Clight.Statement.sourceSeq
+          (child.simulation.clightStatements ++ clightTail))
+        executionContinuation)
+  exact
+    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
+      (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
+      (emitBasicBlock_let_singleton notTail prefixEmission
+        child.simulation.emission)
+      statementLowering steps (by simp [scalarBoxingClightStatement])⟩
 
 /--
 The scalar `unbox` step for every result relation: a `let y := unbox x` at a `ScalarUnbox` type
@@ -1628,99 +1438,11 @@ theorem unboxLetSimulation
         LP64ClightContext.context loweringState (Clight1FunctionEntry program runtime)
         lowered.function executionContinuation targetLocals targetTemps targetMemory
         sourceJoins sourceState (.let declaration next) sourceResult clightTail) := by
-  have notTail :
-      Direct.isTailCall directContext (.let declaration next) = false :=
-    isTailCall_let_unbox valueShape
-  obtain ⟨evaluatedState, value, valueStep, nextExecution⟩ :=
-    (Exec.let_iff _ _ _ _ _ _).mp sourceExecution
-  have unboxStep :
-      EvalLet (Runtime.model primitives) sourceState declaration.type
-        (.unbox valueId) evaluatedState value := by
-    simpa only [valueShape] using valueStep
-  have inversion :
-      ∀ {rt : RuntimeModel} {state state' : rt.State} {resultType : Expr}
-        {result : rt.Value},
-        EvalLet rt state resultType (.unbox valueId) state' result →
-          ∃ input,
-            rt.read state valueId = some input ∧
-              rt.unbox resultType input state state' result := by
-    intro rt state state' resultType result evaluation
-    cases evaluation with
-    | unbox sourceRead sourceUnbox => exact ⟨_, sourceRead, sourceUnbox⟩
-  obtain ⟨input, sourceRead, sourceUnbox⟩ := inversion unboxStep
-  have unbox :
-      CertiLean.Runtime.UnboxEvaluation primitives.byteOrder
-        type input sourceState evaluatedState value := by
-    have refined := boxing.unbox _ _ _ _ _ sourceUnbox
-    rwa [declarationType] at refined
-  rcases located.entry.invariant.lexicalEntry with ⟨lexicalEntry⟩
-  have inScope : lexicalEntry.scope.variables valueId := by
-    have letReady := CertiLean.CodeReady.letDecl_value lexicalEntry.ready
-    rw [valueShape] at letReady
-    exact letReady.1
-  let read := lexicalEntry.capturedReads.capture inScope sourceRead
-  obtain ⟨⟨_, input_eq⟩, valueTyped⟩ := scalar.unbox unbox read.valueRelated
-  have sourceSurfaceType :
-      read.sourceSurfaceType = .leanObjectPointer := by
-    rw [input_eq] at sourceRead
-    exact sourceTyped.surfaceType_of_tagged sourceRead read.argumentEmission
-  rcases located.entry.leadingLetLocal notTail with ⟨destination⟩
-  obtain ⟨destinationBlock, destinationLookup⟩ :=
-    located.letTargetLookup destination
-  let fresh :=
-    LP64ClightContext.freshIdentifierSupply.certificate loweringState
-      scalar.temporaryType
-  obtain ⟨prefixEmission, statementLowering⟩ :=
-    scalarUnboxLowering scalar destination read valueShape declarationType fresh
-  have unboxAbsent : targetLocals scalar.identifier = none :=
-    ClightSemantics.FunctionEntry1LocalAllocation.elim
-      located.entry.invariant.localEntry.functionAllocation (·.localAbsent
-      (scalar.identifierAbsent functionNames))
-  have destinationSurfaceType :
-      destination.destinationSurfaceType = surface :=
-    Except.ok.inj (destination.typeEmission.symm.trans (declarationType ▸ scalar.ofImpureType))
-  have destinationType :
-      destination.generatedLocal.binding.type = destinationClightType := by
-    have lowering := scalar.ofType
-    rw [← destinationSurfaceType] at lowering
-    exact
-      Except.ok.inj
-        (destination.generatedLocal.typeTranslation.symm.trans lowering)
-  obtain ⟨evaluated_eq, outcome, temporary, preservation, outcomeSteps⟩ :=
-    GeneratedFunctionStateRelation.scalarUnboxAssignment program
-      runtime certificate
-      (caller := lowered.function)
-      located.entry.invariant.state scalar unbox read.valueRelated
-      (unboxUInt32Argument read sourceSurfaceType)
-      unboxAbsent destination fresh destinationType destinationLookup
-  subst evaluated_eq
-  have childTyped :
-      SourceStateTyped directContext
-        (evaluatedState.write declaration.fvarId value) := by
-    intro localId sourceValue childRead
-    exact
-      sourceTyped.writeEmitted destination.localEmission
-        destination.typeEmission (declarationType ▸ valueTyped) childRead
-  obtain ⟨child⟩ :=
-    nextSimulation outcome valueStep preservation
-      (located.afterLetCall notTail prefixEmission statementLowering
-        (by simp [scalarBoxingClightStatement,
-          Clight.StatementList.declaredLabels,
-          Clight.Statement.declaredLabels])
-        outcome temporary)
-      childTyped nextExecution
-  obtain ⟨_, steps⟩ :=
-    outcomeSteps
-      (.sequence
-        (Clight.Statement.sourceSeq
-          (child.simulation.clightStatements ++ clightTail))
-        executionContinuation)
-  exact
-    ⟨RecursiveSimulation.RecursiveBasicBlockSimulation.singleStatement child
-      (.ordinaryLet notTail valueStep child.simulation.sourceExecution)
-      (emitBasicBlock_let_singleton notTail prefixEmission
-        child.simulation.emission)
-      statementLowering steps (by simp [scalarBoxingClightStatement])⟩
+  subst declarationType
+  exact unboxLetSimulationOf functionNames boxing valueShape scalar.named scalar.resultLowering
+    scalar.ofImpureType scalar.ofType located
+    (scalar.callRuns certificate located.entry.invariant.state) sourceTyped sourceExecution
+    nextSimulation
 
 end LocatedEntryRelation
 

@@ -35,14 +35,14 @@ reference-count layer (`RefCountRuntimeLayer.Includes`), whose rules are
   count on the worklist, so it keeps `OwnedLocalsCovered` for the other owned locals and
   `ChildrenPresent`, at a worklist of any flags; `OwnedLocalsCovered.decrementKnown` is its case of
   the heap scope, which it keeps;
-* `LocatedEntryRelation.countedDecKnownCallFreeingRecursiveWith`: the step under the entry
-  premises `CountsReady`, a pair of facts and one further premise that count writes, releases,
-  erasures, frees and target-only activity keep (`KeepsDecrement`, `KeepsRelease`, `KeepsErase`,
-  `KeepsFree`, `KeepsPreserveTarget`), at every result relation, headroom, frame, Clight tail and
-  lexical root, for every `n < 2 ^ 32`, when the objects that the release of the object of `x` may
-  touch are of kinds that the cascade frees at every entry of the fact and the further premise
-  (`live`, `ReleaseKinds`), at the flags `closures`, `bigs` and `scalars`, with the closure blocks
-  (`closureHeap`), the big-number headers (`bigHeaders`, `MpzHeaders`) and the headers of the
+* `LocatedEntryRelation.countedDecKnownCallFreeingRecursiveWith`: the step under the entry premises
+  `CountsReady`, a pair of facts and one further premise that count writes, releases, erasures,
+  frees and target-only activity keep (`KeepsDecrement`, `KeepsRelease`, `KeepsErase`, `KeepsFree`,
+  `KeepsPreserveTarget`), at every result relation, headroom, frame, Clight tail and lexical root,
+  for every `n < 2 ^ 32`, when the objects that the release of the object of `x` may touch are of
+  kinds that the cascade frees at every entry of the fact and the further premise (`live`,
+  `ReleaseKindsAt`), at the flags `closures`, `bigs`, `scalars` and `containers`, with the closure
+  blocks (`closureHeap`), the big-number headers (`bigHeaders`, `MpzHeaders`) and the headers of the
   strings and scalar arrays (`scalarHeaders`, `PayloadHeaders`) that the further premise gives when
   the flags are set. It asks nothing of the counts of the heap, of what `x` holds or of its fields.
   The call is `GeneratedFunctionStateRelation.exists_knownCall`: `lean_dec_ref` of the object when
@@ -387,9 +387,11 @@ frame, at every Clight tail `clightTail` after the decrement and every lexical r
 any runtime that includes the reference-count layer (`includes`).
 
 At every entry with `fact` and `extra` where `x` names a heap object, every object that its release
-may touch is of a kind that the cascade frees (`live`, `ReleaseKinds ... closures bigs scalars`:
-uncounted, stuck, or single-threaded, and a constructor or of a kind of a flag that is set), and
-every source decrement of the value of `x` from a state with `fact` reaches a state with `nextFact`
+may touch is of a kind that the cascade frees (`live`,
+`ReleaseKindsAt ... closures bigs scalars containers`: uncounted, stuck, or single-threaded, and a
+constructor or of a kind of a flag that is set; at `containers = true` the arrays, thunks and
+references of the heap have their words at their blocks, `ContainersHeld`), and every source
+decrement of the value of `x` from a state with `fact` reaches a state with `nextFact`
 (`transport`). There is no premise on the counts of the heap, on the value of `x` or on its fields.
 In particular the C code frees the constructor after its fields and the source release of the
 fields may be run with the constructor already erased, whatever the counts are: the source rule
@@ -416,13 +418,14 @@ caller reserves no block of a live object. The primitive decrement refines the c
 emitter target and `functionNames` the function's emitted names.
 -/
 theorem countedDecKnownCallFreeingRecursiveWith
-    {closures bigs scalars : Bool}
+    {closures bigs scalars containers : Bool}
     (fit : objects < 2 ^ 32)
     (live :
       ∀ {allocation : BlockAllocation} {source : Runtime.State} {memory : Memory.State}
         {address : SourceAddress}, fact source → extra allocation source memory →
           source.read objectId = some (.heap address) →
-            CertiLean.Runtime.ReleaseKinds source [.heap address] closures bigs scalars)
+            ReleaseKindsAt allocation source memory [.heap address] closures bigs scalars
+              containers)
     (transport :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
         fact source → source.read objectId = some value →
@@ -502,10 +505,12 @@ theorem countedDecKnownCallFreeingRecursiveWith
   have wordNat : (UInt32.ofNat objects).toNat = objects := by
     simp [Nat.mod_eq_of_lt fit]
   have relation := located.entry.invariant.state
+  have released := (live holds extraHolds valueRead).kinds
   obtain ⟨finalMemory, known, finalRelation, finalCounts, keeps, agree, frame⟩ :=
-    relation.exists_knownCall runtime counts (live holds extraHolds valueRead)
+    relation.exists_knownCall runtime counts released.1
       (by rw [wordNat]; exact decrement) (fun isTrue => closureHeap isTrue extraHolds)
       (fun isTrue => bigHeaders isTrue extraHolds) (fun isTrue => scalarHeaders isTrue extraHolds)
+      released.2
   have preservation := Memory.State.PreservesExistingBlocks.refl finalMemory
   obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
     finalRelation.preserveTarget preservation
@@ -637,8 +642,8 @@ theorem countedDecKnownCallAtRecursiveWith
       (.dec objectId 1 check false (some objects) next) clightTail root
       (entryPremises :=
         [CountsReady headroom, fun _ sourceState _ => fact sourceState, extra]) :=
-  countedDecKnownCallFreeingRecursiveWith (scalars := false) includes decrementRefinement
-    checkedProgramInput header directTarget functionNames fit
+  countedDecKnownCallFreeingRecursiveWith (scalars := false) (containers := false) includes
+    decrementRefinement checkedProgramInput header directTarget functionNames fit
     (fun holds _ read => (live holds read).kinds) transport extraDecrement extraRelease extraErase
     extraFree extraPreserve closureHeap bigHeaders nofun nextRecursive
 

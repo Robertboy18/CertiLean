@@ -13,8 +13,8 @@ import CertiLean.Simulation.Concrete.Jump.ShapedReads
   target-only activity that keeps every existing block, a jump and a `let` run as a call with an
   assignment into a local block, `WithCounts headroom good` has the laws of the join route
   (`JoinLaws`) at every headroom: `KeepsPreserveTarget.withCounts`, `KeepsJump.withCounts`,
-  `KeepsLetAssign.withCounts`, `TieKeeps.writeCounts` at the final relation of a call's outcome
-  (the store of its result), `TieKeeps.freeListCounts` at the local blocks
+  `KeepsLetAssign.withCounts`, `TieSteps.writeCounts` at the final relation of a call's outcome
+  (the store of its result), `TieSteps.freeListCounts` at the local blocks
   (`localBlock_of_mem_blocksOfLocals`, the release at a return), and `CountsReady` with `good`
   reads the source state only through its heap.
 * `MpzGhost.Framed.joinLaws`: its instance at the tie of a framed ghost (`MpzGhost.Framed.keeps`,
@@ -42,8 +42,8 @@ with the laws of `TieKeeps` (`keeps`) that survives target-only activity that ke
 block (`target`), a jump (`jump`) and a `let` run as a call with an assignment into a local block
 (`letAssign`): the counts survive each of those steps (`KeepsPreserveTarget.withCounts`,
 `KeepsJump.withCounts`, `KeepsLetAssign.withCounts`), the store of a call's result
-(`TieKeeps.writeCounts` at the final relation of the outcome) and the release of the local blocks
-(`TieKeeps.freeListCounts`), and `CountsReady` reads the source state only through its heap. -/
+(`TieSteps.writeCounts` at the final relation of the outcome) and the release of the local blocks
+(`TieSteps.freeListCounts`), and `CountsReady` reads the source state only through its heap. -/
 theorem TieKeeps.joinLaws {projectionIds : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (keeps : TieKeeps projectionIds good) (target : KeepsPreserveTarget good)

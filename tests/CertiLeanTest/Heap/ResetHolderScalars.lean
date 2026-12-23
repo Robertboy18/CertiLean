@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Nested reset blocks whose holder reads only scalar fields
@@ -23,8 +24,9 @@ need at least one read of the holder, not an object read.
 All three are pinned here as certified at `CoveredScalarJoinsEntryRefines`, the claim whose world
 of the boundary also relates the scalar fields of the source heap to the placed memory. The
 functions are examples; the soundness theorem of the route holds for every program.
-`Builder.uriN`, whose reset block also binds a string constant, stays rejected, with the message
-pinned below.
+`Named.uriN`, whose reset block also binds a string constant, is outside these routes:
+`certilean_before_passes` pins the message below. The counted route, one of the last passes,
+certifies it.
 -/
 
 namespace CertiLeanTest.Heap.ResetHolderScalars
@@ -93,6 +95,12 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point resetjp.5 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all, whitespace := lax) in
+certilean_before_passes Named.uriN
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean Named.uriN
+example := (Named.uriN.certified.refines : ∀ value _typed,
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 end CertiLeanTest.Heap.ResetHolderScalars

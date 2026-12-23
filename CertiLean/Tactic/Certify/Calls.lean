@@ -288,35 +288,38 @@ def aliasOf (function caller : Name) : MetaM Bool := do
 
 /-- The header nodes of the internal functions of the lowered file of `evaluation` whose symbol
 is in `UIntHeaderClight.definitions` or `strictDefinitions`, or is the symbol `lean_uintN_of_nat_mk` of an `ofBitVec`
-body (`OfNatClight.ofBitVecDefinitions`, which `ToClight.ofBitVecUnitDefinitions` lowers) and has
-a header row in `rows` whose function is, or has as
-an alias (`aliasOf`), every Lean function that the bodies of `evaluation` at the positions `scope`
-call through the symbol (`externCallers`), over the identifiers
+body (`OfNatClight.ofBitVecDefinitions`, which `ToClight.ofBitVecUnitDefinitions` lowers): one for
+each row that `rowsOf` gives for the symbol, over the identifiers
 `LP64ClightContext.sourceIdentifier` of their C names, with the membership proofs over `input`, a
 `Closing.Input` of `evaluation`. -/
-def headerNodes (rows : Array Header.Row) (evaluation : Evaluation) (scope : List Nat)
-    (input : Expr) : MetaM (List HeaderNode) := do
+def bodyNodes (evaluation : Evaluation) (input : Expr) (rowsOf : String → MetaM (List Header.Row)) :
+    MetaM (List HeaderNode) := do
   let mut nodes := #[]
   for definition in UIntHeaderClight.definitions ++ UIntHeaderClight.strictDefinitions ++
       OfNatClight.ofBitVecDefinitions do
     let identifier := LP64ClightContext.sourceIdentifier definition.symbol
     let some (.function (.internal function)) := evaluation.lowered.definitions.lookup identifier
       | continue
-    let callers := externCallers evaluation scope definition.symbol
-    let mut found? : Option Header.Row := none
-    for row in rows do
-      if row.symbol == definition.symbol && (← callers.allM (aliasOf row.function)) then
-        found? := some row
-        break
-    let some row := found? | continue
-    let found ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (mkConst ``Clight.GlobDef)
-      (quote (Clight.GlobDef.function (.internal function))))
-    nodes := nodes.push {
-      identifier, function, row
-      identifiers := definition.names.map LP64ClightContext.sourceIdentifier
-      member := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
-        #[input, quote identifier, quote function, found] }
+    for row in ← rowsOf definition.symbol do
+      let found ← mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (mkConst ``Clight.GlobDef)
+        (quote (Clight.GlobDef.function (.internal function))))
+      nodes := nodes.push {
+        identifier, function, row
+        identifiers := definition.names.map LP64ClightContext.sourceIdentifier
+        member := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
+          #[input, quote identifier, quote function, found] }
   return nodes.toList
+
+/-- The header nodes (`bodyNodes`) of the symbols with a header row in `rows` whose function is, or
+has as an alias (`aliasOf`), every Lean function that the bodies of `evaluation` at the positions
+`scope` call through the symbol (`externCallers`), at the first such row. -/
+def headerNodes (rows : Array Header.Row) (evaluation : Evaluation) (scope : List Nat)
+    (input : Expr) : MetaM (List HeaderNode) :=
+  bodyNodes evaluation input fun symbol => do
+    let callers := externCallers evaluation scope symbol
+    for row in rows do
+      if row.symbol == symbol && (← callers.allM (aliasOf row.function)) then return [row]
+    return []
 
 /-- The program of every input defines `lean_usize_to_nat` (at its LP64 identifier) as the
 function `Clight1Literal.usizeToNatFunctions` gives for `name`: the header's `lean_usize_to_nat`
@@ -408,19 +411,22 @@ def conversionNodes (evaluation : Evaluation) (scope : List Nat) (input : Expr) 
   return nodes.toList
 
 /-- The header nodes that the line and callee routes of the validator take as call targets for
-the definition `index` of `evaluation` (`headerNodes` over `input`, in the scope `reach evaluation
-index`): those whose row's function has a header row of the source model (`Source.rowOf?`) and is
-called through the row's symbol by a body that `index` reaches (`externCallers`), then the narrow
-conversions that those bodies call (`conversionNodes`). A body of the recording that `index` does
+the definition `index` of `evaluation` (`bodyNodes` over `input`): one for each Lean function with a
+header row of the source model (`Source.rowOf?`) that a body that `index` reaches (`reach`) calls
+through the symbol of the row (`externCallers`), then the narrow conversions that those bodies call
+(`conversionNodes`). The theorem of these rows is `Header.computes_of_rowCall?`, one for the whole table: the
+source step evaluates the row on the words of the arguments, so a function whose Lean definition is
+opaque (`Float.toFloat32`) needs no theorem of its own. A body of the recording that `index` does
 not reach neither adds nor removes a header node. -/
 def lineHeaders (evaluation : Evaluation) (index : Nat) (input : Expr) :
     MetaM (List HeaderNode) := do
   let scope := reach evaluation index
-  let headers ← headerNodes (← CertiLean.Tactic.Header.headerRows) evaluation scope input
-  return headers.filter (fun header =>
-    (Source.rowOf? header.row.function).isSome &&
-      (externCallers evaluation scope header.row.symbol).contains header.row.function) ++
-    (← conversionNodes evaluation scope input)
+  let headers ← bodyNodes evaluation input fun symbol => do
+    let called := (externCallers evaluation scope symbol).filter fun function =>
+      (Source.rowOf? function).any (·.symbol == symbol)
+    return called.map fun function =>
+      { function, symbol, computes := ``CompCert.V318.Concrete.Runtime.Header.computes_of_rowCall? }
+  return headers ++ (← conversionNodes evaluation scope input)
 
 /-- The type `Name × Clight.Function` of the links of `Closing.Input.linkedFunctions`. -/
 def linkType : Expr :=
@@ -874,8 +880,8 @@ known `Int` `i` (`taggedInt?`), `⟨i, h⟩` with the proof `h : Source.Model.In
 `decide`. -/
 partial def argumentOf (scalar : LeanScalar) (entry : Entry) : MetaM Expr := do
   if let some (scalar', lean) := entry.lean? then
-    let same := match scalar, scalar' with
-      | .row r, .row r' => r == r'
+    let same : Bool := match scalar, scalar' with
+      | .row kind, .row kind' => ScalarRow.ofKind kind == ScalarRow.ofKind kind'
       | .bool, .bool | .char, .char => true
       | .enum type _, .enum type' _ => type == type'
       | .decision p, .decision q => p == q

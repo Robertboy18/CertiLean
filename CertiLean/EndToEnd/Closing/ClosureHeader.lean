@@ -39,9 +39,10 @@ open CertiLean.EmitC
 `lean_apply_n` of every fixed arity `n`, as `lp64ApplicationHeader` for the LP64 header: no name
 `lean_apply_n` with `n ≤ closureMaxArgs` is one that the header defines
 (`InlineRuntimeHeaderClight.isTransparentName`, decided by the kernel for the sixteen arities). -/
-theorem inlineApplicationHeader {header : Program.HeaderBoundary}
+theorem inlineApplicationHeader {imports : List String} {header : Program.HeaderBoundary}
     (headerBuilt :
-      GeneratedMain.InlineRuntimeHeaderClight.build LP64ClightContext.context [] = .ok header)
+      GeneratedMain.InlineRuntimeHeaderClight.build LP64ClightContext.context imports =
+        .ok header)
     (arity : ClosureApplicationHeaderClight.FixedArity) :
     Nonempty
       (ClosureApplicationHeaderClight.FixedHeaderBoundaryCertificate LP64ClightContext.context

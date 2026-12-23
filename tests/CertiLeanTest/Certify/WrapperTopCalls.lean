@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on a body that passes a parameter to a member with object `cases`
@@ -27,8 +28,8 @@ validator accepts; the functions below are examples.
   context: its claim is `ScalarShapedCallRefines` at the module of both, from
   `Closing.Input.CalleeEntryReady.joinMembersRefines_header`, whose kernel `let` check takes the
   call of `toCode` (`JoinMemberCall.check`).
-* `codeNamed` also asks for the length of a `String` parameter, a call that is neither a member
-  nor a function of `lean.h` with a header row, so it stays rejected in phase G.
+* `codeNamed` asks for the length of a `String` parameter. The counted route takes
+  that operation beside the member calls.
 -/
 
 open CertiLean.CompCert.V318.Concrete.Runtime
@@ -82,6 +83,14 @@ def codeNamed (c : Status) (s : String) : Bool :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.WrapperTopCalls.codeNamed (witness hole, without node checks): let _x.9 := CertiLeanTest.Certify.WrapperTopCalls.Status.toCode c.7; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes codeNamed
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean codeNamed
+example := (codeNamed.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := true, arrays := true }
+    _ _ _ _ _ true)
 
 end CertiLeanTest.Certify.WrapperTopCalls

@@ -1596,10 +1596,11 @@ partial def ownedReady (parameters : Array Expr)
         throwError "counted: unexpected profile {profileType}"
       let profileArgs := profileType.getAppArgs
       let code ← mkAppM ``Code.let #[application, next]
+      let callee ← Body.joinedCallee parameters[14]!
       let mut index? := none
       for index in [0:targets] do
         let check ← mkAppM ``BodyModule.checkCall
-          #[profile, module, parameters[11]!, parameters[14]!, mkNatLit index, declaration, code]
+          #[profile, module, parameters[11]!, callee, mkNatLit index, declaration, code]
         if ← Body.kernelTrue check then
           index? := some index
           break

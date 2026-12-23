@@ -137,7 +137,7 @@ def bodyReady (header : Bool) (inputE programE globalsE entryReadyE calleeBodyE 
       let type ← if let some (cellsE, _) := cells? then
           mkAppM ``CompCert.V318.Concrete.Runtime.CalleeBodyReadyWith
             #[certificateE, programE, runtimeE, projectionIdsE, declarations, primitivesE,
-              functionsE, calleeE, mkConst ``Bool.false, staticsE, cellsE,
+              functionsE, ← Body.joinedCallee calleeE, mkConst ``Bool.false, staticsE, cellsE,
               mkConst ``Bool.false, mkConst ``Bool.false, codeE]
         else if counted then
           mkAppM ``CompCert.V318.Concrete.Runtime.CalleeBodyReadyAt

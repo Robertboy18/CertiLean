@@ -594,6 +594,21 @@ theorem validAccess_place (object : ConstructorImage) (objects : List Value)
   validAccess_storeSlots _ _ _ (validAccess_storeObjectFields _ _ _
     (validAccess_storeObjectFields _ _ _ valid))
 
+/-- After `place`, the new block is freeable and has the size word of `malloc`
+(`ConstructorStorage.heap`), at every count. -/
+theorem storage_place (object : ConstructorImage) (objects : List Value) (memory : Memory.State)
+    (references : CertiLean.Runtime.RefCount) :
+    ConstructorStorage references object.objectFields.length object.usizeFields.length
+      object.scalarBytes.length (object.place objects memory) memory.nextBlock :=
+  have keeps {chunk : Clight.MemoryChunk} {offset : Nat → Nat} (start : Nat) (values : List Value)
+      (earlier : Memory.State) := storeSlots_induction (chunk := chunk) (offset := offset)
+    (ConstructorStorage references object.objectFields.length object.usizeFields.length
+      object.scalarBytes.length · memory.nextBlock) start values earlier
+    fun _ _ _ _ _ _ storage stored => storage.store stored (.inr (Int.natCast_nonneg _))
+  have transition := object.allocate_transition memory
+  keeps _ _ _ (keeps _ _ _ (keeps _ _ _
+    (.heap transition.rangePermission_nextBlock transition.sizeWordRead)))
+
 /-- `place` preserves every block of `memory`. -/
 theorem preservesExistingBlocks_place (object : ConstructorImage) (objects : List Value)
     (memory : Memory.State) :

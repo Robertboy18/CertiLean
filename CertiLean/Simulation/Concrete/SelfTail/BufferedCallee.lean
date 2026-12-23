@@ -10,12 +10,12 @@ import CertiLean.Simulation.Concrete.SelfTail.Callee
 /-!
 # The buffered self tail call of a generated function
 
-`GeneratedCallee.selfTailBufferedLetWith` is the located step of a buffered self tail call
+`JoinedCallee.selfTailBufferedLetWith` is the located step of a buffered self tail call
 (`LocatedRecursiveWith.selfTailBufferedLetWith`) of a generated function `callee` at every root
 frame, invariant, list of entry premises and result relation: the placement of the step is the
 callee's own placement, so the step needs only the buffered self tail site
 (`SelfTailBufferedSite`) and the restart of the call at `_start` (`SelfTailRestartWith`).
-`GeneratedCallee.selfTailBufferedFramed` is its framed form, from the restarts of the self tail
+`JoinedCallee.selfTailBufferedFramed` is its framed form, from the restarts of the self tail
 calls (`SelfTailRestart`) at every continuation.
 -/
 
@@ -40,11 +40,11 @@ root and function continuation, when the call restarts at `_start` of the placem
 under `executionContinuation` at that frame, those entry premises and that result relation
 (`restart`, `SelfTailRestartWith`).
 -/
-theorem GeneratedCallee.selfTailBufferedLetWith
+theorem JoinedCallee.selfTailBufferedLetWith
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {primitives : CertiLean.Runtime.Primitives}
-    (callee : GeneratedCallee program runtime)
+    (callee : JoinedCallee program runtime)
     {declaration : LetDecl .impure} {next : Code .impure}
     (site : SelfTailBufferedSite callee.directContext declaration next)
     {functionContinuation executionContinuation :
@@ -80,11 +80,11 @@ no entry premise. A buffered self tail call `site` of `callee` has a framed loca
 (`FramedLocatedRecursive`) at that frame, at every function and execution continuation, when every
 self tail call restarts at `_start` at that frame at every continuation (`restarts`).
 -/
-theorem GeneratedCallee.selfTailBufferedFramed
+theorem JoinedCallee.selfTailBufferedFramed
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {primitives : CertiLean.Runtime.Primitives}
-    (callee : GeneratedCallee program runtime)
+    (callee : JoinedCallee program runtime)
     {declaration : LetDecl .impure} {next : Code .impure}
     (site : SelfTailBufferedSite callee.directContext declaration next)
     {functionContinuation executionContinuation :
@@ -102,6 +102,6 @@ theorem GeneratedCallee.selfTailBufferedFramed
     FramedLocatedRecursive program runtime primitives projectionIds callee.directContext
       callee.lowered functionContinuation executionContinuation targetLocals rootAllocation
       reserved rootMemory returnType sourceJoins sourceResult (.let declaration next) :=
-  GeneratedCallee.selfTailBufferedLetWith callee site (restarts _ _ _)
+  JoinedCallee.selfTailBufferedLetWith callee site (restarts _ _ _)
 
 end CertiLean.CompCert.V318.Concrete.Runtime

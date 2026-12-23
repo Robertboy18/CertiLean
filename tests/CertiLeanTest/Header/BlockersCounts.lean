@@ -12,7 +12,7 @@ import CertiLeanTest.Header.Blockers
 The walk of `CertiLeanCertify.Blockers.blockers?` gives the class `rc` to a nonpersistent
 decrement and to a nonpersistent increment that adds more than `0x10000`, and no class to a
 nonpersistent increment that adds at most `0x10000`, which the counted route takes on the module
-route (`BodyModule.checkAt` at `counted = true`, `CalleeBodyReadyWith.inc`). The bodies are
+route (`BodyModule.checkAt` at `counted = true`, `BodyReadyWith.inc`). The bodies are
 compiled at their definitions (`compiler.postponeCompile false`); the `export` attribute turns off
 borrow inference, so the owned lists of `dropList` and `pairDrop` are dropped with `dec`.
 
@@ -23,6 +23,8 @@ borrow inference, so the owned lists of `dropList` and `pairDrop` are dropped wi
   takes the decrement of an owned object of any kind. With the decrement by two, or with a known
   layout, it has the class `rc`.
 - `pairDrop` has the increment of `pairOf` and the decrement of `dropList`, and no blocker.
+- `applyDrop` has the decrement of `dropList` and an application of its closure parameter: the
+  decrement has the class `rc`, for no route takes both.
 
 `checkAt_rc_inc_nonpersistent` states the node check that the rule follows, for every body: at
 `counted = true`, `BodyModule.checkAt` takes a nonpersistent increment exactly when the profile has
@@ -60,6 +62,18 @@ def pairDrop (x : List Nat) (_l : List Nat) : List Nat × List Nat := (x, x)
 /-- info: some [] -/
 #guard_msgs in
 #eval blockersOf ``pairDrop
+
+set_option compiler.postponeCompile false in
+/-- An application of a closure, with an owned list that the body drops. -/
+@[export certilean_test_blockers_apply_drop]
+def applyDrop (f : List Nat → List Nat) (_l x : List Nat) : List Nat := f x
+
+/-- info: some [("rc", "dec _l (by 1, not persistent)")] -/
+#guard_msgs in
+#eval show CoreM (Option (List (String × String))) from do
+  let env ← getEnv
+  return (blockers? (Scope.of env env (Compiler.LCNF.impureExt.getState env)) ``applyDrop).map
+    (·.toList.map fun blocker => (blocker.kind.text, blocker.node))
 
 /-- An impure body whose first node is an increment, with the count of that increment replaced by
 `count`; any other body unchanged. -/
@@ -134,7 +148,7 @@ theorem checkAt_rc_inc_nonpersistent {program : CheckedProgram} {runtime : Runti
     module.checkAt profile P callee true (.rc next) (.inc objectId count check false rest) =
       (profile.counts.isSome && decide (count ≤ 0x10000) &&
         module.checkAt profile P callee true next rest) := by
-  simp [BodyModule.checkAt, BodyModule.checkAtWith]
+  simp [BodyModule.checkAt, BodyModule.checkAtWith, BodyModule.checkBody]
 
 end
 

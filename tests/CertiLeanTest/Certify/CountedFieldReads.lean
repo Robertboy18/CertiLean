@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Field reads of a parameter before a counted body without an object `cases`
@@ -23,7 +24,8 @@ at the first projection and at the read, and the counted search's `body` below
 evaluation of `BodyModule.validateCountedScalarShaped`, whose `value` node takes the object
 projection (`CountedScalarShapedReadyAt.fieldProjection`). The function is an example: the
 validator and its closing theorem hold for every body of this shape. `zoneShifted`, the same shape
-that calls another function of the module, stays rejected: the route takes call-free bodies only.
+that calls another function of the module, is outside this route, which takes call-free bodies only
+(`certilean_before_passes` pins the rejection); the counted route, one of the last passes, certifies it.
 -/
 
 namespace CertiLeanTest.Certify.CountedFieldReads
@@ -74,6 +76,12 @@ def zoneShifted (time : LocalType) : Zone :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.CountedFieldReads.zoneShifted (witness value (hole), without node checks): let isDst.8 := sproj[3, 0] time.6; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes zoneShifted
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean zoneShifted
+example := (zoneShifted.certified.refines : ∀ value _typed,
+  CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 
 end CertiLeanTest.Certify.CountedFieldReads

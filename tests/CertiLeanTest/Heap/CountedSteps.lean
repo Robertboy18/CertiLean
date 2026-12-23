@@ -213,7 +213,7 @@ headroom `0` (`GivenCountedAt`): the closed calls of `[internalToneDeclaration]`
 entries (`ReadySignaturesAt.countedCallsRefineEntries` on `toneReadySignatures`), so the body of
 `tone` refines with the counts at both ends under them
 (`GivenCountedAt.of_countedCallsRefineEntries`), and its lowered function has one C parameter per
-parameter of `tone` that is not void (`GeneratedCallee.parameters_length`).
+parameter of `tone` that is not void (`JoinedCallee.parameters_length`).
 -/
 theorem tone_givenCountedAt (runtime : Concrete.Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers)

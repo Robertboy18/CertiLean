@@ -32,9 +32,9 @@ drops: increments, non-final decrements and releases.
   refine under the counts and every tie beside the read tie (`TableCallsRefineAt.of_kept`); with
   `ReadTie.dropsKeeps` and `DropsKeeps.and` these are the premises of `DropsKeeps.dropsCallRun` at
   a tie beside the read tie.
-* `ReadTie.ugetOwnedExternal_callRunAt` and `ReadTie.getOwnedExternal_callRunAt`: the owned reads
-  `Array.uget` and `Array.getInternal` under the counts, every tie `other` kept by increments and
-  the read tie (`countedGetOwnedExternal_callRunAt`); `readOp`: the reads and these owned reads;
+* `ReadTie.keepsIncrementZero_and`: a tie `other` kept by increments and the read tie together are
+  kept by increments; `readOp`: the reads and the owned reads `Array.uget`, `Array.getInternal` and
+  `Thunk.get`;
   `definesOps_readOp_of_keptOp`: a program that defines only the reads defines only `readOp`;
   `ReadTie.readCallee_callRunAt` and `ReadTie.tableCallsRefineAt_of_reads`: the calls of the table
   refine there in a program that defines no operation outside `readOp`.
@@ -58,7 +58,7 @@ source heap related to `memory`, the erasure of the object `o` at `a` keeps the 
 `count` in every memory `later` that agrees with `memory` at every block other than that of `a`
 (`agree`): every other object keeps its block, apart from that of `a` by the injectivity of the
 world below `next`. -/
-theorem RouteTieAt.eraseObject
+theorem RouteTieAt.eraseObject {reading : ObjectReading}
     {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} {strings : Prop}
     {ids : ProjectionHeaderClight.Identifiers} {reserved : Block → Prop}
     {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
@@ -101,7 +101,7 @@ theorem RouteTieAt.eraseObject
 /-- The tie of the array route at every count is an entry premise kept by the erasure of a heap
 object with a free of its block (`KeepsRelease`, `RouteTieAt.eraseObject`): the free keeps every
 other block. -/
-theorem RouteTieAt.keepsRelease
+theorem RouteTieAt.keepsRelease {reading : ObjectReading}
     {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} (strings : Prop) :
     KeepsRelease (RouteTieAt count strings) :=
   fun relation lookup freed tied =>
@@ -112,7 +112,7 @@ theorem RouteTieAt.keepsRelease
 heap object by a constructor object paired with a store into that object's block
 (`KeepsReplaceStore`, `GatedRouteTieAt.replaceObject`): the replacement is neither an array nor a
 string nor a forced thunk, and the store keeps every other block. -/
-theorem RouteTieAt.keepsReplaceStore
+theorem RouteTieAt.keepsReplaceStore {reading : ObjectReading}
     {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} (strings : Prop) :
     KeepsReplaceStore (RouteTieAt count strings) := by
   intro _ _ _ _ _ _ _ _ _ _ _ _ relation lookup _ constructor _ storedEquation tied
@@ -127,7 +127,7 @@ theorem RouteTieAt.keepsReplaceStore
 /-- The tie of the array route at every count is an entry premise kept by target-only activity
 that keeps every existing block, for a world that extends the earlier one
 (`KeepsPreserveTarget`, `TieKeeps.preserve` of `RouteTieAt.keeps`). -/
-theorem RouteTieAt.keepsPreserveTarget
+theorem RouteTieAt.keepsPreserveTarget {reading : ObjectReading}
     {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount} (strings : Prop) :
     KeepsPreserveTarget (RouteTieAt count strings) :=
   fun relation extension preserved tied =>
@@ -138,9 +138,11 @@ theorem RouteTieAt.keepsPreserveTarget
 (`ArrayBlock`) at the block of its address in the world `allocation`, with its size and capacity
 and slots related to its elements, and no claim on its `m_rc` word; and, when `strings` holds,
 every string object is a string object of `memory` there (`StringCall.StringTie`) and every forced
-thunk object holds a word related to its value at offset 8 there (`ThunkCall.ThunkTie`). -/
-def ReadTie (strings : Prop) (allocation : BlockAllocation) (state : CertiLean.Runtime.State)
-    (memory : Memory.State) : Prop :=
+thunk object holds a word related to its value at offset 8 there (`ThunkCall.ThunkTie`). At the
+reading `ObjectReading.constant` it says nothing about writes, so it holds of the arrays and strings
+of closed terms, which lie in read-only memory. -/
+def ReadTie [ObjectReading] (strings : Prop) (allocation : BlockAllocation)
+    (state : CertiLean.Runtime.State) (memory : Memory.State) : Prop :=
   RouteTieAt (fun _ => .uncounted) strings allocation state memory
 
 /-- **The read tie survives a change of the count of a heap object.** At a source heap related to
@@ -149,7 +151,8 @@ read tie in the memory `later` that is a store of an `int32` at byte 0 of the bl
 `memory` itself (`effect`): the store keeps every word from byte 4 on, every write and every other
 block (`ArrayBlock.count`), and a string object of the memory after it
 (`stringRep_holds_store_count`) and the word at offset 8 of a forced thunk. -/
-theorem ReadTie.withReferences {strings : Prop} {ids : ProjectionHeaderClight.Identifiers}
+theorem ReadTie.withReferences {reading : ObjectReading} {strings : Prop}
+    {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory later : Memory.State} {a : CertiLean.Runtime.Address}
     {o : CertiLean.Runtime.HeapObject} {references : CertiLean.Runtime.RefCount}
@@ -183,7 +186,8 @@ theorem ReadTie.withReferences {strings : Prop} {ids : ProjectionHeaderClight.Id
     · exact Memory.State.store_agreesAt_of_ne different stored
     · exact Memory.State.AgreesAt.refl _ _
   · obtain ⟨values, block, related⟩ := tied.1 a o size capacity elements found payload
-    exact ⟨values, block.count kept writable False.elim (fun single => by cases single), related⟩
+    exact ⟨values, block.count kept writable (fun _ counted => counted)
+      (fun single => by cases single), related⟩
   · obtain ⟨text, encoded, held⟩ := (tied.2 holds).1 a o size capacity length bytes found payload
     refine ⟨text, encoded, ?_⟩
     rcases effect with ⟨_, stored⟩ | rfl
@@ -200,7 +204,8 @@ theorem ReadTie.withReferences {strings : Prop} {ids : ProjectionHeaderClight.Id
 `n ≤ LEAN_RC_INC_MAX` and its target count write (`KeepsIncrementZero`): a checked increment of a
 tagged value changes nothing, and the increment of a heap object writes its count word or nothing
 (`ReadTie.withReferences`). -/
-theorem ReadTie.keepsIncrementZero (strings : Prop) : KeepsIncrementZero (ReadTie strings) := by
+theorem ReadTie.keepsIncrementZero {reading : ObjectReading} (strings : Prop) :
+    KeepsIncrementZero (ReadTie strings) := by
   intro _ _ _ _ _ _ _ _ _ _ relation _ step effect tied
   cases step with
   | taggedChecked payload =>
@@ -214,7 +219,8 @@ theorem ReadTie.keepsIncrementZero (strings : Prop) : KeepsIncrementZero (ReadTi
 
 /-- The read tie is an entry premise kept by the pair of a non-final source decrement of a heap
 object and its target count write (`KeepsDecrement`, `ReadTie.withReferences`). -/
-theorem ReadTie.keepsDecrement (strings : Prop) : KeepsDecrement (ReadTie strings) := by
+theorem ReadTie.keepsDecrement {reading : ObjectReading} (strings : Prop) :
+    KeepsDecrement (ReadTie strings) := by
   intro _ _ _ _ _ _ _ _ _ _ relation step effect tied
   cases step with
   | heap lookup _ =>
@@ -224,7 +230,8 @@ theorem ReadTie.keepsDecrement (strings : Prop) : KeepsDecrement (ReadTie string
 /-- **The read tie has the laws of the drops** (`DropsKeeps`) at every premise `strings`:
 `RouteTieAt.keeps`, `ReadTie.keepsIncrementZero`, `RouteTieAt.keepsReplaceStore`,
 `ReadTie.keepsDecrement`, `RouteTieAt.keepsRelease` and `RouteTieAt.keepsPreserveTarget`. -/
-theorem ReadTie.dropsKeeps (strings : Prop) (projectionIds : ProjectionHeaderClight.Identifiers) :
+theorem ReadTie.dropsKeeps {reading : ObjectReading} (strings : Prop)
+    (projectionIds : ProjectionHeaderClight.Identifiers) :
     DropsKeeps projectionIds (ReadTie strings) :=
   ⟨RouteTieAt.keeps strings projectionIds, ReadTie.keepsIncrementZero strings,
     RouteTieAt.keepsReplaceStore strings, ReadTie.keepsDecrement strings,
@@ -232,12 +239,12 @@ theorem ReadTie.dropsKeeps (strings : Prop) (projectionIds : ProjectionHeaderCli
 
 /-- **The tie of the array route gives the read tie**: an array object at the count of its header
 is one at the uncounted count (`ArrayBlock.count`). -/
-theorem RouteTie.read {strings : Prop} {allocation : BlockAllocation}
+theorem RouteTie.read {reading : ObjectReading} {strings : Prop} {allocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory : Memory.State}
     (tied : RouteTie strings allocation state memory) : ReadTie strings allocation state memory :=
   ⟨fun address object size capacity elements found payload =>
       (tied.1 address object size capacity elements found payload).imp fun _ held =>
-        ⟨held.1.count (fun _ _ _ => rfl) (fun _ _ => rfl) False.elim
+        ⟨held.1.count (fun _ _ _ => rfl) (fun _ _ => rfl) (fun _ counted => absurd rfl counted)
           (fun single => by cases single),
           held.2⟩,
     tied.2⟩
@@ -272,7 +279,8 @@ every block valid in `memory` (`agrees`), in every world that extends `allocatio
 object keeps its block below the source frontier, the block of `address` keeps its words from byte
 4 on and its writes (`ArrayBlock.count`, `stringRep_holds_store_count`), and every other block is
 kept by the injectivity of the world below `next`. -/
-theorem ReadTie.keepsRetained {strings : Prop} {ids : ProjectionHeaderClight.Identifiers}
+theorem ReadTie.keepsRetained {reading : ObjectReading} {strings : Prop}
+    {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation laterAllocation : BlockAllocation}
     {state finalState : CertiLean.Runtime.State} {address : CertiLean.Runtime.Address}
     {count : Nat} {check : Bool} {n : USize}
@@ -340,8 +348,8 @@ theorem ReadTie.keepsRetained {strings : Prop} {ids : ProjectionHeaderClight.Ide
       obtain ⟨values, block, related⟩ := arrays a _ size capacity elements lookup payload
       refine ⟨values, ?_, fun i he hv => (related i he hv).transport extension⟩
       rw [moved lookup]
-      exact ((block.ofAgreesAt (preserved.agrees _ valid)).count kept writable False.elim
-        (fun single => by cases single)).ofAgreesAt (agrees _ valid)
+      exact ((block.ofAgreesAt (preserved.agrees _ valid)).count kept writable
+        (fun _ counted => counted) (fun single => by cases single)).ofAgreesAt (agrees _ valid)
     · obtain ⟨before, agreement⟩ := other found here
       obtain ⟨values, block, related⟩ := arrays a o size capacity elements before payload
       refine ⟨values, ?_, fun i he hv => (related i he hv).transport extension⟩
@@ -386,7 +394,7 @@ theorem ReadTie.keepsRetained {strings : Prop} {ids : ProjectionHeaderClight.Ide
 /-- **The read tie has the laws of the counted Nat arithmetic** (`NatArithRun.NatArithKeeps`) at
 every premise `strings`: `RouteTieAt.keepsPreserveTarget`, `RouteTieAt.allocateMPZ` and
 `ReadTie.keepsRetained`. -/
-theorem ReadTie.natArithKeeps (strings : Prop) :
+theorem ReadTie.natArithKeeps [ObjectReading] (strings : Prop) :
     CertiLean.Tactic.Header.NatArithRun.NatArithKeeps (ReadTie strings) :=
   ⟨RouteTieAt.keepsPreserveTarget strings,
     fun n _ _ _ _ _ _ _ tied relation preserved extension =>
@@ -408,74 +416,19 @@ open CertiLean.Source.Claim (ArrayFields)
 open CertiLean.Source.Model (ArrayOp)
 open Lean.Compiler.LCNF (Decl)
 
-/-- **The external call step of `Array.uget` under the counts and the read tie.** For every tie
-`other` kept by increments, `lean_array_uget` on the array and the `USize` index `w`,
-`w.toNat < n`, has an `ExternalCallRunAt` under the counts, `other` and the read tie
-(`countedGetOwnedExternal_callRunAt`, `ReadTie.keepsIncrementZero`). -/
-theorem ReadTie.ugetOwnedExternal_callRunAt
+/-- A tie kept by increments and the read tie together are kept by increments. -/
+theorem ReadTie.keepsIncrementZero_and {reading : ObjectReading}
     {other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (otherKeeps : KeepsIncrementZero other) (strings : Prop)
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
-    (includes : ContractLayer.IncludesOf [Contract.arrayUgetEntry] runtime ghost)
-    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
-    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
-    {n c : Nat} {elements : List CertiLean.Runtime.Value} (found : state.heap a = some o)
-    (payload : o.payload = .array n c elements) {w : UInt64} (below : w.toNat < n)
-    (got : elements[w.toNat]? = some result)
-    (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
-    (typed : resultTyped result) :
-    ExternalCallRunAt
-      (WithCounts 0 fun allocation state memory =>
-        other allocation state memory ∧ ReadTie strings allocation state memory)
-      program runtime projectionIds Contract.arrayUgetEntry.external parameterTypes resultTyped
-      [.heap a, .scalar (.usize w)] state finalState result :=
-  countedGetOwnedExternal_callRunAt (fun tied => tied.2.1)
-    (fun relation small step effect tied =>
-      ⟨otherKeeps relation small step effect tied.1,
-        ReadTie.keepsIncrementZero strings relation small step effect tied.2⟩)
-    includes found payload below got increment (.scalar (.usize w))
-    (.long (UInt64.ofNat w.toNat))
-    (fun _ _ related => by
-      obtain ⟨representation, -⟩ := related
-      cases representation
-      simp)
-    (fun _ _ _ _ fields loaded incremented =>
-      ⟨_, n, c, w.toNat, rfl, fields, below, loaded, incremented⟩) typed
-
-/-- **The external call step of `Array.getInternal` under the counts and the read tie.** The same
-for `lean_array_fget` on the array and the boxed index (`countedGetOwnedExternal_callRunAt`). -/
-theorem ReadTie.getOwnedExternal_callRunAt
-    {other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (otherKeeps : KeepsIncrementZero other) (strings : Prop)
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
-    (includes : ContractLayer.IncludesOf [Contract.arrayFgetEntry] runtime ghost)
-    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
-    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
-    {n c : Nat} {elements : List CertiLean.Runtime.Value} (found : state.heap a = some o)
-    (payload : o.payload = .array n c elements) {i : Nat} (below : i < n)
-    (got : elements[i]? = some result)
-    (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
-    (typed : resultTyped result) :
-    ExternalCallRunAt
-      (WithCounts 0 fun allocation state memory =>
-        other allocation state memory ∧ ReadTie strings allocation state memory)
-      program runtime projectionIds Contract.arrayFgetEntry.external parameterTypes resultTyped
-      [.heap a, .tagged i] state finalState result :=
-  countedGetOwnedExternal_callRunAt (fun tied => tied.2.1)
-    (fun relation small step effect tied =>
-      ⟨otherKeeps relation small step effect tied.1,
-        ReadTie.keepsIncrementZero strings relation small step effect tied.2⟩)
-    includes found payload below got increment (.tagged i)
-    (.long (taggedWord i))
-    (fun _ _ related => by obtain ⟨representation, -⟩ := related; cases representation; rfl)
-    (fun _ _ _ _ fields loaded incremented =>
-      ⟨_, n, c, i, rfl, fields, below, loaded, incremented⟩) typed
+    (otherKeeps : KeepsIncrementZero other) (strings : Prop) :
+    KeepsIncrementZero fun allocation state memory =>
+      other allocation state memory ∧ ReadTie strings allocation state memory :=
+  fun relation small step effect tied =>
+    ⟨otherKeeps relation small step effect tied.1,
+      ReadTie.keepsIncrementZero strings relation small step effect tied.2⟩
 
 /-- The reads of the table under the counts: the reads that keep the state (`keptOp`) and the
-owned reads `getInternal` and `uget`. -/
-def readOp (op : ArrayOp) : Bool := keptOp op || op matches .getInternal | .uget
+owned reads `getInternal`, `uget` and `thunkGet`, which give the caller a reference. -/
+def readOp (op : ArrayOp) : Bool := keptOp op || op matches .getInternal | .uget | .thunkGet
 
 /-- **A program that defines only the reads of the table defines only the reads under the
 counts.** `definesOps` finds no operation outside `keptOp` only if it finds none outside
@@ -494,11 +447,12 @@ theorem definesOps_readOp_of_keptOp {program : CheckedProgram}
       ⟨op, by simp [notKept], identifier, fundef, named, member⟩)) Bool.false_ne_true
 
 /-- **The call step of every read of the table under the counts and the read tie.** The reads that
-keep the state (`keptOp`, `keptCallee_callRunAt` at `ReadTie.route`) and the owned reads
-`getInternal` and `uget` (`ReadTie.getOwnedExternal_callRunAt`,
-`ReadTie.ugetOwnedExternal_callRunAt`) have a `FundefCallRunAt` of their callee under the counts,
-every tie `other` kept by increments and the read tie. -/
-theorem ReadTie.readCallee_callRunAt
+keep the state (`keptOp`, `keptCallee_callRunAt`) and the owned reads
+`getInternal`, `uget` and `thunkGet` (`getOwnedExternal_callRunAt`, `ugetOwnedExternal_callRunAt`,
+`ThunkCall.thunkGetExternal_callRunAt`, at `ReadTie.keepsIncrementZero_and`) have a
+`FundefCallRunAt` of their callee under the counts, every tie `other` kept by increments and the
+read tie. -/
+theorem ReadTie.readCallee_callRunAt {reading : ObjectReading}
     {other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (otherKeeps : KeepsIncrementZero other) {strings : Prop}
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -516,26 +470,34 @@ theorem ReadTie.readCallee_callRunAt
       program runtime projectionIds (callee op) (calleeParameters op) resultTyped
       (presentBy op.dropped values) state finalState result := by
   by_cases kept : keptOp op = true
-  · exact keptCallee_callRunAt includes op kept (fun tied => (tied.2.2.route tied.1).1)
+  · exact keptCallee_callRunAt includes op kept (fun tied => tied.2.2.1)
       (fun string => fun tied => (tied.2.2.2 (used string)).1) step typed
   have fget := includes.one Contract.arrayFgetEntry (by simp [arrayEntries])
   have uget := includes.one Contract.arrayUgetEntry (by simp [arrayEntries])
+  have thunk := includes.one Contract.thunkGetEntry (by simp [arrayEntries])
   cases op <;> first | exact absurd rfl kept | exact absurd read (by decide) | skip
   case getInternal =>
     obtain ⟨_, _, _, _, _, _, _, _, rfl, found, payload, below, got, -, increment⟩ := step
-    exact (ReadTie.getOwnedExternal_callRunAt otherKeeps strings fget found payload below got
-      increment typed).fundefCallRunAt _ _
+    exact (getOwnedExternal_callRunAt (fun tied => tied.2.1)
+      (ReadTie.keepsIncrementZero_and otherKeeps strings) fget found payload below got increment
+      typed).fundefCallRunAt _ _
   case uget =>
     obtain ⟨_, _, _, _, _, _, _, _, rfl, found, payload, below, got, -, increment⟩ := step
-    exact (ReadTie.ugetOwnedExternal_callRunAt otherKeeps strings uget found payload below got
-      increment typed).fundefCallRunAt _ _
+    exact (ugetOwnedExternal_callRunAt (fun tied => tied.2.1)
+      (ReadTie.keepsIncrementZero_and otherKeeps strings) uget found payload below got increment
+      typed).fundefCallRunAt _ _
+  case thunkGet =>
+    obtain ⟨_, _, _, _, rfl, found, payload, -, increment⟩ := step
+    exact (ThunkCall.thunkGetExternal_callRunAt (fun tied => (tied.2.2 (used rfl)).2)
+      (ReadTie.keepsIncrementZero_and otherKeeps strings) thunk found payload increment
+      typed).fundefCallRunAt _ _
 
 /-- **The reads of the `Array` table refine under the counts and the read tie, owned reads
 included.** In every program that defines no operation of the table other than the reads and the
-owned reads `getInternal` and `uget` (`changes`), the calls of the table refine under the counts,
-every tie `other` kept by increments and the read tie (`TableCallsRefineAt.of_runs` at
+owned reads `getInternal`, `uget` and `thunkGet` (`changes`), the calls of the table refine under
+the counts, every tie `other` kept by increments and the read tie (`TableCallsRefineAt.of_runs` at
 `ReadTie.readCallee_callRunAt`). -/
-theorem ReadTie.tableCallsRefineAt_of_reads
+theorem ReadTie.tableCallsRefineAt_of_reads [reading : ObjectReading]
     {other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (otherKeeps : KeepsIncrementZero other)
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -588,11 +550,12 @@ table are `callee op` (`defines`) and that defines no operation of the table oth
 (`changes`), at every runtime that includes the contracts of `arrayEntries` (`includes`), the calls
 of the table refine (`TableCallsRefineAt`) under the counts (`WithCounts 0`) and every tie `other`
 beside the read tie at `StringsDefined program`, at every call relation within the closed calls of
-`P` over `primitives` with the `Array` calls (`closed`): `TableCallsRefineAt.of_kept`, whose array
-tie is `ReadTie.route` and whose string tie is the one of the read tie. With
+`P` over `primitives` with the `Array` calls (`closed`): `TableCallsRefineAt.of_kept`, whose ties
+are those of the read tie. With
 `ReadTie.dropsKeeps` and `DropsKeeps.and` it is the premise `arrays` of
 `DropsKeeps.dropsCallRun`. -/
 theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.arrayCallsRefineAt
+    {reading : ObjectReading}
     {other : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
@@ -614,7 +577,7 @@ theorem _root_.CertiLean.Tactic.Certify.ArrayCall.ReadTie.arrayCallsRefineAt
         other allocation state memory ∧ ReadTie (StringsDefined program) allocation state memory)
       program runtime projectionIds P primitives directContext caller R :=
   TableCallsRefineAt.of_kept includes defines closed changes
-    (fun tied => (tied.2.2.route tied.1).1) fun defined => fun tied => (tied.2.2.2 defined).1
+    (fun tied => tied.2.2.1) fun defined => fun tied => (tied.2.2.2 defined).1
 
 /--
 **The members of a module with checked drops and `Array` calls refine under the read tie.**

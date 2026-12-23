@@ -204,9 +204,9 @@ A cases body of `casesReturn? parameters tag` with the position `index` and the 
 entry of `statics`, under `Primitives.withGroundStatics statics.staticAddress` of every primitives
 with its calls closed over every module `P`, entered in the state `entryState` that binds
 `parameters` to `arguments` (`bindParams`) from `state`, whose argument at position `index` has
-the tag `tag` in `state` and whose heap holds an uncounted object at the address of the name: the
-body selects the arm for `tag`, returns that address, and ends in a state with the heap and the
-frontier of `state`.
+the tag `tag` in `state`, below `2 ^ 32` where the primitives have that bound (`small`), and whose
+heap holds an uncounted object at the address of the name: the body selects the arm for `tag`,
+returns that address, and ends in a state with the heap and the frontier of `state`.
 -/
 theorem casesReturn?_run {primitives : CertiLean.Runtime.Primitives} {statics : GroundStatics}
     (P : List (Decl .impure)) {parameters : List (Param .impure)} {code : Code .impure}
@@ -221,7 +221,8 @@ theorem casesReturn?_run {primitives : CertiLean.Runtime.Primitives} {statics : 
           (CertiLean.Runtime.model
             ((primitives.withGroundStatics statics.staticAddress).closeCalls P))
           parameters arguments state = some entryState)
-    (tagged : discriminant.caseTag? state = some tag) {object : CertiLean.Runtime.HeapObject}
+    (tagged : discriminant.caseTag? state = some tag)
+    (small : primitives.smallTags = true → tag < 2 ^ 32) {object : CertiLean.Runtime.HeapObject}
     (lookup : state.heap (statics.address name) = some object)
     (uncounted : object.header.references = .uncounted) :
     ∃ bodyState : CertiLean.Runtime.State,
@@ -252,8 +253,9 @@ theorem casesReturn?_run {primitives : CertiLean.Runtime.Primitives} {statics : 
       obtain ⟨bodyState, run, bodyHeap, bodyNext⟩ :=
         readReturn?_run P read member entryLookup uncounted
       exact ⟨bodyState,
-        .cases discriminantRead ((CertiLean.Runtime.Value.caseTag?_eq_of_heap_eq entryHeap).trans
-          tagged) selected run, bodyHeap.trans entryHeap, bodyNext.trans entryNext⟩
+        .cases discriminantRead (CertiLean.Runtime.Value.readTag?_of_caseTag?
+          ((CertiLean.Runtime.Value.caseTag?_eq_of_heap_eq entryHeap).trans tagged) small) selected
+          run, bodyHeap.trans entryHeap, bodyNext.trans entryNext⟩
     · cases returns
   · rename_i declaration cases
     split at returns
@@ -279,8 +281,8 @@ theorem casesReturn?_run {primitives : CertiLean.Runtime.Primitives} {statics : 
             P (Array.isEmpty_iff.mp empty) read member
               entryLookup uncounted
         exact ⟨bodyState,
-          .joinPoint (.cases discriminantRead
-            ((CertiLean.Runtime.Value.caseTag?_eq_of_heap_eq entryHeap).trans tagged)
+          .joinPoint (.cases discriminantRead (CertiLean.Runtime.Value.readTag?_of_caseTag?
+            ((CertiLean.Runtime.Value.caseTag?_eq_of_heap_eq entryHeap).trans tagged) small)
             selected run), bodyHeap.trans entryHeap, bodyNext.trans entryNext⟩
       · cases returns
     · cases returns
@@ -441,6 +443,6 @@ theorem GroundCallRefinesFrom.groundReturnAt_cases {program : CheckedProgram}
     casesReturn?_run (primitives := Source.Model.prims) (state := Source.Model.enter state)
       [declaration] returns member argument bound
       ((CertiLean.Runtime.Value.caseTag?_eq_of_heap_eq (state := state)
-        (other := Source.Model.enter state) rfl).trans tagged) lookup uncounted
+        (other := Source.Model.enter state) rfl).trans tagged) nofun lookup uncounted
 
 end CertiLean.EndToEnd

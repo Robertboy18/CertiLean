@@ -168,7 +168,8 @@ object field of the heap is an object and at which the values are cells of the c
 assumed of the callee's parameters, against the counted calls closed over the annotated program,
 and the result kinds of those calls, at the precondition `pre := fun _ _ => True`, under primitives
 that keep the locals, the kinds and `FieldsObjects`, with the owned parameter `p` pending. -/
-theorem viaWrap_fields (primitives : Primitives) (hkeeps : primitives.KeepsLocals)
+theorem viaWrap_fields (primitives : Primitives) (plain : primitives.smallTags = false)
+    (hkeeps : primitives.KeepsLocals)
     (hprims : primitives.FitsKinds) (hfields : primitives.KeepsFields)
     {ok : Value → Prop} (hok : ∀ result, ok result → result.IsObject)
     (function : Name) (values : List Value)
@@ -194,7 +195,7 @@ theorem viaWrap_fields (primitives : Primitives) (hkeeps : primitives.KeepsLocal
     (owned := fun _ values => values.take 1) (borrowed := fun _ _ => [])
     (scalar := fun _ => false) (tagged := fun _ => true) (lets := fun _ => false)
     (calls := fun _ => none) (pending := fun _ => [uniqFVarId 1]) (pre := fun _ _ => True)
-    (ctors := forwardCtors) (jumps := fun _ _ _ => True) wrap_annotated (by decide)
+    (ctors := forwardCtors) (jumps := fun _ _ _ => True) plain wrap_annotated (by decide)
     (outsideMove_outside primitives ok) viaWrap_annotated.2.2
     (fun d hd => by
       simp only [wrapCasesProgram, List.mem_cons, List.mem_nil_iff, or_false] at hd
@@ -258,7 +259,7 @@ example (values : List Value)
         wrapProgram.decls (outsideMove Model.prims Value.IsObject).call
         Model.enter Model.leave `viaWrap values state state' result →
       result.IsObject := fun state state' result hstate h =>
-  And.left ((viaWrap_fields Model.prims prims_keepsLocals prims_fitsKinds prims_keepsFields
+  And.left ((viaWrap_fields Model.prims rfl prims_keepsLocals prims_fitsKinds prims_keepsFields
     (fun _ h => h) `viaWrap values htyped).2 state state' result
       ⟨hstate, by
         have hnone : (forwardCtors.lookup `viaWrap).isNone = true := by decide +kernel
@@ -271,7 +272,8 @@ example (values : List Value)
 accepts the three bodies, which have no `cases`): the same contract with no premise on the
 `cases`, the `cases c` that the annotation adds after the call of `wrap` included, under
 primitives that also keep the layouts. -/
-theorem viaWrap_fieldsLayouts (primitives : Primitives) (hkeeps : primitives.KeepsLocals)
+theorem viaWrap_fieldsLayouts (primitives : Primitives) (plain : primitives.smallTags = false)
+    (hkeeps : primitives.KeepsLocals)
     (hprims : primitives.FitsKinds) (hfields : primitives.KeepsFields)
     (hlayouts : primitives.KeepsLayouts) {ok : Value → Prop}
     (hok : ∀ result, ok result → result.IsObject) (function : Name) (values : List Value)
@@ -301,7 +303,7 @@ theorem viaWrap_fieldsLayouts (primitives : Primitives) (hkeeps : primitives.Kee
     (owned := fun _ values => values.take 1) (borrowed := fun _ _ => [])
     (scalar := fun _ => false) (tagged := fun _ => true) (lets := fun _ => false)
     (calls := fun _ => none) (pending := fun _ => [uniqFVarId 1]) (pre := fun _ _ => True)
-    (ctors := forwardCtors) (layouts := fun _ _ => none) (types := []) wrap_annotated
+    (ctors := forwardCtors) (layouts := fun _ _ => none) (types := []) plain wrap_annotated
     (by decide) (outsideMove_outside primitives ok) viaWrap_annotated.2.2
     (fun d hd => by
       simp only [wrapCasesProgram, List.mem_cons, List.mem_nil_iff, or_false] at hd
@@ -369,7 +371,7 @@ example (values : List Value)
         wrapProgram.decls (outsideMove Model.prims Value.IsObject).call
         Model.enter Model.leave `viaWrap values state state' result →
       result.IsObject := fun state state' result hstate h =>
-  And.left ((viaWrap_fieldsLayouts Model.prims prims_keepsLocals prims_fitsKinds
+  And.left ((viaWrap_fieldsLayouts Model.prims rfl prims_keepsLocals prims_fitsKinds
     prims_keepsFields prims_keepsLayouts (fun _ h => h) `viaWrap values htyped).2 state state'
       result ⟨hstate, by
         have hnone : (forwardCtors.lookup `viaWrap).isNone = true := by decide +kernel

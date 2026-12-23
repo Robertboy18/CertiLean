@@ -157,8 +157,57 @@ def free (m : Memory.State) (b : Block) :
 
 open CertiLean.Runtime (SpecialTag)
 
+/-- The words that the release of a thunk or a reference drops unless they are null
+(`nullableWords`), from the `m_tag` `tag` of its block. -/
+def cellWords? (tag : Nat) :
+    Option { words : List Nat //
+      ∃ kind, nullableWords kind = some words ∧ tag = SpecialTag.encode kind } :=
+  if h : tag = SpecialTag.encode .thunk then some ⟨[1, 0], .thunk, rfl, h⟩
+  else if h : tag = SpecialTag.encode .ref then some ⟨[0], .ref, rfl, h⟩
+  else none
+
+/-- The 64-bit integer of a read, 0 when it gives another value. -/
+private def longOf : Option Value → UInt64
+  | some (.long word) => word
+  | _ => 0
+
+/-- The 32-bit integer of a read, 0 when it gives another value. -/
+private def intOf : Option Value → UInt32
+  | some (.int word) => word
+  | _ => 0
+
+/-- `SizedBlock` is decided by reading its words: the capacity, the size word and, of a scalar
+array, the size of an element. -/
+instance (kind : SpecialTag) (m : Memory.State) (b : Block) : Decidable (SizedBlock kind m b) :=
+  let capacity := longOf (m.load .int64 b 16)
+  let other := intOf (Memory.dereferenceLocation ProjectionHeaderClight.signedIntType m b
+    Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8))
+  match kind with
+  | .string => decidable_of_iff
+      (m.load .int64 b 16 = some (.long capacity) ∧
+        m.load .int64 b (-8) = some (.long (32 + capacity)))
+      ⟨fun words => ⟨_, words⟩, fun ⟨_, words⟩ => by
+        simp only [capacity, words.1, longOf, words.2, and_self]⟩
+  | .array => decidable_of_iff
+      (m.load .int64 b 16 = some (.long capacity) ∧
+        m.load .int64 b (-8) = some (.long (24 + 8 * capacity)))
+      ⟨fun words => ⟨_, words⟩, fun ⟨_, words⟩ => by
+        simp only [capacity, words.1, longOf, words.2, and_self]⟩
+  | .scalarArray => decidable_of_iff
+      (Memory.dereferenceLocation ProjectionHeaderClight.signedIntType m b
+          Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8) = some (.int other) ∧
+        m.load .int64 b 16 = some (.long capacity) ∧
+          m.load .int64 b (-8) = some (.long (24 + (other &&& 0x7f).toUInt64 * capacity)))
+      ⟨fun words => ⟨_, _, words⟩, fun ⟨_, _, field, words⟩ => by
+        unfold Memory.dereference at field
+        simp only [other, capacity, field, words.1, intOf, longOf, words.2, and_self]⟩
+  | .closure | .structArray | .mpz | .thunk | .task | .ref | .promise | .external | .reserved =>
+      isTrue trivial
+
 /-- Follow the runtime deletion worklist, including children of different kinds. Each
-successful branch constructs the corresponding dispatcher proof on the actual memory. -/
+successful branch constructs the corresponding dispatcher proof on the actual memory. A string, an
+array and a scalar array are freed only when the size that the C computes from the capacity is the
+size of the block (`SizedBlock`). -/
 def cascade : Nat → (m : Memory.State) → (todo : List Block) →
     Option { m' // Cascade m todo m' }
   | _, m, [] => some ⟨m, .done⟩
@@ -175,10 +224,18 @@ def cascade : Nat → (m : Memory.State) → (todo : List Block) →
     else if h : tag = SpecialTag.encode .array then
       let ⟨.long n, size⟩ ← (m.load .int64 b 8).attach | none
       let ⟨(mid, next), drops⟩ ← (fieldDrops? b 2 n.toNat m todo).attach
+      if sized : SizedBlock .array mid b then
+        let ⟨after, freed⟩ ← (mid.mallocFree b).attach
+        let ⟨last, rest⟩ ← cascade fuel after next
+        return ⟨last, .array (.intro (headerField?_sound (h ▸ read)) size
+          (fieldDrops?_sound drops) sized freed) rest⟩
+      else none
+    else if let some ⟨words, cell⟩ := cellWords? tag then
+      let ⟨(mid, next), drops⟩ ← (nullableDrops? b words m todo).attach
       let ⟨after, freed⟩ ← (mid.mallocFree b).attach
       let ⟨last, rest⟩ ← cascade fuel after next
-      return ⟨last, .array (.intro (headerField?_sound (h ▸ read)) size
-        (fieldDrops?_sound drops) freed) rest⟩
+      return ⟨last, .cell (cell.elim fun _ ⟨slots, same⟩ => .intro slots
+        (headerField?_sound (same ▸ read)) (nullableDrops?_sound drops) freed) rest⟩
     else if tag ≤ RuntimeLimits.lean64.maxCtorTag then
       let ⟨(mid, next), step⟩ ← (constructorRelease? m b todo).attach
       let ⟨last, rest⟩ ← cascade fuel mid next
@@ -189,9 +246,15 @@ def cascade : Nat → (m : Memory.State) → (todo : List Block) →
       if h : tag = SpecialTag.encode .mpz then
         return ⟨last, .mpz (.intro (headerField?_sound (h ▸ read)) freed) rest⟩
       else if h : tag = SpecialTag.encode .string then
-        return ⟨last, .scalar (.intro (.inl rfl) (headerField?_sound (h ▸ read)) freed) rest⟩
+        if sized : SizedBlock .string m b then
+          return ⟨last, .scalar (.intro (.inl rfl) (headerField?_sound (h ▸ read)) sized freed)
+            rest⟩
+        else none
       else if h : tag = SpecialTag.encode .scalarArray then
-        return ⟨last, .scalar (.intro (.inr rfl) (headerField?_sound (h ▸ read)) freed) rest⟩
+        if sized : SizedBlock .scalarArray m b then
+          return ⟨last, .scalar (.intro (.inr rfl) (headerField?_sound (h ▸ read)) sized freed)
+            rest⟩
+        else none
       else none
 
 /-- The direct cold entry and the cold branch of a decrement use the same

@@ -65,6 +65,12 @@ class ExternsTest(unittest.TestCase):
     def test_lost_listed_claim(self):
         self.rejects("M p lost claim p.certified.refines_trees", lambda by: by["p"].pop("listedClaims"))
 
+    def test_closures_run(self):
+        row = {"role": "refines", "theorem": "a.certified.refines", "reported": True,
+               "hypotheses": ["CalleesRun"], "arguments": True, "built": ["a._lam_0"]}
+        printed = self.compare(lambda by: by["a"].update(closuresRun=[row]))
+        self.assertIn("review M a closures run of a.certified.refines None -> (True, ['a._lam_0'])", printed)
+
     def test_new_premise(self):
         self.rejects("1 regressions\nM p new premise of p.certified.refines: CountsReady entry",
                      lambda by: by["p"]["premises"].append("CountsReady entry"))

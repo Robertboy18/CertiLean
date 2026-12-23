@@ -22,7 +22,11 @@ fields are all boxed scalars:
 * `ToClight.GroundWord.Encodes environment embedding value word`: the word `word` holds the object
   field `value` in the block embedding `embedding`: a tagged scalar as its boxed word, a heap
   address below the source frontier as the address of a global whose block the embedding maps the
-  address to;
+  address to; `ToClight.GroundWord.Encodes.load`: a memory word that holds `word` represents
+  `value`;
+* `Program.Certificate.groundConstructorObject_blockRelation`: the block of a `const` constructor
+  static represents every uncounted constructor object with its tag and `m_other`, the object
+  fields that its words hold, and any `size_t` fields and scalar bytes with the size of its words;
 * `Program.Certificate.persistentConstructor?_blockRelation`: in the initial memory of an LP64
   complete-program certificate, the block of a static that `persistentConstructor?` reads with a
   tag at most `RuntimeLimits.lean64.maxCtorTag` and one object field per word is valid; the
@@ -219,7 +223,70 @@ def GroundWord.Encodes (environment : CertiLean.CompCert.V318.Concrete.Global.En
           some (embedding.toBlock location)
   | _, _ => False
 
+open CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime in
+/-- A memory word that holds the word `word` of a static (`GroundWordReadback`) represents every
+value that `word` holds in the block embedding `embedding` (`GroundWord.Encodes`). -/
+theorem GroundWord.Encodes.load {environment : Global.Environment}
+    {sourceNext : SourceAddress} {targetNext : Block}
+    {embedding : BlockEmbedding sourceNext targetNext} {field : SourceValue} {word : GroundWord}
+    (encoded : GroundWord.Encodes environment embedding field word)
+    {memory : Memory.State} {block : Block} {offset : Int}
+    (readback : Global.GroundWordReadback memory environment LP64ClightContext.sourceIdentifier
+      block offset word) :
+    ∃ value, EmbeddedValueRelation embedding field value ∧
+      memory.load .int64 block offset = some value := by
+  cases field with
+  | tagged payload =>
+    cases word with
+    | address target => simp [GroundWord.Encodes, GroundWord.boxed?] at encoded
+    | number value =>
+      simp only [GroundWord.Encodes, GroundWord.boxed?] at encoded
+      by_cases shape : value % 2 = 1 ∧ value / 2 <
+          CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64
+      · rw [ite_eq_left shape, Option.some.injEq] at encoded
+        subst encoded
+        refine ⟨.long (taggedWord (value / 2)), ⟨.tagged _ shape.2, trivial⟩, ?_⟩
+        have value_eq : 2 * (value / 2) + 1 = value := by omega
+        simp only [Global.GroundWordReadback] at readback
+        simp only [taggedWord, value_eq]
+        exact readback
+      · rw [ite_eq_right shape] at encoded
+        cases encoded
+  | heap address =>
+    cases word with
+    | number value => exact encoded.elim
+    | address target =>
+      obtain ⟨below, targetSymbol⟩ := encoded
+      obtain ⟨targetBlock, readSymbol, load⟩ := readback
+      rw [targetSymbol, Option.some.injEq] at readSymbol
+      subst readSymbol
+      rw [Offset.ofInt_zero] at load
+      exact ⟨.pointer (embedding.toBlock address) Offset.zero, ⟨.heap address, below⟩, load⟩
+  | scalar scalar => exact encoded.elim
+
 end CertiLean.EmitC.ToClight
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime
+
+/-- The header relation of a constructor block depends on the numbers of object fields, `size_t`
+fields and scalar bytes only through the size of the block. -/
+theorem ConstructorHeaderRelation.ofBlockBytes {header : CertiLean.Runtime.Header}
+    {objectFields usizeFields scalarBytes : Nat} {memory : Memory.State} {block : Block}
+    (relation :
+      ConstructorHeaderRelation header objectFields usizeFields scalarBytes memory block)
+    {objects usizes scalars : Nat}
+    (same :
+      constructorBlockBytes objects usizes scalars =
+        constructorBlockBytes objectFields usizeFields scalarBytes) :
+    ConstructorHeaderRelation header objects usizes scalars memory block where
+  rcRead := relation.rcRead
+  headerWordRead := by rw [same]; exact relation.headerWordRead
+  storage := by
+    rcases relation.storage with ⟨freeable, word⟩ | ⟨uncounted, readable, readOnly⟩
+    · exact .heap (by rw [same]; exact freeable) (by rw [same]; exact word)
+    · exact .persistent uncounted (by rw [same]; exact readable) readOnly
+
+end CertiLean.CompCert.V318.Concrete.Runtime
 
 namespace CertiLean.EmitC.Program
 
@@ -247,6 +314,87 @@ variable
 
 include moduleName declarationNames output resolved runtime header main certificate memory
     initialized
+
+/--
+**The block of a `const` constructor static represents every constructor object that its words
+hold.** In the initial memory of an LP64 complete-program certificate, `block` is the block of the
+`const lean_ctor_object` global `definition`, whose initializer `GroundObject.ofInitializer?` reads
+as the header `objectHeader`, with `m_rc = 0` and `m_cs_sz = 8 + 8 * words.length`, and the words
+`words`. For object fields `fields`, `m_other` of them, each represented in the block embedding
+`embedding` by the word at its offset `8 + 8 * i` (`held`), and any `size_t` fields `usizes` and
+scalar bytes `bytes` with which the object has the size of the words (`size_eq`), the block
+represents the uncounted constructor object with the tag and `m_other` of `objectHeader` and these
+fields (`EmbeddedConstructorBlockRelation`), in persistent storage
+(`Certificate.groundConstructorObject_headerRelation`). The contents of the `size_t` and scalar
+area are not part of this relation.
+-/
+theorem Certificate.groundConstructorObject_blockRelation
+    {definition : Surface.GlobalDefinition} {initializer : Surface.Initializer}
+    {objectHeader : ToClight.ObjectHeader} {words : List ToClight.GroundWord}
+    (itemMember : .globalDefinition definition ∈ certificate.surfaceUnit.items)
+    (type_eq : definition.type = .named "lean_ctor_object")
+    (const_eq : definition.const = true)
+    (initializer_eq : definition.initializer = some initializer)
+    (read :
+      ToClight.GroundObject.ofInitializer?
+          (ToClight.surfaceSizeOf LP64ClightContext.sourceIdentifier) "lean_ctor_object"
+          initializer =
+        some (.constructor objectHeader words))
+    (conditions : objectHeader.referenceCount = 0 ∧ objectHeader.other ≤ words.length)
+    (compactSize_eq : objectHeader.compactSize = 8 + 8 * words.length)
+    {block : Block}
+    (symbol :
+      (ofProgram certificate.program).findSymbol
+          (LP64ClightContext.sourceIdentifier definition.name) = some block)
+    {fields : List SourceValue} {usizes : List UInt64} {bytes : List UInt8}
+    (length_eq : fields.length = objectHeader.other)
+    (size_eq :
+      constructorBlockBytes fields.length usizes.length bytes.length =
+        Int.ofNat (8 + 8 * words.length))
+    {sourceNext : SourceAddress} {targetNext : Block}
+    (embedding : BlockEmbedding sourceNext targetNext)
+    (held :
+      ∀ (index : Nat) (field : SourceValue), fields[index]? = some field →
+        ∃ value, EmbeddedValueRelation embedding field value ∧
+          memory.load .int64 block (8 + 8 * index) = some value)
+    (ids : ProjectionHeaderClight.Identifiers) :
+    EmbeddedConstructorBlockRelation ids embedding
+      { references := .uncounted, tag := objectHeader.tag, other := objectHeader.other }
+      fields usizes bytes memory block := by
+  obtain ⟨identifier, headerBlock, identifier_eq, headerSymbol, valid, headerRelation⟩ :=
+    certificate.groundConstructorObject_headerRelation initialized itemMember type_eq const_eq
+      initializer_eq read conditions compactSize_eq
+  cases identifier_eq
+  rw [symbol, Option.some.injEq] at headerSymbol
+  subst headerSymbol
+  have fits := ToClight.GroundObject.constructor_fits read
+  simp only [ToClight.ObjectHeader.fits, Bool.and_eq_true, decide_eq_true_eq] at fits
+  obtain ⟨⟨⟨-, -⟩, otherFits⟩, tagFits⟩ := fits
+  have relation :
+      ConstructorHeaderRelation
+        { references := .uncounted, tag := objectHeader.tag, other := objectHeader.other }
+        fields.length usizes.length bytes.length memory block :=
+    headerRelation.ofBlockBytes (size_eq.trans (constructorBlockBytes_words conditions.2).symm)
+  exact {
+    layout := {
+      validBlock := valid
+      tagFits := Nat.lt_of_lt_of_le tagFits (by decide)
+      tagRead := DecRefRuntimeLayer.tagRead_of_headerLoad relation.headerWordRead tagFits
+      objectFieldRead := by
+        intro index sourceValue fieldAt
+        obtain ⟨value, related, load⟩ := held index sourceValue fieldAt
+        have below := (List.getElem?_eq_some_iff.mp fieldAt).1
+        refine ⟨value, related.representation, ?_⟩
+        unfold Memory.dereference
+        simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
+          ObjectHeaderIdentifiers.objectPointerType, accessMode]
+        rw [constructorObjectFieldOffset_intOfNat index (by omega)]
+        exact load }
+    objectFieldsAllocated := by
+      intro index sourceValue fieldAt
+      obtain ⟨value, related, -⟩ := held index sourceValue fieldAt
+      exact related.allocated
+    headerRead := relation }
 
 /--
 **A constructor static of the initial memory represents every object whose fields its words
@@ -289,20 +437,13 @@ theorem Certificate.persistentConstructor?_blockRelation
   obtain ⟨definition, initializer, member, name_eq, type_eq, const_eq, initializer_eq,
     object_eq, conditions, compactSize_eq⟩ := ToClight.persistentConstructor?_eq_some read
   subst name_eq
-  obtain ⟨identifier, block, identifier_eq, symbol, valid, headerRelation⟩ :=
-    certificate.groundConstructorObject_headerRelation initialized member type_eq const_eq
-      initializer_eq object_eq conditions compactSize_eq
-  obtain ⟨readIdentifier, readBlock, readIdentifier_eq, readSymbol, -, -, -, readback⟩ :=
+  obtain ⟨identifier, block, identifier_eq, symbol, valid, -, -, readback⟩ :=
     certificate.groundConstructorObject_readback initialized member type_eq initializer_eq
       object_eq
-  rw [identifier_eq, Option.some.injEq] at readIdentifier_eq
-  subst readIdentifier_eq
-  rw [symbol, Option.some.injEq] at readSymbol
-  subst readSymbol
   cases identifier_eq
   have fits := ToClight.GroundObject.constructor_fits object_eq
   simp only [ToClight.ObjectHeader.fits, Bool.and_eq_true, decide_eq_true_eq] at fits
-  obtain ⟨⟨⟨-, -⟩, otherFits⟩, tagFits⟩ := fits
+  obtain ⟨⟨⟨-, -⟩, otherFits⟩, -⟩ := fits
   refine ⟨block, symbol, valid, fun fields length_eq => ⟨fun objects => ?_, ?_⟩⟩
   · refine ⟨trivial, bounds.1, bounds.2.trans length_eq.symm, ?_, ?_, objects⟩
     · rw [length_eq, ← bounds.2]
@@ -310,82 +451,16 @@ theorem Certificate.persistentConstructor?_blockRelation
     · simp only [List.length_nil]
       decide
   · intro sourceNext targetNext embedding encodes ids
-    have wordAt : ∀ index field, fields[index]? = some field →
-        ∃ word, words[index]? = some word ∧ index < objectHeader.other ∧
-          ToClight.GroundWord.Encodes (ofProgram certificate.program) embedding field word := by
-      intro index field fieldAt
-      have below : index < words.length := length_eq ▸ (List.getElem?_eq_some_iff.mp fieldAt).1
-      exact ⟨words[index], List.getElem?_eq_getElem below, bounds.2 ▸ below,
-        encodes index field _ fieldAt (List.getElem?_eq_getElem below)⟩
-    have relation :
-        ConstructorHeaderRelation
-          { references := .uncounted, tag := objectHeader.tag, other := objectHeader.other }
-          fields.length ([] : List UInt64).length ([] : List UInt8).length memory block := by
-      have scalarCount : 8 * (words.length - objectHeader.other) = 0 := by
-        rw [bounds.2, Nat.sub_self]
-      rw [scalarCount] at headerRelation
-      simpa only [length_eq, ← bounds.2, List.length_nil] using headerRelation
-    exact {
-      layout := {
-        validBlock := valid
-        tagFits := Nat.lt_of_lt_of_le tagFits (by decide)
-        tagRead := DecRefRuntimeLayer.tagRead_of_headerLoad relation.headerWordRead tagFits
-        objectFieldRead := by
-          intro index sourceValue fieldAt
-          obtain ⟨word, wordAt, indexBelow, encoded⟩ := wordAt index sourceValue fieldAt
-          obtain ⟨wordBelow, wordEq⟩ := List.getElem?_eq_some_iff.mp wordAt
-          have back := readback index wordBelow
-          rw [wordEq] at back
-          have indexFit : index < 256 := by omega
-          cases sourceValue with
-          | tagged payload =>
-            cases word with
-            | address target =>
-              simp [ToClight.GroundWord.Encodes, ToClight.GroundWord.boxed?] at encoded
-            | number value =>
-              simp only [ToClight.GroundWord.Encodes, ToClight.GroundWord.boxed?] at encoded
-              by_cases shape : value % 2 = 1 ∧ value / 2 <
-                  CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64
-              · rw [ite_eq_left shape, Option.some.injEq] at encoded
-                subst encoded
-                refine ⟨.long (taggedWord (value / 2)), .tagged _ shape.2, ?_⟩
-                unfold Memory.dereference
-                simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
-                  ObjectHeaderIdentifiers.objectPointerType, accessMode]
-                rw [constructorObjectFieldOffset_intOfNat index indexFit]
-                have value_eq : 2 * (value / 2) + 1 = value := by omega
-                simp only [GroundWordReadback] at back
-                simp only [taggedWord, value_eq]
-                exact back
-              · rw [ite_eq_right shape] at encoded
-                cases encoded
-          | heap address =>
-            cases word with
-            | number value => exact encoded.elim
-            | address target =>
-              obtain ⟨-, targetSymbol⟩ := encoded
-              obtain ⟨targetBlock, readSymbol, load⟩ := back
-              rw [targetSymbol, Option.some.injEq] at readSymbol
-              subst readSymbol
-              refine ⟨.pointer (embedding.toBlock address) Offset.zero, .heap address, ?_⟩
-              unfold Memory.dereference
-              simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
-                ObjectHeaderIdentifiers.objectPointerType, accessMode]
-              rw [constructorObjectFieldOffset_intOfNat index indexFit]
-              rw [Offset.ofInt_zero] at load
-              exact load
-          | scalar scalar => exact encoded.elim }
-      objectFieldsAllocated := by
-        intro index sourceValue fieldAt
-        obtain ⟨word, -, -, encoded⟩ := wordAt index sourceValue fieldAt
-        cases sourceValue with
-        | tagged payload => trivial
-        | heap address =>
-          cases word with
-          | number value => exact encoded.elim
-          | address target => exact encoded.1
-        | scalar scalar => trivial
-      headerRead := relation }
+    refine certificate.groundConstructorObject_blockRelation initialized member type_eq const_eq
+      initializer_eq object_eq conditions compactSize_eq symbol (length_eq.trans bounds.2.symm) ?_
+      embedding (fun index field fieldAt => ?_) ids
+    · have blockBytes := constructorBlockBytes_words (Nat.le_of_eq length_eq)
+      rw [length_eq, Nat.sub_self] at blockBytes
+      rw [length_eq]
+      exact blockBytes
+    · have below : index < words.length := length_eq ▸ (List.getElem?_eq_some_iff.mp fieldAt).1
+      exact (encodes index field _ fieldAt (List.getElem?_eq_getElem below)).load
+        (readback index below)
 
 /--
 **A flat constructor static of the initial memory is the persistent constructor object of its

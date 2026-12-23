@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Header.Inline.DivExactDefinitions
+import CertiLean.Runtime.Header.Inline.Int64SintDefinitions
 import CertiLean.Runtime.Header.Inline.IntDivDefinitions
 import CertiLean.Runtime.Header.Inline.NatAbsDefinitions
 import CertiLean.Runtime.Header.Inline.NatArithDefinitions
@@ -129,10 +130,11 @@ theorem scalarToInt64NameBytes_eq :
 def intArithSymbolBytes : List (List UInt8) :=
   utf8_bytes_of% (EmitC.IntArithClight.Kind.all.map (·.symbol))
 
-/-- The UTF-8 bytes of the symbols of `EmitC.IntArithClight.Signed.all` (`lean_int8_to_int`, `lean_int16_to_int`
-and `lean_int32_to_int`), in table order, which the elaborator computes (`utf8_bytes_of%`), for `toIntBodies`. -/
+/-- The UTF-8 bytes of the symbols of `EmitC.IntArithClight.ToInt.all` (`lean_int8_to_int`, `lean_int16_to_int`,
+`lean_int32_to_int`, `lean_int64_to_int_sint` and `lean_isize_to_int`), in table order, which the elaborator computes
+(`utf8_bytes_of%`), for `toIntBodies`. -/
 def toIntSymbolBytes : List (List UInt8) :=
-  utf8_bytes_of% (EmitC.IntArithClight.Signed.all.map (·.symbol))
+  utf8_bytes_of% (EmitC.IntArithClight.ToInt.all.map (·.symbol))
 
 /-- The UTF-8 bytes of `EmitC.IntArithClight.int64ToIntName` (`lean_int64_to_int`), a list literal that `utf8_bytes%`
 computes from the string literal, for `intArithFlags`. -/

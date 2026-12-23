@@ -190,18 +190,16 @@ theorem MpzTied.allocateConstructor {ghost : MpzGhost} (framed : ghost.Framed)
       rw [extension.toBlock_eq below, framed.agrees (agrees old)]
       exact tied.2 below old payload⟩
 
-/-- **The laws of a predicate of the world, the source state and the memory that the steps of the
-contract line keep.** From `good` at a world, a source state and a memory: `good` holds at every
+/-- **The laws of a predicate of the world, the source state and the memory at the steps that
+allocate no object.** From `good` at a world, a source state and a memory: `good` holds at every
 later world and memory after a step that keeps the source state and every existing block
 (`preserve`), after the write of a source local with the assignment of a local block of the
 generated function (`write`), after the release of blocks that the world of a related heap avoids
-(`freeList`, the release of the local blocks at a `return`), at every source state with the same
-heap (`heap`), and after the allocation of a constructor object with the write of its local, at
-every later world and every memory that keeps the frontier and the block of each allocated source
-address (`allocateConstructor`, `Memory.State.PreservesReservedBlocks` at that block).
-`MpzGhost.Framed.keeps` (the tie of a ghost with the frame law), `ArrayTieAt.keeps` (the array tie)
-and `TieKeeps.and` (both at once) are instances. -/
-structure TieKeeps (projectionIds : ProjectionHeaderClight.Identifiers)
+(`freeList`, the release of the local blocks at a `return`), and at every source state with the
+same heap (`heap`). `TieKeeps` adds the allocation of a constructor object; a predicate that also
+relates the scalar areas of the constructor objects (`ScalarHeapReady`) has the laws of `TieSteps`
+only, since the wide scalar area of a new object is not written yet. -/
+structure TieSteps (projectionIds : ProjectionHeaderClight.Identifiers)
     (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop) : Prop where
   /-- `good` survives a step that keeps the source state and every existing block. -/
   preserve :
@@ -240,6 +238,17 @@ structure TieKeeps (projectionIds : ProjectionHeaderClight.Identifiers)
     ∀ ⦃allocation : BlockAllocation⦄ ⦃state later : CertiLean.Runtime.State⦄
       ⦃memory : Memory.State⦄,
       good allocation state memory → later.heap = state.heap → good allocation later memory
+
+/-- **The laws of a predicate of the world, the source state and the memory that the steps of the
+contract line keep.** The laws of `TieSteps`, and `good` holds after the allocation of a
+constructor object with the write of its local, at every later world and every memory that keeps the
+frontier and the block of each allocated source address (`allocateConstructor`,
+`Memory.State.PreservesReservedBlocks` at that block). `MpzGhost.Framed.keeps` (the tie of a ghost
+with the frame law), `ArrayTieAt.keeps` (the array tie) and `TieKeeps.and` (both at once) are
+instances. -/
+structure TieKeeps (projectionIds : ProjectionHeaderClight.Identifiers)
+    (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop) : Prop
+    extends TieSteps projectionIds good where
   /-- `good` survives the allocation of a constructor object and the write of a source local. -/
   allocateConstructor :
     ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
@@ -270,6 +279,11 @@ theorem MpzGhost.Framed.keeps {ghost : MpzGhost} (framed : ghost.Framed)
   heap := fun _ _ _ _ tied same => ⟨tied.1, by rw [same]; exact tied.2⟩
   allocateConstructor := fun _ _ _ _ _ _ _ _ _ _ tied relation extension agrees =>
     tied.allocateConstructor framed relation extension fun _ _ found => (agrees found).agrees _ rfl
+
+/-- The predicate `True` has the laws of `TieKeeps`. -/
+theorem TieKeeps.trivial (projectionIds : ProjectionHeaderClight.Identifiers) :
+    TieKeeps projectionIds fun _ _ _ => True :=
+  ⟨by constructor <;> intros <;> exact True.intro, by intros; exact True.intro⟩
 
 /-- Two predicates with the laws of `TieKeeps` keep them together. -/
 theorem TieKeeps.and {projectionIds : ProjectionHeaderClight.Identifiers}

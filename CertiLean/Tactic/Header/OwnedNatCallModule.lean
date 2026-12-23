@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.Simulation.Concrete.Call.AllTables
 import CertiLean.Tactic.Header.NatCallDropsModule
 import CertiLean.Tactic.Certify.ArrayTie
 import CertiLean.Tactic.Certify.ContractArrayModule
@@ -11,9 +12,6 @@ import CertiLean.Runtime.Contract.CountedOwnedClaim
 /-!
 # The contract module route at the owned-locals flow, with the Nat arithmetic and the `Nat` table
 
-* `TableCallsRefineAt.of_undefined`: the calls of a table refine in every program that defines no
-  C function at the identifier of the C name of an operation of the table, since no `let` of a
-  function of the program calls one as an extern.
 * `Closing.Input.OwnedNatCallModuleCallRefines`: the claim, `ContractModuleCallRefinesOnPrims` at
   the entry precondition of the owned-locals flow at the costs of the module.
 * `Closing.Input.CalleeEntryReady.ownedNatCallModuleCallRefines_linked`: every member of a module
@@ -27,37 +25,6 @@ import CertiLean.Runtime.Contract.CountedOwnedClaim
 
 Every result holds for every program and every module.
 -/
-
-namespace CertiLean.CompCert.V318.Concrete.Runtime
-
-open CertiLean.EmitC
-
-/-- **No call of a table in a program without its C functions.** In every program that has no
-definition of a C function at the identifier of the C name `T.symbol op` of an operation `op` of
-the table `T` (`undefined`), `TableCallsRefineAt` holds at every invariant, call relation and
-admission `accepts`: a `let` that calls an operation as a standard extern names the definition of
-the program at that identifier (`ErasedExternCallLet`). -/
-theorem TableCallsRefineAt.of_undefined {Op : Type} {T : Source.Model.CallTable Op}
-    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {P : List (Lean.Compiler.LCNF.Decl .impure)}
-    {primitives : CertiLean.Runtime.Primitives} {directContext : Direct.Context}
-    {caller : Clight.Function}
-    {R : Lean.Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
-      CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    {accepts : Op → List (Lean.Compiler.LCNF.Param .impure) → Prop}
-    (undefined :
-      ∀ (op : Op) (identifier : Clight.Ident) (fundef : Clight.Fundef),
-        LP64ClightContext.context.identifier (T.symbol op) = some identifier →
-          (identifier, .function fundef) ∉ program.input.definitions) :
-    TableCallsRefineAt T good program runtime projectionIds P primitives directContext caller R
-      accepts := by
-  intro _ call op _ symbol
-  exact absurd call.member
-    (undefined op call.identifier call.fundef (symbol ▸ call.identifierResolution))
-
-end CertiLean.CompCert.V318.Concrete.Runtime
 
 namespace CertiLean.EndToEnd
 

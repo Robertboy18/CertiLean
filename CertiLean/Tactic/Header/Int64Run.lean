@@ -8,7 +8,8 @@ import CertiLean.Tactic.Header.IntArithBig
 /-!
 # Signed 64-bit conversion on every machine word
 
-The outer cast and assignment preserve the bit pattern. Large results use the
+The outer cast and assignment preserve the bit pattern, and so does the cast of the argument in
+`lean_isize_to_int`. Large results use the
 existing contract of `lean_big_int64_to_int`. The fresh result survives the
 return from both Clight frames.
 -/
@@ -23,7 +24,7 @@ open CertiLean.Runtime.Header.Inline
 open CertiLean.EmitC
 open CertiLean.EmitC.GeneratedMain
 open CertiLean.EmitC.IntArithClight (Identifiers clight1Int64ToIntFunction
-  clight1Int64ToIntSintFunction)
+  clight1LongToIntFunction)
 open CertiLean.Source.Model (IntSmall)
 
 local notation "objectPointer" => InlineHeaderClight.objectPointerType
@@ -32,13 +33,14 @@ variable {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
   {ghost : MpzGhost} {ids : Identifiers}
   {headerIds : InlineHeaderClight.Identifiers} {arg : Clight.Ident}
 
-/-- The LP64 wrapper passes the original word to `lean_int64_to_int` and
-preserves a fresh MPZ result across reclamation of its own locals. -/
-theorem int64ToIntSint_callReturn
+/-- The LP64 wrapper, `lean_int64_to_int_sint` or `lean_isize_to_int` (`widen`), passes the
+original word to `lean_int64_to_int` and preserves a fresh MPZ result across reclamation of its own
+locals. -/
+theorem longToInt_callReturn {widen : Bool}
     (boxIds : InitializationHeaderClight.Identifiers)
     (distinct : ids.argument ≠ arg)
     (target : CallTarget program
-      (clight1Int64ToIntSintFunction (objectPointer headerIds) ids arg) ids.int64ToInt
+      (clight1LongToIntFunction widen (objectPointer headerIds) ids arg) ids.int64ToInt
       (clight1Int64ToIntFunction (objectPointer headerIds) ids))
     (boxTarget : CallTarget program
       (clight1Int64ToIntFunction (objectPointer headerIds) ids)
@@ -53,25 +55,25 @@ theorem int64ToIntSint_callReturn
     (framed : ghost.Framed) (x : Int64) (initial : Memory.State)
     (admitted : ∀ m, initial.PreservesExistingBlocks m → Contract.IntArith.family.Admits ghost m) :
     CallReturnsInt program runtime ghost
-      (clight1Int64ToIntSintFunction (objectPointer headerIds) ids arg) [.long x.toUInt64]
+      (clight1LongToIntFunction widen (objectPointer headerIds) ids arg) [.long x.toUInt64]
       initial x.toInt := by
   by_cases small : IntSmall x.toInt
   · obtain ⟨final, kept, run⟩ :=
-      (IntArith.computes_int64ToIntSint_small boxIds distinct target boxTarget boxPointer
+      (IntArith.computes_longToInt_small boxIds distinct target boxTarget boxPointer
         small).callReturn initial
     exact ⟨_, final, kept, Contract.IntArith.intOf_tagged ghost final small,
       fun large => absurd small large, run⟩
-  let fn := clight1Int64ToIntSintFunction (objectPointer headerIds) ids arg
+  let fn := clight1LongToIntFunction widen (objectPointer headerIds) ids arg
   have parameters : fn.parameters = [(ids.argument, ScalarClight.uint64Type)] := rfl
   obtain ⟨locals, temps, body, entry⟩ := Laws.functionEntry_nonempty program runtime fn
-    [.long x.toUInt64] initial (by simpa [fn, clight1Int64ToIntSintFunction] using distinct)
+    [.long x.toUInt64] initial (by simpa [fn, clight1LongToIntFunction] using distinct)
     (by simp only [parameters, List.mem_singleton]; rintro _ rfl; exact .long _ _) rfl
   let read := Laws.byValueAssignment program runtime
   obtain ⟨_, paramLookup, paramRead⟩ := entry.singletonParameterDereference parameters rfl
     (read.byValueReadback (.long _ _) (fun _ => rfl))
   obtain ⟨argBlock, argLookup⟩ := entry.localLookup
     (show (arg, ScalarClight.signedLongType) ∈ fn.parameters ++ fn.variables by
-      simp [fn, clight1Int64ToIntSintFunction])
+      simp [fn, clight1LongToIntFunction])
   obtain ⟨stored, assign, frame⟩ := (Memory.ActiveLocals.ofEntry entry).store entry argLookup
     (.long _ _) (.long x.toUInt64)
   have argRead := read.byValueReadback (type := ScalarClight.signedLongType) (.long _ _)
@@ -110,7 +112,11 @@ theorem int64ToIntSint_callReturn
       (.cast (.lvalue (.local paramLookup) paramRead) rfl) rfl assign) <|
     .cons .skipSequence <| .cons .sequence <| .cons .sequence <| .cons .skipSequence <|
     .cons (target.callStep (entry.localAbsent target.absent)
-      (.cons (.lvalue (.local argLookup) argRead) rfl .nil)) <| called.trans <|
+      (by
+        cases widen
+        · exact .cons (.lvalue (.local argLookup) argRead) rfl .nil
+        · exact .cons (.cast (.lvalue (.local argLookup) argRead) rfl) rfl .nil)) <|
+    called.trans <|
     .cons .skipSequence <| .cons (.returnSome
       CertiLean.Tactic.ClightSteps.EvalExpr.temp_set_self rfl free) <| .single .returnState⟩
 

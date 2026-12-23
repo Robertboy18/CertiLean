@@ -30,7 +30,7 @@ module discharges every premise of that theorem in the one generated program
   `MatchedApplyClosure natIdCall`, with result the tagged `5`.
 * `pairApplication`: the same closure with count 2 (`sharedNatIdState`, `pairState true`),
   applied to the tagged `5`, is a shared saturating application of `MatchedApplyClosure natIdCall`:
-  the release after the call takes the count back to 1 and the object stays in the heap; at count
+  the release before the call takes the count back to 1 and the object stays in the heap; at count
   1 (`pairState false`) it is the exclusive application of `natIdApplication`.
 * `applyThenPair_typed`: the closure and the tagged `5` have the parameter types of the body.
 * `applyThenPair_runAt`: entered with them in the frame of `pairState shared`, the body
@@ -87,16 +87,15 @@ def natIdClosure : CertiLean.Runtime.State × CertiLean.Runtime.Value :=
 
 /-- **The matched applications of `natIdCall` are not empty.** From every state whose heap holds
 the closure of `natIdClosure` at address 0, applying it to the tagged `5` is an exclusive
-saturating application of `natIdCall` that erases the closure object, with result the tagged
-`5`; the call keeps the state, so the closure object is in place after it. -/
+saturating application of `natIdCall` that erases the closure object and then calls `natId`, with
+result the tagged `5`. -/
 theorem natIdApplication (state : CertiLean.Runtime.State)
     (lookup : state.heap 0 = natIdClosure.1.heap 0) :
     MatchedApplyClosure natIdCall natIdClosure.2 [.tagged 5] state (state.eraseObject 0)
       (.tagged 5) :=
-  .inl ⟨⟨0, _, ``natId, [], state, rfl,
+  .inl ⟨0, _, ``natId, [], rfl,
     lookup.trans (CertiLean.Runtime.State.allocateClosure_lookup _ _ _ _), rfl, rfl,
-    by decide, by decide, ⟨rfl, rfl, 5, by decide, rfl, rfl⟩, rfl⟩,
-    by rintro _ _ _ _ _ - ⟨-, rfl, -⟩; rfl⟩
+    by decide, by decide, rfl, rfl, 5, by decide, rfl, rfl⟩
 
 /-- The closure of `natIdClosure` with count 2: it has a second holder. -/
 abbrev sharedNatIdObject : CertiLean.Runtime.HeapObject :=
@@ -121,9 +120,9 @@ abbrev pairAfter (shared : Bool) (state : CertiLean.Runtime.State) :
 /-- **The matched applications of `natIdCall`, exclusive and shared.** From every state whose
 heap holds the closure of `pairState shared` at address 0, applying it to the tagged `5` is a
 saturating application of `natIdCall` with result the tagged `5`, to `pairAfter shared state`:
-without `shared` the exclusive one of `natIdApplication`; with `shared` a shared one, whose call
-keeps the state and whose release after the call takes the count of the closure from 2 back to 1,
-so the object stays in the heap. -/
+without `shared` the exclusive one of `natIdApplication`; with `shared` a shared one, whose release
+before the call takes the count of the closure from 2 back to 1 and whose call keeps the state, so
+the object stays in the heap. -/
 theorem pairApplication (shared : Bool) (state : CertiLean.Runtime.State)
     (lookup : state.heap 0 = (pairState shared).heap 0) :
     MatchedApplyClosure natIdCall natIdClosure.2 [.tagged 5] state (pairAfter shared state)
@@ -132,16 +131,16 @@ theorem pairApplication (shared : Bool) (state : CertiLean.Runtime.State)
   · exact natIdApplication state lookup
   · have found : state.heap 0 = some sharedNatIdObject :=
       lookup.trans (CertiLean.Runtime.Heap.insert_self natIdClosure.1.heap 0 sharedNatIdObject)
-    refine .inr ⟨⟨0, sharedNatIdObject, ``natId, [], state, state, rfl, found, ?_, rfl,
-      by decide, by decide, .nil _, ⟨rfl, rfl, 5, by decide, rfl, rfl⟩,
-      .tail (.nonfinal found rfl) (.refl _ _)⟩, ?_⟩
+    refine .inr ⟨⟨0, sharedNatIdObject, ``natId, [], state, _, rfl, found, ?_, rfl,
+      by decide, by decide, .nil _, .tail (.nonfinal found rfl) (.refl _ _),
+      ⟨rfl, rfl, 5, by decide, rfl, rfl⟩⟩, ?_⟩
     · intro equal
       injection equal with equal
       omega
-    · intro address closure_eq
+    · intro address object closure_eq present
       cases (show CertiLean.Runtime.Value.heap 0 = .heap address from closure_eq)
-      simp only [pairAfter, Bool.cond_true, CertiLean.Runtime.State.replaceObject,
-        CertiLean.Runtime.Heap.insert_self, Option.isSome_some]
+      cases found.symm.trans present
+      rfl
 
 /-- The top-half primitives of the claim of `applyThenPair`: the closure applications are the
 matched applications of `natIdCall`. -/

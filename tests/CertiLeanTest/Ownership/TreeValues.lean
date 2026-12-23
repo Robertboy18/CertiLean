@@ -114,7 +114,7 @@ theorem casesWrapDecUnreach_lifted (primitives primitives' : Primitives) :
     .decrement hread rfl .unreachable
   have hexec : Exec (ghostRC (model primitives)) JoinEnv.empty twoCell
       (casesWrap decUnreach) (.unreachable twoCell) :=
-    .cases hread rfl rfl hexec
+    .cases hread (Runtime.Value.readTag?_of_caseTag? rfl fun _ => by decide) rfl hexec
   refine Exists.imp (fun _ => And.imp_right And.left) <|
     Tracks.lift_finalTree (owned := false) (primitives' := primitives') (objects := fun _ => [])
     (jumping := false) (grows := false) (names := [(uniqFVarId 1).name]) (vars := [uniqFVarId 1])
@@ -152,7 +152,7 @@ theorem casesWrapReturn_lifted (primitives primitives' : Primitives) :
     simp [twoCell, State.read]
   have hexec : Exec (ghostRC (model primitives)) JoinEnv.empty twoCell
       (casesWrap (.return (uniqFVarId 1))) (.returned (.heap 0) twoCell) :=
-    .cases hread rfl rfl (.return hread)
+    .cases hread (Runtime.Value.readTag?_of_caseTag? rfl fun _ => by decide) rfl (.return hread)
   refine Exists.imp (fun _ h => ⟨h.1, by exact h.2.1, h.2.2 (.inl rfl) (fresh := [])
       (.cases fun alt halt => by
         simp only [Cases.alts, List.mem_singleton] at halt
@@ -199,7 +199,8 @@ theorem oneCell_not_casesFit (primitives : Primitives) (body : Code .impure)
   intro h
   have hfit := (CasesFit.cases h).1 (.ctorAlt wrapInfo body)
     (List.mem_singleton.mpr rfl) (.heap 0) 0
-    (by show oneCell.read (uniqFVarId 1) = some (.heap 0); simp [oneCell, State.read]) rfl rfl
+    (by show oneCell.read (uniqFVarId 1) = some (.heap 0); simp [oneCell, State.read])
+    (Runtime.Value.readTag?_of_caseTag? rfl fun _ => by decide) rfl
     (fun _ _ heq => by cases heq; rfl)
   obtain ⟨address, haddress, -, hobject⟩ := hfit
   cases haddress

@@ -14,6 +14,9 @@ import CertiLean.Source.Claim.ExactCall
 
 * `lp64Function`: the C function of each exact quotient at LP64 (`lean_nat_div_exact`,
   `lean_int_div_exact`).
+* `contracts`: the contracts of the runtime functions that each exact quotient calls.
+* `clightCallRunAt`: a call of an exact quotient in a program with its slice refines each source
+  step, under `MpzTied` at every ghost of the route, for every program and caller.
 * `Slices`: each exact quotient that the program defines at its C name is its `lp64Function` and
   has its slice; `Slices.of_both`: a program with both slices and both definitions satisfies it.
 * `Slices.refine`: in every such program, the calls of the table `Source.Model.ExactOp.table`
@@ -42,6 +45,67 @@ def lp64Function : Source.Model.ExactOp → Clight.Function
 def Slice (program : CheckedProgram) : Source.Model.ExactOp → Prop
   | .nat => NatDivExact.Slice program
   | .int => IntDivExact.Slice program
+
+/-- The contracts of the runtime functions that an exact quotient calls. -/
+def contracts : Source.Model.ExactOp → List Contract.Entry
+  | .nat => Contract.NatDivExact.family.entries
+  | .int => Contract.IntDivExact.callEntries
+
+/-- **A call of an exact quotient refines.** In every program with the slice of the quotient, at
+every runtime with the scalar layer, the contract layer and the contracts of the quotient at a
+ghost of the route, the call of its C function on the two values before the erased proof
+refines each source step under `MpzTied`: the `Nat` one through
+`NatArithRun.clightCallRunAt_ofEvaluation` at `Contract.NatDivExact.family`, the `Int` one through
+`IntArithRun.clightCallRunAt_ofResult`. -/
+theorem clightCallRunAt {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {op : Source.Model.ExactOp} (slice : Slice program op)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
+    {entry : BlockAllocation} [route : ghost.Route entry]
+    (layer : ContractLayer.Includes runtime ghost)
+    (includes : ContractLayer.IncludesOf (contracts op) runtime ghost)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {resultTyped : CertiLean.Runtime.Value → Prop} {arguments : List CertiLean.Runtime.Value}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value}
+    (step : op.Step arguments state finalState result) (typed : resultTyped result) :
+    ClightCallRunAt (MpzTied ghost entry) program runtime projectionIds (lp64Function op)
+      resultTyped (presentBy op.dropped arguments) state finalState result := by
+  cases op with
+  | nat =>
+    have natSlice : NatDivExact.Slice program := slice
+    obtain ⟨a, b, va, vb, p, rfl, ha, hb, dvd, evaluation⟩ := step
+    exact NatArithRun.clightCallRunAt_ofEvaluation (family := Contract.NatDivExact.family) ha hb
+      (fun _ _ _ memory _ _ reads => natSlice.divExactReturns isScalar layer includes
+        route.framed memory dvd reads)
+      (fun _ _ _ _ relation tied preserved =>
+        NatArithRun.mpzTied_reads Contract.NatDivExact.family relation tied preserved)
+      (MpzTied.of_preservesExistingBlocks route.framed)
+      (fun _ _ allocates _ _ _ _ _ relation tied extension laterNext preserved reading _ _ => by
+        subst allocates
+        exact NatArithRun.mpzTied_grows rfl relation tied extension laterNext preserved reading)
+      evaluation typed
+  | int =>
+    have intSlice : IntDivExact.Slice program := slice
+    obtain ⟨a, b, va, vb, p, rfl, ha, hb, dvd, built⟩ := step
+    exact IntArithRun.clightCallRunAt_ofResult
+      (fun _ _ memory _ relation tied related => by
+        cases related with
+        | cons relatedX rest =>
+          cases rest with
+          | cons relatedY rest =>
+            cases rest
+            exact intSlice.divExactReturns isScalar layer includes route.framed memory dvd
+              fun _ preserved =>
+                have arith := NatArithRun.mpzTied_reads Contract.IntArith.family relation tied
+                  preserved
+                have exacts := NatArithRun.mpzTied_reads Contract.IntDivExact.family relation tied
+                  preserved
+                ⟨arith.1, exacts.1, MpzGhost.intOf_of_intRep arith.2 ha relatedX,
+                  MpzGhost.intOf_of_intRep arith.2 hb relatedY⟩)
+      (MpzTied.of_preservesExistingBlocks route.framed)
+      (fun _ _ allocates _ _ _ _ _ relation tied extension laterNext preserved reading _ _ => by
+        subst allocates
+        exact NatArithRun.mpzTied_grows rfl relation tied extension laterNext preserved reading)
+      built typed
 
 /-- Each exact quotient defined by the program has the right body and dependencies.
 A unit using just one exact quotient need not declare the other. -/
@@ -99,10 +163,8 @@ at a runtime with the scalar layer, the contract layer and the contracts of both
 ghost `MpzGhost.withWord entry entryHeap`, the calls of `Source.Model.ExactOp.table` refine under
 `MpzTied` at that ghost, at every call relation `R` within the closed calls over primitives `q` with
 the table (`closed`), where `q` has no call of a name of the table that `primitives` has none of
-(`lift`): `TableCallsRefineAt.of_runs`, with each source step run by its function: the `Nat` one
-through `NatArithRun.clightCallRunAt_ofEvaluation` at `Contract.NatDivExact.family`, the `Int` one
-through `IntArithRun.clightCallRunAt_ofResult`, each on the two values before the erased proof. The
-definition that a call reaches gives the slice that it needs. -/
+(`lift`): `TableCallsRefineAt.of_runs`, with each source step run by its function
+(`clightCallRunAt`). The definition that a call reaches gives the slice that it needs. -/
 theorem Slices.refine :
     TableCallsRefineAt Source.Model.ExactOp.table
       (MpzTied (MpzGhost.withWord entry entryHeap) entry) program runtime projectionIds P
@@ -111,49 +173,12 @@ theorem Slices.refine :
     (fun op => (lp64Function op).parameters.map Prod.snd) (fun _ => ⟨_, _, rfl⟩)
     (fun _ _ _ _ _ step => Source.Model.ExactOp.Step.reads step) lift
     (fun op id f h mem => (slices op id f h mem).1) closed
-    fun op id f h mem => fun step typed => by
-      have slice := (slices op id f h mem).2
-      cases op with
-      | nat =>
-        have natSlice : NatDivExact.Slice program := slice
-        obtain ⟨a, b, va, vb, p, rfl, ha, hb, dvd, evaluation⟩ := step
-        exact ClightCallRunAt.fundefCallRunAt
-          (NatArithRun.clightCallRunAt_ofEvaluation (family := Contract.NatDivExact.family) ha hb
-            (fun _ _ _ memory _ _ reads => natSlice.divExactReturns isScalar layer natContracts
-              (MpzGhost.withWord_framed entry entryHeap) memory dvd reads)
-            (fun _ _ _ _ relation tied preserved =>
-              NatArithRun.mpzTied_reads Contract.NatDivExact.family relation tied preserved)
-            (MpzTied.of_preservesExistingBlocks (MpzGhost.withWord_framed entry entryHeap))
-            (fun _ _ allocates _ _ _ _ _ relation tied extension laterNext preserved reading _ _ => by
-              subst allocates
-              exact NatArithRun.mpzTied_grows rfl relation tied extension laterNext preserved
-                reading)
-            evaluation typed)
-      | int =>
-        have intSlice : IntDivExact.Slice program := slice
-        obtain ⟨a, b, va, vb, p, rfl, ha, hb, dvd, built⟩ := step
-        exact ClightCallRunAt.fundefCallRunAt
-          (IntArithRun.clightCallRunAt_ofResult
-            (fun _ _ memory _ relation tied related => by
-              cases related with
-              | cons relatedX rest =>
-                cases rest with
-                | cons relatedY rest =>
-                  cases rest
-                  exact intSlice.divExactReturns isScalar layer intContracts
-                    (MpzGhost.withWord_framed entry entryHeap) memory dvd fun _ preserved =>
-                      have arith := NatArithRun.mpzTied_reads Contract.IntArith.family relation
-                        tied preserved
-                      have exacts := NatArithRun.mpzTied_reads Contract.IntDivExact.family relation
-                        tied preserved
-                      ⟨arith.1, exacts.1, MpzGhost.intOf_of_intRep arith.2 ha relatedX,
-                        MpzGhost.intOf_of_intRep arith.2 hb relatedY⟩)
-            (MpzTied.of_preservesExistingBlocks (MpzGhost.withWord_framed entry entryHeap))
-            (fun _ _ allocates _ _ _ _ _ relation tied extension laterNext preserved reading _ _ => by
-              subst allocates
-              exact NatArithRun.mpzTied_grows rfl relation tied extension laterNext preserved
-                reading)
-            built typed)
+    fun op id f h mem => fun step typed =>
+      ClightCallRunAt.fundefCallRunAt
+        (clightCallRunAt (slices op id f h mem).2 isScalar layer
+          (match op with
+            | .nat => natContracts
+            | .int => intContracts) step typed)
 
 end
 

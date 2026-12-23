@@ -6,14 +6,14 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.JoinLine
 
 /-!
-# The generated callee of a body whose join points are inside `cases` arms
+# The callee of a body of the counted route
 
-`JoinLineReady` admits join points anywhere, and its callee is a `JoinedCallee`. A body with no join
-point outside the arms of its `cases` (`topJoinFree`) is emitted with no labeled block after its
-own, so it also has a `GeneratedCallee`, the callee of the module theorems of the counted route
-(`RouteBodyReady.moduleCallRunOn`).
+The callee of a member of a module on the counted route (`RouteBodyReady.moduleCallRunOn`) is a
+`JoinedCallee`: the body may declare join points anywhere, before its first `cases` too.
 
-* `Input.routeCalleeCheck`: the test of the line route with join points, and `topJoinFree`.
+* `Input.routeValueCheck`: the test of a `let` value of the counted route, which admits the values
+  of the line route and partial applications.
+* `Input.routeCalleeCheck`: the test of the line route with join points at `routeValueCheck`.
 * `Input.RouteCalleeReady`: what it gives, for every input; `RouteCalleeReady.callee` is the callee.
 -/
 
@@ -29,44 +29,116 @@ open CertiLean.EmitC.Simulation
 
 namespace Closing
 
-/-- Whether a body declares no join point outside the arms of its `cases`. -/
-def topJoinFree : Code .impure → Bool
-  | .let _ next | .inc _ _ _ _ next | .dec _ _ _ _ _ next | .oset _ _ _ next
-  | .uset _ _ _ next | .sset _ _ _ _ _ next | .setTag _ _ next | .del _ next => topJoinFree next
-  | .jp _ _ => false
-  | _ => true
+/-- Whether the function `name` of a partial application resolves in the emitter context
+`directContext` (`Direct.requireFunction`) to a C name with an identifier in `clightContext` that is
+no parameter or variable of the Clight function `function`. -/
+def callableCheck (directContext : Direct.Context) (clightContext : ToClight.Context)
+    (function : Clight.Function) (name : Name) : Bool :=
+  match Direct.requireFunction directContext name with
+  | .ok info =>
+      match clightContext.identifier info.cName with
+      | some identifier =>
+          decide (identifier ∉ (function.parameters ++ function.variables).map Prod.fst)
+      | none => false
+  | .error _ => false
 
-/-- A body with no join point outside the arms of its `cases` is emitted without labeled blocks. -/
-theorem emitJoinPoints_of_topJoinFree {context : Direct.Context} :
-    ∀ {code : Code .impure}, topJoinFree code = true →
-      Direct.emitJoinPoints context code = .ok []
-  | .let _ next, free | .inc _ _ _ _ next, free | .dec _ _ _ _ _ next, free
-  | .oset _ _ _ next, free | .uset _ _ _ next, free | .sset _ _ _ _ _ next, free
-  | .setTag _ _ next, free | .del _ next, free => by
-      simp only [topJoinFree] at free
-      simpa only [Direct.emitJoinPoints] using emitJoinPoints_of_topJoinFree free
-  | .jp _ _, free => by simp [topJoinFree] at free
-  | .cases _, _ | .return _, _ | .jmp _ _, _ | .unreach _, _ => by
-      simp [Direct.emitJoinPoints, Pure.pure, Except.pure]
+/-- `callableCheck` is sound. -/
+theorem callableEntry_of_callableCheck {directContext : Direct.Context}
+    {clightContext : ToClight.Context} {function : Clight.Function} {name : Name}
+    (checked : callableCheck directContext clightContext function name = true) :
+    Nonempty (PartialApplicationLocalReadiness.CallableEntry directContext clightContext function
+      name) := by
+  unfold callableCheck at checked
+  split at checked
+  · next info emission =>
+      split at checked
+      · next identifier resolution =>
+          exact ⟨⟨info, emission, identifier, resolution, of_decide_eq_true checked⟩⟩
+      · cases checked
+  · cases checked
 
 namespace Input
 
 variable (input : Input)
 
-/-- The test of the line route with join points (`joinLineCalleeCheck`), for a body with no join
-point outside the arms of its `cases`. -/
-def routeCalleeCheck : Bool :=
-  input.joinLineCalleeCheck && topJoinFree input.code
+/-- Whether a `let` value of the type `type` is one of the counted route: one of the line route with
+join points (`lineValueCheck` at `joinLineGlobals`), or a partial application of a function to fewer
+arguments than its arity (`lineArity`), each erased or a variable of `bound`, whose C name is no
+parameter or variable of the C function (`callableCheck`). -/
+def routeValueCheck (bound : List FVarId) (type : Expr) : LetValue .impure → Bool
+  | .pap name arguments =>
+      (match lineArity input.directContext name with
+        | some arity => decide (arguments.size < arity)
+        | none => false) && argumentsCheck bound arguments &&
+        callableCheck input.directContext LP64ClightContext.context input.lowered.function name
+  | value => lineValueCheck (joinLineGlobals input.directContext input.code) bound type value
 
-/-- The facts of the generated callee of a body whose join points are inside `cases` arms: those of
-the line route with join points, and no join point outside them. -/
-structure RouteCalleeReady : Prop extends input.JoinLineCalleeReady where
-  topJoinFree : Closing.topJoinFree input.code = true
+variable {input} in
+/-- A `let` value of the counted route is ready for the compiler in a scope that has the variables
+of `bound`. -/
+theorem letReady_of_routeValueCheck {scope : Scope} {bound : List FVarId} {type : Expr}
+    {value : LetValue .impure} (variables : ∀ fvarId ∈ bound, scope.variables fvarId)
+    (checked : input.routeValueCheck bound type value = true) :
+    LetReady (joinLineGlobals input.directContext input.code) RuntimeLimits.lean64 scope type
+      value := by
+  cases value
+  case pap name arguments _ =>
+    simp only [routeValueCheck, Bool.and_eq_true] at checked
+    refine ⟨?_, argsReady_of_argumentsCheck variables checked.1.2⟩
+    have below := checked.1.1
+    show match lineArity input.directContext name with
+      | some arity => arguments.size < arity
+      | none => False
+    split at below
+    · next arity found => simpa only [found] using of_decide_eq_true below
+    · cases below
+  all_goals exact letReady_of_lineValueCheck variables checked
+
+variable {input} in
+/-- The function of a `let` value of the counted route that is a partial application is no local of
+the C function. -/
+theorem localReady_of_routeValueCheck {bound : List FVarId} {type : Expr}
+    {value : LetValue .impure} (checked : input.routeValueCheck bound type value = true) :
+    Nonempty (PartialApplicationLocalReadiness.LetValueReady input.directContext
+      LP64ClightContext.context input.lowered.function value) := by
+  cases value
+  case pap name arguments _ =>
+    simp only [routeValueCheck, Bool.and_eq_true] at checked
+    exact callableEntry_of_callableCheck checked.2
+  all_goals exact ⟨()⟩
+
+/-- The test of the counted route: the checks of the line route with join points
+(`joinLineCalleeCheck`) with the test `routeValueCheck` of the `let` values. -/
+def routeCalleeCheck : Bool :=
+  input.isCode &&
+    joinLineCheck input.routeValueCheck (joinLineGlobals input.directContext input.code)
+      (input.cParameters.map (·.fvarId)) (input.cParameters.map (·.fvarId)) [] input.code &&
+    selfCallsCheck input.directContext.currentFunction
+      input.directContext.currentParameters.toList input.code &&
+    input.functionCheck && input.calleeEntryCheck && input.namesCheck && input.localNamesCheck &&
+    input.externNameCheck
+
+/-- The facts of the callee of a body of the counted route: the entry facts of the callee route, a
+body of the line route with join points whose `let` values pass `routeValueCheck`, and ready
+arguments of its self calls. -/
+structure RouteCalleeReady : Prop extends input.CalleeEntryReady where
+  body :
+    JoinLineReady input.routeValueCheck (joinLineGlobals input.directContext input.code)
+      (input.cParameters.map (·.fvarId)) (input.cParameters.map (·.fvarId)) [] input.code
+  selfCalls :
+    Readiness.CodeSelfCallsReady input.directContext.currentFunction
+      input.directContext.currentParameters.toList input.code
 
 /-- `routeCalleeCheck` is sound. -/
 theorem of_routeCalleeCheck (checked : input.routeCalleeCheck = true) : input.RouteCalleeReady := by
-  rw [routeCalleeCheck, Bool.and_eq_true] at checked
-  exact ⟨of_joinLineCalleeCheck _ checked.1, checked.2⟩
+  simp only [routeCalleeCheck, Bool.and_eq_true] at checked
+  obtain ⟨⟨⟨⟨⟨⟨⟨isCode, body⟩, selfCalls⟩, function⟩, entry⟩, names⟩, localNames⟩, externName⟩ :=
+    checked
+  exact {
+    toCalleeEntryReady :=
+      of_calleeEntryChecks input isCode function entry names localNames externName
+    body := JoinLineReady.of_joinLineCheck body
+    selfCalls := selfCallsReady_of_selfCallsCheck selfCalls }
 
 /-- `of_routeCalleeCheck` with the test run on the input with an evaluation equal to its own
 (`withEvaluation`), whose source identifiers the certifier computes from character lists. -/
@@ -79,24 +151,20 @@ theorem of_routeCalleeCheck_of_evaluation_eq {evaluation : Evaluation}
 
 variable {input}
 
-/-- The facts of the body of an input whose join points are inside `cases` arms, with the globals
+/-- **The callee of a body of the counted route**, at every checked program with the input of
+`input.program` and every runtime interface: `CalleeEntryReady.joinedCallee` with the globals
 `joinLineGlobals input.directContext input.code`. -/
-def RouteCalleeReady.calleeBody (ready : input.RouteCalleeReady) : input.CalleeBody where
-  joinPoints := emitJoinPoints_of_topJoinFree ready.topJoinFree
-  selfCallsReady := ready.selfCalls
-  localPartialApplicationsReady := ready.body.localPartialApplicationsReady
-  globals := joinLineGlobals input.directContext input.code
-  globalsCovered := contextCoversGlobals_joinLineGlobals _ _
-  ready := by
-    rw [← input.cParameters_eq]
-    exact ready.body.codeReady_parameters
-
-/-- **The generated callee of a body whose join points are inside `cases` arms**, at every checked
-program with the input of `input.program` and every runtime interface. -/
 noncomputable def RouteCalleeReady.callee (ready : input.RouteCalleeReady)
     (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
-    [SameInput program input.program] : GeneratedCallee program runtime :=
-  ready.toCalleeEntryReady.callee ready.calleeBody program runtime
+    [SameInput program input.program] : JoinedCallee program runtime :=
+  ready.toCalleeEntryReady.joinedCallee ready.selfCalls
+    (PartialApplicationLocalReadiness.Environment.empty
+      (ready.body.localPartialApplicationsReady localReady_of_routeValueCheck))
+    (joinLineGlobals input.directContext input.code) (contextCoversGlobals_joinLineGlobals _ _)
+    (by
+      rw [← input.cParameters_eq]
+      exact ready.body.codeReady_parameters letReady_of_routeValueCheck)
+    program runtime
 
 end Input
 

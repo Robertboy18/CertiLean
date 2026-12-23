@@ -28,7 +28,7 @@ body is in `fragment` in the emitter context of the declaration and passes
 `lexicalCheckBody` from the parameters, which implies `lexicalCheck` with the
 constructor tags `bodyGlobals` of the body, the declaration is an active code declaration whose C
 definition unpacks no parameter before `_start`, every parameter has one of
-the five integer rows in its type and is lowered to the C parameter of the
+the scalar rows (`ScalarRow`) in its type and is lowered to the C parameter of the
 same position (`parametersReady`), the body is emitted and lowered from the
 parameter lowering state, and the C names of the function and of the local
 table are distinct. The kernel decides it; `of_check` turns it into the

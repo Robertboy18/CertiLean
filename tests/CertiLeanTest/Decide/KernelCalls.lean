@@ -9,7 +9,7 @@ import CertiLean.Tactic.Decide
 /-!
 # Tests for `certified_decide` (kernel mode) on the call route
 
-`certified_decide` proves `negate false = true`, `negate (negate true) = true` and
+With `certified.kernelShare 0`, which skips Lean's kernel decision, `certified_decide` proves `negate false = true`, `negate (negate true) = true` and
 `both true (negate false) = true`, whose roots call the `@[noinline]` functions `negate` and
 `both` on `Bool`, with the axioms `propext`, `Classical.choice` and `Quot.sound` only: `certify`
 certifies those roots at level (3) on the call route, and the observation is built on that route
@@ -30,6 +30,7 @@ open Lean
 /-- The negation of `Bool`, not inlined, so that a root that calls it is not folded to a literal. -/
 @[noinline] def negate (b : Bool) : Bool := !b
 
+set_option certified.kernelShare 0 in
 /-- The root of this goal calls `negate`: `certify` certifies it on the call route. -/
 theorem negate_fact : negate false = true := by certified_decide
 
@@ -50,6 +51,7 @@ run_meta do
   unless total.value.getUsedConstants.contains (root ++ `certified ++ `computes) do
     throwError "the level-3 claim of the root of negate_fact is not on the call route"
 
+set_option certified.kernelShare 0 in
 theorem negate_twice : negate (negate true) = true := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.negate_twice' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -59,6 +61,7 @@ theorem negate_twice : negate (negate true) = true := by certified_decide
 /-- The conjunction of two booleans, not inlined. -/
 @[noinline] def both (a b : Bool) : Bool := a && b
 
+set_option certified.kernelShare 0 in
 theorem both_fact : both true (negate false) = true := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.both_fact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -75,12 +78,14 @@ example : negate true = true := by certified_decide
 `lean_uint8_dec_eq`. -/
 @[noinline] def byte (x : UInt8) : UInt8 := x
 
+set_option certified.kernelShare 0 in
 theorem byte_fact : byte 3 = 3 := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.byte_fact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms byte_fact
 
+set_option certified.kernelShare 0 in
 /-- The goal of `byte_fact` without a `UInt8` literal (`UInt8.ofNat` of `Nat` literals), so that
 `certified_decide` proves it on the kernel route. -/
 theorem byte_ofNat_fact : byte (UInt8.ofNat 3) = UInt8.ofNat 3 := by certified_decide

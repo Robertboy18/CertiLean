@@ -13,7 +13,7 @@
 </div>
 <p>Level (3) implies level (2). certify states level (3) mostly for functions whose parameters and result are scalars (<code>Bool</code>, <code>UInt8</code> to <code>USize</code>, <code>Char</code>, enumerations and one-field structures of these). Each report names the runtime scope of its theorems.</p>
 <h2 id="census">How far does it get on Init and Std?</h2>
-<p>The census of commit {{block:census}} ({{block:date}}) checks the {{num:names}} names of Init and Std in Lean {{block:lean}}. Since December 19, {{num:gained}} names became green, and {{num:regressions}} names that were green then are not now. <a href="progress.html">See every name</a>.</p>
+<p>The census of commit {{block:census}} ({{block:date}}) checks the {{num:names}} names of Init and Std in Lean {{block:lean}} that can be proved (<a href="never.html">{{num:never}} more never can</a>). Since December 19, {{num:gained}} names became green, and {{num:regressions}} names that were green then are not now. <a href="progress.html">See every name</a>.</p>
 {{block:stats}}
 <p>Here’s why I care about the amber ones. A function might multiply by a constant that Lean stores in a global slot. We may already have the proof of multiplication. We still need to show that the slot holds the right number.</p>
 <p>Now we can check the initializer separately and prove the call from the initial world with its value stored. That still leaves the startup code that fills the slot. The <a href="{{blob:docs/COVERAGE.md}}">coverage notes</a> explain the distinction and how to reproduce the count.</p>

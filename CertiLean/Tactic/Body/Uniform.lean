@@ -109,7 +109,7 @@ structure BodyProfile.Agree
   exactCalls : p₁.exactCalls.isSome = p₂.exactCalls.isSome
   /-- The exact data of the presented primitive target agree. -/
   presentedPrimitive : p₁.presentedPrimitive.map (·.data) = p₂.presentedPrimitive.map (·.data)
-  /-- Both or neither have the calls of the byte array reads. -/
+  /-- The runtime tables whose calls a body may have are the same, or neither profile has them. -/
   tableCalls : p₁.tableCalls.map Prod.fst = p₂.tableCalls.map Prod.fst
 
 variable {p₁ : BodyProfile program runtime₁ projectionIds₁ runtimeHeader₁ primitives₁}
@@ -166,7 +166,7 @@ theorem CallTarget.checkExtern_congr (agree : p₁.Agree p₂)
   simp only [CallTarget.checkExtern,
       EmitC.Utf8.Expr.bytesIsVoid_eq, EmitC.Utf8.Expr.bytesIsErased_eq, agree.externCalls]
 
-variable {callee₁ : GeneratedCallee program runtime₁} {callee₂ : GeneratedCallee program runtime₂}
+variable {callee₁ : JoinedCallee program runtime₁} {callee₂ : JoinedCallee program runtime₂}
 
 /-- `BodyModule.checkCall` takes the same value at agreeing profiles and at callees with the
 same emitter context and lowered function. -/
@@ -296,7 +296,7 @@ and the lowered function. -/
 theorem checkRuntimeCall_congr
     (directContext : callee₁.directContext = callee₂.directContext)
     (function : callee₁.lowered.function = callee₂.lowered.function)
-    (selected : Option Source.Model.RuntimeTable) (P : List (Decl .impure))
+    (selected : Option (List Source.Model.RuntimeTable)) (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) :
     checkRuntimeCall selected callee₁ P declaration next =
       checkRuntimeCall selected callee₂ P declaration next := by
@@ -359,90 +359,129 @@ theorem BodyModule.checkRowCall_congr (agree : p₁.Agree p₂)
 
 mutual
 
-/-- **`BodyModule.checkAtWith` reads only the agreeing parts of its profile and callee.** At
+/-- **`BodyModule.checkBody` reads only the agreeing parts of its profile and callee.** At
 agreeing profiles (`BodyProfile.Agree`) and callees with the same emitter context and lowered
-function, the check of every witness and body takes the same value. -/
-theorem BodyModule.checkAtWith_congr (agree : p₁.Agree p₂) (module : BodyModule program functions)
+function, the check of every witness and body takes the same value; with closure applications
+(`applies`), when also both or neither profile have the header certificates of `lean_apply_n`. -/
+theorem BodyModule.checkBody_congr (agree : p₁.Agree p₂) (module : BodyModule program functions)
     (P : List (Decl .impure)) (directContext : callee₁.directContext = callee₂.directContext)
-    (function : callee₁.lowered.function = callee₂.lowered.function) (counted drops : Bool) :
+    (function : callee₁.lowered.function = callee₂.lowered.function) (counted drops applies : Bool)
+    (applications : applies = true → p₁.applications.isSome = p₂.applications.isSome) :
     ∀ (witness : BodyWitness) (code : Code .impure),
-      module.checkAtWith p₁ P callee₁ counted drops witness code =
-        module.checkAtWith p₂ P callee₂ counted drops witness code
+      module.checkBody p₁ P callee₁ counted drops applies witness code =
+        module.checkBody p₂ P callee₂ counted drops applies witness code
   | .hole, _ => rfl
   | .leaf, code => by
-      cases code <;> simp only [BodyModule.checkAtWith, agree.unreachableHeader]
+      cases code <;> simp only [BodyModule.checkBody, agree.unreachableHeader]
   | .value next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith, BodyProfile.checkValueNode_congr agree,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+      cases code <;> simp only [BodyModule.checkBody, BodyProfile.checkValueNode_congr agree,
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
   | .setters next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith, BodyProfile.checkSetters_congr agree,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+      cases code <;> simp only [BodyModule.checkBody, BodyProfile.checkSetters_congr agree,
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
   | .call index next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith,
+      cases code <;> simp only [BodyModule.checkBody,
         BodyModule.checkCall_congr agree module P directContext function,
         BodyModule.checkMemberCall_congr module P directContext function,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
   | .rc next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith, agree.counts, agree.decrement,
+      cases code <;> simp only [BodyModule.checkBody, agree.counts, agree.decrement,
         agree.release, agree.mixedDec, agree.decrementHeader,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
   | .cases arms, code => by
-      cases code <;> simp only [BodyModule.checkAtWith, checkCases_congr directContext,
-        BodyModule.checkArmsAtWith_congr agree module P directContext function counted drops arms]
+      cases code <;> simp only [BodyModule.checkBody, checkCases_congr directContext,
+        BodyModule.checkArms_congr agree module P directContext function counted drops
+          applies applications arms]
   | .pap next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith,
+      cases code <;> simp only [BodyModule.checkBody,
         BodyProfile.checkPap_congr agree directContext function,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
   | .read next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith,
+      cases code <;> simp only [BodyModule.checkBody,
         BodyModule.checkStaticRead_congr module directContext function,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
   | .once index next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith,
+      cases code <;> simp only [BodyModule.checkBody,
         BodyModule.checkOnceRead_congr module directContext function,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
   | .arrayCall next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith,
+      cases code <;> simp only [BodyModule.checkBody,
         BodyProfile.checkArrayCallWithPresented_congr agree directContext function,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
   | .rowCall index next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith,
+      cases code <;> simp only [BodyModule.checkBody,
         BodyModule.checkRowCall_congr agree module P directContext function,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
   | .isShared next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith, BodyProfile.checkIsShared_congr agree,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+      cases code <;> simp only [BodyModule.checkBody, BodyProfile.checkIsShared_congr agree,
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
   | .objectSet next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith, BodyProfile.checkObjectSet_congr agree,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+      cases code <;> simp only [BodyModule.checkBody, BodyProfile.checkObjectSet_congr agree,
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
   | .setTag next, code => by
-      cases code <;> simp only [BodyModule.checkAtWith, BodyProfile.checkSetTag_congr agree,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops next]
+      cases code <;> simp only [BodyModule.checkBody, BodyProfile.checkSetTag_congr agree,
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications next]
+  | .apply next, code => by
+      cases applies with
+      | false => cases code <;> simp only [BodyModule.checkBody, Bool.false_and]
+      | true =>
+        cases code <;> simp only [BodyModule.checkBody, applications rfl, agree.boxHeader,
+          directContext,
+          BodyModule.checkBody_congr agree module P directContext function counted drops
+            true applications next]
   termination_by structural witness => witness
 
-/-- `BodyModule.checkArmsAtWith` takes the same value at agreeing profiles and callees
-(`BodyModule.checkAtWith_congr` on each arm). -/
-theorem BodyModule.checkArmsAtWith_congr (agree : p₁.Agree p₂)
+/-- `BodyModule.checkArms` takes the same value at agreeing profiles and callees
+(`BodyModule.checkBody_congr` on each arm). -/
+theorem BodyModule.checkArms_congr (agree : p₁.Agree p₂)
     (module : BodyModule program functions) (P : List (Decl .impure))
     (directContext : callee₁.directContext = callee₂.directContext)
-    (function : callee₁.lowered.function = callee₂.lowered.function) (counted drops : Bool) :
+    (function : callee₁.lowered.function = callee₂.lowered.function) (counted drops applies : Bool)
+    (applications : applies = true → p₁.applications.isSome = p₂.applications.isSome) :
     ∀ (arms : List BodyWitness) (alternatives : List (Alt .impure)),
-      module.checkArmsAtWith p₁ P callee₁ counted drops arms alternatives =
-        module.checkArmsAtWith p₂ P callee₂ counted drops arms alternatives
+      module.checkArms p₁ P callee₁ counted drops applies arms alternatives =
+        module.checkArms p₂ P callee₂ counted drops applies arms alternatives
   | [], [] => rfl
   | [], _ :: _ => rfl
   | _ :: _, [] => rfl
   | arm :: arms, alternative :: alternatives => by
-      simp only [BodyModule.checkArmsAtWith,
-        BodyModule.checkAtWith_congr agree module P directContext function counted drops arm,
-        BodyModule.checkArmsAtWith_congr agree module P directContext function counted drops arms]
+      simp only [BodyModule.checkArms,
+        BodyModule.checkBody_congr agree module P directContext function counted drops
+          applies applications arm,
+        BodyModule.checkArms_congr agree module P directContext function counted drops
+          applies applications arms]
   termination_by structural arms => arms
 
 end
 
+/-- `BodyModule.checkAtWith` takes the same value at agreeing profiles and callees
+(`BodyModule.checkBody_congr` without closure applications). -/
+theorem BodyModule.checkAtWith_congr (agree : p₁.Agree p₂) (module : BodyModule program functions)
+    (P : List (Decl .impure)) (directContext : callee₁.directContext = callee₂.directContext)
+    (function : callee₁.lowered.function = callee₂.lowered.function) (counted drops : Bool)
+    (witness : BodyWitness) (code : Code .impure) :
+    module.checkAtWith p₁ P callee₁ counted drops witness code =
+      module.checkAtWith p₂ P callee₂ counted drops witness code :=
+  BodyModule.checkBody_congr agree module P directContext function counted drops false nofun witness
+    code
+
 /-- **`BodyModule.checkAt` reads only the agreeing parts of its profile and callee**
 (`BodyModule.checkAtWith_congr` at no checked decrement). -/
-theorem BodyModule.checkAt_congr (agree : p₁.Agree p₂) (module : BodyModule program functions)
+theorem BodyModule.checkAt_congr
+    {callee₁ : GeneratedCallee program runtime₁} {callee₂ : GeneratedCallee program runtime₂}
+    (agree : p₁.Agree p₂) (module : BodyModule program functions)
     (P : List (Decl .impure)) (directContext : callee₁.directContext = callee₂.directContext)
     (function : callee₁.lowered.function = callee₂.lowered.function) (counted : Bool)
     (witness : BodyWitness) (code : Code .impure) :
@@ -452,7 +491,9 @@ theorem BodyModule.checkAt_congr (agree : p₁.Agree p₂) (module : BodyModule 
 
 /-- `BodyModule.validateAt` takes the same value at agreeing profiles and at callees with the
 same emitter context and lowered function. -/
-theorem BodyModule.validateAt_congr (agree : p₁.Agree p₂) (module : BodyModule program functions)
+theorem BodyModule.validateAt_congr
+    {callee₁ : GeneratedCallee program runtime₁} {callee₂ : GeneratedCallee program runtime₂}
+    (agree : p₁.Agree p₂) (module : BodyModule program functions)
     (P : List (Decl .impure)) (directContext : callee₁.directContext = callee₂.directContext)
     (function : callee₁.lowered.function = callee₂.lowered.function) (counted : Bool)
     (witness : BodyWitness) (code : Code .impure) :
@@ -464,7 +505,9 @@ theorem BodyModule.validateAt_congr (agree : p₁.Agree p₂) (module : BodyModu
 /-- **The body validator reads only the agreeing parts of its profile and callee.** At agreeing
 profiles (`BodyProfile.Agree`) and callees with the same emitter context and lowered function,
 `BodyModule.validate` takes the same value at every witness and body. -/
-theorem BodyModule.validate_congr (agree : p₁.Agree p₂) (module : BodyModule program functions)
+theorem BodyModule.validate_congr
+    {callee₁ : GeneratedCallee program runtime₁} {callee₂ : GeneratedCallee program runtime₂}
+    (agree : p₁.Agree p₂) (module : BodyModule program functions)
     (P : List (Decl .impure)) (directContext : callee₁.directContext = callee₂.directContext)
     (function : callee₁.lowered.function = callee₂.lowered.function) (witness : BodyWitness)
     (code : Code .impure) :

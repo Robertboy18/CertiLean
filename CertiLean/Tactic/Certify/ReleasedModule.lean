@@ -12,10 +12,10 @@ import CertiLean.Tactic.Header.NatHeaders
 
 A body with a non-persistent `dec x` whose `x` holds an object of any kind refines when the heap
 holds only uncounted and stuck objects and single-threaded constructor objects, closures, big
-numbers, strings and scalar arrays (`ReleasedTie`): no multi-threaded count and no counted object
-array. The condition is on the heap, not on the arguments: it is kept by every step of a
-body and holds at the memories that the emitted allocations reach, so a claim at those memories has
-no premise on the arguments.
+numbers, strings, scalar arrays, arrays, thunks and references (`ReleasedTie`): no multi-threaded
+count and no counted task, promise or external object. The condition is on the heap, not on the
+arguments: it is kept by every step of a body and holds at the memories that the emitted allocations
+reach, so a claim at those memories has no premise on the arguments.
 
 * `ReleasedTie.natArithKeepsNext`: the tie has the laws of the counted Nat arithmetic of `lean.h`.
 * `CalleeBodyReadyWith.liftTails`: a body certified without self tail calls is certified with them.
@@ -61,15 +61,73 @@ theorem _root_.CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.and
     ⟨laws.retained step relation both.1 extension preserved effect agrees frontier,
       lawsOther.retained step relation both.2 extension preserved effect agrees frontier⟩
 
-/-- The kinds of the heap have the laws of the counted Nat arithmetic: a fresh big number is
-single-threaded, and an increment keeps the kind. -/
-theorem ReleasedObjects.natArithKeepsNext : NatArithKeepsNext ReleasedObjects where
+/-- The kinds of the heap have the laws of the counted Nat arithmetic, at every value of the other
+flags when the big numbers are among them: a fresh big number is single-threaded, and an increment
+keeps the kind. -/
+theorem _root_.CertiLean.Runtime.State.ReleasedHeap.natArithKeepsNext
+    {closures scalars arrays thunks : Bool} :
+    NatArithKeepsNext fun _ state _ => state.ReleasedHeap closures true scalars arrays thunks where
   keeps := fun _ _ _ held => held
   grows := fun _ _ _ _ _ _ _ _ held _ _ _ =>
     held.insert rfl (.inr (.inr ⟨1, rfl, .inr (.inr (.inl ⟨rfl, _, rfl⟩))⟩))
   retained := fun _ _ _ _ _ _ _ _ _ _ _ step _ held _ _ _ _ _ => by
     cases step with
     | heap lookup => exact held.insert rfl ((held _ _ lookup).increment _)
+
+/-- The facts of the heap objects at their blocks have the laws of the counted Nat arithmetic, when
+they survive the count writes (`BlockFact`) and every big number has the fact at every block. -/
+theorem AtBlocks.natArithKeepsNext
+    {held : BlockAllocation → CertiLean.Runtime.HeapObject → Memory.State → Block → Prop}
+    (fact : BlockFact held)
+    (bigs : ∀ {allocation : BlockAllocation} {object : CertiLean.Runtime.HeapObject}
+      {memory : Memory.State} {block : Block} {value : Int},
+        object.payload = .mpz value → held allocation object memory block) :
+    NatArithKeepsNext (AtBlocks held) where
+  keeps := AtBlocks.keepsPreserveTarget fact.transport
+  grows := fun _ _ _ _ _ _ _ _ holds relation preserved extension =>
+    holds.allocate fact.transport relation rfl extension
+      (fun _ _ found => preserved.agrees _ (relation.heapBlockValid found)) (bigs rfl)
+  retained := by
+    intro _ address state _ _ allocation _ memory _ callMemory _ step relation holds extension
+      preserved effect agrees _
+    cases step with
+    | heap lookup =>
+    rename_i object
+    intro candidate candidateObject found
+    by_cases here : candidate = address
+    · subst here
+      simp only [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert, ↓reduceIte,
+        Option.some.injEq] at found
+      subst found
+      rw [extension.toBlock_eq (relation.heapAddressBelow lookup)]
+      have valid := relation.heapBlockValid lookup
+      have moved := fact.transport (BlockAllocation.Extends.refl _) (preserved.agrees _ valid)
+        (holds _ _ lookup)
+      have counted : held allocation object callMemory (allocation.embedding candidate) := by
+        obtain ⟨_, _, stored | ⟨_, rfl⟩⟩ := effect
+        · exact fact.storeCount stored moved
+        · exact moved
+      exact fact.references (.inr ⟨1, rfl⟩) (fact.transport extension (agrees _ valid) counted)
+    · have old : state.heap candidate = some candidateObject := by
+        simpa only [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert, here,
+          ↓reduceIte] using found
+      rw [extension.toBlock_eq (relation.heapAddressBelow old)]
+      have valid := relation.heapBlockValid old
+      refine fact.transport extension
+        ((preserved.agrees _ valid).trans (Memory.State.AgreesAt.trans ?_ (agrees _ valid)))
+        (holds _ _ old)
+      obtain ⟨_, _, stored | ⟨_, rfl⟩⟩ := effect
+      · exact Memory.State.store_agreesAt_of_ne (fun equal => here
+          (allocation.embedding.injective_below (relation.heapAddressBelow old)
+            (relation.heapAddressBelow lookup) equal)) stored
+      · exact Memory.State.AgreesAt.refl _ _
+
+/-- **`ReleasedObjects` has the laws of the counted Nat arithmetic**: the kinds of the heap and the
+blocks of the arrays, thunks and references have them. -/
+theorem ReleasedObjects.natArithKeepsNext : NatArithKeepsNext ReleasedObjects :=
+  CertiLean.Runtime.State.ReleasedHeap.natArithKeepsNext.and
+    (AtBlocks.natArithKeepsNext HeldContainer.blockFact fun payload =>
+      .of_elements_none (by rw [payload]; rfl))
 
 /-- A tie at some index has the laws of the counted Nat arithmetic when the tie at each index has
 them. -/
@@ -208,6 +266,7 @@ theorem liftTails
   | checkedDec x1 x2 x3 x4 x5 x6 x7 x8 _ next => exact .checkedDec x1 x2 x3 x4 x5 x6 x7 x8 next
   | mixedDec x1 x2 x3 x4 x5 x6 x7 _ next => exact .mixedDec x1 x2 x3 x4 x5 x6 x7 next
   | externalDec x1 x2 x3 x4 x5 _ next => exact .externalDec x1 x2 x3 x4 x5 next
+  | apply allowed => exact absurd allowed Bool.false_ne_true
   | ordinaryMemberCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 _ next =>
       exact .ordinaryMemberCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 next
   | natCall x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 _ next =>
@@ -352,7 +411,7 @@ theorem ReleasedTie.moduleCallRunOn
     (invariant := fun _ _ => True) (pre := fun _ _ _ => True)
     (fun _ _ objectId _ =>
       CountedDropFrees.of_released (invariant := some fun _ => True) (after := some fun _ => True)
-        keeps released bigHeaders (fun _ _ => trivial) objectId)
+        keeps.decrement keeps.release released bigHeaders (fun _ _ => trivial) objectId)
     (fun _ _ => fun _ _ => trivial) (fun _ _ => fun _ _ => trivial)
     (fun _ _ => fun _ _ => trivial)
     (fun _ _ _ _ _ _ => letPreserves_true)
@@ -392,8 +451,9 @@ def releasedPrimitives (arrays : Bool) : CertiLean.Runtime.Primitives :=
 
 /-- The tie of the claim at the ghost `ghost` and the entry world `entry`: the big numbers of the
 heap are those of the ghost (`MpzTied`), every object of the heap is uncounted, stuck, or a
-single-threaded constructor object, closure, big number, string or scalar array (`ReleasedTie`), so
-no count is multi-threaded and no object array is counted, and at `arrays = true` the read tie of the array route. -/
+single-threaded constructor object, closure, big number, string, scalar array, array, thunk or
+reference (`ReleasedTie`), so no count is multi-threaded and no task, promise or external object is
+counted, and at `arrays = true` the read tie of the array route. -/
 def ReleasedRouteTie (arrays : Bool) (program : CheckedProgram) (ghost : MpzGhost)
     (entry allocation : BlockAllocation) (state : CertiLean.Runtime.State)
     (memory : Memory.State) : Prop :=
@@ -408,8 +468,9 @@ of `code`, the body of `declaration` in the module `P`, from typed arguments, in
 `(MpzGhost.withMalloc entry entryHeap).headed`, at the runtime `contractArrayRuntimeOver base` of that
 ghost and the projection identifiers `projectionIds`, from the arguments of the parameters that are
 not void (`nonvoidEntries`), the arguments of the C function. The arguments have no premise but
-their types. `ReleasedRouteTie` excludes every counted object array and every multi-threaded count,
-at both values of `arrays`; the calls of the `Array` table are on uncounted arrays. -/
+their types. `ReleasedRouteTie` excludes every multi-threaded count and every counted task, promise
+and external object, at both values of `arrays`; it allows a counted array, thunk or reference whose
+header and children are at its block (`ReleasedObjects`). -/
 def ReleasedModuleCallRefinesOver (arrays : Bool) (base : Runtime.Interface)
     (program : CheckedProgram) (projectionIds : ProjectionHeaderClight.Identifiers)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)

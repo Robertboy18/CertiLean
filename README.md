@@ -22,6 +22,7 @@ flowchart TB
     F -. Level 3 · computes f .-> P
     P -->|Prove it computes decide p| V["Checked decision program"]
     V -->|Prove it returns true| D["certified_decide proves p"]
+    F -->|Kernel evaluates decide p| D
     P -. Prove entry agreement .-> E["Supported CompCert entry"]
     E -->|Check compilation and runtime assumptions| A["x86-64 assembly behavior"]
     classDef result fill:#dcfce7,stroke:#15803d,color:#14532d
@@ -29,8 +30,9 @@ flowchart TB
 ```
 
 **Level 1** relates Clight to impure LCNF. **Level 3** relates Clight to the Lean definition.
-For a closed decision, [`certified_decide`](#what-does-certified_decide-prove) checks two claims about
-the same Clight program. It computes `decide p` and it returns `true`.
+For a closed decision, [`certified_decide`](#what-does-certified_decide-prove) first lets Lean's kernel
+evaluate `decide p`. When that gives no proof, it checks two claims about the same Clight program: it
+computes `decide p`, and it returns `true`.
 
 The [assembly step](#down-to-assembly) requires a matching entry and a checked compilation.
 The diagram groups the supported CompCert implementations under one label. Each needs its own proof
@@ -52,6 +54,21 @@ Lean's compiler turns a definition into impure LCNF (its last intermediate form)
 - then either adds theorems about that program under `f.certified` or fails with the reason.
 
 `lake exe certify <Module>` does this for every function of a module and prints one verdict per function.
+
+After certification, you can request a reached claim under its argument assumption
+when the report selects a different claim. For example,
+
+```lean
+import CertiLean
+
+certilean String.instDecidableLtPos
+certilean_assumed String.instDecidableLtPos.certified.refines_reached
+#check String.instDecidableLtPos.certified.refines_reached_assumed
+```
+
+The command also accepts `f.certified.typed_reached`. It derives and audits the
+`_assumed` theorem from the named claim using `ArgumentsRepresent`. The theorem
+still covers only reached memories, and the reported verdict stays the same.
 
 If a function calls an imported definition, try `certilean f with_imports`. For an imported
 caller, CertiLean first checks its source against the imported build. It then recompiles
@@ -113,7 +130,8 @@ Every result is at one of three levels, and we count them separately (`CertiLean
 | Entry point | Proof path |
 | --- | --- |
 | `certified_decide +fast` | Lean decision → rewriting and kernel reduction → proof of the proposition, with no claim about C code |
-| `certified_decide` | Lean decision → compiler → emitted C → Clight certificates → proof of the proposition |
+| `certified_decide` | Lean decision → Lean's kernel evaluates it → proof of the proposition; when that gives none, the path of the next row |
+| `certified_decide (share := 0)` | Lean decision → compiler → emitted C → Clight certificates → proof of the proposition |
 | [`certified_decide +complete`](MetaAsm/README.md) | Clight decision → supplied C entry and checked compilation → proposition and x86-64 exit status 1 |
 | [`certified_decide +native`](Asm/README.md#certified_decide-native) | Lean decision → level 3 proof → checked compilation by CompCert4Lean → one run of the x86-64 executable → proposition, with one axiom: the observed exit status |
 | [`CertiLean.computes`](Asm/README.md) | Supported Lean function → level 3 proof → Clight agreement → CompCert → x86-64 assembly behavior |
@@ -129,8 +147,10 @@ For a closed proposition `p`, the decision procedures start with `decide p`. In 
 [`native_decide`](https://github.com/leanprover/lean4/blob/8ace68f13a4e75a6379035dc8cb6366221ca8c1d/src/Lean/Meta/Native.lean#L37-L87)
 runs compiled code. On success it adds an axiom stating that the expression evaluates to `true`.
 
-[`certified_decide`](CertiLean/Tactic/Decide.lean) proves `p` from two Clight claims, on one of
-two routes.
+[`certified_decide`](CertiLean/Tactic/Decide.lean) first lets Lean's kernel evaluate `decide p`, as
+`decide +kernel` does. That proof is checked by the kernel and uses only the standard axioms, so
+this adds no trusted item. It says nothing about the compiled code. When the kernel gets stuck or
+reaches its limit, the tactic proves `p` from two Clight claims, on one of two routes.
 
 - **Run route.** The fixed-width integer literals of `p` (`UInt8` to `UInt64`, `Int8` to `Int64`)
   become the parameters of a decision function `g`, so that `g` on the literals is `decide p`
@@ -147,12 +167,19 @@ two routes.
   of the root, and `certify` carries the result to the Clight program.
   [`TotalCorrect.decide_eq`](CertiLean/Source/Decide.lean) gives `decide p = b` by
   uniqueness. When `b` is `true`, this proves `p`. After a failed run route, the kernel route
-  gets a heartbeat budget of its own, so one call can spend up to about twice `maxHeartbeats`,
+  gets a heartbeat budget of its own, so the two can spend up to about twice `maxHeartbeats`,
   and about three times when the kernel route also retries the last compiler passes.
 
-`certified_decide +verbose` names the route of each proof and, when the run route gives none,
-the reason: the fixed-width literals are missing, `certify` rejects `g` (with its phase), the run
-needs more than `rounds` rounds or the heartbeat limit, it calls an unsupported external
+The first kernel evaluation stops at 10 percent of `maxHeartbeats`, and `(share := n)` changes
+that percentage. If it stopped there and neither route gives a proof, it runs once more with
+the whole limit. A share above 100 counts as 100. With `maxHeartbeats 0` the first evaluation still
+has a finite limit, Lean's default for `maxHeartbeats`. These limits count steps and allocations;
+they do not limit wall time or memory.
+
+`certified_decide +verbose` and `set_option trace.CertiLean.decide true` say what proved a goal.
+`+verbose` also says why the steps before it gave no proof: the kernel got stuck on `decide p` or
+reached its limit, the fixed-width literals are missing, `certify` rejects `g` (with its phase), the
+run needs more than `rounds` rounds or the heartbeat limit, it calls an unsupported external
 function, or it returns no Boolean. `(rounds := n)`, `(runtime := n)` and `(links := n)` raise
 the replay rounds, the budget of the runtime handlers and the number of linked functions of
 other modules.
@@ -163,7 +190,8 @@ For example, it replaces the length of a range's list with the range's size. Lea
 proofs cover the code emitted for `q`. They say nothing about the loop that would build
 the list. The assembly entry point keeps the original root.
 
-Use plain `certified_decide` to check what the compiler emitted. If you only need a
+Use `certified_decide (share := 0)` to check what the compiler emitted. It skips the first kernel
+evaluation, so its proof comes from the C code. If you only need a
 proof of the Lean proposition, `certified_decide +fast` tries rewriting and kernel
 reduction directly. It audits the proof’s axioms, skips compilation and produces no
 Clight certificates. It can fail on goals the compiled route handles.
@@ -308,8 +336,17 @@ lake exe certify <Module>        # a verdict and the theorems for each function 
 - `lake exe certify --json <Module>` prints the report as JSON. The checker looks for source files in
   the working directory, `tests/`, then the pinned toolchain's `src/lean/`. For example, run
   `lake exe certify --json --blockers Init.Data.Option.Basic` from the repository root.
-- With `--strict` it exits with 1 when a function isn't certified or the trust policy names anything beyond the three
-  axioms.
+- `--functions FILE` selects one name per line. Use the names from the plain report.
+  An empty list, unknown name or ambiguous name is an error.
+- `--shard I/N` selects rows I, I+N, … in report order, starting at 1. Save the JSON reports
+  as `DIR/<Module>.shard-1.json` through `DIR/<Module>.shard-N.json` and run
+  `python3 scripts/join_shards.py DIR <Module>` to write `DIR/<Module>.json`.
+  Use the same source, toolchain and options for every part. Each shard gets its own
+  `--publication-budget` (default 9,000,000), so a retry that a whole run skips can succeed.
+  Compare runs with the same partition.
+- Each selection keeps the module's trust checks and, with `--blockers`, the full auxiliary list.
+  With `--strict`, the exit code is 1 when a listed function isn't certified or the trust policy
+  names anything beyond the three axioms without a matching `--allow-axiom`.
 - `lake build` builds only the library, and the repository requires no other package. The assembly package builds on
   its own, against this library and a copy of CompCert4Lean ([Asm/README.md](Asm/README.md)).
 

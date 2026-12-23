@@ -1,0 +1,265 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.Tactic.Certify.Certify
+import CertiLeanCertify.ClosureRuns
+import CertiLeanCertify.Report
+
+/-!
+# Claims from the static objects of the initial memory
+
+`EndToEnd.StaticRunsAt` is the claim of the counted route on a function that reads closed terms and
+no once cell: the initial memory of the program holds the static objects of these terms, and the
+function refines from there and from every memory built from it, with no premise on the memory or on
+the arguments. certify adds it as `f.certified.refines_initial_statics` beside the claim
+`f.certified.refines`, in each of the three forms of that claim.
+
+* `kinds` reads one closed term whose object has a field of every kind of static object: a name, an
+  array, a closure, a byte array and a constructor with scalar fields, and strings below them;
+* `adders` builds closures and reads a static one;
+* `applied` applies closures and reads a string. Its claim keeps the premise
+  `RouteForeignClosuresAt` on the calls of these closures, at each nesting depth;
+* `insert` reads a once cell. It has the claim from filled cells and none of this form.
+
+The report reads this claim in place of the one from reached memories, which has the premise that
+the static objects are placed (`CertiLeanCertify.reportedTheorem`), for a function whose arguments
+these memories can hold. The elements of the list that `kinds` takes have arrays and strings, so its
+report keeps the claim at any memory (`CertiLeanCertify.reportedClaim`).
+
+They are examples of the claim. The theorems behind it hold for every program and every plan of its
+static objects: `EndToEnd.RouteWarmModuleCallRefinesAt.staticRuns` and
+`EndToEnd.Closing.Input.staticWorld_routeTie`.
+-/
+
+namespace CertiLeanTest.Certify.StaticInitial
+
+open Lean CertiLean.Tactic.Certify
+open CertiLean.EndToEnd
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete.Runtime
+
+/-- An object with scalar fields. -/
+structure Mark where
+  label : String
+  on : Bool
+  size : UInt32
+
+/-- An object with a field of every kind of static object. -/
+structure Kinds where
+  name : Name
+  array : Array Nat
+  step : Nat → Nat
+  bytes : ByteArray
+  mark : Mark
+
+/-- The same closed object before each element. -/
+def kinds : List Kinds → List Kinds
+  | [] => []
+  | x :: xs =>
+      { name := `lean.meta, array := #[2, 3, 5], step := Nat.succ, bytes := ⟨#[1, 2, 3]⟩,
+        mark := { label := "a", on := true, size := 7 } } :: x :: kinds xs
+
+/-- One closure for each element, and a closed one before it. -/
+def adders : List Nat → List (Nat → Nat)
+  | [] => []
+  | k :: ks => Nat.succ :: (fun x => x + k) :: adders ks
+
+/-- Applies each closure to `x`, and gives the result a closed label. -/
+def applied (x : Nat) : List (Nat → Nat) → List (Nat × String)
+  | [] => []
+  | f :: fs => (f x, "step") :: applied x fs
+
+/-- Each element twice at the head of a list. -/
+@[noinline] def again (x : List Bool) : List Bool :=
+  match x with
+  | [] => []
+  | b :: rest => b :: b :: rest
+
+/-- Puts a closed list after the first element of `x`. -/
+def insert (x : List (List Bool)) : List (List Bool) :=
+  match x with
+  | [] => [again [true, false]]
+  | a :: rest => a :: again [true, false] :: rest
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean kinds
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean adders
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean applied
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean insert
+
+/-! ## The claims -/
+
+/-- `kinds` runs from the initial memory and every memory built from it, at every code map with the
+pointers of its program. -/
+example (codes : Name → Concrete.Value)
+    (named : CodePointers kinds.certified.input.program kinds.certified.input.directContext codes) :
+    ∃ reserved runtime projectionIds model view,
+      StaticRunsAt codes kinds.certified.static_plan kinds.certified.input.program
+        kinds.certified.input.programCertificate.surfaceUnit.items reserved runtime projectionIds
+        model view kinds.certified.function kinds.certified.declaration kinds.certified.code :=
+  ⟨_, _, _, _, _, kinds.certified.refines_initial_statics codes named⟩
+
+/-- The program has such a code map, so its initial memory is one of these memories. -/
+example : ∃ codes reserved allocation memory,
+    kinds.certified.static_plan.Built kinds.certified.input.program
+      kinds.certified.input.programCertificate.surfaceUnit.items codes reserved allocation
+      kinds.certified.static_plan.state memory :=
+  have ⟨_, _, built⟩ := (kinds.certified.refines_initial_statics _
+    (codePointers_codePointerMap _ _ fun _ => .undefined)).1
+  ⟨_, _, _, _, built⟩
+
+/-- The same for the module that builds closures. -/
+example (codes : Name → Concrete.Value)
+    (named : CodePointers adders.certified.input.program
+      (adders.certified.input.resolved.context adders.certified.input.runtime) codes) :
+    ∃ reserved runtime projectionIds model view,
+      StaticRunsAt codes adders.certified.static_plan adders.certified.input.program
+        adders.certified.input.programCertificate.surfaceUnit.items reserved runtime projectionIds
+        model view adders.certified.function adders.certified.declaration adders.certified.code :=
+  ⟨_, _, _, _, _, adders.certified.refines_initial_statics codes named⟩
+
+/-- The module that applies closures runs so at every nesting depth, under the premise on the calls
+of the closures of other functions. -/
+example := fun codes named calls depth foreign =>
+  (applied.certified.refines_initial_statics codes named calls depth foreign :
+    StaticRunsAt codes applied.certified.static_plan _ _ _ _ _ _ _ _ _ _)
+
+/-! ## The static objects -/
+
+/-- The kind of a static object, with its numbers of object fields and of scalar words. -/
+def kindOf : CertiLean.EmitC.ToClight.StaticShape → String × Nat × Nat
+  | .string _ => ("string", 0, 0)
+  | .constructor _ fields words => ("constructor", fields.length, words.length)
+  | .array elements => ("array", elements.length, 0)
+  | .closure _ _ fixed => ("closure", fixed.length, 0)
+  | .byteArray bytes => ("bytes", 0, bytes.length)
+
+/-- The kinds of the static objects of a plan. -/
+def kindsOf (plan : StaticPlan) : List (String × Nat × Nat) :=
+  plan.positions.filterMap fun position => (plan.shape? position).map kindOf
+
+/-- The closed object of `kinds` and the statics below it: the closure, the name `lean.meta` with
+the name `lean` and their strings, the array, the byte array, the label, and the constructors `Mark`
+and `Kinds`. The scalar word of a name is its hash. -/
+example : kindsOf kinds.certified.static_plan =
+    [("closure", 0, 0), ("string", 0, 0), ("string", 0, 0), ("constructor", 2, 1),
+      ("constructor", 2, 1), ("array", 3, 0), ("bytes", 0, 3), ("string", 0, 0),
+      ("constructor", 1, 1), ("constructor", 5, 0)] := by decide +kernel
+
+/-! ## Names -/
+
+/-- The constants below `f.certified`, without the auxiliary ones of the elaborator. -/
+def certificates (f : Name) : CoreM (Array Name) := do
+  let ns := f ++ `certified
+  return (← getEnv).constants.map₂.foldl (init := #[]) fun found name _ =>
+    match name with
+    | .str _ last => if ns.isPrefixOf name && !last.startsWith "_" then found.push name else found
+    | _ => found
+
+-- The claim is there exactly for the functions without a once cell. Every constant has its owner.
+run_meta
+  let mut others := #[]
+  for (f, statics, cells) in [(``kinds, true, false), (``adders, true, false),
+      (``applied, true, false), (``insert, false, true)] do
+    let added ← certificates f
+    others := others ++ added.filter (certificateOwner? · != some f)
+    for (suffix, expected) in [(`refines_initial_statics, statics), (`static_plan, statics),
+        (`refines_initial_cells, cells)] do
+      unless added.contains (f ++ `certified ++ suffix) == expected do
+        throwError "{f}: {suffix} is {if expected then "missing" else "there"}"
+  unless others.isEmpty do throwError "no owner: {others}"
+
+/-! ## Reports -/
+
+open CertiLeanCertify in
+-- The theorems that give a module that applies closures its claims at other memories have a premise
+-- on the calls of the closures of other functions. The report names it for each of them, at one
+-- relation for each nesting depth and at one relation for all depths, so no such claim is reported
+-- as one without premises.
+run_meta
+  for (claim, premise) in [
+      (``HeaderRouteClosuresModuleCallRefines.staticRuns, nestedClosuresPremise),
+      (``HeaderRouteClosuresModuleCallRefines.reachedRuns, nestedClosuresPremise),
+      (``HeaderRouteClosuresModuleCallRefines.reachedRuns_uniform, foreignClosuresPremise)] do
+    let named := namedRunPremises (← getConstInfo claim).type
+    unless named == #[premise] do throwError "{claim}: the report names the premises {named}"
+
+open CertiLeanCertify in
+-- `adders` and `applied` take constructor objects and closures, which the memories built from the
+-- statics hold. Their report states the claim from the static objects in place of the one from
+-- reached memories, which has the premise that these objects are placed. The premise of `applied`
+-- on the calls of closures is in both. `kinds` takes arrays and strings in the elements of its
+-- list, which no such memory holds: its report states the claim at any memory, with the one from
+-- the statics beside it.
+run_meta
+  let env ← getEnv
+  let premises (claim : Name) := (claimReport env claim).1
+  for (f, calls, held) in [(``kinds, #[], false), (``adders, #[], true),
+      (``applied, #[nestedClosuresPremise], true)] do
+    let ns := f ++ `certified
+    let statics := ns ++ `refines_initial_statics
+    let added ← certificates f
+    let reached := claimTheorem env (ns ++ `refines) (some added)
+    unless (claimReportWithReached env reached).2.isSome &&
+        premises reached == some (#["StaticValues.PlacedAt caller"] ++ calls) do
+      throwError "{f}: {reached} has the premises {premises reached}"
+    unless premises statics == some calls && reportedTheorem env reached added == statics do
+      throwError "{f}: {statics} has the premises {premises statics}"
+    let claim ← reportedClaim f (ns ++ `refines) added
+    unless claim.principal == ns ++ `refines && claim.beside? == some reached &&
+        claim.others.contains ("initialStatics", statics) &&
+        claim.reported == (if held then statics else ns ++ `refines) &&
+        (claim.premises? == some calls) == held do
+      throwError "{f}: the report reads {claim.reported} with the premises {claim.premises?}, \
+        beside {claim.beside?} and {claim.others}"
+    -- Only a claim that this certification added counts, and the claim from every memory stays.
+    unless reportedTheorem env reached (added.filter (· != statics)) == reached &&
+        reportedTheorem env (ns ++ `refines) added == ns ++ `refines do
+      throwError "{f}: the report reads {statics}"
+    -- Both claims assume the same runs of closures.
+    let runs (claim : Name) := do closureRuns? (← getConstInfo claim).type
+    unless (← runs statics) == (← runs reached) && (← runs statics).isSome == !calls.isEmpty do
+      throwError "{f}: the runs of closures"
+  -- `applied` takes a natural and a list of closures. Reached memories exclude large
+  -- numbers from the caller and arrays hidden in the closures' environments.
+  let claim ← reportedClaim ``applied ``applied.certified.refines (← certificates ``applied)
+  unless claim.domains == #[.reachedNumbers, .reachedValues] do
+    throwError "applied: the domains {claim.domains.map (·.name)}"
+  -- A function with a once cell has no such claim.
+  let claim ← reportedClaim ``insert ``insert.certified.refines (← certificates ``insert)
+  unless claim.reported == ``insert.certified.refines_initial_cells do
+    throwError "insert: the report reads {claim.reported}"
+
+/--
+info: generated-main data runtime with the assumed big-number, Nat arithmetic, Int arithmetic, Array, String and Thunk contracts, from the initial memory of the program, which holds the static objects that the closed terms of the module read, and from every memory reached from it by emitted closure placements and constructor objects, each with all its scalar and size_t fields set by the setters of lean.h right after its allocation, to any values (StaticPlan.Built); nothing is claimed from another memory
+-/
+#guard_msgs in
+run_meta
+  logInfo (CertiLeanCertify.claimReport (← getEnv) ``kinds.certified.refines_initial_statics).2
+
+-- The line and the JSON of the report name the claim when the report reads it.
+run_meta
+  let statics := ``adders.certified.refines_initial_statics
+  let entry : CertiLeanCertify.Entry := {
+    name := ``adders, externs := #[], others := #[], staticClaim? := some statics
+    verdict := .certified {
+      fragment := "contract", refines := ``adders.certified.refines, returns? := none, axioms := #[]
+      kernelHeartbeats := #[] } }
+  let theorems ← ofExcept ((entry.json false).getObjValAs? (Array String) "theorems")
+  unless theorems == #[``adders.certified.refines, statics].map toString &&
+      (entry.line.splitOn s!", {statics} ").length == 2 do
+    throwError "{theorems}\n{entry.line}"
+
+end CertiLeanTest.Certify.StaticInitial

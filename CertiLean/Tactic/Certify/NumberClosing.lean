@@ -2,17 +2,23 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.TableClosing
-import CertiLean.Tactic.Header.Int64Route
+import CertiLean.Tactic.Header.ToIntRoute
 import CertiLean.Tactic.Header.NumberExternal
 import CertiLean.Tactic.Header.OfNatLT
 
 /-!
 # Closing calls of number operations
 
-The signed and unsigned conversions check their Clight bodies and helper
-definitions. The consuming constructor and trailing-zero count check their
-external signatures and use the allocation rules of integer arithmetic. The
+The signed conversions and the unsigned conversions with a bound check their
+Clight bodies and helper definitions, at each kind of word on its own. The
+consuming constructor and the trailing-zero counts check their external
+signatures and use the allocation rules of integer arithmetic. The
 two hash functions check their external signatures and touch no memory.
+
+`Tactic.Certify.Number.callsRefineAt` is the refinement of all calls at every
+invariant of the calls that build a number. The standalone route takes it at its
+own tie (`calls`), the counted route at the tie of a counted body
+(`Tactic/Certify/RouteNumbers.lean`).
 -/
 
 namespace CertiLean
@@ -24,32 +30,35 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC CertiLean.EmitC.Simulation
 open CertiLean.Runtime.Header.Inline
-open CertiLean.Source.Model (NumberOp)
+open CertiLean.Source.Model (BoundedWord NumberOp)
 open CertiLean.Tactic.Header.NumberExternal
 open Contract.Number (negative trailing)
 open CertiLean.Tactic.Header.IntArithRun (lp64Identifiers)
 
 namespace Tactic.Certify.Number
 
-/-- The LP64 identifiers that the lowering selects for the 64-bit conversion. -/
-def ids : OfNatClight.Identifiers :=
-  OfNatClight.identifiersOf .uint64 (UIntHeaderClight.identifierOf LP64ClightContext.context)
+/-- The LP64 identifiers that the lowering selects for the conversion to a word of a kind. -/
+def ids (kind : Source.ScalarKind) : OfNatClight.Identifiers :=
+  OfNatClight.identifiersOf (Contract.OfNat.clightKind kind)
+    (UIntHeaderClight.identifierOf LP64ClightContext.context)
 
 /-- The C callee for each source operation, including the shared unsigned header. -/
 def callee : NumberOp → Clight.Fundef
-  | .ofNatLT => .internal
-      (OfNatClight.clight1OfNatFunction .uint64 Contract.NatComparison.objectPointer ids)
-  | .toInt => .internal int64Function
+  | .ofNatLT w => .internal (OfNatClight.clight1OfNatFunction (Contract.OfNat.clightKind w.kind)
+      Contract.NatComparison.objectPointer (ids w.kind))
+  | .toInt kind => .internal (toIntFunction kind)
   | .negSucc => RuntimeHeaderClight.externalFundef LP64ClightContext.context
       (negative.entry ()).spec
   | .trailingZeros => RuntimeHeaderClight.externalFundef LP64ClightContext.context
-      (trailing.entry ()).spec
+      (trailing.entry .int).spec
+  | .natTrailingZeros => RuntimeHeaderClight.externalFundef LP64ClightContext.context
+      (trailing.entry .nat).spec
   | .mixHash w => RuntimeHeaderClight.externalFundef LP64ClightContext.context
       (Contract.MixHash.entry w).spec
 
 /-- The C arguments are machine words or one Lean object. -/
 def parameters : NumberOp → List Clight.CType
-  | .toInt => [ScalarClight.uint64Type]
+  | .toInt kind => [(Contract.OfNat.clightKind kind).width.type]
   | .mixHash w => (Contract.MixHash.entry w).spec.arguments
   | _ => [Contract.NatComparison.objectPointer]
 
@@ -65,40 +74,93 @@ def Externals (program : CheckedProgram) : Prop :=
 def Checked (program : CheckedProgram) (op : NumberOp) : Prop :=
   functionAt program.input.definitions (LP64ClightContext.sourceIdentifier op.symbol) = none ∨
     match op with
-    | .ofNatLT => Tactic.Header.OfNatLT.Slice program ids
-    | .toInt => Int64Slice program
+    | .ofNatLT w => Tactic.Header.OfNatLT.Slice program w.kind (ids w.kind)
+    | .toInt kind => ToIntSlice program kind
     | _ => True
 
-/-- The compact definition checks for the operations. -/
+/-- The compact definition checks for the operations. The conversions with a bound and the signed
+conversions are checked once for each kind of word (`Checks.bounded`, `Checks.signed`). -/
 structure Checks (program : CheckedProgram) : Prop where
   external : Externals program
-  ofNatLT : Checked program .ofNatLT
-  toInt : Checked program .toInt
+  uint8 : Checked program (.ofNatLT (.word .uint8))
+  uint16 : Checked program (.ofNatLT (.word .uint16))
+  uint32 : Checked program (.ofNatLT (.word .uint32))
+  uint64 : Checked program (.ofNatLT (.word .uint64))
+  usize : Checked program (.ofNatLT (.word .usize))
+  int8 : Checked program (.toInt .uint8)
+  int16 : Checked program (.toInt .uint16)
+  int32 : Checked program (.toInt .uint32)
+  int64 : Checked program (.toInt .uint64)
+  isize : Checked program (.toInt .usize)
 
-/-- The unsigned conversion's slice follows from the helper lookups and
-distinct definition names. -/
-theorem of_lookups {program : CheckedProgram}
+/-- The check of a conversion with a bound is the one of the kind of its word: `USize.ofNat32` has
+the C function of `USize.ofNatLT`, and `Char.ofNatAux` the one of `UInt32.ofNatLT`. -/
+theorem Checks.bounded {program : CheckedProgram} (checks : Checks program) :
+    ∀ w : BoundedWord, Checked program (.ofNatLT w)
+  | .word .uint8 => checks.uint8
+  | .word .uint16 => checks.uint16
+  | .word .uint32 => checks.uint32
+  | .word .uint64 => checks.uint64
+  | .word .usize => checks.usize
+  | .size32 => checks.usize
+  | .char => checks.uint32
+
+/-- The check of a signed conversion is the one of its kind. -/
+theorem Checks.signed {program : CheckedProgram} (checks : Checks program) :
+    ∀ kind : Source.ScalarKind, Checked program (.toInt kind)
+  | .uint8 => checks.int8
+  | .uint16 => checks.int16
+  | .uint32 => checks.int32
+  | .uint64 => checks.int64
+  | .usize => checks.isize
+
+/-- The slice of an unsigned conversion follows from the lookups of `lean_is_scalar`, of either form
+of `lean_unbox` and, at a kind of 64 bits, of its helper, and from distinct definition names. -/
+private theorem slice_of_lookups (kind : Source.ScalarKind) {program : CheckedProgram}
     (nodup : (program.input.definitions.map Prod.fst).Nodup)
-    (scalar : program.input.definitions.lookup ids.isScalar =
+    (scalar : program.input.definitions.lookup (ids kind).isScalar =
       some (.function (AdaptedHeader.isScalarFundef Contract.NatComparison.objectPointer)))
-    (unbox : program.input.definitions.lookup ids.unbox =
+    (unbox : ∃ inline, program.input.definitions.lookup (ids kind).unbox =
+      some (Tactic.Header.NatArithRun.unboxDefinition inline))
+    (big : (Contract.OfNat.clightKind kind).wide = true → program.input.definitions.lookup (ids kind).big =
       some (.function (RuntimeHeaderClight.externalFundef LP64ClightContext.context
-        Contract.unboxEntry.spec)))
-    (big : program.input.definitions.lookup ids.big =
-      some (.function (RuntimeHeaderClight.externalFundef LP64ClightContext.context
-        Contract.Number.bigNat.spec))) :
-    Tactic.Header.OfNatLT.Slice program ids where
+        (Contract.Number.bigNat kind).spec))) :
+    Tactic.Header.OfNatLT.Slice program kind (ids kind) where
   namesNodup := nodup
   isScalarMember := EndToEnd.mem_of_lookup scalar
-  unboxMember := EndToEnd.mem_of_lookup unbox
-  isScalar_not_mem := by decide +kernel
-  unbox_not_mem := by decide +kernel
-  bigMember := EndToEnd.mem_of_lookup big
-  big_not_mem := by decide +kernel
+  unboxMember := unbox.imp fun _ => EndToEnd.mem_of_lookup
+  isScalar_not_mem := by cases kind <;> decide +kernel
+  unbox_not_mem := by cases kind <;> decide +kernel
+  bigMember wide := EndToEnd.mem_of_lookup (big wide)
+  big_not_mem := by cases kind <;> decide +kernel
 
-/-- The signed conversion calls the shared signed header, which calls
+/-- The slice of a conversion to a word below 64 bits, whose helper is never called. -/
+theorem narrow_of_lookups (kind : Source.ScalarKind) (program : CheckedProgram)
+    (nodup : (program.input.definitions.map Prod.fst).Nodup)
+    (narrow : (Contract.OfNat.clightKind kind).wide = false)
+    (scalar : program.input.definitions.lookup (ids kind).isScalar =
+      some (.function (AdaptedHeader.isScalarFundef Contract.NatComparison.objectPointer)))
+    (unbox : ∃ inline, program.input.definitions.lookup (ids kind).unbox =
+      some (Tactic.Header.NatArithRun.unboxDefinition inline)) :
+    Tactic.Header.OfNatLT.Slice program kind (ids kind) :=
+  slice_of_lookups kind nodup scalar unbox fun wide => by cases narrow.symm.trans wide
+
+/-- The slice of a conversion to a word of 64 bits. -/
+theorem wide_of_lookups (kind : Source.ScalarKind) (program : CheckedProgram)
+    (nodup : (program.input.definitions.map Prod.fst).Nodup)
+    (scalar : program.input.definitions.lookup (ids kind).isScalar =
+      some (.function (AdaptedHeader.isScalarFundef Contract.NatComparison.objectPointer)))
+    (unbox : ∃ inline, program.input.definitions.lookup (ids kind).unbox =
+      some (Tactic.Header.NatArithRun.unboxDefinition inline))
+    (big : program.input.definitions.lookup (ids kind).big =
+      some (.function (RuntimeHeaderClight.externalFundef LP64ClightContext.context
+        (Contract.Number.bigNat kind).spec))) :
+    Tactic.Header.OfNatLT.Slice program kind (ids kind) :=
+  slice_of_lookups kind nodup scalar unbox fun _ => big
+
+/-- A signed conversion calls the shared signed header, which calls
 `lean_box` or the existing signed MPZ allocator. -/
-theorem int64_of_lookups {program : CheckedProgram}
+theorem toInt_of_lookups (kind : Source.ScalarKind) (program : CheckedProgram)
     (nodup : (program.input.definitions.map Prod.fst).Nodup)
     (convert : program.input.definitions.lookup lp64Identifiers.int64ToInt =
       some (.function (.internal (IntArithClight.clight1Int64ToIntFunction
@@ -109,15 +171,21 @@ theorem int64_of_lookups {program : CheckedProgram}
     (big : program.input.definitions.lookup lp64Identifiers.bigInt64ToInt =
       some (.function (RuntimeHeaderClight.externalFundef LP64ClightContext.context
         (Contract.IntArith.family.entry .int64ToInt).spec))) :
-    Int64Slice program where
-  convert := ⟨nodup, EndToEnd.mem_of_lookup convert, by decide +kernel⟩
+    ToIntSlice program kind where
+  convert := ⟨nodup, EndToEnd.mem_of_lookup convert, by cases kind <;> decide +kernel⟩
   box := ⟨nodup, EndToEnd.mem_of_lookup box, by decide +kernel⟩
   big := ⟨nodup, EndToEnd.mem_of_lookup big, by decide +kernel⟩
 
-/-- Runtime support for the external calls and both conversion headers. -/
+/-- The contracts of the external calls and of the conversion headers, besides those of the
+registry. -/
+def contracts : List Contract.Entry :=
+  Contract.IntArith.family.entries ++ (negative.entries ++ (trailing.entries ++
+    (Contract.Number.bigNats ++ Contract.MixHash.entries)))
+
+/-- Runtime support for the external calls and both conversion headers: `contracts` and the
+registry. -/
 def entries : List Contract.Entry :=
-  Contract.IntArith.family.entries ++ negative.entries ++ trailing.entries ++
-    (Contract.Number.bigNat :: (Contract.registry ++ Contract.MixHash.entries))
+  contracts ++ Contract.registry
 
 /-- The dispatcher extended with the number table supplies any of its sublists. -/
 private theorem includes {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -136,8 +204,94 @@ def consumes (program : CheckedProgram) : Prop :=
   functionAt program.input.definitions (LP64ClightContext.sourceIdentifier NumberOp.negSucc.symbol)
     ≠ none
 
-/-- Whenever a call is present, its definition and dependencies produce a
-simulation of the corresponding source operation at the MPZ tie. -/
+/-- **The calls of the number table refine at every invariant of the calls that build a number.**
+In every program with distinct definition names that passes the checks of the table, at every
+runtime with the adapted `lean_is_scalar`, the contracts of the registry and those of the table, and
+at every ghost of the route, whenever a call is present, its definition and dependencies produce a
+simulation of the corresponding source operation. When the program defines the consuming constructor
+the invariant also has the laws of a consuming call (`consumed`). The calls refine at every call
+relation `R` within the closed calls over the primitives with the table. -/
+theorem callsRefineAt {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    {entry : BlockAllocation} [route : ghost.Route entry]
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (invariant : Tactic.Header.NatExternal.CallInvariant projectionIds ghost entry good)
+    (consumed : consumes program → Consumed good)
+    (nodup : (program.input.definitions.map Prod.fst).Nodup) (checks : Checks program)
+    (scalar : IsScalarRuntimeLayer.Includes runtime) (layer : ContractLayer.Includes runtime ghost)
+    (tables : ContractLayer.IncludesOf contracts runtime ghost)
+    {P : List (Decl .impure)} {primitives : CertiLean.Runtime.Primitives}
+    {directContext : Direct.Context} {caller : Clight.Function}
+    {R : Source.CallRel (CertiLean.Runtime.model primitives)}
+    (closed :
+      ∀ name arguments state finalState result, R name arguments state finalState result →
+        Source.closedCall (rt := CertiLean.Runtime.model primitives) P
+          (primitives.withTable NumberOp.table).call Source.Model.enter Source.Model.leave
+          name arguments state finalState result) :
+    TableCallsRefineAt NumberOp.table good program runtime projectionIds P primitives
+      directContext caller R := by
+  refine TableCallsRefineAt.of_runs (q := primitives)
+    callee parameters (by
+      intro op
+      cases op with
+      | toInt kind => cases kind <;> exact ⟨_, _, rfl⟩
+      | _ => exact ⟨_, _, rfl⟩)
+    (fun _ _ _ _ _ step => NumberOp.Step.reads step) (fun _ _ _ _ _ => id)
+    (EndToEnd.tableDefines .numbers callee nodup checks.external) closed ?_
+  intro op identifier fn resolved member resultTyped args state final result step typed
+  change op.Step args state final result at step
+  have counters : ContractLayer.IncludesOf trailing.entries runtime ghost :=
+    tables.mono fun _ found => List.mem_append_right _
+      (List.mem_append_right _ (List.mem_append_left _ found))
+  cases op with
+  | toInt kind =>
+    obtain rfl := Option.some.inj resolved.symm
+    rcases checks.signed kind with absent | slice
+    · cases absent.symm.trans (functionAt_of_mem nodup member)
+    have run := toIntRun invariant slice
+      (tables.mono fun _ found => List.mem_append_left _ found) step typed
+    obtain ⟨_, rfl, -⟩ := step
+    cases kind <;> exact run.fundefCallRunAt
+  | negSucc =>
+    obtain rfl := Option.some.inj resolved.symm
+    have use : consumes program := fun absent =>
+      by cases absent.symm.trans (functionAt_of_mem nodup member)
+    have run := negSuccRun (program := program) (parameterTypes := parameters .negSucc) invariant
+      (consumed use)
+      (tables.mono fun _ found => List.mem_append_right _ (List.mem_append_left _ found)) step typed
+    obtain ⟨_, _, _, rfl, -⟩ := step
+    exact run.fundefCallRunAt _ _
+  | trailingZeros =>
+    have run := trailingRun (domain := .int) (program := program)
+      (parameterTypes := parameters .trailingZeros) invariant counters step typed
+    obtain ⟨_, _, rfl, -⟩ := step
+    exact run.fundefCallRunAt _ _
+  | natTrailingZeros =>
+    have run := trailingRun (domain := .nat) (program := program)
+      (parameterTypes := parameters .natTrailingZeros) invariant counters step typed
+    obtain ⟨_, _, rfl, -⟩ := step
+    exact run.fundefCallRunAt _ _
+  | ofNatLT w =>
+    obtain rfl := Option.some.inj resolved.symm
+    rcases checks.bounded w with absent | slice
+    · cases absent.symm.trans (functionAt_of_mem nodup member)
+    exact (Tactic.Header.OfNatLT.run slice scalar layer
+      (fun wide => tables.mono fun _ found => by
+        cases List.mem_singleton.mp found
+        exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
+          (List.mem_append_left _ (List.mem_map_of_mem (Contract.Number.mem_wideKinds wide))))))
+      route.framed invariant.tie invariant.keeps step typed).fundefCallRunAt
+  | mixHash w =>
+    have run := mixHashRun (good := good) (program := program)
+      (projectionIds := projectionIds) (parameterTypes := parameters (.mixHash w))
+      (tables.mono fun _ found => List.mem_append_right _ (List.mem_append_right _
+        (List.mem_append_right _ (List.mem_append_right _ found)))) step typed
+    obtain ⟨_, _, rfl, -⟩ := step
+    exact run.fundefCallRunAt _ _
+
+/-- The calls of the number table refine at its own tie over the dispatcher with its contracts:
+`callsRefineAt` at the MPZ tie, with the counts of the big numbers when the program defines the
+consuming constructor. -/
 theorem calls {projectionIds : ProjectionHeaderClight.Identifiers}
     {program : CheckedProgram} {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives}
@@ -145,71 +299,12 @@ theorem calls {projectionIds : ProjectionHeaderClight.Identifiers}
     (ghost : MpzGhost) (entry : BlockAllocation) (route : ghost.Route entry) :
     EndToEnd.TableCallsAt .numbers (Tied (consumes program) ghost entry) program
       (EndToEnd.tableRuntime entries program ghost projectionIds) projectionIds P primitives := by
-  let runtime := EndToEnd.tableRuntime entries program ghost projectionIds
   letI := route
-  have signedCalls : ContractLayer.IncludesOf Contract.IntArith.family.entries runtime ghost :=
-    includes fun _ member => List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ member))
-  have negativeCalls : ContractLayer.IncludesOf negative.entries runtime ghost :=
-    includes fun _ member => List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_right _ member))
-  have zeroCalls : ContractLayer.IncludesOf trailing.entries runtime ghost :=
-    includes fun _ member => List.mem_append_left _ (List.mem_append_right _ member)
-  have unbox : ContractLayer.Includes runtime ghost :=
-    includes fun _ member => List.mem_append_right _
-      (List.mem_cons_of_mem _ (List.mem_append_left _ member))
-  have hashes : ContractLayer.IncludesOf Contract.MixHash.entries runtime ghost :=
-    includes fun _ member => List.mem_append_right _
-      (List.mem_cons_of_mem _ (List.mem_append_right _ member))
-  have big : ContractLayer.IncludesOf [Contract.Number.bigNat] runtime ghost :=
-    includes fun _ member => List.mem_append_right _ (List.mem_cons.mpr
-      (.inl (List.mem_singleton.mp member)))
-  have scalar : IsScalarRuntimeLayer.Includes runtime :=
+  intro R closed _ _
+  exact callsRefineAt (Tied.natural (consumes program)) (Tied.consumed route.framed) nodup checks
     ((DataRuntimeIncludes.dataRuntime EndToEnd.dispatcherBase program projectionIds).lift _).isScalar
-  intro R closed direct caller
-  refine TableCallsRefineAt.of_runs (T := NumberOp.table) (q := primitives)
-    callee parameters (by intro op; cases op <;> exact ⟨_, _, rfl⟩)
-    (fun _ _ _ _ _ step => NumberOp.Step.reads step) (fun _ _ _ _ _ => id)
-    (EndToEnd.tableDefines .numbers callee nodup checks.external) closed ?_
-  intro op identifier fn resolved member resultTyped args state final result step typed
-  change op.Step args state final result at step
-  cases op with
-  | toInt =>
-    obtain rfl := Option.some.inj resolved.symm
-    rcases checks.toInt with absent | slice
-    · cases absent.symm.trans (functionAt_of_mem nodup member)
-    have run := toIntRun (consumes := consumes program) (entry := entry)
-      (projectionIds := projectionIds) slice signedCalls step typed
-    obtain ⟨_, rfl, -⟩ := step
-    exact run.fundefCallRunAt
-  | negSucc =>
-    obtain rfl := Option.some.inj resolved.symm
-    have use : consumes program := fun absent =>
-      by cases absent.symm.trans (functionAt_of_mem nodup member)
-    have run := negSuccRun (program := program) (entry := entry)
-      (projectionIds := projectionIds) (parameterTypes := parameters .negSucc)
-      use negativeCalls step typed
-    obtain ⟨_, _, _, rfl, -⟩ := step
-    exact run.fundefCallRunAt _ _
-  | trailingZeros =>
-    have run := trailingRun (consumes := consumes program) (program := program) (entry := entry)
-      (projectionIds := projectionIds) (parameterTypes := parameters .trailingZeros)
-      zeroCalls step typed
-    obtain ⟨_, _, rfl, -⟩ := step
-    exact run.fundefCallRunAt _ _
-  | ofNatLT =>
-    obtain rfl := Option.some.inj resolved.symm
-    rcases checks.ofNatLT with absent | slice
-    · cases absent.symm.trans (functionAt_of_mem nodup member)
-    exact (Tactic.Header.OfNatLT.run slice scalar unbox big route.framed
-      (fun _ _ _ tied => tied.1) (Tied.keeps (consumes program) route projectionIds)
-      step typed).fundefCallRunAt
-  | mixHash w =>
-    have run := mixHashRun (good := Tied (consumes program) ghost entry) (program := program)
-      (projectionIds := projectionIds) (parameterTypes := parameters (.mixHash w))
-      hashes step typed
-    obtain ⟨_, _, rfl, -⟩ := step
-    exact run.fundefCallRunAt _ _
+    (includes fun _ member => List.mem_append_right _ member)
+    (includes fun _ member => List.mem_append_left _ member) closed
 
 end Tactic.Certify.Number
 

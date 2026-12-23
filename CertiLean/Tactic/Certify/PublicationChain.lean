@@ -227,17 +227,18 @@ private def compose (root : Name) (fuelLimit : Nat) (nodes : Array PublicationNo
   let start := mkAppN (mkConst ``Prefix.start) #[program,ps,cs,empty,boot]
   let value ← withLocalDeclD `ghost (mkConst ``MpzGhost) fun ghost => do
     let mut proof := start
-    -- The arrays of the current run of pushes and their capacities, as `capacityAt` reads them.
-    let mut arrays : List (Name × Nat) := []
+    -- The arrays of the current run of pushes with their sizes and capacities, as `extentAt` reads
+    -- them.
+    let mut arrays : List (Name × Nat × Nat) := []
     for h : i in [:nodes.size] do
       let a := args[i]!
       -- `Prefix program ps cs empty done globals arrays path`
       let b := (← inferType proof).getAppArgs
       let mem ← atIndex entries i
       if let .push _ array := nodes[i].kind then
-        let some cap := match arrays.find? (·.1 == array) with
+        let some (size, cap) := match arrays.find? (·.1 == array) with
             | some e => some e.2
-            | none => if pair?.map (·.1) == some array then some 0 else none
+            | none => if pair?.map (·.1) == some array then some (0, 0) else none
           | throwError "the array of {nodes[i].name} is neither an array of the current run of \
               pushes nor the empty array"
         let ctor := mkConst ``Prefix.push
@@ -245,9 +246,9 @@ private def compose (root : Name) (fuelLimit : Nat) (nodes : Array PublicationNo
         let mut xs ← eqArg ctor #[b[0]!,b[1]!,b[5]!,b[2]!,b[3]!,b[4]!,b[6]!,a[1]!,b[7]!,a[0]!,a[2]!,
           proof]
         xs ← eqArg ctor (xs ++ #[a[3]!,a[4]!,a[5]!,stages[i]!,mem,← sub b[5]! ptrs,yes,yes,yes,yes,
-          toExpr cap])
+          toExpr size,toExpr cap])
         proof := mkAppN ctor (xs ++ #[← mkDecideProof (← nextBinder ctor xs),ghost])
-        arrays := (nodes[i].name, Contract.expandedCapacity cap) :: arrays
+        arrays := (nodes[i].name, size + 1, Contract.pushCapacity size cap) :: arrays
       else if nodes[i].symbol?.isSome then
         let ctor := mkConst ``Prefix.global
         let xs ← eqArg ctor #[b[0]!,b[1]!,a[2]!,b[5]!,b[2]!,b[3]!,b[4]!,b[6]!,a[0]!,a[1]!,b[7]!,

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLeanTest.Certify.EarlierDecision
 import CertiLeanTest.Certify.Verdict
 
 /-!
@@ -22,7 +23,8 @@ ghost), for every such body, not these examples.
 the character there (the shape of `String.Iterator.curr`).
 
 `Words.add` pushes a `UInt64` into a projected array: its box allocates
-(`lean_box_uint64`), which the line check does not take, so it stays rejected.
+(`lean_box_uint64`), which the line check does not take, so the array route rejects it. The counted
+route certifies it, and the other two pushes of this file on an array that the body does not own.
 
 A body with a type parameter compiles to a wrapper that calls `f._redArg` with the other
 arguments, a module of two declarations: `certilean` evaluates such a module under
@@ -33,7 +35,7 @@ arguments, a module of two declarations: `certilean` evaluates such a module und
 with count steps or owned reads (`Closing.countedArrayMembersCallRunAt`), for every such module.
 `Index.size` has the shape of `Std.DHashMap.Raw.Internal.numBuckets` and
 `Std.Http.Internal.IndexMultiMap.size`; `Index.get` reads an element (`Array.getInternal`, an owned
-read); `Index.push` pushes into an array the body does not own and stays rejected.
+read); `Index.push` pushes into an array the body does not own, which only the counted route takes.
 -/
 
 namespace CertiLeanTest.Certify.ArrayHeader
@@ -61,14 +63,24 @@ info: array: the array route at the inline-closure header states no total; Certi
 #eval verdictOf ``Cursor.curr
 
 /-- `t.slots` with `0` pushed: a projection before `Array.push`, on an array the body does not own.
-The dispatcher leaves the projection open because the owned push fails the read-only check. -/
+The dispatcher leaves the projection open because the owned push fails the read-only check; the
+counted route certifies the body. -/
 def Table.pushZero (t : Table) : Array Nat := t.slots.push 0
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayHeader.Table.pushZero (witness hole): let slots.2 := proj[1] t.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLeanTest.Certify.ArrayHeader.Table.pushZero.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ Table.pushZero.certified.holes → CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady Table.pushZero.certified.input.programCertificate Table.pushZero.certified.program (CertiLean.EndToEnd.dispatcher Table.pushZero.certified.program) CertiLean.EndToEnd.dispatcherIds [Table.pushZero.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [Table.pushZero.certified.declaration])) Table.pushZero.certified.input.functions (Table.pushZero.certified.ready.callee Table.pushZero.certified.program (CertiLean.EndToEnd.dispatcher Table.pushZero.certified.program)) hole
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayHeader.Table.pushZero (witness hole): let slots.2 := proj[1] t.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLeanTest.Certify.ArrayHeader.Table.pushZero.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ Table.pushZero.certified.holes → CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady Table.pushZero.certified.input.programCertificate Table.pushZero.certified.program (CertiLean.EndToEnd.dispatcher Table.pushZero.certified.program) CertiLean.EndToEnd.dispatcherIds [Table.pushZero.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [Table.pushZero.certified.declaration])) Table.pushZero.certified.input.functions (Table.pushZero.certified.ready.callee Table.pushZero.certified.program (CertiLean.EndToEnd.dispatcher Table.pushZero.certified.program)) hole
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``Table.pushZero
+certilean_before_passes Table.pushZero
+
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (drop warning, all) in
+certilean Table.pushZero
+
+example := (Table.pushZero.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
 
 /-- A string and two byte positions in it (the shape of `Substring.Raw`). -/
 structure Span where
@@ -126,10 +138,19 @@ structure Words where
 def Words.add (w : Words) (a : UInt64) : Array UInt64 := w.words.push a
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayHeader.Words.add (witness value (rc (rc (value (hole)))), without node checks): let _x.5 := Array.push ◾ _uniq.3 _uniq.4; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayHeader.Words.add (witness value (rc (rc (value (hole)))), without node checks): let _x.5 := Array.push ◾ _uniq.3 _uniq.4; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``Words.add
+certilean_before_passes Words.add
+
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (drop warning, all) in
+certilean Words.add
+
+example := (Words.add.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
 
 /-- An array of entries and a tag, over a type of entries. -/
 structure Index (α : Type) where
@@ -145,15 +166,25 @@ reads the entry with `Array.getInternal`, an owned read, so the route is counted
 def Index.get {α : Type} (t : Index α) (i : Fin t.entries.size) : α := t.entries[i]
 
 /-- The entries with `a` pushed: a wrapper of `Index.push._redArg`, which projects the array and
-pushes into it, an array the body does not own. No search has a case for that push, so the
-verdict stays the residual hole at the call of `Index.push._redArg`. -/
+pushes into it, an array the body does not own. No search has a case for that push, so the earlier
+routes leave the residual hole at the call of `Index.push._redArg`; the counted route certifies the
+module. -/
 def Index.push {α : Type} (t : Index α) (a : α) : Array α := t.entries.push a
 
 /--
-info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayHeader.Index.push (witness hole, without node checks): let _x.8 := CertiLeanTest.Certify.ArrayHeader.Index.push._redArg t.6 a.7; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ArrayHeader.Index.push (witness hole, without node checks): let _x.8 := CertiLeanTest.Certify.ArrayHeader.Index.push._redArg t.6 a.7; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``Index.push
+certilean_before_passes Index.push
+
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (drop warning, all) in
+certilean Index.push
+
+example := (Index.push.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
 
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]

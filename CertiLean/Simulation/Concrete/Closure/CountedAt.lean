@@ -29,7 +29,7 @@ whose memory relates every closure object of its source heap to its block by `co
 * `ReadySignaturesAt.countedCallsAt`: the knot `Source.closedCall_induction`. The closed calls of
   the module are `CountedCallsAt` the closure heap relation, when the primitive calls keep it
   (`primitiveRuns`) and `code` maps every function to the block of its emitted C function
-  (`codePointers`): the body of a signature is `CalleeBodyReadyWith.closureReturnAt` under inner
+  (`codePointers`): the body of a signature is `BodyReadyWith.closureReturnAt` under inner
   calls that are such runs;
 * `ReadySignaturesAt.countedCallsRefineAt`: the typed closed calls of the module are
   `CallsRefineAt (WithCounts 0 …)` at the closure heap relation, also from the arguments that the
@@ -115,7 +115,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {program : CheckedProgram} {runtime : Runtime.Interface}
   {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
   {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
-  {counted : Bool} {signatures : Name → Option (CallSignature program runtime)}
+  {counted applies : Bool} {signatures : Name → Option (CallSignature program runtime)}
 
 namespace ReadySignaturesAt
 
@@ -133,7 +133,7 @@ typed primitive calls are `CallsRefineWith run` (`primitiveRuns`), the typed cal
 theorem callsRefineWith_of_signatures
     (readies :
       ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
-        signatures)
+        signatures applies)
     {run :
       Name → Clight.Function → (Runtime.Value → Prop) → List Runtime.Value → Runtime.State →
         Runtime.State → Runtime.Value → Prop}
@@ -176,7 +176,7 @@ signature is the run of its callee from all the arguments
 theorem callsRefineAt_of_callsAt
     (readies :
       ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
-        signatures)
+        signatures applies)
     {good : BlockAllocation → Runtime.State → Memory.State → Prop}
     (primitiveRuns :
       CallsRefineAt (WithCounts 0 good) program runtime projectionIds P functions primitives.call)
@@ -217,7 +217,7 @@ the declarations of `P` with its name have no void parameter (`nonvoid`,
 theorem entriesAt_of_callsAt
     (readies :
       ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
-        signatures)
+        signatures applies)
     (nonvoid : DeclaredNonvoid P primitives.call)
     {good : BlockAllocation → Runtime.State → Memory.State → Prop}
     (primitiveRuns :
@@ -259,13 +259,13 @@ of `P` over `primitives.call` (`Source.closedCall`) are `CountedCallsAt` the clo
 relation at `code`. By `Source.closedCall_induction`: the inner calls of a body are closed calls
 that satisfy the claim, so they are `CallsRefineAt` at the counts and the closure heap relation
 (`callsRefineAt_of_callsAt`, `entriesAt_of_callsAt`), and the body of the signature's callee has
-the simulation `CalleeBodyReadyWith.closureReturnAt` under them, its call run
+the simulation `BodyReadyWith.closureReturnAt` under them, its call run
 `CountedClightCallRunAboveTo.of_closureCountedRecursiveAt`.
 -/
 theorem countedCallsAt
     (readies :
       ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
-        signatures)
+        signatures applies)
     (nonvoid : DeclaredNonvoid P primitives.call)
     {code : Name → Value}
     (primitiveRuns :
@@ -280,7 +280,13 @@ theorem countedCallsAt
             PartialApplicationSourceFunction signature.callee.directContext
               LP64ClightContext.context f info)
           block, (clightModel program runtime).findSymbol source.identifier = some block →
-            code f = .pointer block Offset.zero) :
+            code f = .pointer block Offset.zero)
+    (applications :
+      applies = true →
+        ApplicationsKeep runtime projectionIds primitives.applyClosure 0
+          fun allocation sourceState memory =>
+            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory := by
+      exact fun allowed => absurd allowed Bool.false_ne_true) :
     CountedCallsAt
       (fun allocation sourceState memory =>
         EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory)
@@ -342,13 +348,13 @@ theorem countedCallsAt
           (fact := fun _ => True)
           (fun _ _ _ _ _ => by
             unfold ClosureCountedRecursive ClosureCountedRecursiveWith
-            exact CalleeBodyReadyWith.closureReturnAt readies.checkedProgramInput
+            exact BodyReadyWith.closureReturnAt readies.checkedProgramInput
               (readies.baseContext_eq signature_eq) closed
               (readies.callsRefineAt_of_callsAt primitiveRuns closed calls)
               (fun _ _ => readies.entriesAt_of_callsAt nonvoid primitiveRuns closed calls)
               (codePointers signature_eq) (readies.ready signature_eq) (calls := guardCalls)
               (fun allowed => (keeps allowed).closedCall closed) checked
-              signature.callee.returnTypesReady)
+              signature.callee.returnTypesReady applications)
           bound
           (SourceStateTyped.of_bindParams signature.callee.parameterTypes typed
             (SourceStateTyped.enter signature.callee.directContext state) bound)
@@ -368,7 +374,7 @@ the knot `countedCallsAt`, then `callsRefineAt_of_callsAt` and `entriesAt_of_cal
 theorem countedCallsRefineAt
     (readies :
       ReadySignaturesAt certified program runtime projectionIds P primitives functions counted
-        signatures)
+        signatures applies)
     (nonvoid : DeclaredNonvoid P primitives.call)
     {code : Name → Value}
     (primitiveRuns :
@@ -383,7 +389,13 @@ theorem countedCallsRefineAt
             PartialApplicationSourceFunction signature.callee.directContext
               LP64ClightContext.context f info)
           block, (clightModel program runtime).findSymbol source.identifier = some block →
-            code f = .pointer block Offset.zero) :
+            code f = .pointer block Offset.zero)
+    (applications :
+      applies = true →
+        ApplicationsKeep runtime projectionIds primitives.applyClosure 0
+          fun allocation sourceState memory =>
+            EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory := by
+      exact fun allowed => absurd allowed Bool.false_ne_true) :
     CallsRefineAt
         (WithCounts 0 fun allocation sourceState memory =>
           EmbeddedClosureHeapRelation allocation.embedding code sourceState.heap memory)
@@ -402,9 +414,9 @@ theorem countedCallsRefineAt
         (Source.closedCall (rt := Runtime.model primitives) P primitives.call Source.Model.enter
           Source.Model.leave) :=
   ⟨readies.callsRefineAt_of_callsAt primitiveRuns (fun _ _ _ _ _ call => call)
-      (readies.countedCallsAt nonvoid primitiveRuns codePointers),
+      (readies.countedCallsAt nonvoid primitiveRuns codePointers applications),
     readies.entriesAt_of_callsAt nonvoid primitiveRuns (fun _ _ _ _ _ call => call)
-      (readies.countedCallsAt nonvoid primitiveRuns codePointers)⟩
+      (readies.countedCallsAt nonvoid primitiveRuns codePointers applications)⟩
 
 end ReadySignaturesAt
 

@@ -214,8 +214,7 @@ theorem moduleEntryClosureSpinesRefinesTo_tailsZero :
 /--
 **A matched closure application ends with the room of its calls.** If every call of `call` returns
 with room `room` in the counts (`returns`), so does every `MatchedApplyClosure call` application:
-the exclusive one erases the closure object (`CountsFit.eraseObject`), the shared one releases it
-(`CountsFit.release`). For every call relation and room.
+both the exclusive and the shared one end with the call. For every call relation and room.
 -/
 theorem ApplicationsReturnRoom.of_calls {room : Nat}
     {call : Name → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
@@ -226,10 +225,9 @@ theorem ApplicationsReturnRoom.of_calls {room : Nat}
       ⦃state later : CertiLean.Runtime.State⦄ ⦃result : CertiLean.Runtime.Value⦄,
       MatchedApplyClosure call fn values state later result → CountsFit room later := by
   intro _ _ _ _ _ applied
-  rcases applied with ⟨exclusive, _⟩ | ⟨shared, _⟩
-  · obtain ⟨address, _, _, _, _, _, _, _, _, _, _, called, rfl⟩ := exclusive
-    exact (returns called).eraseObject address
-  · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, called, release⟩ := shared
-    exact (returns called).release release
+  rcases applied with ⟨_, _, _, _, _, _, _, _, _, _, called⟩ |
+    ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, called⟩, _⟩
+  · exact returns called
+  · exact returns called
 
 end CertiLean.EndToEnd.Closing

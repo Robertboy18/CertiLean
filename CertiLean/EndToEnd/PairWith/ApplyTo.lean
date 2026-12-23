@@ -21,16 +21,17 @@ runs to completion on a closure block that is exclusive and saturated by the arg
 
 * `applyTo_steps`: from the calling state on a closure block valid in the calling memory and an
   argument, the entry gives a memory at the call of `lean_apply_1` that preserves every block of
-  the calling memory; for every silent run of the closure's function from there under the stop
-  continuation that leaves the fresh local blocks of `applyTo` unchanged, followed by the free of
-  the closure block, `applyTo` returns the callee's result to every continuation with only empty
-  traces, in a memory that agrees with the memory after the free on every block valid in the
-  calling memory and on every block not valid at the call.
+  the calling memory; for the free of the closure block there, followed by every silent run of the
+  closure's function under the stop continuation that leaves the fresh local blocks of `applyTo`
+  unchanged, `applyTo` returns the callee's result to every continuation with only empty traces, in
+  a memory that agrees with the callee's final memory on every block valid in the calling memory and
+  on every block not valid at the call.
 * `closure_applyTo`: on the closure `pap pair x` that `pairWith` allocates and sets
   (`closure_applyOneCall`), from every memory that agrees with the memory after the setter on the
-  closure block, the hypotheses of `applyTo_steps` hold with `pair`'s own run (`pair_steps`) as the
-  callee's run, so the free of the closure succeeds and `applyTo` returns the pointer to `pair`'s
-  fresh constructor object, whose fields are `x` and the argument in the final memory.
+  closure block, the hypotheses of `applyTo_steps` hold: the free of the closure succeeds, and
+  `pair`'s own run (`pair_steps`) from the memory after it is the callee's run, so `applyTo` returns
+  the pointer to `pair`'s fresh constructor object, whose fields are `x` and the argument in the
+  final memory.
 
 The frame lemmas used on the way are general:
 
@@ -67,10 +68,11 @@ theorem ApplyExclusiveCall.of_agreesAt {memory later : Memory.State} {block : Bl
     (agreement : memory.AgreesAt later block) :
     ApplyExclusiveCall later (.pointer block Offset.zero) applied callee arguments
       fixedCount := by
-  obtain ⟨bound, closureBlock, fixed, closure_eq, countRead, arityRead, fixedCountRead,
+  obtain ⟨bound, closureBlock, fixed, closure_eq, countRead, tagRead, arityRead, fixedCountRead,
     functionRead, loads, arguments_eq⟩ := call
   cases closure_eq
   exact ⟨bound, block, fixed, rfl, (agreement.load _ _).symm.trans countRead,
+    tagRead.of_load_eq (agreement.load _ _).symm,
     (agreement.load _ _).symm.trans arityRead, (agreement.load _ _).symm.trans fixedCountRead,
     (agreement.load _ _).symm.trans functionRead,
     (closureArgumentLoads_congr agreement 0 fixedCount).symm.trans loads, arguments_eq⟩
@@ -197,15 +199,15 @@ value (`CastedValue`), when `lean_apply_1(block, argument)` is the exclusive sat
 `checked` of the type through which `lean_apply_1` calls it.
 
 The entry gives a memory `callMemory`, the memory of the call of `lean_apply_1`, that preserves
-every block of `memory`. Then for every run of `function` in the model over `dispatcher checked`
-from its calling state on `calleeArguments` in `callMemory` under the stop continuation to the
-returning state with the object-pointer value `result` in `returnMemory` with only empty traces,
-that does not lower the frontier and leaves every block that is valid in `callMemory` and not in
-`memory` (the parameters and the local of `applyTo`) unchanged, and for the free of the closure
-block that takes `returnMemory` to `exitMemory`, there is a memory `finalMemory` with the frontier
-of `exitMemory` that agrees with `exitMemory` on every block valid in `memory` and on every block
-not valid in `callMemory`, such that from the calling state of `applyToLowered.function` on the
-closure and `argument` in `memory`, under any continuation, the function returns `result` in
+every block of `memory`. Then for the free of the closure block that takes `callMemory` to
+`freedMemory`, and for every run of `function` in the model over `dispatcher checked` from its
+calling state on `calleeArguments` in `freedMemory` under the stop continuation to the returning
+state with the object-pointer value `result` in `returnMemory` with only empty traces, that does
+not lower the frontier and leaves every block that is valid in `callMemory` and not in `memory`
+(the parameters and the local of `applyTo`) unchanged, there is a memory `finalMemory` with the
+frontier of `returnMemory` that agrees with `returnMemory` on every block valid in `memory` and on
+every block not valid in `callMemory`, such that from the calling state of `applyToLowered.function`
+on the closure and `argument` in `memory`, under any continuation, the function returns `result` in
 `finalMemory` with only empty traces.
 -/
 theorem applyTo_steps
@@ -231,25 +233,25 @@ theorem applyTo_steps
     ∃ callMemory : Memory.State,
       memory.PreservesExistingBlocks callMemory ∧
         ∀ {calleeTraces : List (clightModel checked (dispatcher checked)).Trace}
-          {result : Value} {returnMemory exitMemory : Memory.State},
+          {result : Value} {freedMemory returnMemory : Memory.State},
+          ApplyOneExclusiveRelease (.pointer block Offset.zero) callMemory freedMemory →
           ClightSemantics.Steps (clightModel checked (dispatcher checked))
               (ClightSemantics.FunctionEntry1 (clightModel checked (dispatcher checked))
                 (allocator checked (dispatcher checked)))
-              (.calling (.internal function) calleeArguments .stop callMemory) calleeTraces
+              (.calling (.internal function) calleeArguments .stop freedMemory) calleeTraces
               (.returning result .stop returnMemory) →
             (∀ calleeTrace ∈ calleeTraces, calleeTrace = (dispatcher checked).emptyTrace) →
             ClightSemantics.CastedValue (clightModel checked applyDispatcher)
               (RuntimeHeaderClight.objectPointerType clightContext) result →
-            callMemory.nextBlock.toNat ≤ returnMemory.nextBlock.toNat →
+            freedMemory.nextBlock.toNat ≤ returnMemory.nextBlock.toNat →
             (∀ fresh, ¬ memory.validBlock fresh → callMemory.validBlock fresh →
-              callMemory.AgreesAt returnMemory fresh) →
-            ApplyOneExclusiveRelease (.pointer block Offset.zero) returnMemory exitMemory →
+              freedMemory.AgreesAt returnMemory fresh) →
             ∃ finalMemory : Memory.State,
               (∀ existing, memory.validBlock existing →
-                exitMemory.AgreesAt finalMemory existing) ∧
+                returnMemory.AgreesAt finalMemory existing) ∧
               (∀ fresh, ¬ callMemory.validBlock fresh →
-                exitMemory.AgreesAt finalMemory fresh) ∧
-              finalMemory.nextBlock = exitMemory.nextBlock ∧
+                returnMemory.AgreesAt finalMemory fresh) ∧
+              finalMemory.nextBlock = returnMemory.nextBlock ∧
               ∀ continuation : ClightSemantics.Continuation (clightModel checked applyDispatcher),
                 ∃ traces : List (clightModel checked applyDispatcher).Trace,
                   ClightSemantics.Steps (clightModel checked applyDispatcher)
@@ -272,8 +274,8 @@ theorem applyTo_steps
   have entryPreservation : memory.PreservesExistingBlocks callMemory :=
     Memory.functionEntry_preservesExistingBlocks checked applyDispatcher entry
   refine ⟨callMemory, entryPreservation, ?_⟩
-  intro calleeTraces result returnMemory exitMemory run silent resultCasted frontier calleeFrame
-    release
+  intro calleeTraces result freedMemory returnMemory release run silent resultCasted frontier
+    calleeFrame
   -- The parameters and the local.
   have blocksInjective : locals.BlocksInjective :=
     functionEntryLocalBlocksInjective checked applyDispatcher entry
@@ -328,10 +330,10 @@ theorem applyTo_steps
       (clightModel checked applyDispatcher).externalCall
         (ClosureApplicationRuntimeLayer.applyOneExternal clightContext)
         [.pointer block Offset.zero, argument] callMemory (dispatcher checked).emptyTrace result
-        exitMemory :=
+        returnMemory :=
     ClosureApplicationRuntimeLayer.exclusive_external rfl
-      (call.of_agreesAt (entryPreservation.agrees block valid)) calleeLookup calleeType run silent
-      release
+      (call.of_agreesAt (entryPreservation.agrees block valid)) release calleeLookup calleeType run
+      silent
   -- The frame of `applyTo` across the call.
   have entryInvariant :=
     Memory.functionEntry_localAllocationInvariant checked applyDispatcher entry
@@ -343,20 +345,20 @@ theorem applyTo_steps
       (localBlock, 0, _)
       (List.mem_map.mpr ⟨(identifier, (localBlock, type)),
         (locals.elementsLookup identifier (localBlock, type)).mpr lookup, rfl⟩)
-  have exitInvariant :
-      Memory.LocalAllocationInvariant checked.composites locals exitMemory :=
+  have returnInvariant :
+      Memory.LocalAllocationInvariant checked.composites locals returnMemory :=
     entryInvariant.ofAgreesAt_of_le
-      (by rw [release.nextBlock_eq]; exact frontier)
+      (by rw [← release.nextBlock_eq]; exact frontier)
       (fun lookup =>
-        (calleeFrame _ (localFresh lookup) (entryInvariant.blockValid lookup)).trans
-          (release.agreesAt_of_ne (fun same => localFresh lookup (same ▸ valid))))
+        (release.agreesAt_of_ne fun same => localFresh lookup (by rw [same]; exact valid)).trans
+          (calleeFrame _ (localFresh lookup) (entryInvariant.blockValid lookup)))
   -- The store of the result and the free of the locals.
   obtain ⟨assignedMemory, assignment⟩ :=
     (Memory.LocalAllocationInvariant.toStoresAvailable (program := checked)
-      (runtime := applyDispatcher) exitInvariant).scalar (value := result) (.pointer _ _)
+      (runtime := applyDispatcher) returnInvariant).scalar (value := result) (.pointer _ _)
       resultLookup
   have assignedInvariant :=
-    Memory.LocalAllocationInvariant.assign (runtime := applyDispatcher) exitInvariant assignment
+    Memory.LocalAllocationInvariant.assign (runtime := applyDispatcher) returnInvariant assignment
   obtain ⟨finalMemory, freed⟩ :=
     Memory.LocalAllocationInvariant.freeLocalsExists (runtime := applyDispatcher)
       assignedInvariant blocksInjective
@@ -380,7 +382,7 @@ theorem applyTo_steps
   · intro continuation
     have assignLeft :
         ClightSemantics.EvalLValue (clightModel checked applyDispatcher) locals
-          (temps.set applyToTemporary result) exitMemory
+          (temps.set applyToTemporary result) returnMemory
           (.variable applyToResultLocal (RuntimeHeaderClight.objectPointerType clightContext))
           resultBlock (clightModel checked applyDispatcher).zeroOffset
           (clightModel checked applyDispatcher).fullBitfield :=
@@ -400,7 +402,7 @@ theorem applyTo_steps
       freed
     exact ⟨_, by
       clight_steps [entry, target.target.classify, evaluateFunction, argumentEvaluation,
-        findFunction, external, assignLeft, resultCasted exitMemory, assignment,
+        findFunction, external, assignLeft, resultCasted returnMemory, assignment,
         resultEvaluation, resultCasted assignedMemory, freeLocals], by
       intro trace member
       repeat refine (List.mem_cons.mp member).elim (fun same => same) (fun member => ?_)
@@ -413,14 +415,15 @@ memory `memory`, in the concrete model over `applyDispatcher`: `lean_alloc_closu
 gives the closure block `memory.nextBlock` in `allocatedMemory` (`closureAllocationMemory`) and
 `lean_closure_set(p, 0, x)` stores `x` in `closureMemory` (`closureSetMemory`,
 `closure_applyOneCall`). Then from every memory `callerMemory` in which the closure block is valid
-and agrees with `closureMemory`: `pair`'s run on `[lean_box(payload), argument]` (`pair_steps`)
-returns, in a memory `returnMemory` that preserves every block of `callerMemory`, a pointer to a
-block `pairBlock` that is not valid in `callerMemory`; the free of the closure block takes
-`returnMemory` to `exitMemory`; and there is a memory `finalMemory` with the frontier of
-`exitMemory` that agrees with `exitMemory` on every block valid in `callerMemory`, in which fields
-0 and 1 of the object at `pairBlock` are `lean_box(payload)` and `argument`, such that `applyTo` on
-the closure and `argument` from `callerMemory` returns `.pointer pairBlock 0` in `finalMemory` to
-every continuation with only empty traces.
+and agrees with `closureMemory`: the entry of `applyTo` gives a memory `callMemory` that preserves
+every block of `callerMemory`; the free of the closure block takes `callMemory` to `freedMemory`;
+`pair`'s run on `[lean_box(payload), argument]` (`pair_steps`) returns from there, in a memory
+`returnMemory` that preserves every block of `freedMemory`, a pointer to a block `pairBlock` that
+is not valid in `callerMemory`; and there is a memory `finalMemory` with the frontier of
+`returnMemory` that agrees with `returnMemory` on every block valid in `callerMemory`, in which
+fields 0 and 1 of the object at `pairBlock` are `lean_box(payload)` and `argument`, such that
+`applyTo` on the closure and `argument` from `callerMemory` returns `.pointer pairBlock 0` in
+`finalMemory` to every continuation with only empty traces.
 -/
 theorem closure_applyTo (memory : Memory.State) {payload : Nat}
     (fits : payload < CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64)
@@ -434,19 +437,20 @@ theorem closure_applyTo (memory : Memory.State) {payload : Nat}
           some closureMemory ∧
         ∀ callerMemory : Memory.State, closureMemory.AgreesAt callerMemory memory.nextBlock →
           callerMemory.validBlock memory.nextBlock →
-          ∃ (returnMemory exitMemory finalMemory : Memory.State) (pairBlock : Block),
+          ∃ (callMemory freedMemory returnMemory finalMemory : Memory.State) (pairBlock : Block),
             ¬ callerMemory.validBlock pairBlock ∧
             Memory.dereference (RuntimeHeaderClight.objectPointerType clightContext) finalMemory
               pairBlock (Layout.constructorObjectFieldOffset 0) .full
               (.long (taggedWord payload)) ∧
             Memory.dereference (RuntimeHeaderClight.objectPointerType clightContext) finalMemory
               pairBlock (Layout.constructorObjectFieldOffset 1) .full argument ∧
-            callerMemory.PreservesExistingBlocks returnMemory ∧
-            ApplyOneExclusiveRelease (.pointer memory.nextBlock Offset.zero) returnMemory
-              exitMemory ∧
+            callerMemory.PreservesExistingBlocks callMemory ∧
+            ApplyOneExclusiveRelease (.pointer memory.nextBlock Offset.zero) callMemory
+              freedMemory ∧
+            freedMemory.PreservesExistingBlocks returnMemory ∧
             (∀ existing, callerMemory.validBlock existing →
-              exitMemory.AgreesAt finalMemory existing) ∧
-            finalMemory.nextBlock = exitMemory.nextBlock ∧
+              returnMemory.AgreesAt finalMemory existing) ∧
+            finalMemory.nextBlock = returnMemory.nextBlock ∧
             ∀ continuation : ClightSemantics.Continuation (clightModel checked applyDispatcher),
               ∃ traces : List (clightModel checked applyDispatcher).Trace,
                 ClightSemantics.Steps (clightModel checked applyDispatcher)
@@ -473,30 +477,30 @@ theorem closure_applyTo (memory : Memory.State) {payload : Nat}
     applyTo_steps callerMemory valid
       (by intro _; exact Closure.cast_objectPointer_self argumentShape)
       (call.of_agreesAt callerAgreement) lookup pairLowered_functionType
+  obtain ⟨freedMemory, freed⟩ :=
+    release callMemory (callerAgreement.trans (entryPreservation.agrees _ valid))
+  have freedValid : ∀ {block}, callMemory.validBlock block → freedMemory.validBlock block := by
+    intro block blockValid
+    simp only [Memory.State.validBlock] at blockValid ⊢
+    rw [freed.nextBlock_eq]
+    exact blockValid
   obtain ⟨pairBlock, returnMemory, pairFresh, pairPreservation, firstField, secondField,
       pairRun⟩ :=
-    pair_steps (first := .long (taggedWord payload)) (second := argument) callMemory
+    pair_steps (first := .long (taggedWord payload)) (second := argument) freedMemory
       (by intro _; exact Closure.cast_objectPointer_self (Or.inr ⟨_, rfl⟩))
       (by intro _; exact Closure.cast_objectPointer_self argumentShape)
   obtain ⟨calleeTraces, calleeRun, silent⟩ := pairRun .stop
-  obtain ⟨exitMemory, freed⟩ :=
-    release returnMemory
-      (callerAgreement.trans ((entryPreservation.agrees _ valid).trans
-        (pairPreservation.agrees _ (entryPreservation.validBlock valid))))
   obtain ⟨finalMemory, agreement, freshAgreement, frontier, steps⟩ :=
-    run calleeRun silent
+    run freed calleeRun silent
       (by intro _; exact Closure.cast_objectPointer_self (Or.inl ⟨_, _, rfl⟩))
       pairPreservation.frontierMonotone
-      (fun fresh _ freshValid => pairPreservation.agrees fresh freshValid) freed
+      (fun fresh _ freshValid => pairPreservation.agrees fresh (freedValid freshValid))
   have fieldAgreement : returnMemory.AgreesAt finalMemory pairBlock :=
-    (freed.agreesAt_of_ne
-        (fun same => pairFresh (by rw [same]; exact entryPreservation.validBlock valid))).trans
-      (freshAgreement pairBlock pairFresh)
-  exact ⟨returnMemory, exitMemory, finalMemory, pairBlock,
-    fun pairValid =>
-      pairFresh (Nat.lt_of_lt_of_le pairValid entryPreservation.frontierMonotone),
+    freshAgreement pairBlock fun pairValid => pairFresh (freedValid pairValid)
+  exact ⟨callMemory, freedMemory, returnMemory, finalMemory, pairBlock,
+    fun pairValid => pairFresh (freedValid (entryPreservation.validBlock pairValid)),
     (fieldAgreement.dereferenceLocation _ _ _).symm.trans firstField,
     (fieldAgreement.dereferenceLocation _ _ _).symm.trans secondField,
-    entryPreservation.trans pairPreservation, freed, agreement, frontier, steps⟩
+    entryPreservation, freed, pairPreservation, agreement, frontier, steps⟩
 
 end CertiLean.EndToEnd.PairWith

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Phase K lowers only the declarations a function uses
@@ -14,12 +15,10 @@ import CertiLean.Tactic.Certify.Certify
 that recording. A static of the module that `f` does not reach is not in that file. The
 module below has the string static of `greeting`: the scalar function `tagOf`, which uses no
 declaration of the module, is certified. The scalar function `pickTag` calls `pick`, which names
-`greeting`; phase K lowers the string static of `greeting` and its pointer global
-(`ToClight.objectInitializer?`), and `pickTag` is rejected in phase G: `pick` has no scalar
-signature, so the line route selects the body, and the body validator leaves a hole at the call
-of `pick`. The body then goes on to the call route, which does not take it either: the C file calls
-`lean_string_utf8_byte_size`, an external function without a header row (the last line of the
-rejection).
+`greeting`. Phase K lowers the string static and its pointer global
+(`ToClight.objectInitializer?`). The body validator leaves a hole at `pick`, and
+`lean_string_utf8_byte_size` has no header row. The counted route takes the member and
+the string operation together.
 -/
 
 namespace CertiLean.Tactic.GroundScopeTests
@@ -51,6 +50,14 @@ lean_string_utf8_byte_size, which the C file declares as an external function: i
 result is not determined for every runtime interface; lean_string_utf8_byte_size has no header row; the contract module route fails: array: a `let` of a body of the module that the body drops calls an operation of the `Array` table whose result can be a heap address (`immediateBigLets`)
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pickTag
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickTag
+example := fun value typed => (pickTag.certified.refines value typed :
+  EndToEnd.HeaderRouteTablesModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := true }
+    _ _ _ _ _ _ _ _ _ true)
 
 end CertiLean.Tactic.GroundScopeTests

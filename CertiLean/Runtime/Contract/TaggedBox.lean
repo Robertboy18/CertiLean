@@ -292,7 +292,7 @@ includes the scalar-boxing layer (`includes`). The step is `LocatedEntryRelation
 the source state is unchanged (`state_eq_of_taggedBoxType`), the call of the `lean_box*` helper
 keeps every existing block (`preserve`, the law `TieKeeps.preserve`) and the store of the result
 assigns a local block (`write`, the law `TieKeeps.write`). The laws are premises, so that the
-instance at the counts (`TieKeeps.preserveCounts`, `TieKeeps.writeCounts`) is the same lemma.
+instance at the counts (`TieSteps.preserveCounts`, `TieSteps.writeCounts`) is the same lemma.
 It is `taggedBoxLetStep_at` at `nextInvariant := invariant`.
 -/
 theorem taggedBoxLet_at

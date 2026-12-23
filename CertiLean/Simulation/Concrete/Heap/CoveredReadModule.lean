@@ -174,7 +174,7 @@ def CoveredCallAbove (above : (Block → Prop) → BlockAllocation → Memory.St
 /-- **The outcome of a covered call from all the arguments.** `CoveredCallAbove above` with the
 counted call from the Clight values of all the arguments (`CountedClightCallReturnAt.allArguments`):
 typed arguments are one per parameter, and the lowered function has one parameter per non-void
-parameter (`GeneratedCallee.parameters_length`). This is the outcome of the covered calls before it
+parameter (`JoinedCallee.parameters_length`). This is the outcome of the covered calls before it
 named the arguments of the non-void parameters; at a void parameter it holds of every function. -/
 theorem CoveredCallAbove.allArguments
     {above : (Block → Prop) → BlockAllocation → Memory.State → Prop}

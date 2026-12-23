@@ -335,7 +335,7 @@ def BodyModule.validateScalarShaped (counted : Bool)
   | .scalarCases arms, code =>
       match code with
       | .cases (.mk _ _ discriminant alternatives) =>
-          checkCases callee discriminant alternatives.toList &&
+          checkCases callee.toJoinedCallee discriminant alternatives.toList &&
             BodyModule.validateScalarShapedArms counted profile module layer getters shapes claims P
               calls memberCalls externCalls callee arms alternatives.toList
       | _ => false

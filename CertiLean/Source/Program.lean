@@ -18,9 +18,10 @@ what the top half requires of one:
   `Nat.decEq`, `Nat.decLt`, `Nat.decLe`, the `Int` comparisons, `Int.ofNat`), `USize.toNat`,
   `UInt8.toNat`, `UInt16.toNat`, `UInt32.toNat` and `UInt64.toNat` with the core constants of
   their C names (`Nat.beq`, `Nat.ble`, `USize.toBitVec`, `UInt8.toBitVec`, `UInt16.toBitVec`,
-  `UInt32.toBitVec`, `UInt64.toBitVec`), and the 210 integer and `Bool` externs of the header
-  rows, `UInt8.decEq` among them (`Source.rowNames`; tests/CertiLeanTest/Header/Rows.lean pins
-  the number of rows); `Source.Model.prim` gives each its contract.
+  `UInt32.toBitVec`, `UInt64.toBitVec`), and the 268 externs of the header rows on
+  unboxed integers, `Bool`s and floats, `UInt8.decEq` among them (`Source.rowNames`;
+  tests/CertiLeanTest/Header/Rows.lean pins the number of rows); `Source.Model.prim` gives each
+  its contract.
   `not_mem_rowNames_of_mem_externNames`: the two lists are disjoint.
 * `Program.WF`: unique declaration names, no declaration named like an extern of `primNames` (the
   whole primitive domain, not only `P.prims`), every declaration has code, unique parameter names

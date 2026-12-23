@@ -50,7 +50,7 @@ arithmetic and the contracts of the table as external calls (`NatExternal.extend
 searched with node checks under `BodyProfile.natCallAt`:
 `Closing.Input.CountedDropsNatCallModuleCallRefines`, from
 `Closing.Input.CalleeEntryReady.countedDropsNatCallModuleCallRefines_linked`, with the externals of
-the table by `Verdict.natExternals` and the function map without names of the table by
+the table by `Verdict.natExternalsAt` and the function map without names of the table by
 `Closing.Input.contractModuleFunctionsNat_natCallOp`. When a body of the module calls the Nat
 arithmetic of `lean.h` (`Calls.callsNatArith`: `Nat.add`, `Nat.sub`, `Nat.mul`, `Nat.div`,
 `Nat.mod`), its lowered functions are call targets too (`Calls.natArithNode?`,
@@ -152,8 +152,8 @@ the witness with node checks (its `arrayCall` nodes check the calls of the table
 `Closing.Input.contractModuleFunctionsNat`: every body passes `immediateBigLets` at the locals that
 it drops or passes to a call of the module, no link of a header row names an operation of the
 table (`Closing.Input.notLinked_of_all`, by kernel reduction), the program defines the C function
-of no operation of the table other than the reads and the owned reads `getInternal` and `uget`
-(`ArrayCall.definesOps` at `ArrayCall.readOp`, by kernel reduction), and the claim is
+of no operation of the table other than the reads and the owned reads `getInternal`, `uget` and
+`thunkGet` (`ArrayCall.definesOps` at `ArrayCall.readOp`, by kernel reduction), and the claim is
 `CountedContractArrayModuleCallRefines` (at the inline-closure header
 `HeaderCountedContractArrayModuleCallRefines`), from
 `Closing.Input.CalleeEntryReady.countedContractArrayModuleCallRefinesOver_linked`; when a body

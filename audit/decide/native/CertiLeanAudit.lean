@@ -23,29 +23,14 @@ the selected tactic with its limits measured from its start (the elaboration's f
 count of the thread at the start, the kernel's on its step count, which `addDecl` restarts for each
 check), then adds its proof as a theorem, so that the kernel checks it there, and records the outcome, the times of the tactic and of the kernel check
 (wall clock, and the CPU time of both together, of the process and of the thread),
-the axioms of the theorem and, for `certified_decide`, the route of the proof. After the target the
+the axioms of the theorem and, for `certified_decide`, the route that it
+recorded (`CertiLean.Tactic.Decide.routeOf`). After the target the
 process exits. With `AUDIT_TARGET=all` every invocation runs `AUDIT_METHOD` and is recorded.
 -/
 
 open Lean Elab Tactic Meta
 
 namespace CertiLeanAudit
-
-/-- The route of a `certified_decide` proof, from the constants of its term. -/
-def route (env : Environment) (proof : Expr) : String := Id.run do
-  let mut todo := proof.getUsedConstants
-  let mut seen : NameSet := {}
-  while !todo.isEmpty do
-    let c := todo.back!
-    todo := todo.pop
-    if seen.contains c then continue
-    seen := seen.insert c
-    if c == ``CertiLean.EndToEnd.Replay.of_checkRounds then return "run"
-    if c == ``CertiLean.Source.Claim.TotalCorrect.of_totalCorrect_true then return "kernel"
-    -- Look through the auxiliary theorems of the current file only.
-    if env.getModuleIdxFor? c |>.isNone then
-      if let some (.thmInfo t) := env.find? c then todo := todo ++ t.value.getUsedConstants
-  return "other"
 
 /-- The CPU time of this process and of the child processes it waited for, in clock ticks
 (fields 14 to 17 of `/proc/self/stat`; a tick is 10 ms here). Wall-clock times on a shared box
@@ -109,7 +94,7 @@ def measure (tac : TSyntax `tactic) (unlimited : Bool) (k : Nat) (n : Nat) :
     else x
   let result ← tryCatchRuntimeEx
     (withLimits <| withCurrHeartbeats <| Term.withoutErrToSorry do
-      evalTactic tac
+      let route ← CertiLean.Tactic.Decide.routeOf (evalTactic tac)
       let t1 ← IO.monoNanosNow
       let proof ← instantiateMVars (mkMVar goal)
       let errors := (← Core.getMessageLog).toList.filter (·.severity == .error) |>.length
@@ -123,7 +108,8 @@ def measure (tac : TSyntax `tactic) (unlimited : Bool) (k : Nat) (n : Nat) :
       let c1 ← cpuTicks
       let n1 ← threadNanos
       let axioms ← collectAxioms name
-      return Except.ok (t1 - t0, t2 - t1, c1 - c0, n1 - n0, axioms, route (← getEnv) proof))
+      return Except.ok (t1 - t0, t2 - t1, c1 - c0, n1 - n0, axioms,
+        (route.map toString).getD "other"))
     (fun e => do
       if e.isInterrupt then throw e
       let t1 ← IO.monoNanosNow

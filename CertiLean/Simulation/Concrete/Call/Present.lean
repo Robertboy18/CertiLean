@@ -17,8 +17,9 @@ the source evaluation, `Every` and the emission of a list keep the present entri
 `presentEntries_of_present` gives them when no parameter is dropped; `nonvoidEntries` is
 `presentEntries` at the void test, the arguments of an ordinary call; `presentEntries_eq_presentBy`
 says that they are the entries at the `false` places of the mask of the dropped parameters
-(`presentBy`), and `presentBy_prefix` that a mask that drops exactly the first `n` keeps the
-entries after the first `n`.
+(`presentBy`), `presentBy_eq_self` that a mask that marks nothing keeps every entry, and
+`presentBy_prefix` that a mask that drops exactly the first `n` keeps the entries after the first
+`n`.
 `PresentLetTarget drop` is the call side of a `let` whose callee, a function definition of the
 assembled program, is called on the arguments at the parameters that `drop` does not mark: the
 `let` call route (`LocatedEntryRelation.exists_presentLetCall`,
@@ -216,6 +217,15 @@ theorem presentEntries_eq_presentBy {α : Type} {drop : Param .impure → Bool} 
   | parameter :: parameters, entry :: entries => by
       simp only [presentEntries, List.map_cons, presentBy,
         presentEntries_eq_presentBy (drop := drop) parameters entries]
+
+/-- A mask that marks nothing keeps every entry. -/
+theorem presentBy_eq_self {α : Type} :
+    ∀ {dropped : List Bool} (_kept : ∀ drop ∈ dropped, drop = false) (entries : List α),
+      presentBy dropped entries = entries
+  | [], _, _ | _ :: _, _, [] => rfl
+  | _ :: _, kept, entry :: entries => by
+      obtain ⟨rfl, rest⟩ := List.forall_mem_cons.mp kept
+      exact congrArg (entry :: ·) (presentBy_eq_self rest entries)
 
 /-- At a mask of `n` drops and then `k` keeps, `presentBy` drops the first `n` entries, as at the
 erased type parameter of `Array.mkEmpty` or `Array.push` (`n = 1`) or at a callee that drops none

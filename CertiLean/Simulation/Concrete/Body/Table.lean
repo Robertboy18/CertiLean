@@ -83,7 +83,7 @@ theorem definitionNamesNodup_of
 `.const typeName []`, whose closed-term read is the once read `once` with the header identifiers
 `ids`, its Surface C type `surface` and slot type `valueType`, and the identifiers `slot`, `cell`
 and `init` of its global, once cell and initializer, with the facts of the program that the step of
-a read of the cell uses (those of `CalleeBodyReadyWith.onceRead` that do not depend on the body).
+a read of the cell uses (those of `BodyReadyWith.onceRead` that do not depend on the body).
 -/
 structure OnceTarget (program : CheckedProgram) : Type where
   /-- The closed term. -/

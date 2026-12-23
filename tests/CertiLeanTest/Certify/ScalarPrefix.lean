@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on a body whose spine starts with join points and field reads
@@ -60,6 +61,13 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point _jp.5 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes AccessRight.pair
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean AccessRight.pair
+example := (AccessRight.pair.certified.refines : EndToEnd.HeaderRouteModuleCallRefines
+  { drops := false, closures := false, tags := true, scalars := true, arrays := false }
+  _ _ _ _ _)
 
 end CertiLean.Tactic.ScalarPrefixTests

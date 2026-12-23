@@ -35,7 +35,7 @@ holds for every program, every world and every closure, of every arity.
   (`FixedIncrements`), against the source increments `Increments` of the fixed arguments.
 * `exists_nonfinalRelease`: the `lean_dec_ref` of a heap object of any kind whose count is not
   final, against the source release `ReferenceDecrement`; the shared case of `lean_apply_n`
-  makes it on the closure after the callee returns.
+  makes it on the closure before the call.
 
 Claim level (1).
 -/
@@ -66,16 +66,20 @@ theorem withReferences
   validBlock := relation.validBlock
   rcRead := ⟨rc, read, encodes⟩
   headerWordRead := relation.headerWordRead
+  heapHeaderRead := relation.heapHeaderRead
   functionRead := relation.functionRead
   arityRead := relation.arityRead
   fixedCountRead := relation.fixedCountRead
   fixedArgumentRead := relation.fixedArgumentRead
-  sizeWord := relation.sizeWord
-  freeable := relation.freeable
+  storage := by
+    obtain ⟨held, heldRead, heldEncodes⟩ := relation.rcRead
+    have same : held = rc := Int32.toBitVec_inj.mp
+      (congrArg UInt32.toBitVec (Value.int.inj (Option.some.inj (heldRead.symm.trans read))))
+    exact relation.storage.withReferences heldEncodes (same ▸ encodes)
 
 /-- Storing the encoding `rc` of a count `references` at byte 0 of a related closure block gives
 a block that represents the same closure with count `references`: every other field lies at byte
-4 or above, or at byte `-8`, and the store keeps every permission. -/
+4 or above, or at byte `-8`, the store keeps every permission, and it needs a heap block. -/
 theorem storeCount
     (relation : ClosureBlockRelation embedding code header function arity fixedArgs memory block)
     {references : CertiLean.Runtime.RefCount} {rc : Int32} {stored : Memory.State}
@@ -88,9 +92,13 @@ theorem storeCount
     rw [Memory.State.nextBlock_store storedEquation]
     exact relation.validBlock
   rcRead := ⟨rc, DecRef.CountAt.of_store (offset := Offset.zero) storedEquation, encodes⟩
-  headerWordRead :=
+  headerWordRead := relation.headerWordRead.imp fun _ read =>
     (Memory.State.load_store_other_same_block storedEquation
-      (by left; simp [Memory.chunkSize])).trans relation.headerWordRead
+      (by left; simp [Memory.chunkSize])).trans read
+  heapHeaderRead := fun _ =>
+    (Memory.State.load_store_other_same_block storedEquation
+      (by left; simp [Memory.chunkSize])).trans
+      (relation.heapHeaderRead (Memory.State.validAccess_of_store storedEquation))
   functionRead :=
     (Memory.State.load_store_other_same_block storedEquation
       (by left; simp [Memory.chunkSize])).trans relation.functionRead
@@ -107,24 +115,20 @@ theorem storeCount
     rw [Memory.State.load_store_other_same_block storedEquation
       (by left; simp only [Memory.chunkSize, closureArgumentOffset, Int.ofNat_eq_natCast]; omega)]
     exact read
-  sizeWord :=
-    (Memory.State.load_store_other_same_block storedEquation
-      (by right; simp [Memory.chunkSize])).trans relation.sizeWord
-  freeable :=
-    (Memory.State.rangePermission_store storedEquation .current block (-8) _ .freeable).trans
-      relation.freeable
+  storage := relation.storage.storeCount storedEquation
 
-/-- The count word of a related closure block is a writable 32-bit location: bytes 0 to 3 lie in
-the freeable range of the block, and a freeable byte is writable. -/
+/-- The count word of the block of a counted closure is a writable 32-bit location: bytes 0 to 3 lie
+in the freeable range of the block, and a freeable byte is writable. -/
 theorem countWritable
-    (relation : ClosureBlockRelation embedding code header function arity fixedArgs memory block) :
+    (relation : ClosureBlockRelation embedding code header function arity fixedArgs memory block)
+    (counted : header.references ≠ .uncounted) :
     memory.validAccess .int32 block 0 .writable = true := by
   have bytes : (24 : Int) ≤ closureAllocationBytes fixedArgs.length := by
     simp only [closureAllocationBytes, closureArgumentOffset, Int.ofNat_eq_natCast]
     omega
   have freeable :=
     (memory.rangePermission_eq_true_iff .current block (-8) _ .freeable (by omega)).mp
-      relation.freeable
+      (relation.freeable counted)
   simp only [Memory.State.validAccess, Bool.and_eq_true]
   refine ⟨(memory.rangePermission_eq_true_iff .current block 0 _ .writable
     (by simp [Memory.chunkSize])).mpr ?_, by simp [Memory.aligned, Memory.chunkAlignment]⟩
@@ -259,7 +263,7 @@ theorem release {freed : Memory.State} {low high : Int}
 /-- `CountsReady 0` of a source state whose heap holds closures only, from the closure heap
 relation, for every such state: every closure block holds the encoding of its count at byte 0
 (`ClosureBlockRelation.rcRead`), an encoded count has room for no increment
-(`RefCount.Encodes.incrementFits_zero`), and the count word is writable
+(`RefCount.Encodes.incrementFits_zero`), and the count word of a counted closure is writable
 (`ClosureBlockRelation.countWritable`). -/
 theorem countsReady {allocation : BlockAllocation} {source : CertiLean.Runtime.State}
     (relation : EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
@@ -271,7 +275,7 @@ theorem countsReady {allocation : BlockAllocation} {source : CertiLean.Runtime.S
   obtain ⟨function, arity, fixedArgs, payload⟩ := closuresOnly address object lookup
   have block := relation address object function arity fixedArgs lookup payload
   obtain ⟨rc, read, encodes⟩ := block.rcRead
-  exact ⟨⟨rc, read, encodes⟩, encodes.incrementFits_zero, fun _ => block.countWritable⟩
+  exact ⟨⟨rc, read, encodes⟩, encodes.incrementFits_zero, block.countWritable⟩
 
 /-- The closure heap relation is an entry premise kept by the pair of a source increment by
 `n ≤ LEAN_RC_INC_MAX` and its target effect `IncrementTarget`, for every code map. -/
@@ -374,24 +378,24 @@ end EmbeddedClosureHeapRelation
 
 /--
 **The free of the exclusive case of `lean_apply_n` against the source erasure of the closure
-(claim level (1)).** When the world-indexed state relation holds in `returnMemory`, the closure
+(claim level (1)).** When the world-indexed state relation holds in `memory`, the closure
 value is the pointer to the block of the heap object at `address`, and `lean_free_object` frees
 that block (`ApplyOneExclusiveRelease`), the relation holds of the source state with the object
-erased in `exitMemory`, and so does every entry premise kept by `KeepsRelease`. This holds for
+erased in `callMemory`, and so does every entry premise kept by `KeepsRelease`. This holds for
 every `n` and every closure.
 -/
 theorem ApplyOneExclusiveRelease.release {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation}
-    {source : CertiLean.Runtime.State} {returnMemory exitMemory : Memory.State}
+    {source : CertiLean.Runtime.State} {memory callMemory : Memory.State}
     {address : SourceAddress} {object : CertiLean.Runtime.HeapObject}
-    (relation : AllocationStateRelation ids reserved allocation source returnMemory)
+    (relation : AllocationStateRelation ids reserved allocation source memory)
     (lookup : source.heap address = some object)
     (freeing :
-      ApplyOneExclusiveRelease (.pointer (allocation.embedding address) Offset.zero) returnMemory
-        exitMemory) :
-    AllocationStateRelation ids reserved allocation (source.eraseObject address) exitMemory ∧
-      ∀ premise, KeepsRelease premise → premise allocation source returnMemory →
-        premise allocation (source.eraseObject address) exitMemory := by
+      ApplyOneExclusiveRelease (.pointer (allocation.embedding address) Offset.zero) memory
+        callMemory) :
+    AllocationStateRelation ids reserved allocation (source.eraseObject address) callMemory ∧
+      ∀ premise, KeepsRelease premise → premise allocation source memory →
+        premise allocation (source.eraseObject address) callMemory := by
   obtain ⟨block, closure_eq, freed⟩ := freeing
   cases closure_eq
   obtain ⟨_, _, freedEquation⟩ := Memory.State.mallocFree_eq_some freed
@@ -436,7 +440,7 @@ private theorem decrementNonfinal_self {references next : CertiLean.Runtime.RefC
 Let the object at `address`, of any kind, have a count that is not final, and let the
 world-indexed state relation and `CountsReady headroom` hold in `memory`. Then the source release
 `ReferenceDecrement (.heap address) 1 check false none source later`, which the shared case of
-`lean_apply_n` makes on the closure after its callee returns, is matched by `lean_dec_ref` on the
+`lean_apply_n` makes on the closure before the call, is matched by `lean_dec_ref` on the
 object's block (`DecRefRuntimeLayer.Release`). The C side reaches `laterMemory` by one of:
 
 * the store of the decremented count word (`DecrementMemory`);

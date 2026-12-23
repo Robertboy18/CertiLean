@@ -58,11 +58,10 @@ to the entry of the callee. The proof enters the callee in four steps.
   allocated since, whose block lies at or beyond the caller's frontier
   (`BlockEmbedding.Extends.fresh`), above every valid caller block.
 
-`JoinedCallee.functionNames` is the emitted-function certificate of a callee whose body may
-declare join points, read from the fields that a `JoinedCallee` keeps, so the separation of the
-callee's identifiers from the runtime helper names holds for every such callee.
-`GeneratedCallee.functionNames` is that certificate of the callee without its join-point field;
-the straight-line steps of its body consume it.
+A generated function is a `JoinedCallee`, whose body may declare join points; a `GeneratedCallee`
+is one with no join point before its first `cases`. `JoinedCallee.functionNames` is the
+emitted-function certificate of a callee, so the separation of its identifiers from the runtime
+helper names holds for every generated function; the straight-line steps of the bodies consume it.
 
 `bodiesRefine_of_moduleCallees` is the module theorem: if every declaration of a module `P` is a
 `ModuleCallee` (a `GeneratedCallee` with the framed located simulation of its body under every
@@ -502,10 +501,27 @@ theorem ScopedCapturedReadBoundary.nonempty_of_bindParams
         · exact captured) }⟩
 
 /--
-A generated function of a recorded module whose body may declare join points: the fields of
-`GeneratedCallee` but `joinPoints`. `GeneratedCallee.toJoinedCallee` forgets that field, and
+A generated function of a recorded module, with the facts the internal call of it needs. Its body
+may declare join points anywhere:
+
+* `declaration` is the internalized declaration with body `code`, `baseContext` the context its
+  module is emitted in, `info` the function information `baseContext` holds for it, and
+  `directContext` the context of its body (`context_eq`);
+* `placement` is the emitted placement of the body in the Clight function `lowered.function`,
+  with no statement before `_start` (`outerEmpty`);
+* the readiness facts of the body that `RootEnvironment.toLocatedEntry` consumes,
+  the globals the body calls (`globals`, `globalsCovered`) and the compiler readiness `ready` of
+  the body in the scope of its parameters;
+* `origins`, the checked binding of each source parameter at `_start`, whose Clight
+  parameters are those of `lowered.function` (`parameters_eq`), with duplicate-free names and
+  by-value types (`namesNodup`, `parametersByValue`), and the facts `loweringIdentifiers` and
+  `localNamesInjective` of the body's locals;
+* `parameterTypes`: `directContext` types the local of each parameter at the parameter's LCNF
+  type, and `parametersNodup`: the parameters have pairwise different names.
+
 `JoinedCallee.locatedRootAt` enters the body with lexical entries anchored at its parameters and
-body, so that its jumps are simulated.
+body, so that its jumps are simulated. `GeneratedCallee` is such a function with no join point
+before its first `cases`.
 -/
 structure JoinedCallee (program : CheckedProgram) (runtime : Runtime.Interface) : Type where
   baseContext : Direct.Context
@@ -574,130 +590,57 @@ structure JoinedCallee (program : CheckedProgram) (runtime : Runtime.Interface) 
   parametersNodup : (declaration.params.toList.map (·.fvarId.name)).Nodup
 
 /--
-A generated function of a recorded module, with the facts the internal call of it needs:
-
-* `declaration` is the internalized declaration with body `code`, `baseContext` the context its
-  module is emitted in, `info` the function information `baseContext` holds for it, and
-  `directContext` the context of its body (`context_eq`);
-* `placement` is the emitted placement of the body in the Clight function `lowered.function`,
-  with no statement before `_start` (`outerEmpty`) and no join point (`joinPoints`);
-* the readiness facts of the body that `RootEnvironment.toLocatedEntry` consumes,
-  the globals the body calls (`globals`, `globalsCovered`) and the compiler readiness `ready` of
-  the body in the scope of its parameters;
-* `origins`, the checked binding of each source parameter at `_start`, whose Clight
-  parameters are those of `lowered.function` (`parameters_eq`), with duplicate-free names and
-  by-value types (`namesNodup`, `parametersByValue`), and the facts `loweringIdentifiers` and
-  `localNamesInjective` of the body's locals;
-* `parameterTypes`: `directContext` types the local of each parameter at the parameter's LCNF
-  type.
+A generated function of a recorded module (`JoinedCallee`) whose body declares no join point before
+its first `cases` (`joinPoints`), so that no statement follows the statements of the body in the
+function. A theorem about every generated function takes a `JoinedCallee`, and applies to a
+`GeneratedCallee` by its projection `toJoinedCallee`.
 -/
-structure GeneratedCallee (program : CheckedProgram) (runtime : Runtime.Interface) : Type where
-  baseContext : Direct.Context
-  directContext : Direct.Context
-  declaration : Decl .impure
-  code : Code .impure
-  info : Direct.FunctionInfo
-  lowered : ToClight.LoweredFunction
-  placement :
-    EmittedFunctionStartPlacement directContext code LP64ClightContext.context lowered
-      (.stop : ClightSemantics.Continuation (clightModel program runtime))
-  outerEmpty : placement.surfaceOuterBefore = []
+structure GeneratedCallee (program : CheckedProgram) (runtime : Runtime.Interface) : Type extends
+    JoinedCallee program runtime where
   joinPoints : Direct.emitJoinPoints directContext code = .ok []
-  context_eq :
-    directContext = {
-      baseContext with
-      currentFunction := declaration.name
-      currentParameters := declaration.params
-    }
-  functionInfo : Direct.requireFunction baseContext declaration.name = .ok info
-  active : ¬(info.hasInitAttribute || info.declarationMode = .simpleGround)
-  value : declaration.value = .code code
-  functionEmission :
-    Direct.emitFunctionDefinition baseContext declaration = .ok (some placement.definition)
-  parametersReady :
-    NameReadiness.JoinParametersResolverReady directContext declaration.params.toList
-  boxedParametersReady : NameReadiness.BoxedEntryParametersReady baseContext declaration
-  labelsUnique : GeneratedLabelReadiness.Code.GeneratedLabelsUnique directContext code
-  cNamesReady : NameReadiness.CodeCNamesReady directContext code
-  joinResolutionReady : Nonempty (JoinResolutionReadiness.CodeReady directContext code)
-  jumpTypesReady : Readiness.CodeJumpTypesReady directContext code
-  selfCallsReady :
-    Readiness.CodeSelfCallsReady directContext.currentFunction
-      directContext.currentParameters.toList code
-  partialApplicationsReady :
-    Nonempty
-      (PartialApplicationReadiness.CodeReady (clightModel program runtime)
-        directContext LP64ClightContext.context code)
-  objectRepresentationsReady : ObjectRepresentationReadiness.CodeReady directContext code
-  scalarBoxingReady : ScalarBoxingReadiness.CodeReady code
-  returnTypesReady : ReturnTypeReadiness.CodeReady directContext declaration.type code
-  partialApplicationLocalsReady :
-    PartialApplicationLocalReadiness.Environment directContext
-      LP64ClightContext.context lowered.function JoinEnv.empty code
-  globals : GlobalInfo
-  globalsCovered : Readiness.ContextCoversGlobals directContext globals
-  ready :
-    CodeReady globals RuntimeLimits.lean64
-      (Scope.empty.addParams
-        (declaration.params.toList.filter fun parameter => !parameter.type.isVoid)) code
-  origins :
-    ParameterVariableData
-      (LocalBindingOrigin directContext LP64ClightContext.context
-        placement.bodyInitialLoweringState)
-      (declaration.params.toList.filter fun parameter => !parameter.type.isVoid)
-  parameters_eq : lowered.function.parameters = origins.clightParameters
-  namesNodup :
-    ((lowered.function.parameters ++ lowered.function.variables).map Prod.fst).Nodup
-  parametersByValue :
-    ∀ parameter ∈ lowered.function.parameters, ClightSemantics.ByValueType parameter.2
-  loweringIdentifiers :
-    placement.bodyInitialLoweringState.SourceIdentifiersAgree LP64ClightContext.context
-  localNamesInjective : LocalNamesInjective directContext
-  parameterTypes :
-    ∀ parameter ∈ declaration.params.toList,
-      directContext.localType parameter.fvarId = some parameter.type
-  parametersNodup : (declaration.params.toList.map (·.fvarId.name)).Nodup
 
-/-- A generated callee as a callee whose body may declare join points: every field but
-`joinPoints`. -/
-def GeneratedCallee.toJoinedCallee {program : CheckedProgram} {runtime : Runtime.Interface}
-    (callee : GeneratedCallee program runtime) : JoinedCallee program runtime where
-  baseContext := callee.baseContext
-  directContext := callee.directContext
-  declaration := callee.declaration
-  code := callee.code
-  info := callee.info
-  lowered := callee.lowered
-  placement := callee.placement
-  outerEmpty := callee.outerEmpty
-  context_eq := callee.context_eq
-  functionInfo := callee.functionInfo
-  active := callee.active
-  value := callee.value
-  functionEmission := callee.functionEmission
-  parametersReady := callee.parametersReady
-  boxedParametersReady := callee.boxedParametersReady
-  labelsUnique := callee.labelsUnique
-  cNamesReady := callee.cNamesReady
-  joinResolutionReady := callee.joinResolutionReady
-  jumpTypesReady := callee.jumpTypesReady
-  selfCallsReady := callee.selfCallsReady
-  partialApplicationsReady := callee.partialApplicationsReady
-  objectRepresentationsReady := callee.objectRepresentationsReady
-  scalarBoxingReady := callee.scalarBoxingReady
-  returnTypesReady := callee.returnTypesReady
-  partialApplicationLocalsReady := callee.partialApplicationLocalsReady
-  globals := callee.globals
-  globalsCovered := callee.globalsCovered
-  ready := callee.ready
-  origins := callee.origins
-  parameters_eq := callee.parameters_eq
-  namesNodup := callee.namesNodup
-  parametersByValue := callee.parametersByValue
-  loweringIdentifiers := callee.loweringIdentifiers
-  localNamesInjective := callee.localNamesInjective
-  parameterTypes := callee.parameterTypes
-  parametersNodup := callee.parametersNodup
+/-- A callee without join points before its first `cases` stands where a callee whose body may
+declare join points is expected. -/
+instance {program : CheckedProgram} {runtime : Runtime.Interface} :
+    CoeOut (GeneratedCallee program runtime) (JoinedCallee program runtime) :=
+  ⟨GeneratedCallee.toJoinedCallee⟩
+
+/--
+**The simulation of a body without join points, in the form of a callee whose body may declare
+them.** A recursive simulation of `code` from unanchored located entries, followed by no Clight
+statement, is one from the entries anchored at any root `root`, before every Clight tail
+`clightTail` that is empty when `code` declares no join point before its first `cases`
+(`admissible`), when it declares none (`joinPoints`).
+-/
+theorem LocatedRecursiveWith.ofJoinFree {frame : Option RootFrame}
+    {invariant : Option (Runtime.State → Prop)} {program : CheckedProgram}
+    {runtime : Runtime.Interface} {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation} {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {code : Code .impure} {root : Option LexicalRoot} {clightTail : List Clight.Statement}
+    {entryPremises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    (joinPoints : Direct.emitJoinPoints directContext code = .ok [])
+    (admissible : Direct.emitJoinPoints directContext code = .ok [] → clightTail = [])
+    (recursive :
+      LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+        lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation code [] none entryPremises) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation code clightTail root entryPremises := by
+  obtain rfl := admissible joinPoints
+  rcases frame with _ | ⟨reserved, rootMemory, returnType⟩
+  · exact fun {_ _ _ _ _} located => recursive located.unanchored
+  · exact fun reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located =>
+      recursive reservedValid rootAvoids rootBelow localsUnreserved located.unanchored
 
 /-- The lowered function of a callee whose body may declare join points has one C parameter per
 non-void parameter of its declaration. -/
@@ -706,14 +649,6 @@ theorem JoinedCallee.parameters_length {program : CheckedProgram} {runtime : Run
     (callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid).length =
       callee.lowered.function.parameters.length := by
   rw [callee.parameters_eq, callee.origins.length_clightParameters]
-
-/-- The lowered function of a generated callee has one C parameter per non-void parameter of its
-declaration (`JoinedCallee.parameters_length`). -/
-theorem GeneratedCallee.parameters_length {program : CheckedProgram} {runtime : Runtime.Interface}
-    (callee : GeneratedCallee program runtime) :
-    (callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid).length =
-      callee.lowered.function.parameters.length :=
-  callee.toJoinedCallee.parameters_length
 
 /-- The emitted-function certificate of a callee whose body may declare join points, from which
 the separation of its identifiers from the runtime helper names is derived. -/
@@ -736,14 +671,62 @@ def JoinedCallee.functionNames {program : CheckedProgram} {runtime : Runtime.Int
   value_eq := callee.value
   emission := callee.functionEmission
 
-/-- The emitted-function certificate of a generated callee: the certificate of the callee that
-forgets its join-point field (`JoinedCallee.functionNames`). -/
-def GeneratedCallee.functionNames {program : CheckedProgram} {runtime : Runtime.Interface}
-    (callee : GeneratedCallee program runtime) :
-    OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-      (model := clightModel program runtime) (clightContext := LP64ClightContext.context)
-      callee.directContext callee.lowered.function :=
-  callee.toJoinedCallee.functionNames
+/--
+**The located root of a callee at `_start`**, under the continuation `continuation`, with lexical
+entries anchored at the parameters of the callee that are not void and its body. In every frame
+whose generated state relation, reads of these parameters at the lowering state at `_start`, and
+local allocation hold, the body is an exact located root: the root runtime invariant of a function
+entry (`AllocationRootRuntimeInvariant.ofFunctionEntryAt`) with the readiness facts of the callee.
+The frame of a call (`JoinedCallee.locatedRootAt`) is such a frame, and so is the frame after the
+assignments of a self tail call.
+-/
+theorem JoinedCallee.startRootAt
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    (callee : JoinedCallee program runtime)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (continuation : ClightSemantics.Continuation (clightModel program runtime))
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceState : Runtime.State}
+    (relation :
+      GeneratedFunctionStateRelation projectionIds program.composites targetLocals allocation
+        sourceState targetMemory)
+    (reads :
+      ScopedCapturedReadBoundary program runtime callee.directContext
+        (Scope.empty.addParams
+          (callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid))
+        callee.placement.bodyInitialLoweringState targetLocals targetTemps allocation targetMemory
+        sourceState)
+    (localEntry :
+      JumpLocalEntry (clightModel program runtime) LP64ClightContext.context callee.directContext
+        callee.lowered.function callee.placement.bodyInitialLoweringState targetLocals) :
+    Nonempty
+      (LocatedRoot program runtime projectionIds callee.directContext callee.lowered continuation
+        targetLocals targetTemps allocation targetMemory JoinEnv.empty sourceState callee.code
+        (callee.placement.rebaseContinuation continuation)
+        (some ⟨(callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          callee.code⟩)) := by
+  have environment :
+      RootEnvironment program runtime projectionIds callee.directContext callee.lowered
+        continuation targetLocals targetTemps allocation JoinEnv.empty sourceState callee.code
+        (callee.placement.rebaseContinuation continuation) (fun memory => memory = targetMemory)
+        (some ⟨(callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+          callee.code⟩) :=
+    ⟨fun _ atEntry => by
+      subst atEntry
+      exact
+        AllocationRootRuntimeInvariant.ofFunctionEntryAt
+          ⟨(callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
+            callee.code⟩
+          relation callee.globals callee.globalsCovered callee.ready callee.origins reads
+          localEntry⟩
+  exact
+    environment.toLocatedEntry rfl callee.context_eq callee.functionInfo callee.active
+      callee.value callee.functionEmission callee.parametersReady callee.boxedParametersReady
+      callee.labelsUnique LP64ClightContext.sourceIdentifiersInjective callee.cNamesReady
+      callee.joinResolutionReady callee.jumpTypesReady callee.selfCallsReady
+      callee.partialApplicationsReady callee.objectRepresentationsReady
+      callee.scalarBoxingReady callee.returnTypesReady callee.partialApplicationLocalsReady
 
 /-- Entering a callee whose body may declare join points under the continuation
 `continuation`: function entry from a caller memory related to `state`, with argument values
@@ -751,7 +734,7 @@ related to `arguments` and cast to the parameter types, gives the callee's local
 and memory, which preserves every block of the caller's memory and puts the locals at or beyond
 the caller's frontier, and the located root of the body under `continuation`, at the placement of
 the callee rebased to it, in a world extending the caller's, with lexical entries anchored at the
-parameters and body of the callee (`AllocationRootRuntimeInvariant.ofFunctionEntryAt`). -/
+parameters and body of the callee (`JoinedCallee.startRootAt`). -/
 theorem JoinedCallee.locatedRootAt
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -822,33 +805,13 @@ theorem JoinedCallee.locatedRootAt
         entry.parameterDereference (Laws.assignmentSeparation program runtime)
           (Laws.functionEntryLocalBlocksInjective program runtime entry)
           (by rw [callee.parameters_eq]; exact member) readback)
-  have invariant :=
-    AllocationRootRuntimeInvariant.ofFunctionEntryAt
-      ⟨(callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
-        callee.code⟩
-      stateRelation callee.globals callee.globalsCovered callee.ready callee.origins reads
+  obtain ⟨root⟩ :=
+    callee.startRootAt projectionIds continuation stateRelation reads
       { loweringIdentifiers := callee.loweringIdentifiers
         localNamesInjective := callee.localNamesInjective
         localBlocksInjective := Laws.functionEntryLocalBlocksInjective program runtime entry
         functionAllocation :=
           ⟨allocator program runtime, argumentValues, memory, entryTemps, entryMemory, entry⟩ }
-  have environment :
-      RootEnvironment program runtime projectionIds callee.directContext
-        callee.lowered continuation entryLocals entryTemps entryAllocation JoinEnv.empty
-        entryState callee.code (callee.placement.rebaseContinuation continuation)
-        (fun outerMemory => outerMemory = entryMemory)
-        (some ⟨(callee.declaration.params.toList.filter fun parameter => !parameter.type.isVoid),
-          callee.code⟩) :=
-    ⟨fun _ atEntry => by
-      subst atEntry
-      exact invariant⟩
-  obtain ⟨root⟩ :=
-    environment.toLocatedEntry rfl callee.context_eq callee.functionInfo callee.active
-      callee.value callee.functionEmission callee.parametersReady callee.boxedParametersReady
-      callee.labelsUnique LP64ClightContext.sourceIdentifiersInjective callee.cNamesReady
-      callee.joinResolutionReady callee.jumpTypesReady callee.selfCallsReady
-      callee.partialApplicationsReady callee.objectRepresentationsReady
-      callee.scalarBoxingReady callee.returnTypesReady callee.partialApplicationLocalsReady
   exact
     ⟨entryLocals, entryTemps, entryMemory, entryAllocation, entry, preservation, fresh,
       entryExtension, ⟨root⟩⟩
@@ -1733,7 +1696,7 @@ theorem ModuleCallee.bodyRefines
     entryTyped execution
 
 /-- The function that `functions` maps a `ModuleCallee` to has one C parameter per non-void
-parameter of its declaration (`GeneratedCallee.parameters_length`). -/
+parameter of its declaration (`JoinedCallee.parameters_length`). -/
 theorem ModuleCallee.parameters_length
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}

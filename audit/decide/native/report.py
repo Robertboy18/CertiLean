@@ -1,7 +1,8 @@
 """The summary table of the `native_decide` benchmark (`python3 run.py report`): results.md from
 sources.json, corpus.json, sample.json, results.json, results-after.json (certified_decide of the
 checkout with the fix, the column `fix`), results-final.json (certified_decide of the final form of the
-fix, on some goals) and results-native.json (`certified_decide +native`, measured on another checkout with a
+fix, on some goals), results-kfirst.json (certified_decide with Lean's kernel decision first, the column
+`kernel first`) and results-native.json (`certified_decide +native`, measured on another checkout with a
 copy of this runner on the same goals; a read-only copy of its file)."""
 
 import collections
@@ -10,6 +11,20 @@ import statistics
 
 from run import LIMIT, MAX_PER_FILE, MAX_PER_USE, measure_order, measured_goals
 
+# The goals that no proof in Lean 4.37.0 reaches, each confirmed from its source. They are listed once,
+# and no count or percentage of the tables has them.
+PRINTED = ("needs the string that `Std.Format.be` prints, a private partial definition of "
+           "Init/Data/Format/Basic.lean of which Lean states no equation")
+UNPROVABLE = {
+    "lean4/tests/elab/nativeReflBackdoor.lean#0.0":
+        "false: it says `f true = false` for `def f b := b`; `native_decide` runs the replacement that "
+        "`implemented_by` names, and the kernel proves the negation",
+    "lean4/tests/elab/dynamic.lean#0.0":
+        "`Dynamic.mk` and `Dynamic.get?` are opaque (Init/Dynamic.lean), and Lean states no theorem about "
+        "them",
+    "mathlib4/MathlibTest/Algebra/Polynomial.lean#1.0": PRINTED,
+    "mathlib4/MathlibTest/Algebra/Polynomial.lean#7.0": PRINTED,
+}
 # The failure classes of certified_decide, in the order in which they are tried. Each rule is
 # (class, pattern on the failure message, detail); the detail is a string or a function of the match.
 IMPOSSIBLE = "IMPOSSIBLE"
@@ -170,7 +185,50 @@ def short(detail):
     return d[:160]
 
 
-def main(sources, corpus, results, table, sample, args, after=None, native=None, final_tree=None):
+def kernel_first(w, every, measured, run, label, kfirst):
+    """The section on certified_decide with Lean's kernel decision first: what each method proves, the
+    CPU times against native_decide, the route of each proof and the goals not proved."""
+    def proved(g, m):
+        return run(g, m)["outcome"] == "proved"
+
+    names = {"native": "`native_decide`", "kernel": "`decide +kernel`",
+             "fix": f"`certified_decide` before, from C code only (`{label['fix']}`)",
+             "now": f"`certified_decide` now (`{label['now']}`)"}
+    w("## certified_decide with Lean's kernel decision first\n")
+    w(f"Commit {kfirst.get('commit')} (results-kfirst.json). `certified_decide` tries Lean's kernel "
+      "decision, the proof of `decide +kernel`, with 10 percent of `maxHeartbeats`, then its two routes "
+      "from C code with the budgets that they had, and then the kernel decision with all of "
+      "`maxHeartbeats` when it had stopped at its limit. Every proof uses only `propext`, "
+      "`Classical.choice` and `Quot.sound`. These runs were made later than the others, one goal at a "
+      "time at nice 19; CPU times on this shared machine vary up to 2.6 times between runs of a goal.\n")
+    w(f"| method | proved, of {len(measured)} | proved, of all {len(every)} measured | CPU time / native, "
+      "median | CPU time / native, p90 |")
+    w("|---|---|---|---|---|")
+    for m, name in names.items():
+        q = quantiles([us_of(run(g, m)) / max(1, us_of(run(g, "native"))) for g in measured
+                       if proved(g, m) and proved(g, "native")]) or {}
+        n = sum(proved(g, m) for g in measured)
+        w(f"| {name} | {n} ({pct(n, len(measured))}) | {sum(proved(g, m) for g in every)} | "
+          f"{fmt_ratio(q.get('median'))} | {fmt_ratio(q.get('p90'))} |")
+    w("\nThe ratios are over the goals that the method proves.")
+    for m in ("fix", "kernel"):
+        lost = [g["id"] for g in measured if proved(g, m) and not proved(g, "now")]
+        more = sum(proved(g, "now") and not proved(g, m) for g in measured)
+        w(f"\nAgainst {names[m]}: {more} more, " + (f"{len(lost)} lost ({', '.join(lost)})." if lost
+                                                    else "none lost."))
+    routes = {"decide": "Lean's kernel decision (no claim about C code)", "run": "the run route",
+              "kernel": "the kernel route"}
+    by_route = {r: sorted(g["id"] for g in measured if proved(g, "now") and run(g, "now")["route"] == r)
+                for r in routes}
+    w("\nThe route of each proof is in the table of the goals below. By route:\n")
+    for r, name in routes.items():
+        w(f"- {name}: {len(by_route[r])}"
+          + (f" ({', '.join(by_route[r])})" if by_route[r] and r != "decide" else "") + ".")
+    w(f"\nNot proved: {sum(not proved(g, 'now') for g in measured)}. Their classes are below.\n")
+
+
+def main(sources, corpus, results, table, sample, args, after=None, native=None, final_tree=None,
+         kfirst=None):
     goals = {g["id"]: g for g in corpus.get("goals", [])}
     runs = {(r["id"], r["method"], r["unlimited"]): r for r in results.get("results", [])}
     # `certified_decide +native` (method certified-native), measured on another checkout on some of the goals.
@@ -183,13 +241,20 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
             runs[(r["id"], "fix", r["unlimited"])] = r
             if r["unlimited"]:
                 runs.setdefault((r["id"], "certified", True), r)
-    methods = ["native", "kernel", "certified"] + (["fix"] if any(m == "fix" for _, m, _ in runs) else [])
-    certifieds = [m for m in methods if m in ("certified", "fix")]
+    # The checkout that tries Lean's kernel decision first, as a method of its own, `now`.
+    for r in (kfirst or {}).get("results", []):
+        if r["method"] == "certified" and not r["unlimited"]:
+            runs[(r["id"], "now", False)] = r
+    methods = ["native", "kernel", "certified"] + [n for n in ("fix", "now")
+                                                   if any(m == n for _, m, _ in runs)]
+    certifieds = [m for m in methods if m not in ("native", "kernel")]
     label = {"native": "native", "kernel": "kernel", "certified": "certified", "fix": "certified, fix",
-             "certified-native": "certified +native"}
+             "now": "certified, kernel first", "certified-native": "certified +native"}
     base_only = [g for g in goals.values()
                  if all((g["id"], m, False) in runs for m in ("native", "kernel", "certified"))]
-    measured = [g for g in base_only if all((g["id"], m, False) in runs for m in methods)]
+    every = [g for g in base_only if all((g["id"], m, False) in runs for m in methods)]
+    measured = [g for g in every if g["id"] not in UNPROVABLE]
+    base_only = [g for g in base_only if g["id"] not in UNPROVABLE]
     out = []
     w = out.append
 
@@ -228,6 +293,18 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
          "columns, since at `maxHeartbeats 0` the fix changes nothing" if "fix" in methods else "")
       + ". A run that the kernel's OOM killer stops at the memory cap is recorded as such, with its "
       "peak; a run that something outside the runner killed is repeated (results-rerun.json).\n")
+
+    unprovable = sorted(g["id"] for g in every if g["id"] in UNPROVABLE)
+    if unprovable:
+        w("## Goals that no proof reaches\n")
+        w(f"Lean 4.37.0 has no proof of these {len(unprovable)} of the {len(every)} measured goals. They are "
+          f"in no count and no percentage below, which are over the other {len(measured)}. A goal that is "
+          "only hard, or that stops at a limit, is not one of them.\n")
+        for i in unprovable:
+            w(f"- {i}: {UNPROVABLE[i]}.")
+        w("")
+    if "now" in methods:
+        kernel_first(w, every, measured, run, label, kfirst)
 
     # The corpus.
     projects = sources.get("projects", [])
@@ -274,7 +351,7 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
             w(f"- {f['project']}/{f['file']}: {f['proved']} of {f['invocations']} invocations proved; "
               f"first error: {one_line(f.get('first_error') or '-')[:160]}")
     chosen = sorted(measured_goals(list(goals.values())), key=measure_order)
-    prefix = {g["id"] for g in chosen[:len(measured)]} == {g["id"] for g in measured}
+    prefix = {g["id"] for g in chosen[:len(every)]} == {g["id"] for g in every}
     statements = {g["statement"] for g in goals.values()}
     uses_all = {(g["project"], g["file"], g["occ"]) for g in goals.values()}
     w(f"\n{len(goals)} goals from {len(uses_all)} uses in {len({(g['project'], g['file']) for g in goals.values()})} "
@@ -282,11 +359,11 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
       f"goal of a use that makes at most {MAX_PER_USE} goals, else {MAX_PER_USE} of them at random "
       f"(seeded by the use), then of a file every goal so chosen when there are at most {MAX_PER_FILE}, "
       f"else {MAX_PER_FILE} of them at random (seeded by the file). The goals are measured in a seeded "
-      f"order, in which the place of a goal is a hash of its name; {len(measured)} goals have runs of "
-      "every method"
+      f"order, in which the place of a goal is a hash of its name; {len(every)} goals have runs of "
+      f"every method ({len(measured)} without the {len(unprovable)} that no proof reaches)"
       + (f" ({len(base_only) - len(measured)} more have runs of the first three only and are left out "
          "until the fix is measured on them too)" if len(base_only) > len(measured) else "")
-      + f", {'exactly' if prefix else 'not'} the first {len(measured)} goals of that order over the "
+      + f", {'exactly' if prefix else 'not'} the first {len(every)} goals of that order over the "
       f"{len(chosen)} chosen. The corpus was not fixed before the measurement: it grew while the "
       "measurement ran (" + ", ".join(f"{n} goals at commit {c}" for c, n in GROWTH)
       + "), and it is a selection (the GitHub repositories in a seeded order, the named projects by "
@@ -311,7 +388,9 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
     for m in certifieds:
         routes = collections.Counter(run(g, m).get("route") for g in measured
                                      if run(g, m)["outcome"] == "proved")
-        w(f"\n{label[m]}: routes of the proofs: {routes.get('run', 0)} run route (level-3 claim of the "
+        w(f"\n{label[m]}: routes of the proofs: "
+          + (f"{routes['decide']} Lean's kernel decision, " if routes.get("decide") else "")
+          + f"{routes.get('run', 0)} run route (level-3 claim of the "
           f"decision function and a checked run of its C code), {routes.get('kernel', 0)} kernel route "
           "(the kernel evaluates the decision in the certificate of `decide p`)"
           + (f", {routes['other']} other" if routes.get("other") else "") + ".")

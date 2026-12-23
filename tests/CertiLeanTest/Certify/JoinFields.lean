@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Certify
 import Std.Http.Protocol.H1.Writer
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on a join point and an object `cases` on a field of a parameter
@@ -28,9 +29,8 @@ examples:
 * `canAccept`, the same body at any direction, is certified on the wrapper route: the compiler
   emits a wrapper that drops the erased direction and calls the body `canAccept._redArg`, whose
   claim is that of the join route with field claims and scalar reads;
-* `pickInner`, a `cases` on a field of a field, stays rejected at the selection: the fields shape
-  claims one level of fields; the wrapper `pickInnerAt` over the same body stays rejected at its
-  call of that body, which has no claim.
+* `pickInner` branches on a field of a field. The counted route handles both that
+  nested read and its wrapper `pickInnerAt`.
 -/
 
 set_option linter.unusedVariables false
@@ -146,10 +146,18 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point _jp.4 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pickInner
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickInner
+example := (pickInner.certified.refines :
+  EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ false true)
 
 /-- `pickInner` with an unused parameter: the compiler emits a wrapper that drops it and calls
-`pickInnerAt._redArg`, which has no claim. -/
+`pickInnerAt._redArg`. -/
 def pickInnerAt (unused : Nat) (p : @& Pair) (a b : Bool) : UInt8 :=
   let k : UInt8 := if a && b then 3 else 5
   match p.conn.phase with
@@ -161,6 +169,14 @@ def pickInnerAt (unused : Nat) (p : @& Pair) (a b : Bool) : UInt8 :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.JoinFieldsTests.pickInnerAt (witness hole, without node checks): let _x.16 := CertiLean.Tactic.JoinFieldsTests.pickInnerAt._redArg p.13 a.14 b.15; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pickInnerAt
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickInnerAt
+example := (pickInnerAt.certified.refines :
+  EndToEnd.HeaderRouteModuleCallRefines
+    { drops := false, closures := false, tags := true, scalars := false, arrays := false }
+    _ _ _ _ _ false true)
 
 end CertiLean.Tactic.JoinFieldsTests

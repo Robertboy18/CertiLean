@@ -42,6 +42,7 @@ decreasing_by
   have : x.toNat ≠ 0 := fun e => h (UInt8.toNat_inj.mp (by simpa using e))
   rw [UInt8.toNat_sub_of_le] <;> simp_all [UInt8.le_iff_toNat_le] <;> omega
 
+set_option certified.kernelShare 0 in
 example : reachesZero 3 = true := by certified_decide
 
 /-- The sum `acc + x + (x - 1) + ... + 1` (modulo `2 ^ 8`), by a self call in tail position on two
@@ -53,6 +54,7 @@ decreasing_by
   have : x.toNat ≠ 0 := fun e => _h (UInt8.toNat_inj.mp (by simpa using e))
   rw [UInt8.toNat_sub_of_le] <;> simp_all [UInt8.le_iff_toNat_le] <;> omega
 
+set_option certified.kernelShare 0 in
 example : sumDown 3 1 = 7 := by certified_decide
 
 /-- `x` when `n` is even and `y` when it is odd: `n` swaps of `x` and `y`, by a self call in tail
@@ -64,6 +66,7 @@ decreasing_by
   have : n.toNat ≠ 0 := fun e => h (UInt8.toNat_inj.mp (by simpa using e))
   rw [UInt8.toNat_sub_of_le] <;> simp_all [UInt8.le_iff_toNat_le] <;> omega
 
+set_option certified.kernelShare 0 in
 example : swapDown 3 5 3 = 5 := by certified_decide
 
 /-- Whether `x` is odd, by a self call outside tail position; not inlined. -/
@@ -74,6 +77,7 @@ decreasing_by
   have : x.toNat ≠ 0 := fun e => h (UInt8.toNat_inj.mp (by simpa using e))
   rw [UInt8.toNat_sub_of_le] <;> simp_all [UInt8.le_iff_toNat_le] <;> omega
 
+set_option certified.kernelShare 0 in
 /-- The root of this goal calls `parity`, which calls itself outside tail position. -/
 theorem parity_fact : parity 3 = true := by certified_decide
 

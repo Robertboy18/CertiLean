@@ -648,6 +648,15 @@ theorem RefCountRuntimeLayer.IncrementMemory.validAccess_eq
   · exact Memory.State.validAccess_store stored _ _ _ _
   · rw [memory_eq]
 
+/-- The count write of an increment of the object at `block` changes no other block. -/
+theorem RefCountRuntimeLayer.IncrementMemory.agreesAt_of_ne {memory incremented : Memory.State}
+    {block other : Block} {n : USize}
+    (increment : RefCountRuntimeLayer.IncrementMemory memory block n incremented)
+    (ne : other ≠ block) : memory.AgreesAt incremented other := by
+  obtain ⟨_, _, stored | ⟨_, rfl⟩⟩ := increment
+  · exact Memory.State.store_agreesAt_of_ne ne stored
+  · exact Memory.State.AgreesAt.refl _ _
+
 namespace AllocationStateRelation
 
 /--

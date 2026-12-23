@@ -48,7 +48,7 @@ body, runtime, table of statics and table of once cells. `firstAndBig` (a pair o
 and `2 * 10 ^ 20`) is certified so. `wordZeroBig` (a boxed `UInt32` field, unboxed and compared with
 zero, then `10 ^ 20` or `0`, with no increment) is certified so too, and so is `flagZeroBig` (the
 same at a boxed `Bool` field, whose `UInt8` unbox the body validator takes as
-`CalleeBodyReadyWith.unboxNarrow`).
+`BodyReadyWith.unboxNarrow`).
 -/
 
 namespace OnceField

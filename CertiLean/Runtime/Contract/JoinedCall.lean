@@ -70,10 +70,10 @@ memory change that keeps every existing block of a caller world of `pre` (`entry
 `premise` at the final world, state and memory of the body gives `post` at
 `Source.Model.leave state bodyState` (`finalPost`), the call of `callee.lowered.function` runs from
 every caller world of `pre` and `warm` to `Source.Model.leave state bodyState` with `result`, of the
-generated type `callee.declaration.type`, and ends in `post`: `JoinedCallee.returning_keptWith` at
-`kept := reserved` with the final fact `premise` at `bodyState`, and the return to the caller. The
-premises of `extra` hold at the entry only: a body may use them before a step that does not keep
-them, and the call keeps only `post`.
+generated type `callee.declaration.type`, and ends in `post`. The premises of `extra` hold at the
+entry only: a body may use them before a step that does not keep them, and the call keeps only
+`post`. It is `ClightCallRunBetween.entries_of_joinedRecursive_warm`: a callee with an argument
+value for every parameter has no void parameter.
 -/
 theorem ClightCallRunBetween.of_joinedRecursive_warm
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -161,32 +161,15 @@ theorem ClightCallRunBetween.of_joinedRecursive_warm
       callee.declaration.params.toList :=
     filter_nonvoid_of_nonvoid fun parameter member => by
       simpa using List.length_filter_eq_length_iff.1 all parameter member
-  obtain ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame,
-      finalRelation, kept, valueRelated, resultTyped⟩ :=
-    callee.returning_keptWith (invariant := invariant) (kept := reserved)
-      (final := fun allocation memory => premise allocation bodyState memory)
-      (fun entryLocals allocated rootAllocation rootExtension clightTail _ => keep.symm ▸
-        recursive reserved allocation memory holds reservedValid warmed entryLocals allocated
-          rootAllocation rootExtension clightTail)
-      (fun _ _ target resultRelated => by
-        cases target with
-        | returning resultValue returnContinuation finalMemory =>
-            obtain ⟨⟨rfl, -⟩, returned⟩ := resultRelated
-            obtain ⟨finalAllocation, extension, finalRelation, valueRelated, kept⟩ :=
-              returned _ _ _ _ _ rfl rfl
-            exact
-              ⟨resultValue, finalMemory, finalAllocation, rfl, extension, finalRelation, kept,
-                valueRelated⟩
-        | _ =>
-            obtain ⟨impossible, -⟩ := resultRelated
-            cases impossible)
-      bound typed entryFact execution relation reservedValid
-      (related.nonvoid length callee.parameters_length casted) casted
-      fun _ _ entryExtension preservation => entryPremise relation holds entryExtension preservation
   exact
-    ⟨resultValue, finalMemory, finalAllocation, _,
-      steps.callReturn (some temporary) caller callerLocals callerTemps continuation, extension,
-      frame, finalRelation, finalPost kept, valueRelated, resultTyped⟩
+    ClightCallRunBetween.entries_of_joinedRecursive_warm callee
+      (fun reserved allocation memory holds valid warmed entryLocals allocated rootAllocation
+          extension clightTail _ => keep.symm ▸
+        recursive reserved allocation memory holds valid warmed entryLocals allocated
+          rootAllocation extension clightTail)
+      bound typed (fun _ _ _ _ _ => entryFact) entryPremise execution finalPost reserved allocation
+      memory argumentValues caller callerLocals callerTemps continuation temporary relation holds
+      reservedValid warmed (related.nonvoid length callee.parameters_length casted) casted
 
 /--
 **The internal call of a callee whose body declares join points, between two predicates of the

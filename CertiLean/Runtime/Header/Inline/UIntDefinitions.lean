@@ -6,19 +6,20 @@ Authors: Robert Joseph George
 
 import CertiLean.EmitC.ListInduction
 import CertiLean.Runtime.Header.Inline.Definition
+import CertiLean.Runtime.Header.Inline.FloatCast
 import CertiLean.Runtime.Header.Inline.Log2
 import CertiLean.Runtime.Header.Inline.Signed
 import CertiLean.Runtime.Header.Inline.SignedArithmetic
 import CertiLean.Runtime.Header.Inline.SizeShift
-import CertiLean.Tactic.Header.Generate.Signed
+import CertiLean.Tactic.Header.Generate.FloatRows
 import CertiLean.Tactic.LoweringCases
 
 /-!
-# The table of the integer and `Bool` header functions
+# The table of the header functions on unboxed scalars
 
-`UIntHeaderClight.definitions` lists, for each of the 210 integer and `Bool` functions of `lean.h`
-that a header row states (`@[header_row]`) and for the three conversions `lean_uint8_to_nat`,
-`lean_uint16_to_nat` and `lean_uint32_to_nat`, the C symbol, the C names of its parameters in
+`UIntHeaderClight.definitions` lists, for each of the 264 functions of `lean.h` that a row of
+`Source.rowTable` names (210 on integers and `Bool`s, 54 on floats) and for the four conversions
+`lean_uint8_to_nat`, …, `lean_uint64_to_nat`, the C symbol, the C names of its parameters in
 `lean.h`, of its temporaries and of the functions and structures its body names, and its Clight1
 body over every naming `ident : String → Clight.Ident` of these names:
 
@@ -26,13 +27,11 @@ body over every naming `ident : String → Clight.Ident` of these names:
   of `Runtime.Header.Inline.UInt`, for `lean_uint8_log2`, …, `lean_usize_log2` the loop
   `UIntHeaderClight.log2` of `Runtime.Header.Inline.Log2` (parameter `a`, variable `res`), and,
   for `lean_usize_shift_left` and `lean_usize_shift_right`,
-  `UIntHeaderClight.sizeShiftLeft` and `sizeShiftRight` of `Runtime.Header.Inline.SizeShift` (the
-  five conversions `lean_uintN_to_float` and `lean_usize_to_float` are rows of
-  `Tactic.Header.LeanFloat` and are not listed); the rows of `lean_usize_add`, `_sub`, `_mul`,
+  `UIntHeaderClight.sizeShiftLeft` and `sizeShiftRight` of `Runtime.Header.Inline.SizeShift`; the
+  rows of `lean_usize_add`, `_sub`, `_mul`,
   `_shift_left`, `_shift_right`, `_complement`, `_neg`, `_log2` and `lean_uint64_to_usize` assume
   `System.Platform.numBits = 64`, a family of rows for 64-bit targets only;
-* the 16 signed functions of `Tactic.Header.Signed`, whose bodies are the unsigned ones (the four
-  conversions `lean_intN_to_float` are rows of `Tactic.Header.LeanFloat` and are not listed);
+* the 16 signed functions of `Tactic.Header.Signed`, whose bodies are the unsigned ones;
 * the 12 conversions between the signed types of `Tactic.Header.SignedConversion`, with the
   bodies of `Runtime.Header.Inline.Signed`;
 * the 10 conversions of `Tactic.Header.Bool`, with the bodies of `Runtime.Header.Inline.UInt` and
@@ -66,6 +65,11 @@ body over every naming `ident : String → Clight.Ident` of these names:
   `Int64` (`UIntHeaderClight.add` … at `.uint64`, `SignedHeaderClight.conversion` at the types of
   `int64_t`), generated from the one table `Tactic.Header.Generate.wordRows`
   (`isize_word_definitions%`); their rows assume `System.Platform.numBits = 64`;
+* the 54 functions on a `double` or a `float` of `Tactic.Header.Generate.floatRows`: the
+  arithmetic, the comparisons, the conversions from and to the integers and between the two
+  formats, with the bodies of `Runtime.Header.Inline.Float`, `Float32` and `FloatCast`, generated
+  from that table (`float_definitions%`); the rows of the conversions from `USize` and `ISize`
+  assume `System.Platform.numBits = 64`;
 * the 3 conversions `lean_uint8_to_nat`, `lean_uint16_to_nat` and `lean_uint32_to_nat` (the
   externs `UInt8.toNat`, `UInt16.toNat` and `UInt32.toNat`), with the body `toNat` at the sizes
   `.i8`, `.i16` and `.i32` (`toNatDefinitions`): they have no header row, since their result is a
@@ -87,12 +91,12 @@ temporary `rhs` of the shift amount (at `ISize` both also the temporary `size` o
 structure `lean_object` of its result type (`toNatNames`); `lean_uint64_to_nat` names its parameter
 `n`, the temporaries `temporaryName` and `bigTemporaryName` of its two calls, the functions
 `lean_box` and `lean_big_uint64_to_nat` it calls and the structure `lean_object`
-(`uint64ToNatNames`). The header
+(`uint64ToNatNames`); a function on floats has the names `FloatRow.names`. The header
 theorems take the identifiers of the names in this order.
 
 `UIntHeaderClight.function? symbol ident` is the body of `symbol` over the naming `ident`. The
 test `CertiLeanTest.Header.Definitions` checks, in the kernel, that the symbols are those of the
-integer and `Bool` header rows and that each body is the function of the theorem of its row. A
+rows and that each body is the function of the theorem of its row. A
 header build that defines these functions as internal functions (a prototype of a `static inline`
 function of `lean.h` refers to its definition, C11 6.2.2p4-5) takes them from this table.
 
@@ -104,13 +108,12 @@ contains.
 
 The signed functions listed are thus `add`, `sub`, `mul`, `neg`, `div`, `mod`, `abs`, the
 comparisons, the bitwise operations, the shifts and the conversions between the signed types, at
-`Int8`, …, `Int64` and `ISize`. Not listed: the conversions to `Float` and to `Float32` of
-`Tactic.Header.LeanFloat` (above) and `Tactic.Header.LeanFloat32`, `lean_isize_to_float` and
-`lean_isize_to_float32` included, and the functions without a header row: those on `Nat` and
-`Int` objects (`lean_uintN_of_nat`, `_of_nat_mk` and `_to_nat` beyond the four above,
-`lean_intN_of_int`, `_of_nat` and `_to_int`, `lean_int64_to_int_sint`, at `usize` and `isize`
-too), `lean_uint64_mix_hash`, `lean_uintN_once`, and `lean_usize_add_checked`, `_mul_checked`,
-`_add_would_overflow` and `_mul_would_overflow` (`N` = 8, 16, 32, 64 and `usize`).
+`Int8`, …, `Int64` and `ISize`. Not listed: the functions without a row, which are the casts of a
+float to `size_t` and `ptrdiff_t`, those on `Nat` and `Int` objects (`lean_uintN_of_nat`,
+`_of_nat_mk` and `_to_nat` beyond the four above, `lean_intN_of_int`, `_of_nat` and `_to_int`,
+`lean_int64_to_int_sint`, at `usize` and `isize` too), `lean_uint64_mix_hash`,
+`lean_uintN_once`, and `lean_usize_add_checked`, `_mul_checked`, `_add_would_overflow` and
+`_mul_would_overflow` (`N` = 8, 16, 32, 64 and `usize`).
 -/
 
 namespace CertiLean.EmitC.UIntHeaderClight
@@ -344,7 +347,7 @@ def definitions : List Definition := [
   ⟨"lean_bool_to_isize", ["a"],
     fun ident => BoolHeaderClight.toSigned (.long .signed Clight.noAttr) .usize (ident "a")⟩] ++
   signed_compare_definitions% ++ signed_bitwise_definitions% ++ isize_word_definitions% ++
-    toNatDefinitions ++ [uint64ToNatDefinition]
+    float_definitions% ++ toNatDefinitions ++ [uint64ToNatDefinition]
 
 /-- The strict Boolean operators in `lean.h`. Both take two bytes and use one temporary. -/
 def strictDefinitions : List Definition := [

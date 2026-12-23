@@ -510,7 +510,7 @@ parameter types at which `OwnedFlow.CallPre` holds, is a `ClightCallRunAt (WithC
 `callsRefineEntriesOn_closeCalls` at the bodies of `DropsKeeps.ownedBodiesRefineOn`; a call of a
 modeled extern refines by `primitiveRuns` (`CallsRefineOn.entries`, `primsCall_outside`), a call
 of the `Array` or the `Nat` table because `functions` maps none of its names, and each C function
-has one parameter per non-void parameter (`GeneratedCallee.parameters_length`). -/
+has one parameter per non-void parameter (`JoinedCallee.parameters_length`). -/
 theorem DropsKeeps.ownedModuleCallRefinesAt
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}

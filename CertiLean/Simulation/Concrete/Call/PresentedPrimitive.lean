@@ -4,10 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Call.ErasedExtern
-import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Source.Claim.NatCall
-import CertiLean.Source.Claim.ExactCall
-import CertiLean.Source.Claim.ByteArrayRead
+import CertiLean.Source.Claim.AllTables
 
 /-!
 # A framed primitive at its checked extern presentation
@@ -35,7 +32,7 @@ structure PresentedPrimitiveCall
   notArray : ∀ op : Source.Model.ArrayOp, op.name ≠ call.name
   notNat : ∀ op : Source.Model.NatCallOp, op.name ≠ call.name
   notExact : ∀ op : Source.Model.ExactOp, op.name ≠ call.name
-  notByte : ∀ op : Source.Model.ByteArrayOp, op.name ≠ call.name
+  notRuntime : ∀ (kind : Source.Model.RuntimeTable) (op : kind.Op), kind.table.name op ≠ call.name
   resultTyped : ∀ arguments state finalState result,
     primitives.call call.name arguments state finalState result →
       GeneratedValueType result declaration.type
@@ -77,20 +74,16 @@ theorem sourceStep (semantic : PresentedPrimitiveCall (runtime := runtime) proje
         (Source.Model.CallTable.closedCall_of_withTable (T := Source.Model.ExactOp.table)
           outside semantic.notExact step)))
 
-/-- A name outside the module and all four added call tables, the reads of a byte array among
-them, still executes its primitive. -/
-theorem sourceStepBytes (semantic : PresentedPrimitiveCall (runtime := runtime) projectionIds P
+/-- A name outside the module and the calls of all tables still executes its primitive. -/
+theorem sourceStepTables (semantic : PresentedPrimitiveCall (runtime := runtime) projectionIds P
     primitives call) (outside : ∀ d ∈ P, d.name ≠ call.name)
     {arguments : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
     {result : CertiLean.Runtime.Value}
-    (step : Source.closedCall (rt := CertiLean.Runtime.model primitives) P
-      ((primitives.withArrayCalls.withNatCalls.withTable Source.Model.ExactOp.table).withTable
-        Source.Model.ByteArrayOp.table).call
+    (step : Source.closedCall (rt := CertiLean.Runtime.model primitives) P primitives.withTables.call
       Source.Model.enter Source.Model.leave call.name arguments state finalState result) :
     primitives.call call.name arguments state finalState result :=
-  semantic.sourceStep outside
-    (Source.Model.CallTable.closedCall_of_withTable (T := Source.Model.ByteArrayOp.table)
-      outside semantic.notByte step)
+  CertiLean.Runtime.Primitives.call_of_withTables semantic.notArray semantic.notNat
+    semantic.notExact semantic.notRuntime (Source.prim_of_closedCall_outside outside step)
 
 /-- Restricting primitive calls preserves the certificate, without changing its presentation. -/
 theorem mono (semantic : PresentedPrimitiveCall (runtime := runtime) projectionIds P
@@ -105,7 +98,7 @@ theorem mono (semantic : PresentedPrimitiveCall (runtime := runtime) projectionI
   notArray := semantic.notArray
   notNat := semantic.notNat
   notExact := semantic.notExact
-  notByte := semantic.notByte
+  notRuntime := semantic.notRuntime
   resultTyped := fun _ _ _ _ step => semantic.resultTyped _ _ _ _ (sourceSteps _ _ _ _ step)
   runs := fun good keeps _ _ _ _ typed =>
     semantic.runs good keeps _ _ _ _ ⟨typed.1, sourceSteps _ _ _ _ typed.2⟩

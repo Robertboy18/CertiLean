@@ -117,17 +117,10 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
   let cellsE := mkConst cellsName
   let membersE ← mkListLit inputType (members.toList.map (·.input))
   let declarationsE ← mkAppM ``List.map #[mkConst ``Closing.Input.declaration, membersE]
-  -- The arities of the partial applications: those of the members and of the functions of the
-  -- C file (`Module.memberPapTargets`) and of other modules (`Counted.tablePapTargets`) that the
-  -- members partially apply.
-  let papTargets := Module.memberPapTargets context.evaluation context.members
-  let tableTargets :=
-    (context.members.flatMap (Counted.tablePapTargets context.evaluation)).eraseDups
-  let globalsE ← match Counted.targetDeclarationsE? context.evaluationE papTargets tableTargets with
-    | none => pure (mkApp (mkConst ``GlobalInfo.ofDecls) declarationsE)
-    | some targetsE => do
-      pure (mkApp (mkConst ``GlobalInfo.ofDecls)
-        (← mkAppM ``List.append #[declarationsE, targetsE]))
+  -- The arities of the partial applications: those of the members and of the other functions that
+  -- the members partially apply.
+  let globalsE ← Counted.aritiesE declarationsE
+    (Counted.memberTargetsE? context.evaluation context.evaluationE context.members)
   let primitivesE := mkApp2 (mkConst ``CertiLean.Runtime.Primitives.withPartialApply)
     (mkConst ``CertiLean.Source.Model.prims) globalsE
   let linkType := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``Name) (mkConst ``Clight.Function)
@@ -184,7 +177,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
       #[profileE, moduleE, declarationsE, calleeE, mkConst ``Bool.true, witnessE, codeE]
     let type ← mkAppM ``CalleeBodyReadyWith
       #[memberCertificateE, programE, runtimeE, mkConst ``EndToEnd.dispatcherIds, declarationsE,
-        primitivesE, functionsE, calleeE, mkConst ``Bool.true, staticsE, cellsE,
+        primitivesE, functionsE, ← Body.joinedCallee calleeE, mkConst ``Bool.true, staticsE, cellsE,
         mkConst ``Bool.false, mkConst ``Bool.false, codeE]
     let goal ← mkFreshExprMVar type
     Body.applyWith goal.mvarId! ``BodyModule.validateAt_sound #[← WarmModule.boolCheck valid]

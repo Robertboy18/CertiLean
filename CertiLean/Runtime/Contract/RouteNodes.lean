@@ -8,7 +8,7 @@ import CertiLean.Runtime.Contract.RouteBoxes
 import CertiLean.Runtime.Contract.RouteSteps
 import CertiLean.Simulation.Concrete.Cases.SwitchJoins
 import CertiLean.Simulation.Concrete.Data.ScalarProjLet
-import CertiLean.Simulation.Concrete.Data.Unbox
+import CertiLean.Simulation.Concrete.Data.UnboxObject
 import CertiLean.Simulation.Concrete.Heap.Delete
 import CertiLean.Simulation.Concrete.Heap.DeleteGuard
 import CertiLean.Simulation.Concrete.Heap.CountedKeeping
@@ -33,6 +33,7 @@ the route (`KeepsRouteStep`, at both values of `scalars`).
 | `scalarSwitch` | `cases x` on a `uint8_t`, a C `switch` | the type of `x`, and that it is one |
 | `box` | `let y := box x` at each of the seven boxed types | nothing |
 | `unbox` | `let y := unbox x` at 32 bits or less | the type of `y` (`ScalarUnbox`) |
+| `unboxObject` | `let y := unbox x` at `UInt64`, `USize`, `Float`, `Float32` | the type of `y` |
 | `scalarProjection` | `let y := sproj[n, k] x` | the type, `8 * n + k < 2 ^ 32`, `k` is aligned |
 | `usizeProjection` | `let y := uproj[i] x` | the type `usize`, and `i < 2 ^ 31` |
 
@@ -41,10 +42,10 @@ function in the header, the layer of the runtime that defines its effect, and th
 theorems are the counted steps of the library at these premises (`countedSetTagRecursive`,
 `ScalarSetters.countedScalarSetRecursiveStore`, `.countedUSizeSetRecursiveStore`,
 `countedDeleteRecursiveWith`, `LocatedRecursiveWith.scalarSwitchJoinsSelected`,
-`countedBoxLetRecursiveWith`, where `KeepsRouteStep.boxCall` carries the tie). The three reads
+`countedBoxLetRecursiveWith`, where `KeepsRouteStep.boxCall` carries the tie). The four reads
 are `LocatedRecursiveWith.letCall`, the step of every `let` that runs as a call; the two field
-reads also need the scalar areas of the constructor objects from the tie (`ScalarHeapReady`, the
-part `scalars` of the tie of the route).
+reads and `unboxObject` also need the scalar areas of the constructor objects from the tie
+(`ScalarHeapReady`, the part `scalars` of the tie of the route).
 
 All results are operational refinement statements (claim level (1)) for every program.
 -/
@@ -325,6 +326,34 @@ theorem unbox
   exact LocatedRecursiveWith.letCall List.mem_cons_self (withCounts_keepsLetAssign keeps) preserves
     (fun located _ => LocatedEntryRelation.unboxLetSimulation certificate functionNames boxing
       scalar valueShape rfl located)
+    (nextRecursive.mono_holds passes)
+
+/-- A read `let y := unbox x` of a boxed `UInt64`, `USize`, `Float` or `Float32` (`object`: the box
+is no tagged word), the call `lean_unbox_<type>(x)`, at little-endian primitives. The program
+declares the four functions (`members`) and the runtime includes their contracts (`includes`). The
+box is a constructor object that holds the number in its scalar area, and the tie gives these areas
+(`scalarHeap`). -/
+theorem unboxObject
+    (members : UnboxMembers program) {ghost : MpzGhost}
+    (includes : ContractLayer.IncludesOf Contract.objectUnboxEntries runtime ghost)
+    (boxing : CertiLean.Runtime.BoxingRefinement primitives)
+    (littleEndian : primitives.byteOrder = .little)
+    (scalarHeap :
+      ∀ ⦃allocation : BlockAllocation⦄ ⦃state : CertiLean.Runtime.State⦄ ⦃memory : Memory.State⦄,
+        good allocation state memory → ScalarHeapReady allocation state memory)
+    {declaration : LetDecl .impure} {valueId : FVarId}
+    {type : Correspondence.ScalarBoxingType}
+    (object : taggedBoxType? type.expr = false)
+    (valueShape : declaration.value = .unbox valueId)
+    (typed : declaration.type = type.expr)
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.let declaration next) := by
+  subst projectionIds_eq
+  obtain ⟨preserves, passes⟩ := InPlaceAt.plainLet (joins := sourceJoins) (next := next)
+    keepsInPlace (declaration := declaration) (by simp [valueShape])
+  exact LocatedRecursiveWith.letCall List.mem_cons_self (withCounts_keepsLetAssign keeps) preserves
+    (fun located held => LocatedEntryRelation.objectUnboxLetSimulation certificate members includes
+      functionNames boxing littleEndian object valueShape typed located (scalarHeap held.2))
     (nextRecursive.mono_holds passes)
 
 section Fields

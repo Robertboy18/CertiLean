@@ -48,8 +48,9 @@ inductive Ready (callee : GeneratedCallee program runtime) (table : Table progra
       Ready callee table (.inc id n check true next)
   | push {d : LetDecl .impure} {args}
       (shape : d.value = .fap ``Array.push args)
-      (ok : checkExternCall callee [callee.declaration] d (.return d.fvarId) ``Array.push args
-        pushId (ArrayCall.callee .push) "lean_array_push" [true, false, false] none = true) :
+      (ok : checkExternCall callee.toJoinedCallee [callee.declaration] d (.return d.fvarId)
+        ``Array.push args pushId (ArrayCall.callee .push) "lean_array_push" [true, false, false]
+        none = true) :
       Ready callee table (.let d (.return d.fvarId))
 
 /-- Carry the input image through the reads and locals, then apply the copying

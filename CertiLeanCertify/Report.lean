@@ -8,6 +8,7 @@ import CertiLean.Assumption
 import CertiLean.Tactic.Header.Domain
 import CertiLeanCertify.Blockers
 import CertiLeanCertify.Claim
+import CertiLeanCertify.ClosureRuns
 import CertiLeanCertify.Controlled
 import CertiLeanCertify.Extern
 import CertiLeanCertify.Residual
@@ -21,8 +22,9 @@ Which constants of a module the report of `lake exe certify` lists (`isReported`
 names and texts (`printable` escapes the characters of `isUnprintable`, `nameText` quotes the
 components that are not identifiers, `nameLt` orders the rows), and the row of one function:
 `Entry` with its verdict and callees, its text line (`Entry.line`), the lines that state its claim
-(`Entry.claimText`) and its JSON object (`Entry.json`, with the step costs `StepCost.json` under `--timings`), the ground route's status
-(`groundStatus`), the blockers with the ground fallback and the runtime exception marked
+(`Entry.claimText`) and its other claims (`Entry.listedLines`), and its JSON object (`Entry.json`,
+with the step costs `StepCost.json` under `--timings`), the ground route's status (`groundStatus`),
+the blockers with the ground fallback and the runtime exception marked
 (`withGroundFallback`, `withRuntimeException`, `Entry.reportBlockers`), the auxiliaries without a
 row of their own (`unreportedAuxiliaries`), the entry of a function with `@[implemented_by]` from
 that of its target (`Entry.replacedBy`, `replaceImplemented`) and the text of an external function
@@ -224,11 +226,36 @@ structure Entry where
   /-- The `@[csimp]` theorems of the module whose entries certify's compilation applied where it
   compiled the function (`ControlledCompilation.csimp`). -/
   csimp : Array Name := #[]
+  /-- The thousands of heartbeats of the steps that looked for the claim from the filled once cells
+  of the function (`ownAccountHeartbeats`) in every decision of it, those whose verdict is dropped
+  or rejected afterwards included. `Certified.cells?` is the cost of the one step of the verdict. -/
+  cellsHeartbeats : Nat := 0
   /-- What the ground route says of the function, with `--ground` (`groundStatus`). -/
   ground? : Option GroundStatus := none
-  /-- The premises of the claim of a certified function (`claimPremises`), none for a function
+  /-- The premises of the claim of a certified function (`reportedClaim`), none for a function
   that is not certified; the JSON report has them only when there are any. -/
   premises : Array String := #[]
+  /-- The claim that `premises` reads (`reportedTheorem`) when it is a claim from filled once cells
+  (`fromFilledCells`), with the cells whose initializers run by its hypothesis (`initializersRun`):
+  the claim is for the terminating source runs of these initializers, which certify does not show to
+  terminate, and `premises` is empty but for a module that applies closures. There are no such cells
+  when certify evaluates the initializers (`EndToEnd.EvaluatedCellRuns`). None for another claim and
+  for a function that is not certified. The plain report names the theorem after the reached claim and
+  prints the cells in the line `  initializers run: ...` (`initializersLines`); the JSON report has
+  the theorem in the field `theorems` and the cells in the field `initializersRun`, each only when
+  there are any. -/
+  filledClaim? : Option (Name × Array Name) := none
+  /-- The claim that `premises` reads (`reportedTheorem`) when it is the one from the static objects
+  of the program (`EndToEnd.StaticModuleRunsAt`, `refines_initial_statics`); none otherwise, and
+  then that claim is among `listedPremises` when the certification added it. The plain report names
+  the theorem after the reached claim, the JSON report has it in the field `theorems`. -/
+  staticClaim? : Option Name := none
+  /-- What the claims of a certified function assume about the runs of the functions of closures,
+  each read off its statement (`closureRunRows`): the closures that the module gets from elsewhere,
+  as from the arguments, apart from those that it builds itself. A hypothesis of a route that names
+  it as a premise too (`namedRunPremises`) is in both. The plain report prints them in the lines
+  `  closures run (roles): ...` (`closureRunLines`), the JSON report in the field `closuresRun`. -/
+  closuresRun : Array ClosureRunRow := #[]
   /-- The stated assumptions (`@[certilean_assumption]`, `Assumption.assumptionsIn`) that occur in
   the statements of the theorems of a certified function (every claim the report lists and every
   theorem that its certification added to the certifying environment, `addedTheorems`: the claims
@@ -242,11 +269,18 @@ structure Entry where
   (`Tactic.Header.stepDomains`, and `claimDomains` for the runtime tables of the claim), none for
   a function that is not certified: the source model has
   no step of the extern outside its domain, so the claim says nothing about the runs that call it
-  there, such as the premise `n.toNat < smallNatBound lean64` of `USize.toNat`. They
+  there, such as the premise `n.toNat < smallNatBound lean64` of `USize.toNat`. After them come the
+  domains of a claim whose memories cannot hold every argument (`argumentDomains`), and
+  `defaultArmDomain` when a claim that the verdict lists reads only tags below `2 ^ 32` in a `cases`
+  (`defaultArmDomains`). They
   are not premises of the claim's statement; the plain report prints each as a line
   `  domain: ...` under the function, and the JSON report has them in the field `domains` when
   there are any. -/
   domains : Array String := #[]
+  /-- What the memories of the claim cannot hold of the arguments (`reportedClaim`): big numbers, and
+  arrays or strings in a value of a type variable or a function value. The JSON report has the names
+  in the field `argumentDomains` when there are any (`ArgumentDomain.name`). -/
+  argumentDomains : Array ArgumentDomain := #[]
   /-- How the C text of a certified function was compared with Lean's emitter
   (`BridgeComparison.ofVerdict?`), none for a function that is not certified: `exact` with
   `emitCForDecls`; `adapted` when the bridge phase compared its recording with Lean's emitter on
@@ -266,12 +300,12 @@ structure Entry where
   (`claimForm?`): when it does not, `premises` is empty although the statement may have premises,
   and the report says that the claim is unclassified (`claimLines`, `claimFields`). -/
   classified : Bool := true
-  /-- The runtime scope of the claim of a certified function (`claimScope`), empty for a function
+  /-- The runtime scope of the claim of a certified function (`reportedClaim`), empty for a function
   that is not certified; the plain report prints it as the line `  scope: ...` (`scopeLines`), the
   JSON report has it in the field `level1Scope`. -/
   level1Scope : String := ""
   /-- The reached memories of the claim of a certified function and its premises at any other
-  memory (`claimReached?`), none for a claim that is not from the reached memories: the plain
+  memory (`reportedClaim`), none for a claim that is not from the reached memories: the plain
   report prints them as the lines `  reached: ...` and `  other memories: ...` (`reachedLines`),
   the JSON report as the fields `reachedScope` and `otherMemoryPremises` (`reachedFields`). -/
   reachedMemories? : Option ReachedMemories := none
@@ -306,19 +340,33 @@ structure Entry where
   and the premises of each statement, none for one that certify does not classify
   (`listedPremises` of `listedRoles`): every listed claim but the one that `premises` reads and the
   cold, initial and initial-memory claims, which carry theirs, so the principal claim when the
-  report reads another, the trees, returns, total, warm-total and header-row claims; and the claim
-  from the initial cells (`refines_initial_cells`) when the certification added it beside another
-  principal claim. The plain report prints those with premises as the lines `  <role> claim: ...` and
-  `    <role> premise: ...` and those it does not classify as `  <role> claim: ... (unclassified)`,
-  the JSON report all of them in the field `listedClaims` when there are any. -/
+  report reads another, the trees, returns, total, warm-total and header-row claims; and the claims
+  beside the principal one (`besideClaims`): the claim at any memory with its reached claims, when
+  the principal claim is another one, and the claims from the initial cells
+  (`refines_initial_cells`) and from the static objects of the program
+  (`refines_initial_statics`). The plain report prints those with premises or a scope
+  (`listedScopes`) as the lines `  <role> claim: ...` and `    <role> premise: ...` and those it
+  does not classify as `  <role> claim: ... (unclassified)` (`Entry.listedLines`), the JSON report
+  all of them in the field `listedClaims` when there are any. -/
   listedPremises : Array (String × Name × Option (Array String)) := #[]
+  /-- The claims of `listedPremises` from filled once cells (`EndToEnd.FilledCellRuns`), each with the
+  cells whose initializers run by its hypothesis (`listedRuns`), as `filledClaim?` has them for the
+  claim that `premises` reads: that hypothesis is none of its premises, and the claim is for the
+  terminating source runs of these initializers. The plain report prints them under the claim as the
+  line `    <role> initializers run: ...` (`Entry.listedLines`), the JSON report has them in the field
+  `initializersRun` of the claim in `listedClaims`. -/
+  listedRuns : Array (Name × Array Name) := #[]
+  /-- The runtime scopes of those claims of `listedPremises` whose memories no other line of the
+  report gives (`listedScopes`): the claims beside the principal one (`besideClaims`), and the
+  reached claim that the report names but does not read. The plain report prints each as the line
+  `    <role> scope: ...` (`Entry.listedLines`), the JSON report as the field `scope` of the claim in
+  `listedClaims`. -/
+  listedScopes : Array (Name × String) := #[]
   /-- With `--blockers`, the JSON of the blockers of the module route (`Blockers.blockersJson`). -/
   blockers? : Option Json := none
-  /-- The header row of a function certified by the header route (fragment `header`,
-  `headerRoute?`): its C function, its theorem, and whether its statement has the premise
-  `System.Platform.numBits = 64` (`hasPlatformPremise`), and whether it is a level-(3) row
-  (`@[header_total]`, `totalRowOf?`), whose theorem is the certificate total; none otherwise. -/
-  headerRow? : Option (String × Name × Bool × Bool) := none
+  /-- The row of a function certified by the header route (fragment `header`, `headerRow?`), none
+  otherwise. -/
+  headerRow? : Option HeaderRow := none
   statements? : Option (Array Json) := none
   /-- The layouts of the claimed locals of the claim of a certified function of the covered route
   with reset blocks (`claimLayouts`), empty otherwise; the plain report prints them under the
@@ -432,6 +480,7 @@ def Entry.replacedBy (f : Name) (isOpaque : Bool) (replacement : Entry) : Entry 
               Lean's compiler runs for {f}; no theorem relates {g} to the definition of {f}" }
         warmTotal? := none
         listedPremises := replacement.listedPremises.filter (!definitionRoles.contains ·.1)
+        closuresRun := replacement.closuresRun.filter (!definitionRoles.contains ·.role)
         statements? := replacement.statements?.map (·.filter fun row =>
           !(row.getObjValAs? String "role" |>.toOption).any definitionRoles.contains) }
   | .rejected rejection =>
@@ -463,15 +512,16 @@ and, after the `@[csimp]` theorems of the module active while the function was c
 there are some.
 -/
 def Entry.line (entry : Entry) : String :=
-  let headerText : Option (String × Name × Bool × Bool) → String
-    | some (symbol, row, platform, total) =>
-        let premise := if platform then
+  let headerText : Option HeaderRow → String
+    | some row =>
+        let premise := if row.platform then
           "; under System.Platform.numBits = 64, for 64-bit targets only" else ""
-        let certificate := if total then
+        let certificate := match row.kind with
+          | .computes => "computes by the header row"
+          | .total =>
             "total by the level-(3) header row, arguments and result represented by relations,"
-          else "computes by the header row"
-        s!"; certificate {certificate} {nameText row}; \
-          trusted: {headerTrusted symbol}{premise}"
+          | .refines => "refines by the row of the inline body"
+        s!"; certificate {certificate} {nameText row.row}; trusted: {row.trusted}{premise}"
     | none => ""
   let csimp := if entry.csimp.isEmpty then "" else
     s!" (compiled under @[csimp] {", ".intercalate (entry.csimp.toList.map nameText)})"
@@ -492,6 +542,10 @@ def Entry.line (entry : Entry) : String :=
       s!"certified {name}: {nameText certified.refines}\
         {match entry.reached? with | some reached => s!", {nameText reached}" | none => ""}\
         {match entry.trees? with | some trees => s!", {nameText trees}" | none => ""}\
+        {match entry.filledClaim? with
+          | some (filled, _) => if filled == certified.refines then "" else s!", {nameText filled}"
+          | none => ""}\
+        {match entry.staticClaim? with | some statics => s!", {nameText statics}" | none => ""}\
         {match certified.returns? with | some returns => s!", {nameText returns}" | none => ""}\
         {match certified.total? with
           | some total => if total == certified.refines then "" else s!", {nameText total}"
@@ -509,12 +563,50 @@ def Entry.line (entry : Entry) : String :=
           s!"not certified {name}: {rejection.phase}: {first}\
             {if rest.isEmpty then "" else " " ++ "; ".intercalate rest}{csimp}"
 
+/-- What the plain report says of a claim for the terminating source runs of the initializers of the
+once cells `cells` (`initializersRun`). -/
+def initializersText (cells : Array Name) : String :=
+  s!"initializers run: the claim is for the terminating source runs of the initializers of \
+    {", ".intercalate (cells.toList.map nameText)}, which certify does not show to terminate"
+
+/-- The line of the plain report under a certified function whose claim is for the terminating source
+runs of the initializers of the once cells `cells` (`initializersRun`); none without such cells. -/
+def initializersLines (cells : Array Name) : Array String :=
+  if cells.isEmpty then #[] else #[s!"  {initializersText cells}"]
+
+/-- The cells whose initializers run by the hypothesis of the listed claim `claim` (`listedRuns`), when
+it is a claim from filled once cells. -/
+def Entry.listedRun? (entry : Entry) (claim : Name) : Option (Array Name) :=
+  (entry.listedRuns.find? (·.1 == claim)).map (·.2)
+
+/-- The runtime scope of the listed claim `claim` (`listedScopes`), when the report gives it. -/
+def Entry.listedScope? (entry : Entry) (claim : Name) : Option String :=
+  (entry.listedScopes.find? (·.1 == claim)).map (·.2)
+
+/-- The lines of the plain report for the other claims that the verdict lists (`listedPremises`): a
+claim with its premises, the initializers that run by its hypothesis (`listedRuns`) and its scope
+(`listedScopes`), and a claim that certify does not classify. A claim with none of them has no
+line. -/
+def Entry.listedLines (entry : Entry) : Array String :=
+  entry.listedPremises.flatMap fun (role, claim, premises?) =>
+    match premises? with
+    | some premises =>
+        let rest := premises.map (s!"    {role} premise: {·}") ++
+          (entry.listedRun? claim).toArray.map (s!"    {role} {initializersText ·}") ++
+          (entry.listedScope? claim).toArray.map (s!"    {role} scope: {·}")
+        if rest.isEmpty then #[] else #[s!"  {role} claim: {nameText claim}"] ++ rest
+    | none => #[s!"  {role} claim: {nameText claim} (unclassified)"]
+
 /-- The lines of the plain report under the line of a function that state its claim: its premises,
-domains and comparison (`claimLines`), its assumptions, its runtime scope (`scopeLines`) with what
-that scope says of the initial and reached memories, and its layouts. The fields `premises`,
-`domains`, `assumptions` and `level1Scope` of `Entry.json` have the same texts. -/
+domains and comparison (`claimLines`), the initializers that run by its hypothesis
+(`initializersLines`), its hypotheses on the runs of closures (`closureRunLines`), its
+assumptions, its runtime scope (`scopeLines`) with what that scope says of the initial and reached
+memories, and its layouts. The fields `premises`, `domains`, `assumptions` and `level1Scope` of
+`Entry.json` have the same texts, and `initializersRun` the same cells. -/
 def Entry.claimText (entry : Entry) : Array String :=
   claimLines entry.premises entry.domains entry.bridge? entry.classified ++
+    (entry.filledClaim?.map (initializersLines ·.2)).getD #[] ++
+    closureRunLines entry.closuresRun ++
     entry.assumptions.map (s!"  assumption: {·}") ++ scopeLines entry.level1Scope ++
     initialLines entry.level1Scope ++ reachedLines entry.reachedMemories? ++
     layoutLines entry.layouts ++ parameterLines entry.parameterLayouts
@@ -525,10 +617,25 @@ def _root_.CertiLean.Tactic.Certify.StepCost.json (cost : StepCost) : Json :=
     ("heartbeats", cost.heartbeats), ("kernelMilliseconds", cost.kernel.milliseconds),
     ("kernelHeartbeats", cost.kernel.heartbeats), ("size", cost.size)]
 
-/-- The JSON of one function, with the costs of its steps when `timings`. -/
+/-- The field `lastPasses` of the JSON of a function that is not certified: the last passes of the
+decision that give a reason why they do not certify it either (`Rejection.passes`), each with its
+name, phase and reason, and with `"linked": true` when the functions of other modules were linked
+for it. No field when there is none. -/
+def passesFields (rejection : Rejection) : List (String × Json) :=
+  if rejection.passes.isEmpty then [] else
+    [("lastPasses", Json.arr <| rejection.passes.map fun pass => Json.mkObj <|
+      [("pass", toJson pass.pass), ("phase", toJson pass.phase), ("reason", toJson pass.reason)] ++
+        (if pass.linked then [("linked", toJson true)] else []))]
+
+/-- The JSON of one function, with the costs of its steps when `timings`, and apart from them that
+of the step for the claim from its filled once cells (`Certified.cells?`) and the heartbeats of all
+such steps, whatever the verdict (`Entry.cellsHeartbeats`). -/
 def Entry.json (timings : Bool) (entry : Entry) : Json :=
+  let cellsHeartbeats : List (String × Json) :=
+    if timings && entry.cellsHeartbeats != 0 then [("cellsHeartbeats", entry.cellsHeartbeats)]
+    else []
   let calls : List (String × Json) :=
-    (entry.statements?.toList.flatMap fun rows =>
+    cellsHeartbeats ++ (entry.statements?.toList.flatMap fun rows =>
       [("statements", Json.arr rows)] ++
       (entry.reached?.map fun reached => ("reachedTheorem", Json.mkObj
         [("nameComponents", nameComponents reached), ("name", toJson reached.toString)])).toList) ++
@@ -549,6 +656,13 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
     ("csimp", toJson (entry.csimp.map toString))] ++
     (entry.implementation?.map fun code => ("implementationNameComponents", nameComponents code)).toList ++
     claimFields entry.premises entry.domains entry.bridge? entry.classified ++
+    (if entry.argumentDomains.isEmpty then []
+      else [("argumentDomains", toJson (entry.argumentDomains.map (·.name)))]) ++
+    (match entry.filledClaim? with
+      | some (_, cells) =>
+          if cells.isEmpty then [] else [("initializersRun", toJson (cells.map toString))]
+      | none => []) ++
+    closureRunFields entry.closuresRun ++
     (if entry.assumptions.isEmpty then []
       else [("assumptions", toJson (entry.assumptions.map toString))]) ++
     layoutFields entry.layouts ++ parameterFields entry.parameterLayouts ++
@@ -563,15 +677,20 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
     (if entry.listedPremises.isEmpty then []
       else [("listedClaims", Json.arr (entry.listedPremises.map fun (role, claim, premises?) =>
         Json.mkObj ([("role", toJson role), ("theorem", toJson claim.toString)] ++
-          match premises? with
+          (match premises? with
           | some premises => [("premises", toJson premises)]
-          | none => [("claim", toJson "unclassified")])))]) ++
+          | none => [("claim", toJson "unclassified")]) ++
+          ((entry.listedRun? claim).map fun cells =>
+            ("initializersRun", toJson (cells.map toString))).toList ++
+          ((entry.listedScope? claim).map fun scope => ("scope", toJson scope)).toList)))]) ++
     (entry.unlisted?.map fun reason => ("headerCallsUnlisted", toJson reason)).toList ++
     (entry.ground?.map fun ground => ("ground", Json.mkObj [("status", ground.status),
       ("reason", ground.reason)])).toList ++
     (entry.blockers?.map fun blockers => ("blockers", blockers)).toList
   match entry.verdict with
   | .certified certified =>
+      let cellsCost : List (String × Json) :=
+        (certified.cells?.map fun cost => ("cellsCost", cost.json)).toList
       let costs : List (String × Json) := if timings then
           [("nodes", certified.nodes),
             ("costs", Json.arr ((#[StepCost.total certified.costs] ++ certified.costs).map
@@ -582,7 +701,10 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
         ("fragment", certified.fragment),
         ("level1Scope", entry.level1Scope),
         ("theorems", toJson ((#[certified.refines] ++ entry.reached?.toArray ++
-          entry.trees?.toArray ++ certified.returns?.toArray ++
+          entry.trees?.toArray ++
+          (entry.filledClaim?.toArray.map (·.1)).filter (· != certified.refines) ++
+          entry.staticClaim?.toArray ++
+          certified.returns?.toArray ++
           certified.returnsAtCalls?.toArray).map toString)),
         ("total", toJson (certified.total?.map toString)),
         ("level3Scope", (certified.totalScope?.map TotalScope.toJson).getD Json.null),
@@ -594,12 +716,13 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
         [("axioms", toJson (certified.axioms.map toString))] ++
         (if certified.kind == .refines then []
           else [("certificate", toJson certified.kind.text)]) ++
-        (entry.headerRow?.map fun (symbol, row, platform, total) => ("headerRow", Json.mkObj
-          ([("symbol", toJson symbol), ("theorem", toJson row.toString),
-            ("platformPremise", toJson platform)] ++
-            (if total then [("total", toJson true)] else []) ++ [
-            ("trusted", toJson (headerTrusted symbol))]))).toList ++
-        costs ++ calls
+        (entry.headerRow?.map fun row => ("headerRow", Json.mkObj
+          ([("symbol", toJson row.symbol), ("theorem", toJson row.row.toString),
+            ("platformPremise", toJson row.platform)] ++
+            (if row.kind == .total then [("total", toJson true)] else []) ++
+            (if row.contracts.isEmpty then [] else [("contracts", toJson row.contracts)]) ++
+            [("trusted", toJson row.trusted)]))).toList ++
+        costs ++ (if timings then cellsCost else []) ++ calls
   | .rejected rejection =>
       let costs : List (String × Json) := if timings && !rejection.costs.isEmpty then
           [("nodes", rejection.nodes),
@@ -615,7 +738,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
       Json.mkObj <| ([("name", toString entry.name), ("nameComponents", nameComponents entry.name),
         ("status", "not certified"),
         ("phase", rejection.phase), ("reason", rejection.reason)] : List (String × Json)) ++
-        residual ++ costs ++ calls
+        passesFields rejection ++ residual ++ costs ++ calls
 
 /-- An external function as the report prints it: its C symbol and its declaration. -/
 def externText : Name × Option String → String

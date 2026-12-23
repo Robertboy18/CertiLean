@@ -28,6 +28,9 @@ that includes the contract `Contract.StringEqCold` of the external `lean_string_
   equality of the bytes.
 * `callReturnsFrom_decEq`: `lean_string_dec_eq(s1, s2)` returns the same `uint8_t`.
 
+Both theorems hold in every reading of string objects (`ObjectReading`), so also for a string of a
+compacted region.
+
 ## Scope
 
 The theorems hold for every checked program whose global environment resolves `lean_string_size`,
@@ -37,11 +40,10 @@ objects sit at offset 0 of valid blocks with a valid pointer at offset 0. A stri
 (`stringRep`) reads its words from offset 4 on, so the validity at offset 0 is a premise: in
 every object of the runtime it is the reference count word.
 
-## Not covered
+## Use
 
-As for `String.utf8ByteSize`, the extern is not linked to a Lean source primitive: the source
-model has no string primitive and the state relation does not tie string values to `stringRep`
-memory, so neither a header row nor a certified call site uses these theorems yet.
+`Tactic.Header.Inline.String.decEq_refines` proves the claim of `String.decEq` from
+`callReturnsFrom_decEq`.
 -/
 
 namespace CertiLean.Tactic.Header.StringEq
@@ -167,7 +169,7 @@ the contract of `lean_string_eq_cold`, the call of the Clight1 `lean_string_eq`
 offset 0 of valid blocks with valid pointers at offset 0 returns the C `bool` of `text = text'`,
 in a memory that preserves the blocks of the calling memory. The two parameters and the two size
 temporaries are distinct identifiers, as in every C function. -/
-theorem callReturnsFrom_eq (ids : Identifiers) {ghost : MpzGhost}
+theorem callReturnsFrom_eq [reading : ObjectReading] (ids : Identifiers) {ghost : MpzGhost}
     (distinct : ids.first ≠ ids.second) (sizesDistinct : ids.secondSize ≠ ids.firstSize)
     (sizeTarget : CallTarget program (eqFunction objectPointer ids) ids.size
       (StringSizeClight.sizeFunction objectPointer ids.toIdentifiers))
@@ -350,7 +352,7 @@ in every program whose `lean_string_eq` at `ids.eq` is `StringEqClight.eqFunctio
 (`CallTarget`), the call of the Clight1 `lean_string_dec_eq` (`StringEqClight.decEqFunction`,
 lean.h:1567) on two string objects `text` and `text'` returns the `uint8_t` of `text = text'`, in
 a memory that preserves the blocks of the calling memory. -/
-theorem callReturnsFrom_decEq (ids : Identifiers) {ghost : MpzGhost}
+theorem callReturnsFrom_decEq [reading : ObjectReading] (ids : Identifiers) {ghost : MpzGhost}
     (distinct : ids.first ≠ ids.second) (sizesDistinct : ids.secondSize ≠ ids.firstSize)
     (eqTarget : CallTarget program (decEqFunction objectPointer ids) ids.eq
       (eqFunction objectPointer ids))

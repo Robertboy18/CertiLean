@@ -383,8 +383,7 @@ theorem Exec.reuseSwitch_fast_cell {primitives : Runtime.Primitives} {joins : Jo
   change state.read cases.discr = _ at hdiscr
   rw [hflag] at hdiscr
   obtain rfl := Option.some.inj hdiscr
-  change some _ = some _ at htag
-  obtain rfl := Option.some.inj htag
+  obtain rfl := Option.some.inj ((Runtime.Value.readTag?_uint8 _ _ _).symm.trans htag)
   rw [halts] at hselect
   have hsel : selectAlt? 0
       [Alt.ctorAlt fastInfo fast, Alt.ctorAlt slowInfo (.let sw.alloc next)] = some fast := by
@@ -466,7 +465,8 @@ theorem Exec.reuseSwitch_fast_cell_of_eval {primitives : Runtime.Primitives} {jo
       Exec (Runtime.model primitives) joins state fast result →
       Exec (Runtime.model primitives) joins state (.cases cases) result := fun hbody =>
     (Exec.cases_iff _ _ _ _ _).mpr
-      ⟨.scalar (.uint8 0), 0, fast, hflag, rfl, by rw [halts]; exact hsel, hbody⟩
+      ⟨.scalar (.uint8 0), 0, fast, hflag, Runtime.Value.readTag?_uint8 _ _ _,
+        by rw [halts]; exact hsel, hbody⟩
   rcases hfast with ⟨tag, code, rfl, htag?, hcode⟩ | ⟨htag?, hfast⟩
   · have hset : SetTag (.heap cell) tag state (state.replaceObject cell
         (HeapObject.withTag ⟨header, .constructor objectFields usizeFields scalarBytes⟩ tag)) :=
@@ -605,8 +605,7 @@ theorem Exec.reuseSwitch_slow_allocate {primitives : Runtime.Primitives} {joins 
   change state.read cases.discr = _ at hdiscr
   rw [hflag] at hdiscr
   obtain rfl := Option.some.inj hdiscr
-  change some _ = some _ at htag
-  obtain rfl := Option.some.inj htag
+  obtain rfl := Option.some.inj ((Runtime.Value.readTag?_uint8 _ _ _).symm.trans htag)
   rw [halts] at hselect
   have hsel : selectAlt? 1 [Alt.ctorAlt fastInfo fast, Alt.ctorAlt slowInfo (.let sw.alloc next)] =
       some (.let sw.alloc next) := by

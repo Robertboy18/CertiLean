@@ -12,7 +12,7 @@ import CertiLean.Simulation.Concrete.SelfTail.BufferedLet
 
 The body validator (`BodyModule.checkAt`) leaves a `hole` node for a body certified by another
 proof. A self tail call `let x := f args; return x` of the function being emitted is such a body:
-its certificate `CalleeBodyReadyWith.selfTail` needs `tails = true` and the site of the call
+its certificate `BodyReadyWith.selfTail` needs `tails = true` and the site of the call
 (`SelfTailSite`), whose fields are decidable facts about the source code and the emitter's context.
 
 * `selfTailCheck` decides them: `Direct.isTailCall` selects the block, and the arguments pass
@@ -191,8 +191,8 @@ profile, call table, module `P`, generated callee `callee`, values of `counted` 
 `code`, a witness that passes `BodyModule.checkAtWith` at `counted` and `drops` and whose bodies
 under the `hole` nodes pass `BodyProfile.checkSelfTails` certifies `code` at `counted`, `drops`,
 the tables `module.statics` and `module.cells`, and `tails = true`: each hole is certified by
-`CalleeBodyReadyWith.selfTail` at the site `SelfTailSite.ofCheck` or by
-`CalleeBodyReadyWith.selfTailBuffered` at the site `SelfTailBufferedSite.ofCheck`
+`BodyReadyWith.selfTail` at the site `SelfTailSite.ofCheck` or by
+`BodyReadyWith.selfTailBuffered` at the site `SelfTailBufferedSite.ofCheck`
 (`BodyModule.checkAtWith_sound`). -/
 theorem BodyModule.checkAtWith_sound_selfTails
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}

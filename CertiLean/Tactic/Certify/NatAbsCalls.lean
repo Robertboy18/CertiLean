@@ -17,7 +17,9 @@ external `lean_big_int_to_nat` of the slow path, and defines the `lean_int_neg` 
 `lean_int_dec_lt` of the `Int` arithmetic that it calls (`ToClight.natAbsSelected`,
 `ToClight.natAbsSymbols`). The contract route with count steps takes a body whose holes call
 `Int.natAbs` (`callsNatAbs`) at the LP64 header
-(`Closing.Input.CalleeEntryReady.countedNatAbsCallRefines_linked`): `natAbsNode?` finds the
+(`Closing.Input.CalleeEntryReady.countedNatAbsCallRefines_linked`), and the counted route a module
+with such calls at the inline-closure header
+(`Closing.Input.CalleeEntryReady.routeFunctions_natAbs`): `natAbsNode?` finds the
 lowered `lean_nat_abs` with the proof of its program facts (`NatAbs.Targets.ofInput`, from the
 lowered functions, the slice of the `Int` order of the selection and the slice of `lean_int_neg`),
 and `NatAbsNode.targets` gives its call targets at every name whose C function is `lean_nat_abs`
@@ -61,19 +63,19 @@ structure NatAbsNode where
   compareIds : NatCompareClight.Identifiers
   facts : Expr
 
-/-- The function `lean_nat_abs` that the lowered file of `evaluation` defines at the LP64 header
-(not `inline`), with the adapted `lean_is_scalar`, the external `lean_big_int_to_nat`, the
-Clight1 `lean_int_to_nat` and `lean_int_neg`, over `input`, whose distinct definition names are
-`namesNodup`: the node of the order `Int.decLt` of `nodes` (`nodeAt?`, whose compare function is
-the `lean_int_lt` of `Contract.NatAbs.lp64Identifiers`) and its slice, the proof `slices` of the
-contract selection of `nodes` at it (`contractSelection`), the slice of `lean_int_neg`
-(`intArithNode?` at `.neg`), the `lean_box` of the LP64 header (`headerKeptProof?`), and the
-external `lean_inc` of the LP64 header when the lowered file does not define it
-(`Program.definesDeclaration`) give the proof of `NatAbs.Targets` (`NatAbs.Targets.ofInput`; the
-kernel checks the lookups, the flag and the identifier of the order by `Eq.refl`). -/
+/-- The function `lean_nat_abs` that the lowered file of `evaluation` defines at the inline-closure
+header when `inline` and at the LP64 header otherwise, with the adapted `lean_is_scalar`, the
+external `lean_big_int_to_nat`, the Clight1 `lean_int_to_nat` and `lean_int_neg`, over `input`,
+whose distinct definition names are `namesNodup`: the node of the order `Int.decLt` of `nodes`
+(`nodeAt?`, whose compare function is the `lean_int_lt` of `Contract.NatAbs.lp64Identifiers`) and
+its slice, the proof `slices` of the contract selection of `nodes` at it (`contractSelection`), the
+slice of `lean_int_neg` (`intArithNode?` at `.neg`), the `lean_box` of the header
+(`headerKeptProof?`), and the external `lean_inc`, the same in both headers, when the lowered file
+does not define it (`Program.definesDeclaration`) give the proof of `NatAbs.Targets`
+(`NatAbs.Targets.ofInput`; the kernel checks the lookups, the flag and the identifier of the order
+by `Eq.refl`). -/
 def natAbsNode? (evaluation : Evaluation) (input namesNodup : Expr) (inline : Bool)
     (nodes : List ContractNode) (slices : Expr) : MetaM (Option NatAbsNode) := do
-  if inline then return none
   let lowered := evaluation.lowered.definitions
   let ids := CompCert.V318.Concrete.Runtime.Contract.NatAbs.lp64Identifiers
   let symbol := LP64ClightContext.sourceIdentifier NatAbsClight.symbol
@@ -84,8 +86,8 @@ def natAbsNode? (evaluation : Evaluation) (input namesNodup : Expr) (inline : Bo
   let some neg := lowered.lookup ids.intNeg | return none
   let some compare := nodeAt? nodes .intLt | return none
   unless compare.ids.compare == ids.intLt do return none
-  let some negNode ← intArithNode? evaluation input namesNodup false .neg | return none
-  let some keptE ← headerKeptProof? evaluation input false | return none
+  let some negNode ← intArithNode? evaluation input namesNodup inline .neg | return none
+  let some keptE ← headerKeptProof? evaluation input inline | return none
   let inc : Clight.Ident × Clight.GlobDef := (ids.inc, .function (.external
     (CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.unaryExternal LP64ClightContext.context
       "lean_inc")
@@ -96,7 +98,7 @@ def natAbsNode? (evaluation : Evaluation) (input namesNodup : Expr) (inline : Bo
     mkEqRefl (mkApp2 (mkConst ``Option.some [0]) (mkConst ``Clight.GlobDef) (quote definition))
   let compareSlice := mkApp2 slices (quoteComparison .intLt) (← mkEqRefl (mkConst ``Bool.true))
   let facts := mkAppN (mkConst ``NatAbs.Targets.ofInput)
-    #[input, quoteIdentifiers compare.ids, namesNodup, ← mkEqRefl (mkConst ``Bool.false), keptE,
+    #[input, quoteIdentifiers compare.ids, namesNodup, keptE,
       ← found isScalar, ← found big, ← found toNat, ← mkEqRefl (mkConst ``Bool.false),
       compareSlice, ← mkEqRefl (quote ids.intLt), negNode.slice, ← found neg]
   return some { function, compareIds := compare.ids, facts
