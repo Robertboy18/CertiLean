@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How it works · CertiLean</title>
-<meta name="description" content="What certilean does, CertiLean&#x27;s three claim levels, and what is trusted.">
+<meta name="description" content="CertiLean proves in Lean, one function at a time, that the C code Lean&#x27;s compiler emits matches its intermediate code and, for some functions, computes the Lean definition, down to x86-64 assembly.">
 <meta property="og:title" content="How it works · CertiLean">
-<meta property="og:description" content="What certilean does, CertiLean&#x27;s three claim levels, and what is trusted.">
+<meta property="og:description" content="CertiLean proves in Lean, one function at a time, that the C code Lean&#x27;s compiler emits matches its intermediate code and, for some functions, computes the Lean definition, down to x86-64 assembly.">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="assets/site.css">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
@@ -18,27 +18,21 @@
 <h1 class="page-title">How it works</h1>
 <p class="page-sub">Keep Lean's compiler as it is, and check what it produces, one function at a time.</p>
 <h2>What <code>certilean</code> does</h2>
-<ol class="steps"><li><div class="h">Record the impure LCNF.</div><div>Lean's compiler turns a definition into impure LCNF, its last intermediate form. <code>certilean f</code> reads the declarations the compiler keeps in the environment.</div></li><li><div class="h">Print its C, inside the kernel.</div><div>Our copy of <code>LCNF.EmitC</code> is a Lean function the kernel can evaluate, so the C text it prints is a term we can reason about.</div></li><li><div class="h">Compare with Lean's own emitter.</div><div>The text has to be exactly what Lean's emitter prints for <code>f</code>, character for character.</div></li><li><div class="h">Lower the C to Clight.</div><div>The text becomes a program in our Lean transcription of CompCert 3.18's Clight, the C dialect CompCert's semantics is written in.</div></li><li><div class="h">Prove, or say why not.</div><div>Then it adds theorems about that program under <code>f.certified</code>, or fails with the reason. <code>lake exe certify &lt;Module&gt;</code> does this for every function of a module and prints one verdict per function.</div></li></ol>
+<ol class="steps"><li><div class="h">Record the impure LCNF.</div><div>Lean's compiler turns a definition into impure LCNF, its last intermediate form. <code>certilean f</code> reads the declarations the compiler keeps in the environment.</div></li><li><div class="h">Print its C, inside the kernel.</div><div>Our copy of <code>LCNF.EmitC</code> is a Lean function the kernel can evaluate, so the C text it prints is a term we can reason about.</div></li><li><div class="h">Compare with Lean's own emitter.</div><div>The text has to be what Lean's emitter prints for <code>f</code>, character for character: in the module's C file, or in that file with the closed terms the record leaves out adapted, or with functions and constants of other modules linked in. The report says which file it was. An <code>@[extern]</code> function whose C body is in <code>lean.h</code> is not compared: certify proves that body itself.</div></li><li><div class="h">Lower the C to Clight.</div><div>The text becomes a program in our Lean transcription of CompCert 3.18's Clight, the C dialect CompCert's semantics is written in.</div></li><li><div class="h">Prove, or say why not.</div><div>Then it adds theorems about that program under <code>f.certified</code>, or fails with the reason. <code>lake exe certify &lt;Module&gt;</code> does this for every function of a module and prints one verdict per function.</div></li></ol>
 <p>The library uses Lean 4.37.0 and nothing else (no Mathlib). Every theorem it adds is checked by Lean's kernel, and <code>audit/Axioms.lean</code> checks that the whole library uses only <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>.</p>
-<h2>Three claim levels</h2>
-<p>So what exactly do we prove about a function? Every result is at one of three levels, and we count them separately (<a href="https://github.com/Robertboy18/CertiLean/blob/438ace93fc0e6eea0d9c3ce8e777f7fe16a9a377/CertiLean/Source/Claim.lean"><code>CertiLean/Source/Claim.lean</code></a>).</p>
+<h2 id="three-claim-levels">Three claim levels</h2>
+<p>So what exactly do we prove about a function? Every result is at one of three levels, and we count them separately (<a href="https://github.com/Robertboy18/CertiLean/blob/51eef941a61ea5cb5a5b4652f94681d6b8f51f13/CertiLean/Source/Claim.lean"><code>CertiLean/Source/Claim.lean</code></a>).</p>
 <div class="levels">
 <div class="level"><h3>1 · Operational refinement</h3><p><code>EndToEnd.Refines</code>, the theorem <code>f.certified.refines</code>. Every execution of the stored impure LCNF body is matched by Clight steps of the emitted function, ending in a related state. It doesn't mention the Lean definition, and it says nothing on inputs where the body has no execution.</p></div>
 <div class="level idle"><h3>2 · Partial correctness against a specification</h3><p><code>Source.Claim.PartialCorrect</code>. Every run that ends gives a value that meets the specification. It says nothing about runs that don't end. certify states nothing at this level, and we prove it only at the source model.</p></div>
 <div class="level"><h3>3 · Total correctness against the Lean definition</h3><p><code>Source.Claim.TotalCorrect</code>, the theorem <code>f.certified.total</code>. Every run from a represented input terminates, and its result represents <code>f a</code>.</p></div>
 </div>
 <p>Level (3) implies level (2). certify states level (3) mostly for functions whose parameters and result are scalars (<code>Bool</code>, <code>UInt8</code> to <code>USize</code>, <code>Char</code>, enumerations and one-field structures of these). Each report names the runtime scope of its theorems.</p>
-<h2>How far does it get on Init and Std?</h2>
-<p>We checked the same 11,717 names twice on Lean 4.37.0. Of the 4,068 green results on December 19, 1,072 had been conditional and 137 had no certificate on December 17. <a href="progress.html#lookup">Compare the results by name</a>.</p><div class="stats">
-<div class="stat"><div class="n">11,717</div><div class="l">names in Init and Std</div></div>
-<div class="stat"><div class="n">4,068</div><div class="l">green in the stated scope</div></div>
-<div class="stat"><div class="n">1,459</div><div class="l">of those green results list memory premises</div></div>
-<div class="stat open"><div class="n">1,689</div><div class="l">conditional or unclassified</div></div>
-<div class="stat left"><div class="n">5,564</div><div class="l">no certificate</div></div>
-<div class="stat unknown"><div class="n">396</div><div class="l">no matching result</div></div>
-</div>
-<p>Here’s why I care about the amber ones. A function might multiply by a constant that Lean stores in a global slot. We may already have the proof of multiplication. We still need to show that the slot holds the right number.</p>
-<p>Now we can check the initializer separately and prove the call from the initial world with its value stored. That still leaves the startup code that fills the slot. The <a href="https://github.com/Robertboy18/CertiLean/blob/438ace93fc0e6eea0d9c3ce8e777f7fe16a9a377/docs/COVERAGE.md">coverage notes</a> explain the distinction and how to reproduce the count.</p>
+<h2 id="census">How far does it get on Init and Std?</h2>
+<p>The census at <a href="https://github.com/Robertboy18/CertiLean/commit/51eef941a61ea5cb5a5b4652f94681d6b8f51f13"><code>51eef94</code></a> (December 23, 2026) covers <data value="11463" data-k="names">11,463</data> eligible names in Init and Std on Lean 4.37.0. <a href="progress.html">Look up a function</a> or <a href="never.html">see the excluded names and reasons</a>.</p>
+<div class="stats four"><div class="stat "><div class="n"><data value="11463" data-k="names">11,463</data></div><div class="l">eligible names in the census</div></div><div class="stat "><div class="n"><data value="5282" data-k="green">5,282</data></div><div class="l">green (calls to closures passed as arguments must run correctly for <data value="1371" data-k="given">1,371</data> of these)</div></div><div class="stat "><div class="n"><data value="56" data-k="initializers">56</data></div><div class="l">certified if the initializers of its once cells terminate</div></div><div class="stat "><div class="n"><data value="637" data-k="assumed">637</data></div><div class="l">green under stated assumptions</div></div><div class="stat "><div class="n"><data value="2196" data-k="memory">2,196</data></div><div class="l">green entries that list additional memory premises</div></div><div class="stat open"><div class="n"><data value="3518" data-k="conditional">3,518</data></div><div class="l">conditional: certified under premises that are left</div></div><div class="stat left"><div class="n"><data value="1960" data-k="red">1,960</data></div><div class="l">red: not certified yet</div></div><div class="stat "><div class="n"><data value="10" data-k="unmeasured">10</data></div><div class="l">not measured</div></div></div>
+<p>A function might multiply its input by a constant stored in a global slot. Proving the multiplication still leaves a question about the slot. Does it hold the right number?</p>
+<p>CertiLean checks the initializer separately and proves the call with the value in place. If the proof needs the initializer to terminate, the function goes in the initializers row. The <a href="https://github.com/Robertboy18/CertiLean/blob/51eef941a61ea5cb5a5b4652f94681d6b8f51f13/docs/COVERAGE.md">coverage notes</a> explain how to read a verdict and reproduce the count.</p>
 <h2>What is proved, and what is trusted</h2>
 <p>The library's theorems are checked by Lean's kernel. They stop at our Clight model, and they rest on a few things no proof checks:</p>
 <ul>
@@ -47,12 +41,13 @@
 <li>our lowering of the C text to Clight, which stands in for CompCert's front end (the assembly package also has forms that start from the C text, with a reader and an elaboration trusted in its place, as CompCert's parser and elaborator are);</li>
 <li>Lean's compiler and emitter as they run, and the contracts we assume of the external C functions.</li>
 </ul>
-<p><a href="https://github.com/Robertboy18/CertiLean/blob/438ace93fc0e6eea0d9c3ce8e777f7fe16a9a377/docs/TRUST.md">docs/TRUST.md</a> has the full list, with the reason for each item.</p>
+<p><a href="https://github.com/Robertboy18/CertiLean/blob/51eef941a61ea5cb5a5b4652f94681d6b8f51f13/docs/TRUST.md">docs/TRUST.md</a> has the full list, with the reason for each item.</p>
+
 
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Code <a href="https://github.com/Robertboy18/CertiLean/commit/438ace93fc0e6eea0d9c3ce8e777f7fe16a9a377"><code>438ace93fc0e</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/438ace93fc0e6eea0d9c3ce8e777f7fe16a9a377/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean">Code</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/438ace93fc0e6eea0d9c3ce8e777f7fe16a9a377/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/438ace93fc0e6eea0d9c3ce8e777f7fe16a9a377/NOTICE">NOTICE</a></span></div></footer>
+Commit <a href="https://github.com/Robertboy18/CertiLean/commit/51eef941a61ea5cb5a5b4652f94681d6b8f51f13"><code>51eef941a61e</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/51eef941a61ea5cb5a5b4652f94681d6b8f51f13/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean">Code</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/51eef941a61ea5cb5a5b4652f94681d6b8f51f13/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/51eef941a61ea5cb5a5b4652f94681d6b8f51f13/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
