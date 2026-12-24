@@ -121,7 +121,6 @@ def unquoteSourceIdentifiers (term : Expr) : MetaM (Expr × Expr) := do
         return false
     | _ => return true
   let names ← found.get
-  let type ← inferType term
   let positive := Lean.mkConst ``Clight.Positive
   let characters := mkApp (Lean.mkConst ``List [.zero]) (Lean.mkConst ``Char)
   let fold := Expr.lam `characters characters (mkApp (Lean.mkConst ``Clight.Positive.bit0)
@@ -134,14 +133,15 @@ def unquoteSourceIdentifiers (term : Expr) : MetaM (Expr × Expr) := do
           (names.idxOf? name).map (identifiers[·]!)
       | _ => none
     let function ← mkLambdaFVars identifiers body
-    -- `codomains[i]` is the type of `function` applied to `i + 1` arguments.
-    let codomains := (List.range names.size).toArray.map fun i =>
-      (List.range (names.size - i - 1)).foldl (fun result _ => mkForall `identifier .default
-        positive result) type
-    let mut proof := mkApp2 (Lean.mkConst ``Eq.refl [1]) (← inferType function) function
+    -- Each application drops one nondependent binder. Keep the tails of the
+    -- inferred type instead of rebuilding their common suffix for each congruence.
+    let mut remaining ← inferType function
+    let mut proof := mkApp2 (Lean.mkConst ``Eq.refl [1]) remaining function
     let mut left := function
     let mut right := function
-    for name in names, codomain in codomains do
+    for name in names do
+      let .forallE _ _ codomain _ := remaining | throwError "expected an identifier binder"
+      remaining := codomain
       let list := characterList name
       let quoted := mkApp (Lean.mkConst ``LP64ClightContext.sourceIdentifier) (mkStrLit name)
       let bits := fold.beta #[list]
@@ -157,6 +157,7 @@ def unquoteSourceIdentifiers (term : Expr) : MetaM (Expr × Expr) := do
         #[positive, codomain, left, right, quoted, bits, proof, step]
       left := mkApp left quoted
       right := mkApp right bits
-    return (right, proof)
+    -- The proof and the rewritten evaluation share the same applications.
+    return _root_.ShareCommon.shareCommon' (right, proof)
 
 end CertiLean.Tactic.Quote

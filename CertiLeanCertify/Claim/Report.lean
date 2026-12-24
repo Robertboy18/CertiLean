@@ -72,7 +72,8 @@ def claimFilled? (refines : Name) (added : Array Name) : Option Name :=
 def filledClaimHeads : List Name := initializedClaimHeads false
 
 /-- The predicates of these claims with the initializers evaluated, so without that hypothesis. -/
-def evaluatedClaimHeads : List Name := initializedClaimHeads true
+def evaluatedClaimHeads : List Name :=
+  ``CertiLean.EndToEnd.BuilderRuns :: initializedClaimHeads true
 
 /-- The constants and once cells whose initializers run by the hypothesis of the theorem `claim`, in the order of
 these runs, when it is a claim with that hypothesis (`filledClaimHeads`,
@@ -158,6 +159,9 @@ def besideClaims (certified refines principal : Name) (generated : Array Name) :
     (if cells == refines then [] else [("initialCells", cells)]) ++
     [("placed", certified ++ `refines_placed),
      ("initialStatics", certified ++ `refines_initial_statics),
+     ("refines_header", certified ++ `refines_header),
+     ("refines_forwarded", certified ++ `refines_forwarded),
+     ("refines_array_steps", certified ++ `refines_array_steps),
      ("refines_array_image", certified ++ `refines_array_image),
      ("built", certified ++ `refines_built)] ++
     countedNames.map fun suffix => (suffix.toString, certified ++ suffix)
@@ -287,6 +291,14 @@ def reportedClaim (function refines : Name) (generated : Array Name) : MetaM Rep
   -- not silently restrict which arguments a caller may supply.
   let mut reported := original
   let mut report := claimReportWithReached env original takes
+  -- A reader can return a cached closure while accepting arbitrary caller objects.
+  -- Keep that general claim primary if the new proof would restrict those objects.
+  if original != selected && (env.find? original).any (·.type.isAppOf ``CertiLean.EndToEnd.BuilderRuns) then
+    let prior := claimReportWithReached env selected takes
+    let domains ← domainsAt prior.1.2 prior.2
+    unless (← domainsAt report.1.2 report.2).all domains.contains do
+      reported := selected
+      report := prior
   for suffix in countedNames do
     if arrays && suffix == `refines_counted_paths then continue
     let candidate := certified ++ suffix

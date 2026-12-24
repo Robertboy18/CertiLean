@@ -50,7 +50,7 @@ set_option backward.match.sparseCases false in
 def Name.bytesEq : Name → Name → Bool
   | .anonymous, .anonymous => true
   | .str left leftString, .str right rightString =>
-      decide (bytes leftString = bytes rightString) && Name.bytesEq left right
+      equalBytes (bytes leftString) (bytes rightString) && Name.bytesEq left right
   | .num left leftNumber, .num right rightNumber =>
       decide (leftNumber = rightNumber) && Name.bytesEq left right
   | _, _ => false
@@ -59,7 +59,7 @@ def Name.bytesEq : Name → Name → Bool
 theorem Name.bytesEq_eq : Name.bytesEq = Name.beq := by
   funext left right
   induction left generalizing right <;> cases right <;>
-    simp_all [Name.bytesEq, Name.beq, bytes_inj, Bool.beq_eq_decide_eq]
+    simp_all [Name.bytesEq, Name.beq, equalBytes_eq, decideBytes, bytes_inj, Bool.beq_eq_decide_eq]
 
 /-- `Name.bytesEq` decides the equality of names. -/
 theorem Name.bytesEq_iff {left right : Name} : Name.bytesEq left right = true ↔ left = right := by

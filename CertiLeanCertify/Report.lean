@@ -612,7 +612,7 @@ def Entry.listedLines (entry : Entry) : Array String :=
   entry.listedPremises.flatMap fun (role, claim, premises?) =>
     match premises? with
     | some premises =>
-        let domain := if role == "built" then
+        let domain := if role == "built" || role == "localWorldHeld" then
           #[s!"    {role} domain: {ArgumentDomain.builtMemories.text}"] else #[]
         let rest := domain ++ premises.map (s!"    {role} premise: {·}") ++
           (entry.listedRun? claim).toArray.map (s!"    {role} {initializersText ·}") ++
@@ -706,7 +706,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
         Json.mkObj ([("role", toJson role), ("theorem", toJson claim.toString)] ++
           (match premises? with
           | some premises => [("premises", toJson premises)] ++
-              (if role == "built" then
+              (if role == "built" || role == "localWorldHeld" then
                 [("argumentDomains", toJson #[ArgumentDomain.builtMemories.name]),
                  ("domains", toJson #[ArgumentDomain.builtMemories.text])] else [])
           | none => [("claim", toJson "unclassified")]) ++

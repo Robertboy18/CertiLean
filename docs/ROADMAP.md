@@ -25,13 +25,13 @@ and carries the result to the x86-64 assembly model.
    CompCert4Lean's `EF_malloc` (or `EF_free`) succeeds with the empty trace, at memories that still agree. Then the
    `builtin` and `externalFunction` cases of the step simulation. *Done when* a form of `computes` holds at a
    function whose code allocates a Lean object.
-2. **Object arguments and results.** `computes` covers scalar arguments, and results that are scalars, small `Nat`s
-   (the low 32 bits of the tagged word) or values of a type with one value. The rest needs level (3) beyond scalars
+2. **Object arguments and results.** The assembly proofs cover scalar arguments and results that are scalars,
+   tagged `Nat`s or values of a type with one value. The rest needs level (3) beyond scalars
    (Track 2) and a statement of what the assembly's result represents. *Done when* `computes` holds at a
    function with an object argument, a product for example.
-3. **64-bit results.** The entry `main` returns an `int`, so at a `UInt64` or `USize` result the assembly returns the
-   low 32 bits (`computes_uint64`, `computes_usize`). *Done when* a statement gives all 64 bits, for example through
-   an entry that returns both halves.
+3. **64-bit results.** [`Wide.Reports.read`](../Asm/CertiLeanAsm/Wide.lean) recovers all 64 bits of a
+   `UInt64`, `USize` or tagged `Nat` word from two checked assembly entries. Both make the same call.
+   The next step is to recover both halves from a single execution.
 4. **The premises at every checked entry.** `computesEvery` proves all the premises but the compile equation at every
    argument of a function with a `computes` instance. That they hold at every checked entry isn't proved.
 5. **A compile equation for every argument.** Per program it's done: `entry_witness` and `computes_witness` prove

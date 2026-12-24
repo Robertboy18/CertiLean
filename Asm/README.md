@@ -42,6 +42,24 @@ corollaries of `CertiLean.computesAt`, whose return-type test (`Computes.isInt`,
 `Computes.isWide`) is part of its Boolean check, and that is `CertiLean.behaves_of_returns`, which takes
 one `Returns` of the call.
 
+For the complete 64-bit word, use `wide_witness` in place of `computes_witness` on a closing or linked
+input with a `UInt64`, `USize` or tagged `Nat` result. For example, see
+[`Core.scrambleHash`](CertiLeanAsm/Witness/CoreWord.lean). The command keeps the original
+`computes` and `every` and adds two theorems.
+
+- `full` proves [`Wide.Reports`](CertiLeanAsm/Wide.lean) for the two assembly programs `tp` and
+  `upper.tp`. Both entries call the same function on the same arguments. The upper entry casts
+  the returned temporary to unsigned long and shifts right by 32 before returning an int.
+  Each program terminates silently in the assembly semantics at every external-call model.
+  `Wide.Reports.read` gives the exact equality `lo.toNat + hi.toNat * 2^32 = w.toNat` for
+  their exit words. Here `w` is the Lean result at `UInt64`, its `toUInt64` at `USize`, or
+  `taggedWord n` at `Nat`. The latter determines `n` when `n < 2^63`.
+- `fullEvery` proves [`Wide.At`](CertiLeanAsm/Wide.lean) at every argument. Both entries
+  translate. The two successful compilation equations remain premises at each argument.
+
+These are two separate programs with 32-bit results in CompCert4Lean's model. The proof uses
+one `Returns` certificate for the shared call and makes no claim about operating system exit codes.
+
 `CertiLean.computesEvery` (CertiLeanAsm/Every.lean) is `computesAt` at every argument, from the checks at one
 argument. It is stated for every pipeline input `input`, every Lean function `f` with an integer result row
 and its return-type test, every list `extra` of fresh definitions and every argument `a₀`. Suppose the call

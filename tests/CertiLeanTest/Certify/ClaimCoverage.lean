@@ -336,12 +336,11 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.NatArithOnceModuleCallRefines, `CertiLean.EndToEnd.NatCallRefines,
   `CertiLean.EndToEnd.ObjectRefines, `CertiLean.EndToEnd.OnceCallRefines, `CertiLean.EndToEnd.OnceCellsCallRefinesWarm,
   `CertiLean.EndToEnd.OnceInitialRefines, `CertiLean.EndToEnd.OnceInitialRefinesAt,
-  `CertiLean.EndToEnd.OnceObjectNestedRefines, `CertiLean.EndToEnd.OnceObjectScalarRefines,
-  `CertiLean.EndToEnd.OrderedRuns, `CertiLean.EndToEnd.Refines, `CertiLean.EndToEnd.ScalarEntry,
-  `CertiLean.EndToEnd.StaticCallRefines, `CertiLean.EndToEnd.StaticCallRefinesAt, `CertiLean.EndToEnd.WarmCallRefines,
-  `CertiLean.EndToEnd.WarmCountedRefines, `CertiLean.EndToEnd.Closing.WarmModuleCallRefinesAt,
-  `CertiLean.EndToEnd.Closing.WarmModuleClosedCellRuns, `CertiLean.EndToEnd.Closing.WarmModuleCountedRefinesAt,
-  `CertiLean.EndToEnd.Closing.WarmModuleValueInitialRuns,
+  `CertiLean.EndToEnd.OnceObjectNestedRefines, `CertiLean.EndToEnd.OnceObjectScalarRefines, `CertiLean.EndToEnd.Refines,
+  `CertiLean.EndToEnd.ScalarEntry, `CertiLean.EndToEnd.StaticCallRefines, `CertiLean.EndToEnd.StaticCallRefinesAt,
+  `CertiLean.EndToEnd.WarmCallRefines, `CertiLean.EndToEnd.WarmCountedRefines,
+  `CertiLean.EndToEnd.Closing.WarmModuleCallRefinesAt, `CertiLean.EndToEnd.Closing.WarmModuleClosedCellRuns,
+  `CertiLean.EndToEnd.Closing.WarmModuleCountedRefinesAt, `CertiLean.EndToEnd.Closing.WarmModuleValueInitialRuns,
   `CertiLean.EndToEnd.Closing.Input.CountedDropsIntArithModuleCallRefines,
   `CertiLean.EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines,
   `CertiLean.EndToEnd.Closing.Input.CountedDropsNatCallIntArithModuleCallRefines,
@@ -373,6 +372,18 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
 #guard_msgs in
 set_option pp.deepTerms true in
 #eval claimHeads
+
+open Lean Meta CertiLean.EndToEnd in
+-- Replay supplies the initial runs as well. Check that each stronger claim
+-- still gives the full ordered call theorem by projection.
+run_meta do
+  for f in [`smallCountAgain, `bigWordAgain, `addBigWord, `addBigWordSucc] do
+    let proof := `CertiLean.Tactic.ConstantReadTests ++ f ++ `certified.refines_initial_cells
+    unless (← getConstInfo proof).type.isAppOf ``EvaluatedOrderedRuns do
+      throwError "missing initializer replay for {f}"
+    let call ← mkAppM ``And.left #[mkConst proof]
+    unless (← inferType call).isAppOf ``OrderedRuns do
+      throwError "missing ordered call for {f}"
 
 /-- info: #[] -/
 #guard_msgs in

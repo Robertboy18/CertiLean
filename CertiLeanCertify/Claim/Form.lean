@@ -49,7 +49,8 @@ def afterCellsForm? (env : Environment) (head : Name) (arguments : Array Expr) :
     (binderIndex? env head `scalars).any fun index => arguments[index]?.any switchOn
   let (form, args) ← afterCellsEntry? head arguments
   let scalars := scalars form args
-  if form == ``CertiLean.EndToEnd.AfterCells.closures then
+  if form == ``CertiLean.EndToEnd.AfterCells.closures ||
+      form == ``CertiLean.EndToEnd.ReaderAtCodes.applications then
     return (#[nestedClosuresPremise], routeClosuresScope externs, scalars)
   return (#[], routeScope externs, scalars)
 
@@ -547,6 +548,14 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
     some ⟨premises, scope, reached?⟩ else
   let body := type.consumeMData.getForallBody.consumeMData
   let arguments := body.getAppArgs
+  -- A nested runtime also occurs when a certified world supplies every callback.
+  -- Look only at the hypotheses, without traversing the program inside the claim.
+  let rec asksCallbacks : Expr → Bool
+    | .forallE _ domain rest _ =>
+      domain.getForallBody.consumeMData.isAppOf ``CertiLean.EndToEnd.RouteForeignClosuresAt ||
+        asksCallbacks rest
+    | .mdata _ rest => asksCallbacks rest
+    | _ => false
   let atArg (index : Nat) (premises : Array String) : Option ClaimForm :=
     arguments[index]?.map fun runtime => ⟨premises, runtimeText runtime, none⟩
   let closed (arity : Nat) (premises : Array String) (scope : String) : Option ClaimForm :=
@@ -613,7 +622,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
     else #["CountsReady caller"]
   let represent : Array String := #["ParametersRepresent entry"]
   let ofTypes : Array String := #["ParametersOfTypes entry"]
-  let warm := #["OnceStatics.Warm caller"]
+  let warm := #[warmPremise]
   -- `OnceStatics.Warm caller` of the once statics at `index`, unless the table has no cells
   -- (`emptyTable`), which every memory makes warm (`OnceStatics.warm_nil`), and the binder of
   -- `head` at the index is such a table (`binderTypeIs`).
@@ -781,6 +790,32 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | some name =>
   if let some (premises, scope) := tableClaim? env name arguments byteArrayCallScope then
     some ⟨premises, scope, none⟩ else
+  if name == `CertiLean.EndToEnd.StoredGraphRuns ||
+      (((initializedClaimHeads true).contains name || name == `CertiLean.EndToEnd.BuilderRun) &&
+        arguments.back?.any (fun after =>
+      after.isAppOfArity `CertiLean.EndToEnd.AfterCells.graphs 8 ||
+      after.isAppOfArity `CertiLean.EndToEnd.AfterCells.closureGraphs 16)) then do
+    let .forallE _ (.forallE _ key value _) result _ := type.consumeMData | none
+    guard (key.isConstOf ``Lean.Name && value.isConstOf ``CertiLean.CompCert.V318.Concrete.Value &&
+      !result.isForall)
+    let stored := name == `CertiLean.EndToEnd.StoredGraphRuns
+    guard (!stored || arguments.size == 13)
+    let after := if stored then body else arguments.back!
+    let nested := after.isAppOf `CertiLean.EndToEnd.AfterCells.closureGraphs
+    let runtime := after.getArg! (if nested then 1 else 3)
+    guard ((nested || overArrays runtime) &&
+      (runtime.find? (·.isConstOf ``CertiLean.EndToEnd.routeBase)).isSome)
+    let scope := if nested then routeClosuresScope (hasExternBase runtime)
+      else routeScope (hasExternBase runtime)
+    let start := if stored then "the stores of the values returned by the checked cell initializers"
+      else "the checked source and Clight initializers"
+    return ⟨if nested then #[nestedClosuresPremise] else #[], (scope.dropSuffix ".").toString ++
+      s!". The claim covers every finite caller graph over the heap after {start} " ++
+      "(HeapGraph). The construction preserves the initialized tables and supplies " ++
+      "the target layout for shared objects, arrays, strings, closures, thunks, references and " ++
+      "big numbers with positive single-threaded counts below saturation. Tasks, external " ++
+      "objects and cycles are outside this domain.", some ⟨"HeapGraph", #[routeTiePremise]⟩⟩
+  else
   match name with
   -- The contract on the source primitives (the last argument) has a proved instance in the
   -- module that defines it: the fragment contracts at `literalPrimitives`
@@ -843,6 +878,11 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
             else ""
           scope?.map fun scope => ⟨premises, scope ++ cellsReachedScope ++ later, none⟩
       | _, _ => none
+  | `CertiLean.EndToEnd.BuilderRuns => do
+      let _ ← initializerCells? env arguments
+      let (premises, scope, scalars) ← afterCellsForm? env name arguments
+      return ⟨premises, scope ++ evaluatedCellsScope scalars ++
+        ". Static and newly allocated closures use the same program code pointers.", none⟩
   | `CertiLean.EndToEnd.OrderedRuns | `CertiLean.EndToEnd.EvaluatedOrderedRuns => do
       let _ ← initializerCells? env arguments
       let (premises, scope, scalars) ← afterCellsForm? env name arguments
@@ -1015,6 +1055,10 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
         some (.closure #["ArgumentsReady entry", "CountsFit entry"])⟩
   | `CertiLean.EndToEnd.ModuleEntryClosureOwnedRootsRefines =>
       arguments[1]?.map fun runtime => ⟨#[], runtimeText runtime ++ closureRootsScope, some .layout⟩
+  | `CertiLean.EndToEnd.WrapperExecution =>
+      arguments[2]?.map fun runtime => ⟨#[], runtimeText runtime ++
+        " Source execution determines the forwarded arguments. Selected arguments and retained " ++
+        "caller values must be roots of a heap reached by closure and constructor placements.", none⟩
   | `CertiLean.EndToEnd.ForwardedRuns =>
       arguments[2]?.map fun runtime => ⟨#[], runtimeText runtime ++ wrapperRootsScope, none⟩
   | `CertiLean.EndToEnd.ClosureWrapperRootsRefines =>
@@ -1369,19 +1413,28 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.EndToEnd.HeaderCountedArrayModuleCallRefines =>
       closed 5 (gatedArrayPremises.push "CountsReady caller") headerGatedArrayScope
   -- the claims of the array route under the stated assumption (`Tactic.Certify.Assumed.add?`)
-  | `CertiLean.EndToEnd.ArgumentsArrayRuns | `CertiLean.EndToEnd.ArrayImageRuns =>
+  | `CertiLean.EndToEnd.ArgumentsArrayRuns | `CertiLean.EndToEnd.ArrayImageRuns
+  | `CertiLean.EndToEnd.ArraySteps =>
+      let steps := body.isAppOf `CertiLean.EndToEnd.ArraySteps
+      let premises := if steps then
+          let ties := if arguments[0]?.any (·.isConstOf ``Bool.false) then gatedArrayPremises
+            else gatedArrayPremises.push "CountsReady caller"
+          ties.map (·.replace "caller" "on objects reached by the first call")
+        else #[]
       let scope := if body.isAppOf `CertiLean.EndToEnd.ArrayImageRuns then
           argumentsArrayScope ++ ", for finite source argument graphs allocated in any caller memory \
             (ArgumentGraph), including shared children and persistent objects"
+        else if steps then argumentsArrayScope ++
+          ". Persistent arrays may be read-only. A second call on the returned heap needs no new ties."
         else argumentsArrayScope
       let runtime := arguments[2]?.map fun runtime => match runtime.consumeMData with
         | .lam _ _ fixed _ => fixed.headBeta.consumeMData.getAppFn.constName?
         | other => other.getAppFn.constName?
       match runtime with
       | some (some `CertiLean.EndToEnd.arrayRuntime) =>
-          some ⟨#[], s!"EndToEnd.dispatcher{scope}", none⟩
+          some ⟨premises, s!"EndToEnd.dispatcher{scope}", none⟩
       | some (some `CertiLean.EndToEnd.headerArrayRuntime) =>
-          some ⟨#[], s!"generated-main data runtime{scope}", none⟩
+          some ⟨premises, s!"generated-main data runtime{scope}", none⟩
       | _ => none
   | `CertiLean.EndToEnd.ArrayModuleCallRefinesAt =>
       arguments[1]?.map fun runtime =>
@@ -1411,7 +1464,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       let nested := (runtime.find? (·.isConstOf `CertiLean.EndToEnd.nestedRouteBase)).isSome
       let scope := if nested then routeClosuresScope (hasExternBase runtime)
         else routeScope (hasExternBase runtime)
-      return ⟨if nested then #[nestedClosuresPremise] else #[],
+      return ⟨if nested && asksCallbacks type then #[nestedClosuresPremise] else #[],
         scope ++ s!", for every finite source graph built over {start} " ++
           "(HeapGraph), with sharing, single-threaded counts, constructors, closures, " ++
           "arrays, strings, thunks, references and big numbers. The target heap is " ++
@@ -1431,7 +1484,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
       let pointed := type.find? (·.isConstOf ``CertiLean.CompCert.V318.Concrete.Runtime.CodePointers)
       let premises := if pointed.isSome then premises.push "CodePointers program context codes"
         else premises
-      return ⟨if nested then premises.push nestedClosuresPremise else premises,
+      return ⟨if nested && asksCallbacks type then premises.push nestedClosuresPremise else premises,
         scope ++ ", from and into held heaps (HeapHeld), for terminating typed source runs " ++
           "with related and cast target arguments", none⟩
   | `CertiLean.EndToEnd.HeaderRouteModuleCallRefines =>
@@ -1541,8 +1594,11 @@ def claimFormOf? (env : Environment) (selected : Name) (type : Expr) : Option Cl
   (claimForm? env type).map fun form =>
     let whole := form.reached?.any (·.others.contains routeTiePremise)
     let general? : Option ClaimForm := do
-      guard whole
       let .str parent name := selected | none
+      -- Header replay discharges the shape only on reached heaps.
+      if name == "refines_header" then
+        return ← claimForm? env (← env.find? (parent ++ `refines)).type
+      guard whole
       let name ← ["_reached_complete", "_reached", "_graph"].findSome? (name.dropSuffix? ·)
       claimForm? env (← env.find? (.str parent name.toString)).type
     match general? with

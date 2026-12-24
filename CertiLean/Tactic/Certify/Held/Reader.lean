@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Contract.Route.All
 import CertiLean.Tactic.Certify.Held.Cells
+import CertiLean.EndToEnd.Closing.Route.BuilderRuns
 
 /-! # Reusing a reader after its initializers
 
@@ -71,6 +72,26 @@ theorem BuiltMemory.restrictTo {need more : RouteNeeds} {codes : Name → Value}
 
 /-- Project the invariants of a filled heap without changing its allocation,
 its reference counts or any values visible to the reader. -/
+theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.TieHeld.forReaderAt
+    {need : RouteConfig} {ids : ProjectionHeaderClight.Identifiers}
+    {codes : Name → Value} {reserved : Block → Prop} {strings : Prop} {ghost : MpzGhost}
+    {entry world : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
+    {scalars writes floats bytes : Bool}
+    (same : need.scalars = scalars)
+    (checked : RouteConfig.storesFor
+      ⟨{ RouteNeeds.filled scalars with stringWrites := writes, floats }, bytes⟩ need = true)
+    (held : TieHeld ids reserved 0 (RouteTie
+      ⟨{ RouteNeeds.filled scalars with stringWrites := writes, floats }, bytes⟩
+        codes strings ghost entry) world state memory) :
+    TieHeld ids reserved 0 (RouteTie need codes strings ghost entry) world state memory := by
+  have enabled {n m : Bool} (h : (!n || m) = true) (on : n = true) : m = true := by
+    simpa only [on, Bool.not_true, Bool.false_or] using h
+  obtain ⟨⟨hs, hf⟩, hb⟩ := (Bool.and_eq_true _ _).mp checked |>.imp (Bool.and_eq_true _ _).mp id
+  exact ⟨held.relation, held.counts, held.tied.restrictTo
+    ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun h => same.symm.trans h,
+      fun _ => rfl, fun _ => rfl, fun _ => rfl, enabled hs, enabled hf⟩ (enabled hb)⟩
+
+/-- The same projection for the closure-free initial heap. -/
 theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.TieHeld.forReader
     {need : RouteConfig} {ids : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {strings : Prop} {ghost : MpzGhost}
@@ -82,13 +103,24 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.TieHeld.forReader
     (held : TieHeld ids reserved 0 (RouteTie
       ⟨{ RouteNeeds.filled scalars with stringWrites := writes, floats }, bytes⟩
         noCode strings ghost entry) world state memory) :
-    TieHeld ids reserved 0 (RouteTie need noCode strings ghost entry) world state memory := by
-  have enabled {n m : Bool} (h : (!n || m) = true) (on : n = true) : m = true := by
-    simpa only [on, Bool.not_true, Bool.false_or] using h
-  obtain ⟨⟨hs, hf⟩, hb⟩ := (Bool.and_eq_true _ _).mp checked |>.imp (Bool.and_eq_true _ _).mp id
-  exact ⟨held.relation, held.counts, held.tied.restrictTo
-    ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun h => same.symm.trans h,
-      fun _ => rfl, fun _ => rfl, fun _ => rfl, enabled hs, enabled hf⟩ (enabled hb)⟩
+    TieHeld ids reserved 0 (RouteTie need noCode strings ghost entry) world state memory :=
+  held.forReaderAt same checked
+
+/-- A reader can use a smaller part of a filled heap while all closures keep
+their code pointers. The caller readiness proof comes from the complete heap. -/
+theorem ReaderAtCodes.Ready.atFilled {after : ReaderAtCodes} {need : RouteConfig}
+    {program : CheckedProgram} {context : Direct.Context}
+    {ids : ProjectionHeaderClight.Identifiers}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (reader : after.Ready need program context ids cells)
+    (scalars strings floats bytes : Bool)
+    (same : need.scalars = scalars)
+    (checked : RouteConfig.storesFor
+      ⟨{ RouteNeeds.filled scalars with stringWrites := strings, floats }, bytes⟩ need = true) :
+    after.Ready ⟨{ RouteNeeds.filled scalars with stringWrites := strings, floats }, bytes⟩
+      program context ids cells := by
+  intro codes atCodes value reserved ghost entry world state memory typed caller framed held valid
+  exact reader codes atCodes typed caller framed (held.forReaderAt same checked) valid
 
 /-- A reader verified with fewer switches runs after initialization with the
 same scalar layout. No body checks or hypotheses on the source run are added. -/

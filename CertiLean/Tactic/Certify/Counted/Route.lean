@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.FilledClosures
+import CertiLean.EndToEnd.Closing.Route.BuilderRuns
 import CertiLean.EndToEnd.Closing.Route.Callee
 import CertiLean.EndToEnd.Closing.Route.RunConstants
 import CertiLean.EndToEnd.Closing.Route.RunStatic
@@ -43,6 +44,9 @@ closure, `addFilled` adds the claim from the initial memory (`EndToEnd.CountedFi
 initializers, they fill the cells in order, and no premise on the memory is left. The only premise
 on the arguments is then that of a module that applies closures. When one of these modules reads a
 scalar field or compares names, each constructor object placed after them has all its scalar fields.
+A once initializer may also build closures when the reader uses no closure operations. In this
+case the kernel replays the source steps at the recorded arities and the program code map
+serves both the static plan and the Clight calls (`EndToEnd.BuilderRuns`).
 A module that reads closed terms and no once cell, with closures or without, has the claim from the
 initial memory with the static objects of these terms (`StaticInitial.add`,
 `EndToEnd.StaticModuleRunsAt`), with no such premise either. It is meta code and states no theorem
@@ -643,7 +647,7 @@ where
           | _, none => false
 
 /-- Direct initializers in declaration order, with once cells before their first use, and the
-scalar-field switch needed by the entire group. Initializers must be closure-free. Ground statics
+scalar-field switch needed by the entire group. Only once initializers can build closures. Ground statics
 must be held initially or covered by a checked static plan. -/
 def fillable (recording : Recording) (evaluation : Evaluation) (members : List Nat) (reads : Reads)
     (moduleIndex : Name → Nat := fun _ => 0) :
@@ -651,7 +655,10 @@ def fillable (recording : Recording) (evaluation : Evaluation) (members : List N
   let cells ← initializationOrder recording evaluation reads moduleIndex
   let modules := (members :: cells.toList.map (·.members)).map (declarationsOf evaluation)
   let needs := modules.map fun declarations => needsOf evaluation (bodiesOf declarations)
-  if needs.tail.any (·.closures) then throw "an initializer builds or applies a closure"
+  if needs.tail.any (·.closures) then
+    if cells.any (·.read.direct) ||
+        modules.tail.any (fun ds => closureUse (bodiesOf ds) == .applies) then
+      throw "an initializer builds or applies a closure"
   let scalars := needs.any (·.scalars)
   if scalars then
     if let some reason := modules.flatten.findSome? wideConstructor? then throw reason
@@ -737,23 +744,24 @@ def withObjectTag (input nodup globals smallTags profile : Expr) : MetaM Expr :=
   return mkAppN extended
     #[← Body.kernelProveEq lhs rhs, runtime, projectionIds, header, globals, smallTags, profile]
 
-/-- Check independent facts about one program together so the kernel shares reductions of the
-program across members. Each original statement is an explicit conjunct, and each original
-theorem is obtained by projection. The component proofs may depend on earlier groups only. -/
-private def addTogether (hooks : Module.Hooks) (name : Name)
-    (facts : Array (Name × Expr × Expr × String)) : TermElabM Unit := do
-  let some (_, lastType, lastProof, _) := facts.back? | return
-  if facts.size == 1 then
-    let (n, t, v, d) := facts[0]!
-    discard <| hooks.addTheorem n t v d
-    return
+/-- A closed statement and proof with its public name and documentation. -/
+private abbrev Fact := Name × Expr × Expr × String
+
+/-- Combine independent checks without changing any of their statements. -/
+private def together? (name : Name) (facts : Array Fact) : Option Fact := do
+  let (_, lastType, lastProof, _) ← facts.back?
+  if facts.size == 1 then return facts[0]!
   let mut type := lastType
   let mut value := lastProof
   for (_, t, v, _) in facts.pop.reverse do
     value := mkApp4 (mkConst ``And.intro) t type v value
     type := mkAnd t type
-  discard <| hooks.addTheorem name type value
-    "The checks of all members of this module, in member order."
+  return (name, type, value, "The checks of all members of this module, in member order.")
+
+/-- Publish the individual theorems by projecting a checked conjunction. -/
+private def projectFacts (hooks : Module.Hooks) (name : Name) (facts : Array Fact) :
+    TermElabM Unit := do
+  if facts.size < 2 then return
   let mut proof := mkConst name
   for (n, t, _, d) in facts, i in [:facts.size] do
     if i + 1 == facts.size then
@@ -761,6 +769,26 @@ private def addTogether (hooks : Module.Hooks) (name : Name)
     else
       discard <| hooks.addTheorem n t (.proj ``And 0 proof) d
       proof := .proj ``And 1 proof
+
+/-- The kernel can share reductions of a program across all checks in one proof. -/
+private def addTogether (hooks : Module.Hooks) (name : Name) (facts : Array Fact) :
+    TermElabM Unit := do
+  let some (n, t, v, doc) := together? name facts | return
+  discard <| hooks.addTheorem n t v doc
+  projectFacts hooks name facts
+
+/-- All initializers see the same recording. Check the independent facts in one
+declaration, keeping the named conjunctions of each multi-member module and of
+the singletons. Each group is projected before its individual members. -/
+private def addInitializerFacts (hooks : Module.Hooks) (name : Name)
+    (groups : Array (Name × Array Fact)) : TermElabM Unit := do
+  let (singles, many) := groups.partition (·.2.size == 1)
+  let singles := singles.flatMap (·.2)
+  if many.isEmpty then return ← addTogether hooks name singles
+  let parts := many.push (name, singles)
+  let checks := parts.filterMap fun (n, facts) => together? n facts
+  addTogether hooks (name ++ `all) checks
+  for (n, facts) in parts do projectFacts hooks n facts
 
 /-- Prepare the closed body proof in its local world context. A single check adds the
 theorem here. For a joint check, return the statement and proof to the caller instead. -/
@@ -965,26 +993,12 @@ def smallTagsText : String :=
 /-- The code maps of the claims about closures, for a docstring. -/
 def codesText : String := "at every code map with the pointers of the program (`CodePointers`)"
 
-/-- The certificates of the module of `context` with the input `inputE` of its first definition under
-the namespace `ns`, by the recording `recording`, at the switches `need`, with the calls of the
-tables of standard externs when `externs` holds and with a `cases` that reads only tags below
-`2 ^ 32` when `smallTags` holds: the readiness and the body certificate of every member and
-`ns.refines`. Its claim is `HeaderRouteModuleCallRefines`; when `tables` holds,
-`HeaderRouteTablesModuleCallRefines` at every value of its once cells of their types; for a module
-that builds closures and applies none `HeaderRouteBuiltModuleCallRefines`, and for one that
-applies closures `HeaderRouteClosuresModuleCallRefines`, both at every value of the once cells when
-`tables` holds. It throws at the first node that the route does not take. -/
-private def certifyWithTables (shared : Option Name)
-    (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
-    (ns : Name) (inputE : Expr) (need : RouteConfig) (tables externs smallTags : Bool) :
-    TermElabM ModuleClaim := do
+/-- Prepare member inputs and independent entry checks for one module. -/
+private def prepareEntries (hooks : Module.Hooks) (context : Module.Context)
+    (recording : Recording) (ns : Name) (inputE : Expr) :
+    TermElabM (Array Module.Member × Array Fact) := do
   let { f, evaluation, .. } := context
-  let inputType := mkConst ``Closing.Input
-  let programE := mkConst (ns ++ `program)
   let some index := context.members.head? | throwError "no definition of {f}"
-  let declarations := declarationsOf evaluation context.members
-  let bodies := bodiesOf declarations
-  unless bodies.length == context.members.length do throwError "a member of the module has no body"
   -- The members with the entry facts of their callees.
   let mut members : Array Module.Member := #[]
   let mut entries := #[]
@@ -1007,7 +1021,42 @@ private def certifyWithTables (shared : Option Name)
         (`Closing.Input.routeChecksWith`).")
     members := members.push
       { name, input, ready := mkConst ready, bodyReady := memberNs ++ `body_ready }
-  addTogether hooks (ns ++ `entries_ready) entries
+  return (members, entries)
+
+/-- The body checks precede the module theorem, so several modules may share the reductions
+of their common program. Keep the individual checks for failure diagnostics. -/
+private structure PendingModule where
+  bodies : Array Fact
+  individually : TermElabM Unit
+  finish : TermElabM ModuleClaim
+
+/-- Check the independent bodies together, retaining the diagnostic of each rejected node. -/
+private def checkBodies (hooks : Module.Hooks) (name : Name) (pending : Array PendingModule) :
+    TermElabM Unit := do
+  let facts := pending.flatMap (·.bodies)
+  let separate := pending.forM (·.individually)
+  if facts.isEmpty then return ← separate
+  attemptOr (limits := false) (addTogether hooks name facts) fun _ => separate
+
+/-- The certificates of the module of `context` with the input `inputE` of its first definition under
+the namespace `ns`, by the recording `recording`, at the switches `need`, with the calls of the
+tables of standard externs when `externs` holds and with a `cases` that reads only tags below
+`2 ^ 32` when `smallTags` holds: the readiness and the body certificate of every member and
+`ns.refines`. Its claim is `HeaderRouteModuleCallRefines`; when `tables` holds,
+`HeaderRouteTablesModuleCallRefines` at every value of its once cells of their types; for a module
+that builds closures and applies none `HeaderRouteBuiltModuleCallRefines`, and for one that
+applies closures `HeaderRouteClosuresModuleCallRefines`, both at every value of the once cells when
+`tables` holds. It throws at the first node that the route does not take. -/
+private def prepareModule (shared : Option Name) (members : Array Module.Member)
+    (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
+    (ns : Name) (inputE : Expr) (need : RouteConfig) (tables externs smallTags : Bool) :
+    TermElabM PendingModule := do
+  let { f, evaluation, .. } := context
+  let inputType := mkConst ``Closing.Input
+  let programE := mkConst (ns ++ `program)
+  let declarations := declarationsOf evaluation context.members
+  let bodies := bodiesOf declarations
+  unless bodies.length == context.members.length do throwError "a member of the module has no body"
   let first := members[0]!
   let inputs := members.toList.map (·.input)
   let membersE ← mkListLit inputType inputs
@@ -1058,14 +1107,11 @@ private def certifyWithTables (shared : Option Name)
   let individually : TermElabM Unit := do
     for (member, declaration, code) in jobs do
       addBodyReady hooks plan table reads needE excludedE externs smallTags use member declaration code
-  if members.size == 1 then individually
-  else
-    let facts ← jobs.mapM fun (member, declaration, code) =>
-      withBodyReady (fun n t v d => pure (n, t, v, d))
-        plan table reads needE excludedE externs smallTags use member declaration code
-    -- Retain the per-node diagnostic for a rejected conjunction. Limits still propagate.
-    attemptOr (limits := false) (addTogether hooks (ns ++ `bodies_ready) facts.toArray)
-      fun _ => individually
+  let facts ← if shared.isNone && members.size == 1 then pure [] else
+    jobs.mapM fun (member, declaration, code) =>
+    withBodyReady (fun n t v d => pure (n, t, v, d))
+      plan table reads needE excludedE externs smallTags use member declaration code
+  return ⟨facts.toArray, individually, (do
   -- The arguments of the claim theorem.
   let claimTheorem := match use with
     | .builds => ``Closing.Input.routeBuiltModuleCallRefines
@@ -1101,15 +1147,16 @@ private def certifyWithTables (shared : Option Name)
   let readyType := mkAppN (mkConst ``ExternsReady) readyArguments
   let tablesE ← if externs then do
       let name := ns ++ `externs_ready
-      -- Initializers in a recording see the same program. Share just the
-      -- contract definitions when the switches and exclusions agree. The
-      -- kernel still checks the program and the inputs of each initializer.
+      -- The reader and all initializers see the same program. Reuse its
+      -- checked definitions, rechecking exclusions when the switches differ.
       let env ← getEnv
       let checked? : Option Expr := do
         let info ← env.find? (← shared)
-        let_expr ExternsReady switches _ _ _ omitNames := info.type | none
-        guard (switches == needE && omitNames == excludedE)
-        return mkAppN (mkConst ``ExternsReady.defined) (info.type.getAppArgs.push (mkConst info.name))
+        let_expr ExternsReady switches program _ _ omitNames := info.type | none
+        let known := mkAppN (mkConst ``ExternsReady.defined) (info.type.getAppArgs.push (mkConst info.name))
+        if switches == needE && omitNames == excludedE then return known
+        return mkAppN (mkConst ``TablesDefined.restrict)
+          #[switches, program, omitNames, known, needE, excludedE, falseE]
       let defined ← match checked? with
         | some proof => pure proof
         | none => tablesDefined evaluation needE inputE programE namesNodupE excludedE
@@ -1267,14 +1314,18 @@ private def certifyWithTables (shared : Option Name)
       s!"{summary} (`EndToEnd.HeaderRouteModuleCallRefines`)."
   return { ns, first, inputs, membersE, staticsE := table.staticsE, cellsE := table.cellsE,
            claim := claimArguments, baseE, idsE, externsE, smallTagsE, memE := mem,
-           isCodeE := value, use, closures }
+           isCodeE := value, use, closures })⟩
 
 /-- Check a module on its own, including its table definitions. Initializers
 can then reuse the checked definitions from this module. -/
 def certifyModule (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
     (ns : Name) (inputE : Expr) (need : RouteConfig) (tables externs smallTags : Bool) :
-    TermElabM ModuleClaim :=
-  certifyWithTables none hooks context recording ns inputE need tables externs smallTags
+    TermElabM ModuleClaim := do
+  let (members, entries) ← prepareEntries hooks context recording ns inputE
+  addTogether hooks (ns ++ `entries_ready) entries
+  let pending ← prepareModule none members hooks context recording ns inputE need tables externs smallTags
+  checkBodies hooks (ns ++ `bodies_ready) #[pending]
+  pending.finish
 
 /-- The number of nodes of `code`, in join bodies and arms too, which bounds the walk of
 `delFreeCheck`. -/
@@ -1387,16 +1438,25 @@ def addBuilt (hooks : Module.Hooks) (refines : Name) (tables : Bool) : TermElabM
       objects meet the layout and count conditions of `ObjectHeld`. `HeapHeld` says which \
       parts of an object are asked and which layouts are left out."
 
+/-- A closure in a ground object requires the actual code pointers even when
+the initializer only reads it. Direct constants have a different publication protocol. -/
+private def staticCodes (evaluation : Evaluation) (recording : Recording)
+    (reads : Reads) (cells : Array CellModule) : Bool :=
+  !cells.any (·.read.direct) && (cells.any (fun c => !c.reads.statics.isEmpty) ||
+    !reads.statics.isEmpty) &&
+    (StaticInitial.plan evaluation recording (groundOf reads cells)).toOption.any
+      (fun plan => !plan.functions.isEmpty)
+
 /-- Prove `ns.refines_initial_cells` from the reader and each initializer.
 The reader may use fewer components of the invariant than its initializers.
 Each initializer can read ground statics, earlier assignments and earlier cells. When a
 direct assignment reads a once cell, `InitializerOrder` records the execution order of
-the two tables. The claim assumes terminating source runs
-of these initializers and keeps the reader's premise on foreign closures, if any. For once cells
-alone with simple ground statics, try discharging the run hypothesis with `sourcesProof`. -/
-def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
+the two tables. Return a separate check for source executions that can read the
+results of earlier initializers. If execution cannot be proved, the statement
+retains the termination premise. Any premise on foreign closures stays. -/
+private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
     (ns : Name) (inputE : Expr) (reads : Reads) (cells : Array CellModule)
-    (scalars externs : Bool) (main : ModuleClaim) : TermElabM Unit := do
+    (scalars externs : Bool) (main : ModuleClaim) : TermElabM (TermElabM Unit) := do
   let { evaluation, .. } := context
   let trueE := RunCheck.trueRefl
   let inputType := mkConst ``Closing.Input
@@ -1404,8 +1464,9 @@ def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Rec
   let need := filledConfig evaluation externs scalars
   let needE := needsExpr need
   let reuse := main.ns == ns
-  -- The certificates of the initializers.
-  let mut claims : Array ModuleClaim := #[]
+  -- Entry checks must exist before the body checks refer to them.
+  let mut prepared := #[]
+  let mut entriesToCheck := #[]
   for cell in cells do
     let c := cell.read.name
     let scope := ns ++ `initAt ++ c ++ `certified
@@ -1413,10 +1474,21 @@ def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Rec
     let cellContext := { context with f := c, members := cell.members }
     let cellInputE ← addInput hooks context scope c index
     addAliases hooks scope c cellInputE
-    let first := if reuse then claims[0]?.getD main else main
-    claims := claims.push (← certifyWithTables (some (first.ns ++ `externs_ready))
-      hooks cellContext recording scope cellInputE need true
-      externs (takesDefaults (declarationsOf evaluation cell.members)))
+    let (members, checks) ← prepareEntries hooks cellContext recording scope cellInputE
+    prepared := prepared.push (cellContext, scope, cellInputE, members)
+    entriesToCheck := entriesToCheck.push (scope ++ `entries_ready, checks)
+  -- Shared checks belong to the reader, like its other initializer proofs.
+  addInitializerFacts hooks (ns ++ `init.entries) entriesToCheck
+  let first := (prepared[0]?.map (·.2.1)).getD main.ns
+  let pending ← prepared.mapM fun (cellContext, scope, cellInputE, members) => do
+    let shared := (if !reuse || scope == first then main.ns else first) ++ `externs_ready
+    let module ← prepareModule (some shared) members hooks cellContext recording scope cellInputE need true
+      externs (takesDefaults (declarationsOf evaluation cellContext.members))
+    return module
+  let bodies := prepared.zipWith (fun row m => (row.2.1 ++ `bodies_ready, m.bodies)) pending
+  attemptOr (limits := false) (addInitializerFacts hooks (ns ++ `init.bodies) bodies)
+    fun _ => pending.forM (·.individually)
+  let claims ← pending.mapM (·.finish)
   -- An additional reader has its own header under `again`, but callers of
   -- its public theorem also use the initializer tables by name. Define each
   -- table there directly unless the first reader already owns that name.
@@ -1460,6 +1532,22 @@ def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Rec
     "The initializers of the once cells that the module reads and of those that these read in turn, \
       each after the initializers of the cells that it reads: the closed term with its slot and its \
       cell, its body, its module and the closed terms that they read."
+  let builders := claims.any (·.use == .builds) || staticCodes evaluation recording reads cells
+  let program := mkConst (ns ++ `program)
+  -- A closure reader states its claim at the module context. The other
+  -- readers can use the context at the entry declaration.
+  let contextE := main.closures[0]?.getD (mkApp (mkConst ``Closing.Input.directContext) inputE)
+  let atCodes (proof : Expr → MetaM Expr) : MetaM Expr := do
+    let type ← mkArrow (mkConst ``Name) (mkConst ``CertiLean.CompCert.V318.Concrete.Value)
+    withLocalDeclD `other type fun other => do
+      mkLambdaFVars #[other] (← proof other)
+  let aritiesE ← if builders then do
+      let pairs ← (cellReads.zip claims.toList).filterMapM fun (read, claim) => do
+        if claim.use != .builds then return none
+        return some (← mkAppM ``Prod.mk #[toExpr read.name, claim.closures[1]!])
+      let type := mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Name) (mkConst ``GlobalInfo)
+      pure (mkApp (mkConst ``CellBuilder.arities) (← mkListLit type pairs))
+    else pure (mkConst ``CellBuilder.arities)
   let identifierType := mkConst ``Clight.Ident
   let pairType := mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Name) identifierType
   let pairE (name : Name) (identifier : Expr) : Expr :=
@@ -1528,9 +1616,22 @@ def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Rec
     let fuel := (bodiesOf (declarationsOf evaluation cell.members)).foldl (init := 1)
       fun count body => count + nodeCount body
     let within ← withinE claim cell.reads offset available filledE
-    let proof ← atEntry fun entry entryHeap => do
-      let listedE := rfl (optional pairType) (some' pairType (pairE c initE))
-      let definedE := rfl (optional globType) (some' globType definitionE)
+    let listedE := rfl (optional pairType) (some' pairType (pairE c initE))
+    let definedE := rfl (optional globType) (some' globType definitionE)
+    let proof ← if builders then atCodes fun other => do
+      let codes := mkApp3 (mkConst ``codePointerMap) program contextE other
+      let ref := mkConst (claim.ns ++ `refines)
+      let pointers := if claim.use == .builds then
+          #[mkApp3 (mkConst ``codePointers_codePointerMap) program claim.closures[0]! other]
+        else #[]
+      let refines ← forallBoundedTelescope (← inferType ref) (some 2) fun xs _ =>
+        mkLambdaFVars xs (mkAppN ref (xs ++ #[codes] ++ pointers))
+      pure <| mkAppN (mkConst ``CellBuilder.ready)
+        #[needE, codes, mkApp aritiesE units[i]!, claim.baseE, claim.idsE, declarationsE, initsE,
+          available, membersE, filledE, inputE, claim.membersE, units[i]!, initE, functionE,
+          declarationE, mkRawNatLit i, mkRawNatLit index, listedE, definedE, parametersE, recordedE,
+          rfl (← inferType ownDeclarationsE) ownDeclarationsE, claim.memE, sameE, within, refines]
+    else atEntry fun entry entryHeap => do
       return mkAppN (mkConst ``CellReady.of_route)
         #[needE, claim.idsE, claim.baseE, inputE, declarationsE, initsE, membersE, claim.membersE,
           available, filledE, units[i]!, initE, functionE, declarationE, mkRawNatLit i,
@@ -1540,12 +1641,15 @@ def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Rec
     let name := claim.ns ++ `cell_ready
     discard <| hooks.addTheorem name (← instantiateMVars (← inferType proof)) proof
       s!"The initializer of `{c}` is ready after the earlier assignments \
-        (`EndToEnd.CellReady`), by `{claim.ns ++ `refines}`."
+        by `{claim.ns ++ `refines}`."
     ready := ready.push name
     withins := withins.push (← mkAppM ``And.right #[within])
     offset := offset + claim.inputs.length
   -- All initializers are ready, so they fill the cells in their order.
-  let readyE ← atEntry fun entry entryHeap => do
+  let readyE ← if builders then atCodes fun other => do
+    ready.foldrM (init := mkConst ``True.intro) fun name later =>
+      mkAppM ``And.intro #[mkApp (mkConst name) other, later]
+  else atEntry fun entry entryHeap => do
     let chain (names : Array Name) := names.foldrM (init := mkConst ``True.intro) fun name later =>
       mkAppM ``And.intro #[mkApp2 (mkConst name) entry entryHeap, later]
     if mixed || count == 0 then chain ready else
@@ -1583,7 +1687,9 @@ def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Rec
     else run
   let required := mixed || (unheld? items recording.internalized.declarations ground.toList).isSome
   let namesE := toExpr ground.toList
-  let walkFuel := mkRawNatLit 256
+  -- Marking a list visits each cons and its head, then the final nil.
+  -- Even a 128-element table therefore needs more than 256 visits.
+  let walkFuel := mkRawNatLit 512
   let allUnits ← if mixed then mkListLit unitType units
     else if count == 0 then pure unitsE else mkAppM ``List.append #[constantsE, unitsE]
   let makePlan : TermElabM (Expr × Expr) := do
@@ -1594,6 +1700,40 @@ def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Rec
         #[mkApp (mkConst ``Closing.Input.programCertificate) inputE]]
     return (itemsE, mkAppN (mkConst ``StaticPlan.ofTables)
       #[itemsE, toExpr plan.positions, toExpr plan.splits, toExpr plan.functions])
+  let allCellsE := mkApp4 (mkConst ``List.map [.zero, .zero]) unitType Once.cellType
+    (mkConst ``CellUnit.cell) unitsE
+  if builders then
+    let (itemsE, plan) ← makePlan
+    let planE ← addTable `initializer_plan plan
+      "The static objects read by the module and the initializers."
+    let sound := mkAppN (mkConst ``StaticPlan.sound_of_check)
+      #[planE, itemsE, ← mkEqRefl (mkApp (mkConst ``EmitC.ToClight.shapeTable) itemsE), trueE]
+    let named := mkAppN (mkConst ``StaticPlan.named_of_check) #[planE, contextE, trueE]
+    -- Reuse the reader's proof at the actual code map. A reader that applies
+    -- closures retains its foreign call premise at every nesting depth.
+    let onCodes := match main.use with
+      | .none => ``RouteTablesModuleCallRefinesOver.onCodes
+      | .builds => ``RouteBuiltModuleCallRefines.onCodes
+      | .applies => ``RouteClosuresModuleCallRefines.onCodes
+    let extra := if main.use == .none then #[contextE] else #[]
+    let readyReader := mkAppN (mkConst onCodes)
+      (#[reader] ++ own ++ #[same] ++ extra ++ #[mkConst (main.ns ++ `refines)])
+    let atCodes := (← inferType readyReader).getAppArgs[0]!
+    let checked := if reuse then
+        mkAppN (mkConst ``ReaderAtCodes.Ready.atFilled)
+          (#[atCodes, reader, program, contextE, main.idsE, main.cellsE, readyReader, scalarsE] ++ storage)
+      else readyReader
+    let rule := mkConst ``BuilderRuns.checked
+    let mut args := #[needE, main.baseE, inputE, main.idsE, planE, namesE, sound, contextE, named, trueE,
+      membersE, trueE, unitsE, trueE, trueE]
+    for _ in [0:2] do
+      args := args.push (← mkDecideProof (← ContractModule.binderAt (← inferType rule) args))
+    let proof := mkAppN rule (args ++ #[mkApp (mkConst ``RouteNeeds.filled_marksAll) scalarsE,
+      initsE, declarationsE, aritiesE, readyE, trueE, main.membersE, main.staticsE, main.cellsE,
+      ← withinE main reads 0 staticsE allCellsE, scalarsE, same, atCodes, checked])
+    discard <| hooks.addTheorem (ns ++ `refines_initial_cells) (← inferType proof) proof
+      "The once initializers publish their results at the program code pointers before the reader runs."
+    return pure ()
   -- A plan fixes the addresses and objects of ground statics. Where it is optional,
   -- keep the ordinary ground route unless it enables a checked source run.
   let plan? ← if required then some <$> makePlan
@@ -1635,8 +1775,6 @@ def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Rec
     unless usePlan do arguments := arguments.push trueE
   for _ in [0:2] do
     arguments := arguments.push (← mkDecideProof (← ContractModule.binderAt theoremType arguments))
-  let allCellsE := mkApp4 (mkConst ``List.map [.zero, .zero]) unitType Once.cellType
-    (mkConst ``CellUnit.cell) unitsE
   arguments := arguments ++ #[mkApp (mkConst ``RouteNeeds.filled_marksAll) scalarsE, initsE]
   if usePlan && count == 0 then arguments := arguments.push declarationsE
   let allStaticsE ← if count == 0 then pure staticsE else Statics.staticsExpr statics
@@ -1674,37 +1812,36 @@ def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Rec
       the closures of other functions stays (`AfterCells.closures`), and none on the memory."
     else "No premise on the memory or on the arguments is left."
   let rest := s!"{premise} A call refinement from that memory, not the startup of the program."
-  -- Without the hypothesis on the runs of the initializers when each body has an evaluation, which
-  -- takes at most half of the heartbeats left.
-  let replay? (rule : Name) (allUnits : Expr) : TermElabM (Option Expr) := do
+  -- Replay is optional. If its proof fails, the checked initializer
+  -- refinements are still valid for any terminating source runs.
+  let replay? (rule : Name) : TermElabM (Option Expr) := do
     -- Without ground statics we know the exact starting heap. Replay can
     -- inspect earlier results, including unboxed scalars and array elements.
     unless ground.isEmpty do return none
-    unless ← Body.kernelTrue (mkApp2 (mkConst ``CellReplay.check) walkFuel allUnits) do return none
     let replay ← mkAppM rule #[filled]
     return some (mkApp3 replay (← mkEqRefl staticsE) walkFuel trueE)
   if count != 0 || usePlan then
-    let evaluated? ← Option.join <$> ContractCells.bounded context.f do
-      if let some (itemsE, _) := plan? then
-        let planE := mkConst (tableName `initializer_plan)
-        if required then
-          unless ← Body.kernelTrue (mkAppN (mkConst ``CellReplay.fromPlan)
-              #[planE, itemsE, namesE, walkFuel, allUnits]) do return none
-        let rule := if mixed then ``OrderedRuns.replay
-          else if count == 0 then ``StaticFilledRuns.replay else ``StaticConstantRuns.replay
-        return some (mkApp2 (← mkAppM rule #[filled]) walkFuel trueE)
-      else
-        replay? ``FilledConstantRuns.replay allUnits
-    let proof := evaluated?.getD filled
     let order := if mixed then "initializers in dependency order"
       else if count == 0 then "once initializers"
       else "direct initializers and then the once initializers"
-    let start := if evaluated?.isSome then s!"The {order} run in the source."
-      else s!"Assume the {order} terminate in the source."
-    discard <| hooks.addTheorem (ns ++ `refines_initial_cells)
-      (← instantiateMVars (← inferType proof)) proof
-      s!"{start} Their calls and stores place the values read by `{context.f}`. {rest}"
-    return
+    let save (proof : Expr) (start : String) := do
+      discard <| hooks.addTheorem (ns ++ `refines_initial_cells)
+        (← instantiateMVars (← inferType proof)) proof
+        s!"{start} Their calls and stores place the values read by `{context.f}`. {rest}"
+    -- Check the replay equation as part of the theorem itself. Prechecking it
+    -- would run every initializer a second time in the kernel. On failure
+    -- bounded restores the environment before we state the termination premise.
+    return do
+      let saved ← ContractCells.bounded context.f (scale := 2) do
+        let proof? ← if usePlan then do
+            let rule := if mixed then ``OrderedRuns.replay
+              else if count == 0 then ``StaticFilledRuns.replay else ``StaticConstantRuns.replay
+            pure (some (mkApp2 (← mkAppM rule #[filled]) walkFuel trueE))
+          else replay? ``FilledConstantRuns.replay
+        let some proof := proof? | return false
+        save proof s!"The {order} run in the source."
+        return true
+      unless saved == some true do save filled s!"Assume the {order} terminate in the source."
   let evaluated? ← Option.join <$> ContractCells.bounded context.f do
     attemptOr (limits := false)
       (do
@@ -1718,7 +1855,8 @@ def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Rec
         some <$> mkAppM ``FilledCellRuns.evaluated arguments)
       fun e => do
         trace[CertiLean.kernel] "no evaluation of the once cells of {context.f}: {e.toMessageData}"
-        replay? ``FilledCellRuns.replay unitsE
+        unless ← Body.kernelTrue (mkApp2 (mkConst ``CellReplay.check) walkFuel unitsE) do return none
+        replay? ``FilledCellRuns.replay
   let proof := evaluated?.getD filled
   let claim ← instantiateMVars (← inferType proof)
   -- Without closures the claim has a name that gives its parts.
@@ -1736,6 +1874,15 @@ def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Rec
     else s!"{stated}: for all terminating source runs of the initializers from the initial memory of \
       the program, one after another, they run in C and fill the cells with the values that they \
       return, {reached}"
+  return pure ()
+
+/-- Prove both the initializer refinements and the source run in the current
+context. The module driver can also check and audit the two steps independently. -/
+def addFilled (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
+    (ns : Name) (inputE : Expr) (reads : Reads) (cells : Array CellModule)
+    (scalars externs : Bool) (main : ModuleClaim) : TermElabM Unit := do
+  let complete ← prepareFilled hooks context recording ns inputE reads cells scalars externs main
+  complete
 
 /-- The certificates of the module of `context` with the input `inputE` of its first definition,
 by the recording `recording`: those of `certifyModule` and `f.certified.refines_reached`, the
@@ -1872,7 +2019,12 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
       discard <| Counted.addTrees hooks (refines.appendAfter "_reached")
         (mkApp (mkConst ``Closing.Input.emptyInitialWorld) inputE) ``CountedReachedRuns.treeRuns
   -- The claim after the direct assignments and the once cells.
-  if (← getEnv).contains (ns ++ `refines_initial_cells) || reads.isEmpty then return
+  if reads.isEmpty then return
+  if (← getEnv).contains (ns ++ `refines_initial_cells) then
+    if certified.callerHeaps.get (← getOptions) && !reads.cells.isEmpty then
+      optional "graphs after cell stores" do
+        if (← Assumed.takes [``Task] f) != .something then addStoredGraph hooks ns
+    return
   let env ← getEnv
   let moduleIndex (name : Name) :=
     ((env.getModuleIdxFor? name).map (·.toNat)).getD env.header.moduleNames.size
@@ -1882,6 +2034,10 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
       trace[CertiLean.kernel] "no filled cells of {f}: {reason}"
       return
   if cells.isEmpty then return
+  -- The first step checks the C functions and stores, the second the source
+  -- executions. Forward.checkMembers audits each step and keeps the shared
+  -- limit of a linked retry across both. Only the sequence of claims is deferred.
+  let replay ← IO.mkRef (pure () : TermElabM Unit)
   optional "filled cells" do
     let filled ← ContractCells.bounded f (scale := cells.size + 1) do
       -- One base runtime serves the module and all initializers. Each has the bound on the tags
@@ -1892,7 +2048,9 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
       -- Recheck the reader only if its runtime or storage layout must change.
       -- The kernel checks the projection of the initialized heap.
       let reader ← if externs == useTables && need.scalars == scalars &&
-          full.storesFor need then
+          full.storesFor need && (need.closures || !staticCodes evaluation recording reads cells) &&
+          !cells.any (fun c =>
+            closureUse (bodiesOf (declarationsOf evaluation c.members)) == .builds) then
           pure main
         else do
           let some index := context.members.head? | throwError "no definition of {f}"
@@ -1900,9 +2058,27 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
           let again ← addInput hooks context scope f index
           addAliases hooks scope f again
           certifyModule hooks context recording scope again full true useTables smallTags
-      addFilled hooks context recording ns inputE reads cells scalars useTables reader
-    if filled.isNone then
+      prepareFilled hooks context recording ns inputE reads cells scalars useTables reader
+    let some complete := filled |
       throwError "no claim from the filled cells (the trace `CertiLean.kernel` has the reason)"
+    replay.set complete
+  optional "initializer source runs" do
+    let complete ← replay.get
+    complete
+
+  if certified.callerHeaps.get (← getOptions) then
+    optional "graphs after initialization" do
+      let env ← getEnv
+      let some initial := env.find? (ns ++ `refines_initial_cells) | return
+      -- Polymorphic arguments may contain arrays. A graph states exactly which
+      -- heaps it covers. The report checks its argument domain before selecting it.
+      if (← Assumed.takes [``Task] f) == .something then return
+      if initial.type.isAppOf ``BuilderRuns then
+        unless (initial.type.getArg! 15).appArg!.isConstOf ``Bool.false do return
+        let atInit := ns ++ `initAt ++ f ++ `certified.refines
+        let source := if env.contains atInit then atInit else ns ++ `refines
+        unless env.contains (source.appendAfter "_built") do addBuilt hooks source true
+      addCellGraph hooks ns f
 
 /-- Why the route does not take `f` with the requested members `roots` at its recording
 (`candidate`), at the inline-closure header; none when it may take `f`. -/

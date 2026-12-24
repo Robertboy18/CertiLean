@@ -494,6 +494,7 @@ section ByteComparisons
 attribute [local instance high] EmitC.Utf8.decEq
 attribute [-instance] String.instLinearOrderPackage
 
+attribute [local instance high] identifierEq in
 /-- The checks of a call of an ordinary global (`CallLet`) beyond those of every call mode: the
 reference mode, the parameters, the global designator and its type, the identifier of the C
 name, the parameter count and the result type of the declarations of `P`. The C names are
@@ -520,6 +521,7 @@ def CallTarget.checkOrdinary (target : CallTarget program functions) (P : List (
 
 end ByteComparisons
 
+attribute [local instance high] identifierEq in
 /-- The checks of a call of the standard extern `cName` (`ExternCallLet`) beyond those of every
 call mode: the profile's extern steps, the parameters, the result type of `info`, the
 identifier of `cName`, the parameter count, the emitted arguments and the function type, and the
@@ -569,6 +571,7 @@ section ByteComparisons
 
 attribute [local instance high] EmitC.Utf8.Name.bytesBEq
 
+attribute [local instance high] identifierEq in
 /-- The shared call check. The client must justify the argument setup accepted by
 `accept` separately, for the call mode found in the emitter's function table. -/
 def BodyModule.checkCallUsing (accept : Direct.FunctionInfo → List (Arg .impure) → Bool)
@@ -849,6 +852,7 @@ section ByteComparisons
 
 attribute [local instance high] EmitC.Utf8.Name.bytesBEq EmitC.Utf8.Name.bytesDecEq
 
+attribute [local instance high] identifierEq in
 /-- The check of a `let` of a once read in the Clight function `function` under the emitter
 context `context` against the once target `index` of `module`: the value is the closed term of the
 target applied to no argument, at the IR type of the target; it is not the current function; the
@@ -1372,6 +1376,7 @@ theorem BodyModule.checkCallUsing_elim
           CallResultType.checkExtern P call.name declaration.type = true → motive) :
     motive := by
   unfold BodyModule.checkCallUsing at checked
+  rw [identifierEq_eq] at checked
   rw [EmitC.Utf8.Name.bytesBEq_eq] at checked
   split at checked
   · rename_i name arguments valueShape
@@ -1400,6 +1405,7 @@ theorem BodyModule.checkCallUsing_elim
             split at modeChecked
             · rename_i mode
               unfold CallTarget.checkOrdinary at modeChecked
+              rw [identifierEq_eq] at modeChecked
               simp only [Bool.and_eq_true, EmitC.Utf8.Expr.bytesIsVoid_eq] at modeChecked
               obtain ⟨⟨⟨⟨⟨⟨referenceMode, present⟩, global⟩, resolution⟩, count⟩, nonempty⟩,
                 resultType⟩ := modeChecked
@@ -1447,6 +1453,7 @@ theorem BodyModule.checkCallUsing_elim
               · cases global
             · rename_i cName mode
               unfold CallTarget.checkExtern at modeChecked
+              rw [identifierEq_eq] at modeChecked
               simp only [Bool.and_eq_true, Option.isSome_iff_exists] at modeChecked
               obtain ⟨⟨⟨⟨⟨⟨⟨⟨externCalls⟩, _⟩, present⟩, infoResult⟩, resolution⟩, count⟩,
                 resultType⟩, emission⟩ := modeChecked
@@ -2048,6 +2055,7 @@ theorem BodyModule.checkOnceReadAt_elim {module : BodyModule program functions}
       ∀ identifier ∈ [target.ids.once, target.slot, target.cell, target.init],
         identifier ∉ (function.parameters ++ function.variables).map Prod.fst := by
   unfold BodyModule.checkOnceReadAt at checked
+  rw [identifierEq_eq] at checked
   split at checked
   · rename_i target found
     split at checked

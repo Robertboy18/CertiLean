@@ -62,4 +62,21 @@ example : (({ spent := 1600000, failed? := some 53 } : Retries).allowance? 1200 
 example : (({ spent := 1200000, failed? := some 22 } : Retries).allowance? 1200 22) = none := by
   decide
 
+/-- In every retry state a finite module budget grants a positive allowance
+within its reserve. A finite per-step limit bounds it as well. -/
+example (r : Retries) (budget size step grant : Nat) (hb : budget ≠ 0)
+    (h : r.limit? budget size step = some grant) :
+    0 < grant ∧ r.spent + grant ≤ 1000 * budget + (1000 * budget) / 3 ∧
+      (step ≠ 0 → grant ≤ step) := by
+  simp only [Retries.limit?, beq_iff_eq, hb, ite_false] at h
+  cases ha : r.allowance? budget size with
+  | none => simp [ha] at h
+  | some left =>
+    simp [ha] at h
+    unfold Retries.allowance? at ha
+    dsimp only at ha
+    repeat' split at ha
+    all_goals simp only [Option.some.injEq, reduceCtorEq] at ha
+    all_goals split at h <;> omega
+
 end CertiLeanTest.PublicationRetries

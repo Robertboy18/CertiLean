@@ -245,6 +245,62 @@ noncomputable def LinkedInput.ofClosing (input : Closing.Input)
     Program.Certificate.definitionNamesNodup input.programCertificate,
     input.function_mem (of_decide_eq_true member)⟩
 
+/-- Run a linked call and evaluate a caller expression on its returned scalar. -/
+theorem LinkedInput.runsWith {projection : Clight.Expr} {input : LinkedInput} {entry temp : Clight.Ident}
+    {arguments : List CertiLean.Runtime.Scalar} {result : CertiLean.Runtime.Scalar}
+    {expressions : List Clight.Expr} {word : UInt32} {extra : List (Clight.Ident × Clight.GlobDef)}
+    (returns : Returns input.program input.function arguments result)
+    (entryFresh : entry ∉ input.program.input.definitions.map Prod.fst)
+    (evaluated : let extended : CheckedProgram :=
+        ⟨extend input.program.input extra, input.program.composites, input.program.compositeCheck⟩
+      ∀ runtime locals temps memory, ClightSemantics.EvalExprList (clightModel extended runtime)
+        locals temps memory expressions (input.function.parameters.map Prod.snd)
+          (arguments.map scalarValue))
+    (observe : ∀ (p : CheckedProgram) (rt : Concrete.Runtime.Interface)
+        (temps : ClightSemantics.TempEnvironment (clightModel p rt)) (memory : Memory.State),
+      temps temp = some (scalarValue result) →
+      ∃ value, ClightSemantics.EvalExpr (clightModel p rt)
+          (ClightSemantics.emptyLocalEnvironment _) temps memory projection value ∧
+        (clightModel p rt).cast value projection.typeOf (.int .i32 .signed Clight.noAttr)
+          memory = some (.int word))
+    (fresh : freshCheck input.program.input entry extra = true) :
+    ∀ program : CheckedProgram,
+      program.input = zeroParameterProgram (extend input.program.input extra) entry
+        (callEntryOn input.identifier temp input.function expressions projection) →
+      ∀ (runtime : Concrete.Runtime.Interface)
+        (state : ClightSemantics.State (clightModel program runtime)),
+        ClightSemantics.InitialState (clightModel program runtime) program.input state →
+        RunsToFinal program runtime state word := by
+  intro program programInput runtime
+  obtain ⟨extraNodup, extraFresh⟩ := of_freshCheck fresh
+  let extended : CheckedProgram :=
+    ⟨extend input.program.input extra, input.program.composites, input.program.compositeCheck⟩
+  have namesNodup : ((input.program.input.definitions ++ extra).map Prod.fst).Nodup := by
+    rw [List.map_append]
+    refine List.nodup_append.2 ⟨input.distinct,
+      extraNodup, fun name named appendedName appendedMem => ?_⟩
+    obtain ⟨definition, appended, rfl⟩ := List.mem_map.mp appendedMem
+    exact fun same => (extraFresh definition appended).1 (same ▸ named)
+  have entryNew : entry ∉ (input.program.input.definitions ++ extra).map Prod.fst := by
+    rw [List.map_append, List.mem_append]
+    rintro (named | appendedName)
+    · exact entryFresh named
+    · obtain ⟨definition, appended, same⟩ := List.mem_map.mp appendedName
+      exact (extraFresh definition appended).2 same
+  cases CheckedProgram.eq_of_input (right := entryProgram extended entry
+    (callEntryOn input.identifier temp input.function expressions projection)) programInput
+  have relocated := returnsAtCalls (program' := extended)
+    (relocation (program := input.program) rfl rfl rfl
+      fun definition appended => (extraFresh definition appended).1)
+    (returns_iff_forall_returnsAt.1 returns runtime).atCalls
+  exact entryProgram_runs_on (result := projection)
+    (evaluated runtime)
+    (fun memory continuation call =>
+      let ⟨traces, finalMemory, run⟩ := relocated memory continuation call
+      ⟨traces, finalMemory, scalarValue result, run, fun temps =>
+        observe extended runtime temps finalMemory⟩)
+    (List.mem_append_left _ input.member) namesNodup entryNew
+
 /-- Appending fresh declarations preserves the call when the caller expressions evaluate to the
 specified argument values at the callee's parameter types. The expressions need not have the
 types of scalar literals: a caller can, for example, explicitly cast a word to a pointer. -/
@@ -267,37 +323,10 @@ theorem LinkedInput.runsOn {input : LinkedInput} {entry temp : Clight.Ident}
       ∀ (runtime : Concrete.Runtime.Interface)
         (state : ClightSemantics.State (clightModel program runtime)),
         ClightSemantics.InitialState (clightModel program runtime) program.input state →
-        RunsToFinal program runtime state word := by
-  intro program programInput runtime
-  obtain ⟨extraNodup, extraFresh⟩ := of_freshCheck fresh
-  let extended : CheckedProgram :=
-    ⟨extend input.program.input extra, input.program.composites, input.program.compositeCheck⟩
-  have namesNodup : ((input.program.input.definitions ++ extra).map Prod.fst).Nodup := by
-    rw [List.map_append]
-    refine List.nodup_append.2 ⟨input.distinct,
-      extraNodup, fun name named appendedName appendedMem => ?_⟩
-    obtain ⟨definition, appended, rfl⟩ := List.mem_map.mp appendedMem
-    exact fun same => (extraFresh definition appended).1 (same ▸ named)
-  have entryNew : entry ∉ (input.program.input.definitions ++ extra).map Prod.fst := by
-    rw [List.map_append, List.mem_append]
-    rintro (named | appendedName)
-    · exact entryFresh named
-    · obtain ⟨definition, appended, same⟩ := List.mem_map.mp appendedName
-      exact (extraFresh definition appended).2 same
-  cases CheckedProgram.eq_of_input (right := entryProgram extended entry
-    (callEntryOn input.identifier temp input.function expressions
-      (.tempVariable temp input.function.returnType))) programInput
-  have relocated := returnsAtCalls (program' := extended)
-    (relocation (program := input.program) rfl rfl rfl
-      fun definition appended => (extraFresh definition appended).1)
-    (returns_iff_forall_returnsAt.1 returns runtime).atCalls
-  exact entryProgram_runs_on (result := .tempVariable temp input.function.returnType)
-    (evaluated runtime)
-    (fun memory continuation call =>
-      let ⟨traces, finalMemory, run⟩ := relocated memory continuation call
-      ⟨traces, finalMemory, scalarValue result, run, fun _ found =>
-        ⟨scalarValue result, .temp found, EntryCheck.of_wordCheck wordChecked _ finalMemory⟩⟩)
-    (List.mem_append_left _ input.member) namesNodup entryNew
+        RunsToFinal program runtime state word :=
+  LinkedInput.runsWith (input := input) returns entryFresh evaluated
+    (fun _ _ _ memory found =>
+      ⟨scalarValue result, .temp found, EntryCheck.of_wordCheck wordChecked _ memory⟩) fresh
 
 /-- A scalar literal or an unsigned word passed at a pointer parameter of an LP64 entry.
 The cast does not assert that the word denotes an allocated block. -/

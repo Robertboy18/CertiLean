@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Body.Check
+import CertiLean.Simulation.Concrete.Body.Identifier
 
 /-!
 # The checks of a call of the `Array` table and of the exported `Nat` runtime functions
@@ -68,10 +69,10 @@ structure ArrayCallees (program : CheckedProgram) : Type where
   definitionNamesNodup : (program.input.definitions.map Prod.fst).Nodup
 
 /-- The function that `definitions` define at `identifier`, the identifiers compared by
-`Positive.toNat`; `none` at a variable or at no definition. -/
+`Positive.number`; `none` at a variable or at no definition. -/
 def functionAt (definitions : List (Clight.Ident × Clight.GlobDef)) (identifier : Clight.Ident) :
     Option Clight.Fundef :=
-  match definitions.find? fun entry => entry.1.toNat == identifier.toNat with
+  match definitions.find? fun entry => entry.1.number == identifier.number with
   | some (_, .function definition) => some definition
   | _ => none
 
@@ -80,7 +81,7 @@ theorem mem_of_functionAt {definitions : List (Clight.Ident × Clight.GlobDef)}
     {identifier : Clight.Ident} {definition : Clight.Fundef}
     (found : functionAt definitions identifier = some definition) :
     (identifier, .function definition) ∈ definitions := by
-  unfold functionAt at found
+  rw [functionAt, Clight.Positive.number_eq_toNat] at found
   split at found
   · rename_i key _ entry
     cases found
@@ -107,7 +108,7 @@ theorem functionAt_of_mem {definitions : List (Clight.Ident × Clight.GlobDef)}
           rw [Clight.Positive.toNat_injective equal]
           exact List.mem_map_of_mem (f := Prod.fst) inRest
         have skip : functionAt (entry :: rest) identifier = functionAt rest identifier := by
-          simp [functionAt, different]
+          simp [functionAt, Clight.Positive.number_eq_toNat, different]
         rw [skip]
         exact inductionHypothesis nodup.2 inRest
 
@@ -265,6 +266,7 @@ def _root_.CertiLean.Source.Model.ArrayOp.ofName? (name : Name) :
     Option Source.Model.ArrayOp :=
   Source.Model.ArrayOp.all.find? fun op => op.name == name
 
+attribute [local instance high] identifierEq in
 /-- The check of a `let` of the full application `name arguments` of a standard extern, followed
 by `next`, at the Clight definition `definition` at `identifier`: `definition` has a function
 type; the type of the `let` emits to a C type translating to the result type of that definition,
@@ -400,6 +402,7 @@ theorem checkExternCall_sound {declaration : LetDecl .impure} {next : Code .impu
           argument ≠ .erased) ∧
         ExternResultType resultScalar declaration.type := by
   unfold checkExternCall at checked
+  rw [identifierEq_eq] at checked
   rw [EmitC.Utf8.Name.bytesBEq_eq, EmitC.Utf8.decEq_eq] at checked
   split at checked
   · rename_i parameterTypes resultType convention fundefTyped

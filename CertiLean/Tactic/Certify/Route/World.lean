@@ -135,6 +135,19 @@ def callable (contextE inputE : Expr) : MetaM Bool := do
     (mkApp (mkConst ``ClosureApplicationRuntimeLayer.calleeFunctionType)
       (← mkAppM ``List.length #[parametersE]))
 
+/-- Specialize a world member to complete caller placements, keeping the
+table values and their typing proofs before the code map and nesting depth. -/
+private def programClaim (claim name : Name) (arity : Nat) : MetaM Unit := do
+  let proof := mkConst claim
+  forallBoundedTelescope (← inferType proof) (some arity) fun outer type => do
+    forallBoundedTelescope type (some 3) fun args _ => do
+      let #[codes, pointers, depth] := args | throwError "unexpected world claim"
+      let atMap ← mkLambdaFVars #[codes, pointers] (mkAppN proof (outer ++ args))
+      let run ← mkAppM ``RouteWarmModuleCallRefinesAt.programRuns #[atMap]
+      let value ← mkLambdaFVars (outer.push depth) run
+      discard <| addTheorem name (← inferType value) value
+        s!"The claim `{claim}` at complete placements, with pointers from the program."
+
 /-- Adds `members_refine`, `world` and `refines_world` under `ns` from the
 certificate `refines` of a module that applies closures, and the claims at the reached
 memories. It throws when `f` has no such certificate or `lean_apply_n` may call no function of the
@@ -218,14 +231,7 @@ private def claimsFrom (f ns refines : Name) (specialize : Bool) (localOnly := f
     -- A grafted certificate can lack the original reached claims. Derive the run
     -- directly at the program's symbols using the checked world at each depth.
     if localOnly then
-      let claim := atBinders refinesWorld
-      forallBoundedTelescope (← inferType claim) (some 3) fun args _ => do
-        let #[codes, pointers, depth] := args | throwError "unexpected world claim"
-        let atMap ← mkLambdaFVars #[codes, pointers] (mkAppN claim args)
-        let run ← mkAppM ``RouteWarmModuleCallRefinesAt.programRuns #[atMap]
-        add (ns ++ `program_runs) (← mkForallFVars #[depth] (← inferType run))
-          (← mkLambdaFVars #[depth] run)
-          s!"The claim `{refinesWorld}` at complete placements, with pointers from the program."
+      programClaim refinesWorld (ns ++ `program_runs) binders.size
       return (names, [(f, refinesWorld)])
     -- The claims at the reached memories, by the premises of those of `f`.
     for suffix in ["_reached", "_reached_complete"] do
@@ -273,9 +279,80 @@ def localClaims (f ns refines : Name) : Term.TermElabM (List Name) := do
     | throwError "certilean_world: the local claims of {f} failed the axiom audit"
   return names
 
-/-- Instantiate the local world at a checked static plan. Reuse the proof arguments of
+/-- Specialize a graph or held-heap claim using the very same world as the entry.
+The static graph proof supplies the two table arguments of its held-heap claim. -/
+def callerClaim (ns source : Name) (graph : Bool) : Term.TermElabM Unit := do
+  let some world := (← getConstInfo (ns ++ `world)).value?
+    | throwError "missing local world"
+  let info ← getConstInfo source
+  let name := ns ++ (if graph then `graph_runs else `held_runs)
+  let arity := world.getNumHeadLambdas
+  forallBoundedTelescope info.type (some (if graph then 0 else arity)) fun outer _ => do
+    let args ← if graph && arity != 0 then do
+        let some proof := info.value? (allowOpaque := true) | throwError "missing graph proof"
+        let some held := proof.find? (·.isAppOfArity (source.getPrefix ++ `refines_built) arity)
+          | throwError "missing table values"
+        pure held.getAppArgs
+      else pure outer
+    let module := world.beta args
+    unless module.isAppOf ``World.ofModule do throwError "unexpected local world"
+    let calls ← mkAppM ``World.calls #[mkAppN (mkConst (ns ++ `world)) args]
+    let claim := mkAppN (mkConst source) outer
+    forallBoundedTelescope (← inferType claim) (some 1) fun codes _ => do
+      let other := codes[0]!
+      let run ← if graph then pure (mkApp claim other) else do
+        let program ← argumentAt module `program
+        let context ← argumentAt module `context
+        pure (mkApp2 claim (mkApp3 (mkConst ``codePointerMap) program context other)
+          (mkApp3 (mkConst ``codePointers_codePointerMap) program context other))
+      let run := mkApp run calls
+      forallBoundedTelescope (← inferType run) (some 1) fun depth _ => do
+        let callbacks := mkAppN (mkConst ``World.moduleCallbacks)
+          (module.getAppArgs ++ codes ++ depth)
+        let value ← mkLambdaFVars (outer ++ codes ++ depth) (mkApp2 run depth[0]! callbacks)
+        discard <| addTheorem name (← inferType value) value
+          s!"The caller claim `{source}` with callbacks proved by the local world."
+  let .ok _ ← (auditedAxioms [name]).run | throwError "failed caller world audit"
+
+/-- Instantiate any member of a table-free world on every graph over its empty
+initial heap. A second root can supply the callback, even if the member never
+constructs it. The pointer map resolves symbols in the same checked program. -/
+def graphOfWorld (ns claim name : Name) : Term.TermElabM Bool := do
+  let some world := (← getConstInfo (ns ++ `world)).value? | throwError "missing world"
+  unless world.isAppOf ``World.ofModule do return false
+  let members ← argumentAt world `members
+  let some (_, input :: _) := members.listLit? | throwError "no module inputs"
+  let context ← argumentAt world `context
+  let program := mkApp (mkConst ``Closing.Input.program) input
+  let empty := mkApp3 (mkConst ``Closing.emptyTables) members
+    (mkApp (mkConst ``Concrete.CheckedProgram.input) program) (← argumentAt world `value)
+  let found := mkApp (mkConst ``Closing.Input.emptyInitialWorld) input
+  forallBoundedTelescope (← inferType (mkConst claim)) (some 3) fun args _ => do
+    let #[other, _, depth] := args | throwError "unexpected world claim"
+    let resolved := mkApp3 (mkConst ``codePointerMap) program context other
+    let pointers := mkApp3 (mkConst ``codePointers_codePointerMap) program context other
+    let run := mkApp3 (mkConst claim) resolved pointers depth
+    let graph ← mkAppM ``RouteWarmModuleCallRefinesAt.graphRuns #[run, empty, found]
+    let value ← mkLambdaFVars #[other, depth] (← instantiateMVars graph)
+    discard <| addTheorem name (← inferType value) value
+      s!"Every caller graph over the empty initial world with callbacks of `{ns ++ `world}`."
+  let .ok _ ← (auditedAxioms [name]).run | throwError "failed graph world audit"
+  return true
+
+/-- Prove the shared member's graph claim when there are no tables. Otherwise
+keep the typed table parameters and prove its runs at complete placements. -/
+def sharedCaller (ns claim : Name) : Term.TermElabM (String × Name) := do
+  let graph := claim.appendAfter "_graph"
+  if ← graphOfWorld ns claim graph then return ("closureWorldGraph", graph)
+  let some world := (← getConstInfo (ns ++ `world)).value? | throwError "missing world"
+  let reached := claim.appendAfter "_program_runs"
+  programClaim claim reached world.getNumHeadLambdas
+  let .ok _ ← (auditedAxioms [reached]).run | throwError "failed shared world audit"
+  return ("closureWorldReached", reached)
+
+/-- Instantiate any member of the world at a checked static plan. Reuse the proof arguments of
 the ordinary static claim and check them against this same program and its resolved map. -/
-def staticClaim (ns statics : Name) : Term.TermElabM Unit := do
+private def staticMember (member name statics : Name) : Term.TermElabM Unit := do
   let some proof := (← getConstInfo statics).value? (allowOpaque := true)
     | throwError "no proof for {statics}"
   unless proof.isAppOf ``HeaderRouteClosuresModuleCallRefines.staticRuns do
@@ -283,8 +360,7 @@ def staticClaim (ns statics : Name) : Term.TermElabM Unit := do
   let arg := argumentAt proof
   let source ← arg `refines
   let #[values, typed] := source.getAppArgs | throwError "expected closed terms and their types"
-  let claim := mkApp2 (mkConst (ns ++ `refines_world)) values typed
-  let name := ns ++ `static_runs
+  let claim := mkApp2 (mkConst member) values typed
   forallBoundedTelescope (← inferType claim) (some 3) fun args _ => do
     let #[codes, _, depth] := args | throwError "unexpected world claim"
     let input ← arg `input
@@ -302,8 +378,21 @@ def staticClaim (ns statics : Name) : Term.TermElabM Unit := do
     let application ← mkAppOptM rule (arguments.map (List.lookup · chosen))
     let value ← mkLambdaFVars #[codes, depth] (← instantiateMVars application)
     discard <| addTheorem name (← inferType value) value
-      s!"The calls of the local world from the checked statics of `{statics}`."
+      s!"The calls of `{member}` from the checked statics of `{statics}`."
   let .ok _ ← (auditedAxioms [name]).run | throwError "failed static world audit"
+
+/-- Specialize the local entry at its checked static plan. -/
+def staticClaim (ns statics : Name) : Term.TermElabM Unit :=
+  staticMember (ns ++ `refines_world) (ns ++ `static_runs) statics
+
+/-- The shared program has one plan for every member's tables, including
+callees whose own entry certificate has a different set of statics. -/
+def sharedStatic (ns claim : Name) : Term.TermElabM (Option (String × Name)) := do
+  let statics := ns ++ `refines_initial_statics
+  unless (← getEnv).contains statics do return none
+  let name := claim.appendAfter "_static"
+  staticMember claim name statics
+  return some ("closureWorldStatic", name)
 
 /-- Build a world from the ordinary counted certificate of the entry. -/
 def addClaims (f : Name) (specialize : Bool) :

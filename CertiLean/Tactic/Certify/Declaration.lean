@@ -346,15 +346,19 @@ def initializedClaimHeads (evaluated : Bool) : List Name :=
 
 /-- Recover the call after initialization. The two counted forms fix the continuation
 to `AfterCells.tables`. For the others the predicate alone says nothing about the call,
-so inspect the actual continuation. All three forms use `RunsAfterAt`, which passes
-`nonvoidEntries` to the C function. Reject an arbitrary `AfterCells` predicate. -/
+so inspect the actual continuation, including the code-indexed reader of `BuilderRuns`.
+The recognized readers all use `RunsAfterAt`, which passes `nonvoidEntries` to the C
+function. An arbitrary continuation gives no guarantee about the arguments. -/
 def afterCellsEntry? (head : Name) (arguments : Array Expr) : Option (Name × Array Expr) := do
   if head == ``CountedFilledCellRuns || head == ``CountedEvaluatedCellRuns then
     return (head, arguments)
-  guard ((initializedClaimHeads false).contains head || (initializedClaimHeads true).contains head)
   let after := (← arguments.back?).consumeMData
   let form ← after.getAppFn.constName?
-  guard ([``AfterCells.tables, ``AfterCells.built, ``AfterCells.closures].contains form)
+  if head == ``BuilderRuns then
+    guard ([``ReaderAtCodes.plain, ``ReaderAtCodes.applications].contains form)
+  else
+    guard ((initializedClaimHeads false).contains head || (initializedClaimHeads true).contains head)
+    guard ([``AfterCells.tables, ``AfterCells.built, ``AfterCells.closures].contains form)
   return (form, after.getAppArgs)
 
 /--
@@ -580,6 +584,7 @@ private def addCountedClaims (entry : Before Term.SavedState) (f : Name) (record
     -- Retain the earlier claims, including optional representation claims.
     let checked ← if decided.env.contains (ns ++ `refines_assumed) then
         arrayImage? (ns ++ `refines_assumed) (ns ++ `refines_array_image)
+      else if let some proof ← headerReplay? ns then pure (some proof)
       else if decided.env.contains (ns ++ `refines_reached) then
         countedPaths? certified.refines (ns ++ `refines_counted_paths)
       else if let some proof ← layoutPaths? certified.refines (ns ++ `refines_layout_paths) then
@@ -843,7 +848,8 @@ def certificateSuffixes : List Name :=
     `returnsValue, `module_statics, `cells, `tables_statics, `tables_cells, `refines_cold,
     `body_ready_cold, `initializer_plan, `initializer_runs,
     `direct_units, `once_members, `once_statics, `once_units, `once_inits] ++
-      countedNames ++ [`refines_array_image] ++ Assumed.sources.map (·.appendAfter "_assumed")
+      countedNames ++ [`refines_array_image, `refines_array_steps, `refines_forwarded, `refines_header] ++
+      Assumed.sources.map (·.appendAfter "_assumed")
 
 /-- The components below `f.certified` under which the certification of `f` puts the constants of a
 part of its module: those of a member `g` (`callee.g`), of the initializers of once cells (`init`,

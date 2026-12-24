@@ -31,6 +31,9 @@ In each namespace `computes_witness` also adds `every`: at every argument, every
 CompCert compiles from the translation of the entry program has the behaviour of `computes` at
 that argument (`computesEvery`, from the kernel checks at the one argument; the compile equation
 stays a premise).
+
+For `large`, `wide_witness` also proves `full` and `fullEvery`
+by compiling a second entry that returns the upper half of the same word.
 -/
 
 namespace CertiLean.NatRows
@@ -71,7 +74,7 @@ computes_witness CertiLean.Computes.rankOf
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0) (row := nat)
 
-computes_witness CertiLean.Computes.large
+wide_witness CertiLean.Computes.large
   (call := CertiLean.NatRows.large)
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0) (row := nat)

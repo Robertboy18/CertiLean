@@ -208,6 +208,9 @@ an area that no setter has filled yet. -/
 def scalarsPremise : String :=
   "ScalarHeapReady caller (the scalar fields of every constructor object are at its block)"
 
+/-- The caller has initialized the table of cached values that this claim reads. -/
+def warmPremise : String := "OnceStatics.Warm caller"
+
 /-- The premises that the caller premise `premise` of `EndToEnd.WarmCallRefines` or
 `Closing.WarmModuleCallRefinesAt` states (a function of the reserved blocks, the allocation and
 the memory of the caller world), one for each conjunct of its body, under its binders (`∀ member ∈
@@ -241,7 +244,7 @@ def warmPremises (env : Environment) : Nat → Expr → Array String
                 ``CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics &&
               conjunct.getAppArgs[1]?.any (emptyTable env
               [(``CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.mk, 2)]) then #[]
-          else #["OnceStatics.Warm caller"]
+          else #[warmPremise]
       | some ``CertiLean.CompCert.V318.Concrete.Runtime.ScalarHeapReady => #[scalarsPremise]
       | some ``True => #[]
       | some name =>

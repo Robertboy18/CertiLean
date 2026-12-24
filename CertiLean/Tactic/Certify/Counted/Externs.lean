@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.ContractModule.Profile
+import CertiLean.Tactic.Certify.Counted.Index
 import CertiLean.Tactic.Certify.Route.Claim
 import CertiLean.Tactic.Certify.Verdict.Steps
 
@@ -20,8 +21,23 @@ A module on the counted route may call the operations of the tables of standard 
   evaluations of the kernel: a table that the program does not define at all takes one, the others
   their own checks of the definitions.
 
-It is meta code and states no theorem itself.
+`TablesDefined.restrict` reuses the checked definitions when two callers need
+different sets of operations from the same program.
 -/
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime
+
+/-- The definitions in a program are independent of the caller's memory
+requirements. When the enabled operations change, check just the new list
+of operations that must be absent. -/
+theorem TablesDefined.restrict {need : RouteConfig} {program : CheckedProgram}
+    {excluded : List Lean.Name} (checked : TablesDefined need program excluded)
+    (next : RouteConfig) (omitNames : List Lean.Name)
+    (missing : definesAny (next.missing omitNames) program = false) :
+    TablesDefined next program omitNames :=
+  ⟨checked.nodup, checked.arrays, checked.nats, checked.exacts, checked.runtimeCalls, missing⟩
+
+end CertiLean.CompCert.V318.Concrete.Runtime
 
 namespace CertiLean.Tactic.Certify.CountedRoute
 
@@ -64,11 +80,16 @@ def tablesDefined (evaluation : Evaluation) (needE input program nodup excluded 
     TermElabM Expr := do
   let falseE := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.false)
   let statement ← inferType (mkConst ``TablesDefined.of_checks)
+  -- Use the same index for the missing operations and every absent table.
+  let absentProof (type : Expr) : TermElabM Expr := do
+    let_expr Eq _ lhs _ := type | throwError "unexpected absence check{indentExpr type}"
+    let_expr definesAny symbols p := lhs | throwError "unexpected table test{indentExpr lhs}"
+    return mkApp3 (mkConst ``definesAny_of_indexed) symbols p falseE
   let either (symbols : List String) (type : Expr) (check : TermElabM Expr) : TermElabM Expr := do
     let_expr Or absent present := type | throwError "unexpected premise{indentExpr type}"
     if definesSymbol evaluation symbols then
       return mkApp3 (mkConst ``Or.inr) absent present (← check)
-    return mkApp3 (mkConst ``Or.inl) absent present falseE
+    return mkApp3 (mkConst ``Or.inl) absent present (← absentProof absent)
   let checks (table : Body.ExternTable) : TermElabM Expr :=
     Verdict.definitionChecks table evaluation input program nodup
   let mut arguments := #[needE, program, excluded, nodup]
@@ -89,6 +110,7 @@ def tablesDefined (evaluation : Evaluation) (needE input program nodup excluded 
     (Verdict.tableExternals ``FreshAnswers.Externals ``AnswerOp program evaluation
       (AnswerOp.all.map AnswerOp.symbol))
   arguments := arguments.push (mkApp3 (mkConst ``CallFamily.rec [0]) (.lam name domain body info) fixed answers)
-  return mkAppN (mkConst ``TablesDefined.of_checks) (arguments.push falseE)
+  let missing ← absentProof (← ContractModule.binderAt statement arguments)
+  return mkAppN (mkConst ``TablesDefined.of_checks) (arguments.push missing)
 
 end CertiLean.Tactic.Certify.CountedRoute

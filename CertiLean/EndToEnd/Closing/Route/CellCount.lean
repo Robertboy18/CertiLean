@@ -100,4 +100,102 @@ theorem dropOne_sound {s t : State} {check : Bool} {v : Value}
     exact .taggedChecked i 1 rfl s
   | heap a => exact .genericHeap rfl (release_sound h)
 
+/-- A known-layout release clears a field only after its child has been released.
+Look the parent up again because a child release can change the heap. -/
+def clearField (a : Address) (i : Nat) (s : State) : Option State := do
+  let o ← s.heap a
+  let .constructor fields _ _ := o.payload | none
+  let child ← fields[i]?
+  let t ← release 256 [child] s
+  let parent ← t.heap a
+  let .constructor kept _ _ := parent.payload | none
+  if kept[i]? = some child then
+    some (t.replaceObject a (parent.withObjectField i Value.erased))
+  else none
+
+/-- Both reads of the parent must expose the same child, as in the source field step. -/
+theorem clearField_sound {a : Address} {i : Nat} {s t : State}
+    (h : clearField a i s = some t) : ConstructorReleaseField a i s t := by
+  obtain ⟨o, found, rest⟩ := Option.bind_eq_some_iff.mp h
+  split at rest <;> try contradiction
+  rename_i fields words bytes payload
+  obtain ⟨child, read, rest⟩ := Option.bind_eq_some_iff.mp rest
+  obtain ⟨later, ran, rest⟩ := Option.bind_eq_some_iff.mp rest
+  obtain ⟨parent, kept, rest⟩ := Option.bind_eq_some_iff.mp rest
+  split at rest <;> try contradiction
+  rename_i fields' words' bytes' layout
+  split at rest <;> try contradiction
+  cases rest
+  exact .intro found payload read (release_sound ran) kept layout (by assumption)
+
+/-- Clear the declared prefix in order. No field outside that prefix is traversed. -/
+def clearFields (a : Address) : Nat → Nat → State → Option State
+  | _, 0, s => some s
+  | i, n + 1, s => (clearField a i s).bind (clearFields a (i + 1) n)
+
+/-- A traversal gives all the field steps with their intermediate heaps. -/
+theorem clearFields_sound {a : Address} {i n : Nat} {s t : State}
+    (h : clearFields a i n s = some t) : ConstructorReleaseFields a i n s t := by
+  induction n generalizing s i with
+  | zero => cases h; exact .zero ..
+  | succ _ ih =>
+    obtain ⟨_, head, tail⟩ := Option.bind_eq_some_iff.mp h
+    exact .succ (clearField_sound head) (ih tail)
+
+/-- Shared constructors use the ordinary worklist. Only a single owner may use
+the field count from the compiler and free the parent after the last field. -/
+def dropKnown (s : State) (n : Nat) (v : Value) : Option State := do
+  let .heap a := v | none
+  let o ← s.heap a
+  if o.header.references.isExclusive then
+    let .constructor fields _ _ := o.payload | none
+    if n ≤ fields.length then
+      return (← clearFields a 0 n s).eraseObject a
+    else none
+  else release 256 [v] s
+
+/-- The checked count and heap select the matching known-layout decrement rule. -/
+theorem dropKnown_sound {s t : State} {check : Bool} {v : Value} {n : Nat}
+    (h : dropKnown s n v = some t) : ReferenceDecrement v 1 check false (some n) s t := by
+  cases v with
+  | scalar | tagged => contradiction
+  | heap a =>
+    obtain ⟨o, found, rest⟩ := Option.bind_eq_some_iff.mp h
+    split at rest
+    · rename_i exclusive
+      have one : o.header.references = .singleThreaded 1 := by
+        unfold RefCount.isExclusive at exclusive
+        split at exclusive <;> first | assumption | contradiction
+      split at rest <;> try contradiction
+      rename_i fields words bytes layout
+      split at rest <;> try contradiction
+      obtain ⟨_, run, answer⟩ := Option.bind_eq_some_iff.mp rest
+      cases answer
+      exact .knownExclusive rfl found layout one (by assumption) (clearFields_sound run)
+    · exact .knownShared rfl found (Bool.eq_false_iff.mpr (by assumption)) (release_sound rest)
+
+/-- Persistent decrements have no effect. For ordinary decrements, check the
+emitted count and distinguish the generic and known-layout paths. -/
+def dropRef (s : State) (v : Value) (n : Nat) (check keep : Bool) (known : Option Nat) :
+    Option State :=
+  if keep then some s else if n = 1 then
+    match known with
+    | none => dropOne s check v
+    | some k => dropKnown s k v
+  else none
+
+/-- The evaluator preserves every parameter of the original decrement. -/
+theorem dropRef_sound {s t : State} {v : Value} {n : Nat} {check keep : Bool}
+    {known : Option Nat} (h : dropRef s v n check keep known = some t) :
+    ReferenceDecrement v n check keep known s t := by
+  cases keep
+  · simp only [dropRef, Bool.false_eq_true, ↓reduceIte] at h
+    split at h <;> try contradiction
+    subst n
+    cases known
+    · exact dropOne_sound h
+    · exact dropKnown_sound h
+  · cases h
+    exact .persistent ..
+
 end CertiLean.EndToEnd.CellReplay

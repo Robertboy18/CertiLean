@@ -77,4 +77,17 @@ run_elab do
   let name := ``first?.certified.refines_counted_source
   logInfo m!"{claimPremises env name} {claimAssumptions env [name]}"
 
+/-- The original caller, program and runtime are unchanged. The new proof
+needs no information from the representation hypothesis. -/
+example : type_of% @first?.certified.typed_reached_assumed :=
+  CertiLean.EndToEnd.CountedReachedRuns.mono first?.certified.refines_header
+    (fun _ _ _ => trivial)
+
+/-- info: some ([]) [] -/
+#guard_msgs in
+run_elab do
+  let env ← getEnv
+  let name := ``first?.certified.refines_header
+  logInfo m!"{claimPremises env name} {claimAssumptions env [name]}"
+
 end CertiLeanTest.Certify.Conditional

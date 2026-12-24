@@ -36,6 +36,53 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
+/-- A reader indexed by its closure code map. A heap that already contains closures
+must use the same map during initialization and in the later call. -/
+abbrev ReaderAtCodes := (Name → Value) → AfterCells
+
+/-- Run a reader that makes no closure calls at the given code pointers. -/
+def ReaderAtCodes.plain (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (members : List Closing.Input) (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (globals : GlobalInfo)
+    (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
+    (code : Code .impure) (externs smallTags scalars : Bool) : ReaderAtCodes :=
+  fun codes value reserved world state memory =>
+    RunsAfterAt scalars codes globals base
+      ((Source.Model.routePrims externs smallTags).withWarmCells
+        (Closing.tablesStored pointers cells value))
+      (Closing.TablesWarm members program.input pointers cells value) program projectionIds P
+      function declaration code reserved world state memory
+
+/-- Run a reader at the given code pointers with the foreign call premise at every nesting depth. -/
+def ReaderAtCodes.applications (need : RouteConfig) (base : MpzGhost → Runtime.Interface)
+    (program : CheckedProgram)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (members : List Closing.Input)
+    (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (globals : GlobalInfo)
+    (built : List Name) (P : List (Decl .impure)) (function : Clight.Function)
+    (declaration : Decl .impure) (code : Code .impure) (externs smallTags scalars : Bool) : ReaderAtCodes :=
+  fun codes value reserved world state memory =>
+    ∀ warm : (Block → Prop) → BlockAllocation → Memory.State → Prop,
+      WarmTransport warm → WarmMono warm →
+        (∀ ⦃reserved allocation memory⦄, warm reserved allocation memory →
+          Closing.TablesWarm members program.input pointers cells value reserved allocation
+            memory) →
+          ∀ (calls : Nat → SourceCalls) (depth : Nat),
+            (∀ below ≤ depth,
+              RouteForeignClosuresAt need base program projectionIds codes built warm
+                (calls below) below) →
+              RunsAfterAt scalars codes globals (nestedRouteBase program base (depth + 1))
+                (((Source.Model.routePrims externs smallTags).withWarmCells
+                  (Closing.tablesStored pointers cells value)).withApplyClosure
+                    (MatchedApplyClosure
+                      (gradedCalls
+                        ((Source.Model.routePrims externs smallTags).withWarmCells
+                          (Closing.tablesStored pointers cells value))
+                        globals P built calls depth)))
+                warm program projectionIds P function declaration code reserved world state
+                memory
+
 /-- **The function of a module that builds closures and applies none runs after the initializers**:
 at every code map with the pointers of the program (`CodePointers`), where `context` is the function
 table of the module, from every memory reached from the one that the initializers leave where the
@@ -51,11 +98,8 @@ def AfterCells.built (base : MpzGhost → Runtime.Interface) (program : CheckedP
   fun value reserved world state memory =>
     (scalars = true → ScalarHeapReady world state memory) ∧
       ∀ codes : Name → Value, CodePointers program context codes →
-        RunsAfterAt scalars codes globals base
-          ((Source.Model.routePrims externs smallTags).withWarmCells
-            (Closing.tablesStored pointers cells value))
-          (Closing.TablesWarm members program.input pointers cells value) program projectionIds P
-          function declaration code reserved world state memory
+        ReaderAtCodes.plain base program projectionIds members pointers cells globals
+          P function declaration code externs smallTags scalars codes value reserved world state memory
 
 /-- **The function of a module that applies closures runs after the initializers**, under the
 premise of its claim (`RouteClosuresModuleCallRefines`) on the closures of functions other than
@@ -77,25 +121,8 @@ def AfterCells.closures (need : RouteConfig) (base : MpzGhost → Runtime.Interf
   fun value reserved world state memory =>
     (scalars = true → ScalarHeapReady world state memory) ∧
       ∀ codes : Name → Value, CodePointers program context codes →
-        ∀ warm : (Block → Prop) → BlockAllocation → Memory.State → Prop,
-          WarmTransport warm → WarmMono warm →
-            (∀ ⦃reserved allocation memory⦄, warm reserved allocation memory →
-              Closing.TablesWarm members program.input pointers cells value reserved allocation
-                memory) →
-              ∀ (calls : Nat → SourceCalls) (depth : Nat),
-                (∀ below ≤ depth,
-                  RouteForeignClosuresAt need base program projectionIds codes built warm
-                    (calls below) below) →
-                  RunsAfterAt scalars codes globals (nestedRouteBase program base (depth + 1))
-                    (((Source.Model.routePrims externs smallTags).withWarmCells
-                      (Closing.tablesStored pointers cells value)).withApplyClosure
-                        (MatchedApplyClosure
-                          (gradedCalls
-                            ((Source.Model.routePrims externs smallTags).withWarmCells
-                              (Closing.tablesStored pointers cells value))
-                            globals P built calls depth)))
-                    warm program projectionIds P function declaration code reserved world state
-                    memory
+        ReaderAtCodes.applications need base program projectionIds members pointers cells globals
+          built P function declaration code externs smallTags scalars codes value reserved world state memory
 
 variable {need : RouteConfig} {base : MpzGhost → Runtime.Interface} {program : CheckedProgram}
   {context : Direct.Context} {projectionIds : ProjectionHeaderClight.Identifiers}

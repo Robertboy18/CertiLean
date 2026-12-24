@@ -54,10 +54,30 @@ theorem bytes_inj {s t : String} : bytes s = bytes t ↔ s = t := by
   · intro equality
     rw [equality]
 
+/-- Compare the bytes one at a time, stopping at the first differing byte.
+The kernel reduces one list recursor per pair without constructing a decision per tail. -/
+noncomputable def equalBytes : List UInt8 → List UInt8 → Bool :=
+  List.rec (motive := fun _ => List UInt8 → Bool)
+    (fun ys => ys.casesOn true (fun _ _ => false))
+    (fun x _ next ys => ys.casesOn false (fun y rest => x.toNat == y.toNat && next rest))
+
+/-- The comparison succeeds exactly for equal lists. -/
+theorem equalBytes_iff (xs ys : List UInt8) : equalBytes xs ys = true ↔ xs = ys := by
+  induction xs generalizing ys <;> cases ys <;> simp_all [equalBytes, UInt8.toNat_inj]
+
+/-- The original decision for compiled code. -/
+def decideBytes (xs ys : List UInt8) : Bool := decide (xs = ys)
+
+/-- Compiled code uses the ordinary boolean comparison of byte lists. -/
+@[csimp] theorem equalBytes_eq : equalBytes = decideBytes := by
+  funext xs ys
+  rw [Bool.eq_iff_iff, equalBytes_iff, decideBytes, decide_eq_true_eq]
+
 /-- The decidable equality of strings by their UTF-8 bytes. -/
 @[instance_reducible]
 def decEq : DecidableEq String := fun s t =>
-  decidable_of_iff (bytes s = bytes t) bytes_inj
+  decidable_of_iff (equalBytes (bytes s) (bytes t) = true)
+    ((equalBytes_iff _ _).trans bytes_inj)
 
 /-- The byte comparison `decEq` is the decidable equality `instDecidableEqString` of strings. -/
 theorem decEq_eq : decEq = instDecidableEqString := by

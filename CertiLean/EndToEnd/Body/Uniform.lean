@@ -176,6 +176,7 @@ theorem BodyModule.checkCall_congr (agree : p₁.Agree p₂) (module : BodyModul
     (declaration : LetDecl .impure) (next : Code .impure) :
     module.checkCall p₁ P callee₁ index declaration next =
       module.checkCall p₂ P callee₂ index declaration next := by
+  letI := identifierEq
   simp only [BodyModule.checkCall, BodyModule.checkCallAt, BodyModule.checkCallUsing, directContext, function,
     CallTarget.checkExtern_congr agree]
 
@@ -250,6 +251,7 @@ theorem ArrayCallees.checkCall_congr (callees : ArrayCallees program)
     (declaration : LetDecl .impure) (next : Code .impure) :
     callees.checkCall callee₁ P declaration next =
       callees.checkCall callee₂ P declaration next := by
+  letI := identifierEq
   simp only [ArrayCallees.checkCall, checkExternCall, directContext, function]
 
 /-- `NatCallOp.checkCall` takes the same value at callees with the same emitter context and
@@ -260,6 +262,7 @@ theorem _root_.CertiLean.Source.Model.NatCallOp.checkCall_congr
     (declaration : LetDecl .impure) (next : Code .impure) :
     Source.Model.NatCallOp.checkCall program callee₁ P declaration next =
       Source.Model.NatCallOp.checkCall program callee₂ P declaration next := by
+  letI := identifierEq
   simp only [Source.Model.NatCallOp.checkCall, checkExternCall, directContext, function]
 
 /-- `ExactOp.checkCall` takes the same value at callees with the same emitter context and lowered
@@ -270,6 +273,7 @@ theorem _root_.CertiLean.Source.Model.ExactOp.checkCall_congr
     (declaration : LetDecl .impure) (next : Code .impure) :
     Source.Model.ExactOp.checkCall program callee₁ P declaration next =
       Source.Model.ExactOp.checkCall program callee₂ P declaration next := by
+  letI := identifierEq
   simp only [Source.Model.ExactOp.checkCall, checkExternCall, directContext, function]
 
 /-- The exact primitive target check reads the emitter context and lowered function. -/
@@ -278,6 +282,7 @@ theorem PresentedPrimitiveTargetData.checkCall_congr (data : PresentedPrimitiveT
     (function : callee₁.lowered.function = callee₂.lowered.function) (P : List (Decl .impure))
     (declaration : LetDecl .impure) (next : Code .impure) :
     data.checkCall callee₁ P declaration next = data.checkCall callee₂ P declaration next := by
+  letI := identifierEq
   simp only [PresentedPrimitiveTargetData.checkCall, checkExternCall, directContext, function]
 
 /-- `ByteArrayOp.checkCall` takes the same value at callees with the same emitter context and
@@ -288,6 +293,7 @@ theorem _root_.CertiLean.Source.Model.ByteArrayOp.checkCall_congr
     (declaration : LetDecl .impure) (next : Code .impure) :
     Source.Model.ByteArrayOp.checkCall program callee₁ P declaration next =
       Source.Model.ByteArrayOp.checkCall program callee₂ P declaration next := by
+  letI := identifierEq
   simp only [Source.Model.ByteArrayOp.checkCall, Source.Model.RuntimeTable.checkCall, Source.Model.CallFamily.checkCall,
     checkExternCall, directContext, function]
 
@@ -300,6 +306,7 @@ theorem checkFamilyCall_congr
     (declaration : LetDecl .impure) (next : Code .impure) :
     checkFamilyCall selected callee₁ P declaration next =
       checkFamilyCall selected callee₂ P declaration next := by
+  letI := identifierEq
   simp only [checkFamilyCall, Source.Model.CallFamily.checkCall, checkExternCall,
     directContext, function]
 

@@ -6,9 +6,8 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Counted.Pointed
 import CertiLean.Tactic.Certify.Decision
 import CertiLean.Base.Attempt
-import CertiLean.EndToEnd.Closing.Closure.Accumulator
+import CertiLean.EndToEnd.Closing.Closure.Execution
 import CertiLean.EndToEnd.Closing.Closure.TailsHeader
-import CertiLean.EndToEnd.Closing.Closure.ForwardRoots
 
 /-! # Checked switches on the forwarded arguments of a loop -/
 
@@ -77,6 +76,22 @@ private def pathWrapper (xs : Array Expr) (raw : Expr) : MetaM Expr := do
   let arity ← mkEqRefl (← mkAppM ``Array.size #[a[22]!])
   mkLambdaFVars xs (← mkAppM ``PathWrapper.roots #[wrapper, fits, arity, ← mkEqRefl on])
 
+/-- Reuse the path proof and the two checked equations of the original
+wrapper to recover the argument evaluation inside the proof. -/
+private def execution (paths : Name) (xs : Array Expr) (raw : Expr) : MetaM Expr := do
+  let proof := mkAppN (mkConst paths) xs
+  let (rule, args) := raw.getAppFnArgs
+  if rule == ``CaseWrapperRefines.accumulator then
+    let (_, a) := args[18]!.getAppFnArgs
+    return ← mkLambdaFVars xs (← mkAppM ``AccumulatorRuns.execution
+      #[proof, a[33]!, a[35]!, a[38]!, a[39]!])
+  let a := if rule == ``Closing.Input.LineCalleeReady.closureWrapper then args
+    else args.extract 1 args.size
+  let suffix := if rule == ``Closing.Input.LineCalleeReady.wrapperThen then a[23]!
+    else mkApp2 (mkConst ``Code.return) (mkConst ``Purity.impure) a[23]!
+  mkLambdaFVars xs (← mkAppM ``ForwardedRuns.execution
+    #[proof, a[21]!, suffix, a[a.size - 4]!, a[a.size - 3]!])
+
 /-- Replay a forwarding certificate on reached roots. Unsupported shapes or
 failed checks leave the original theorems and diagnostics in place. -/
 def countedPaths? (original name : Name) : TermElabM (Option (KernelCost × Array Name × Nat)) := do
@@ -93,7 +108,21 @@ def countedPaths? (original name : Name) : TermElabM (Option (KernelCost × Arra
     let .ok axioms ← (auditedAxioms [name]).run | return none
     let size ← declarationSize [name]
     Core.checkMaxHeartbeats "forwarding claim"
-    return some (cost, axioms, size))
+    let next := name.getPrefix ++ `refines_forwarded
+    let some extra ← attemptOr (keep := Option.isSome) (do
+      let run ← lambdaTelescope val fun xs raw => execution name xs raw
+      let checked ← addTheorem next (← inferType run) run
+        "Source execution determines the forwarded values and the roots for the Clight call."
+      let .ok used ← (auditedAxioms [next]).run | return none
+      let nodes ← declarationSize [next]
+      Core.checkMaxHeartbeats "forwarding execution"
+      return some (checked, used, nodes))
+      (fun error => do
+        trace[CertiLean.kernel] "no execution for {original}: {error.toMessageData}"
+        return none) | return some (cost, axioms, size)
+    let (checked, used, nodes) := extra
+    return some (⟨cost.heartbeats + checked.heartbeats, cost.milliseconds + checked.milliseconds⟩,
+      (axioms ++ used).toList.eraseDups.toArray, size + nodes))
     fun error => do
       trace[CertiLean.kernel] "no forwarding claim for {original}: {error.toMessageData}"
       return none

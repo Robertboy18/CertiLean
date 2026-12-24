@@ -277,14 +277,19 @@ run_meta
 run_cmd Elab.Command.liftTermElabM do
   let ns := ``applied ++ `localWorld
   discard <| RouteWorld.localClaims ``applied ns ``applied.certified.refines
+  RouteWorld.callerClaim ns ``applied.certified.refines_graph true
+  RouteWorld.callerClaim ns ``applied.certified.refines_built false
   RouteWorld.staticClaim ns ``applied.certified.refines_initial_statics
+  let (role, reached) ← RouteWorld.sharedCaller ns (ns ++ `refines_world)
   let env ← getEnv
   let premises := fun n => (CertiLeanCertify.claimReport env n).1
-  unless premises (ns ++ `program_runs) == some #["StaticValues.PlacedAt caller"] &&
+  unless role == "closureWorldReached" && premises reached == some #["StaticValues.PlacedAt caller"] &&
+      premises (ns ++ `program_runs) == some #["StaticValues.PlacedAt caller"] &&
+      premises (ns ++ `graph_runs) == some #[] &&
       premises (ns ++ `static_runs) == some #[] &&
       premises ``applied.certified.refines_initial_statics == some #[CertiLeanCertify.nestedClosuresPremise] do
     throwError "unexpected static world premises"
 
-#assert_axioms applied.localWorld.static_runs
+#assert_axioms applied.localWorld.static_runs applied.localWorld.graph_runs applied.localWorld.held_runs
 
 end CertiLeanTest.Certify.StaticInitial

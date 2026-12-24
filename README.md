@@ -176,10 +176,11 @@ does not expose, as with `Lean.Json.Parser.anyCore`.
 [Inspect the compiler proof and tune the search](docs/COVERAGE.md#how-the-decision-proof-works)
 or [follow a supported entry to assembly](#down-to-assembly).
 
-[Recheck the exported proofs with Comparator](audit/comparator/README.md). On Lean 4.37.0,
-all six checks in `lake comparator --paranoid` accepted three `certified_decide` proofs,
-including a Clight replay. The only permitted axioms were `propext`, `Classical.choice`
-and `Quot.sound`.
+[Try the replacements in Comparator](audit/comparator/README.md). On Lean 4.37.0,
+all six checkers accepted **122 proofs in each mode** against independently proved
+statements. These cover 116 Lean test goals and six goals from five public projects.
+The default mode produced 84 compiler certificates. Try `tree` for balanced trees,
+`ack` for nested recursion or `11773-0` for array folds.
 
 ### How often can `certified_decide` replace `native_decide`?
 
@@ -212,11 +213,11 @@ The Lean 4.37.0 [census](docs/COVERAGE.md) counts **11,470 eligible names**.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 7,851 (68.45%) | 2,345 of these rely on correct runs of closures passed as arguments |
-| Initializers | 59 | The proof requires the initializers of the function’s once cells to terminate |
+| Green | 8,606 (75.03%) | 2,676 of these rely on correct runs of closures passed as arguments |
+| Initializers | 29 | The proof requires the initializers of the function’s once cells to terminate |
 | Assumed | 637 | One or more registered assumptions |
-| Conditional | 1,796 | Other premises remain or the claim is unclassified |
-| Red | 1,127 | No certificate |
+| Conditional | 1,141 | Other premises remain or the claim is unclassified |
+| Red | 1,057 | No certificate |
 | Missing | 0 | The name is missing from its module’s report |
 
 The verdict describes a function within its stated scope. A proof about assembly needs
@@ -238,6 +239,10 @@ that program are outside the proof; `certified_decide +native` trusts them for o
   integer result up to 32 bits, the only assembly behavior is termination with the encoded value of
   `f a` and an empty trace. A [witness](Asm/CertiLeanAsm/Witness/Computes.lean) discharges these
   premises for a particular call. `computesEvery` still requires successful compilation at each argument.
+- [`wide_witness`](Asm/CertiLeanAsm/Wide.lean) proves a full 64-bit result for a supported
+  `UInt64`, `USize` or tagged `Nat` call. Two compiled entries make the same call. Each returns
+  one half of the word. For [`addLong 2000000000`](Asm/CertiLeanAsm/Witness/ComputesCalls.lean),
+  the two halves give `705032704 + 1 × 2^32 = 5000000000`.
 - [`CertiLean.headline`](Asm/CertiLeanAsm/Headline.lean) starts from a checked run at fixed arguments.
   It proves the assembly returns the checked word. Relating that word to `f a` requires a separate proof.
 - `CertiLean.Lockstep.clightAgrees` connects the two Clight semantics. The
@@ -248,7 +253,7 @@ that program are outside the proof; `certified_decide +native` trusts them for o
   from the baseline corpus. Two rows dropped out, one missing declaration and one unsupported cold call.
   This inventory is separate from the progress census and counts targets in source, pending a fresh audit.
 - [Open work](docs/ROADMAP.md) includes external calls such as `malloc`, general heap objects
-  and full 64-bit results. For `UInt64` and `USize`, the current entry returns the low 32 bits.
+  and returning a full 64-bit word in one assembly execution.
 
 ### Optional assembly packages
 

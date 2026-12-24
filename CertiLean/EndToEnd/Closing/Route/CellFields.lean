@@ -71,8 +71,12 @@ def decode (ty : Expr) (bs : List UInt8) : Option Scalar :=
   else if Closing.Pack.wordTyped (.uint64 0) ty then some (.uint64 (word 8).toUInt64)
   else none
 
-/-- Project an object field or a typed scalar from a constructor. -/
+/-- Read a reference-count flag, an object field or a typed scalar. -/
 def project (s : State) (ty : Expr) : LetValue .impure → Option Value
+  | .isShared x => do
+    let .heap ptr ← s.read x | none
+    let o ← s.heap ptr
+    return .scalar (.uint8 o.header.references.sharedFlag)
   | .oproj i x => do
     let (vs, _, _) ← fields s x
     vs[i]?
@@ -92,6 +96,11 @@ theorem project_sound {s : State} {ty : Expr} {rhs : LetValue .impure} {v : Valu
     EvalLet (model p) s ty rhs s v := by
   unfold project at h
   split at h
+  · obtain ⟨_, read, rest⟩ := Option.bind_eq_some_iff.mp h
+    split at rest <;> try contradiction
+    obtain ⟨o, found, result⟩ := Option.bind_eq_some_iff.mp rest
+    cases result
+    exact .isShared read (.heap found)
   · obtain ⟨⟨vs, ws, bs⟩, found, read⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨a, o, ptr, heap, payload⟩ := fields_sound found
     exact .objectProjection ptr (.constructor heap payload read)

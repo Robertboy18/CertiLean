@@ -319,6 +319,39 @@ def ofModule (tied : (need.drops || need.closures) = true)
   tied := tied
   silent := silent
 
+/-- Discharge the callback hypothesis of a caller certificate at the program's resolved
+symbols. Calls already justified by partial applications remain the caller's responsibility.
+The same evidence works for every placement satisfying the module tables. -/
+theorem moduleCallbacks (tied : (need.drops || need.closures) = true)
+    (silent : ∀ ghost, ∀ trace : (base ghost).Trace, trace = (base ghost).emptyTrace)
+    {context : Direct.Context} {members : List Closing.Input}
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
+    {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)} {externs smallTags : Bool}
+    {functions : Name → Option Clight.Function}
+    (claims :
+      ∀ declaration ∈ P, ∀ {code : Code .impure}, declaration.value = .code code →
+        ∀ {function : Clight.Function}, functions declaration.name = some function →
+          RouteClosuresModuleCallRefines need base program context projectionIds members pointers
+            cells value globals built P function declaration code externs smallTags)
+    (names : List Name)
+    (closureCode :
+      ∀ codes, CodePointers program context codes →
+        Closing.BuiltCode program Runtime.Interface.empty functions P codes names)
+    (other : Name → Value) (depth : Nat) :
+    ∀ below ≤ depth, RouteForeignClosuresAt need base program projectionIds
+      (codePointerMap program context other) built
+      (Closing.TablesWarm members program.input pointers cells value)
+      ((ofModule tied silent claims names closureCode).calls below) below := by
+  intro below _
+  refine RouteForeignClosuresAt.except ?_ (List.nil_subset _)
+  refine (ofModule tied silent claims names closureCode).closuresRun ?_
+    (Closing.tablesWarm_transport _ _ _ _ _) (Closing.tablesWarm_mono _ _ _ _ _) ?_ below
+  · rintro _ ⟨_, _, _, _, _, _, _, rfl⟩
+    exact codePointers_codePointerMap program context other
+  · rintro _ _ _ held _ ⟨_, _, _, _, _, _, _, rfl⟩
+    exact held
+
 /-- **The functions of a module refine over the closures of their own module**
 (`World.ofModule`), with no premise on closures: at every code map with the pointers of the program
 and every nesting depth, from the callers with the closed terms of the module in place, every

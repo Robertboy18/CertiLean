@@ -27,16 +27,26 @@ In each namespace `computes_witness` also adds `every`: at every argument, every
 CompCert compiles from the translation of the entry program has the behaviour of `computes` at
 that argument (`computesEvery`, from the kernel checks at the one argument; the compile equation
 stays a premise).
+
+For `scrambleHash`, `wide_witness` also proves `full` and `fullEvery`
+by compiling a second entry that returns the upper half of the same word.
 -/
 
 open CertiLean.EmitC
 
-computes_witness CertiLean.Core.scrambleHash
+wide_witness CertiLean.Core.scrambleHash
   (call := Std.DHashMap.Internal.scrambleHash 5)
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0)
 
 computes_witness CertiLean.Core.toAsciiLower
+  (call := UInt8.toAsciiLower 65)
+  (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
+  (temp := LP64ClightContext.freshIdentifier 0)
+
+/-- error: wide_witness: expected a closing input with a UInt64, USize or tagged Nat result -/
+#guard_msgs in
+wide_witness CertiLean.Core.narrow
   (call := UInt8.toAsciiLower 65)
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0)

@@ -38,6 +38,9 @@ argument list is an `if` on the argument. The command passes every kernel check 
 `computes`, then stops at `every`: at a variable argument the argument list does not reduce, so
 its Clight types are not those at `true` by definitional equality (the premise `types` of
 `computesEvery`).
+
+For `addLong`, `wide_witness` also proves `full` and `fullEvery`
+by compiling a second entry that returns the upper half of the same word.
 -/
 
 namespace CertiLean.Calls
@@ -100,7 +103,7 @@ computes_witness CertiLean.Computes.addPair
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0)
 
-computes_witness CertiLean.Computes.addLong
+wide_witness CertiLean.Computes.addLong
   (call := CertiLean.Calls.addLong 2000000000)
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0) (row := uint64)

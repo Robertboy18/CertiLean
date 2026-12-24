@@ -56,14 +56,17 @@ publication chain has a missing imported helper, or when its publication order r
 other modules. When there are several imports, link just
 the helper requested by this proof. Keep the link if it proves publication or supplies an
 evaluated initializer proof that removes the caller premises and retains the argument coverage
-and public claims of the local certificate (`betterLinkedCells`).
+and public claims of the local certificate (`betterLinkedCells`). This last check also
+applies when the counted pass first proves a conditional reader after the earlier
+routes failed, and its linked pass can evaluate the missing initializers.
 Each step of the second decision runs under a limit of heartbeats (`--linked-heartbeats <n>`, in
 thousands, default 300000, 0 for no limit), which counts the kernel's checks of the step with the
 rest of its work: a check of certify's does not start once the limit is spent, has a sixth of what
 is left of it for its steps and at least 1,000 steps, as the kernel allocates three to five small
 objects a step, and is followed by a check of the limit. A step that reaches the limit ends the
 second decision. With the default options only, after every pass has failed, a linked counted
-body that hit a deterministic kernel timeout gets one further attempt on its own. All steps
+body that hit a deterministic timeout during elaboration or kernel checking gets one further
+attempt on its own. All steps
 of this attempt share twice the default allowance, including the kernel checks. Supplying
 `--linked-heartbeats` disables it. The steps of the second decision of a publication share one allowance from its
 start, with their kernel checks and the attempts that fail and are dropped (the forms that
@@ -334,12 +337,18 @@ When an entry has a counted proof and callable members, certify attempts a `loca
 claim for calls among the model-callable members of the entry’s own program.
 The listed claim `localWorldReached` specializes it to complete placements with the
 program's resolved code pointers. With a checked static plan, `localWorldStatic`
-also covers its initial memory. These claims keep the ordinary verdict and its
-open callback hypotheses intact. Neither extends to calls of arbitrary foreign code.
+also covers its initial memory. `localWorldGraph` and `localWorldHeld` discharge
+callbacks of that world on finite caller graphs and held heaps respectively.
+These claims keep the ordinary verdict and its open callback hypotheses intact.
+None extends to calls of arbitrary foreign code.
 
 With `--world`, certify also attempts one counted proof for the module, including boxed
 entries and compiler helpers. A function with a closure hypothesis gets a separate claim
-over the model-callable members of that program when the proof succeeds. Membership does
+over the model-callable members of that program when the proof succeeds.
+For a table-free program, `closureWorldGraph` covers finite caller graphs with
+callbacks from the shared program. With tables, `closureWorldReached` keeps the
+table requirements at complete caller placements. A checked static plan gives
+`closureWorldStatic` from the plan's initial memory and its placements. Membership does
 not predict which function Lean partially applies. The JSON object `closureWorld` gives
 the claim, world, members, scope and separate premises, including the shared tables even
 when only another member reads closed terms. With `--statements` the role `closureWorld`
@@ -897,6 +906,26 @@ private def decisionLimit? (error : IO.Error) : IO (Option String) := do
   let .userError text := error | return none
   return if (← kernelLimitMessages).contains text then some text else none
 
+/-- Both the original decision and a late reader charge publication work
+against the same per-module allowance. -/
+private structure LinkedPass where
+  context : Context
+  source : Environment
+  publications : IO.Ref Retries
+  budget : Nat
+
+/-- Bound the retry by the remaining module budget. The size estimate only
+controls access to the reserve and never enters the claim. -/
+private def LinkedPass.limit? (link : LinkedPass) (context : Context) (env : Environment)
+    (name : Name) (step : Nat) (timings : Bool) : IO (Option (Nat × Nat)) := do
+  let size := (← context.run env (Compiler.LCNF.collectUsedDecls #[name])).1.1.size
+  if let some limit := (← link.publications.get).limit? link.budget size step then
+    return some (size, limit)
+  link.publications.modify (·.skip)
+  if timings then
+    IO.eprintln s!"certify: {name} keeps its first verdict: the publication budget is spent"
+  return none
+
 /-- The verdict of `name` with the last passes (`certifyRecordedWithMembers`) after its whole old
 verdict: `old seen`, the decision of `name` at `.old seen` with every fallback of the caller after
 it (the rerun with the module's proof of the residual in `generateVerdict`, and for a function of
@@ -905,15 +934,18 @@ when that verdict is a rejection and `seen` marks a pass whose test holds, `deci
 `.passes seen` from `certifying` with the names copied and adapted before `old`, in its own
 heartbeats (`Context.run`). When these passes reject `name` too and the linked retry of `old` marked
 the pass `counted` or `applied` in its second list, these two alone decide `name` with the functions
-of other modules linked (`linking?`: the context of a linked retry and the environment it links
-from). The result is the first verdict that certifies `name`, with its linked functions, else that
+of other modules linked (`linking?`: the context, source and publication budget of a linked
+retry). A local proof that needs warm cells can also improve by linking the counted pass,
+subject to the same budget and preservation check as a publication. The result is the first
+certification, with any such improvement and its linked functions, else that
 of `old` with the names `old` copied and adapted and with the reasons of the passes
 (`Rejection.passes`), of those with linked functions too (`PassRejection.linked`). So a function
 that `old` certifies keeps its verdict, and every route of `old` runs before any pass. With
 `timings`, the passes it decides `name` at. -/
 private def decideLast (context : Context) (moduleEnv : Environment) (provenance : Provenance)
     (certifying : Option Environment) (copied adapted : IO.Ref NameSet) (existing : Array Name)
-    (name : Name) (timings retryCounted : Bool) (linking? : Option (Context × Environment))
+    (name : Name) (timings retryCounted : Bool)
+    (linking? : Option LinkedPass)
     (old : Verdict.Last.Seen → Verdict.Last.Seen → IO (Verdict × Option Environment × Array Name)) :
     IO (Verdict × Option Environment × Array Name) := do
   let copiedBefore ← copied.get
@@ -926,8 +958,49 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
   let adaptedAfter ← adapted.get
   let linkedRef ← IO.mkRef (#[] : Array Name)
   let mut tried := first.passes
-  let attempts := (context, none, seen) :: (linking?.map fun (retry, source) =>
-    (retry, some (linkedRef, source, none), linkedSeen)).toList
+  -- The old linked attempt already established that this counted pass is
+  -- applicable. Only spend its allowance on a local reader with unproved
+  -- initialization. Restore both sets of names whenever the local proof wins.
+  let closeReader (c : Certified) (original : Environment) :
+      IO (Option (Certified × Environment)) := do
+    let some link := linking? | return none
+    let some before := certifying | return none
+    let marks := (← linkedSeen.get).filter fun mark => mark.1 == .counted && mark.holds
+    if marks.isEmpty || original.contains (name ++ `certified.refines_initial_cells) then return none
+    let some info := original.find? c.refines | return none
+    let some form := claimFormOf? original c.refines info.type | return none
+    unless form.premises.contains warmPremise do return none
+    let some (size, limit) ← link.limit? context moduleEnv name link.context.maxHeartbeats timings
+      | return none
+    let localCopies ← copied.get
+    let localAdapted ← adapted.get
+    let start ← allHeartbeats
+    let attempt : IO (Option (Certified × Environment)) := do
+      let retry := { link.context with maxHeartbeats := limit, start := some (← IO.getNumHeartbeats) }
+      copied.set copiedBefore
+      adapted.set (localAdapted.erase name)
+      let (.certified candidate, some next) ← decideFunction retry moduleEnv provenance
+        certifying copied adapted existing name (some (linkedRef, link.source, none))
+        (.passes (← IO.mkRef marks)) | return none
+      let newCopies ← copied.get
+      unless (← retry.run next (betterLinkedCells name c.refines candidate.refines
+          before original localCopies newCopies)).1 do return none
+      return some (candidate, next)
+    let found ← try attempt catch error =>
+      let some _ ← decisionLimit? error | throw error
+      pure none
+    let used := (← allHeartbeats) - start
+    let accepted := found.isSome && (limit == 0 || used < limit)
+    link.publications.modify (·.add size used accepted)
+    if timings then
+      IO.eprintln s!"certify: {name} linked counted reader spent {used / 1000}k heartbeats, kept {accepted}"
+    if accepted then return found
+    copied.set localCopies
+    adapted.set localAdapted
+    linkedRef.set #[]
+    return none
+  let attempts := (context, none, seen) :: (linking?.map fun link =>
+    (link.context, some (linkedRef, link.source, none), linkedSeen)).toList
   for (context, linking, seen) in attempts do
     let marks ← seen.get
     let passes := ((marks.filter (·.holds)).map (·.1.text)).eraseDups
@@ -949,17 +1022,23 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
     let together (phase reason : String) : PassRejection :=
       { pass := ", ".intercalate passes, phase, reason }
     let rejected ← match passed with
-      | .ok (.certified c, passedEnv) => return (.certified c, passedEnv, ← linkedRef.get)
+      | .ok (.certified c, passedEnv) =>
+        if let (none, some original) := (linking, passedEnv) then
+          if let some (better, next) ← closeReader c original then
+            return (.certified better, some next, ← linkedRef.get)
+        return (.certified c, passedEnv, ← linkedRef.get)
       | .ok (.rejected why, _) =>
         pure (if why.passes.isEmpty then #[together why.phase why.reason] else why.passes)
       | .error limit => pure #[together runtimePhase limit]
-    -- A late kernel timeout can leave a checked translation and most entry
-    -- proofs behind. Retry only this pass, once, in a fresh environment.
+    -- The limit can be reached in the kernel or while elaborating the next
+    -- check. Recognize both diagnostics, so making one check faster cannot
+    -- lose a retry by moving the timeout into elaboration.
     -- A failed retry keeps every earlier diagnostic. Charge even failed
     -- checks against a single allowance shared by the entire attempt.
     if retryCounted && linking.isSome && rejected.any (fun r =>
-        r.pass == "counted" && r.phase == "G (counted route)" &&
-          r.reason == "(kernel) deterministic timeout") then
+        r.pass == "counted" && (
+          (r.phase == "G (counted route)" && r.reason == "(kernel) deterministic timeout") ||
+          (r.phase == runtimePhase && r.reason.startsWith "(deterministic) timeout at "))) then
       let onlyCounted ← IO.mkRef (marks.filter (·.1 == .counted))
       let allowance := retryLimit context.maxHeartbeats
       if timings then
@@ -1002,25 +1081,45 @@ private def checkLocalWorld? (context : Context) (env : Environment) (name code 
           IO.eprintln s!"certify: {name} local world over statics: {error}"
           pure checked
       else pure checked
+    let mut checked := checked
+    for (suffix, graph) in [(`refines_built, false), (`refines_graph, true)] do
+      let caller := ns ++ suffix
+      if added.contains caller then
+        try
+          checked := (← context.run checked (RouteWorld.callerClaim dest caller graph)).2
+        catch error =>
+          IO.eprintln s!"certify: {name} local world for {suffix}: {error}"
+    unless checked.contains (dest ++ `graph_runs) do
+      try
+        checked := (← context.run checked (RouteWorld.graphOfWorld dest
+          (dest ++ `refines_world) (dest ++ `graph_runs))).2
+      catch error =>
+        IO.eprintln s!"certify: {name} local world over caller graphs: {error}"
     return some ({ claim := dest ++ `refines_world, world := dest ++ `world, functions, adapted },
       checked)
   catch error =>
     IO.eprintln s!"certify: {name} local world: {error}"
     return none
 
-/-- Only include a static specialization proved in the branch of this entry. -/
+/-- Only include a specialization proved in the branch of this entry. -/
 private def localRuns (before checked : Environment) (domain : ClosureWorldDomain) :
     List (String × Name) :=
   let ns := domain.world.getPrefix
-  let statics := ns ++ `static_runs
   [("localWorldReached", ns ++ `program_runs)] ++
-    if !before.contains statics && checked.contains statics then [("localWorldStatic", statics)]
-    else []
+    [("localWorldStatic", `static_runs), ("localWorldGraph", `graph_runs),
+      ("localWorldHeld", `held_runs)].filterMap fun (role, suffix) =>
+        let name := ns ++ suffix
+        if !before.contains name && checked.contains name then some (role, name) else none
 
 /-- The placement condition and resolved symbols of an additional world claim. -/
-private def localScope (domain : ClosureWorldDomain) (claim : String × Name) : Name × String :=
-  let memory := if claim.1 == "localWorldStatic" then staticObjectsScope else
-    ", only at CompleteFrom memories reached from initial worlds with statics by reserved \
+private def localScope (env : Environment) (domain : ClosureWorldDomain)
+    (claim : String × Name) : Name × String :=
+  let memory := if ["localWorldStatic", "closureWorldStatic"].contains claim.1 then
+    staticObjectsScope else
+    if ["localWorldGraph", "localWorldHeld", "closureWorldGraph"].contains claim.1 then
+      ", " ++ ((claimReport env claim.2).2.dropSuffix ".").toString
+    else
+      ", only at CompleteFrom memories reached from initial worlds with statics by reserved \
       stores, closure placements and constructor placements with all scalar and size_t fields set"
   (claim.2, s!"Only closures of {domain.world}, using codePointerMap for program symbols and \
     any fallback elsewhere. Same nested runtime as {domain.claim}{memory}.")
@@ -1057,8 +1156,30 @@ def moduleWorld (context : Context) (moduleEnv certifying : Environment)
     let statements? ← entry.statements?.mapM fun rows => do
       let (row, _) ← context.run worldEnv <| liftM (Statement.observe "closureWorld" claim)
       return rows.push row
-    return { entry with statements?, closureWorld? := some {
-      claim, world := ns ++ `world, functions, adapted := evaluated.isCut } }
+    let domain : ClosureWorldDomain :=
+      { claim, world := ns ++ `world, functions, adapted := evaluated.isCut }
+    let entry := { entry with statements?, closureWorld? := some domain }
+    try
+      let (role, checked) ← context.run worldEnv (RouteWorld.sharedCaller ns claim)
+      let (extra, checked) ← if role.1 == "closureWorldReached" then do
+          try
+            context.run checked (RouteWorld.sharedStatic ns claim)
+          catch error =>
+            IO.eprintln s!"certify: {entry.name} shared world statics: {error}"
+            pure (none, checked)
+        else pure (none, checked)
+      let roles := role :: extra.toList
+      let statements? ← entry.statements?.mapM fun rows => do
+        let (more, _) ← context.run checked <| roles.toArray.mapM fun (label, theoremName) =>
+          liftM (Statement.observe label theoremName)
+        return rows ++ more
+      return { entry with
+        statements?
+        listedPremises := entry.listedPremises ++ listedPremises checked roles
+        listedScopes := entry.listedScopes ++ roles.toArray.map (localScope checked domain) }
+    catch error =>
+      IO.eprintln s!"certify: {entry.name} shared world caller: {error}"
+      return entry
 
 /-- Certify the functions of the module and print the report; the exit code. -/
 def run (arguments : Arguments) : IO UInt32 := do
@@ -1232,9 +1353,12 @@ def run (arguments : Arguments) : IO UInt32 := do
     -- The decision without the last passes, which marks them in `seen`, its linked retry, which
     -- marks them in `linkedSeen`, and the passes only after both rejected `name` (`decideLast`).
     let cellsBefore ← ownAccountHeartbeats.get
+    let step := 1000 * arguments.linkedHeartbeats
+    let link : LinkedPass := ⟨{ context with maxHeartbeats := step }, linkSource,
+      publications, arguments.publicationBudget⟩
     let (verdict, env, linked) ← decideLast context moduleEnv provenance certifying copied adapted
         existing name arguments.timings (!arguments.explicitLinkedLimit && arguments.linkedHeartbeats == 300000)
-        (some ({ context with maxHeartbeats := arguments.linkedHeartbeats * 1000 }, linkSource))
+        (some link)
         fun seen linkedSeen => do
       let (verdict, env) ← try
           decideFunction context moduleEnv provenance certifying copied adapted existing name none
@@ -1250,34 +1374,22 @@ def run (arguments : Arguments) : IO UInt32 := do
         | .rejected _ => false
         | .certified c => c.publicationHelper?.any (others.contains ·) ||
             c.publicationImports.any (others.contains ·)
-      let size ← if publication then
-          pure (← context.run moduleEnv (Compiler.LCNF.collectUsedDecls #[name])).1.1.size
-        else pure 0
-      let left? := (← publications.get).allowance? arguments.publicationBudget size
-      let left := left?.getD 0
-      let fits := arguments.publicationBudget == 0 || left?.isSome
-      if publication && !fits then
-        publications.modify (·.skip)
-        if arguments.timings then
-          IO.eprintln s!"certify: {name} keeps its first verdict: the publication budget is spent"
+      let allowance? ← if publication then
+          link.limit? context moduleEnv name (retryLimit step) arguments.timings
+        else pure none
       let tryLink := match verdict with
         -- An extern may resolve to a Lean body under its exported C symbol, even when
         -- the caller has no ordinary callee in another module.
         | .rejected _ => !others.isEmpty || !externs.isEmpty
-        | .certified _ => publication && fits
+        | .certified _ => allowance?.isSome
       let helper? := match verdict with
         | .certified c => if others.size > 1 then c.publicationHelper? else none
         | .rejected _ => none
       -- The linked constants and their closed terms count toward the recording; a publication
       -- retry keeps the chains of the closed terms that its proof runs, and its larger
       -- evaluation gets `retryLimit` heartbeats, which all its steps share (`Context.start`).
-      let step := 1000 * arguments.linkedHeartbeats
-      let (limit, heartbeats) := match verdict with
-        | .certified _ => (Once.maxLinkedDeclarations,
-            if arguments.publicationBudget == 0 then retryLimit step
-            else if step == 0 then left
-            else min (retryLimit step) left)
-        | .rejected _ => (Once.maxDeclarations, step)
+      let limit := if publication then Once.maxLinkedDeclarations else Once.maxDeclarations
+      let (size, heartbeats) := allowance?.getD (0, step)
       let acceptLink (c : Certified) := match verdict with
         | .rejected _ => true
         | .certified _ => c.refines == ns ++ `refines_published_static ||
@@ -1530,7 +1642,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     let (listed, scopes) := match localWorld?, certifying with
       | some (domain, checked), some env =>
         let claims := localRuns env checked domain
-        let localScopes := claims.toArray.map (localScope domain)
+        let localScopes := claims.toArray.map (localScope checked domain)
         (listed ++ listedPremises checked claims, scopes ++ localScopes)
       | _, _ => (listed, scopes)
     let statements? ← if arguments.statements then do
@@ -1854,7 +1966,7 @@ def run (arguments : Arguments) : IO UInt32 := do
           runtime {runtime}): {listText (natArithContracted.toList.map (nameText ·.name))}"
     -- The contract route at once reads: also under the premise `OnceStatics.Warm caller`
     -- (`ContractOnceCallRefines`).
-    let contractWarm := contracted.filter (·.premises.contains "OnceStatics.Warm caller")
+    let contractWarm := contracted.filter (·.premises.contains warmPremise)
     unless contractWarm.isEmpty do
       IO.println s!"of these, certified under the premise that the once cells read are warm \
         (OnceStatics.Warm caller; fragment contract; from the caller worlds whose once cell of \
@@ -2060,7 +2172,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     -- The once route: its claim is level 1 under the premise `OnceStatics.Warm caller`
     -- (`OnceCallRefines`), that the once cells the body reads are warm.
     let onceWarm := entries.filter fun entry =>
-      entry.premises.contains "OnceStatics.Warm caller" &&
+      entry.premises.contains warmPremise &&
         !entry.premises.contains "CountsReady entry" &&
         !entry.premises.contains "StaticValues.Placed caller" &&
         !entry.premises.contains "StaticValues.PlacedAt caller" &&
@@ -2069,16 +2181,16 @@ def run (arguments : Arguments) : IO UInt32 := do
     -- `StaticValues.PlacedAt caller`, `OnceStatics.Warm caller` and `CountsReady entry`
     -- (`WarmCountedRefines`).
     let onceCounted := entries.filter fun entry =>
-      entry.premises.contains "OnceStatics.Warm caller" &&
+      entry.premises.contains warmPremise &&
         entry.premises.contains "CountsReady entry"
     -- The once route at a body that also reads ground statics: under both premises
     -- (`WarmCallRefines` at `StaticValues.Placed caller ∧ OnceStatics.Warm caller`, or at
     -- `StaticValues.PlacedAt caller ∧ OnceStatics.Warm caller` at statics of a scalar IR type).
     let onceStatic := entries.filter fun entry =>
-      entry.premises.contains "OnceStatics.Warm caller" &&
+      entry.premises.contains warmPremise &&
         entry.premises.contains "StaticValues.Placed caller"
     let onceStaticAt := entries.filter fun entry =>
-      entry.premises.contains "OnceStatics.Warm caller" &&
+      entry.premises.contains warmPremise &&
         entry.premises.contains "StaticValues.PlacedAt caller" &&
         !entry.premises.contains "CountsReady entry"
     unless onceWarm.isEmpty do

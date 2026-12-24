@@ -36,7 +36,11 @@
 </details>
 <h3>What works today?</h3>
 <p>The <a href="{{blob:Asm/README.md}}">assembly package</a> contains {{num:src:worked_examples}} worked examples. On Lean {{block:lean}}, the source tree also contains {{num:src:witness_targets}} distinct witness targets from <code>Init</code> and <code>Std</code>. This counts targets in source. The <a href="progress.html">function census</a> measures the C proofs separately.</p>
-<p>The current entry returns a 32-bit word. For <code>UInt64</code> and <code>USize</code> the result is the low word. The <a href="roadmap.html">roadmap</a> includes full-width results, object arguments and calls into the runtime.</p>
+<h3>How do you check a result larger than 32 bits?</h3>
+<p>Take <a href="{{blob:Asm/CertiLeanAsm/Witness/ComputesCalls.lean}}"><code>addLong 2000000000</code></a>. Adding three billion gives five billion. That answer won’t fit in the 32-bit integer returned by the assembly entry.</p>
+<p><a href="{{blob:Asm/CertiLeanAsm/Wide.lean}}"><code>wide_witness</code></a> checks two compiled entries that make the same call. One returns the low half of the word and the other returns the high half. Lean proves that the halves recover the full result.</p>
+<div class="code"><pre><code>705032704 + 1 × 2^32 = 5000000000</code></pre></div>
+<p>This works for supported <code>UInt64</code>, <code>USize</code> and tagged <code>Nat</code> results. The <a href="roadmap.html">roadmap</a> covers a single execution, heap objects and calls into the runtime.</p>
 <p>The <a href="{{tree:Asm/CertiLeanAsm/FrontEnd}}">emitted C route</a> starts further back, at the text. It checks reader coverage and agreement at RTL and relies on the stated C reader and elaborator.</p>
 <h3 id="native">When a proof uses a real execution</h3>
 <p><code>certified_decide +native</code> uses CompCert4Lean and runs the executable once. It takes that observed exit status as an additional axiom. The ordinary <a href="index.html#what-does-certified_decide-prove">decision tactic</a> needs no such observation.</p>

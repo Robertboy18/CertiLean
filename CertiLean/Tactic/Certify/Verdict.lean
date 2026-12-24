@@ -296,8 +296,6 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
     (seen? : Option Verdict.Last.Seen := none) : DecisionM Certified := do
   if !memberRoots.isEmpty && (optionParameter || closeResidual?.isSome) then
     reject "S (selection)" "with_members requires the contract module route without residuals"
-  let push (cost : StepCost) : DecisionM Unit :=
-    spent.modify fun (nodes, costs) => (nodes, costs.push cost)
   let ns := certileanNamespace (← getEnv) f
   let recordName := ns ++ `record
   -- K

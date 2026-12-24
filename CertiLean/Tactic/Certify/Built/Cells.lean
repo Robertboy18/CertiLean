@@ -1,0 +1,257 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+import CertiLean.Tactic.Certify.Built.Graph
+import CertiLean.Tactic.Certify.Held.Reader
+
+/-! # Caller graphs rooted at the result of initialization -/
+
+namespace CertiLean.EndToEnd
+
+open Lean Lean.Compiler.LCNF
+open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean.EmitC CertiLean.EmitC.Simulation
+
+variable {program : CheckedProgram} {members : List Closing.Input}
+  {pointers : List (Name × Clight.Ident)}
+  {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+
+/-- Pointwise implication between initializer postconditions at the same final world. -/
+def AfterCells.Implies (before after : AfterCells) : Prop :=
+  ∀ ⦃value reserved world state memory⦄, before value reserved world state memory →
+    after value reserved world state memory
+
+/-- The source graph may refer to results of initialization. The reader's primitives
+use the values actually returned by those initializers. -/
+def AfterCells.graphs (need : RouteNeeds) (codes : Name → Value) (program : CheckedProgram)
+    (runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface)
+    (prims : (Name → SourceValue) → CertiLean.Runtime.Primitives)
+    (fn : Clight.Function) (decl : Decl .impure) (body : Code .impure) : AfterCells :=
+  fun value reserved _ state _ =>
+    GraphCalls need (RouteStrings program) codes reserved state program runtime (prims value)
+      fn decl body
+
+/-- Project the initialized heap to the reader's layout and carry its warm
+tables through every allocation and count change in the caller graph. -/
+theorem BuiltMemory.onGraphs {more need : RouteNeeds} {codes : Name → Value}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {prims : CertiLean.Runtime.Primitives}
+    {fn : Clight.Function} {decl : Decl .impure} {body : Code .impure}
+    {value : Name → SourceValue} {reserved world state memory}
+    (start : BuiltMemory more codes program
+      (Closing.TablesWarm members program.input pointers cells value) reserved world state memory)
+    (le : more.Extends need)
+    (runs : BuiltRuns need codes (Closing.TablesWarm members program.input pointers cells value)
+      program runtime prims fn decl body) :
+    GraphCalls need (RouteStrings program) codes reserved state program runtime prims fn decl body := by
+  have built := start.restrictTo le
+  exact runs.onGraphs built.1 id
+    (fun _ _ => Closing.tablesWarm_transport _ _ _ _ _ _ _ _ _ _ built.2)
+
+/-- The final initialized heap at its actual code pointers. -/
+def AfterCells.atCodes (need : RouteNeeds) (codes : Name → Value) (program : CheckedProgram)
+    (members : List Closing.Input) (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) : AfterCells :=
+  fun value reserved world state memory =>
+    (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) ∧
+    BuiltMemory need codes program (Closing.TablesWarm members program.input pointers cells value)
+      reserved world state memory
+
+/-- A reader that does not apply closures can take any graph built at these pointers. -/
+theorem AfterCells.atCodes.graphs {more need : RouteNeeds} {codes : Name → Value}
+    {fn : Clight.Function} {decl : Decl .impure} {body : Code .impure}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {prims : (Name → SourceValue) → CertiLean.Runtime.Primitives}
+    (le : more.Extends need)
+    (runs : ∀ value : Name → SourceValue,
+      (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) →
+      BuiltRuns need codes (Closing.TablesWarm members program.input pointers cells value)
+        program runtime (prims value) fn decl body) :
+    (AfterCells.atCodes more codes program members pointers cells).Implies
+      (AfterCells.graphs need codes program runtime prims fn decl body) := by
+  intro value reserved world state memory start
+  exact start.2.onGraphs le (runs value start.1)
+
+/-- Build the graph in the very allocation left by initialization. Every reserved
+pointer and once cell survives both allocation and reference count updates. -/
+theorem AfterCells.builtMemory.graphs {more need : RouteNeeds} {codes : Name → Value}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
+    {prims : (Name → SourceValue) → CertiLean.Runtime.Primitives}
+    {fn : Clight.Function} {decl : Decl .impure} {body : Code .impure}
+    (le : more.Extends need)
+    (runs : ∀ value : Name → SourceValue,
+      (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) →
+      BuiltRuns need codes (Closing.TablesWarm members program.input pointers cells value)
+        program runtime (prims value) fn decl body) :
+    (AfterCells.builtMemory more program members pointers cells).Implies
+      (AfterCells.graphs need codes program runtime prims fn decl body) := by
+  intro value reserved world state memory start
+  exact AfterCells.atCodes.graphs le runs ⟨start.1, start.2 codes⟩
+
+open CertiLean.CompCert.V318.Concrete.Runtime.Contract CertiLean.CompCert.V318.Concrete.Laws
+
+/-- Reader calls may apply incoming closures. Each call relation must still
+meet the module's foreign-call condition at the initialized table values. -/
+def AfterCells.closureGraphs (need : RouteNeeds) (base : MpzGhost → Runtime.Interface)
+    (program : CheckedProgram) (ids : ProjectionHeaderClight.Identifiers)
+    (members : List Closing.Input) (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (codes : Name → Value)
+    (globals : GlobalInfo) (built : List Name) (P : List (Decl .impure))
+    (fn : Clight.Function) (decl : Decl .impure) (body : Code .impure)
+    (externs smallTags : Bool) : AfterCells :=
+  fun value reserved _ state _ =>
+    let prims := (Source.Model.routePrims externs smallTags).withWarmCells
+      (Closing.tablesStored pointers cells value)
+    ∀ (calls : Nat → SourceCalls) (depth : Nat),
+      (∀ below ≤ depth, RouteForeignClosuresAt need base program ids codes built
+        (Closing.TablesWarm members program.input pointers cells value) (calls below) below) →
+      GraphCalls need (RouteStrings program) codes reserved state program
+        (fun entry heap =>
+          let ghost := (MpzGhost.withMalloc entry heap).headed
+          contractArrayRuntimeOver (nestedRouteBase program base (depth + 1) ghost) ghost)
+        ((prims.withApplyClosure (MatchedApplyClosure
+          (gradedCalls prims globals P built calls depth))).closeCallsAt globals P) fn decl body
+
+section Builder
+
+variable {more need : RouteNeeds} {program : CheckedProgram} {codes : Name → Value}
+  {members : List Closing.Input} {pointers : List (Name × Clight.Ident)}
+  {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+  {base : MpzGhost → Runtime.Interface} {context : Direct.Context}
+  {ids : ProjectionHeaderClight.Identifiers} {fn : Clight.Function}
+  {decl : Decl .impure} {body : Code .impure}
+
+/-- Reuse the checked initialization run, keeping its final state and all the
+code pointers. No second evaluation or assumption on termination is needed. -/
+theorem BuilderRuns.onGraph {items : List Surface.ExternalItem} {plan : StaticPlan}
+    {names : List (Name × String)} {all : List Closing.Input} {units : List CellUnit}
+    {inits : List (Name × Clight.Ident)} {arities : CellUnit → GlobalInfo} {scalars : Bool}
+    {before : ReaderAtCodes} {after : AfterCells}
+    (runs : BuilderRuns base program items ids plan names all units inits context arities
+      members pointers cells scalars more before)
+    (other : Name → Value)
+    (step : (AfterCells.atCodes more (codePointerMap program context other) program members
+      pointers cells).Implies after) :
+    BuilderRun base program items ids plan names all units inits (codePointerMap program context other)
+      arities members pointers cells scalars more after := by
+  obtain ⟨within, memory, start, value, state, world, filled, initial, same, replay,
+    called, ready, warm, scalar, typed, held, valid, _⟩ := runs other
+  exact ⟨within, memory, start, value, state, world, filled, initial, same, replay, called, ready,
+    warm, scalar, typed, held, valid, step ⟨typed, TieHeld.heapHeld held valid,
+      warm.subset within.1 within.2.1 within.2.2⟩⟩
+
+/-- Applying closures keeps the caller obligation for each smaller nesting depth. -/
+theorem AfterCells.atCodes.closureGraphs
+    {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)}
+    {externs smallTags : Bool}
+    (le : more.Extends need) (pointed : CodePointers program context codes)
+    (runs : ∀ value : Name → SourceValue,
+      (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) →
+      RouteClosuresModuleCallRefines need base program context ids members pointers cells
+        value globals built P fn decl body externs smallTags) :
+    (AfterCells.atCodes more codes program members pointers cells).Implies
+      (AfterCells.closureGraphs need base program ids members pointers cells codes globals built P
+        fn decl body externs smallTags) := by
+  intro value reserved world state memory start calls depth foreign
+  exact start.2.onGraphs le ((runs value start.1).builtRuns codes pointed calls depth foreign)
+
+end Builder
+
+/-- Use the program code map for the caller graph and specialize foreign
+closure execution to the warm tables established by the initializers. -/
+theorem AfterCells.builtMemory.closureGraphs {more : RouteNeeds} {need : RouteNeeds}
+    {base : MpzGhost → Runtime.Interface} {program : CheckedProgram} {context : Direct.Context}
+    {ids : ProjectionHeaderClight.Identifiers} {members : List Closing.Input}
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)}
+    {fn : Clight.Function} {decl : Decl .impure} {body : Code .impure}
+    {externs smallTags : Bool} {codes : Name → Value}
+    (le : more.Extends need) (pointed : CodePointers program context codes)
+    (runs : ∀ value : Name → SourceValue,
+      (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) →
+      RouteClosuresModuleCallRefines need base program context ids members pointers cells
+        value globals built P fn decl body externs smallTags) :
+    (AfterCells.builtMemory more program members pointers cells).Implies
+      (AfterCells.closureGraphs need base program ids members pointers cells codes globals built P
+        fn decl body externs smallTags) := by
+  intro value reserved world state memory start
+  exact AfterCells.atCodes.closureGraphs le pointed runs ⟨start.1, start.2 codes⟩
+
+variable {before after : AfterCells} {projectionIds : ProjectionHeaderClight.Identifiers}
+variable {base : MpzGhost → Runtime.Interface} {declarations : List (Decl .impure)}
+  {strings names : List (Name × String)} {ownMembers : List Closing.Input}
+  {ownPointers inits : List (Name × Clight.Ident)} {units constants : List CellUnit}
+  {items : List Surface.ExternalItem} {plan : StaticPlan}
+
+-- Keep the witnessed start (ground or static) and initializer calls (with or without assignments).
+local macro "mapFinal" runs:ident step:ident : tactic => `(tactic| (
+  first
+  | obtain ⟨within, m, a, b, objects, initialized, ground, run⟩ := $runs:ident
+    refine ⟨within, m, a, b, objects, initialized, ground, ?_⟩
+  | obtain ⟨within, m, a, start, run⟩ := $runs:ident
+    refine ⟨within, m, a, start, ?_⟩
+  try dsimp only
+  first
+  | intro value state statics execution
+    obtain ⟨w, f, called, ready, warm, held⟩ := run value state statics execution
+    exact ⟨w, f, called, ready, warm, $step:ident held⟩
+  | intro value middle final statics direct once
+    obtain ⟨s, w, f, stored, called, ready, warm, held⟩ := run value middle final statics direct once
+    exact ⟨s, w, f, stored, called, ready, warm, $step:ident held⟩))
+
+/-- Preserve the initializer execution while changing its final postcondition. -/
+theorem FilledCellRuns.mapFinal
+    (step : before.Implies after)
+    (runs : FilledCellRuns base program projectionIds declarations strings members pointers units
+      inits ownMembers ownPointers cells before) :
+    FilledCellRuns base program projectionIds declarations strings members pointers units
+      inits ownMembers ownPointers cells
+        after := by mapFinal runs step
+
+/-- Preserve the initializer execution while changing its final postcondition. -/
+theorem StaticFilledRuns.mapFinal
+    (step : before.Implies after)
+    (runs : StaticFilledRuns base program items projectionIds plan names members units
+      inits ownMembers ownPointers cells before) :
+    StaticFilledRuns base program items projectionIds plan names members units
+      inits ownMembers ownPointers cells
+        after := by mapFinal runs step
+
+/-- Preserve the initializer execution while changing its final postcondition. -/
+theorem FilledConstantRuns.mapFinal
+    (step : before.Implies after)
+    (runs : FilledConstantRuns base program projectionIds declarations strings members pointers
+      constants units
+      inits ownMembers ownPointers cells before) :
+    FilledConstantRuns base program projectionIds declarations strings members pointers
+      constants units
+      inits ownMembers ownPointers cells
+        after := by mapFinal runs step
+
+/-- Preserve the initializer execution while changing its final postcondition. -/
+theorem OrderedRuns.mapFinal {order : InitializerOrder}
+    (step : before.Implies after)
+    (runs : OrderedRuns base program projectionIds items plan names members units order
+      inits ownMembers ownPointers cells before) :
+    OrderedRuns base program projectionIds items plan names members units order
+      inits ownMembers ownPointers cells
+        after := by
+  obtain ⟨sequence, within, m, w, start, run⟩ := runs
+  refine ⟨sequence, within, m, w, start, ?_⟩
+  dsimp only
+  intro value state statics execution
+  obtain ⟨world, last, called, ready, warm, held⟩ := run value state statics execution
+  exact ⟨world, last, called, ready, warm, step held⟩
+
+/-- Preserve the initializer execution while changing its final postcondition. -/
+theorem StaticConstantRuns.mapFinal
+    (step : before.Implies after)
+    (runs : StaticConstantRuns base program projectionIds items plan names members constants units
+      inits ownMembers ownPointers cells before) :
+    StaticConstantRuns base program projectionIds items plan names members constants units
+      inits ownMembers ownPointers cells
+        after := by mapFinal runs step
+
+end CertiLean.EndToEnd

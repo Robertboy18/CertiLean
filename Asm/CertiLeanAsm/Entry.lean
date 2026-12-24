@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLeanAsm.Names
 import CertiLeanAsm.Oracles
 import CertiLeanAsm.Computes
-import CertiLeanAsm.Every
+import CertiLeanAsm.Wide
 import CertiLeanAsm.Entry.Switch
 import CertiLean.EndToEnd.Evaluation.Certificates
 import CertiLean.EndToEnd.Evaluation.ByteIndex
@@ -130,6 +130,13 @@ def checkedEntry (original : Concrete.CheckedProgram) (extra : List (Clight.Iden
     Concrete.CheckedProgram :=
   ⟨EntryPointClight.zeroParameterProgram (Declarations.extend original.input extra) entry
     (EntryPointClight.callEntry callee temp function args), original.composites, original.compositeCheck⟩
+
+/-- The high caller keeps the same certified layout, including for a linked callee. -/
+def checkedHigh (original : Concrete.CheckedProgram) (extra : List (Clight.Ident × Clight.GlobDef))
+    (entry callee temp : Clight.Ident) (function : Clight.Function) (args : List Runtime.Scalar) :
+    Concrete.CheckedProgram :=
+  ⟨EntryPointClight.zeroParameterProgram (Declarations.extend original.input extra) entry
+    (Wide.highEntry callee temp function args), original.composites, original.compositeCheck⟩
 
 /-- The CompCert4Lean Clight program of the entry program `entryOf input callee function` of a
 target `(input, callee, function)` (`Translate.program`); the program with no definitions when
@@ -318,8 +325,8 @@ private def field (command : String) (values : NameMap Term) (k : Name) : MacroM
 set_option hygiene false in
 /-- The commands that `entry_witness` and `computes_witness` share, after the definitions
 `recording`, `pipelineInput`, `entry` and `temp` and before the final theorem: `extra` to
-`compiled` of the docstring of `entry_witness`, at the arguments `a`, with `pipeline := p`. -/
-private def backend (a p : Term) (alreadyLinked : Bool := false) : MacroM (Array (TSyntax `command)) := do
+`pipeline` of the docstring of `entry_witness`, at the arguments `a`, with `pipeline := p`. -/
+private def prepare (a p : Term) (alreadyLinked : Bool := false) : MacroM (Array (TSyntax `command)) := do
   let initializers ← if alreadyLinked then pure #[
       ← `(/-- The header of this program already contains the imported initializer declarations. -/
         def extra : List (CertiLean.CompCert.V318.Clight.Ident ×
@@ -380,7 +387,12 @@ private def backend (a p : Term) (alreadyLinked : Bool := false) : MacroM (Array
         input, computed by computable definitions (`Entry.target`; one example). -/
         def pipeline : Option (CertiLean.CompCert.V318.Clight.ProgramInput ×
             CertiLean.CompCert.V318.Clight.Ident × CertiLean.CompCert.V318.Clight.Function) :=
-          $p),
+          $p)]
+
+set_option hygiene false in
+/-- Generate the translation, oracle tables and checked compilation for either caller. -/
+private def compileEntry : MacroM (Array (TSyntax `command)) := do
+  return #[
       ← `(set_option maxRecDepth 100000 in
         /-- The CompCert4Lean Clight program of the entry program of `pipeline`, computed by
         compiled code (one example). -/
@@ -419,6 +431,10 @@ private def backend (a p : Term) (alreadyLinked : Bool := false) : MacroM (Array
             (CertiLean.Oracles.enumeration ordered) q = .OK tp := by
           rw [CertiLean.Entry.selection_eq]
           kernel_rfl)]
+
+/-- Build the ordinary entry and compile it. -/
+private def backend (a p : Term) (linked : Bool := false) : MacroM (Array (TSyntax `command)) := do
+  return (← prepare a p linked) ++ (← compileEntry)
 
 open Elab Command Term Meta in
 set_option hygiene false in
@@ -647,6 +663,11 @@ stops with an error. -/
 syntax (name := computesWitness) "computes_witness " ident
   (ppSpace Lean.Parser.Term.namedArgument)+ : command
 
+/-- As `computes_witness`, also compiling the upper caller and proving `full` for the
+same call. Accepts UInt64, USize and tagged Nat results. -/
+syntax (name := wideWitness) "wide_witness " ident
+  (ppSpace Lean.Parser.Term.namedArgument)+ : command
+
 open Elab Command Term Meta
 
 /-- A result row of `computes_witness`: its name, the check of `computes`, the theorem of the row,
@@ -792,6 +813,54 @@ elab "word% " c:term : term => do
   synthesizeSyntheticMVarsNoPostponing
   return (← expectation (← instantiateMVars c)).2.2
 
+/-- The payload of a wide result, before truncation by `word%`. -/
+elab "wide_word% " c:term : term => do
+  let c ← elabTerm c none
+  synthesizeSyntheticMVarsNoPostponing
+  let (row, scalar, _) ← expectation (← instantiateMVars c)
+  unless [`uint64, `usize, `nat].contains row.name do
+    throwError "wide_witness: expected a UInt64, USize or tagged Nat result"
+  return scalar.appArg!
+
+set_option hygiene false in
+/-- Compile a second caller from the original pipeline and its frozen scalar arguments. -/
+private def upperCommands (app everyApp everyCall resultAt : Term)
+    (binders : Array (TSyntax ``Lean.Parser.Term.bracketedBinder)) (tagged linked : Bool) :
+    MacroM (Array (TSyntax `command)) := do
+  let computes := mkCIdent (if linked then ``CertiLean.Wide.Linked.computes else ``CertiLean.Wide.computes)
+  let atCall := mkCIdent (if linked then ``CertiLean.Wide.Linked.At else ``CertiLean.Wide.At)
+  let every := mkCIdent (if linked then ``CertiLean.Wide.Linked.every else ``CertiLean.Wide.every)
+  let wide ← if tagged then `(fun _ h => h) else `(CertiLean.Wide.longWide)
+  return #[
+    ← `(namespace upper),
+    ← `(/-- The original entry with its return expression changed to read the upper half. -/
+      def entryOf (input : CertiLean.CompCert.V318.Clight.ProgramInput)
+          (callee : CertiLean.CompCert.V318.Clight.Ident)
+          (function : CertiLean.CompCert.V318.Clight.Function) :=
+        CertiLean.EmitC.EntryPointClight.zeroParameterProgram
+          (CertiLean.Declarations.extend input extra) entry
+          (CertiLean.Wide.highEntry callee temp function arguments)),
+    ← `(/-- The upper caller preserves the composite layout. -/
+      noncomputable def program : CertiLean.CompCert.V318.Concrete.CheckedProgram :=
+        CertiLean.Entry.checkedHigh pipelineInput.program extra entry pipelineInput.identifier
+          temp pipelineInput.function arguments)] ++
+    (← compileEntry) ++ #[
+    ← `(end upper),
+    ← `(/-- The two silent assembly runs report every bit of the same Lean result. -/
+      theorem full : CertiLean.Wide.Reports CompCert4Lean.Prototype.cfg tp upper.tp
+          (wide_word% (given% 0)) :=
+        $computes (input := pipelineInput) (temp := temp) (p' := upper.program)
+          ($app) rfl $wide checked fresh entryProgram rfl initial translated upper.translated
+          ⟨_, _, _, _, compiled⟩ ⟨_, _, _, _, upper.compiled⟩),
+    ← `(/-- Both callers translate at every argument. Any successful pair of compilations
+        reports the complete result at that argument. -/
+      theorem fullEvery $binders* :
+          $atCall pipelineInput extra entry temp (returns_arguments% ($everyApp))
+            (wide_word% $everyCall) :=
+        $every (input := pipelineInput) (seed := arguments)
+          ($resultAt) rfl $wide (by rfl) checked
+          fresh entryProgram initial translated)]
+
 /-- Whether the theorem `name` is one that `computes_witness` takes at the arguments `xs` (with
 their tuple `tuple`) and the result scalar `s` of the call (`expectation`): its binders are the
 `k` arguments or their tuple, and its statement at them is `Returns program function arguments r`
@@ -832,7 +901,7 @@ set_option hygiene false in
 /-- The elaboration of `computes_witness`: the commands of its docstring, in the namespace `n`.
 The docstrings of `arguments`, `computes` and `every`, whose text is computed, are added after the
 commands (`addDocStringCore`). -/
-@[command_elab computesWitness] private def elabComputes : CommandElab := fun stx => do
+@[command_elab computesWitness, command_elab wideWitness] private def elabComputes : CommandElab := fun stx => do
     let n : Ident := ⟨stx[1]⟩
     let given ← liftMacroM <| fields "computes_witness" [`call, `entry, `temp, `row] stx[2]
     let get (k : Name) := liftMacroM <| field "computes_witness" given k
@@ -895,6 +964,10 @@ commands (`addDocStringCore`). -/
       `(fun value => CertiLean.Entry.byteIndexInput_returns $(certified `byteIndex) $(certified `checks)
         ($returnsTerm value))
       else pure returnsTerm
+    let full := stx.getKind == ``wideWitness
+    if full && ![`uint64, `usize, `nat].contains row.name then
+      let kind := if linked then "linked" else "closing"
+      throwError "wide_witness: expected a {kind} input with a UInt64, USize or tagged Nat result"
     let headline := if linked then ``CertiLean.Declarations.LinkedInput.computesAt else row.headline
     let everyName := if linked then ``CertiLean.Declarations.LinkedInput.computesEvery else ``CertiLean.computesEvery
     let facts := if linked then row.every else row.facts
@@ -1019,5 +1092,12 @@ commands (`addDocStringCore`). -/
       if (← getEnv).contains (ns ++ k) then
         addDocStringCore (ns ++ k) text
     if let some message := failure then throwError message
+    if full then
+      let everyCall ← if xs.isEmpty then frozenAt 0 else `(given% 0 at $terms*)
+      let atSeed ← if linked then `(($returnsTerm) $x) else pure app
+      let atArgs ← if linked then `(($returnsTerm) $tuple) else pure everyApp
+      let upper ← liftMacroM <| upperCommands atSeed everyApp everyCall atArgs binders
+        (row.name == `nat) linked
+      elabCommand (mkNullNode ((#[← `(namespace $n)] ++ upper ++ #[← `(end $n)]).map (·.raw)))
 
 end CertiLean.Entry

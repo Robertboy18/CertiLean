@@ -46,6 +46,14 @@ info: "#[] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplication
 #guard_msgs in
 #assert_axioms Std.DTreeMap.Internal.Impl.Const.getEntryGED.certified.refines_counted_paths
 
+/-- The operational proof recovers the original claim with the retained frame. -/
+example : type_of% @Std.DTreeMap.Internal.Impl.Const.getEntryGED.certified.refines_reached_assumed := by
+  intro call code
+  intros
+  apply CertiLean.EndToEnd.WrapperExecution.accumulator
+  apply Std.DTreeMap.Internal.Impl.Const.getEntryGED.certified.refines_forwarded
+    (call := call) (code := code) <;> assumption
+
 /-- `getEntryGED.certified.refines_reached_assumed` gives `refines_reached` again. -/
 example : type_of% @Std.DTreeMap.Internal.Impl.Const.getEntryGED.certified.refines_reached := by
   intro call code

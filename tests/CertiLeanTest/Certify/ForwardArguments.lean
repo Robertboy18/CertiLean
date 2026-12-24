@@ -73,6 +73,13 @@ info: "List.all.certified.refines_counted_paths | (some #[]) | #[] | #[]"
 #guard_msgs in
 #assert_axioms List.all.certified.refines_counted_paths
 
+/-- The operational proof supplies the full claim with its original caller binders. -/
+example : type_of% @List.all.certified.refines_reached_assumed := by
+  intro call code
+  intros
+  apply CertiLean.EndToEnd.WrapperExecution.forward
+  apply List.all.certified.refines_forwarded (call := call) (code := code) <;> assumption
+
 /-- The claims of the certified function whose refinement theorem is `refines` that the report
 lists beside the one it reads, `claimTheorem`, with the premises of each (`listedRoles`,
 `listedPremises`): of the principal claim, the claim the report reads and the claim from argument

@@ -56,6 +56,13 @@ def allowance? (retries : Retries) (budget size : Nat) : Option Nat :=
     else 0
   if retries.spent < limit then some (limit - retries.spent) else none
 
+/-- Cap a retry by both its own step limit and the module allowance. A zero
+limit means unlimited in Lean. Only an exhausted allowance skips the retry. -/
+def limit? (retries : Retries) (budget size step : Nat) : Option Nat := do
+  if budget == 0 then return step
+  let left ← retries.allowance? budget size
+  return if step == 0 then left else min left step
+
 /-- `retries` after one more, of a function that reads `size` declarations, which spent
 `heartbeats` and published the function or not. -/
 def add (retries : Retries) (size heartbeats : Nat) (published : Bool) : Retries :=

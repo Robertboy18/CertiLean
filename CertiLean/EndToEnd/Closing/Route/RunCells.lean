@@ -69,31 +69,44 @@ theorem publish_sound {fuel : Nat} {v : Value} {s t : State}
   | scalar => exact (Option.some.inj h).symm
   | tagged | heap => exact walk_sound h
 
+/-- Execute a cell in a fresh frame with the values of its dependencies. -/
+abbrev Evaluator := CellUnit → (Name → Option Value) → State → Option (State × Value)
+
+/-- Replay evidence indexed by the final value table. -/
+inductive Replayed (evaluate : Evaluator) (value : Name → Value) :
+    List CellUnit → State → State → Prop
+  | nil {s} : Replayed evaluate value [] s s
+  | cons {u : CellUnit} {rest s last marked t}
+      (ran : evaluate u (Closing.tablesStored u.pointers u.cells value) (Source.Model.enter s) =
+        some (last, value u.cell.1))
+      (mark : MarkCell (value u.cell.1) (Source.Model.leave s last) marked)
+      (later : Replayed evaluate value rest marked t) : Replayed evaluate value (u :: rest) s t
+
 /-- Replay from the current table. Every referenced name must have been published,
 and later initializers cannot replace any value already in the table. -/
-def run (fuel : Nat) (known : List Name) (value : Name → Value) (s : State) :
+def runWith (evaluate : Evaluator) (fuel : Nat) (known : List Name) (value : Name → Value) (s : State) :
     List CellUnit → Option ((Name → Value) × State)
   | [] => some (value, s)
   | u :: rest => do
     if u.cell.1 ∈ known then none else
     if u.pointers.all (fun p => known.contains p.1) && u.cells.all (fun c => known.contains c.1) then
       let stored := Closing.tablesStored u.pointers u.cells value
-      let (last, v) ← body u stored (invoke u stored u.calls.length) (Source.Model.enter s) u.code
+      let (last, v) ← evaluate u stored (Source.Model.enter s)
       let marked ← publish fuel v (Source.Model.leave s last)
-      run fuel (u.cell.1 :: known) (fun n => if n = u.cell.1 then v else value n) marked rest
+      runWith evaluate fuel (u.cell.1 :: known) (fun n => if n = u.cell.1 then v else value n) marked rest
     else none
 
 /-- The final table agrees with each prefix when used to interpret that prefix's reads. -/
-theorem run_sound {fuel : Nat} {known : List Name} {value final : Name → Value} {s t : State}
-    {units : List CellUnit} (h : run fuel known value s units = some (final, t)) :
-    (∀ n ∈ known, final n = value n) ∧ InitializersRun final units s t := by
+theorem runWith_sound {evaluate : Evaluator} {fuel : Nat} {known : List Name} {value final : Name → Value} {s t : State}
+    {units : List CellUnit} (h : runWith evaluate fuel known value s units = some (final, t)) :
+    (∀ n ∈ known, final n = value n) ∧ Replayed evaluate final units s t := by
   induction units generalizing known value s with
   | nil =>
-    rw [run] at h
+    rw [runWith] at h
     cases h
     exact ⟨fun _ _ => rfl, .nil⟩
   | cons u rest ih =>
-    rw [run] at h
+    rw [runWith] at h
     split at h <;> try contradiction
     rename_i fresh
     split at h <;> try contradiction
@@ -113,8 +126,26 @@ theorem run_sound {fuel : Nat} {known : List Name} {value final : Name → Value
       Closing.tablesStored_congr
         (fun p mem => old _ (List.contains_iff_mem.mp (List.all_eq_true.mp pointers p mem)))
         (fun c mem => old _ (List.contains_iff_mem.mp (List.all_eq_true.mp cells c mem)))
-    exact ⟨old, .cons (by rw [current, same]; exact body_sound (invoke_sound _) executed)
+    exact ⟨old, .cons (by rw [current, same]; exact executed)
       (by rw [current]; exact publish_sound published) runs⟩
+
+/-- A helper may call itself once per element. Give it the traversal budget
+too, while retaining enough depth for every acyclic chain of helpers. -/
+def run (fuel : Nat) (known : List Name) (value : Name → Value) (s : State) :
+    List CellUnit → Option ((Name → Value) × State) :=
+  runWith (fun u stored state => body u stored (invoke u stored (max fuel u.calls.length)) state u.code)
+    fuel known value s
+
+/-- The final table agrees with each prefix when used to interpret that prefix's reads. -/
+theorem run_sound {fuel : Nat} {known : List Name} {value final : Name → Value} {s t : State}
+    {units : List CellUnit} (h : run fuel known value s units = some (final, t)) :
+    (∀ n ∈ known, final n = value n) ∧ InitializersRun final units s t := by
+  obtain ⟨kept, proof⟩ := runWith_sound h
+  refine ⟨kept, ?_⟩
+  clear h kept
+  induction proof with
+  | nil => exact .nil
+  | cons ran mark _ ih => exact .cons (body_sound (invoke_sound _) ran) mark ih
 
 /-- Check the whole sequence, starting with no cached values. -/
 def check (fuel : Nat) (units : List CellUnit) : Bool :=

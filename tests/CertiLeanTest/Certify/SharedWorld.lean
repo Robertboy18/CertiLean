@@ -48,4 +48,17 @@ run_cmd do
 
 #assert_axioms runFirst.localWorld.refines_world runFirst.localWorld.program_runs
 
+-- The shared program admits a callback from a second root, on every caller graph.
+run_cmd liftTermElabM do
+  let ns := ``runFirst ++ `localWorld
+  RouteWorld.callerClaim ns ``runFirst.certified.refines_built false
+  discard <| RouteWorld.graphOfWorld ns (ns ++ `refines_world) (ns ++ `graph_runs)
+  let info ← getConstInfo (ns ++ `graph_runs)
+  unless info.type.getForallBody.isAppOf ``CertiLean.EndToEnd.GraphRuns &&
+      info.type.getUsedConstants.contains (ns ++ `world) &&
+      !info.type.getUsedConstants.contains ``CertiLean.EndToEnd.RouteForeignClosuresAt do
+    throwError "unexpected graph world claim"
+
+#assert_axioms runFirst.localWorld.graph_runs
+
 end CertiLeanTest.Certify.SharedWorld

@@ -27,16 +27,19 @@ In each namespace `computes_witness` also adds `every`: at every argument, every
 CompCert compiles from the translation of the entry program has the behaviour of `computes` at
 that argument (`computesEvery`, from the kernel checks at the one argument; the compile equation
 stays a premise).
+
+For `second`, `mask`, `wide_witness` also proves `full` and `fullEvery`
+by compiling a second entry that returns the upper half of the same word.
 -/
 
 open CertiLean.EmitC
 
-computes_witness CertiLean.Computes.second
+wide_witness CertiLean.Computes.second
   (call := CertiLean.EndToEnd.Examples.second 5 (USize.ofNat32 9 (by decide)))
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0) (row := usize)
 
-computes_witness CertiLean.Computes.mask
+wide_witness CertiLean.Computes.mask
   (call := CertiLean.EndToEnd.Examples.mask 1 2)
   (entry := LP64ClightContext.sourceIdentifier "certilean_entry")
   (temp := LP64ClightContext.freshIdentifier 0) (row := uint64)

@@ -39,6 +39,15 @@ def countStrings (xs : Array String) : Nat := xs.size
 
 certilean countStrings
 
+/-- The two-call certificate covers every caller of the original claim,
+including arrays in read-only storage. -/
+example : type_of% @countStrings.certified.refines_assumed :=
+  ArraySteps.original countStrings.certified.refines_array_steps
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms countStrings.certified.refines_array_steps
+
 /-- The string and its enclosing array are placed from their source data. -/
 theorem pairGraph (text : String) (fit : stringDataOffset + (text.utf8ByteSize + 1) < UInt64.size)
     (pointers : Name → Value) : ArgumentGraph pointers (pairState text) := by

@@ -90,10 +90,10 @@ theorem StaticPlan.of_apartCheck {plan : StaticPlan} {items : List Surface.Exter
   simpa only [Option.all_some, Bool.and_eq_true, decide_eq_true_eq] using there
 
 /-- A checked slot or state block cannot hold an object of the static plan. -/
-theorem StaticWorld.notCell {input : Closing.Input} {plan : StaticPlan}
+theorem StaticWorld.notCellAt {codes : Name → Value} {input : Closing.Input} {plan : StaticPlan}
     {names : List (Name × String)} {units : List CellUnit} {allocation : BlockAllocation}
     {memory : Memory.State}
-    (world : StaticWorld input.program.input input.programCertificate.surfaceUnit.items noCode
+    (world : StaticWorld input.program.input input.programCertificate.surfaceUnit.items codes
       plan allocation memory)
     (sound : plan.Sound input.programCertificate.surfaceUnit.items)
     (apartChecked : plan.apartCheck input.programCertificate.surfaceUnit.items names
@@ -114,6 +114,60 @@ theorem StaticWorld.notCell {input : Closing.Input} {plan : StaticPlan}
   subst same
   exact symbol.elim (fun symbol => differs.1 (injective _ _ _ found symbol))
     (fun symbol => differs.2 (injective _ _ _ found symbol))
+
+/-- Disjointness specialized to a closure-free plan. -/
+theorem StaticWorld.notCell {input : Closing.Input} {plan : StaticPlan}
+    {names : List (Name × String)} {units : List CellUnit} {allocation : BlockAllocation}
+    {memory : Memory.State}
+    (world : StaticWorld input.program.input input.programCertificate.surfaceUnit.items noCode
+      plan allocation memory)
+    (sound : plan.Sound input.programCertificate.surfaceUnit.items)
+    (apartChecked : plan.apartCheck input.programCertificate.surfaceUnit.items names
+      (units.map (·.cell)) = true)
+    {block : Block} (inside : OnceStatics.CellBlock input.program.input
+      ((units.map (·.cell)).map fun entry => (entry.1, entry.2.2)) block) :
+    ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block :=
+  world.notCellAt sound apartChecked inside
+
+/-- Place the plan and reserve disjoint blocks for all once cells, at any code map
+that gives the static closures their actual code pointers. -/
+theorem Closing.Input.cellStart {input : Closing.Input} {codes : Name → Value}
+    {plan : StaticPlan} {names : List (Name × String)} {units : List CellUnit}
+    (sound : plan.Sound input.programCertificate.surfaceUnit.items)
+    (coded : plan.CodesAt (Global.ofProgram input.program.input) codes)
+    (reads : plan.readsCheck input.programCertificate.surfaceUnit.items names = true)
+    (apartChecked : plan.apartCheck input.programCertificate.surfaceUnit.items names
+      (units.map (·.cell)) = true) :
+    let items := input.programCertificate.surfaceUnit.items
+    let statics := plan.statics items names
+    ∃ memory allocation,
+      plan.Start input.program.input items codes
+        (Closing.groundCellReserved input.program.input statics.pointers statics.address
+          (units.map (·.cell))) allocation plan.state memory ∧
+      statics.Placed input.program.input (statics.PointerBlock input.program.input) allocation memory ∧
+      ∀ identifier block, (Global.ofProgram input.program.input).findSymbol identifier = some block →
+        memory.validBlock block := by
+  obtain ⟨memory, initialized, allocation, world⟩ := input.staticWorld sound
+  have world := world codes coded
+  obtain ⟨placed, pointerBlocks⟩ := input.staticWorld_placed initialized world reads
+  have globals : ∀ identifier block,
+      (Global.ofProgram input.program.input).findSymbol identifier = some block →
+        memory.validBlock block := fun _ _ symbol =>
+    Global.initialMemory_findSymbol_validBlock input.programCertificate.definitionNamesNodup
+      initialized symbol
+  -- The blocks of the closed terms and the cells are valid blocks that no static has.
+  have outside : ∀ block,
+      Closing.groundCellReserved input.program.input
+          (plan.statics input.programCertificate.surfaceUnit.items names).pointers
+          (plan.statics input.programCertificate.surfaceUnit.items names).address
+          (units.map (·.cell)) block →
+        memory.validBlock block ∧
+          ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block := by
+    rintro block (inside | ⟨entry, member, symbol⟩)
+    · exact pointerBlocks block inside
+    · exact ⟨symbol.elim (globals _ _) (globals _ _),
+        world.notCellAt sound apartChecked ⟨entry, member, symbol⟩⟩
+  exact ⟨memory, allocation, ⟨initialized, world, outside, rfl⟩, placed, globals⟩
 
 /-- **What holds of a function after the initializers of its once cells, from the statics of a
 program.** The initial memory of `program` is a world of the statics of `plan` (`StaticPlan.Start`
@@ -184,26 +238,8 @@ theorem AfterCells.FromTie.staticFilledRuns {after : AfterCells} {need : RouteCo
     (runs : after.FromTie need input.program projectionIds own) :
     StaticFilledRuns base input.program input.programCertificate.surfaceUnit.items projectionIds
       plan names members units inits ownMembers ownPointers own after := by
-  obtain ⟨memory, initialized, allocation, world⟩ := input.staticWorld sound
-  have world := world noCode (plan.codesAt_of_closureFree free _ _)
-  obtain ⟨placed, pointerBlocks⟩ := input.staticWorld_placed initialized world reads
-  have globals : ∀ identifier block,
-      (Global.ofProgram input.program.input).findSymbol identifier = some block →
-        memory.validBlock block := fun _ _ symbol =>
-    Global.initialMemory_findSymbol_validBlock input.programCertificate.definitionNamesNodup
-      initialized symbol
-  -- The blocks of the closed terms and the cells are valid blocks that no static has.
-  have outside : ∀ block,
-      Closing.groundCellReserved input.program.input
-          (plan.statics input.programCertificate.surfaceUnit.items names).pointers
-          (plan.statics input.programCertificate.surfaceUnit.items names).address
-          (units.map (·.cell)) block →
-        memory.validBlock block ∧
-          ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block := by
-    rintro block (inside | ⟨entry, member, symbol⟩)
-    · exact pointerBlocks block inside
-    · exact ⟨symbol.elim (globals _ _) (globals _ _),
-        world.notCell sound apartChecked ⟨entry, member, symbol⟩⟩
+  obtain ⟨memory, allocation, ⟨initialized, world, outside, _⟩, placed, globals⟩ :=
+    input.cellStart sound (plan.codesAt_of_closureFree free _ noCode) reads apartChecked
   have caller := world.closureCallerReady (ids := projectionIds) fun source below inside =>
     (outside _ inside).2 source below rfl
   refine ⟨within, memory, allocation, ⟨initialized, world, outside, rfl⟩,

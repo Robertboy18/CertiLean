@@ -114,12 +114,12 @@ variable {globals : GlobalInfo}
 
 /-- A caller proof can come from the initialized heap before projecting its tie
 to the reader. The reader need not inspect or release any closure itself. -/
-theorem RouteWarmModuleCallRefinesAt.runsAfterWith
+theorem RouteWarmModuleCallRefinesAt.runsAfterCodes
     (reads : need.scalars = scalars)
     (caller : ClosureCallerReady projectionIds codes allocation state memory reserved)
     (framed : ghost.Framed)
     (held : TieHeld projectionIds reserved 0
-      (RouteTie need noCode (RouteStrings program) ghost.headed entry) allocation state memory)
+      (RouteTie need codes (RouteStrings program) ghost.headed entry) allocation state memory)
     (valid : ∀ block, reserved block → memory.validBlock block)
     (refines : RouteWarmModuleCallRefinesAt codes globals need base primitives warm program
       projectionIds P function declaration code) :
@@ -134,10 +134,25 @@ theorem RouteWarmModuleCallRefinesAt.runsAfterWith
   intro _ _ _ _ _ typed bound execution
   refine refines.runFrom ready ?_ ?_ typed bound execution
   · rintro _ _ _ _ ⟨-, rfl, rfl, rfl⟩
-    exact ⟨ghost, entry, framed, (held.tied.changeCode codes).withoutScalars⟩
+    exact ⟨ghost, entry, framed, held.tied.withoutScalars⟩
   · cases scalars with
     | false => exact .of_noScalars reads
     | true => exact .completeFrom ready
+
+/-- A closure-free heap permits every choice of code map. -/
+theorem RouteWarmModuleCallRefinesAt.runsAfterWith
+    (reads : need.scalars = scalars)
+    (caller : ClosureCallerReady projectionIds codes allocation state memory reserved)
+    (framed : ghost.Framed)
+    (held : TieHeld projectionIds reserved 0
+      (RouteTie need noCode (RouteStrings program) ghost.headed entry) allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (refines : RouteWarmModuleCallRefinesAt codes globals need base primitives warm program
+      projectionIds P function declaration code) :
+    RunsAfterAt scalars codes globals base primitives warm program projectionIds P function
+      declaration code reserved allocation state memory :=
+  refines.runsAfterCodes reads caller framed
+    ⟨held.relation, held.counts, held.tied.changeCode codes⟩ valid
 
 /-- **The claim of the counted route at one code map, from a world where the tie holds.** Let the
 state relation, the counts and the tie at `noCode` and some headed ghost with the frame law hold at

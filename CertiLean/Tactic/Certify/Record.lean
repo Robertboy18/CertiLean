@@ -166,6 +166,9 @@ def addRecordingConstant (recording : Recording)
   let value ← match quoteRecording recording with
     | .ok value => pure value
     | .error message => throwError "certilean_record: cannot quote {message}"
+  -- Every member proof reaches this same recording during its axiom audit.
+  -- Share the repeated declarations and locals within this quotation.
+  let value := _root_.ShareCommon.shareCommon' value
   addAndCompileSync <| .defnDecl {
     name := declName, levelParams := [], type := mkConst ``Recording, value
     hints := .regular 0, safety := .safe }

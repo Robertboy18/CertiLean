@@ -8,15 +8,15 @@ now appear in their module reports and count toward that total.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 7,851 (68.45%) | 2,345 of these rely on correct runs of closures passed as arguments |
-| Initializers | 59 | The proof requires the initializers of the function’s once cells to terminate |
+| Green | 8,606 (75.03%) | 2,676 of these rely on correct runs of closures passed as arguments |
+| Initializers | 29 | The proof requires the initializers of the function’s once cells to terminate |
 | Assumed | 637 | One or more registered assumptions |
-| Conditional | 1,796 | Other premises remain or the claim is unclassified |
-| Red | 1,127 | No certificate |
+| Conditional | 1,141 | Other premises remain or the claim is unclassified |
+| Red | 1,057 | No certificate |
 | Missing | 0 | The name is missing from its module’s report |
 
 The census produced reports for all 693 modules with source files. Three more modules in the list
-have no source file in Lean 4.37.0. Of the green functions, 4,148 list additional memory conditions.
+have no source file in Lean 4.37.0. Of the green functions, 4,404 list additional memory conditions.
 Across green and assumed, 842 have a level 3 theorem that connects the Lean definition
 to the Clight result. Level 3 overlaps the rows above.
 
