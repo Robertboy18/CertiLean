@@ -1,7 +1,7 @@
 {
- "census": "e8e701de9e22a45d5a01146a654bf2e95f9056ed",
+ "census": "cba531ef5a67d6bbf77b836b1ca81bb8e00e541c",
  "date": "2026-12-24",
- "commit": "e8e701de9e22a45d5a01146a654bf2e95f9056ed",
+ "commit": "cba531ef5a67d6bbf77b836b1ca81bb8e00e541c",
  "lean": "4.37.0",
  "decide": "audit/decide/results.json"
 }
