@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.Runtime.Contract.HeaderWarmShapedInitial
+import CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial
 import CertiLean.Tactic.Axioms
 
 /-!

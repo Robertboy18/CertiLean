@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ScalarShapedCall
+import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
 import CertiLean.Simulation.Concrete.Call.Callee
 import CertiLean.Simulation.Concrete.Data.ScalarProjLet
 import CertiLean.Simulation.Concrete.Jump.Framed

@@ -415,12 +415,44 @@ theorem voidTypes_of_voidTypesCheck (checked : input.voidTypesCheck = true) :
   · next type localType => rw [localType, eq_of_sameConstType passed]
   · cases passed
 
+open CertiLean.EmitC.SemanticBridge CertiLean.Tactic.LoweringCases in
+/-- The emitter puts an active function with no unpacking under a single entry label.
+Inverting the already checked lowering gives the successful lowering of that label's
+body in exactly the state obtained by lowering the parameters. -/
+private theorem bodyCheck_of_lowered
+    {parameters : List (Clight.Ident × Clight.CType)} {state : ToClight.State}
+    (params : (input.definition.parameters.mapM (ToClight.addParameter LP64ClightContext.context)).run
+        { stringTable := input.stringTable } = .ok (parameters, state)) :
+    (input.isCode && input.functionCheck || input.bodyCheck state) = input.bodyCheck state := by
+  cases guard : input.isCode && input.functionCheck with
+  | false => rfl
+  | true =>
+    obtain ⟨code, active⟩ := Bool.and_eq_true_iff.mp guard
+    obtain ⟨info, found, usable, unpacked⟩ := input.of_functionCheck active
+    obtain ⟨unpack, body, unpack_eq, emitted, shape⟩ :=
+      emitFunctionDefinition_body found usable (input.value_of_isCode code) input.definition_eq
+    have nil : unpack = [] := (Except.ok.inj (unpacked.symm.trans unpack_eq)).symm
+    have complete := input.lowered_eq
+    unfold ToClight.lowerFunction at complete
+    obtain ⟨_, computation, _⟩ := bind_ok.mp complete
+    obtain ⟨_, _, entry, rest⟩ := run_bind_ok.mp computation
+    rw [params] at entry
+    cases Except.ok.inj entry
+    obtain ⟨_, _, translated, _⟩ := run_bind_ok.mp rest
+    rw [shape, nil, List.nil_append] at translated
+    obtain ⟨_, label, _⟩ := ToClight.lowerStatements_singleton_success translated
+    obtain ⟨_, _, _, lowered, _⟩ := lower_label_resolution_success label
+    change Direct.emitCode input.directContext input.code = .ok body at emitted
+    simp only [bodyCheck, emitted, lowered, Bool.true_or]
+
 /--
 Whether the parameters lower, each parameter of the C definition (`cParameters`) is ready for the C
 parameter of its position as a scalar or an object (`calleeParametersReady`), the lowering
 identifiers agree with the LP64 identifier map, the body is emitted and lowered, the parameters
 bind distinct free variables (`parameterNamesCheck`) and the void parameters have their own types
-in the emitter context (`voidTypesCheck`).
+in the emitter context (`voidTypesCheck`). For an active code declaration the checked
+translation of the whole function already certifies its body (`bodyCheck_of_lowered`).
+Otherwise the entry test still checks the body directly.
 -/
 def calleeEntryCheck : Bool :=
   (match (input.definition.parameters.mapM (ToClight.addParameter LP64ClightContext.context)).run
@@ -428,7 +460,8 @@ def calleeEntryCheck : Bool :=
   | .ok (_, parameterState) =>
       calleeParametersReady input.directContext parameterState.locals input.cParameters
           input.function.parameters &&
-        identifiersAgree parameterState && input.bodyCheck parameterState
+        identifiersAgree parameterState &&
+        (input.isCode && input.functionCheck || input.bodyCheck parameterState)
   | .error _ => false) && input.parameterNamesCheck && input.voidTypesCheck
 
 section ByteComparisons
@@ -544,6 +577,7 @@ theorem of_calleeEntryChecks (isCode : input.isCode = true)
     voidTypes := input.voidTypes_of_voidTypesCheck voidTypes }
   split at entry
   · next parameters parameterState lowered =>
+      rw [input.bodyCheck_of_lowered lowered] at entry
       simp only [Bool.and_eq_true] at entry
       rw [← input.cParameters_eq]
       exact ⟨parameters, parameterState, lowered, of_calleeParametersReady entry.1.1,

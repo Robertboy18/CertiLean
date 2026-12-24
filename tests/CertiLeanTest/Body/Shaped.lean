@@ -6,14 +6,14 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Body.ShapedClosed
 import CertiLean.Simulation.Concrete.Body.ShapedValidate
-import CertiLean.Tactic.Body.Search
-import CertiLean.Tactic.Body.Profile
-import CertiLean.EndToEnd.GetOr0.Source
+import CertiLean.EndToEnd.Body.Search
+import CertiLean.EndToEnd.Body.Profile
+import CertiLeanExamples.GetOr0.Source
 
 /-!
 # Tests of the validator of bodies with object `cases`
 
-`getOr0` (`EndToEnd.GetOr0.Source`) takes a borrowed `Option UInt32` and cases on it; Lean's C
+`getOr0` (`CertiLeanExamples.GetOr0.Source`) takes a borrowed `Option UInt32` and cases on it; Lean's C
 emitter lowers the `cases` to `if (lean_obj_tag(v_o_1_) == 0)`. With the shape context
 `getOr0Shapes`, which claims the `Option` constructor shape for the parameter, one kernel
 evaluation of `BodyModule.validateShaped` certifies the body (`ShapedBodyReady`) for the profile

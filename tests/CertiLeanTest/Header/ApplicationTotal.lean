@@ -5,21 +5,21 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanTest.Header.ExternalCallTotal
-import CertiLean.Runtime.Header.Inline.CallSiteClosure
-import CertiLean.Tactic.Header.ClaimApplication
+import CertiLean.Simulation.Header.Inline.CallSiteClosure
+import CertiLean.Contract.Rows.ClaimApplication
 
 /-!
 # NON-VACUITY of the closure steps
 
 * `testFunction_totalCorrect_application`: every premise of
   `Tactic.Header.totalCorrect_of_computes_applyCalleesCheck`
-  (CertiLean/Tactic/Header/ClaimApplication.lean) holds for `testFunction` at `lean_object *`
+  (CertiLean/Contract/Rows/ClaimApplication.lean) holds for `testFunction` at `lean_object *`
   in a program that also defines a function of the callee type of `lean_apply_1`
   (`identityFunction`, in `functions`), with `allowed = [lean_is_scalar, lean_apply_1]`, at the
   runtime `ClosureApplicationRuntimeLayer.extend program (dispatcher program)`.
 * `allocateFunction_computes`: the body `t = lean_alloc_closure(a, 2, 1); return 1` `Computes`
   1 at the dispatcher, from every memory: `computes_of_callsReturnFrom` with the call of
-  `CallsReturnFrom.allocation` (CertiLean/Runtime/Header/Inline/CallSiteClosure.lean), whose
+  `CallsReturnFrom.allocation` (CertiLean/Simulation/Header/Inline/CallSiteClosure.lean), whose
   result, the fresh pointer, is a value of the calling memory.
 
 Here `Computes` is: for every initial memory there exists a final memory preserving its existing

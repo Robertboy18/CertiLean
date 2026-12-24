@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Data.ReleaseKnown
-import CertiLean.Simulation.Concrete.Heap.CountedSet
+import CertiLean.Simulation.Concrete.Heap.Counted.Set
 import CertiLean.Simulation.Concrete.Jump.Frontier
 
 /-!

@@ -9,8 +9,8 @@ import CertiLean.Simulation.Concrete.Call.Let
 import CertiLean.Simulation.Concrete.SelfTail.Entry
 import CertiLean.Source.Claim.ClosedCall
 import CertiLean.Tactic.Certify.Record
-import CertiLean.Tactic.Header.Table
-import CertiLean.Tactic.Kernel
+import CertiLean.Contract.Rows.Table
+import CertiLean.Base.Kernel
 
 /-!
 # Calls of header-table externs in the source model and on Clight

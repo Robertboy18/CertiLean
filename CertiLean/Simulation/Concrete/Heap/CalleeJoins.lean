@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.CountedJoinBodies
+import CertiLean.Simulation.Concrete.Heap.Counted.JoinBodies
 import CertiLean.Simulation.Concrete.Heap.JoinedRun
 
 /-!

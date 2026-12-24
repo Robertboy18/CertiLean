@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.Log2
+import CertiLean.Simulation.Rows.Log2
 import CertiLean.Tactic.Axioms
 
 /-!
 # Tests for `lean_uintN_log2`
 
-* The theorems of `Runtime.Header.Inline.Loop` and `Tactic.Header.Log2` depend on no axiom
+* The theorems of `Runtime.Header.Inline.Loop` and `Simulation.Rows.Log2` depend on no axiom
   outside `propext`, `Classical.choice` and `Quot.sound`.
 * `UIntType.computes_log2` at the parameter `1` and the variable `2` (so `distinct` holds), at
   `uint8_t`, `uint16_t`, `uint32_t` and `uint64_t` (`UIntType.Platform` is `True`) and at `size_t`

@@ -28,7 +28,7 @@ The call relation is a parameter, so a closed model stratifies the knot: the clo
 of one level calls the closed call relation of the level below.
 
 `exclusiveApplyClosure` is the primitive; `saturatingApplyClosure`
-(`Runtime/ClosureApplication/Shared.lean`) joins it with the shared case. No `Primitives` of the
+(`Source/ClosureApplication/Shared.lean`) joins it with the shared case. No `Primitives` of the
 library installs it.
 -/
 

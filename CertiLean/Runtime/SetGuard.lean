@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Model
-import CertiLean.Source.Ownership.SelectAlt
+import CertiLean.Runtime.Ownership.SelectAlt
 
 /-!
 # Guarded setters
@@ -31,9 +31,11 @@ carries over the source steps.
   reads a byte, and if the byte is `0` then `x` is counted); `SetGuard.All guards state`: every
   fact of `guards` holds.
 * `JoinContract`: the facts that every jump to a join point must establish: for the pairs
-  `(i, k)` of its parameters where its body sets the `i`-th and has a `cases` on the `k`-th, the
+  `(i, k)` of its parameters where its body sets or forwards the `i`-th to a setter and has a
+  `cases` on the `k`-th, the
   fact `flag` of the `k`-th at the `i`-th, and the facts `outer` before the join point that do not
-  name a parameter.
+  name a parameter. A setter before any branch needs a counted argument directly,
+  represented by the pair `(i, i)`.
 * `setsGuarded calls contracts guards code`: every setter of `code` acts on a local of a
   `counted` fact; an `isShared` let adds its `flag`, a constructor `let` the `counted` fact of its
   fresh object; a `let` drops the facts that name its variable, and at `calls = false` a call or
@@ -93,7 +95,8 @@ def SetGuard.All (guards : List SetGuard) (state : State) : Prop :=
   ∀ guard ∈ guards, guard.Holds state
 
 /-- The contract of the join point `name` with parameters `params`: for every pair `(i, k)` of
-`pairs`, the fact `flag params[k] params[i]`, and the facts `outer`. -/
+`pairs`, the fact `counted params[i]` if the indices coincide,
+otherwise `flag params[k] params[i]`, and the facts `outer`. -/
 structure JoinContract where
   name : FVarId
   params : List FVarId
@@ -104,7 +107,8 @@ structure JoinContract where
 def JoinContract.entry (contract : JoinContract) : List SetGuard :=
   contract.pairs.filterMap (fun pair =>
       match contract.params[pair.1]?, contract.params[pair.2]? with
-      | some object, some check => some (.flag check object)
+      | some object, some check =>
+          some (if pair.1 == pair.2 then .counted object else .flag check object)
       | _, _ => none) ++
     contract.outer
 
@@ -163,11 +167,16 @@ def SetGuard.arm (guards : List SetGuard) (discriminant : FVarId) :
   | _ => guards
 
 /-- Whether a jump with arguments `arguments` at the facts `guards` establishes the fact of the
-pair `(i, k)` of a contract: the `k`-th argument is the check of a `flag`, and the `i`-th is
+pair `(i, k)` of a contract. For equal indices the argument must itself have a `counted` fact.
+Otherwise the `k`-th argument is the check of a `flag`, and the `i`-th is
 erased, of a `counted` fact or of a `flag` of that check. -/
 def SetGuard.pairReady (guards : List SetGuard) (arguments : List (Arg .impure))
     (pair : Nat × Nat) : Bool :=
-  match arguments[pair.2]? with
+  if pair.1 == pair.2 then
+    match arguments[pair.1]? with
+    | some (.fvar object) => guards.any (·.isCounted object)
+    | _ => false
+  else match arguments[pair.2]? with
   | some (.fvar check) =>
       guards.any (·.isCheck check) &&
         match arguments[pair.1]? with
@@ -177,14 +186,59 @@ def SetGuard.pairReady (guards : List SetGuard) (arguments : List (Arg .impure))
         | _ => false
   | _ => false
 
+/-- A write to the incoming binding before any branch or rebinding. A join can merge
+a reused object from the zero arm of an `isShared` test with a fresh allocation. The setter
+then has no flag to test. Require the counted fact from every jump to that join. -/
+def SetGuard.writesBeforeBranch (id : FVarId) : Code .impure → Bool
+  | .let d next => d.fvarId != id && writesBeforeBranch id next
+  | .jp _ next | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ | .del _ next _ =>
+      writesBeforeBranch id next
+  | .oset x _ _ next _ | .uset x _ _ next _ | .sset x _ _ _ _ next _ | .setTag x _ next _ =>
+      x == id || writesBeforeBranch id next
+  | _ => false
+
 mutual
-/-- `SetGuard.names setters code`: the objects of the setters of `code` (`setters = true`) or the
+/-- Actual arguments of jumps to `target` whose corresponding parameter is written
+before branching. These locals also need a counted fact, possibly from an outer flag. -/
+def SetGuard.writtenArgs (target : FVarId) (writes : List Bool) :
+    Code .impure → List FVarId
+  | .let _ k | .inc _ _ _ _ k _ | .dec _ _ _ _ _ k _ | .del _ k _
+  | .oset _ _ _ k _ | .uset _ _ _ k _ | .sset _ _ _ _ _ k _ | .setTag _ _ k _ =>
+      writtenArgs target writes k
+  | .jp (.mk _ _ _ _ body) k => writtenArgs target writes body ++ writtenArgs target writes k
+  | .jmp j args =>
+      if j == target then
+        (writes.zip args.toList).filterMap fun
+          | (true, .fvar x) => some x
+          | _ => none
+      else []
+  | .cases (.mk _ _ _ ⟨alts⟩) => writtenAlts target writes alts
+  | _ => []
+  termination_by structural code => code
+
+/-- Arguments forwarded to written parameters in any arm of a branch. -/
+def SetGuard.writtenAlts (target : FVarId) (writes : List Bool) :
+    List (Alt .impure) → List FVarId
+  | [] => []
+  | .alt _ _ body _ :: rest | .ctorAlt _ body _ :: rest | .default body :: rest =>
+      writtenArgs target writes body ++ writtenAlts target writes rest
+  termination_by structural alts => alts
+end
+
+mutual
+/-- `SetGuard.names setters code`: the objects of setters, including arguments forwarded
+to written parameters of nested joins (`setters = true`), or the
 discriminants of its `cases` (`setters = false`), in join point bodies too. -/
 def SetGuard.names (setters : Bool) : Code .impure → List FVarId
   | .let _ next => SetGuard.names setters next
   | .fun _ _ _ => []
   | .jp declaration next =>
-      SetGuard.namesFunDecl setters declaration ++ SetGuard.names setters next
+      let forwarded := if setters then
+        let writes := declaration.params.toList.map fun p =>
+          writesBeforeBranch p.fvarId declaration.value
+        if writes.contains true then writtenArgs declaration.fvarId writes next else []
+      else []
+      SetGuard.namesFunDecl setters declaration ++ forwarded ++ SetGuard.names setters next
   | .jmp _ _ => []
   | .cases cases => SetGuard.namesCases setters cases
   | .return _ => []
@@ -233,8 +287,10 @@ def SetGuard.once (params : List FVarId) (fvarId : FVarId) : Bool :=
   params.countP (· == fvarId) == 1
 
 /-- The contract of the join point `declaration` defined at the facts `guards`: the pairs
-`(i, k)` of distinct parameters, each occurring once, where the body sets the `i`-th and has a
-`cases` on the `k`-th, and the facts of `guards` that name no parameter. -/
+`(i, k)` of distinct parameters, each occurring once, where the body sets or forwards the `i`-th
+to a setter and has a `cases` on the `k`-th,
+`(i, i)` for a unique parameter written before branching, and the facts of `guards` that name
+no parameter. -/
 def JoinContract.of (guards : List SetGuard) (declaration : FunDecl .impure) : JoinContract :=
   let params := declaration.params.toList.map (·.fvarId)
   let setters := SetGuard.names true declaration.value
@@ -245,8 +301,10 @@ def JoinContract.of (guards : List SetGuard) (declaration : FunDecl .impure) : J
       (List.range params.length).filterMap fun check =>
         match params[object]?, params[check]? with
         | some objectId, some checkId =>
-            if object != check && SetGuard.once params objectId && SetGuard.once params checkId &&
-                setters.contains objectId && checks.contains checkId then
+            if setters.contains objectId && SetGuard.once params objectId &&
+                SetGuard.once params checkId &&
+                ((object == check && SetGuard.writesBeforeBranch objectId declaration.value) ||
+                 (object != check && checks.contains checkId)) then
               some (object, check)
             else none
         | _, _ => none
@@ -934,7 +992,8 @@ private theorem State.CountedAt.transfer {state later : State} {source target : 
 names no parameter is a fact at the jump, and `SetGuard.pairReady` for every pair), at a state
 where the facts of the jump hold, binds the parameters of `declaration` to the values of its
 arguments in a state where the facts of the contract hold: a fact that names no parameter
-survives the binding, and the check and object parameters of a pair occur once, so they read the
+survives the binding, an unconditional counted fact transfers along the argument read,
+and the check and object parameters of a pair occur once, so they read the
 values of their arguments, a byte and an erased value, a counted object or the object of a
 `flag` of the same byte. -/
 theorem SetGuard.All.jump {primitives : Primitives} {guards outer : List SetGuard}
@@ -961,13 +1020,25 @@ theorem SetGuard.All.jump {primitives : Primitives} {guards outer : List SetGuar
       · rename_i conditions
         cases chosen
         simp only [Bool.and_eq_true] at conditions
-        obtain ⟨⟨⟨⟨-, onceObject⟩, onceCheck⟩, -⟩, -⟩ := conditions
+        obtain ⟨⟨⟨-, onceObject⟩, onceCheck⟩, -⟩ := conditions
         simp only [JoinContract.of, foundObject, foundCheck, Option.some.injEq] at made
-        subst made
         simp only [List.getElem?_map, Option.map_eq_some_iff] at foundObject foundCheck
         obtain ⟨objectParam, foundObjectParam, rfl⟩ := foundObject
         obtain ⟨checkParam, foundCheckParam, rfl⟩ := foundCheck
-        unfold SetGuard.pairReady at ready
+        -- Read the argument in the caller, before binding any parameters. Even if
+        -- arguments alias or a parameter shadows a caller local, the heap is unchanged.
+        by_cases sameIndex : objectIndex == checkIndex
+        · simp only [SetGuard.pairReady, sameIndex, ↓reduceIte] at ready made
+          subst made
+          split at ready
+          · rename_i object foundArgument
+            obtain ⟨_, readObject, argument⟩ :=
+              bindParams_read_once evaluated bound foundObjectParam foundArgument onceObject
+            exact (all.counted ready).transfer
+              (readObject.trans (EvalArg.fvar_read argument).symm) (bindParams_heap_eq bound)
+          · cases ready
+        simp only [SetGuard.pairReady, ite_eq_right sameIndex] at ready made
+        subst made
         split at ready
         · rename_i check foundCheckArgument
           simp only [Bool.and_eq_true] at ready

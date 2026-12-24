@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Total
-import CertiLean.Tactic.Certify.Heartbeats
+import CertiLean.EndToEnd.Certify.Total
+import CertiLean.Base.Heartbeats.Basic
 
 /-!
 # The return equations of the call route

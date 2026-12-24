@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Decide.Linker
-import CertiLean.Tactic.Header.Row
+import CertiLean.Simulation.Rows.Row
 
 /-! # Shared linking policy for closed decisions and `certilean f with_imports` -/
 

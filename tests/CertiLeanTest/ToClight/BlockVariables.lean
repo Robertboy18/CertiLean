@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.CompCert.V318.Concrete.Laws
 import CertiLean.EndToEnd.Evaluation
 import CertiLean.Tactic.Certify.Record
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # The automatic variables of blocks that declare one name

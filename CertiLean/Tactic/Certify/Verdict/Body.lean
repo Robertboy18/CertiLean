@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Verdict.State
 import CertiLean.Tactic.Certify.Verdict.Steps
-import CertiLean.Tactic.Certify.ContractCells
+import CertiLean.Tactic.Certify.Contract.Cells
 import CertiLean.Tactic.Certify.NestedCells
 import CertiLean.Tactic.Certify.CasesInitial
 import CertiLean.Tactic.Certify.Ground
@@ -193,7 +193,7 @@ def bodyReady (stated : Stated) (contractModuleAttempt? : Option (Except String 
               primitivesE codeE headerCalls? addResidual bodyReadyName filtered functionE paramsE
               refinesName (NestedCells.addNoPremise (Once.addNoPremiseClaim spent configName
                 evaluation recordE evaluationE (mkConst validName) (mkConst checksName) ns f) hooks
-                (moduleContext [index]) recording inline (some Verdict.arrayExternals))
+                (moduleContext [index]) recording inline (some (Verdict.arrayExternals evaluation)))
               (Once.addCasesClaim spent configName evaluation recordE evaluationE
                 (mkConst validName) (mkConst checksName) ns f)
           let once? ← if ground?.isNone && closeResidual?.isNone then once else pure none

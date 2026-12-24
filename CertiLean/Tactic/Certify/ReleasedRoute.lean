@@ -3,16 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Contract.MarkedWarm
-import CertiLean.Tactic.Certify.ArrayClosing
-import CertiLean.Tactic.Certify.ArrayHeader
+import CertiLean.Contract.Marked.Warm
+import CertiLean.EndToEnd.Certify.ArrayClosing
+import CertiLean.Tactic.Certify.Array.Header
 import CertiLean.Tactic.Certify.BoundedHeartbeats
 import CertiLean.Tactic.Certify.DropsInitialClaim
-import CertiLean.Tactic.Certify.IntArithCalls
-import CertiLean.Tactic.Certify.NatAbsCalls
-import CertiLean.Tactic.Certify.NatToIntCalls
+import CertiLean.Tactic.Certify.Calls.IntArith
+import CertiLean.Tactic.Certify.Nat.AbsCalls
+import CertiLean.Tactic.Certify.Nat.ToIntCalls
 import CertiLean.Tactic.Certify.Once
-import CertiLean.Tactic.Certify.ReleasedModule
+import CertiLean.EndToEnd.Certify.ReleasedModule
 import CertiLean.Tactic.Certify.Statics
 
 /-!

@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.Semantics.Steps
-import CertiLean.ToClight.Scalar
+import CertiLean.Runtime.Lowering.Scalar
 
 /-!
 # The adapted `lean_is_scalar` boundary

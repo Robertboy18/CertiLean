@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Closure.ObjTagRun
 import CertiLean.Simulation.Concrete.Heap.Boundary
-import CertiLean.Simulation.Concrete.Heap.HeaderSteps
+import CertiLean.Simulation.Concrete.Heap.Header.Steps
 
 /-!
 # The entry facts of a kinded closure call

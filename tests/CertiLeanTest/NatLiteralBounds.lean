@@ -9,6 +9,8 @@ import CertiLean.EmitC.Text.Basic
 import Lean.Compiler.LCNF.EmitC
 import Lean.Elab.Command
 
+/-! # Bounds of natural literals in generated code -/
+
 namespace CertiLeanTest.NatLiteralBounds
 
 inductive Boundary where

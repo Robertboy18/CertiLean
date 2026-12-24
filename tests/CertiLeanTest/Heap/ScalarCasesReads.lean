@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.RecordingOf
 import CertiLean.EndToEnd.Evaluation
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.Simulation.Concrete.Body.CoveredScalarCasesCheck
+import CertiLean.Simulation.Concrete.Body.Covered.ScalarCasesCheck
 import CertiLeanTest.Heap.CoveredResetScalar
 import CertiLeanTest.Certify.EarlierDecision
 

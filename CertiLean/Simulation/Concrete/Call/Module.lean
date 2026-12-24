@@ -75,7 +75,7 @@ invariant `good`, which the call keeps. `ClightCallRunWhen good`, `ModuleCallRun
 `ClightCallRun.when` and `CallsRefine.when` give them for every invariant the calls keep,
 `good := fun _ _ => True` included; `CallsRefineAt.or` joins two function maps under every
 invariant. The contract route uses them at the memory-reading invariant `MpzTied ghost entry`
-(Runtime/Contract.lean).
+(Simulation/Contract.lean).
 
 `FundefCallRunAt good … fundef parameterTypes …` is `ClightCallRunAt good` for a call of the
 function definition `fundef`, internal or external, with parameter types `parameterTypes`;

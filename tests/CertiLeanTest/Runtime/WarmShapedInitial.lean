@@ -3,13 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Contract.HeaderWarmShapedInitial
+import CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial
 import CertiLean.Tactic.Axioms
 
 /-!
 # Instances of the premises of the warm claims at the initial memory
 
-The theorem of `Runtime/Contract/HeaderWarmShapedInitial.lean` takes a predicate `good` that holds
+The theorem of `EndToEnd/Contract/HeaderWarmShapedInitial.lean` takes a predicate `good` that holds
 at the empty source state at its own entry world (`start`): the predicate of the constructor
 claims, the tie of the framed ghost, is one (`mpzTied_emptySourceAt`). The empty source state is
 related to the entry world at every frontier and is `CountsReady`; the empty table of cells is

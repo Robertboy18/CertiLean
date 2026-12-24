@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.OnceCells
-import CertiLean.Simulation.Concrete.Body.OnceMark
+import CertiLean.Simulation.Concrete.Body.Once.Cells
+import CertiLean.Simulation.Concrete.Body.Once.Mark
 
 /-!
 # The source reads of once cells with initializers: instances

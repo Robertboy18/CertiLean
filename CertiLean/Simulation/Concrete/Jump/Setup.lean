@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Simulation.Entry.Params
 import CertiLean.Simulation.Jump.Resolved
 import CertiLean.Simulation.Lexical.Entry
-import CertiLean.ToClight.LP64
+import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # Concrete jump setup

@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.Signed
+import CertiLean.Simulation.Rows.Signed
 import CertiLean.Tactic.Axioms
 
 /-!
 # Tests for the signed-integer functions of `lean.h` with unsigned bodies
 
-* Every theorem of `Tactic.Header.Signed` depends on no axiom outside `propext`,
+* Every theorem of `Simulation.Rows.Signed` depends on no axiom outside `propext`,
   `Classical.choice` and `Quot.sound`.
 * The theorems at the concrete parameter identifiers `1` and `2` (`Positive.one` and
   `Positive.bit0 .one`) on concrete arguments, given as their bits:

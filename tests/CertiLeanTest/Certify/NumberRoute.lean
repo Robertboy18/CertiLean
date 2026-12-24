@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.Tactic.Certify.NumberClosing
+import CertiLean.Tactic.Certify.Closing.Number
 import CertiLeanCertify.Claim
 
 /-!

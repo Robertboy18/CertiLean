@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Duplicate gate: duplicate statements, unused declarations and equivalent definitions in the Lean library.
+"""Find duplicate statements, unused declarations and equivalent definitions in the Lean libraries.
 
     python3 scripts/dups.py [TREE] [--lib DIR ...] [--json OUT] [--list N]
 
 Reads the Lean sources of TREE (default: the repository of this script) as text. Standard library only, no Lean.
-Prints one line per count; none of them may grow.
+By default the scan includes CertiLean and, when present, CertiLeanExamples.
+Repeat --lib to select directories. The unused declaration check looks for uses in both libraries.
 
 - DUPTHM, DUPDEF: theorems, and definitions (signature and body), with the same statement once comments and
   whitespace are dropped, bound variables are renamed by position, and every other identifier is resolved to the
@@ -47,7 +48,8 @@ REGISTER = ('simp', 'header_row', 'contract_row', 'csimp', 'header_simp', 'comma
             'init', 'builtin_init', 'lower_monad_simps', 'lower_step_simps', 'instance', 'default_instance',
             'test_driver', 'match_pattern', 'reducible', 'coe', 'ext', 'grind', 'aesop', 'induction_eliminator',
             'cases_eliminator', 'certilean_assumption', 'app_unexpander', 'delab', 'env_linter', 'code_action')
-SEARCH = ('CertiLean', 'CertiLeanCertify', 'tests', 'audit', 'Asm', 'MetaAsm', 'lakefile.lean', 'CertiLean.lean')
+SEARCH = ('CertiLean', 'CertiLeanExamples', 'CertiLeanCertify', 'tests', 'audit', 'Asm', 'MetaAsm',
+          'lakefile.lean', 'CertiLean.lean', 'CertiLeanExamples.lean')
 
 
 def strip(t):
@@ -563,6 +565,8 @@ def main():
     ap.add_argument('--list', type=int, default=0)
     a = ap.parse_args()
     libs = a.lib or ['CertiLean']
+    if not a.lib and os.path.isdir(os.path.join(a.tree, 'CertiLeanExamples')):
+        libs.append('CertiLeanExamples')
     decls = scan(a.tree, libs)
     R = Resolver(decls)
     (tg1, dg1), (tg, dg), canon = duplicates(decls, R)

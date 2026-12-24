@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Basic
+import CertiLean.Runtime.Lowering.Basic
 
 /-!
 # Header function definitions over a naming

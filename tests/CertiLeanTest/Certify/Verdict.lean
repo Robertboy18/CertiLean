@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Certify
 
+/-! # Checking and reporting a verdict in one pass -/
+
 namespace CertiLeanTest.Certify
 
 open Lean Elab Command CertiLean.Tactic.Certify

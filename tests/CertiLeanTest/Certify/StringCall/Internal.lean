@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import CertiLeanCertify.Claim
 import CertiLeanTest.Certify.Verdict
 
+/-! # Internal string length calls -/
+
 namespace CertiLeanTest.Certify.StringCall
 
 /-- The number of characters of a string: one call of `String.Internal.length`. -/

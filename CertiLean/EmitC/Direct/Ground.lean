@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EmitC.Direct.Basic
-import CertiLean.Runtime.Header.Constants
+import CertiLean.EmitC.Header.Constants
 
 /-!
 # The transparent C emitter: simple ground declarations

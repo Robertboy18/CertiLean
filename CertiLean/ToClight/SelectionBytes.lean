@@ -6,9 +6,9 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Inline.DivExactDefinitions
 import CertiLean.Runtime.Header.Inline.Int64SintDefinitions
 import CertiLean.Runtime.Header.Inline.IntDivDefinitions
-import CertiLean.Runtime.Header.Inline.NatAbsDefinitions
-import CertiLean.Runtime.Header.Inline.NatArithDefinitions
-import CertiLean.EmitC.Utf8Of
+import CertiLean.Runtime.Header.Inline.Nat.AbsDefinitions
+import CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions
+import CertiLean.Base.Utf8Of
 
 /-!
 # The pre-encoded keys of the header selections of the lowering

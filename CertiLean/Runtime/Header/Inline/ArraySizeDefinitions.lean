@@ -25,7 +25,7 @@ The CompCert 3.18 Clight of the Lean 4.37.0 runtime-header functions behind the 
 `StringSizeClight.toStringFunction` and `StringSizeClight.sizeFunction` at the identifiers of the
 array functions, `lean_array_object` and its `m_size`. In `lean_array_get_size` the inner call
 gets `_t'1` (`firstTemporary`) and `lean_box` gets `_t'2` (`secondTemporary`); the argument of
-`lean_box` is `_t'1` itself. This module holds definitions only; `Tactic.Header.ArraySize` states
+`lean_box` is `_t'1` itself. This module holds definitions only; `CertiLean.Contract.Rows.ArraySize` states
 their executions.
 
 * `getSizeCalls`, `getSizeFunction`: the calls and the function `lean_array_get_size`, at the

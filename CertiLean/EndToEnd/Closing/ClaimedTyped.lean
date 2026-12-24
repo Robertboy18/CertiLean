@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Body.FieldShaped
-import CertiLean.Simulation.Concrete.Body.ScalarShapedCall
+import CertiLean.Simulation.Concrete.Body.Scalar.ShapedCall
 import CertiLean.EndToEnd.Closing.Typed
 
 /-!

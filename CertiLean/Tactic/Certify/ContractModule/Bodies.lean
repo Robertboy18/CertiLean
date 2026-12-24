@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.ContractModule.Table
-import CertiLean.Tactic.Certify.ContractModuleDocs
+import CertiLean.Tactic.Certify.Contract.ModuleDocs
 
 /-!
 # The body certificates of the contract module route

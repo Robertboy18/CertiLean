@@ -4,14 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.SignedArithmetic
-import CertiLean.Tactic.Header.Table
+import CertiLean.Simulation.Rows.SignedArithmetic
+import CertiLean.Contract.Rows.Table
 import CertiLean.Tactic.Axioms
 
 /-!
 # Tests for `abs`, `div` and `mod` of the signed types
 
-* The 15 header theorems of `Tactic.Header.SignedArithmetic` depend on no axiom outside
+* The 15 header theorems of `Simulation.Rows.SignedArithmetic` depend on no axiom outside
   `propext`, `Classical.choice` and `Quot.sound`.
 * `headerTheorem?` maps each of `Int8.abs` … `ISize.mod` (`Generate.signedAbsRows`,
   `Generate.signedDivisionRows`) and its C function to its generated theorem, and matches neither

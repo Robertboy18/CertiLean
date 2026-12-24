@@ -3,11 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosureContracts
-import CertiLean.EndToEnd.Closing.ClosureOwned
-import CertiLean.Runtime.Contract.ClosureCompare
-import CertiLean.Runtime.Contract.ClosureContractLet
-import CertiLean.Runtime.Contract.CountedShaped
+import CertiLean.EndToEnd.Closing.Closure.Contracts
+import CertiLean.EndToEnd.Closing.Closure.Owned
+import CertiLean.Contract.Closure.Compare
+import CertiLean.Contract.Closure.ContractLet
+import CertiLean.Contract.Counted.Shaped
 
 /-!
 # The claim of a closure `cases` body with contract calls, on the contract route

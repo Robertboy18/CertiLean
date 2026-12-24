@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Source.Ownership.Call
 import CertiLean.Source.Ownership.JumpBacked
-import CertiLean.Source.Ownership.SelectAlt
+import CertiLean.Runtime.Ownership.SelectAlt
 import CertiLean.Source.Ownership.Tree
 import CertiLean.Source.Ownership.Typed
 

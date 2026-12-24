@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.ArrayGroundInitial
-import CertiLean.EndToEnd.Closing.GroundLiteral
-import CertiLean.Tactic.Certify.StringWritable
+import CertiLean.EndToEnd.Closing.Ground.Literal
+import CertiLean.EndToEnd.Certify.StringWritable
 
 /-!
 # The array route at string and constructor statics, at the initial memory

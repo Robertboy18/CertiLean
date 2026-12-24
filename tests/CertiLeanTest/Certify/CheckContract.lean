@@ -3,6 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.Certify
 
+/-! # Requesting a contract for a local definition -/
+
 namespace CertiLeanTest
 open Lean Elab Command CertiLean.Tactic CertiLean.Tactic.Certify
 

@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Body.Search
-import CertiLean.Tactic.Body.Profile
+import CertiLean.EndToEnd.Body.Search
+import CertiLean.EndToEnd.Body.Profile
 import CertiLeanTest.EndToEnd.ToneOf.Callee
-import CertiLean.EndToEnd.FieldOf.Call
+import CertiLeanExamples.FieldOf.Call
 import CertiLeanTest.EndToEnd.FieldOf.Emitted
-import CertiLean.EndToEnd.CallChain.Mid
-import CertiLean.EndToEnd.EmptyByte.Certificate
+import CertiLeanExamples.CallChain.Mid
+import CertiLeanExamples.EmptyByte.Certificate
 
 /-!
 # Tests of the body validator

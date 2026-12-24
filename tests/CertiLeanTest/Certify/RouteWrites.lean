@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Axioms
-import CertiLean.Tactic.Certify.RouteClaim
+import CertiLean.Tactic.Certify.Route.Claim
 
 /-!
 # The counted route without writes into an array
@@ -61,7 +61,12 @@ theorem tie (mpz : MpzTied ghost entry allocation state memory)
     RouteTie (switches drops closures tags scalars arrays bytes) code strings ghost entry allocation
       state memory :=
   { mpz, released, scalarHeaders, closureHeap, others, scalarHeap, reads, byteArrays
-    arrayWrites := nofun }
+    byteSpace := nofun
+    byteOwner := nofun
+    floatArrays := nofun
+    arrayWrites := nofun
+    stringCaps := fun _ => nofun
+    stringAreas := fun _ => nofun }
 
 /-- The conditions on a new object are those of the parts under the six switches. -/
 theorem fresh {object : CertiLean.Runtime.HeapObject} {block : Block} {containers : Bool}
@@ -85,7 +90,12 @@ theorem fresh {object : CertiLean.Runtime.HeapObject} {block : Block} {container
     RouteTie.Fresh (switches drops closures tags scalars arrays bytes) code strings ghost allocation
       object memory block containers :=
   { released, mpz, scalarHeaders, closureHeap, others, scalarHeap, reads, byteArrays
-    arrayWrites := nofun }
+    byteSpace := nofun
+    byteOwner := nofun
+    floatArrays := nofun
+    arrayWrites := nofun
+    stringCaps := fun _ => nofun
+    stringAreas := fun _ => nofun }
 
 /-- The tie holds with the six switches on at a heap with an object for each part. -/
 theorem everyKind (projectionIds : ProjectionHeaderClight.Identifiers) :
@@ -106,7 +116,10 @@ theorem everyKind (projectionIds : ProjectionHeaderClight.Identifiers) :
   obtain ⟨code, ghost, entry, allocation, state, memory, framed, route, ⟨relation, counts, tied⟩,
     objects⟩ := RouteTie.exists_every_kind projectionIds
   exact ⟨code, ghost, entry, allocation, state, memory, framed, route,
-    ⟨relation, counts, { tied with arrayWrites := nofun }⟩, objects⟩
+    ⟨relation, counts, { tied with
+      arrayWrites := nofun
+      stringCaps := fun _ => nofun
+      stringAreas := fun _ => nofun }⟩, objects⟩
 
 /-- The tie holds without its part on the scalar areas. -/
 theorem withoutScalars

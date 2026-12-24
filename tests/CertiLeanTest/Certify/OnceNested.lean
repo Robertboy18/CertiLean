@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 import CertiLean.Tactic.Axioms
 
 /-!

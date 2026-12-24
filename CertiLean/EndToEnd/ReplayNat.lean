@@ -4,16 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ReplayHeap
+import CertiLean.Contract.ReplayHeap
 import CertiLean.Program.Ground.NameHash
 import CertiLean.Runtime.Header.Inline.OfNatDefinitions
 import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
-import CertiLean.Runtime.Contract.NatCall
+import CertiLean.Contract.Nat.Call
 import CertiLean.Simulation.Concrete.WordNat
-import CertiLean.Runtime.Contract.MallocGhost
-import CertiLean.Runtime.Contract.NatArith
-import CertiLean.Runtime.Contract.IntArith
-import CertiLean.Runtime.Contract.NatAbs
+import CertiLean.Contract.MallocGhost
+import CertiLean.Contract.Nat.Arith
+import CertiLean.Contract.IntArith
+import CertiLean.Contract.Nat.Abs
 
 /-!
 # Numeric contracts in checked Clight executions

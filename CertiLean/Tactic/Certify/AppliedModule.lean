@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.BuiltClosures
-import CertiLean.Tactic.Certify.CountedModule
+import CertiLean.Tactic.Certify.Counted.Module
 
 /-!
 # The module route of the counted route for bodies that apply closures

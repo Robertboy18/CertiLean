@@ -1,7 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Header.ClaimDispatcher
+import CertiLean.Contract.Rows.ClaimDispatcher
 
 /-! # The cold once initializer at the dispatcher
 

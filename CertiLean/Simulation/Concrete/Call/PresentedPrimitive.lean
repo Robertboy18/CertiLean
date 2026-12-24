@@ -32,7 +32,7 @@ structure PresentedPrimitiveCall
   notArray : ∀ op : Source.Model.ArrayOp, op.name ≠ call.name
   notNat : ∀ op : Source.Model.NatCallOp, op.name ≠ call.name
   notExact : ∀ op : Source.Model.ExactOp, op.name ≠ call.name
-  notRuntime : ∀ (kind : Source.Model.RuntimeTable) (op : kind.Op), kind.table.name op ≠ call.name
+  notRuntime : ∀ (kind : Source.Model.CallFamily) (op : kind.Op), kind.table.name op ≠ call.name
   resultTyped : ∀ arguments state finalState result,
     primitives.call call.name arguments state finalState result →
       GeneratedValueType result declaration.type

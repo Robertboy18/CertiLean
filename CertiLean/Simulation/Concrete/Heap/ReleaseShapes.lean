@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.Increment
+import CertiLean.Simulation.Contract.Increment
 import CertiLean.Runtime.RefCount.KnownCovers
 import CertiLean.Runtime.RefCount.RunKeeps
-import CertiLean.Simulation.Concrete.Heap.CoveredLocals
+import CertiLean.Simulation.Concrete.Heap.Covered.Locals
 import CertiLean.Simulation.Concrete.Heap.Shape
 import CertiLean.Source.Ownership.Invariant
 

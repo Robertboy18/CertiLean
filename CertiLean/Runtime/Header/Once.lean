@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Header.OnceCell
-import CertiLean.Tactic.ClightSteps
+import CertiLean.CompCert.V318.Semantics.StepTactic
 
 /-!
 # The Clight of `lean_obj_once`

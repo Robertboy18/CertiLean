@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.DropRC
+import CertiLeanExamples.Source.DropRC
 import CertiLean.Source.Record
-import CertiLean.Source.Corpus.EvenM
+import CertiLeanExamples.Source.Corpus.EvenM
 import CertiLean.Tactic.Readback.CertiLeanEq
 
 /-!

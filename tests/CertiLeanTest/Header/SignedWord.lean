@@ -4,14 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.SignedWord
-import CertiLean.Tactic.Header.Table
+import CertiLean.Simulation.Rows.SignedWord
+import CertiLean.Contract.Rows.Table
 import CertiLean.Tactic.Axioms
 
 /-!
 # Tests for the rows of `ISize` as the 64-bit word
 
-* `ISize.toInt64_toISize` and the 12 header theorems of `Tactic.Header.SignedWord` depend on no
+* `ISize.toInt64_toISize` and the 12 header theorems of `Simulation.Rows.SignedWord` depend on no
   axiom outside `propext`, `Classical.choice` and `Quot.sound`.
 * `headerTheorem?` maps each of the 12 functions of `Generate.wordRows` (`ISize.add`, `ISize.sub`,
   `ISize.mul`, `ISize.neg`, `Int8.toISize` … `Int64.toISize`, `ISize.toInt8` … `ISize.toInt64`)

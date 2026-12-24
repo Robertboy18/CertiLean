@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.CallRoute
+import CertiLean.Tactic.Certify.Call.Route
 
 /-!
 # `Computes` theorems of the other roots of a joint recording

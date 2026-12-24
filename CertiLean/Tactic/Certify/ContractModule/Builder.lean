@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.ContractModule.Premises
-import CertiLean.Tactic.Certify.ContractCells
+import CertiLean.Tactic.Certify.Contract.Cells
 
 /-!
 # The caller of a certified builder

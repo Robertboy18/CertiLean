@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.OwnedPapPaths
+import CertiLean.EndToEnd.Concrete.Closure.OwnedPapPaths
 
 /-!
 # Instances of the premises of the callee runs that inspect a parameter on every path

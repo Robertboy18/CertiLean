@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.NatSub
-import CertiLean.Tactic.Header.NatArithFast
+import CertiLean.Contract.Rows.Nat.Sub
+import CertiLean.Contract.Rows.Nat.ArithFast
 import CertiLean.Tactic.Axioms
 
 /-!

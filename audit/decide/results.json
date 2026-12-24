@@ -1,5 +1,5 @@
 {
- "commit": "41802623e87773181f70f3e22334fa32d4f9252c",
+ "commit": "249ced914e08d1d06bbfed87b617e1f88525e973",
  "results": [
   {
    "id": "rangePolymorphic:100",
@@ -11,8 +11,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 821.7,
-   "peak_rss_mb": 6844
+   "peak_rss_mb": 8214,
+   "seconds": 77.93,
+   "cpu_seconds": 65.53,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:101",
@@ -24,8 +26,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 888.79,
-   "peak_rss_mb": 7437
+   "peak_rss_mb": 8826,
+   "seconds": 85.14,
+   "cpu_seconds": 63.75,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:107",
@@ -37,8 +41,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 521.99,
-   "peak_rss_mb": 4592
+   "peak_rss_mb": 5768,
+   "seconds": 146.55,
+   "cpu_seconds": 127.56,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:108",
@@ -50,8 +56,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 244.99,
-   "peak_rss_mb": 3255
+   "peak_rss_mb": 4190,
+   "seconds": 108.7,
+   "cpu_seconds": 55.52,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:109",
@@ -63,8 +71,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 724.9,
-   "peak_rss_mb": 5068
+   "peak_rss_mb": 6427,
+   "seconds": 149.15,
+   "cpu_seconds": 133.57,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:110",
@@ -76,8 +86,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 818.01,
-   "peak_rss_mb": 6172
+   "peak_rss_mb": 7565,
+   "seconds": 167.96,
+   "cpu_seconds": 139.07,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:111",
@@ -89,8 +101,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 554.09,
-   "peak_rss_mb": 4602
+   "peak_rss_mb": 5910,
+   "seconds": 124.71,
+   "cpu_seconds": 109.5,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:112",
@@ -102,8 +116,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 367.5,
-   "peak_rss_mb": 3767
+   "peak_rss_mb": 4975,
+   "seconds": 119.91,
+   "cpu_seconds": 99.59,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:113",
@@ -115,8 +131,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 29.29,
-   "peak_rss_mb": 2042
+   "peak_rss_mb": 2665,
+   "seconds": 21.28,
+   "cpu_seconds": 3.46,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:115",
@@ -128,8 +146,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 457.2,
-   "peak_rss_mb": 4618
+   "peak_rss_mb": 5827,
+   "seconds": 118.92,
+   "cpu_seconds": 108.32,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:116",
@@ -141,8 +161,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 246.5,
-   "peak_rss_mb": 3283
+   "peak_rss_mb": 4282,
+   "seconds": 86.17,
+   "cpu_seconds": 74.9,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:117",
@@ -154,8 +176,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 455.19,
-   "peak_rss_mb": 5122
+   "peak_rss_mb": 6506,
+   "seconds": 141.19,
+   "cpu_seconds": 125.74,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:118",
@@ -167,8 +191,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 450.69,
-   "peak_rss_mb": 5126
+   "peak_rss_mb": 6491,
+   "seconds": 118.92,
+   "cpu_seconds": 111.11,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:119",
@@ -180,8 +206,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 341.91,
-   "peak_rss_mb": 4620
+   "peak_rss_mb": 5821,
+   "seconds": 169.16,
+   "cpu_seconds": 149.18,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:120",
@@ -193,8 +221,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 355.29,
-   "peak_rss_mb": 5265
+   "peak_rss_mb": 6446,
+   "seconds": 138.95,
+   "cpu_seconds": 127.14,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:121",
@@ -206,8 +236,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 16.89,
-   "peak_rss_mb": 2053
+   "peak_rss_mb": 2693,
+   "seconds": 13.3,
+   "cpu_seconds": 3.3,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:123",
@@ -219,8 +251,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 196.49,
-   "peak_rss_mb": 5137
+   "peak_rss_mb": 6479,
+   "seconds": 133.42,
+   "cpu_seconds": 117.25,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:124",
@@ -232,8 +266,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 108.8,
-   "peak_rss_mb": 3425
+   "peak_rss_mb": 4482,
+   "seconds": 93.78,
+   "cpu_seconds": 79.96,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:125",
@@ -245,8 +281,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 154.11,
-   "peak_rss_mb": 5846
+   "peak_rss_mb": 7060,
+   "seconds": 173.22,
+   "cpu_seconds": 111.02,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:126",
@@ -258,8 +296,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 144.98,
-   "peak_rss_mb": 5881
+   "peak_rss_mb": 7316,
+   "seconds": 140.58,
+   "cpu_seconds": 117.31,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:127",
@@ -271,8 +311,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 95.8,
-   "peak_rss_mb": 5140
+   "peak_rss_mb": 6452,
+   "seconds": 134.3,
+   "cpu_seconds": 118.93,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:128",
@@ -284,21 +326,21 @@
     "propext"
    ],
    "message": null,
-   "seconds": 154.98,
-   "peak_rss_mb": 6633
+   "peak_rss_mb": 7837,
+   "seconds": 201.31,
+   "cpu_seconds": 160.99,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:129",
    "outcome": "proved",
-   "route": "kernel",
-   "axioms": [
-    "Classical.choice",
-    "Quot.sound",
-    "propext"
-   ],
+   "route": "decide",
+   "axioms": [],
    "message": null,
-   "seconds": 6.21,
-   "peak_rss_mb": 2048
+   "peak_rss_mb": 2472,
+   "seconds": 10.0,
+   "cpu_seconds": 2.93,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:131",
@@ -310,8 +352,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 88.76,
-   "peak_rss_mb": 4885
+   "peak_rss_mb": 6185,
+   "seconds": 104.47,
+   "cpu_seconds": 91.42,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:132",
@@ -323,8 +367,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 41.24,
-   "peak_rss_mb": 3339
+   "peak_rss_mb": 4374,
+   "seconds": 62.7,
+   "cpu_seconds": 55.41,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:133",
@@ -336,8 +382,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 117.53,
-   "peak_rss_mb": 5467
+   "peak_rss_mb": 6782,
+   "seconds": 118.57,
+   "cpu_seconds": 100.73,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:134",
@@ -349,8 +397,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 114.58,
-   "peak_rss_mb": 5606
+   "peak_rss_mb": 6966,
+   "seconds": 130.95,
+   "cpu_seconds": 99.87,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:135",
@@ -362,8 +412,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 346.78,
-   "peak_rss_mb": 4881
+   "peak_rss_mb": 6193,
+   "seconds": 105.2,
+   "cpu_seconds": 96.02,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:136",
@@ -375,21 +427,21 @@
     "propext"
    ],
    "message": null,
-   "seconds": 839.6,
-   "peak_rss_mb": 9256
+   "peak_rss_mb": 10323,
+   "seconds": 181.68,
+   "cpu_seconds": 129.09,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:137",
    "outcome": "proved",
-   "route": "kernel",
-   "axioms": [
-    "Classical.choice",
-    "Quot.sound",
-    "propext"
-   ],
+   "route": "decide",
+   "axioms": [],
    "message": null,
-   "seconds": 22.69,
-   "peak_rss_mb": 2037
+   "peak_rss_mb": 2344,
+   "seconds": 9.64,
+   "cpu_seconds": 2.28,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:139",
@@ -401,8 +453,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 363.19,
-   "peak_rss_mb": 4833
+   "peak_rss_mb": 6045,
+   "seconds": 48.34,
+   "cpu_seconds": 38.2,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:140",
@@ -414,8 +468,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 143.6,
-   "peak_rss_mb": 3288
+   "peak_rss_mb": 4212,
+   "seconds": 75.05,
+   "cpu_seconds": 20.81,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:141",
@@ -427,8 +483,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 331.69,
-   "peak_rss_mb": 5421
+   "peak_rss_mb": 6747,
+   "seconds": 72.4,
+   "cpu_seconds": 45.3,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:142",
@@ -440,8 +498,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 354.39,
-   "peak_rss_mb": 5563
+   "peak_rss_mb": 6782,
+   "seconds": 62.86,
+   "cpu_seconds": 45.3,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:143",
@@ -453,8 +513,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 198.59,
-   "peak_rss_mb": 4858
+   "peak_rss_mb": 6126,
+   "seconds": 44.02,
+   "cpu_seconds": 36.53,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:146",
@@ -466,8 +528,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 75.99,
-   "peak_rss_mb": 2616
+   "peak_rss_mb": 3221,
+   "seconds": 29.66,
+   "cpu_seconds": 18.58,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:152",
@@ -479,8 +543,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 253.19,
-   "peak_rss_mb": 4923
+   "peak_rss_mb": 6134,
+   "seconds": 105.47,
+   "cpu_seconds": 92.48,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:153",
@@ -492,8 +558,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 292.92,
-   "peak_rss_mb": 6104
+   "peak_rss_mb": 6988,
+   "seconds": 211.23,
+   "cpu_seconds": 147.68,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:154",
@@ -505,8 +573,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 339.38,
-   "peak_rss_mb": 5457
+   "peak_rss_mb": 6709,
+   "seconds": 142.41,
+   "cpu_seconds": 118.36,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:155",
@@ -518,8 +588,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 478.31,
-   "peak_rss_mb": 6756
+   "peak_rss_mb": 7989,
+   "seconds": 148.12,
+   "cpu_seconds": 120.99,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:156",
@@ -531,8 +603,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 170.01,
-   "peak_rss_mb": 3439
+   "peak_rss_mb": 4412,
+   "seconds": 61.85,
+   "cpu_seconds": 47.54,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:157",
@@ -544,8 +618,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 257.21,
-   "peak_rss_mb": 4376
+   "peak_rss_mb": 5427,
+   "seconds": 139.96,
+   "cpu_seconds": 86.62,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:158",
@@ -557,8 +633,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 205.28,
-   "peak_rss_mb": 3977
+   "peak_rss_mb": 5131,
+   "seconds": 102.24,
+   "cpu_seconds": 80.4,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:159",
@@ -570,8 +648,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 107.59,
-   "peak_rss_mb": 3390
+   "peak_rss_mb": 3990,
+   "seconds": 55.86,
+   "cpu_seconds": 27.24,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:161",
@@ -583,8 +663,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 230.06,
-   "peak_rss_mb": 4928
+   "peak_rss_mb": 6140,
+   "seconds": 115.87,
+   "cpu_seconds": 103.82,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:162",
@@ -596,8 +678,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 542.29,
-   "peak_rss_mb": 6110
+   "peak_rss_mb": 7364,
+   "seconds": 198.31,
+   "cpu_seconds": 173.19,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:163",
@@ -609,8 +693,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 585.01,
-   "peak_rss_mb": 5463
+   "peak_rss_mb": 6749,
+   "seconds": 110.11,
+   "cpu_seconds": 100.65,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:164",
@@ -622,8 +708,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 534.61,
-   "peak_rss_mb": 5509
+   "peak_rss_mb": 6814,
+   "seconds": 146.95,
+   "cpu_seconds": 135.38,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:165",
@@ -635,8 +723,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 393.09,
-   "peak_rss_mb": 4778
+   "peak_rss_mb": 5708,
+   "seconds": 108.61,
+   "cpu_seconds": 89.29,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:166",
@@ -648,8 +738,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 285.19,
-   "peak_rss_mb": 4380
+   "peak_rss_mb": 5543,
+   "seconds": 92.51,
+   "cpu_seconds": 76.12,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:167",
@@ -661,21 +753,21 @@
     "propext"
    ],
    "message": null,
-   "seconds": 124.9,
-   "peak_rss_mb": 3944
+   "peak_rss_mb": 5039,
+   "seconds": 33.76,
+   "cpu_seconds": 26.74,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:168",
    "outcome": "proved",
-   "route": "kernel",
-   "axioms": [
-    "Classical.choice",
-    "Quot.sound",
-    "propext"
-   ],
+   "route": "decide",
+   "axioms": [],
    "message": null,
-   "seconds": 156.5,
-   "peak_rss_mb": 3373
+   "peak_rss_mb": 2532,
+   "seconds": 23.41,
+   "cpu_seconds": 2.01,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:170",
@@ -687,8 +779,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 326.8,
-   "peak_rss_mb": 5012
+   "peak_rss_mb": 6238,
+   "seconds": 111.31,
+   "cpu_seconds": 100.5,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:171",
@@ -700,8 +794,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 456.69,
-   "peak_rss_mb": 6230
+   "peak_rss_mb": 7532,
+   "seconds": 126.56,
+   "cpu_seconds": 115.85,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:172",
@@ -713,8 +809,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 378.52,
-   "peak_rss_mb": 5588
+   "peak_rss_mb": 6873,
+   "seconds": 134.75,
+   "cpu_seconds": 118.1,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:173",
@@ -726,8 +824,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 397.01,
-   "peak_rss_mb": 5651
+   "peak_rss_mb": 6923,
+   "seconds": 123.07,
+   "cpu_seconds": 112.14,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:174",
@@ -739,8 +839,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 438.32,
-   "peak_rss_mb": 6085
+   "peak_rss_mb": 7141,
+   "seconds": 106.18,
+   "cpu_seconds": 94.89,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:175",
@@ -752,8 +854,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 305.49,
-   "peak_rss_mb": 4462
+   "peak_rss_mb": 5550,
+   "seconds": 114.27,
+   "cpu_seconds": 86.91,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:176",
@@ -765,21 +869,21 @@
     "propext"
    ],
    "message": null,
-   "seconds": 139.4,
-   "peak_rss_mb": 4037
+   "peak_rss_mb": 5229,
+   "seconds": 35.88,
+   "cpu_seconds": 27.45,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:177",
    "outcome": "proved",
-   "route": "kernel",
-   "axioms": [
-    "Classical.choice",
-    "Quot.sound",
-    "propext"
-   ],
+   "route": "decide",
+   "axioms": [],
    "message": null,
-   "seconds": 166.28,
-   "peak_rss_mb": 3645
+   "peak_rss_mb": 2432,
+   "seconds": 22.49,
+   "cpu_seconds": 2.08,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:179",
@@ -791,8 +895,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 443.9,
-   "peak_rss_mb": 5324
+   "peak_rss_mb": 6643,
+   "seconds": 120.15,
+   "cpu_seconds": 100.44,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:180",
@@ -804,8 +910,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 527.47,
-   "peak_rss_mb": 6857
+   "peak_rss_mb": 8166,
+   "seconds": 137.18,
+   "cpu_seconds": 117.84,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:181",
@@ -817,8 +925,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 371.19,
-   "peak_rss_mb": 6115
+   "peak_rss_mb": 7393,
+   "seconds": 110.48,
+   "cpu_seconds": 83.62,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:182",
@@ -830,8 +940,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 359.21,
-   "peak_rss_mb": 6206
+   "peak_rss_mb": 7469,
+   "seconds": 150.48,
+   "cpu_seconds": 125.45,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:183",
@@ -843,8 +955,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 291.78,
-   "peak_rss_mb": 8905
+   "peak_rss_mb": 9873,
+   "seconds": 158.68,
+   "cpu_seconds": 126.94,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:184",
@@ -856,8 +970,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 153.41,
-   "peak_rss_mb": 4733
+   "peak_rss_mb": 5943,
+   "seconds": 83.85,
+   "cpu_seconds": 68.35,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:185",
@@ -869,21 +985,21 @@
     "propext"
    ],
    "message": null,
-   "seconds": 89.58,
-   "peak_rss_mb": 4266
+   "peak_rss_mb": 5375,
+   "seconds": 64.13,
+   "cpu_seconds": 42.04,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:186",
    "outcome": "proved",
-   "route": "kernel",
-   "axioms": [
-    "Classical.choice",
-    "Quot.sound",
-    "propext"
-   ],
+   "route": "decide",
+   "axioms": [],
    "message": null,
-   "seconds": 116.38,
-   "peak_rss_mb": 3880
+   "peak_rss_mb": 2367,
+   "seconds": 16.14,
+   "cpu_seconds": 2.17,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:188",
@@ -895,8 +1011,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 368.5,
-   "peak_rss_mb": 7165
+   "peak_rss_mb": 8473,
+   "seconds": 81.71,
+   "cpu_seconds": 71.85,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:189",
@@ -908,8 +1026,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 615.76,
-   "peak_rss_mb": 10229
+   "peak_rss_mb": 11692,
+   "seconds": 145.24,
+   "cpu_seconds": 125.96,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:190",
@@ -921,8 +1041,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 567.81,
-   "peak_rss_mb": 8697
+   "peak_rss_mb": 9978,
+   "seconds": 110.05,
+   "cpu_seconds": 83.14,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:191",
@@ -934,8 +1056,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 626.68,
-   "peak_rss_mb": 8808
+   "peak_rss_mb": 10198,
+   "seconds": 135.28,
+   "cpu_seconds": 110.13,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:192",
@@ -947,8 +1071,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 409.12,
-   "peak_rss_mb": 6167
+   "peak_rss_mb": 7345,
+   "seconds": 95.01,
+   "cpu_seconds": 75.83,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:193",
@@ -960,8 +1086,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 290.49,
-   "peak_rss_mb": 5649
+   "peak_rss_mb": 6983,
+   "seconds": 68.17,
+   "cpu_seconds": 60.23,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "rangePolymorphic:194",
@@ -973,47 +1101,49 @@
     "propext"
    ],
    "message": null,
-   "seconds": 232.58,
-   "peak_rss_mb": 3676
+   "peak_rss_mb": 4273,
+   "seconds": 108.79,
+   "cpu_seconds": 40.87,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:1",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 24.48,
-   "peak_rss_mb": 2144
+   "peak_rss_mb": 2385,
+   "seconds": 9.36,
+   "cpu_seconds": 1.8,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:3",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 24.69,
-   "peak_rss_mb": 2146
+   "peak_rss_mb": 2470,
+   "seconds": 9.35,
+   "cpu_seconds": 1.91,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:5",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 25.0,
-   "peak_rss_mb": 2150
+   "peak_rss_mb": 2516,
+   "seconds": 13.45,
+   "cpu_seconds": 1.78,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:7",
@@ -1025,47 +1155,49 @@
     "propext"
    ],
    "message": null,
-   "seconds": 90.2,
-   "peak_rss_mb": 2493
+   "peak_rss_mb": 3185,
+   "seconds": 23.78,
+   "cpu_seconds": 15.81,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:11",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 23.78,
-   "peak_rss_mb": 2146
+   "peak_rss_mb": 2465,
+   "seconds": 9.51,
+   "cpu_seconds": 2.91,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:13",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 26.89,
-   "peak_rss_mb": 2151
+   "peak_rss_mb": 2296,
+   "seconds": 13.78,
+   "cpu_seconds": 2.26,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:15",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 26.19,
-   "peak_rss_mb": 2157
+   "peak_rss_mb": 2273,
+   "seconds": 7.6,
+   "cpu_seconds": 1.86,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:17",
@@ -1077,47 +1209,49 @@
     "propext"
    ],
    "message": null,
-   "seconds": 88.41,
-   "peak_rss_mb": 2504
+   "peak_rss_mb": 3090,
+   "seconds": 41.61,
+   "cpu_seconds": 18.89,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:21",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 27.3,
-   "peak_rss_mb": 2150
+   "peak_rss_mb": 2442,
+   "seconds": 21.09,
+   "cpu_seconds": 3.97,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:23",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 25.0,
-   "peak_rss_mb": 2154
+   "peak_rss_mb": 2161,
+   "seconds": 8.44,
+   "cpu_seconds": 1.73,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:25",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 25.49,
-   "peak_rss_mb": 2156
+   "peak_rss_mb": 2447,
+   "seconds": 13.88,
+   "cpu_seconds": 1.63,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:27",
@@ -1129,47 +1263,49 @@
     "propext"
    ],
    "message": null,
-   "seconds": 77.49,
-   "peak_rss_mb": 2492
+   "peak_rss_mb": 3096,
+   "seconds": 24.27,
+   "cpu_seconds": 13.21,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:30",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 24.38,
-   "peak_rss_mb": 2156
+   "peak_rss_mb": 2132,
+   "seconds": 9.53,
+   "cpu_seconds": 1.74,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:32",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 25.92,
-   "peak_rss_mb": 2150
+   "peak_rss_mb": 2503,
+   "seconds": 12.55,
+   "cpu_seconds": 1.74,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:34",
    "outcome": "proved",
-   "route": "run",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 25.49,
-   "peak_rss_mb": 2151
+   "peak_rss_mb": 2567,
+   "seconds": 11.98,
+   "cpu_seconds": 1.84,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:36",
@@ -1181,8 +1317,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 91.1,
-   "peak_rss_mb": 2515
+   "peak_rss_mb": 3130,
+   "seconds": 39.57,
+   "cpu_seconds": 25.52,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:40",
@@ -1194,8 +1332,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 74.0,
-   "peak_rss_mb": 2481
+   "peak_rss_mb": 3106,
+   "seconds": 26.04,
+   "cpu_seconds": 19.27,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:43",
@@ -1207,8 +1347,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 88.1,
-   "peak_rss_mb": 2484
+   "peak_rss_mb": 3110,
+   "seconds": 26.9,
+   "cpu_seconds": 19.68,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:46",
@@ -1220,8 +1362,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 80.41,
-   "peak_rss_mb": 2476
+   "peak_rss_mb": 3090,
+   "seconds": 42.07,
+   "cpu_seconds": 19.75,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "sint_conversions:49",
@@ -1233,8 +1377,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 82.89,
-   "peak_rss_mb": 2519
+   "peak_rss_mb": 3132,
+   "seconds": 42.86,
+   "cpu_seconds": 20.72,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "array_isEqvAux:20",
@@ -1246,138 +1392,146 @@
     "propext"
    ],
    "message": null,
-   "seconds": 12.7,
-   "peak_rss_mb": 2043
+   "peak_rss_mb": 6409,
+   "seconds": 36.61,
+   "cpu_seconds": 21.99,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "array_isEqvAux:30",
    "outcome": "proved",
-   "route": "kernel",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
     "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 104.7,
-   "peak_rss_mb": 3746
+   "peak_rss_mb": 2462,
+   "seconds": 13.62,
+   "cpu_seconds": 2.21,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "array_isEqvAux:33",
    "outcome": "proved",
-   "route": "kernel",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 262.39,
-   "peak_rss_mb": 3707
+   "peak_rss_mb": 2446,
+   "seconds": 10.67,
+   "cpu_seconds": 1.93,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "array_isEqvAux:36",
    "outcome": "proved",
-   "route": "kernel",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 211.91,
-   "peak_rss_mb": 3471
+   "peak_rss_mb": 2415,
+   "seconds": 9.07,
+   "cpu_seconds": 1.7,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "array_isEqvAux:39",
    "outcome": "proved",
-   "route": "kernel",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
     "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 182.02,
-   "peak_rss_mb": 3929
+   "peak_rss_mb": 2563,
+   "seconds": 8.81,
+   "cpu_seconds": 1.6,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "array_isEqvAux:42",
    "outcome": "proved",
-   "route": "kernel",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
     "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 177.69,
-   "peak_rss_mb": 3920
+   "peak_rss_mb": 2485,
+   "seconds": 17.09,
+   "cpu_seconds": 1.72,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "array_isEqvAux:45",
    "outcome": "proved",
-   "route": "kernel",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
     "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 109.0,
-   "peak_rss_mb": 3604
+   "peak_rss_mb": 2261,
+   "seconds": 9.11,
+   "cpu_seconds": 1.55,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "array_isEqvAux:48",
    "outcome": "proved",
-   "route": "kernel",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
     "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 126.5,
-   "peak_rss_mb": 3911
+   "peak_rss_mb": 2455,
+   "seconds": 10.46,
+   "cpu_seconds": 1.78,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "array_isEqvAux:51",
    "outcome": "proved",
-   "route": "kernel",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 112.1,
-   "peak_rss_mb": 3405
+   "peak_rss_mb": 2270,
+   "seconds": 9.07,
+   "cpu_seconds": 1.77,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "array_isEqvAux:54",
    "outcome": "proved",
-   "route": "kernel",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
     "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 183.09,
-   "peak_rss_mb": 4208
+   "peak_rss_mb": 2237,
+   "seconds": 11.4,
+   "cpu_seconds": 2.37,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "array_isEqvAux:57",
    "outcome": "proved",
-   "route": "kernel",
+   "route": "decide",
    "axioms": [
-    "Classical.choice",
-    "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 138.12,
-   "peak_rss_mb": 3760
+   "peak_rss_mb": 2242,
+   "seconds": 11.41,
+   "cpu_seconds": 2.36,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "1985:9",
@@ -1390,8 +1544,10 @@
     "sorryAx"
    ],
    "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
-   "seconds": 9.98,
-   "peak_rss_mb": 1912
+   "peak_rss_mb": 2413,
+   "seconds": 10.2,
+   "cpu_seconds": 2.09,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "1985:10",
@@ -1404,8 +1560,10 @@
     "sorryAx"
    ],
    "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
-   "seconds": 9.3,
-   "peak_rss_mb": 1907
+   "peak_rss_mb": 2560,
+   "seconds": 12.27,
+   "cpu_seconds": 1.86,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "1985:12",
@@ -1418,8 +1576,10 @@
     "sorryAx"
    ],
    "message": "certified_decide: Lean cannot unfold the partial definition `Std.Format.be`.",
-   "seconds": 8.91,
-   "peak_rss_mb": 1909
+   "peak_rss_mb": 2570,
+   "seconds": 11.61,
+   "cpu_seconds": 1.82,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "1985:13",
@@ -1432,8 +1592,10 @@
     "sorryAx"
    ],
    "message": "certified_decide: Lean cannot unfold the partial definition `Std.Format.be`.",
-   "seconds": 8.31,
-   "peak_rss_mb": 1906
+   "peak_rss_mb": 2402,
+   "seconds": 14.0,
+   "cpu_seconds": 2.54,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "1985:14",
@@ -1446,8 +1608,10 @@
     "sorryAx"
    ],
    "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
-   "seconds": 8.72,
-   "peak_rss_mb": 1913
+   "peak_rss_mb": 2420,
+   "seconds": 9.79,
+   "cpu_seconds": 2.19,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "1985:15",
@@ -1460,8 +1624,10 @@
     "sorryAx"
    ],
    "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
-   "seconds": 10.48,
-   "peak_rss_mb": 1908
+   "peak_rss_mb": 2497,
+   "seconds": 11.75,
+   "cpu_seconds": 2.09,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "1985:16",
@@ -1474,8 +1640,10 @@
     "sorryAx"
    ],
    "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
-   "seconds": 9.32,
-   "peak_rss_mb": 1914
+   "peak_rss_mb": 2418,
+   "seconds": 10.2,
+   "cpu_seconds": 2.09,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "1985:17",
@@ -1488,60 +1656,54 @@
     "sorryAx"
    ],
    "message": "certified_decide: Lean cannot unfold the partial definition `Lean.Json.Parser.anyCore`.",
-   "seconds": 10.37,
-   "peak_rss_mb": 1903
+   "peak_rss_mb": 2483,
+   "seconds": 26.26,
+   "cpu_seconds": 2.79,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "trivial_uint:18",
    "outcome": "proved",
-   "route": "run",
-   "axioms": [
-    "Classical.choice",
-    "Quot.sound",
-    "propext"
-   ],
+   "route": "decide",
+   "axioms": [],
    "message": null,
-   "seconds": 23.09,
-   "peak_rss_mb": 2110
+   "peak_rss_mb": 2456,
+   "seconds": 9.96,
+   "cpu_seconds": 3.16,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "trivial_uint:20",
    "outcome": "proved",
-   "route": "run",
-   "axioms": [
-    "Classical.choice",
-    "Quot.sound",
-    "propext"
-   ],
+   "route": "decide",
+   "axioms": [],
    "message": null,
-   "seconds": 23.09,
-   "peak_rss_mb": 2108
+   "peak_rss_mb": 2427,
+   "seconds": 11.9,
+   "cpu_seconds": 1.73,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "trivial_uint:22",
    "outcome": "proved",
-   "route": "run",
-   "axioms": [
-    "Classical.choice",
-    "Quot.sound",
-    "propext"
-   ],
+   "route": "decide",
+   "axioms": [],
    "message": null,
-   "seconds": 22.2,
-   "peak_rss_mb": 2107
+   "peak_rss_mb": 2530,
+   "seconds": 15.34,
+   "cpu_seconds": 1.59,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "trivial_uint:24",
    "outcome": "proved",
-   "route": "run",
-   "axioms": [
-    "Classical.choice",
-    "Quot.sound",
-    "propext"
-   ],
+   "route": "decide",
+   "axioms": [],
    "message": null,
-   "seconds": 23.79,
-   "peak_rss_mb": 2112
+   "peak_rss_mb": 2464,
+   "seconds": 27.33,
+   "cpu_seconds": 2.31,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "trivial_uint:29",
@@ -1553,8 +1715,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 25.19,
-   "peak_rss_mb": 2120
+   "peak_rss_mb": 2632,
+   "seconds": 12.25,
+   "cpu_seconds": 4.84,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "string_slice:267",
@@ -1566,8 +1730,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 58.51,
-   "peak_rss_mb": 2599
+   "peak_rss_mb": 3130,
+   "seconds": 14.93,
+   "cpu_seconds": 9.01,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "string_slice:268",
@@ -1579,8 +1745,10 @@
     "propext"
    ],
    "message": null,
-   "seconds": 140.3,
-   "peak_rss_mb": 3397
+   "peak_rss_mb": 3980,
+   "seconds": 41.92,
+   "cpu_seconds": 23.33,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "string_slice:269",
@@ -1592,34 +1760,36 @@
     "propext"
    ],
    "message": null,
-   "seconds": 300.98,
-   "peak_rss_mb": 4175
+   "peak_rss_mb": 4817,
+   "seconds": 32.67,
+   "cpu_seconds": 25.63,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "11773:15",
    "outcome": "proved",
-   "route": "kernel",
-   "axioms": [
-    "Classical.choice",
-    "Quot.sound",
-    "propext"
-   ],
+   "route": "decide",
+   "axioms": [],
    "message": null,
-   "seconds": 277.99,
-   "peak_rss_mb": 3240
+   "peak_rss_mb": 2130,
+   "seconds": 9.53,
+   "cpu_seconds": 1.75,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   },
   {
    "id": "11773:29",
    "outcome": "proved",
-   "route": "kernel",
+   "route": "decide",
    "axioms": [
     "Classical.choice",
     "Quot.sound",
     "propext"
    ],
    "message": null,
-   "seconds": 279.81,
-   "peak_rss_mb": 3113
+   "peak_rss_mb": 2488,
+   "seconds": 16.05,
+   "cpu_seconds": 1.69,
+   "cpu": "Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz"
   }
  ]
 }

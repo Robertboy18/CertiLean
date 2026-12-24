@@ -3,10 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosureModuleAt
-import CertiLean.Runtime.Contract.CodePointers
-import CertiLean.Runtime.Contract.CountedRun
-import CertiLean.Runtime.Header.Inline.CallSiteSteps
+import CertiLean.EndToEnd.Closing.Closure.ModuleAt
+import CertiLean.Contract.CodePointers
+import CertiLean.Contract.Counted.Run
+import CertiLean.Simulation.Header.Inline.CallSiteSteps
 import CertiLean.Simulation.Concrete.Body.Validate
 import CertiLean.Simulation.Concrete.Closure.CalleeRuns
 import CertiLean.Simulation.Concrete.Closure.NestedCalls

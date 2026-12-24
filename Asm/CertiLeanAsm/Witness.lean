@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanAsm.Entry
-import CertiLean.EndToEnd.Examples
+import CertiLeanExamples.Examples
 
 /-!
 # Every premise of the headline at one checked entry

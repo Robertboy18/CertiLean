@@ -11,10 +11,8 @@ A chain through a global runs the initializer of the constant and stores its res
 initializer does so for `plain`, and not for `table`, whose value comes from its `initialize`
 action: `readsPlain` has a chain and `readsTable` has none.
 
-The chain of `packs` costs more than its single-stage claim. Under a limit that only the latter
-fits, the chain fails after spending what it was given, and the single-stage claim
-`refines_packed` and the checks that follow it stay. Measured: so at 25000 to 40000 heartbeats; at
-50000 and above the chain fits too.
+The complete chain fits at 32000 heartbeats. At 18000 the chain is dropped but the
+single-stage proof and the claims checked after it must still be available.
 -/
 
 namespace CertiLean.Tactic.PublicationLimitsTests
@@ -68,14 +66,17 @@ certilean readsPlain
 #guard_msgs in
 #eval claims ``readsPlain [`refines, `refines_published_chain]
 
+set_option maxHeartbeats 32000 in
 #guard_msgs (drop warning, drop info) in
 certilean packs
+
+#assert_axioms packs.certified.refines_published_chain
 
 /-- info: [true, true, true, true] -/
 #guard_msgs in
 #eval claims ``packs [`refines, `refines_packed, `refines_published_chain, `refines_published]
 
-set_option maxHeartbeats 32000 in
+set_option maxHeartbeats 18000 in
 #guard_msgs (drop warning, drop info) in
 certilean packsLimited
 

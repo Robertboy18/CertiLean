@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.EndToEnd.Closing.ClosureReached
+import CertiLean.EndToEnd.Closing.Closure.Reached
 import CertiLean.Passes.Boxing.Calls
 import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
 import CertiLeanTest.Certify.EarlierDecision
@@ -35,8 +35,8 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   second closure: `certilean` evaluates these bodies with the inline-closure header, where
   the closure route reads each unbox right after an application as a `ClosureBodyReadyOn.unbox`
   step, so it certifies them. `applyWord` unboxes a `UInt64` result, which `lean_unbox_uint64`
-  reads from a boxed object and no `ClosureBodyReadyOn.unbox` step takes, so the residual route
-  still rejects it in the phase G.
+  reads from a boxed object and no `ClosureBodyReadyOn.unbox` step takes, so it needs the scalar heap
+  of the counted route.
 * `instDecidableEqLower`, the derived `DecidableEq` of a structure of one field, projects the
   fields, applies the instance parameter and unboxes its `Bool` result: certified.
 * `applyLitArg` boxes a `UInt8` literal before the application: the closure route reads the
@@ -178,7 +178,7 @@ parameter (`LetValue.fvar`), passes the line check (`Closing.lineValueCheck` tak
   which no closure step takes (as in `applyNatAdd`), and in `applyAtWordSucc` it unboxes the
   `UInt64` result off the inline-closure header: these routes reject both in the phase G, with the
   hole at the call of the callee (`applyAtWordSucc` after the kernel evaluation, with its residual
-  open). The counted route certifies `applyAtSucc`; `applyAtWordSucc` stays rejected.
+  open). The counted route certifies both.
 * `wordCall test`: the calls of a closure on one boxed scalar that keep the state and return the
   boxed `test word`, which are tagged-word calls (`wordCall_tagged`). Applying a closure of
   arity 1 to the boxed `true` is an exclusive application of them at count 1
@@ -383,6 +383,10 @@ def applyWord (f : Nat → UInt64) (a : Nat) : UInt64 := f a
 /--
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ClosureParameterTests.applyWord (witness hole): let _x.3 := f.1 a.2; the residual CertiLean.Tactic.ClosureParameterTests.applyWord.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ applyWord.certified.holes → CompCert.V318.Concrete.Runtime.CalleeBodyReady applyWord.certified.input.programCertificate applyWord.certified.program (EndToEnd.dispatcher applyWord.certified.program) EndToEnd.dispatcherIds [applyWord.certified.declaration] (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [applyWord.certified.declaration])) applyWord.certified.input.functions (applyWord.certified.ready.callee applyWord.certified.program (EndToEnd.dispatcher applyWord.certified.program)) hole
 -/
+#guard_msgs (drop warning, all) in
+certilean_before_passes applyWord
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean applyWord
 
@@ -1132,13 +1136,16 @@ example := (applyAtSucc.certified.refines :
     _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- The callee `applyAtWordSucc._redArg` unboxes the `UInt64` result of the application, which
-the closure steps take only at the inline-closure header: the call of the callee stays a hole, and
-the residual is open after the kernel evaluation. -/
+the counted route reads from the scalar area of the box. -/
 def applyAtWordSucc {α : Type} (f : α → UInt64) (x : α) : UInt64 := f x + 1
 
 /--
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ClosureParameterTests.applyAtWordSucc (witness hole): let _x.10 := CertiLean.Tactic.ClosureParameterTests.applyAtWordSucc._redArg f.8 x.9; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLean.Tactic.ClosureParameterTests.applyAtWordSucc.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ applyAtWordSucc.certified.holes → CompCert.V318.Concrete.Runtime.CalleeBodyReady applyAtWordSucc.certified.input.programCertificate applyAtWordSucc.certified.program (EndToEnd.dispatcher applyAtWordSucc.certified.program) EndToEnd.dispatcherIds [applyAtWordSucc.certified.declaration] (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [applyAtWordSucc.certified.declaration])) (applyAtWordSucc.certified.input.linkedFunctions applyAtWordSucc.certified.links) (applyAtWordSucc.certified.ready.callee applyAtWordSucc.certified.program (EndToEnd.dispatcher applyAtWordSucc.certified.program)) hole
 -/
+#guard_msgs (drop warning, all) in
+certilean_before_passes applyAtWordSucc
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean applyAtWordSucc
 

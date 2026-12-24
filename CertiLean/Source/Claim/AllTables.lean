@@ -5,13 +5,13 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Source.Claim.ArrayCopy
 import CertiLean.Source.Claim.ExactCall
-import CertiLean.Source.Claim.RuntimeTable
+import CertiLean.Source.Claim.CallFamily
 
 /-!
 # The primitives with the calls of all tables
 
 The calls of standard externs outside the primitives come in tables: the `Array` table, the exported
-`Nat` functions, the exact quotients and the runtime tables (`RuntimeTable`). A claim about a body
+`Nat` functions, the exact quotients and the runtime tables (`CallFamily`). A claim about a body
 that may call any of them is over the primitives with the calls of all of them. The operations that
 write an array do it on arrays with any number of references (`ArrayOp.countedTable`).
 
@@ -20,7 +20,7 @@ write an array do it on arrays with any number of references (`ArrayOp.countedTa
 * `Primitives.withTablesIf on p`: `p.withTables` when `on = true`, else `p`. A claim with this switch
   covers the modules with calls of the tables and those without at once.
 * `ArrayOp.alone_of_withTables`, `NatCallOp.alone_of_withTables`, `ExactOp.alone_of_withTables`,
-  `RuntimeOp.alone_of_withTables`: at the name of an operation the calls over all tables are those
+  `FamilyOp.alone_of_withTables`: at the name of an operation the calls over all tables are those
   over its own table. `ArrayOp.step_of_withTables` and the others: where `p` has no call of the name,
   such a call is a step of the operation.
 * `Primitives.call_of_withTables`: at a name of no operation there are only the calls of `p`.
@@ -40,7 +40,7 @@ def Primitives.withRuntimeTables (p : Primitives) : Primitives :=
   { p with
     call := fun function values state later result =>
       p.call function values state later result ∨
-        ∃ kind : RuntimeTable, kind.table.Call function values state later result }
+        ∃ kind : CallFamily, kind.table.Call function values state later result }
 
 /-- The primitives `p` with the calls of every table of standard externs added to its calls: those
 of the `Array` table, on arrays with any number of references, the exported `Nat` functions, the
@@ -80,7 +80,7 @@ theorem Primitives.withTables_of_withTable {p : Primitives} {kind : RuntimeTable
         values state later result) :
     p.withTables.call function values state later result :=
   call.imp (Or.imp_left (Or.imp_left (Or.imp_right fun ⟨op, same, step⟩ =>
-    ⟨op, same, ArrayOp.CountedStep.of_step step⟩))) fun call => ⟨kind, call⟩
+    ⟨op, same, ArrayOp.CountedStep.of_step step⟩))) fun call => ⟨.fixed kind, call⟩
 
 /-- A call of `p` is a call of `p` with all tables. -/
 theorem Primitives.withTables_of_call {p : Primitives} {function : Name} {values : List Value}
@@ -101,7 +101,7 @@ theorem Primitives.withTablesIf_of_call {p : Primitives} (on : Bool) {function :
 theorem Primitives.call_of_withTables {p : Primitives} {function : Name}
     (notArray : ∀ op : ArrayOp, op.name ≠ function) (notNat : ∀ op : NatCallOp, op.name ≠ function)
     (notExact : ∀ op : ExactOp, op.name ≠ function)
-    (notRuntime : ∀ (kind : RuntimeTable) (op : kind.Op), kind.table.name op ≠ function)
+    (notRuntime : ∀ (kind : CallFamily) (op : kind.Op), kind.table.name op ≠ function)
     {values : List Value} {state later : State} {result : Value}
     (call : p.withTables.call function values state later result) :
     p.call function values state later result := by
@@ -116,13 +116,13 @@ theorem Primitives.call_of_withTables {p : Primitives} {function : Name}
 def Primitives.tableNames : List Name :=
   ArrayOp.all.map ArrayOp.name ++ NatCallOp.all.map NatCallOp.name ++
     [ExactOp.nat.name, ExactOp.int.name] ++
-      RuntimeTable.kinds.flatMap fun kind => kind.all.map kind.table.name
+      CallFamily.kinds.flatMap fun kind => kind.all.map kind.table.name
 
 /-- The names in `tableNames` are the names of the operations of the tables. -/
 theorem Primitives.mem_tableNames {name : Name} (listed : name ∈ tableNames) :
     (∃ op : ArrayOp, op.name = name) ∨ (∃ op : NatCallOp, op.name = name) ∨
       (∃ op : ExactOp, op.name = name) ∨
-        ∃ (kind : RuntimeTable) (op : kind.Op), kind.table.name op = name := by
+        ∃ (kind : CallFamily) (op : kind.Op), kind.table.name op = name := by
   simp only [tableNames, List.mem_append, List.mem_map, List.mem_flatMap] at listed
   rcases listed with ((⟨op, -, same⟩ | ⟨op, -, same⟩) | quotient) | ⟨kind, -, op, -, same⟩
   · exact .inl ⟨op, same⟩
@@ -202,7 +202,7 @@ theorem ExactOp.alone_of_withTables {op : ExactOp}
 
 /-- **At the name of an operation of a runtime table the calls over all tables are those over this
 table.** An operation of two runtime tables has the same step in both. -/
-theorem RuntimeOp.alone_of_withTables (row : RuntimeOp)
+theorem FamilyOp.alone_of_withTables (row : FamilyOp)
     (call : p.withTables.call (row.kind.table.name row.op) values state later result) :
     (p.withTable row.kind.table).call (row.kind.table.name row.op) values state later result := by
   have outside := row.kind.name_outside row.op
@@ -212,7 +212,7 @@ theorem RuntimeOp.alone_of_withTables (row : RuntimeOp)
   · exact absurd (same ▸ List.mem_map_of_mem (ArrayOp.mem_all op')) outside.2.1
   · exact absurd (same ▸ List.mem_map_of_mem (NatCallOp.mem_all op')) outside.2.2.1
   · exact absurd (same ▸ by cases op' <;> simp [ExactOp.table]) outside.2.2.2.1
-  · exact .inr ⟨row.op, rfl, (RuntimeTable.same_step_of_name same).2.2 ▸ step⟩
+  · exact .inr ⟨row.op, rfl, (CallFamily.same_step_of_name same).2.2 ▸ step⟩
 
 /-- **A call of an operation of the `Array` table is its step** over all tables, on arrays with any
 number of references, where `p` has no call of its name. -/
@@ -244,12 +244,26 @@ theorem ExactOp.step_of_withTables {op : ExactOp} (named : function = op.name)
 
 /-- **A call of an operation of a runtime table is its step** over all tables, where `p` has no
 call of its name. -/
-theorem RuntimeOp.step_of_withTables (row : RuntimeOp)
+theorem FamilyOp.step_of_withTables (row : FamilyOp)
     (named : function = row.kind.table.name row.op)
     (stuck : ∀ values state later result, ¬ p.call function values state later result)
     (call : p.withTables.call function values state later result) :
     row.kind.table.Step row.op values state later result := by
   subst named
   exact (row.kind.table.call_withTable_of_stuck row.op stuck).mp (row.alone_of_withTables call)
+
+/-- The operation of a deterministic table retains its own call relation. -/
+theorem RuntimeOp.alone_of_withTables (row : RuntimeOp)
+    (call : p.withTables.call (row.kind.table.name row.op) values state later result) :
+    (p.withTable row.kind.table).call (row.kind.table.name row.op) values state later result :=
+  FamilyOp.alone_of_withTables ⟨.fixed row.kind, row.op⟩ call
+
+/-- The step at a deterministic operation follows by specializing the general lookup. -/
+theorem RuntimeOp.step_of_withTables (row : RuntimeOp)
+    (named : function = row.kind.table.name row.op)
+    (stuck : ∀ values state later result, ¬ p.call function values state later result)
+    (call : p.withTables.call function values state later result) :
+    row.kind.table.Step row.op values state later result :=
+  FamilyOp.step_of_withTables ⟨.fixed row.kind, row.op⟩ named stuck call
 
 end CertiLean.Source.Model

@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.MainBoundary
 import CertiLean.Runtime.Header.Release
 import CertiLean.Runtime.Header.IsShared
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # The runtime header with the reference-count bodies

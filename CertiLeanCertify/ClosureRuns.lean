@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosureWorld
+import CertiLean.EndToEnd.Closing.Closure.World
 import CertiLean.EndToEnd.Closing.FilledClosures
-import CertiLean.Tactic.Body.Search
+import CertiLean.EndToEnd.Body.Search
 
 /-!
 # The runs of closures that a claim assumes

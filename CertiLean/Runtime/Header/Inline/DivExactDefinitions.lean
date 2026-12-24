@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Header.Inline.IntDivDefinitions
-import CertiLean.Runtime.Header.Inline.NatArithDefinitions
+import CertiLean.Runtime.Header.Inline.Nat.ArithDefinitions
 
 /-!
 # The definitions of the exact quotients of `lean.h` in a lowered unit

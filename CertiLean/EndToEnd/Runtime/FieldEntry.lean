@@ -35,7 +35,7 @@ inline, with no external call).
   (`UInt8`, `UInt16`, `UInt32`, `Bool`, enumerations), not the heap-boxed `UInt64`, `USize` and
   floats.
 
-`EndToEnd.WrapOf.wrapOfEntry_runs` (EndToEnd/WrapOf/IncludesFor.lean) is the instance at
+`EndToEnd.WrapOf.wrapOfEntry_runs` (CertiLeanExamples/WrapOf/IncludesFor.lean) is the instance at
 `wrapOf`, field `0`, at every runtime interface with
 `GeneratedRuntime.IncludesOn WrapOf.CalledExternal`.
 -/

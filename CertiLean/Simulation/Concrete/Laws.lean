@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.CompCert.V318.Concrete.Laws
 import CertiLean.Simulation.Concrete.Reads
 import CertiLean.Simulation.Let.Scalar
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # Discharged simulation laws

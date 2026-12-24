@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Dispatcher
+import CertiLean.Simulation.Dispatcher
 import CertiLean.Simulation.Concrete.Deterministic
 import CertiLean.Simulation.Concrete.Layers.ClosureApplication
 

@@ -4,22 +4,22 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.CallChain.Mid
-import CertiLean.EndToEnd.DropExport.Certificate
-import CertiLean.EndToEnd.FirstExport.Certificate
-import CertiLean.EndToEnd.JoinLit.Certificate
-import CertiLean.EndToEnd.KeepOpt.Certificate
-import CertiLean.EndToEnd.MkPair32.Certificate
-import CertiLean.EndToEnd.PairWith.Certificate
-import CertiLean.EndToEnd.ToneOf.Certificate
-import CertiLean.EndToEnd.EmptyByte.Certificate
-import CertiLean.EndToEnd.ExitSeven.Certificate
-import CertiLean.EndToEnd.FieldOf.Field
-import CertiLean.EndToEnd.FlipLoop.Certificate
-import CertiLean.EndToEnd.FlipLoop.Execution
-import CertiLean.EndToEnd.ShiftLoop.Certificate
-import CertiLean.EndToEnd.ShiftLoop.Execution
-import CertiLean.EndToEnd.WrapOf.Execution
+import CertiLeanExamples.CallChain.Mid
+import CertiLeanExamples.DropExport.Certificate
+import CertiLeanExamples.FirstExport.Certificate
+import CertiLeanExamples.JoinLit.Certificate
+import CertiLeanExamples.KeepOpt.Certificate
+import CertiLeanExamples.MkPair32.Certificate
+import CertiLeanExamples.PairWith.Certificate
+import CertiLeanExamples.ToneOf.Certificate
+import CertiLeanExamples.EmptyByte.Certificate
+import CertiLeanExamples.ExitSeven.Certificate
+import CertiLeanExamples.FieldOf.Field
+import CertiLeanExamples.FlipLoop.Certificate
+import CertiLeanExamples.FlipLoop.Execution
+import CertiLeanExamples.ShiftLoop.Certificate
+import CertiLeanExamples.ShiftLoop.Execution
+import CertiLeanExamples.WrapOf.Execution
 
 /-!
 # Facts of the closed examples

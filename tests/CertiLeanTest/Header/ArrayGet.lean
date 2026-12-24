@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.ArrayGet
-import CertiLean.Runtime.Contract.ArrayPush
-import CertiLean.Tactic.Kernel
+import CertiLean.Contract.Rows.ArrayGet
+import CertiLean.Contract.Array.Push
+import CertiLean.Base.Kernel
 import CertiLean.Tactic.Axioms
 
 /-!

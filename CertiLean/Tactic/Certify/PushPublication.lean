@@ -1,11 +1,11 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Pack.PushStage
+import CertiLean.Tactic.Closing.Pack.PushStage
 import CertiLean.Tactic.Certify.ArrayPersistent.PushCheck
 import CertiLean.Tactic.Certify.Initializer
-import CertiLean.Tactic.Certify.PublicationInputs
-import CertiLean.Tactic.Certify.PublicationPath
+import CertiLean.Tactic.Certify.Publication.Inputs
+import CertiLean.Tactic.Certify.Publication.Path
 
 /-! # Generating a publication proof for a two-read array initializer
 

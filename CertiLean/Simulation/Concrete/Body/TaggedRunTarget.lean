@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Body.StaticsRunCases
-import CertiLean.Simulation.Concrete.Heap.RunTaggedCall
+import CertiLean.Simulation.Concrete.Heap.Run.TaggedCall
 
 /-!
 # Calls of members whose runs start from tagged callers

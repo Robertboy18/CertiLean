@@ -8,8 +8,8 @@ import CertiLean.Simulation.Concrete.Closure.OwnedSteps
 import CertiLean.Simulation.Concrete.Closure.Projection
 import CertiLean.Simulation.Concrete.Closure.RefCountWith
 import CertiLean.Simulation.Concrete.Closure.Unbox
-import CertiLean.Simulation.Concrete.Heap.CountedSteps
-import CertiLean.Runtime.Contract.RouteLine
+import CertiLean.Simulation.Concrete.Heap.Counted.Steps
+import CertiLean.Simulation.Contract.RouteLine
 
 /-!
 # Certified bodies that apply closures

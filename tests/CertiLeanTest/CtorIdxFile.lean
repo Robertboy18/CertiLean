@@ -8,6 +8,8 @@ import CertiLean.Program.Certificate.FunctionMember
 import CertiLean.EndToEnd.Evaluation.Assembly
 import CertiLeanTest.CtorIdxLowering
 
+/-! # The translation unit of a constructor index -/
+
 namespace CertiLeanTest.CtorIdxFile
 
 open CertiLean.EmitC CertiLean.CompCert.V318 CtorIdxLowering

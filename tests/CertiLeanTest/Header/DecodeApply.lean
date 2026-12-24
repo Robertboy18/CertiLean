@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Closure.Application
 import CertiLean.Simulation.Concrete.Closure.Counts
-import CertiLean.EndToEnd.PairWith.ClosureRun
+import CertiLeanExamples.PairWith.ClosureRun
 
 /-!
 # The closure block of the application of the closure of `pairWith`

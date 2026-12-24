@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Data.ProjLet
 import CertiLean.Simulation.Let.BoxLowering
-import CertiLean.Tactic.Header.Word
+import CertiLean.Simulation.Rows.Word
 
 /-!
 # Unboxing on the concrete model

@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.EmptyByte
-import CertiLean.EndToEnd.FlipLoop.Execution
+import CertiLeanExamples.EmptyByte
+import CertiLeanExamples.FlipLoop.Execution
 import CertiLeanTest.EndToEnd.JoinLit.Execution
-import CertiLean.EndToEnd.KeepOpt
+import CertiLeanExamples.KeepOpt
 
 /-!
 # Tests of `certilean_certificate`

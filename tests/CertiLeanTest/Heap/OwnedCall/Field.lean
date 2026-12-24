@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.ParameterEntry
 import CertiLeanTest.Heap.OwnedCall.Certificate
 import CertiLean.Simulation.Concrete.Body.Callee
-import CertiLean.Tactic.Body.Search
+import CertiLean.EndToEnd.Body.Search
 import CertiLean.Tactic.CodeReady
 import CertiLean.EndToEnd.Closing.CalleeParameters
 

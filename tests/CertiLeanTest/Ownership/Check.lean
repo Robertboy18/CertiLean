@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.KeepOpt.Source
+import CertiLeanExamples.KeepOpt.Source
 import CertiLean.Tactic.Certify.Record
 import CertiLean.Tactic.Ownership.Search
 
@@ -19,7 +19,7 @@ with `Rule.missingEntry`.
 
 Accepted:
 
-* `keepOpt`, the recorded `inc p; return p` of `EndToEnd.KeepOpt`;
+* `keepOpt`, the recorded `inc p; return p` of `CertiLeanExamples.KeepOpt`;
 * `natIdentity` (`inc n; return n`) and `listLength` (a `List.length`-shaped recursion over a
   borrowed list), recorded from Lean 4.35; for `listLength`, also every declaration of the
   recording (`firstRejectionOf`);

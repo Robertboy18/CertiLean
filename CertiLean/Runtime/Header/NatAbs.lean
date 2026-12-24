@@ -5,13 +5,13 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Header.NatCompare
-import CertiLean.Runtime.Header.Inline.NatAbsDefinitions
+import CertiLean.Runtime.Header.Inline.Nat.AbsDefinitions
 
 /-!
 # The executions of `lean_int_to_nat`
 
 The executions of the CompCert 3.18 Clight1 body `NatAbsClight.toNatFunction` of
-`Runtime.Header.Inline.NatAbsDefinitions`: `lean_int_to_nat` (lean.h:2204-2211), which
+`Runtime.Header.Inline.Nat.AbsDefinitions`: `lean_int_to_nat` (lean.h:2204-2211), which
 `lean_nat_abs` calls on both of its branches. In any Clight model, from the call state on the
 argument `x` to the caller's `skip`, with traces that do not depend on the caller frame:
 

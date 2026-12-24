@@ -61,7 +61,7 @@ Instances:
   execution per input; `returnsCorrectly_of_refines_denote` derives it from level 1 and a readback
   equation (the denotation of the body with `literalSummaries`, literals and no calls, returns the
   scalar of `f a`), with instances for every function `certilean` certifies in
-  `EndToEnd.Examples` and `EndToEnd.Examples.Cases`. Their final memory and trace are not
+  `EndToEnd.Examples` and `CertiLeanExamples.Examples.Cases`. Their final memory and trace are not
   constrained.
 * Clight, level 3 (`clightSystem`: the Clight steps of a call of `function`, ending at the first
   state that returns to the call continuation of the call). For a function whose body has no call
@@ -76,7 +76,7 @@ Instances:
   `clightModel program runtime` are the arbitrary relation `runtime.externalCall`.
 
 Scope: `sourceRun` runs on `Source.Model`, where `inc`, `dec` and `del` have no step, so it is
-about programs recorded without reference counting (`certiLean.source.dropRC`, `Source.DropRC`)
+about programs recorded without reference counting (`certiLean.source.dropRC`, `CertiLeanExamples.Source.DropRC`)
 or about the erasure of a default-pipeline recording; `Source.EraseRC` moves level 2 and the
 existential form from the erasure to the recording run with reference counting treated as ghost
 (`sourceRunRC`).
@@ -1108,7 +1108,7 @@ is a premise. `runtime` is a parameter: a total at every runtime interface, at e
 `GeneratedRuntime base program dispatcherIds` or at `EndToEnd.dispatcher program` gives the
 conclusion there (`f.certified.returnsAtCalls`). The total covers only call continuations
 (`clightCallInputs`); `ReturnsAt` at the same runtime interface follows (`ReturnsAt.of_atCalls`,
-EndToEnd/Runtime/ReturnsAt.lean). -/
+Simulation/Runtime/ReturnsAt.lean). -/
 theorem _root_.CertiLean.EndToEnd.ReturnsAtCalls.of_totalCorrect {A B : Type}
     {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
     {function : Clight.Function} {enc : A → List CertiLean.Runtime.Scalar}

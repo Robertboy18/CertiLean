@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.OnceObjectScalar
+import CertiLean.EndToEnd.Closing.Once.ObjectScalar
 
 /-!
 # A closed term that boxes a warm scalar read keeps constructor values

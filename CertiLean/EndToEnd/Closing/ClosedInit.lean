@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.OnceObjectCold
+import CertiLean.EndToEnd.Closing.Once.ObjectCold
 
 /-!
 # The initializer of an object once cell from the claim of its closed term

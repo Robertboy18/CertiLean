@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.SizeShift
-import CertiLean.Tactic.Header.Table
+import CertiLean.Simulation.Rows.SizeShift
+import CertiLean.Contract.Rows.Table
 import CertiLean.Tactic.Axioms
 
 /-!

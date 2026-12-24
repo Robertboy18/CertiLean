@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ArrayModule
+import CertiLean.Tactic.Certify.Array.Module
 
 /-!
 # The array module claim with self tail members, at no self tail member

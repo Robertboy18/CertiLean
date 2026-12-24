@@ -178,7 +178,7 @@ theorem _root_.CertiLean.Source.Model.ByteArrayOp.checkCall_sound
       counted pointers cells tails drops applies (.let declaration next) :=
   let ⟨op, call, named, symbol, notTail, outside, stuck, dropped, variables, typed⟩ :=
     Source.Model.ByteArrayOp.checkCall_spec definitionNamesNodup externCalls checked
-  .runtimeCall ⟨.bytes, op⟩ call named symbol notTail outside stuck dropped variables typed nextReady
+  .runtimeCall ⟨.fixed .bytes, op⟩ call named symbol notTail outside stuck dropped variables typed nextReady
 
 end
 

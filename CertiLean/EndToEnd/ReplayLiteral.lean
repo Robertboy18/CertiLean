@@ -7,12 +7,12 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.ReplayArray
 import CertiLean.EndToEnd.ReplayNat
 import CertiLean.EndToEnd.ReplayName
-import CertiLean.Runtime.Contract.StringDecEq
-import CertiLean.Runtime.Contract.StringByte
-import CertiLean.Runtime.Contract.StringMemcmp
-import CertiLean.Runtime.Contract.StringAppend
-import CertiLean.Runtime.Contract.StringPush
-import CertiLean.Runtime.Contract.StringByteSize
+import CertiLean.Contract.String.DecEq
+import CertiLean.Contract.String.Byte
+import CertiLean.Contract.String.Memcmp
+import CertiLean.Contract.String.Append
+import CertiLean.Contract.String.Push
+import CertiLean.Contract.String.ByteSize
 
 /-!
 # Literal operations for closed replay

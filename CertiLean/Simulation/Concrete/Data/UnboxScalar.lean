@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.ScalarUnbox
+import CertiLean.Contract.Scalar.Unbox
 import CertiLean.Simulation.Concrete.Data.ScalarProjCall
 
 /-!

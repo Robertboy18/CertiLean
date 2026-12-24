@@ -104,7 +104,7 @@ def count : Nat → Nat
 /--
 trace: [CertiLean.decide] no proof by Lean's kernel decision (`decide +kernel`): the kernel did not finish within 10 thousand steps (option `maxHeartbeats`)
 [CertiLean.decide] no proof from certified C code:
-(deterministic) timeout at `whnf`, maximum number of heartbeats (1000) has been reached
+(deterministic) timeout at `isDefEq`, maximum number of heartbeats (1000) has been reached
 
 Note: Use `set_option maxHeartbeats <num>` to set the limit.
 
@@ -122,7 +122,7 @@ theorem count_fact : count 1000 = 1000 := by by_route decide certified_decide (s
 info: certified_decide: no proof by Lean's kernel decision (`decide +kernel`): the kernel did not finish within 10 thousand steps (option `maxHeartbeats`)
 ---
 info: certified_decide: no proof from certified C code:
-(deterministic) timeout at `whnf`, maximum number of heartbeats (1000) has been reached
+(deterministic) timeout at `isDefEq`, maximum number of heartbeats (1000) has been reached
 
 Note: Use `set_option maxHeartbeats <num>` to set the limit.
 

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.OwnedCosts
+import CertiLean.Contract.Owned.Costs
 
 /-!
 # Instances of the costs of the owned-locals flow of a module

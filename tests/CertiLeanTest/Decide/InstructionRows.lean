@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.InstructionRows
-import CertiLean.EndToEnd.CallChain.Mid
+import CertiLean.Tactic.Certify.Instruction.Rows
+import CertiLeanExamples.CallChain.Mid
 
 /-!
 # Tests for the instruction rows
 
-`CertiLean.Tactic.Certify.InstructionRows` has one row for each of 26 `lean.h` functions, and
+`CertiLean.Tactic.Certify.Instruction.Rows` has one row for each of 26 `lean.h` functions, and
 proves the row of
 `lean_unsigned_to_nat` for every input of the closing route. Here it is at a concrete input: the
 emitted function `top` of the call chain (`EndToEnd.CallChain.topInput`), whose program defines

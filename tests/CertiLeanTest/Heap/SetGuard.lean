@@ -4,7 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.SetGuard
+import CertiLean.Simulation.Concrete.Heap.DeleteGuard
+import CertiLean.Tactic.Axioms
 
 /-!
 # Instances of the guarded setters
@@ -88,6 +89,51 @@ theorem setsGuarded_constructor (calls : Bool) :
           (.ctor { name := `B, cidx := 0, size := 0, usize := 0, ssize := 1 } #[]))
         (.sset (uniqFVarId 3) 0 0 (uniqFVarId 4) (.const `UInt8 []) (.return (uniqFVarId 3)))) =
       true := by cases calls <;> decide
+
+/-- Join the reused and fresh paths just before a store. The second parameter can alias
+the first, but a fact about the second argument alone cannot justify the store. -/
+def storeJoin (shared : Code .impure) : Code .impure :=
+  .jp (.mk (uniqFVarId 3) `store #[param 4, param 5] (.const `obj [])
+    (.setTag (uniqFVarId 4) 1 (.return (uniqFVarId 4))))
+    (flagSwitch (storeJump 1 1) shared)
+where
+  storeJump (x y : Nat) : Code .impure :=
+    .jmp (uniqFVarId 3) #[.fvar (uniqFVarId x), .fvar (uniqFVarId y)]
+
+/-- The shared path allocates a fresh object in local 6. -/
+def withFresh (next : Code .impure) : Code .impure :=
+  .let (.mk (uniqFVarId 6) `fresh (.const `obj [])
+    (.ctor { name := `B, cidx := 0, size := 0, usize := 0, ssize := 0 } #[])) next
+
+theorem setsGuarded_storeJoin :
+    setsGuarded true [] [] (storeJoin (withFresh (storeJoin.storeJump 6 1))) = true := by decide
+
+theorem setsGuarded_wrongArgument :
+    setsGuarded true [] [] (storeJoin (withFresh (storeJoin.storeJump 1 6))) = false := by decide
+
+theorem setsGuarded_duplicateParam :
+    setsGuarded true [] [] (.jp (.mk (uniqFVarId 3) `j #[param 1, param 1] (.const `obj []) tagged)
+      (withFresh (storeJoin.storeJump 6 2))) = false := by decide
+
+/-- The outer join never sets its first parameter directly. Its flag must still reach
+the zero arm, where the object is forwarded to the store in the inner join. -/
+def forwardedStore : FunDecl .impure :=
+  .mk (uniqFVarId 3) `outer #[param 4, param 5] (.const `obj [])
+    (.jp (.mk (uniqFVarId 7) `inner #[param 8] (.const `obj [])
+      (.setTag (uniqFVarId 8) 1 (.return (uniqFVarId 8))))
+      (byteCases 5 (send 4) (withFresh (send 6))))
+where
+  send (n : Nat) : Code .impure := .jmp (uniqFVarId 7) #[.fvar (uniqFVarId n)]
+
+theorem setsGuarded_forwardedStore :
+    setsGuarded true [] [] (.jp forwardedStore
+      (flagSwitch (jump (.fvar (uniqFVarId 1))) (jump .erased))) = true := by decide
+
+theorem setsGuarded_forwardedUnchecked :
+    setsGuarded true [] [] (.jp forwardedStore (jump (.fvar (uniqFVarId 1)))) = false := by decide
+
+#assert_axioms SetGuard.All.jump setsGuarded_storeJoin setsGuarded_wrongArgument
+  setsGuarded_duplicateParam setsGuarded_forwardedStore setsGuarded_forwardedUnchecked
 
 theorem setsGuarded_bare : setsGuarded true [] [] tagged = false := by decide
 
@@ -207,5 +253,25 @@ theorem reuseState_jumped :
     ⟨[JoinContract.of [] resetJoin], [.flag (uniqFVarId 2) (uniqFVarId 1)],
       ⟨⟨resetJoin, [], rfl, rfl, by decide⟩, trivial⟩, by decide, reuseState_all⟩
     rfl (.cons (.fvar rfl) (.cons (.fvar rfl) .nil)) rfl
+
+/-- The inner join forwards control to a deletion in the outer join. A parameter
+shadowing the captured local must invalidate the fact about that local. -/
+def nestedDelete (index : Nat) : Code .impure :=
+  .jp (.mk (uniqFVarId 3) `outer #[] (.const `obj [])
+    (.del (uniqFVarId 1) (.return (uniqFVarId 2))))
+    (.jp (.mk (uniqFVarId 4) `inner #[param index] (.const `obj [])
+      (.jmp (uniqFVarId 3) #[])) (.jmp (uniqFVarId 4) #[.fvar (uniqFVarId 2)]))
+
+theorem nestedDelete_checked :
+    deletesLive [] [.counted (uniqFVarId 1)] [uniqFVarId 1] (nestedDelete 5) = true := by decide
+
+theorem nestedDelete_shadowed :
+    deletesLive [] [.counted (uniqFVarId 1)] [uniqFVarId 1] (nestedDelete 1) = false := by decide
+
+theorem nestedDelete_uncounted :
+    deletesLive [] [] [uniqFVarId 1] (nestedDelete 5) = false := by decide
+
+#assert_axioms DeleteContract.inScope_hold DeleteContract.ready_hold nestedDelete_checked
+  nestedDelete_shadowed nestedDelete_uncounted
 
 end CertiLeanTest.Heap.SetGuard

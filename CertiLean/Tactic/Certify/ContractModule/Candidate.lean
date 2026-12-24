@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.IntBuilderReached
-import CertiLean.Tactic.Header.Contract
-import CertiLean.Tactic.Header.NatArithDropsReads
-import CertiLean.Tactic.Certify.ArrayHeader
+import CertiLean.EndToEnd.Rows.IntBuilderReached
+import CertiLean.Tactic.Rows.Contract
+import CertiLean.EndToEnd.Rows.NatArithDropsReads
+import CertiLean.Tactic.Certify.Array.Header
 import CertiLean.Tactic.Certify.SelfTail
 import CertiLean.Tactic.Certify.ReleasedRoute
-import CertiLean.Tactic.Certify.ContractOnceShaped
+import CertiLean.Tactic.Certify.Contract.OnceShaped
 import CertiLean.Tactic.Certify.MixedDec
 
 /-!

@@ -5,8 +5,8 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Axioms
 import CertiLean.Tactic.Certify.ReadyReleases
-import CertiLean.Tactic.Certify.RouteArrays
-import CertiLean.Tactic.Certify.RouteReached
+import CertiLean.Tactic.Certify.Route.Arrays
+import CertiLean.Tactic.Certify.Route.Reached
 
 /-!
 # The tie of a counted body
@@ -50,7 +50,7 @@ theorem everySwitch :
       (state : CertiLean.Runtime.State) (memory : Memory.State),
       ghost.Framed ∧ ghost.headed.Route entry ∧
       TieReady dispatcherIds
-        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
         state memory ∧
       state.heap 0 = some (.initialString "Lean") ∧
       state.heap 1 = some ⟨⟨.singleThreaded 1, 1, 2⟩, .constructor [.heap 0, .tagged 5] [7] [9]⟩ ∧
@@ -69,7 +69,7 @@ theorem containerRelease :
       (state later : CertiLean.Runtime.State) (memory finalMemory : Memory.State),
       ghost.Framed ∧ ghost.headed.Route entry ∧
       TieReady dispatcherIds
-        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
         state memory ∧
       state.heap 0 = some (.initialString "Lean") ∧
       state.heap 1 = some ⟨⟨.singleThreaded 1, 1, 1⟩, .constructor [.heap 0] [] []⟩ ∧
@@ -80,7 +80,7 @@ theorem containerRelease :
       (∀ address, later.heap address = none) ∧
       RefCountRuntimeLayer.ColdRelease memory (allocation.embedding 4) finalMemory ∧
       TieReady dispatcherIds
-        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
         later finalMemory :=
   RouteTie.exists_containerRelease dispatcherIds
 
@@ -156,7 +156,7 @@ example (framed : ghost.Framed) {flag : Bool}
     KeepsRouteStep need.scalars projectionIds code fun allocation state memory =>
       RouteTie need code strings ghost entry allocation state memory ∧
         (flag = true → other allocation state memory) :=
-  (RouteTie.step framed).and (.flagged fun on => (laws on).step)
+  (RouteTie.step (need := need) framed).and (.flagged fun on => (laws on).step)
 
 /-! ## The contract tables -/
 

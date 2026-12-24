@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.WarmCellInitial
+import CertiLean.EndToEnd.Closing.Warm.CellInitial
 import CertiLean.Tactic.Axioms
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 import CertiLeanTest.Certify.ConstantRead
 
 /-!

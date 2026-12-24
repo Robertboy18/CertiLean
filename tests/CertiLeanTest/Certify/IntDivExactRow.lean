@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Contract.IntDivExact
+import CertiLean.Contract.IntDivExact
 
 /-!
 # The contract row of `lean_int_big_div_exact`

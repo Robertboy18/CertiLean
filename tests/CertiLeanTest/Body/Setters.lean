@@ -4,14 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Body.Search
-import CertiLean.Tactic.Body.Profile
+import CertiLean.EndToEnd.Body.Search
+import CertiLean.EndToEnd.Body.Profile
 import CertiLeanTest.Body.ShapedCall
 
 /-!
 # Tests of the validator on a constructor followed by scalar setters
 
-`leafSetterCode` is the body of `leaf` (`EndToEnd.CallChain.Leaf`) whose constructor
+`leafSetterCode` is the body of `leaf` (`CertiLeanExamples.CallChain.Leaf`) whose constructor
 `Option.some _x.2` has one byte of scalar data (`scalarSomeInfo`) and is followed by the scalar
 setter `sset _x.3[1, 0] : u8 := x.1` before the `return`.
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ByteIndexRoute
+import CertiLean.Tactic.Certify.Byte.IndexRoute
 import CertiLeanTest.CtorIdxCodeName
+
+/-! # The safe and compiled constructor index functions -/
 
 namespace CertiLeanTest.CtorIdxRecording
 

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.DecrementKnown
+import CertiLean.Simulation.Concrete.Heap.Decrement.Known
 
 /-!
 # `lean_del_object` calls of the reference-count layer

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ReplayHeap
+import CertiLean.Contract.ReplayHeap
 import CertiLean.Tactic.Certify.Declaration
 import CertiLean.Tactic.Decide.Failure
 import CertiLean.Tactic.Decide.Link

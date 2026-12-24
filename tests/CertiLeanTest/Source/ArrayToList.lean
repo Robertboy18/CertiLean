@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.ArrayToList
-import CertiLean.Runtime.Contract.ArrayReplicate
+import CertiLean.Simulation.Claim.ArrayToList
+import CertiLean.Contract.Array.Replicate
 
 /-!
 # Boxed arrays for `lean_array_to_list`

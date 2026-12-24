@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EmitC.NameBytes
-import CertiLean.Simulation.Concrete.Heap.ResetHeldNested
+import CertiLean.Simulation.Concrete.Heap.Reset.HeldNested
 
 /-!
 # The check of the field reads of a holder before its reset block

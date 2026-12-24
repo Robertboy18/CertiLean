@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EmitC.Inversion
-import CertiLean.Tactic.ClightSteps
+import CertiLean.CompCert.V318.Semantics.StepTactic
 import CertiLean.ToClight.Decl
 
 /-!

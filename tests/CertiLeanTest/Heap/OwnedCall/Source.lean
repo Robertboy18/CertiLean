@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.RecordingOf
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # A two-declaration module whose caller owns the argument of its call

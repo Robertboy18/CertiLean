@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Header.Nat
-import CertiLean.Tactic.ListEntries
+import CertiLean.Base.ListEntries
 
 /-!
 # The runtime header boundary

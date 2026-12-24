@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Data.ReleaseCascade
-import CertiLean.Simulation.Concrete.Heap.HeaderKeeps
-import CertiLean.Simulation.Concrete.Heap.HeaderAlloc
+import CertiLean.Simulation.Concrete.Heap.Header.Keeps
+import CertiLean.Simulation.Concrete.Heap.Header.Alloc
 
 /-!
 # The headers of the special kinds along the steps of a body

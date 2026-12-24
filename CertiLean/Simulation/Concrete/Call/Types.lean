@@ -282,7 +282,7 @@ def CallResultType.ofNatKind? (name : Name) : Option Source.ScalarKind :=
       kind.ofBitVecName == name
 
 /-- The Surface C type of the result of the extern `name`: the type of the result kind
-(`rowType`) of its header row (`Source.rowOf?`, the rows of `Tactic.Header.Table`) when it has
+(`rowType`) of its header row (`Source.rowOf?`, the rows of `Contract.Rows.Table`) when it has
 one, `uint8_t` for the names whose canonical name (`Source.canonical`) is a comparison of the
 contract registry (`contractNames`), `lean_object*` for those whose canonical name has a `Nat`
 or `Int` object result (`natObjectNames`), the type of the kind for those whose canonical name is the

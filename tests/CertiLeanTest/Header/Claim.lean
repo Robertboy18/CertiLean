@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.Claim
-import CertiLean.Tactic.Header.Table
+import CertiLean.Contract.Rows.Claim
+import CertiLean.Contract.Rows.Table
 
 /-!
 # Tests for level 3 of the header functions

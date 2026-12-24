@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLean.Tactic.Certify.Route.World
 import CertiLeanTest.Certify.CountedRoute
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `Int.natAbs` and constructor numbers on the counted route
@@ -24,7 +26,8 @@ with more than one constructor.
 
 A module with a call of `Int.natAbs` has its claim at `externs = true`, where the runtime has the
 contract of the slow path of `lean_int_to_nat`; a call of `getObjTagNat` alone leaves
-`externs = false`. The route has no case yet for a call of `Int.natAbs` beside closures (`later`).
+`externs = false`. The same map is used at every application depth, including when
+the partially applied function itself calls `Int.natAbs` (`offset`).
 -/
 
 namespace CertiLeanTest.Certify.CountedNatAbs
@@ -142,7 +145,7 @@ certilean kindLater
 example := (kindLater.certified.refines :
   HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ false)
 
-/-! ## Rejections -/
+/-! ## Absolute values beside closures -/
 
 /-- An absolute value beside a closure: the list holds a function of the value. -/
 def later (i : Int) (x : List Nat) : List (Nat → Nat) :=
@@ -152,8 +155,93 @@ def later (i : Int) (x : List Nat) : List (Nat → Nat) :=
       let size := i.natAbs
       [fun n => if n < size then size else y]
 
-/-- info: the counted route has no case for a call of `Int.natAbs` beside closures -/
+/- The old candidate diagnostic came from the counted pass itself:
+info: the counted route has no case for a call of `Int.natAbs` beside closures
+The earlier routes give the following separate rejection. -/
+/--
+error: certilean: S (selection): callee: the validator route takes the bodies of the fragment casesLine after increments, field projections, UInt32 unboxes, partial applications and constructors: cases on x.10 : tobj: the discriminant has the type tobj in the emitter context, not UInt8
+  line: join point resetjp.13 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
+-/
+#guard_msgs (drop warning, all) in
+certilean_before_passes later
+
+/-- info: CertiLeanTest.Certify.CountedNatAbs.later is a candidate -/
 #guard_msgs in
 #eval candidateText ``later
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean later
+
+example := (later.certified.refines :
+  HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ true)
+
+/-- An incoming closure supplies the integer. No local code accounts for its calls. -/
+def magnitudeBy (f : Nat → Int) (n : Nat) (xs : List Nat) : List Nat :=
+  (f n).natAbs :: xs
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean magnitudeBy
+
+example := (magnitudeBy.certified.refines :
+  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ [] _ _ _ _ true)
+
+/-- Keep the application in a separate member so the closure escapes its builder. -/
+@[noinline] def invoke (f : Int → Nat) (i : Int) : Nat := f i
+
+/-- The partially applied member calls the absolute value under the application layer. -/
+def offset (k i : Int) : Nat := invoke (fun x => (x - k).natAbs) i
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean offset
+
+example := (offset.certified.refines : HeaderRouteClosuresModuleCallRefines
+  _ _ _ _ _ _ _ _ [`CertiLeanTest.Certify.CountedNatAbs.offset._lam_0._boxed] _ _ _ _ true)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean_world offset
+
+/-- A static list and an incoming closure share a body. -/
+def smallBy (f : Nat → Int) (n : Nat) : List Nat :=
+  (f n).natAbs :: [7, 8, 9]
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean smallBy
+
+example := fun value typed => (smallBy.certified.refines value typed :
+  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ value _ [] _ _ _ _ true)
+
+/-- Once-cell reads and an incoming closure in the same body. -/
+def largeBy (f : Nat → Int) (n : Nat) : List Nat :=
+  [2 ^ 70 + (f n).natAbs]
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean largeBy
+
+example := fun value typed => (largeBy.certified.refines value typed :
+  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ value _ [] _ _ _ _ true)
+
+open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete.Runtime in
+/-- At every depth the local closure needs no foreign runs. -/
+example (codes : Name → Concrete.Value)
+    (named : CodePointers offset.certified.program
+      (offset.certified.input.resolved.context offset.certified.input.runtime) codes)
+    (depth : Nat) :
+    ∃ runtime projectionIds model view warm,
+      CountedStaticReachedRunsAt codes offset.certified.program runtime projectionIds model view
+        (fun _ => warm) offset.certified.function offset.certified.declaration offset.certified.code :=
+  ⟨_, _, _, _, _, offset.certified.refines_reached codes named _ depth fun below _ => .none below⟩
+
+/-- The combined route still requires a verified call target for every other call. -/
+def measuredBy (f : Nat → Int) (xs : List Nat) : Nat := (f xs.length).natAbs
+
+/-- info: the counted route has no call target for `List.lengthTR._redArg` -/
+#guard_msgs in
+#eval candidateText ``measuredBy
 
 end CertiLeanTest.Certify.CountedNatAbs

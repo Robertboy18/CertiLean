@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Runtime.FieldEntry
-import CertiLean.EndToEnd.Runtime.CalledExternals
-import CertiLean.EndToEnd.Runtime.ReturnsAt
+import CertiLean.Contract.Runtime.CalledExternals
+import CertiLean.Simulation.Runtime.ReturnsAt
 
 /-!
 # The field entry at every runtime that meets the helper contracts at the called externals
@@ -26,7 +26,7 @@ The run from `stop` at the generated runtime is a run at `runtime`
 interface, identifier set, function, argument list, field and word.
 
 `EndToEnd.entryProgram_runs_field` (EndToEnd/Runtime/FieldEntry.lean) takes the result:
-`EndToEnd.CallChain.topEntry_runs` (EndToEnd/CallChain/IncludesFor.lean) is the instance at
+`EndToEnd.CallChain.topEntry_runs` (CertiLeanExamples/CallChain/IncludesFor.lean) is the instance at
 `top`.
 -/
 

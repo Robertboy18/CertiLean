@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.DeleteCheck
+import CertiLean.Simulation.Ownership.DeleteCheck
 import CertiLean.Source.Ownership.ReuseCheck
 import CertiLeanTest.Ownership.ReuseBody
 

@@ -302,12 +302,13 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.CountedNatAbsCallRefines, `CertiLean.EndToEnd.CountedNatArithCallRefines,
   `CertiLean.EndToEnd.CountedNatArithModuleCallRefines, `CertiLean.EndToEnd.CountedNatArithOnceModuleCallRefines,
   `CertiLean.EndToEnd.CountedNestedCellRuns, `CertiLean.EndToEnd.CoveredContractCallRefines,
-  `CertiLean.EndToEnd.EntryCountedRefines, `CertiLean.EndToEnd.GroundCallRefines,
-  `CertiLean.EndToEnd.GroundConstructorInitialRuns, `CertiLean.EndToEnd.GroundInitialRefines,
-  `CertiLean.EndToEnd.GroundStringInitialRefines, `CertiLean.EndToEnd.GroundStringInitialRuns,
-  `CertiLean.EndToEnd.GroundValueConstructorInitialRuns, `CertiLean.EndToEnd.HeaderArrayContractCallRefines,
-  `CertiLean.EndToEnd.HeaderContractCallRefines, `CertiLean.EndToEnd.HeaderContractMemberCallRefines,
-  `CertiLean.EndToEnd.HeaderContractModuleCallRefines, `CertiLean.EndToEnd.HeaderContractOnceModuleCallRefines,
+  `CertiLean.EndToEnd.EntryCountedRefines, `CertiLean.EndToEnd.FilledConstantRuns,
+  `CertiLean.EndToEnd.GroundCallRefines, `CertiLean.EndToEnd.GroundConstructorInitialRuns,
+  `CertiLean.EndToEnd.GroundInitialRefines, `CertiLean.EndToEnd.GroundStringInitialRefines,
+  `CertiLean.EndToEnd.GroundStringInitialRuns, `CertiLean.EndToEnd.GroundValueConstructorInitialRuns,
+  `CertiLean.EndToEnd.HeaderArrayContractCallRefines, `CertiLean.EndToEnd.HeaderContractCallRefines,
+  `CertiLean.EndToEnd.HeaderContractMemberCallRefines, `CertiLean.EndToEnd.HeaderContractModuleCallRefines,
+  `CertiLean.EndToEnd.HeaderContractOnceModuleCallRefines,
   `CertiLean.EndToEnd.HeaderContractOnceShapedModuleCallRefines,
   `CertiLean.EndToEnd.HeaderContractScalarShapedCallRefines, `CertiLean.EndToEnd.HeaderContractShapedCallRefines,
   `CertiLean.EndToEnd.HeaderContractShapedModuleCallRefines, `CertiLean.EndToEnd.HeaderContractTypedCallRefines,
@@ -781,9 +782,9 @@ info: "#[ArrayCall.ArrayTie caller, StringCall.StringTie caller if ArrayCall.Str
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ArrayStaticModule.twiceLit.certified.refines
 
--- A byte write: the tie of the written buffer is a premise, and the scope names the two write contracts.
+-- A byte write: the tie of the written buffer is a premise, and the scope includes the checked getter and allocation.
 /--
-info: "#[ByteWrite.Tied caller] | EndToEnd.byteWriteRuntime with byte array reads and the contracts of lean_byte_array_push and lean_byte_array_copy_slice on unmarked buffers with tagged slice arguments, checked capacities and reference counts | initial false | assumptions #[]"
+info: "#[ByteWrite.Tied caller] | EndToEnd.byteWriteRuntime with byte array reads including lean_byte_array_get on tagged indices, lean_mk_empty_byte_array on successful allocation with a tagged capacity, and the contracts of lean_byte_array_push and lean_byte_array_copy_slice on unmarked buffers with tagged slice arguments, checked capacities and reference counts | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ByteArrayRoute.appendByte.certified.refines

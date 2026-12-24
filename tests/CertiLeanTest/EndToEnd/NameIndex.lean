@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import Lean.Compiler.LCNF.Basic
 import CertiLean.EndToEnd.NameIndex
-import CertiLean.EndToEnd.Examples
+import CertiLeanExamples.Examples
 
 /-!
 # Names as indices into one table

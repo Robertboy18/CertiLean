@@ -76,7 +76,7 @@ example : RouteStrings firstOrFail.certified.program :=
   have found : (functionAt firstOrFail.certified.program.input.definitions
       (LP64ClightContext.sourceIdentifier "lean_panic_fn_borrowed")).isSome = true := by
     decide +kernel
-  .inr ⟨.panics, .core, rfl, _, _, rfl, mem_of_functionAt (Option.some_get found).symm⟩
+  .inr ⟨.fixed .panics, CertiLean.Source.Model.PanicOp.core, rfl, _, _, rfl, mem_of_functionAt (Option.some_get found).symm⟩
 
 /-! ## Reports -/
 

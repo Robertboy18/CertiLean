@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.FlipLoop.Body
+import CertiLeanExamples.FlipLoop.Body
 import CertiLean.Simulation.Concrete.Call.Let
 import CertiLean.Simulation.Concrete.SelfTail.Let
 

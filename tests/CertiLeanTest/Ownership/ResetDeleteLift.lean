@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Ownership.ResetDeleteLift
+import CertiLean.Simulation.Ownership.ResetDeleteLift
 import CertiLeanTest.Ownership.JoinTree
 import CertiLeanTest.Ownership.ResetMasked
 

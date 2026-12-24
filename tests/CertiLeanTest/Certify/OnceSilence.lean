@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanTest.Certify.Once
-import CertiLean.Simulation.Concrete.Body.OnceCold
+import CertiLean.Simulation.Concrete.Body.Once.Cold
 import CertiLean.Tactic.Axioms
 
 /-!

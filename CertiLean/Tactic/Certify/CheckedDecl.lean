@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # Adding checked declarations
@@ -78,8 +78,10 @@ def addElabTheorem (name : Name) (type proof : Term) (doc : String) :
   addTheorem name type (← elabClosed name proof type) doc
 
 /-- `graft`, with `names` mapping the constants of `source` met so far to their names in the
-current environment. -/
-partial def graftConstant (source base : Environment) (again : Name → Name) (name : Name) :
+current environment. `preferred` reserves distinct names for claims even when another
+claim uses them as dependencies before they are grafted directly. -/
+partial def graftConstant (source base : Environment) (again : Name → Name) (name : Name)
+    (preferred : Name → Name := id) :
     StateT (NameMap Name) CoreM Name := do
   if base.contains name then return name
   if let some known := (← get).find? name then return known
@@ -87,7 +89,7 @@ partial def graftConstant (source base : Environment) (again : Name → Name) (n
   let some value := info.value? (allowOpaque := true)
     | throwError "{name} is not a theorem, a definition or an opaque constant"
   for used in info.type.getUsedConstants ++ value.getUsedConstants do
-    discard <| graftConstant source base again used
+    discard <| graftConstant source base again used preferred
   let names ← get
   let rename : Expr → Expr := Expr.replace fun
     | .const used levels => (names.find? used).map (mkConst · levels)
@@ -98,7 +100,7 @@ partial def graftConstant (source base : Environment) (again : Name → Name) (n
     ConstantKind.ofConstantInfo current == .ofConstantInfo info &&
       current.levelParams == info.levelParams && current.type == type &&
       (current.isTheorem || current.value? (allowOpaque := true) == some value)
-  for target in [name, again name] do
+  for target in [preferred name, again name] do
     match (← getEnv).find? target with
     | some current =>
       if same current then

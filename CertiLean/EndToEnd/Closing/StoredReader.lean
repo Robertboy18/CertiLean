@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Closing.Published
-import CertiLean.Simulation.Concrete.Body.OnceCold
+import CertiLean.Simulation.Concrete.Body.Once.Cold
 
 /-! # Nullary getters of a once cell
 

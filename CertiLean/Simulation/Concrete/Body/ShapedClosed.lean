@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Body.Shaped
-import CertiLean.Simulation.Concrete.Heap.CallBelowNext
+import CertiLean.Simulation.Concrete.Heap.Call.BelowNext
 
 /-!
 # Call-free bodies with object `cases`, in the model of their closed calls

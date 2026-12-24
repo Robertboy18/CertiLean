@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.WrapOf.Execution
-import CertiLean.EndToEnd.WrapOf.IncludesFor
+import CertiLeanExamples.WrapOf.Execution
+import CertiLeanExamples.WrapOf.IncludesFor
 import CertiLean.Tactic.Axioms
 
 /-!
@@ -18,7 +18,7 @@ it at concrete words and check its axioms.
 -/
 
 /- `externalNames` and `externalNames_called` (moved here from
-CertiLean/EndToEnd/WrapOf/IncludesFor.lean, where no other declaration used them; the text is the same,
+CertiLeanExamples/WrapOf/IncludesFor.lean, where no other declaration used them; the text is the same,
 elaborated in that file's context: its `open`s and the namespaces it sees). The definition keeps the old one
 under its frozen name `CertiLeanTest.EntryCheckBase.CertiLean.EndToEnd.WrapOf.externalNames` (the frozen
 name stands for the old full name, so the theorem's statement is the old one). -/

@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Clight1
 import CertiLean.Runtime.Header.Inline.ExclusiveDefinitions
 import CertiLean.Runtime.Header.Projection
-import CertiLean.ToClight.LP64
+import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # Generated-main header helpers

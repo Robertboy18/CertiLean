@@ -5,13 +5,13 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.ReplayArrayList
-import CertiLean.Runtime.Contract.ArrayPop
-import CertiLean.Runtime.Contract.ArrayPushCopy
-import CertiLean.Runtime.Contract.ArraySet
-import CertiLean.Runtime.Contract.ArraySwap
-import CertiLean.Runtime.Contract.ArrayReplicate
-import CertiLean.Runtime.Contract.ArraySize
-import CertiLean.Runtime.Contract.ArrayGet
+import CertiLean.Contract.Array.Pop
+import CertiLean.Contract.Array.PushCopy
+import CertiLean.Contract.Array.Set
+import CertiLean.Contract.Array.Swap
+import CertiLean.Contract.Array.Replicate
+import CertiLean.Contract.Array.Size
+import CertiLean.Contract.Array.Get
 
 /-! # Checked array calls in closed Clight executions
 

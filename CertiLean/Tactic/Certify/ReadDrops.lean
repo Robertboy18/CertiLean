@@ -1,7 +1,7 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
-import CertiLean.Runtime.Contract.CountedReadModule
-import CertiLean.Runtime.Contract.PayloadHeaderDrops
-import CertiLean.Tactic.Certify.ReadTie
+import CertiLean.Contract.Counted.ReadModule
+import CertiLean.EndToEnd.Contract.PayloadHeaderDrops
+import CertiLean.EndToEnd.Certify.ReadTie
 
 /-! # Checked modules of external reads and owned releases -/
 

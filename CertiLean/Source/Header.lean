@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.CompCert.V318.Concrete.Value
 import CertiLean.EmitC.NameBytes
-import CertiLean.Tactic.Header.Generate.FloatRows
+import CertiLean.Contract.Rows.Generate.FloatRows
 
 /-!
 # The header rows of the source model
@@ -39,7 +39,7 @@ The table holds every `@[header_row]` row of `Tactic.Header.UInt8`, `UInt16`, `U
 `SizeShift`, `SignedArithmetic`, `SignedWord`, `LeanFloat`, `LeanFloat32` and `FloatCast`. The
 arithmetic of floats and the conversions between the two formats have a row here and no
 `@[header_row]` theorem: the C functions return bits that Lean sees only through `Float.ofBits`
-(`Tactic.Header.Generate.FloatRows`). The `USize` of a `size_t` word depends on
+(`Contract.Rows.Generate.FloatRows`). The `USize` of a `size_t` word depends on
 `System.Platform.numBits`: the rows of `USize`, of `UInt64.toUSize` and of the comparisons,
 bitwise operations, shifts, arithmetic and conversions of `ISize` evaluate to `none` unless
 `System.Platform.numBits = 64`, a family of rows for 64-bit targets only.

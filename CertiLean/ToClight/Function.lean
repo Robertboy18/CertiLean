@@ -12,7 +12,7 @@ import CertiLean.Runtime.Header.OnceClight1
 import CertiLean.ToClight.Declaration
 import CertiLean.ToClight.FunctionBody
 import CertiLean.ToClight.SelectionBytes
-import CertiLean.Tactic.LoweringCases
+import CertiLean.Base.LoweringCases
 
 /-!
 # Lowering of functions and translation units

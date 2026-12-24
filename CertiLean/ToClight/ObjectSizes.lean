@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.ToClight.LP64
+import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # The LP64 sizes of the static object types, by table

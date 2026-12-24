@@ -6,10 +6,10 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Verdict.State
 import CertiLean.Tactic.Certify.Verdict.Ready
-import CertiLean.Tactic.Certify.CallRoute
-import CertiLean.Tactic.Certify.ClosureRoute
-import CertiLean.Tactic.Certify.CountedJoins
-import CertiLean.Tactic.Certify.CoveredJoinsRoute
+import CertiLean.Tactic.Certify.Call.Route
+import CertiLean.Tactic.Certify.Closure.Route
+import CertiLean.Tactic.Certify.Counted.Joins
+import CertiLean.Tactic.Certify.Covered.JoinsRoute
 
 /-!
 # Step S of the certification decision

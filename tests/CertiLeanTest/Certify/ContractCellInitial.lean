@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.Runtime.Contract.TablesCellInitial
+import CertiLean.EndToEnd.Contract.TablesCellInitial
 
 /-!
 # The contract module route with once reads, from the initial memory with the cells stored

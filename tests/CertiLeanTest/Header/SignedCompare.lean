@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.Table
+import CertiLean.Contract.Rows.Table
 import CertiLean.Tactic.Axioms
 
 /-!
 # Tests for the comparisons of the signed integer types of `lean.h`
 
-* Every theorem of `Tactic.Header.SignedCompare` (and of the other modules of the namespaces
+* Every theorem of `Simulation.Rows.SignedCompare` (and of the other modules of the namespaces
   `Tactic.Header.Int8`, …, `Tactic.Header.Int64` that the table imports) depends on no axiom
   outside `propext`, `Classical.choice` and `Quot.sound`.
 * `headerTheorem?` maps each of the fifteen functions `Int8.decEq` … `Int64.decLe`,

@@ -228,4 +228,26 @@ elab "reuse_terms" : command => liftTermElabM do
 #guard_msgs in
 reuse_terms
 
+/-- A proposed result is checked against the term even when the interpreter would
+have given the right result. A failure cannot supply a later cache hit. -/
+elab "proposed_values" : command => liftTermElabM do
+  let ready ← saveState
+  let term := mkApp (mkConst ``big) (mkNatLit 4)
+  let check (n : Nat) := checkOnceUsing (fun _ => return .ok (mkNatLit n))
+    `proposed `proposed_eq (mkConst ``Nat) term "A proposed result."
+  try
+    discard <| check 5
+    throwError "accepted the wrong candidate"
+  catch e =>
+    unless (← e.toMessageData.toString).startsWith "kernel_eval: the kernel rejected" do
+      throw e
+  restoreReusingChecks ready
+  discard <| check 4
+  let some (.defnInfo info) := (← getEnv).find? `proposed | throwError "missing value"
+  unless info.value == mkNatLit 4 && (← getEnv).contains `proposed_eq do
+    throwError "missing checked equation"
+  restoreReusingChecks ready
+
+proposed_values
+
 end CertiLeanTest.Certify.EvaluationReuse

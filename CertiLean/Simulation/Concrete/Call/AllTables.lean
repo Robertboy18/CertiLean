@@ -31,7 +31,13 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean
 open CertiLean.EmitC
-open CertiLean.Source.Model (ArrayOp NatCallOp ExactOp RuntimeTable RuntimeOp)
+open CertiLean.Source.Model (ArrayOp NatCallOp ExactOp CallFamily FamilyOp)
+
+/-- A runtime call must match the erasure mask and survive the same name filter
+that the counted checker applies to every full application in the body. -/
+def checkedParameters (excluded : List Name) (kind : CallFamily)
+    (op : kind.Op) (parameters : List (Param .impure)) : Prop :=
+  parameters.map DroppedParameter = kind.table.dropped op ∧ kind.table.name op ∉ excluded
 
 /-- **The calls of every table of standard externs refine under `good`** at the caller `caller` with
 the context `directContext`, under the call relation `R`: those of the `Array` table (`arrays`), of
@@ -42,21 +48,22 @@ structure TablesRefineAt
     (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (P : List (Decl .impure))
     (primitives : CertiLean.Runtime.Primitives) (directContext : Direct.Context)
-    (caller : Clight.Function) (R : Source.CallRel (CertiLean.Runtime.model primitives)) :
+    (caller : Clight.Function) (R : Source.CallRel (CertiLean.Runtime.model primitives))
+    (excluded : List Name := []) :
     Prop where
   arrays : TableCallsRefineAt ArrayOp.countedTable good program runtime projectionIds P primitives
     directContext caller R
   nats : NatCallsRefineAt good program runtime projectionIds P primitives directContext caller R
   exacts : TableCallsRefineAt ExactOp.table good program runtime projectionIds P primitives
     directContext caller R
-  runtimeCalls : ∀ kind : RuntimeTable, TableCallsRefineAt kind.table good program runtime projectionIds
-    P primitives directContext caller R
+  runtimeCalls : ∀ kind : CallFamily, TableCallsRefineAt kind.table good program runtime projectionIds
+    P primitives directContext caller R (checkedParameters excluded kind)
 
 /-- **No call of a table at a closed call relation.** At a call relation `R` within the closed calls
 over a call relation `calls` whose calls of the name of an operation of a table are calls of
 `primitives` (`within`), the calls of all tables refine with no call
 (`TableCallsRefineAt.of_closedCall`). -/
-theorem TablesRefineAt.of_closedCall
+theorem TablesRefineAt.of_closedCall {excluded : List Name}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
@@ -69,7 +76,7 @@ theorem TablesRefineAt.of_closedCall
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := CertiLean.Runtime.model primitives) P calls
           Source.Model.enter Source.Model.leave name arguments state finalState result) :
-    TablesRefineAt good program runtime projectionIds P primitives directContext caller R where
+    TablesRefineAt good program runtime projectionIds P primitives directContext caller R excluded where
   arrays := .of_closedCall (fun _ => within _) closed
   nats := .of_closedCall (T := NatCallOp.table) (fun _ => within _) closed
   exacts := .of_closedCall (fun _ => within _) closed
@@ -120,7 +127,7 @@ theorem TableCallsRefineAt.of_alone {Op : Type} {T : Source.Model.CallTable Op}
 within the closed calls (`closed`) over a call relation `calls` within `primitives` with all tables
 (`within`), it is enough that the calls of each table refine at every call relation within the
 closed calls over `primitives` with this table alone. -/
-theorem TablesRefineAt.of_alone
+theorem TablesRefineAt.of_alone {excluded : List Name}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
@@ -157,14 +164,14 @@ theorem TablesRefineAt.of_alone
         TableCallsRefineAt ExactOp.table good program runtime projectionIds P primitives
           directContext caller R)
     (runtimeCalls :
-      ∀ (kind : RuntimeTable) (R : Source.CallRel (CertiLean.Runtime.model primitives)),
+      ∀ (kind : CallFamily) (R : Source.CallRel (CertiLean.Runtime.model primitives)),
         (∀ name arguments state finalState result, R name arguments state finalState result →
           Source.closedCall (rt := CertiLean.Runtime.model primitives) P
             (primitives.withTable kind.table).call Source.Model.enter Source.Model.leave name
             arguments state finalState result) →
         TableCallsRefineAt kind.table good program runtime projectionIds P primitives
-          directContext caller R) :
-    TablesRefineAt good program runtime projectionIds P primitives directContext caller R where
+          directContext caller R (checkedParameters excluded kind)) :
+    TablesRefineAt good program runtime projectionIds P primitives directContext caller R excluded where
   arrays := .of_alone (T := ArrayOp.countedTable)
     (fun _ _ _ _ _ call => ArrayOp.alone_of_withTables (within _ _ _ _ _ call)) closed arrays
   nats := .of_alone (T := NatCallOp.table)
@@ -172,7 +179,7 @@ theorem TablesRefineAt.of_alone
   exacts := .of_alone (T := ExactOp.table)
     (fun _ _ _ _ _ call => ExactOp.alone_of_withTables (within _ _ _ _ _ call)) closed exacts
   runtimeCalls := fun kind => .of_alone (T := kind.table)
-    (fun op _ _ _ _ call => RuntimeOp.alone_of_withTables ⟨kind, op⟩ (within _ _ _ _ _ call))
+    (fun op _ _ _ _ call => FamilyOp.alone_of_withTables ⟨kind, op⟩ (within _ _ _ _ _ call))
     closed (runtimeCalls kind)
 
 /-! ## Programs without the C functions of a table -/

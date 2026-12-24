@@ -226,7 +226,7 @@ It is the form that level 3 at Clight gives (`Source.Claim.clightCallInputs`,
 `ReturnsAtCalls.of_totalCorrect`), and the form an entry function needs: its
 call of `function` has the continuation of a caller frame
 (`entryProgram_runs_atCalls`). It gives `ReturnsAt` at the same runtime
-interface (`ReturnsAt.of_atCalls`, EndToEnd/Runtime/ReturnsAt.lean): such a
+interface (`ReturnsAt.of_atCalls`, Simulation/Runtime/ReturnsAt.lean): such a
 run is the run from `stop` rebased (`ClightSemantics.Steps.rebase_returning`).
 -/
 def ReturnsAtCalls (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)

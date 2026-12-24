@@ -12,7 +12,7 @@ import CertiLeanTest.Certify.EarlierDecision
 
 A derived `DecidableEq` or `BEq` instance of a structure compares its fields one by one; a
 `String` field compiles to a call of `String.decEq`, an operation of the table of the array route
-whose contract (`Runtime.Contract.StringDecEq`: the `m_size` words, then the data bytes) holds for
+whose contract (`Contract.String.DecEq`: the `m_size` words, then the data bytes) holds for
 every two string objects of the LP64 layout. The routes that take these bodies are general
 theorems over every program and body of their shape; each pin below is one example of one of
 them:

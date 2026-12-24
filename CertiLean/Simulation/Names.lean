@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Names
+import CertiLean.ToClight.EmittedNames
 import CertiLean.ToClight.Call.Closure
 
 /-!

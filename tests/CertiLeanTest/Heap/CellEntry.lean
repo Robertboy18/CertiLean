@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.CellEntry
+import CertiLean.Simulation.Concrete.Heap.Cell.Entry
 import CertiLeanTest.Heap.CoveredRun
 import CertiLeanTest.Heap.ResetCell
 

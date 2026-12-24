@@ -3,10 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.ArrayClosing
-import CertiLean.Runtime.Contract.OnceModule
+import CertiLean.EndToEnd.Certify.ArrayClosing
+import CertiLean.Contract.OnceModule
 import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.EndToEnd.Closing.GroundString
+import CertiLean.EndToEnd.Closing.Ground.String
 
 /-!
 # The claim of a body with `Array` calls that reads statics

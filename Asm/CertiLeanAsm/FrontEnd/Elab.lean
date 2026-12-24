@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanAsm.Translate
-import CertiLean.ToClight.Basic
+import CertiLean.Runtime.Lowering.Basic
 import CompCert4Lean.Cfrontend.Csyntax
 
 /-!

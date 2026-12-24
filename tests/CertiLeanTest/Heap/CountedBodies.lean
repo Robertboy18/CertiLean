@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLeanTest.EndToEnd.ToneOf.Callee
 import CertiLeanTest.EndToEnd.ToneOf.Execution
-import CertiLean.Simulation.Concrete.Heap.CountedCalls
+import CertiLean.Simulation.Concrete.Heap.Counted.Calls
 
 /-!
 # Counted bodies of a module with a signature: `tone`

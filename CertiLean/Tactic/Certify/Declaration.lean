@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ByteIndexRoute
+import CertiLean.Tactic.Certify.Byte.IndexRoute
 import CertiLean.Tactic.Certify.ObjectIndexRoute
 import CertiLean.Tactic.Certify.GroundVerdict
-import CertiLean.Tactic.Certify.ClosureForward
-import CertiLean.Tactic.Certify.CountedRoute
+import CertiLean.Tactic.Certify.Closure.Forward
+import CertiLean.Tactic.Certify.Counted.Route
 import CertiLean.Tactic.Certify.RetainedHelper
-import CertiLean.Tactic.Certify.Heartbeats
+import CertiLean.Base.Heartbeats.Basic
 import CertiLean.Tactic.Certify.OwnAccount
 
 /-!
@@ -385,72 +385,140 @@ def filledClaims : List Name :=
 
 register_option certified.cellsHeartbeats : Nat := {
   defValue := 4000000
-  descr := "the limit, in thousands of heartbeats, of the step that adds to a verdict the claim from \
-    the filled once cells of the function, counted from the start of the step, the kernel's checks and \
+  descr := "the limit, in thousands of heartbeats, of the step that adds counted claims, \
+    counted from the start of the step, the kernel's checks and \
     the attempts that fail included, and never above the limit of the decision (0: that limit alone). \
     A step past its limit adds no claim. Neither the limit nor the cost of the decision counts the step"
 }
 
-/-- No claim from the filled once cells of `f`, with the reason in the trace `CertiLean.kernel`. -/
-private def noCellsClaim {α : Type} (f : Name) (reason : MessageData) : TermElabM (Option α) := do
-  trace[CertiLean.kernel] "certilean {f}: no claim from its filled once cells: {reason}"
+/-- Additional claims of the counted route and their names beside an earlier certificate.
+The general claim supplies the premises at other memories for the reached claims. -/
+def countedClaims : List (Name × Name) :=
+  [(`refines, `refines_counted), (`refines_reached, `refines_counted_reached),
+   (`refines_reached_complete, `refines_counted_reached_complete),
+   (`refines_initial_statics, `refines_counted_initial_statics),
+   (`refines_initial_cells, `refines_counted_initial_cells)]
+
+/-- The report can ask for the counted claims when its chosen theorem has premises. -/
+abbrev TryCounted := Environment → Certified → TermElabM Bool
+
+private def noCountedClaim {α : Type} (f : Name) (reason : MessageData) : TermElabM (Option α) := do
+  trace[CertiLean.kernel] "certilean {f}: no additional counted claim: {reason}"
   return none
 
-/-- The claim `f.certified.refines_initial_cells` of the counted route, decided from the state `entry`
-when that route takes `f` with the initializers of its once cells (`CountedRoute.fills`) and added to
-the environment of the state `decided` with every constant that it uses (`graftAudited`): its axioms,
-the kernel's part of the decision of the route, and the size of the declarations added. None when the
-route states no such claim, or the graft or the audit fails (`noCellsClaim`). The limit of heartbeats
-is checked after the evaluation of `CountedRoute.fills`, which does not check it, and once more after
-all the work of the step, the size of the declarations included. -/
-private def filledCells? (entry decided : Before Term.SavedState) (f ns : Name)
-    (recording : Recording) : TermElabM (Option (Array Name × KernelCost × Nat)) := do
-  unless CountedRoute.fills f recording do return none
-  Core.checkMaxHeartbeats "filled once cells"
-  trace[CertiLean.kernel] "certilean {f}: decided again by the counted route for the claim from its \
-    filled once cells"
+/-- Decide from the original state, then check the selected claims and their dependencies again
+beside the earlier certificate. Keep the established name for the claim from filled cells. -/
+private def countedClaims? (entry decided : Before Term.SavedState) (f ns : Name)
+    (recording : Recording) (certified : Certified) (retry : TryCounted) (filled requestedOnly : Bool) :
+    TermElabM (Option (Array Name × KernelCost × Nat)) := do
+  let more ← retry entry.env certified
+  if requestedOnly && !more then return none
+  let cells := ns ++ `refines_initial_cells
+  let fill := !filled && CountedRoute.fills f recording
+  let built := ns ++ `refines_built
+  unless more || fill do
+    if decided.env.contains built then return none
+    unless ← Assumed.takesArrays f do
+      -- A claim only from startup can miss even constructor and closure arguments.
+      let starts := filledClaims.any (decided.env.contains <| ns ++ ·) ||
+        decided.env.contains (ns ++ `refines_initial_statics)
+      if !starts && decided.env.contains (ns ++ `refines_reached) then return none
+      if let some signature ← getImpureSignature? f then
+        unless signature.params.any fun parameter =>
+            parameter.type == ImpureType.object || parameter.type == ImpureType.tobject do
+          return none
+    if (CountedRoute.untaken? f recording).isSome then return none
+  Core.checkMaxHeartbeats "additional counted claims"
   entry.restore
-  let second ← match ← (CountedRoute.build f recording).run with
+  let second ← match ← (do
+      voidParameterCheck f recording (← CountedRoute.build f recording) : DecisionM Certified).run with
     | .ok second => pure second
-    | .error rejection => return ← noCellsClaim f rejection.reason
+    | .error rejection => return ← noCountedClaim f rejection.reason
   let secondEnv ← getEnv
-  let claim := ns ++ `refines_initial_cells
-  unless secondEnv.contains claim do return ← noCellsClaim f "the counted route states none"
   decided.restore
-  let some axioms ← graftAudited secondEnv entry.env ns [claim]
-    | noCellsClaim f "the declarations of the claim do not pass the audit"
+  -- The old cell proof can already supply a reached theorem as a dependency. Keep
+  -- every such name and use fresh names only for claims still to be added.
+  let original ← if fill && secondEnv.contains cells && !entry.env.contains cells then
+      graftAudited secondEnv entry.env ns [cells]
+    else pure none
+  let current ← getEnv
+  let names := if more then countedClaims.filterMap fun (old, fresh) => do
+      let source := ns ++ old
+      guard (secondEnv.contains source && !entry.env.contains source)
+      guard (decided.env.contains source || !current.contains source)
+      return (source, ns ++ fresh)
+    else []
+  -- Keep secondary claims at their original names. A previous pass can already
+  -- have supplied a proof about argument trees, in which case it takes priority.
+  let secondary := [built, ns ++ `refines_built_cells, ns ++ `refines_trees].filter fun name =>
+    secondEnv.contains name && !current.contains name
+  let wanted := names.map (·.1) ++ secondary
+  -- A tree proof uses the counted run from reached memories. When only the tree
+  -- was requested, keep that dependency out of the principal claim selection.
+  let preferred (name : Name) :=
+    if !more && name == ns ++ `refines_reached && !current.contains name then
+      ns ++ `again.refines_reached
+    else (names.lookup name).getD name
+  -- Rechecking a quoted recording can traverse the same nested lists as addRecorded.
+  let extra ← if wanted.isEmpty then pure none else
+    withOptions (maxRecDepth.set · recordingRecDepth)
+      (graftAudited secondEnv entry.env ns wanted preferred)
+  if original.isNone && extra.isNone then
+    return ← noCountedClaim f "no additional claim passed the audit"
+  let axioms := (original.getD #[] ++ extra.getD #[]).toList.eraseDups.toArray
   let added := (← getEnv).constants.map₂.foldl (init := []) fun names name _ =>
     if decided.env.contains name then names else name :: names
   let size ← declarationSize added
-  Core.checkMaxHeartbeats "filled once cells"
+  Core.checkMaxHeartbeats "additional counted claims"
   return some (axioms, (StepCost.total second.costs).kernel, size)
 
-/-- The verdict `certified` on `f`, decided from the state `entry`, with the claim from its filled once
-cells when it states none (`filledClaims`) and the counted route states one (`filledCells?`). When it
-states none, or the step fails (other than by an interrupt) or passes its limit
-(`certified.cellsHeartbeats`), the verdict and its environment are those of the decision.
+/-- Add the counted claims requested by the report or the claim from filled once cells.
+Failure, including exhaustion of `certified.cellsHeartbeats`, leaves the verdict unchanged.
 
 The step is on an account of its own (`withOwnAccount`), the evaluation that looks for once cells
 included: the heartbeats of the thread after it are those of the decision, so the limit of the
 decision, the allowance of a linked retry and the costs of the verdict (`Certified.costs`,
 `Certified.kernelHeartbeats`) are what they are without the step. Its cost is `Certified.cells?`. -/
-def withFilledCells (entry : Before Term.SavedState) (f : Name) (recording : Recording)
-    (certified : Certified) : DecisionM Certified := do
+private def addCountedClaims (entry : Before Term.SavedState) (f : Name) (recording : Recording)
+    (certified : Certified) (retry : TryCounted) (requestedOnly : Bool) : DecisionM Certified := do
   let decided ← Before.now
   let ns := certileanNamespace entry.env f
-  if filledClaims.any (decided.env.contains <| ns ++ ·) then return certified
+  let filled := filledClaims.any (decided.env.contains <| ns ++ ·)
   let started ← IO.monoMsNow
   let limit := 1000 * CertiLean.Tactic.Certify.certified.cellsHeartbeats.get (← getOptions)
   let step : TermElabM (Option (Array Name × KernelCost × Nat)) :=
-    attemptOr (keep := Option.isSome) (filledCells? entry decided f ns recording)
-      fun error => noCellsClaim f error.toMessageData
+    attemptOr (keep := Option.isSome)
+      (countedClaims? entry decided f ns recording certified retry filled requestedOnly)
+      fun error => noCountedClaim f error.toMessageData
   let (claim?, heartbeats) ← withOwnAccount limit step
+  if requestedOnly && claim?.isNone then return certified
   let (axioms, kernel, size) := claim?.getD (#[], {}, 0)
+  let env ← getEnv
+  let stepName := if env.contains (ns ++ `refines_counted) ||
+      [`refines_built, `refines_trees].any (fun suffix =>
+        env.contains (ns ++ suffix) && !decided.env.contains (ns ++ suffix)) then
+      "counted claims"
+    else "refines_initial_cells"
   return { certified with
     axioms := certified.axioms ++ axioms.filter (!certified.axioms.contains ·)
     cells? := some {
-      step := "refines_initial_cells", milliseconds := (← IO.monoMsNow) - started
+      step := stepName, milliseconds := (← IO.monoMsNow) - started
       heartbeats := heartbeats / 1000, kernel, size } }
+
+/-- Add filled cells and held claims beside the decision before the last passes. -/
+def withFilledCells (entry : Before Term.SavedState) (f : Name) (recording : Recording)
+    (certified : Certified) (retry : TryCounted := fun _ _ => pure false) : DecisionM Certified :=
+  addCountedClaims entry f recording certified retry false
+
+/-- Does following partial applications introduce reads of closed terms? In that case
+the closure application proof can cover callers before any cell is initialized. -/
+private def closureAddsReads (f : Name) (recording : Recording) : Bool := Id.run do
+  let .ok evaluation := evaluate Config.lp64InlineClosure recording | return false
+  let some index := evaluation.definitions.findIdx? (·.declaration.name == f) | return false
+  let direct := (Module.members? evaluation index true).getD [index]
+  unless (CountedRoute.readsOf recording evaluation direct).isEmpty do return false
+  let expanded := CountedRoute.membersOf evaluation index
+  return expanded != direct && !(CountedRoute.readsOf recording evaluation expanded).isEmpty
 
 /--
 `certifyRecordedCostingWithMembers`, with the nodes of the impure LCNF body and the
@@ -473,8 +541,9 @@ the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry, the contract ro
 of the `Array` table at header rows, those conversions and a body that the array route leaves to
 the residual, the counted route (`CountedRoute.build`) for a module that it may take
 (`CountedRoute.untaken?`), with the requested members and without a residual tactic, and the older
-counted route with closure applications between the other nodes of the bodies (`applied`). A pass is
-the decision of the routes above (with the retry under `Config.lp64`,
+counted route with closure applications between the other nodes of the bodies (`applied`). When
+expanding partial applications would introduce reads of closed terms, try `applied` before
+`counted` so that the caller need not supply warm cells. A pass is the decision of the routes above (with the retry under `Config.lp64`,
 without the ground, forwarding and constructor-index routes, which do not depend on it) at that
 pass, which marks nothing, in the environment before the first decision, with its messages dropped
 when it does not certify the body, and without counting the heartbeats since its start (counting
@@ -493,17 +562,21 @@ decision before the passes, with the fallbacks of its caller, certifies keeps th
 those routes run with the heartbeats they have without the passes: the passes run only after all of
 them rejected it.
 
-A verdict of the decision before the passes gets one more claim at `.whole` and at `.old` with
+A verdict of the decision before the passes can get more claims at `.whole` and at `.old` with
 `cells`, without requested members or a residual tactic: the claim that starts at the initial memory
 and fills the once cells the function reads, by the counted route, when no claim of the verdict does
-(`withFilledCells`). The verdict keeps its principal claim, its limit and its costs: the step has an
+(`withFilledCells`), held claims for missing caller objects and the counted claims requested
+by `retry`. When an earlier pass succeeds before a marked counted pass, only a request from
+the report can trigger the extra step. The verdict keeps its principal claim, limit and costs.
+The step has an
 account of its own (`Certified.cells?`). `certified_decide` and the auxiliaries of `--blockers`, which
 show no claim, ask for none.
 -/
 def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List (Option Nat))
     (optionParameter : Bool) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
     (noTotal? : Option String := none) (memberRoots : List Name := [])
-    (stage : Verdict.Last.Stage := .whole) :
+    (stage : Verdict.Last.Stage := .whole)
+    (retry : TryCounted := fun _ _ => pure false) :
     DecisionM Certified := do
   let entry ← Before.now
   let original := entry.env
@@ -574,8 +647,14 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
     let failed ← Before.now
     let marks ← seen.get
     let mut tried : Array PassRejection := #[]
-    for last in ([.fieldMembers, .registry, .arrays, .counted, .applied] : List Verdict.Last) do
-      unless marks.any fun mark => mark.1 == last && mark.holds do continue
+    -- Keep the reached-memory theorem when closing over a supplied function
+    -- would require warm memory. A rejection still falls back to the full module.
+    let marked (last : Verdict.Last) := marks.any fun mark => mark.1 == last && mark.holds
+    let closureFirst := marked .applied && marked .counted && closureAddsReads f recording
+    let tail : List Verdict.Last :=
+      if closureFirst then [.applied, .counted] else [.counted, .applied]
+    for last in .fieldMembers :: .registry :: .arrays :: tail do
+      unless marked last do continue
       entry.restore
       let skipped := (← IO.getNumHeartbeats) - start
       let pass : TermElabM (Except Rejection Certified) :=
@@ -585,7 +664,13 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
             else routes (some last)).run) fun error => return .error {
           phase := "X (runtime exception)", reason := ← error.toMessageData.toString }
       match ← (liftM pass : DecisionM (Except Rejection Certified)) with
-      | .ok certified => return certified
+      | .ok certified =>
+        -- A winning earlier pass can still leave caller objects outside its domain.
+        -- Never repeat the counted pass once it has been tried.
+        if last != .counted && last != .applied && memberRoots.isEmpty &&
+            closeResidual?.isNone && marks.any (·.1 == .counted) then
+          return ← addCountedClaims entry f recording certified retry true
+        return certified
       | .error why =>
         tried := tried.push { pass := last.text, phase := why.phase, reason := why.reason }
     failed.restore
@@ -594,7 +679,7 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
   let filled : DecisionM Certified := do
     let certified ← old
     unless memberRoots.isEmpty && closeResidual?.isNone do return certified
-    withFilledCells entry f recording certified
+    withFilledCells entry f recording certified retry
   match stage with
   | .whole => tryCatchThe Rejection filled passes
   | .old _ cells => if cells then filled else old
@@ -603,10 +688,11 @@ def certifyRecordedWithMembers (f : Name) (recording : Recording) (counts : List
 /-- The original entry point, with no explicitly requested members. -/
 def certifyRecorded (f : Name) (recording : Recording) (counts : List (Option Nat))
     (optionParameter : Bool) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
-    (noTotal? : Option String := none) (stage : Verdict.Last.Stage := .whole) :
+    (noTotal? : Option String := none) (stage : Verdict.Last.Stage := .whole)
+    (retry : TryCounted := fun _ _ => pure false) :
     DecisionM Certified := do
   let result ← certifyRecordedWithMembers f recording counts optionParameter closeResidual? noTotal? []
-    stage
+    stage retry
   if result.fragment == "objectIndex" && noTotal?.isNone then
     return ← objectIndexTotal (specName (← getEnv) f) result
   return result
@@ -631,14 +717,16 @@ objects of any kind beside its other claims, with its body facts `released_ready
 a module reads are `module_statics` and `cells`, or `tables_statics` and `tables_cells` on the routes
 of `WarmModule` and `CountedRead`. `static_plan` is the plan of the static objects that the closed
 terms of a module of the counted route reach, for its claim `refines_initial_statics`
-(`StaticInitial.add`).
+(`StaticInitial.add`). The counted route also states `refines_built` at held heaps and
+`refines_built_cells` after initialization when available.
 -/
 def certificateSuffixes : List Name :=
   [`record, `evaluation, `evaluation_eq, `valid, `sections, `sections_eq, `sections_render,
     `checks, `input, `ready, `program, `function, `params, `declaration, `code, `parameter,
     `links, `statics, `holes, `residual, `body_ready, `forward, `refines, `returns, `computes, `total,
     `released, `released_ready,
-    `refines_reached, `refines_reached_complete, `refines_trees, `refines_fresh,
+    `refines_reached, `refines_reached_complete, `refines_built, `refines_built_cells,
+    `refines_trees, `refines_fresh,
     `refines_initial_cells, `static_plan, `refines_initial_statics,
     `typed_reached, `typed_layout, `refines_initial_closed_reached,
     `refines_initial_closures, `refines_published, `refines_published_static,
@@ -648,7 +736,7 @@ def certificateSuffixes : List Name :=
     `objectIndex, `objectIndexLayout, `objectIndexClosure, `objectIndexCallRun, `runtime,
     `returnsValue, `module_statics, `cells, `tables_statics, `tables_cells, `refines_cold,
     `body_ready_cold, `once_members, `once_statics, `once_units, `once_inits] ++
-      Assumed.sources.map (·.appendAfter "_assumed")
+      countedClaims.map (·.2) ++ Assumed.sources.map (·.appendAfter "_assumed")
 
 /-- The components below `f.certified` under which the certification of `f` puts the constants of a
 part of its module: those of a member `g` (`callee.g`), of the initializers of once cells (`init`,

@@ -10,7 +10,7 @@ import CertiLean.Runtime.Box
 import CertiLean.Runtime.DecrementRefinement
 import CertiLean.Runtime.PartialApply
 import CertiLean.Source.ReferenceEffects
-import CertiLean.Tactic.ListEntries
+import CertiLean.Base.ListEntries
 
 /-!
 # The concrete source model

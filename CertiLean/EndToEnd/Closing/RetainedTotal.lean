@@ -1,8 +1,8 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Source.Claim.Retained.Body
-import CertiLean.EndToEnd.Closing.CountedTreeTotal
+import CertiLean.EndToEnd.Claim.Retained.Body
+import CertiLean.EndToEnd.Closing.Counted.TreeTotal
 
 /-! # Level 3 for retained parameters and fields
 

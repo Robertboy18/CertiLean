@@ -3,8 +3,8 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.RouteCellRuns
-import CertiLean.Tactic.Certify.RouteClaim
+import CertiLean.EndToEnd.Closing.Route.CellRuns
+import CertiLean.Tactic.Certify.Route.Claim
 
 /-!
 # The claims of the counted route at a memory with its once cells filled
@@ -48,7 +48,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
-variable {need : RouteNeeds} {projectionIds : ProjectionHeaderClight.Identifiers}
+variable {need : RouteConfig} {projectionIds : ProjectionHeaderClight.Identifiers}
   {codes : Name → Value} {strings : Prop} {ghost : MpzGhost} {entry : BlockAllocation}
   {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
   {memory : Memory.State}
@@ -316,7 +316,7 @@ def AfterCells.tables (base : MpzGhost → Runtime.Interface) (program : Checked
 the counts and the tie at `noCode` and some headed ghost with the frame law hold, with valid
 reserved blocks, for all values of the cells `cells` of their types. The world after the
 initializers is one of these (`InitializersRun.called`). -/
-def AfterCells.FromTie (after : AfterCells) (need : RouteNeeds) (program : CheckedProgram)
+def AfterCells.FromTie (after : AfterCells) (need : RouteConfig) (program : CheckedProgram)
     (projectionIds : ProjectionHeaderClight.Identifiers)
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) : Prop :=
   ∀ ⦃value : Name → SourceValue⦄ ⦃reserved : Block → Prop⦄ ⦃ghost : MpzGhost⦄
@@ -333,7 +333,7 @@ def AfterCells.FromTie (after : AfterCells) (need : RouteNeeds) (program : Check
 `AfterCells.tables` wherever the counted route can start, at the switch `scalars` of the need
 (`reads`), when the tie has the closures of the heap (`closures`). For every need, base runtime,
 program, module, tables, function and body. -/
-theorem RouteTablesModuleCallRefinesOver.fromTie {need : RouteNeeds}
+theorem RouteTablesModuleCallRefinesOver.fromTie {need : RouteConfig}
     {base : MpzGhost → Runtime.Interface} {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers} {members : List Closing.Input}
     {pointers : List (Name × Clight.Ident)}
@@ -504,7 +504,7 @@ counted route can start, at all values of the cells `own` of their types, which 
 (`within`), holds after the initializers (`FilledRunsAt`). For every need at which the walk of
 `lean_mark_persistent` can mark every object but a closure, statement, base runtime, program,
 module, tables and world. -/
-theorem AfterCells.FromTie.filledRunsAt {after : AfterCells} {need : RouteNeeds}
+theorem AfterCells.FromTie.filledRunsAt {after : AfterCells} {need : RouteConfig}
     {base : MpzGhost → Runtime.Interface} {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers} {declarations : List (Decl .impure)}
     {members : List Closing.Input} {pointers : List (Name × Clight.Ident)}
@@ -562,6 +562,40 @@ theorem AfterCells.FromTie.filledRunsAt {after : AfterCells} {need : RouteNeeds}
   exact ⟨later, filled, called, held.caller all.2.2, warm,
     runs (fun cell member => typed cell (within member)) framed held stillValid⟩
 
+/-- Each checked slot and its once state are cold in the initial memory when its value has
+the declared type. No condition on values of other cells is needed. -/
+theorem Closing.Input.coldUnit {input : Closing.Input} {memory : Memory.State}
+    {units : List CellUnit}
+    (initialized : Global.initialMemory input.program.input = some memory)
+    (cellsChecked : OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions
+      ((units.map (·.cell)).map fun entry => (entry.1, entry.2.2))
+      (OnceStatics.cellChunk (units.map (·.cell))) = true)
+    (distinctNames : ((units.map (·.cell)).map (·.1)).Nodup)
+    (allocation : BlockAllocation) (pointers : List (Name × Clight.Ident))
+    (address : Name → SourceAddress) (value : Name → SourceValue) :
+    ∀ unit ∈ units, GeneratedValueType (value unit.cell.1) unit.cell.2.1 →
+      (cellTable [unit.cell] value).ColdOrWarm input.program.input (fun _ => none)
+        (Closing.groundCellReserved input.program.input pointers address (units.map (·.cell)))
+        allocation memory := by
+  intro unit member typed entry listed
+  have inside := List.mem_map_of_mem (f := (·.cell)) member
+  have cold := (input.onceInitialWorld initialized).2 (statics := cellTable [unit.cell] value)
+    (chunk := OnceStatics.cellChunk (units.map (·.cell))) allocation
+    (fun entry listed => by
+      obtain rfl := List.mem_singleton.mp listed
+      dsimp only [cellTable]
+      rw [OnceStatics.cellChunk_of_mem distinctNames inside, typed.slotChunk_eq]
+      exact Nat.le_refl _)
+    (List.all_eq_true.mpr fun entry listed => by
+      obtain rfl := List.mem_singleton.mp listed
+      exact List.all_eq_true.mp cellsChecked _ (List.mem_map_of_mem inside))
+  obtain ⟨slot, cell, slotSymbol, -, cellSymbol, -, rest⟩ := cold entry listed
+  obtain rfl := List.mem_singleton.mp listed
+  have reserved := List.mem_map_of_mem (f := fun entry : Name × Expr × Clight.Ident × Clight.Ident
+    => (entry.1, entry.2.2)) inside
+  exact ⟨slot, cell, slotSymbol, .inr ⟨_, reserved, .inl slotSymbol⟩, cellSymbol,
+    .inr ⟨_, reserved, .inr cellSymbol⟩, rest⟩
+
 /-- **The counted route after the initializers of the once cells, from the initial memory.** Let the
 table `pointers` of ground statics and the cells of `units` of the program of `input` pass the
 checks of the kernel (`read`, `checked`, `objectsChecked`, `cellsChecked`, `apartChecked`), with
@@ -573,7 +607,7 @@ at all values of the cells `own` of its module of their types, holds after the i
 whose tables are among these (`within`). For every need at which the walk of `lean_mark_persistent`
 can mark every object but a closure (`RouteNeeds.MarksAll`), statement, base runtime, input, module
 and tables. -/
-theorem AfterCells.FromTie.filledCellRuns {after : AfterCells} {need : RouteNeeds}
+theorem AfterCells.FromTie.filledCellRuns {after : AfterCells} {need : RouteConfig}
     {base : MpzGhost → Runtime.Interface} {input : Closing.Input}
     {projectionIds : ProjectionHeaderClight.Identifiers} {pointers : List (Name × Clight.Ident)}
     {names : List (Name × String)}
@@ -605,7 +639,7 @@ theorem AfterCells.FromTie.filledCellRuns {after : AfterCells} {need : RouteNeed
       input.recording.internalized.declarations.toList strings members pointers units inits
       ownMembers ownPointers own after := by
   obtain ⟨memory, initialized, address, allocation, objects, world, objectNotCell, cellsValid, -,
-    values⟩ := Closing.Input.coldCellWorld table read checked cellsChecked apartChecked
+    -⟩ := Closing.Input.coldCellWorld table read checked cellsChecked apartChecked
   -- The initial memory meets the tie, with the blocks of the statics and of the cells reserved.
   have started : StaticStart input.program
       (Closing.groundCellReserved input.program.input pointers address (units.map (·.cell)))
@@ -629,23 +663,7 @@ theorem AfterCells.FromTie.filledCellRuns {after : AfterCells} {need : RouteNeed
       (List.mem_map_of_mem inside) named namedMember).2
     exact ⟨fun same => (identifiers _ (.inl rfl)).1 same.symm,
       fun same => (identifiers _ (.inr rfl)).1 same.symm⟩
-  · -- Each cell is cold when its own value has its type: the other values play no part.
-    intro value unit member typed entry listed
-    obtain rfl := List.mem_singleton.mp listed
-    have inside := List.mem_map_of_mem (f := (·.cell)) member
-    obtain ⟨own, cells⟩ := values fun name =>
-      if name = unit.cell.1 then value unit.cell.1 else .scalar (.uint8 0)
-    have found := cells (fun other otherMember => by
-        split
-        · rename_i same
-          rw [same, OnceStatics.cellChunk_of_mem distinctNames inside, typed.slotChunk_eq]
-          exact Nat.le_refl _
-        · generalize OnceStatics.cellChunk _ _ = chunk
-          cases chunk <;> decide)
-      (unit.cell.1, unit.cell.2.2) (List.mem_map.mpr ⟨unit.cell, inside, rfl⟩)
-    dsimp only at found
-    rw [own unit.cell inside, ite_eq_left rfl] at found
-    exact found
+  · exact Closing.Input.coldUnit initialized cellsChecked distinctNames allocation pointers address
 
 /-- **The hypothesis of `FilledCellRuns` is met** when every initializer has its source runs after
 the cells before it (`CellsSource`), as one evaluation of its body gives them

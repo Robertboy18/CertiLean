@@ -20,9 +20,8 @@ decision, which proves them, does not run. The order of the routes is in
   same proof.
 * `(rounds := 1)`: the run does not return within one replay round, so `certified_decide` proves
   the goal on the kernel route (`TotalCorrect.of_totalCorrect_true`); `+verbose` gives the reason.
-* At `maxHeartbeats 12000`, the run route of a goal with 16 literals reaches the heartbeat limit
-  (it needs more than 20000), and the kernel route, whose budget does not count the run route's,
-  proves the goal (it needs less than 8000).
+* The 16-literal sum replays within 4000 heartbeats. At 3000, replay times out and the
+  kernel route proves the same goal with its own budget.
 * `+fast` proves the goal by rewriting and kernel reduction, with no certificate of C code: its
   proof uses no constant of a `certified` namespace. On `wind 3 = 3`, where `wind` is a partial
   definition, it fails with a short message, or with the reason under `+verbose`.
@@ -61,24 +60,31 @@ info: certified_decide: proved by the kernel route, where the kernel evaluates t
 #guard_msgs in
 example : (7 : UInt64) + 1 = 8 := by certified_decide +verbose (rounds := 1)
 
+local notation "sumCheck" =>
+  (1 : UInt64) + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16 = 136
+
+/--
+info: certified_decide: proved from the level-3 claim of the decision function and a checked run of its C code
+-/
+#guard_msgs in
+set_option maxHeartbeats 4000 in
+theorem beats_fact : sumCheck := by certified_decide +verbose
+
 /--
 info: certified_decide: proved by the kernel route, where the kernel evaluates the decision; the run route: Lean reached the heartbeat limit (option `maxHeartbeats`)
 -/
 #guard_msgs in
-set_option maxHeartbeats 12000 in
-theorem beats_fact :
-    (1 : UInt64) + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16 = 136 := by
-  certified_decide +verbose
+set_option maxHeartbeats 3000 in
+theorem beats_fallback : sumCheck := by certified_decide +verbose
 
 end
 
 theorem fast_fact : (7 : UInt64) + 1 = 8 := by certified_decide +fast
 
--- The routes of the proofs: `+verbose` changes the messages only, `(rounds := 1)` and the
--- heartbeat limit leave the kernel route, and `+fast` uses no certificate.
+-- Check the proof and witness for each route, including both outcomes for the same sum.
 run_meta do
   for (fact, run) in [(``run_fact, true), (``run_verbose, true), (``fuel_fact, false),
-      (``beats_fact, false)] do
+      (``beats_fact, true), (``beats_fallback, false)] do
     let .thmInfo info ← getConstInfo fact | throwError "{fact} is not a theorem"
     let root := fact ++ `certified_decide_1_1
     let (lemma, witness) := if run then (``EndToEnd.Replay.of_checkRounds, root ++ `certified ++ `run)

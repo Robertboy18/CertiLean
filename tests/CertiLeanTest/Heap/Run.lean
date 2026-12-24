@@ -6,9 +6,9 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Body.Counted
 import CertiLean.Simulation.Concrete.Heap.CalleesModule
-import CertiLean.Simulation.Concrete.Heap.ModuleBoundary
-import CertiLean.EndToEnd.FirstExport.Execution
-import CertiLean.EndToEnd.Dispatcher
+import CertiLean.Simulation.Concrete.Heap.Module.Boundary
+import CertiLeanExamples.FirstExport.Execution
+import CertiLean.Simulation.Dispatcher
 import CertiLeanTest.Heap.Boundary
 
 /-!

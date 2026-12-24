@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanAsm.Entry
-import CertiLean.EndToEnd.Examples.Cases
+import CertiLeanExamples.Examples.Cases
 
 /-!
 # The assembly of a call of `classify` or `mixed` computes the Lean definition

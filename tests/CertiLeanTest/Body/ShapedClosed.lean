@@ -5,14 +5,14 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.Shaped
-import CertiLean.EndToEnd.IsSome
+import CertiLeanExamples.IsSome
 import CertiLean.Tactic.Body.Callee
-import CertiLean.Tactic.Body.Search
+import CertiLean.EndToEnd.Body.Search
 
 /-!
 # The closing theorem of call-free bodies with object `cases`, on the recorded `isSome'`
 
-`isSome'` (`EndToEnd.IsSome.Source`) cases on a borrowed `Option UInt32` and returns a `UInt32`
+`isSome'` (`CertiLeanExamples.IsSome.Source`) cases on a borrowed `Option UInt32` and returns a `UInt32`
 literal in each arm, the shape of `Option.decidableEqNone` (which returns a `Bool` literal);
 `certilean isSome'` records it with the inline-closure header. With the shape context
 `isSomeShapes`, which claims the `Option` constructor shape for the parameter, and the witness

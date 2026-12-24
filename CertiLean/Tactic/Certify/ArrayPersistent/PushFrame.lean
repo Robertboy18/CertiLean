@@ -1,8 +1,8 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.ArrayPersistent.PushImage
-import CertiLean.Runtime.Contract.OnceModule
+import CertiLean.EndToEnd.Certify.ArrayPersistent.PushImage
+import CertiLean.Contract.OnceModule
 
 /-! # The heap facts carried through the locals of a copying push initializer -/
 

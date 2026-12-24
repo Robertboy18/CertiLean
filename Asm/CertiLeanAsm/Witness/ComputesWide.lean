@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanAsm.Entry
-import CertiLean.EndToEnd.Examples
+import CertiLeanExamples.Examples
 
 /-!
 # The assembly of a call of `second` or `mask` computes the low 32 bits of the Lean definition

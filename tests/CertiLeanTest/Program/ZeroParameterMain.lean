@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.ZeroParameterMain
-import CertiLean.EndToEnd.ExitSeven.Certificate
+import CertiLean.Program.ZeroParameterMain
+import CertiLeanExamples.ExitSeven.Certificate
 
 /-!
 # The `int (void)` entry at `ExitSeven`

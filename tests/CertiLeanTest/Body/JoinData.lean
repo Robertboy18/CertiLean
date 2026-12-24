@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Jump.Data
-import CertiLean.Tactic.Body.Profile
+import CertiLean.EndToEnd.Body.Profile
 
 /-!
 # Projection and unbox `let`s of the join route at the header profile

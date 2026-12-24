@@ -43,6 +43,16 @@ def read : Selection String → IO (Option (Selection (Array String)))
       IO.eprintln s!"certify: --functions: {e}"
       return none
 
+/-- Add explicitly requested compiler bodies to the candidates for ordinary verdicts.
+Keep every spelling match so that `resolve` can reject ambiguous names. An implementation
+already reported under a safe name stays with that entry. -/
+def withHelpers (requested : Array String) (env : Environment) (scope : Blockers.Scope)
+    (functions : Array Name) : Array Name :=
+  let keys := Std.HashSet.ofArray requested
+  let helpers := (unreportedAuxiliaries env scope functions).filter fun name =>
+    keys.contains (toString name) || keys.contains (nameText name)
+  if helpers.isEmpty then functions else (functions ++ helpers).qsort nameLt
+
 /-- Select from the sorted names. Two names can have the same `toString`. Accept
 the escaped spelling of the plain report, and reject ambiguous spellings. -/
 def resolve (selection : Selection (Array String)) (names : Array Name) :

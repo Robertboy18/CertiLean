@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.CoveredReuse
-import CertiLean.Simulation.Concrete.Heap.CountedScalarProj
-import CertiLean.Simulation.Concrete.Heap.ResetHeldNested
-import CertiLean.Runtime.Contract.OwnedBigRun
+import CertiLean.Simulation.Concrete.Heap.Covered.Reuse
+import CertiLean.Simulation.Concrete.Heap.Counted.ScalarProj
+import CertiLean.Simulation.Concrete.Heap.Reset.HeldNested
+import CertiLean.Simulation.Contract.OwnedBigRun
 
 /-!
 # Field reads of a holder with scalar field reads

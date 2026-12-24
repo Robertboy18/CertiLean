@@ -2,8 +2,9 @@
 sources.json, corpus.json, sample.json, results.json, results-after.json (certified_decide of the
 checkout with the fix, the column `fix`), results-final.json (certified_decide of the final form of the
 fix, on some goals), results-kfirst.json (certified_decide with Lean's kernel decision first, the column
-`kernel first`) and results-native.json (`certified_decide +native`, measured on another checkout with a
-copy of this runner on the same goals; a read-only copy of its file)."""
+`kernel first`), results-symbolic.json (the symbolic fallback) and results-native.json
+(`certified_decide +native`, measured on another checkout with a copy of this runner on the same goals;
+a read-only copy of its file)."""
 
 import collections
 import re
@@ -187,7 +188,7 @@ def short(detail):
 
 def kernel_first(w, every, measured, run, label, kfirst):
     """The section on certified_decide with Lean's kernel decision first: what each method proves, the
-    CPU times against native_decide, the route of each proof and the goals not proved."""
+    changes in coverage, the route of each proof and the goals not proved."""
     def proved(g, m):
         return run(g, m)["outcome"] == "proved"
 
@@ -196,39 +197,74 @@ def kernel_first(w, every, measured, run, label, kfirst):
              "now": f"`certified_decide` now (`{label['now']}`)"}
     w("## certified_decide with Lean's kernel decision first\n")
     w(f"Commit {kfirst.get('commit')} (results-kfirst.json). `certified_decide` tries Lean's kernel "
-      "decision, the proof of `decide +kernel`, with 10 percent of `maxHeartbeats`, then its two routes "
+      "decision, the proof of `decide +kernel`, with `certified.kernelShare` set to 10 percent of `maxHeartbeats`, then its two routes "
       "from C code with the budgets that they had, and then the kernel decision with all of "
       "`maxHeartbeats` when it had stopped at its limit. Every proof uses only `propext`, "
-      "`Classical.choice` and `Quot.sound`. These runs were made later than the others, one goal at a "
-      "time at nice 19; CPU times on this shared machine vary up to 2.6 times between runs of a goal.\n")
-    w(f"| method | proved, of {len(measured)} | proved, of all {len(every)} measured | CPU time / native, "
+      "`Classical.choice` and `Quot.sound`. The new runs used one goal per "
+      "36 GB job. Each row records its processor in `cpu`. The timing comparisons below use only the "
+      "earlier runs.\n")
+    processors = collections.Counter(run(g, "now").get("cpu", kfirst.get("cpu")) for g in every)
+    for cpu, count in processors.items():
+        if cpu:
+            w(f"- {count} goals on {cpu}")
+    w(f"\n| method | proved, of {len(measured)} | proved, of all {len(every)} measured | CPU time / native, "
       "median | CPU time / native, p90 |")
     w("|---|---|---|---|---|")
     for m, name in names.items():
-        q = quantiles([us_of(run(g, m)) / max(1, us_of(run(g, "native"))) for g in measured
-                       if proved(g, m) and proved(g, "native")]) or {}
+        q = {} if m == "now" else quantiles(
+            [us_of(run(g, m)) / max(1, us_of(run(g, "native"))) for g in measured
+             if proved(g, m) and proved(g, "native")]) or {}
         n = sum(proved(g, m) for g in measured)
         w(f"| {name} | {n} ({pct(n, len(measured))}) | {sum(proved(g, m) for g in every)} | "
           f"{fmt_ratio(q.get('median'))} | {fmt_ratio(q.get('p90'))} |")
-    w("\nThe ratios are over the goals that the method proves.")
-    for m in ("fix", "kernel"):
-        lost = [g["id"] for g in measured if proved(g, m) and not proved(g, "now")]
-        more = sum(proved(g, "now") and not proved(g, m) for g in measured)
-        w(f"\nAgainst {names[m]}: {more} more, " + (f"{len(lost)} lost ({', '.join(lost)})." if lost
-                                                    else "none lost."))
+    for m, baseline in (("certified", "results.json"), ("fix", "results-after.json")):
+        if not all(run(g, m) for g in measured):
+            continue
+        gained = sorted(g["id"] for g in measured if proved(g, "now") and not proved(g, m))
+        lost = sorted(g["id"] for g in measured if proved(g, m) and not proved(g, "now"))
+        w(f"\nAgainst `{baseline}` under the files' original options, `certified_decide` gained "
+          f"{len(gained)} goals and lost {len(lost)}.\n")
+        if m == "fix" and not lost:
+            continue
+        for change, ids in (("Gained", gained), ("Lost", lost)):
+            for goal in ids:
+                w(f"- {change} `{goal}`")
     routes = {"decide": "Lean's kernel decision (no claim about C code)", "run": "the run route",
               "kernel": "the kernel route"}
     by_route = {r: sorted(g["id"] for g in measured if proved(g, "now") and run(g, "now")["route"] == r)
                 for r in routes}
-    w("\nThe route of each proof is in the table of the goals below. By route:\n")
+    w("\nThe table below gives the route of each proof, read from its proof term.\n")
     for r, name in routes.items():
         w(f"- {name}: {len(by_route[r])}"
           + (f" ({', '.join(by_route[r])})" if by_route[r] and r != "decide" else "") + ".")
-    w(f"\nNot proved: {sum(not proved(g, 'now') for g in measured)}. Their classes are below.\n")
+    w(f"\nThe remaining {sum(not proved(g, 'now') for g in measured)} goals have no proof in this run.\n")
+
+
+def symbolic_comparison(w, measured, run, symbolic):
+    """Compare the same goals at the original limits, keeping C and source proofs separate."""
+    rows = {r["id"]: r for r in symbolic.get("results", [])
+            if r["method"] == "certified" and not r["unlimited"]}
+    common = [g for g in measured if g["id"] in rows and run(g, "now")]
+    if not common:
+        return
+    before = {g["id"] for g in common if run(g, "now")["outcome"] == "proved"}
+    proved = {g["id"] for g in common if rows[g["id"]]["outcome"] == "proved"}
+    routes = collections.Counter(rows[i]["route"] for i in proved)
+    w("## Symbolic fallback\n")
+    w(f"Commit {symbolic['commit']} (results-symbolic.json) measured {len(rows)} goals. "
+      f"On the eligible goals shared with results-kfirst.json, `certified_decide` proved "
+      f"{len(proved)} of {len(common)} goals ({pct(len(proved), len(common))}) at the files' "
+      f"original limits. It gained {len(proved - before)} "
+      f"and lost {len(before - proved)}.\n")
+    w(f"Source proofs came from direct kernel reduction ({routes['decide']}) and symbolic "
+      f"evaluation ({routes['symbolic']}). Proofs from certified C used the run route "
+      f"({routes['run']}) and the kernel route ({routes['kernel']}). "
+      "When direct reduction gets stuck, the tactic tries symbolic evaluation with the unused "
+      "decision budget after the C routes fail.\n")
 
 
 def main(sources, corpus, results, table, sample, args, after=None, native=None, final_tree=None,
-         kfirst=None):
+         kfirst=None, symbolic=None):
     goals = {g["id"]: g for g in corpus.get("goals", [])}
     runs = {(r["id"], r["method"], r["unlimited"]): r for r in results.get("results", [])}
     # `certified_decide +native` (method certified-native), measured on another checkout on some of the goals.
@@ -268,7 +304,7 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
         return u if r and r["outcome"] != "proved" and u else r
 
     w("# The native_decide benchmark: results\n")
-    w(f"Measured tree {results.get('tree')} (commit {results.get('commit')}) on {results.get('cpu')}, "
+    w(f"The earlier runs measured tree {results.get('tree')} (commit {results.get('commit')}) on {results.get('cpu')}, "
       f"{results.get('cores')} hardware threads"
       + (f"; the column `{label['fix']}` is certified_decide on tree {after.get('tree')} (commit "
          f"{after.get('commit')}), which gives each synchronous kernel check a heartbeat count of its "
@@ -304,6 +340,8 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
             w(f"- {i}: {UNPROVABLE[i]}.")
         w("")
     if "now" in methods:
+        if symbolic:
+            symbolic_comparison(w, measured, run, symbolic)
         kernel_first(w, every, measured, run, label, kfirst)
 
     # The corpus.
@@ -376,6 +414,8 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
     # Outcomes.
     N = len(measured)
     w("## Outcomes\n")
+    if "now" in methods:
+        w("The kernel-first measurements use only the original file options. There are no unlimited reruns for this column.\n")
     w("| method | proved | failed | of which at a limit | stopped at the time cap | "
       "stopped at the memory cap | crashed | proved, without limits too |")
     w("|---|---|---|---|---|---|---|---|")
@@ -403,6 +443,8 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
     w("## certified_decide against decide +kernel\n")
     for m in certifieds:
         for how, u in (("under the file's options", False), ("without limits where a limit was hit", True)):
+            if m == "now" and u:
+                continue  # No unlimited runs for this checkout.
             both = sum(proved(g, m, u) and proved(g, "kernel", u) for g in measured)
             conly = [g for g in measured if proved(g, m, u) and not proved(g, "kernel", u)]
             konly = [g for g in measured if proved(g, "kernel", u) and not proved(g, m, u)]
@@ -433,10 +475,11 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
           f"{ps}/{len(distinct)} ({pct(ps, len(distinct))}) | {100 * mp:.0f}% |")
     w("")
 
-    # Times.
-    pairs = [(c, "native") for c in certifieds] + [("kernel", "native")] + \
-        [(c, "kernel") for c in certifieds] + ([("fix", "certified")] if "fix" in methods else [])
-    w("## Times\n")
+    # Only the earlier runs share a machine.
+    timed = [m for m in certifieds if m != "now"]
+    pairs = [(c, "native") for c in timed] + [("kernel", "native")] + \
+        [(c, "kernel") for c in timed] + ([("fix", "certified")] if "fix" in methods else [])
+    w("## Times for the earlier runs\n")
     for title, time in (("Ratios of CPU times over the goals that both methods prove under the file's "
                          "options (a time under 1 µs counts as 1 µs).", us_of),
                         ("The same ratios in wall-clock time:", wall_us)):
@@ -453,6 +496,8 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
     w("| CPU time of the proved goals | goals | min | p25 | median | p75 | max | total |")
     w("|---|---|---|---|---|---|---|---|")
     for m in methods:
+        if m == "now":
+            continue
         xs = [us_of(run(g, m)) for g in measured if proved(g, m)]
         q = quantiles(xs)
         if q:
@@ -591,7 +636,7 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
           + (f" ({', '.join(g['id'] for g in conly)})" if conly else "") + ".\n")
         w("| ratio of CPU times | goals | min | p10 | median | p90 | max |")
         w("|---|---|---|---|---|---|---|")
-        for b in ["native", "kernel"] + certifieds:
+        for b in ["native", "kernel"] + timed:
             q = quantiles([us_of(run(g, "certified-native")) / max(1, us_of(run(g, b))) for g in on
                            if proved(g, "certified-native") and proved(g, b)])
             if q:
@@ -645,7 +690,7 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
         return f"{cls[0]}: {cls[1][:160]}" if cls else (run(g, m) or {}).get("route") or ""
 
     for g in sorted(measured, key=lambda g: g["id"]):
-        w(f"| {g['id']} | {g['line']} | " + " | ".join(cell(final(g, m)) for m in shown) + " | "
+        w(f"| {g['id']} | {g['line']} | " + " | ".join(outcome(run(g, m)) if m == "now" else cell(final(g, m)) for m in shown) + " | "
           + " | ".join(why(g, m) for m in classed) + " |")
     table.write_text("\n".join(out) + "\n")
     print(f"wrote {table}")

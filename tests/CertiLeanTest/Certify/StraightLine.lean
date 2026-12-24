@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.GetOr0.Source
+import CertiLeanExamples.GetOr0.Source
 import CertiLean.Simulation.Concrete.StraightLine.Check
 
 /-!

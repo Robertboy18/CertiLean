@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Program.Ground.SourceCalls
+import CertiLean.Simulation.Ground.SourceCalls
 import CertiLean.Tactic.Certify.Ground
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # Programs that define the functions that build a `Name`

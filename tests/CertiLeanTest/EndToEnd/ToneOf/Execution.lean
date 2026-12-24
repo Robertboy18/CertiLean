@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Dispatcher
+import CertiLean.Simulation.Dispatcher
 import CertiLeanTest.EndToEnd.ToneOf.Call
 import CertiLeanTest.EndToEnd.ToneOf.Callee
-import CertiLean.EndToEnd.SingleParameterRoot
+import CertiLeanExamples.SingleParameterRoot
 import CertiLean.EndToEnd.Closing.Object
 import CertiLean.Simulation.Concrete.Reads.Entry
 
@@ -23,7 +23,7 @@ refine, by the call knot `callsRefine_closeCalls` and the module theorem
 `bodiesRefine_of_moduleCallees` with `toneModuleCallee`, which runs `tone`'s generated function
 through the framed located recursive simulation of its body
 (`CertiLeanTest.EndToEnd.ToneOf.Callee`). The result of the call of `toneOf`, `toneWord v` on a
-constructor index `v < 3` at every runtime interface, is `returns` in `EndToEnd.ToneOf.Certified`,
+constructor index `v < 3` at every runtime interface, is `returns` in `CertiLeanExamples.ToneOf.Certified`,
 from `certilean toneOf`.
 -/
 

@@ -5,10 +5,10 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Verdict.State
-import CertiLean.Tactic.Certify.StaticPublication
+import CertiLean.Tactic.Certify.Static.Publication
 import CertiLean.Tactic.Certify.PublishedImages
-import CertiLean.Tactic.Certify.ShapedReached
-import CertiLean.Tactic.Certify.WarmReached
+import CertiLean.Tactic.Certify.Shaped.Reached
+import CertiLean.Tactic.Certify.Warm.Reached
 import CertiLean.Tactic.Certify.Assumed
 
 /-!

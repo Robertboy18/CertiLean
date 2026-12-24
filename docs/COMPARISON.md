@@ -1,11 +1,11 @@
 # How CertiLean compares
 
-There are two classic ways to trust compiled code. One is a *verified compiler*: you write a compiler and prove once
-that it's correct for every program it accepts. CompCert does this for C, CertiRocq does it for Rocq's own functions,
-and LeanExe does it for a first-order subset of Lean. The other is a *verified checker*: you keep the compiler you
-have, and every time it produces code, a checker that is proved correct once accepts or rejects it. That's what
-CertiLean does for Lean's own compiler. It only covers what the checker accepts, but it's about the code Lean really
-runs.
+A verified compiler proves a result for every program it accepts. CompCert does this
+for C, CertiRocq for Rocq and LeanExe for a first-order subset of Lean.
+
+CertiLean checks individual functions compiled by Lean’s own compiler. The kernel
+checks each proof about the emitted C in a Clight model. The [coverage table](COVERAGE.md)
+groups the results by the premises they need.
 
 ## Rocq and Lean
 
@@ -14,19 +14,21 @@ runs.
 *Figure 1. The Rocq and Lean compilation pipelines. Solid green steps are proved correct once, for every input. The
 dashed arrows are CertiLean's checks, made for each function Lean's compiler produces.*
 
-On the Rocq side, [MetaRocq](https://github.com/MetaRocq/metarocq) formalizes Rocq's type theory, with a verified
-type checker and a verified erasure to an untyped language, λ□. [CertiRocq](https://github.com/CertiRocq/certirocq)
-compiles λ□ to Clight and to WebAssembly, and CompCert takes the Clight down to assembly. What most people actually
-run is still the OCaml from Rocq's built-in extraction, which isn't verified.
+[MetaRocq](https://github.com/MetaRocq/metarocq) formalizes Rocq’s type theory and
+verifies type checking and erasure to an untyped language, λ□.
+[CertiRocq](https://github.com/CertiRocq/certirocq) compiles λ□ to Clight and
+WebAssembly. CompCert takes Clight to assembly.
 
-On the Lean side, [Lean4Lean](https://github.com/digama0/lean4lean) checks Lean's kernel in Lean. Nothing comparable
-exists yet for the compiler. Lean elaborates a definition into an `Expr`, the compiler lowers that into LCNF and runs
-its optimizations there, the last stage (impure LCNF) adds boxing and reference counts, and EmitC prints C straight
-from that. Then clang or gcc does the rest. CertiLean leaves all of this alone and proves, for each function, that the
-C (as Clight) matches the impure LCNF, and for some functions also that the C computes the definition. From
-Clight down, [CompCert4Lean](https://arxiv.org/abs/2611.21084) (CompCert ported to Lean by Cong Wang, Zhiyang Chen,
-Fan Long and Martin Rinard) takes it to x86-64 assembly inside Lean.
-The [README](../README.md#down-to-assembly) says how far it gets.
+[Lean4Lean](https://github.com/digama0/lean4lean) checks Lean’s kernel in Lean.
+The compiler lowers expressions to LCNF, optimizes them and adds boxing and reference
+counts. EmitC prints C from the final, impure LCNF. CertiLean checks that the C
+matches that representation. For some functions it also proves that the C computes
+the Lean definition.
+
+For supported closed runs, [CompCert4Lean](https://arxiv.org/abs/2611.21084) by
+Cong Wang, Zhiyang Chen, Fan Long and Martin Rinard takes the result to an x86-64
+assembly model. Each [assembly witness](../README.md#down-to-assembly) needs
+the entry, translation and compilation checks.
 
 ## LeanExe
 
@@ -47,8 +49,6 @@ LeanExe has its own compiler and runtime. CertiLean checks the C that Lean’s c
 one function at a time. A proof about the Clight program leaves a separate question open.
 Did the native binary we ran execute those steps?
 
-One fun detail: both projects have a Lean copy of CompCert's Clight, but theirs only has the big-step semantics of
-what their translator prints, without `goto` or `switch`. Lean's C uses `goto` for every join point and `switch` on
-constructor tags, so we couldn't just reuse it.
-
-If there's other work we should be comparing against, please let me know :)
+The Clight semantics also differ. LeanExe uses big steps for the forms its translator
+emits. Lean’s C uses `goto` for join points and `switch` for constructor tags. CertiLean
+models both in its small-step semantics.

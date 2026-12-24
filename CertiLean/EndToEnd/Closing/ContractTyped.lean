@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Heap.TypeTable
-import CertiLean.Runtime.Contract.HeaderCountedShaped
+import CertiLean.Contract.HeaderCountedShaped
 
 /-!
 # The typed claim of the contract shaped route

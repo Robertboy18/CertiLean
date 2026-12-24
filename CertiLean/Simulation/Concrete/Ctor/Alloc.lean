@@ -364,6 +364,10 @@ structure ConstructorLocalBindingExecution
   readValue_eq :
     read.targetValue =
       .pointer initialMemory.nextBlock Offset.zero
+  /-- Readback of the initialized part of the fresh constructor's scalar area. -/
+  initializedReads :
+    ScalarReads (.initial info.ssize) sourceArguments (List.replicate info.usize 0)
+      (List.replicate info.ssize 0) finalMemory baseAllocation.targetNext
   /-- For a constructor with no `size_t` field and fewer than eight scalar
   bytes, allocation and the destination assignment take the scalar heap
   relation before allocation to that of the allocated source heap. -/
@@ -567,6 +571,24 @@ theorem execute
     readBinding_eq := by
       simp [read, rebasedLocal]
     readValue_eq := by rfl
+    initializedReads := by
+      have neq : baseAllocation.targetNext ≠ destinationBlock := by
+        intro eq
+        apply pendingAtCall.avoidsReserved baseAllocation.sourceNext
+          (by simp [BlockAllocation.extend])
+        rw [BlockAllocation.extend_new, eq]
+        exact ⟨_, _, destinationLookup⟩
+      apply ScalarReads.agrees _ (Memory.assignLocation_agreesAt_of_ne neq assignResult)
+      rw [allocation.callMemory_eq]
+      have target := pendingAtCall.resultRelation
+      rw [pendingAtCall.sourceResult_eq] at target
+      have heq := (EmbeddedValueRelation.heap_iff.mp target).2
+      rw [pendingAtCall.baseNext_eq, BlockAllocation.extend_new] at heq
+      injection heq with block
+      rw [← block]
+      apply ScalarReads.of_constructor
+      rw [pendingAtCall.arity]
+      exact allocation.transition
     scalarHeap := fun noUSize small scalarHeap =>
       pendingAtCall.scalarHeap_assignLocal
         (by

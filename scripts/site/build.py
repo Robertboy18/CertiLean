@@ -1,6 +1,6 @@
 """Builds the public site from a census.
 
-    python3 scripts/site/build.py --tsv census.tsv --census-commit 971b193967 --out site/
+    python3 scripts/site/build.py --tsv census.tsv --census-commit "$CENSUS_COMMIT" --out site/
 
 `--tsv` is the census, a row per name with the columns of `model.FIELDS` (README.md says what they hold); the
 site publishes it as census.tsv. Every count on the pages comes from it, from audit/decide (or docs/COVERAGE.md)
@@ -144,7 +144,7 @@ class Build:
 
     def stats(self):
         n = self.site.num
-        tiles = (("", "names", "names in Init and Std that can be proved"),
+        tiles = (("", "names", "eligible names in the census"),
                  ("", "green", "green"),
                  ("", "initializers", LONG["initializers"]),
                  ("", "assumed", "green under stated assumptions"),
@@ -155,7 +155,7 @@ class Build:
 
         def label_html(key, label):
             if key == "green":
-                return f"green (number assuming that closures passed in as arguments run correctly: {n('given')})"
+                return f"green (calls to closures passed as arguments must run correctly for {n('given')} of these)"
             return esc(label)
 
         return ('<div class="stats four">' + "".join(
@@ -173,7 +173,8 @@ class Build:
             text += f"The other {n('decide:open')}, from the test file{plural} {files}, are not. "
         if d.get("decide:never"):
             reasons = " ".join(re.sub(r"^IMPOSSIBLE to verify in stock Lean:\s*", "", r) for r in d["reasons"])
-            text += (f"{n('decide:never')} more goals can never be proved in stock Lean, and are not counted: "
+            reasons = re.sub(r", so no proof in stock Lean [\d.]+ determines its result\.", ".", reasons)
+            text += (f"The benchmark excludes {n('decide:never')} other goals. "
                      f"{Renderer(self.site, source).inline(reasons)} ")
         return text + f'<a href="{self.blob(source)}">See the inputs and how they ran</a>.</p>'
 
@@ -262,16 +263,16 @@ class Build:
     def progress(self, out):
         c, n, f = self.census, self.site.num, self.site.facts
         parts = [f'<h1 class="page-title">Progress</h1>',
-                 f'<p class="page-sub">Every name of Init and Std in Lean {esc(self.lean)}, as certify reports it.'
+                 f'<p class="page-sub">Results for the Init and Std census on Lean {esc(self.lean)}.'
                  f"</p>",
                  f"<p>The census of commit {self.census_link()} ({esc(day(self.census_date))}) checks the "
-                 f"{n('names')} names of Init and Std that can be proved, in {n('modules')} modules. <strong>{self.site.pct('green', 'names')} "
-                 f"are green</strong>, against {self.site.pct('dec19:green', 'names')} on December 19.</p>",
+                 f"{n('names')} eligible names in {n('modules')} modules. <strong>{self.site.pct('green', 'names')} "
+                 f"are green</strong>.</p>",
                  self.stats(), '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
                  "<h2 id=\"categories\">What the categories mean</h2>", self.categories_table(),
                  f"<p>Look a name up in the <a href=\"names-A.html\">index of names</a>, or follow an area below to "
-                 f"its groups of modules. <a href=\"never.html\">{n('never')} more names can never be "
-                 f"proved</a>: they are listed once, with the reasons, and are in no count or percentage. See also <a href=\"changes.html\">the changes since December 19</a> by name. "
+                 f"its groups of modules. <a href=\"never.html\">{n('never')} excluded names</a> "
+                 f"are listed with the reasons. They contribute to no percentage. See also <a href=\"changes.html\">the changes since December 19</a> by name. "
                  f'<a href="census.tsv">The census as a table</a> has a row per name.</p>']
         parts += self.assumptions_section()
         parts += self.level3_section()
@@ -302,8 +303,8 @@ class Build:
         return ['<h2 id="level3">Level 3</h2>',
                 f"<p>For {n('level3')} green or assumed names, certify proves level 3 as well: the C computes the Lean "
                 f'definition (<a href="how.html#three-claim-levels">the claim levels</a>). {n("nolevel3")} green or assumed '
-                f"names can never have level 3, because no proof can unfold their definitions: "
-                f"{kinds} definitions (<a href=\"never.html#level3\">the list</a>).</p>",
+                f"names lack a source equation that certify can use for level 3. "
+                f"These include {kinds} definitions (<a href=\"never.html#level3\">the list</a>).</p>",
                 f"<p>{n('memory')} of the green entries list additional memory premises.</p>"]
 
     def changes_section(self):
@@ -400,7 +401,7 @@ class Build:
         if r.level3:
             said.append("level 3")
         if r.nolevel3:
-            said.append(f"level 3 can never be proved: {esc(NO_LEVEL3[r.nolevel3])}")
+            said.append(f"no level 3 theorem for {esc(NO_LEVEL3[r.nolevel3])}")
         if r.memory:
             said.append("memory premises")
         if r.dec19 != r.now:
@@ -440,10 +441,10 @@ class Build:
     def never(self):
         c, n = self.census, self.site.num
         parts = ['<p class="crumb"><a href="progress.html">Progress</a></p>',
-                 '<h1 class="page-title">Can never be proved</h1>',
-                 '<p class="page-sub">Names that no certificate can cover, and why.</p>',
-                 f"<p>{n('never')} names of the census can never be proved. They are listed here once, and they are in "
-                 f"no other count and in no percentage. A name that is only not proved yet is red, not here.</p>"]
+                 '<h1 class="page-title">Census exclusions</h1>',
+                 '<p class="page-sub">Which names fall outside the coverage figures and why.</p>',
+                 f"<p>{n('never')} names fall outside the eligible set for Lean {esc(self.lean)}. "
+                 f"We leave them out of every percentage. Red names still count toward coverage.</p>"]
         for cat in NEVER:
             rows = [r for r in c.never if r.now == cat]
             if not rows:
@@ -467,11 +468,11 @@ class Build:
         items = "".join(f'<li class="{r.now}"><a href="{self.name_link(r.name)}"><code>{esc(r.name)}</code></a> '
                         f'<span class="why">{esc(NO_LEVEL3[r.nolevel3])}</span></li>'
                         for r in sorted(rows, key=lambda r: (r.nolevel3, r.name)))
-        parts.append(f'<h2 id="level3">Level 3 can never be proved <span class="cnt">{n("nolevel3")}</span></h2>'
-                     f"<p>These names are green or assumed, but level 3 is out of reach: the kernel can't unfold an opaque, "
-                     f"unsafe or partial definition, so no proof can say what it computes.</p>"
+        parts.append(f'<h2 id="level3">Eligible names without a usable source equation <span class="cnt">{n("nolevel3")}</span></h2>'
+                     f"<p>These names count as green or assumed. CertiLean cannot unfold the opaque and partial "
+                     f"definitions here. Lean disallows references to unsafe declarations in a theorem.</p>"
                      f'<ul class="fns">{items}</ul>')
-        self.add("never.html", "Can never be proved", "\n".join(parts), wide=True)
+        self.add("never.html", "Census exclusions", "\n".join(parts), wide=True)
 
     def changes(self):
         c, n = self.census, self.site.num
@@ -503,7 +504,7 @@ class Build:
                             f'<span class="why">{esc(self.label(r.now))}</span></li>' for r in rows)
             body = ('<p class="crumb"><a href="progress.html">Progress</a></p>'
                     f'<h1 class="page-title">Names: {l}</h1>'
-                    '<p class="page-sub">Every name of the census, by its first letter after <code>Std.</code> and '
+                    '<p class="page-sub">Each name in the census, by its first letter after <code>Std.</code> and '
                     "<code>_private</code> prefixes.</p>"
                     f'<p class="letters">{nav}</p><ul class="fns">{items}</ul>')
             self.add(f"names-{l}.html", f"Names: {l}", body, wide=True)

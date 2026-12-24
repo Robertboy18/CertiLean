@@ -3,13 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosureStaticReached
-import CertiLean.EndToEnd.Closing.WarmCellInitial
+import CertiLean.EndToEnd.Closing.Closure.StaticReached
+import CertiLean.EndToEnd.Closing.Warm.CellInitial
 
 /-!
 # The warm tables at a memory reached from an initial world with statics
 
-The counted warm claims at reached memories (`EndToEnd/Closing/WarmStaticReached.lean`) run a
+The counted warm claims at reached memories (`EndToEnd/Closing/Warm/StaticReached.lean`) run a
 function from every memory reached from an initial world with statics (`ClosureStaticReached`)
 that meets a caller premise, such as the warm tables `Closing.TablesWarm`. This module gives such
 a memory: the stores of the values of the once cells into their slots and of the state 1 into

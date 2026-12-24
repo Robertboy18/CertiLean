@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanTest.Header.ExternalCallTotal
-import CertiLean.Runtime.Header.Inline.CallSiteOwned
+import CertiLean.Simulation.Header.Inline.CallSiteOwned
 import CertiLean.Runtime.Concrete.ClosureBlock
 import CertiLean.Simulation.Concrete.UnsignedToNat
 

@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Simulation.Concrete.Body.Shaped
 import CertiLean.Simulation.Concrete.Body.Validate
 import CertiLean.Simulation.Concrete.Heap.AtLeast
-import CertiLean.Simulation.Concrete.Heap.DecrementCall
+import CertiLean.Simulation.Concrete.Heap.Decrement.Call
 import CertiLean.Simulation.Concrete.Heap.Run
 
 /-!

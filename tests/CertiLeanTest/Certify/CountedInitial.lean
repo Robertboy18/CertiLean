@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLeanTest.Certify.Counted
-import CertiLean.EndToEnd.Closing.CountedInitial
+import CertiLean.EndToEnd.Closing.Counted.Initial
 
 /-!
 # Tests for the counted claims from the initial memory

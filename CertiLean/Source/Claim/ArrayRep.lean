@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Source.Claim.Represent
 import CertiLean.Runtime.Concrete.Alloc
-import CertiLean.Runtime.Header.Constants
+import CertiLean.EmitC.Header.Constants
 
 /-!
 # Array objects in memory

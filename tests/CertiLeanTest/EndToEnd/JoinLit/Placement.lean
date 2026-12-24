@@ -4,14 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.JoinLit.Certificate
+import CertiLeanExamples.JoinLit.Certificate
 import CertiLean.Simulation.Concrete.Jump.Setup
 
 /-!
 # The emitted placement of `joinLit`'s join point and the setup of a jump to it
 
 The compiler half of a jump to `joinLit`'s join point, for the data recorded
-in `EndToEnd.JoinLit.Source`; the emitted body and its lowering are computed by
+in `CertiLeanExamples.JoinLit.Source`; the emitted body and its lowering are computed by
 the kernel:
 
 * `placement`, the `EmittedFunctionStartPlacement` of the emitted body

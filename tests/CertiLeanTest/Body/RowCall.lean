@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.CalleeProfile
-import CertiLean.EndToEnd.CallChain.Mid
-import CertiLean.Tactic.Body.Uniform
+import CertiLean.Contract.Callee.Profile
+import CertiLeanExamples.CallChain.Mid
+import CertiLean.EndToEnd.Body.Uniform
 
 /-!
 # Tests of the node `rowCall` of the body validator

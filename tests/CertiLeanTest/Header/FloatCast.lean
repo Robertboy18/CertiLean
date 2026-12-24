@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.FloatCast
+import CertiLean.Contract.Rows.FloatCast
 
 /-!
 # Tests for the order of unpacked floats and the casts of `double` and `float`

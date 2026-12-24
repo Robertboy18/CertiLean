@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.Semantics.Deterministic
-import CertiLean.EndToEnd.Runtime.ReturnsAt
+import CertiLean.Simulation.Runtime.ReturnsAt
 
 /-!
 # A call-free run at every runtime interface

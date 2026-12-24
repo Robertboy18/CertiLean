@@ -3,12 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.CountedAt
+import CertiLean.EndToEnd.Concrete.Closure.CountedAt
 
 /-!
 # Instances of the premises of the counted knot at the closure heap relation
 
-`ReadySignaturesAt.countedCallsRefineAt` (`Simulation/Concrete/Closure/CountedAt.lean`) asks that
+`ReadySignaturesAt.countedCallsRefineAt` (`EndToEnd/Concrete/Closure/CountedAt.lean`) asks that
 the typed primitive calls be runs at the counts and the closure heap relation (`primitiveRuns`)
 and that the code map point every function to the block of its emitted C function
 (`codePointers`, whose instance for every direct context is in `Closure/BodyReadyTo.lean` of the

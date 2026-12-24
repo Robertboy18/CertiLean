@@ -5,8 +5,8 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanTest.EndToEnd.ToneOf.Execution
-import CertiLean.Simulation.Concrete.Body.CoveredCheck
-import CertiLean.Simulation.Concrete.Heap.CoveredRun
+import CertiLean.Simulation.Concrete.Body.Covered.Check
+import CertiLean.Simulation.Concrete.Heap.Covered.Run
 
 /-!
 # A covered module with a call: `tone` and its caller `toneOf`

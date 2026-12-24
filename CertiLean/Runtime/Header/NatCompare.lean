@@ -9,7 +9,7 @@ import CertiLean.Runtime.Header.Clight1
 /-!
 # The executions of the `Nat` comparisons
 
-The executions of the CompCert 3.18 Clight bodies of `Runtime.Header.Inline.NatCompareDefinitions`:
+The executions of the CompCert 3.18 Clight bodies of `Runtime.Header.Inline.Nat.CompareDefinitions`:
 `lean_nat_eq`, `lean_nat_lt` and `lean_nat_le` (`compareFunction`) and their `dec` wrappers
 `lean_nat_dec_eq`, `lean_nat_dec_lt` and `lean_nat_dec_le` (`decFunction`), the Lean 4.37.0
 runtime-header functions behind the externs `Nat.decEq`, `Nat.decLt` and `Nat.decLe`

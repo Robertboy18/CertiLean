@@ -7,8 +7,8 @@ Authors: Robert Joseph George
 import CertiLean.EmitC.ListInduction
 import CertiLean.EmitC.Types
 import CertiLean.Impure.Fuel
-import CertiLean.Tactic.CaseSelections
-import CertiLean.Tactic.FieldInversions
+import CertiLean.Impure.CaseSelections
+import CertiLean.Base.FieldInversions
 
 /-!
 # Emission readiness

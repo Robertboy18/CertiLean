@@ -5,11 +5,11 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Readback.CertiLeanEq
-import CertiLean.Source.Corpus.Arith
-import CertiLean.Source.Corpus.Pow3
-import CertiLean.Source.Corpus.EvenM
-import CertiLean.Source.Corpus.IsEven
-import CertiLean.Source.Corpus.JpEx
+import CertiLeanExamples.Source.Corpus.Arith
+import CertiLeanExamples.Source.Corpus.Pow3
+import CertiLeanExamples.Source.Corpus.EvenM
+import CertiLeanExamples.Source.Corpus.IsEven
+import CertiLeanExamples.Source.Corpus.JpEx
 
 /-!
 # The validator on the source corpus

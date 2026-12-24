@@ -3,10 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.CallChain.Mid
-import CertiLean.EndToEnd.Dispatcher
+import CertiLeanExamples.CallChain.Mid
+import CertiLean.Simulation.Dispatcher
 import CertiLean.Simulation.Concrete.Body.RunTarget
-import CertiLean.Tactic.Body.Profile
+import CertiLean.EndToEnd.Body.Profile
 
 /-!
 # The `call` node of the run check

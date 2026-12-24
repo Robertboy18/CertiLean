@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.NatToIntDefinitions
+import CertiLean.Runtime.Header.Inline.Nat.ToIntDefinitions
 import CertiLean.Runtime.Header.Inline.OfNatDefinitions
 
 /-!
@@ -31,7 +31,7 @@ preprocesses them:
   2665-2668, 2805-2808), behind the externs `Int8.toInt`, `Int16.toInt` and `Int32.toInt`, store
   `(intN_t)a` in the local `arg` and return `lean_int64_to_int((int64_t)arg)` (`Signed`).
 
-This module holds definitions only; `Tactic.Header.IntArith` states their executions on small tagged
+This module holds definitions only; `CertiLean.Contract.Rows.Int.Arith` states their executions on small tagged
 words. The functions are in the form before `SimplLocals` (Clight1): the parameters live in memory
 (`.variable`). `SimplExpr` translates the branches of an `if` before its condition, so the
 temporaries are numbered as CompCert 3.18's `clightgen` numbers them for this C text: in

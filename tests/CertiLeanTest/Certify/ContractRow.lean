@@ -3,13 +3,13 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.ArrayCall
-import CertiLean.Runtime.Contract.StringDecEq
-import CertiLean.Runtime.Contract.StringGet
-import CertiLean.Runtime.Contract.NatArith
-import CertiLean.Runtime.Contract.IntArith
-import CertiLean.Runtime.Contract.NatCall
-import CertiLean.Runtime.Contract.ByteArrayPush
+import CertiLean.Contract.Certify.ArrayCall
+import CertiLean.Contract.String.DecEq
+import CertiLean.Contract.String.Get
+import CertiLean.Contract.Nat.Arith
+import CertiLean.Contract.IntArith
+import CertiLean.Contract.Nat.Call
+import CertiLean.Contract.Byte.ArrayPush
 
 /-!
 # Contract rows
@@ -28,12 +28,12 @@ import CertiLean.Runtime.Contract.ByteArrayPush
   give its entry alone; with the rows of
   `lean_array_fget` and `lean_array_uget` (the owned reads, which `arrayEntries` does not read),
   the row of `lean_string_eq_cold` (a row
-  of no Lean function), the rows of `lean_byte_array_size`, `lean_byte_array_fget`,
+  of no Lean function), the rows of `lean_byte_array_size`, `lean_byte_array_get`, `lean_byte_array_fget`,
   `lean_string_validate_utf8`, `lean_sarray_dec_eq`, `lean_byte_array_dec_lt` and
-  `lean_byte_array_push` (those of `ByteArray.size`, `ByteArray.get`, `ByteArray.validateUTF8`,
+  `lean_byte_array_push` (those of `ByteArray.size`, `ByteArray.get!`, `ByteArray.get`, `ByteArray.validateUTF8`,
   `ByteArray.decEq`, `ByteArray.decidableLT` and `ByteArray.push`, which no call step reads), and
   those of
-  Runtime/Contract.lean (the comparison family, `lean_unbox` and `lean_big_size_t_to_int`) and
+  Simulation/Contract.lean (the comparison family, `lean_unbox` and `lean_big_size_t_to_int`) and
   of the three `Contract.Family` constants of the arithmetic (`IntArith.family`, `NatArith.family`,
   `NatCall.family`), `contract_rows%` lists the entries in the order of their names, the comparison family as
   `NatComparison.all.map NatComparison.entry` and a `Contract.Family` as `family.entries`.
@@ -144,6 +144,8 @@ example : contract_rows% [String.Slice.Pattern.Internal.memcmpStrCompare] =
 
 example : contract_rows% [ByteArray.size] = [Contract.byteArraySizeEntry] := rfl
 
+example : contract_rows% [ByteArray.get!] = [Contract.byteArrayGetEntry] := rfl
+
 example : contract_rows% [ByteArray.get] = [Contract.byteArrayFgetEntry] := rfl
 
 example : contract_rows% [ByteArray.validateUTF8] = [Contract.byteArrayValidateEntry] := rfl
@@ -163,8 +165,8 @@ example : contract_rows% = Contract.IntArith.family.entries ++
           Contract.arraySwapEntry, Contract.arraySwapIfInBoundsEntry,
           Contract.arrayUgetBorrowedEntry, Contract.arrayUgetEntry, Contract.arrayUsetEntry,
           Contract.arrayUsizeEntry, Contract.bigSizeToIntEntry, Contract.byteArrayDecEqEntry,
-          Contract.byteArrayDecLtEntry, Contract.byteArrayFgetEntry, Contract.byteArrayPushEntry,
-          Contract.byteArraySizeEntry,
+          Contract.byteArrayDecLtEntry, Contract.byteArrayFgetEntry, Contract.byteArrayGetEntry,
+          Contract.byteArrayPushEntry, Contract.byteArraySizeEntry,
           Contract.byteArrayValidateEntry, Contract.stringAtEndEntry,
           Contract.stringDecEqEntry, Contract.stringDecodeCharEntry, Contract.stringEqColdEntry,
           Contract.stringExtractFastEntry,
@@ -340,6 +342,9 @@ domain_exists [Nat.shiftLeft, Nat.pow, Nat.gcd, Nat.log2, Nat.powMod] []
 ---
 info: lean_byte_array_size
 byteArrayRead_model [ByteArray.size] []
+---
+info: lean_byte_array_get
+byteArrayRead_model [ByteArray.get!] []
 ---
 info: lean_byte_array_fget
 byteArrayRead_model [ByteArray.get] []

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.NatCompareDefinitions
+import CertiLean.Runtime.Header.Inline.Nat.CompareDefinitions
 import CertiLean.Runtime.Header.Inline.StringSizeDefinitions
 
 /-!
@@ -33,7 +33,7 @@ CompCert types as an array of length 0, and `m_data[i]` is `*(m_data + i)` at th
 `lean_object *`. In `lean_array_uget_borrowed` the call of `lean_array_get_core` gets `_t'1`; in
 `lean_array_fget_borrowed` the call `lean_unbox(i)` gets `_t'1` (`firstTemporary`) and the call of
 `lean_array_get_core` gets `_t'2` (`secondTemporary`).
-This module holds definitions only; `Tactic.Header.ArrayGet` states their executions.
+This module holds definitions only; `CertiLean.Contract.Rows.ArrayGet` states their executions.
 
 * `Identifiers`: the string-size identifiers at the array functions, the member `m_data`, the
   `size_t` parameter `i` and the function `lean_array_get_core`.

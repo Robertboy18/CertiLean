@@ -12,7 +12,7 @@ The runtime library exports C functions that take unboxed scalars, return one sc
 object. Each has a row in `Source.Exports`, in the form of a header row (`Source.Row`): the Lean
 constant, the C symbol, the kinds of the arguments and of the result, and the kernel function on the
 words. The difference from `Source.rowTable` is the C side. `lean.h` only declares these functions, so
-a call of one is an external call, and `Runtime.Contract.ScalarExport` states what it returns.
+a call of one is an external call, and `Contract.Scalar.Export` states what it returns.
 
 The 14 rows are the functions on one `double` or `float` that Lean defines
 (`Tactic.Header.Generate.floatExports`): `toBits` and `toModel`, `ofBits` and `ofModel`, `isNaN`,

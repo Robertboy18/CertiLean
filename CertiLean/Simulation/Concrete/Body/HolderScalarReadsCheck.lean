@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Body.HolderReadsCheck
-import CertiLean.Simulation.Concrete.Body.ScalarShapedValidate
+import CertiLean.Simulation.Concrete.Body.Scalar.ShapedValidate
 import CertiLean.Simulation.Concrete.Heap.HolderScalarReads
 
 /-!

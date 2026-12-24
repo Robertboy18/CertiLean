@@ -91,32 +91,9 @@ variable
 
 include moduleName declarationNames output resolved runtimeBoundary runtimeHeader main certified
 
-/--
-The step of `sset objectId[wordIndex, offset] : type := valueId; next` for every result relation,
-when the runtime header of the checked program defines the integer setters as Clight1 functions:
-from a located entry of the `sset` at which the scalar area of the object `objectId` names is
-writable, with a typed source state and a source step from `sourceState` to `laterState`, the
-generated call of `lean_ctor_set_<type>` on the object, the byte offset `8 * wordIndex + offset`
-and the value runs the setter's body, which stores the value at byte
-`8 + 8 * wordIndex + offset` of the object's block and returns, from `targetMemory` to a memory
-`laterMemory` in an extended world `laterAllocation` at which `next` has a located entry at
-`laterState`. The step carries the scalar readback relation
-`EmbeddedConstructorScalarHeapRelation`, keeps the scalar area writable and the source state
-typed, and keeps every block set `reserved` that the world avoids and that is valid in
-`targetMemory` (the store goes only into the object's block, and the call keeps every valid
-block), and keeps `CountsReady` at every headroom (the store is past the count word); every
-further entry premise kept by the store (`KeepsReplaceStore`) and by target-only activity
-preserving every existing block (`KeepsPreserveTarget`) holds at `laterAllocation`, `laterState`
-and `laterMemory` if it holds at the start; and every recursive simulation of `next` from that
-entry, for any result relation, extends to one of the `sset` from the original entry.
+section InternalSetterSteps
 
-`environment`, `emittedProgram`, `composites_eq`, `setters`, `integer`, `littleEndian`,
-`offsetFit` and `aligned` are as in `scalarSetInternalRecursive`.
-
-Both located entries are anchored at the same lexical root `root` and the same Clight tail
-`clightTail`, both arbitrary.
--/
-theorem exists_scalarSetInternalStep
+variable
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -142,6 +119,35 @@ theorem exists_scalarSetInternalStep
         LP64ClightContext.context runtimeHeader
         Program.GeneratedMainInlineHeader.identifiers
         ConstructorSetter.identifiers)
+
+include environment emittedProgram composites_eq setters
+
+/--
+The step of `sset objectId[wordIndex, offset] : type := valueId; next` for every result relation,
+when the runtime header of the checked program defines the integer setters as Clight1 functions:
+from a located entry of the `sset` at which the scalar area of the object `objectId` names is
+writable, with a typed source state and a source step from `sourceState` to `laterState`, the
+generated call of `lean_ctor_set_<type>` on the object, the byte offset `8 * wordIndex + offset`
+and the value runs the setter's body, which stores the value at byte
+`8 + 8 * wordIndex + offset` of the object's block and returns, from `targetMemory` to a memory
+`laterMemory` in an extended world `laterAllocation` at which `next` has a located entry at
+`laterState`. The step carries the scalar readback relation
+`EmbeddedConstructorScalarHeapRelation`, keeps the scalar area writable and the source state
+typed, and keeps every block set `reserved` that the world avoids and that is valid in
+`targetMemory` (the store goes only into the object's block, and the call keeps every valid
+block), and keeps `CountsReady` at every headroom (the store is past the count word); every
+further entry premise kept by the store (`KeepsReplaceStore`) and by target-only activity
+preserving every existing block (`KeepsPreserveTarget`) holds at `laterAllocation`, `laterState`
+and `laterMemory` if it holds at the start; and every recursive simulation of `next` from that
+entry, for any result relation, extends to one of the `sset` from the original entry.
+
+`environment`, `emittedProgram`, `composites_eq`, `setters`, `integer`, `littleEndian`,
+`offsetFit` and `aligned` are as in `scalarSetInternalRecursive`.
+
+Both located entries are anchored at the same lexical root `root` and the same Clight tail
+`clightTail`, both arbitrary.
+-/
+theorem exists_scalarSetInternalStepFilled
     (littleEndian : primitives.byteOrder = .little)
     {objectId valueId : FVarId}
     {wordIndex offset : Nat}
@@ -186,6 +192,8 @@ theorem exists_scalarSetInternalStep
           directContext lowered.function lowered.stringTable
           functionContinuation loweringState targetLocals targetTemps laterAllocation
           laterMemory sourceJoins laterState next clightTail root ∧
+        FillsSlots objectId (ScalarMask.scalar offset type) allocation sourceState targetMemory
+          laterAllocation laterState laterMemory ∧
         (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
             targetMemory →
           EmbeddedConstructorScalarHeapRelation laterAllocation.embedding laterState.heap
@@ -428,6 +436,11 @@ theorem exists_scalarSetInternalStep
   refine
     ⟨laterAllocation, finalMemory, extension,
       childLocatedOf extension preservation laterRelation,
+      fun _ _ partialReads =>
+        (partialReads.scalarSet objectRead (fun _ _ otherLookup =>
+              located.entry.invariant.state.runtime.heapAddressBelow otherLookup)
+            littleStep rfl valueRelated offsetFit assignment).transport
+          heapBelow heapValid extension preservation,
       fun scalars =>
         (EmbeddedConstructorScalarHeapRelation.ofScalarSet scalars
             (fun _ _ otherLookup =>
@@ -476,56 +489,8 @@ theorem exists_scalarSetInternalStep
         lowering.lowerArguments)
       statementSteps (by intro equality; cases equality)⟩
 
-/--
-`sset objectId[wordIndex, offset] : type := valueId; next` extends a writable recursive simulation
-(`WritableLocatedRecursiveWith frame readback`) of `next` for `objectId` to the `sset`, under the
-same execution continuation and root frame, when the runtime header of the checked program defines
-the integer setters as Clight1 functions. The step (`exists_scalarSetInternalStep`) is the
-generated call of `lean_ctor_set_<type>` on the object, the byte offset `8 * wordIndex + offset`
-and the value; the setter's body stores the value at byte `8 + 8 * wordIndex + offset` of the
-object's block, which the `ScalarAreaWritable` premise makes writable, and returns. The call
-keeps every block set that the world avoids and that is valid at the call, so it keeps the
-reserved blocks of a root frame (`RootFrame.Preserves.ofAvoids`).
-
-
-`environment` identifies the checked program, the function's compiler context
-and its emitted names; `emittedProgram` and `composites_eq` are the premises of
-`scalarSetCall_steps`; `setters` places the Clight1 setters in the runtime
-header; `integer` states that every scalar field type whose Lean type is
-`type` has a Clight1 setter there (an integer type: the float setters stay
-external); `littleEndian` is the source byte order. `offsetFit`
-and `aligned` are the conditions of `ScalarSetChain.scalarSet`.
--/
-theorem scalarSetInternalRecursive
-    {frame : Option RootFrame}
-    {readback : Bool}
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (emittedProgram :
-      Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq :
-      program.composites =
-        Program.GeneratedMainInlineHeader.compositeEnvironment)
-    (setters :
-      DataSetterRuntimeHeaderClight.SetterBoundaryCertificate
-        LP64ClightContext.context runtimeHeader
-        Program.GeneratedMainInlineHeader.identifiers
-        ConstructorSetter.identifiers)
+/-- Project the scalar setter step for callers that need only complete scalar heaps. -/
+theorem exists_scalarSetInternalStep
     (littleEndian : primitives.byteOrder = .little)
     {objectId valueId : FVarId}
     {wordIndex offset : Nat}
@@ -540,31 +505,71 @@ theorem scalarSetInternalRecursive
       Int.ofNat (8 + 8 * wordIndex + offset) %
           ScalarSetRuntimeLayer.storeAlignment type =
         0)
-    (nextRecursive :
-      WritableLocatedRecursiveWith frame readback program runtime primitives projectionIds
-        directContext lowered functionContinuation executionContinuation
-        targetLocals rootAllocation sourceJoins sourceResult objectId next) :
-    WritableLocatedRecursiveWith frame readback program runtime primitives projectionIds
-      directContext lowered functionContinuation executionContinuation
-      targetLocals rootAllocation sourceJoins sourceResult objectId
-      (.sset objectId wordIndex offset valueId type next) := by
-  refine WritableLocatedRecursiveWith.intro ?_
-  intro loweringState targetTemps allocation targetMemory sourceState premises located
-    scalars writable sourceTyped rootExtension preserved sourceExecution
-  obtain ⟨sourceObject, sourceValue, laterState, objectRead, valueRead,
-      setStep, nextExecution⟩ :=
-    (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mp sourceExecution
-  obtain ⟨_, _, extension, childLocated, laterScalars, laterWritable, laterTyped, callFrame, -, -,
-      extend⟩ :=
-    exists_scalarSetInternalStep (executionContinuation := executionContinuation)
-      environment emittedProgram composites_eq setters littleEndian integer offsetFit
-      aligned located writable sourceTyped objectRead valueRead setStep
-  obtain ⟨child⟩ :=
-    WritableLocatedRecursiveWith.elim nextRecursive premises childLocated
-      (fun readback_eq => laterScalars (scalars readback_eq)) laterWritable laterTyped
-      (rootExtension.trans extension)
-      (RootFrame.Preserves.ofAvoids premises rootExtension preserved callFrame) nextExecution
-  exact extend child
+    {loweringState : ToClight.State}
+    {targetTemps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation}
+    {targetMemory : Memory.State}
+    {sourceState laterState : Runtime.State}
+    {sourceObject sourceValue : Runtime.Value}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    (located :
+      LocatedEntryRelation program runtime projectionIds
+        directContext lowered.function lowered.stringTable
+        functionContinuation loweringState targetLocals targetTemps allocation
+        targetMemory sourceJoins sourceState
+        (.sset objectId wordIndex offset valueId type next) clightTail root)
+    (writable : ScalarAreaWritable allocation sourceState targetMemory objectId)
+    (sourceTyped : SourceStateTyped directContext sourceState)
+    (objectRead :
+      (Runtime.model primitives).read sourceState objectId = some sourceObject)
+    (valueRead :
+      (Runtime.model primitives).read sourceState valueId = some sourceValue)
+    (setStep :
+      (Runtime.model primitives).scalarSet sourceObject wordIndex offset
+        sourceValue type sourceState laterState) :
+    ∃ laterAllocation laterMemory,
+      allocation.Extends laterAllocation ∧
+        LocatedEntryRelation program runtime projectionIds
+          directContext lowered.function lowered.stringTable
+          functionContinuation loweringState targetLocals targetTemps laterAllocation
+          laterMemory sourceJoins laterState next clightTail root ∧
+        (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
+            targetMemory →
+          EmbeddedConstructorScalarHeapRelation laterAllocation.embedding laterState.heap
+            laterMemory) ∧
+        ScalarAreaWritable laterAllocation laterState laterMemory objectId ∧
+        SourceStateTyped directContext laterState ∧
+        (∀ reserved : Block → Prop, allocation.embedding.Avoids reserved →
+          (∀ block, reserved block → targetMemory.validBlock block) →
+          targetMemory.PreservesReservedBlocks reserved laterMemory) ∧
+        (∀ {headroom : Nat}, CountsReady headroom allocation sourceState targetMemory →
+          CountsReady headroom laterAllocation laterState laterMemory) ∧
+        (∀ premise, KeepsReplaceStore premise → KeepsPreserveTarget premise →
+          premise allocation sourceState targetMemory →
+          premise laterAllocation laterState laterMemory) ∧
+        ∀ {resultRelation :
+            ExecResult (Runtime.model primitives) →
+              ClightSemantics.State (clightModel program runtime) → Prop}
+          {sourceResult : ExecResult (Runtime.model primitives)},
+          RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+              directContext LP64ClightContext.context loweringState
+              (Clight1FunctionEntry program runtime) lowered.function
+              executionContinuation targetLocals targetTemps laterMemory
+              sourceJoins laterState next sourceResult clightTail →
+            Nonempty
+              (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+                directContext LP64ClightContext.context loweringState
+                (Clight1FunctionEntry program runtime) lowered.function
+                executionContinuation targetLocals targetTemps targetMemory
+                sourceJoins sourceState
+                (.sset objectId wordIndex offset valueId type next)
+                sourceResult clightTail) := by
+  obtain ⟨a, b, e, l, _, rest⟩ :=
+    exists_scalarSetInternalStepFilled (executionContinuation := executionContinuation)
+      environment emittedProgram composites_eq setters littleEndian integer offsetFit aligned located writable sourceTyped objectRead valueRead setStep
+  exact ⟨a, b, e, l, rest⟩
 
 /--
 The step of `uset objectId[index] := valueId; next` for every result relation, when the runtime
@@ -589,32 +594,7 @@ entry, for any result relation, extends to one of the `uset` from the original e
 Both located entries are anchored at the same lexical root `root` and the same Clight tail
 `clightTail`, both arbitrary.
 -/
-theorem exists_usizeSetInternalStep
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {functionDeclaration : Decl .impure}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {sourceJoins : JoinEnv}
-    (environment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (emittedProgram :
-      Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq :
-      program.composites =
-        Program.GeneratedMainInlineHeader.compositeEnvironment)
-    (setters :
-      DataSetterRuntimeHeaderClight.SetterBoundaryCertificate
-        LP64ClightContext.context runtimeHeader
-        Program.GeneratedMainInlineHeader.identifiers
-        ConstructorSetter.identifiers)
+theorem exists_usizeSetInternalStepFilled
     {objectId valueId : FVarId}
     {index : Nat}
     {next : Code .impure}
@@ -649,6 +629,8 @@ theorem exists_usizeSetInternalStep
           directContext lowered.function lowered.stringTable
           functionContinuation loweringState targetLocals targetTemps laterAllocation
           laterMemory sourceJoins laterState next clightTail root ∧
+        FillsSlots objectId (ScalarMask.usize index) allocation sourceState targetMemory
+          laterAllocation laterState laterMemory ∧
         (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
             targetMemory →
           EmbeddedConstructorScalarHeapRelation laterAllocation.embedding laterState.heap
@@ -895,6 +877,11 @@ theorem exists_usizeSetInternalStep
   refine
     ⟨laterAllocation, finalMemory, extension,
       childLocatedOf extension preservation laterRelation,
+      fun _ _ partialReads =>
+        (partialReads.usizeSet objectRead (fun _ _ otherLookup =>
+              located.entry.invariant.state.runtime.heapAddressBelow otherLookup)
+            runtimeStep indexFit assignment).transport
+          heapBelow heapValid extension preservation,
       fun scalars =>
         (EmbeddedConstructorScalarHeapRelation.ofUSizeSet scalars
             (fun _ _ otherLookup =>
@@ -941,6 +928,169 @@ theorem exists_usizeSetInternalStep
         loweringState loweringState _ _ _ _ lowering.lowerFunction
         lowering.lowerArguments)
       statementSteps (by intro equality; cases equality)⟩
+
+/-- Project the `USize` setter step for callers that need only complete scalar heaps. -/
+theorem exists_usizeSetInternalStep
+    {objectId valueId : FVarId}
+    {index : Nat}
+    {next : Code .impure}
+    (indexFit : index < UInt32.size)
+    {loweringState : ToClight.State}
+    {targetTemps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation}
+    {targetMemory : Memory.State}
+    {sourceState laterState : Runtime.State}
+    {sourceObject sourceValue : Runtime.Value}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    (located :
+      LocatedEntryRelation program runtime projectionIds
+        directContext lowered.function lowered.stringTable
+        functionContinuation loweringState targetLocals targetTemps allocation
+        targetMemory sourceJoins sourceState
+        (.uset objectId index valueId next) clightTail root)
+    (writable : ScalarAreaWritable allocation sourceState targetMemory objectId)
+    (sourceTyped : SourceStateTyped directContext sourceState)
+    (objectRead :
+      (Runtime.model primitives).read sourceState objectId = some sourceObject)
+    (valueRead :
+      (Runtime.model primitives).read sourceState valueId = some sourceValue)
+    (setStep :
+      (Runtime.model primitives).usizeSet sourceObject index sourceValue
+        sourceState laterState) :
+    ∃ laterAllocation laterMemory,
+      allocation.Extends laterAllocation ∧
+        LocatedEntryRelation program runtime projectionIds
+          directContext lowered.function lowered.stringTable
+          functionContinuation loweringState targetLocals targetTemps laterAllocation
+          laterMemory sourceJoins laterState next clightTail root ∧
+        (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
+            targetMemory →
+          EmbeddedConstructorScalarHeapRelation laterAllocation.embedding laterState.heap
+            laterMemory) ∧
+        ScalarAreaWritable laterAllocation laterState laterMemory objectId ∧
+        SourceStateTyped directContext laterState ∧
+        (∀ reserved : Block → Prop, allocation.embedding.Avoids reserved →
+          (∀ block, reserved block → targetMemory.validBlock block) →
+          targetMemory.PreservesReservedBlocks reserved laterMemory) ∧
+        (∀ {headroom : Nat}, CountsReady headroom allocation sourceState targetMemory →
+          CountsReady headroom laterAllocation laterState laterMemory) ∧
+        (∀ premise, KeepsReplaceStore premise → KeepsPreserveTarget premise →
+          premise allocation sourceState targetMemory →
+          premise laterAllocation laterState laterMemory) ∧
+        ∀ {resultRelation :
+            ExecResult (Runtime.model primitives) →
+              ClightSemantics.State (clightModel program runtime) → Prop}
+          {sourceResult : ExecResult (Runtime.model primitives)},
+          RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+              directContext LP64ClightContext.context loweringState
+              (Clight1FunctionEntry program runtime) lowered.function
+              executionContinuation targetLocals targetTemps laterMemory
+              sourceJoins laterState next sourceResult clightTail →
+            Nonempty
+              (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+                directContext LP64ClightContext.context loweringState
+                (Clight1FunctionEntry program runtime) lowered.function
+                executionContinuation targetLocals targetTemps targetMemory
+                sourceJoins sourceState (.uset objectId index valueId next)
+                sourceResult clightTail) := by
+  obtain ⟨a, b, e, l, _, rest⟩ :=
+    exists_usizeSetInternalStepFilled (executionContinuation := executionContinuation)
+      environment emittedProgram composites_eq setters indexFit located writable sourceTyped objectRead valueRead setStep
+  exact ⟨a, b, e, l, rest⟩
+
+end InternalSetterSteps
+
+/--
+`sset objectId[wordIndex, offset] : type := valueId; next` extends a writable recursive simulation
+(`WritableLocatedRecursiveWith frame readback`) of `next` for `objectId` to the `sset`, under the
+same execution continuation and root frame, when the runtime header of the checked program defines
+the integer setters as Clight1 functions. The step (`exists_scalarSetInternalStep`) is the
+generated call of `lean_ctor_set_<type>` on the object, the byte offset `8 * wordIndex + offset`
+and the value; the setter's body stores the value at byte `8 + 8 * wordIndex + offset` of the
+object's block, which the `ScalarAreaWritable` premise makes writable, and returns. The call
+keeps every block set that the world avoids and that is valid at the call, so it keeps the
+reserved blocks of a root frame (`RootFrame.Preserves.ofAvoids`).
+
+
+`environment` identifies the checked program, the function's compiler context
+and its emitted names; `emittedProgram` and `composites_eq` are the premises of
+`scalarSetCall_steps`; `setters` places the Clight1 setters in the runtime
+header; `integer` states that every scalar field type whose Lean type is
+`type` has a Clight1 setter there (an integer type: the float setters stay
+external); `littleEndian` is the source byte order. `offsetFit`
+and `aligned` are the conditions of `ScalarSetChain.scalarSet`.
+-/
+theorem scalarSetInternalRecursive
+    {frame : Option RootFrame}
+    {readback : Bool}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {functionDeclaration : Decl .impure}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (emittedProgram :
+      Laws.GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
+    (composites_eq :
+      program.composites =
+        Program.GeneratedMainInlineHeader.compositeEnvironment)
+    (setters :
+      DataSetterRuntimeHeaderClight.SetterBoundaryCertificate
+        LP64ClightContext.context runtimeHeader
+        Program.GeneratedMainInlineHeader.identifiers
+        ConstructorSetter.identifiers)
+    (littleEndian : primitives.byteOrder = .little)
+    {objectId valueId : FVarId}
+    {wordIndex offset : Nat}
+    {type : Expr}
+    {next : Code .impure}
+    (integer :
+      ∀ {fieldType : ScalarFieldType}, fieldType.supported.expr = type →
+        (DataSetterRuntimeHeaderClight.scalarSetIdentifier?
+          ConstructorSetter.identifiers fieldType).isSome)
+    (offsetFit : 8 * wordIndex + offset < UInt32.size)
+    (aligned :
+      Int.ofNat (8 + 8 * wordIndex + offset) %
+          ScalarSetRuntimeLayer.storeAlignment type =
+        0)
+    (nextRecursive :
+      WritableLocatedRecursiveWith frame readback program runtime primitives projectionIds
+        directContext lowered functionContinuation executionContinuation
+        targetLocals rootAllocation sourceJoins sourceResult objectId next) :
+    WritableLocatedRecursiveWith frame readback program runtime primitives projectionIds
+      directContext lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult objectId
+      (.sset objectId wordIndex offset valueId type next) := by
+  refine WritableLocatedRecursiveWith.intro ?_
+  intro loweringState targetTemps allocation targetMemory sourceState premises located
+    scalars writable sourceTyped rootExtension preserved sourceExecution
+  obtain ⟨sourceObject, sourceValue, laterState, objectRead, valueRead,
+      setStep, nextExecution⟩ :=
+    (Exec.scalarSet_iff _ _ _ _ _ _ _ _ _ _).mp sourceExecution
+  obtain ⟨_, _, extension, childLocated, laterScalars, laterWritable, laterTyped, callFrame, -, -,
+      extend⟩ :=
+    exists_scalarSetInternalStep (executionContinuation := executionContinuation)
+      environment emittedProgram composites_eq setters littleEndian integer offsetFit
+      aligned located writable sourceTyped objectRead valueRead setStep
+  obtain ⟨child⟩ :=
+    WritableLocatedRecursiveWith.elim nextRecursive premises childLocated
+      (fun readback_eq => laterScalars (scalars readback_eq)) laterWritable laterTyped
+      (rootExtension.trans extension)
+      (RootFrame.Preserves.ofAvoids premises rootExtension preserved callFrame) nextExecution
+  exact extend child
 
 /--
 `uset objectId[index] := valueId; next` extends a writable recursive simulation

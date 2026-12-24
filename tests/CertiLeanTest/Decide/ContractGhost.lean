@@ -4,11 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.OfNat
-import CertiLean.Runtime.Contract.OfBitVec
-import CertiLean.Runtime.Contract.BigSizeToInt
-import CertiLean.Runtime.Contract.IntOfNat
-import CertiLean.Runtime.Contract.Closing
+import CertiLean.Contract.Of.Nat
+import CertiLean.Contract.Of.BitVec
+import CertiLean.Simulation.Contract.BigSizeToInt
+import CertiLean.Contract.IntOfNat
+import CertiLean.Contract.Closing
 
 /-!
 # Tests for the contract route at a ghost that ties the entry heap
@@ -149,7 +149,7 @@ example
       (clight1OfNatFunction (clightKind kind) NatComparison.objectPointer ids) resultTyped arguments
       state finalState result :=
   clightCallRunAt (signed := false) (good := MpzTied ghost entry)
-    (Slice.mk namesNodup isScalarMember unboxMember isScalar_not_mem unbox_not_mem)
+    (Slice.mk namesNodup isScalarMember (.external unboxMember) isScalar_not_mem unbox_not_mem)
     isScalar (contracts.mono fun _ => (List.perm_append_singleton _ _).mem_iff.mp)
     (fun _ _ _ _ _ relation tied extension preserved =>
       MpzTied.of_preservesExistingBlocks framed relation tied extension preserved)
@@ -186,7 +186,7 @@ example {selected : Source.ScalarKind → Bool}
     (fun kind chosen =>
       have ⟨namesNodup, isScalarMember, unboxMember, isScalar_not_mem, unbox_not_mem⟩ :=
         slices kind chosen
-      Slice.mk namesNodup isScalarMember unboxMember isScalar_not_mem unbox_not_mem)
+      Slice.mk namesNodup isScalarMember (.external unboxMember) isScalar_not_mem unbox_not_mem)
     isScalar (contracts.mono fun _ => (List.perm_append_singleton _ _).mem_iff.mp)
     (fun _ _ _ _ _ _ relation tied extension preserved =>
       MpzTied.of_preservesExistingBlocks framed relation tied extension preserved)
@@ -736,21 +736,21 @@ open CertiLean.EmitC.Simulation
 open CertiLean.EmitC.RuntimeRefinement
 
 -- The old `Closing.Input.CalleeEntryReady.contractCallRefines_linked` (b576ef1c1
--- CertiLean/Runtime/Contract/Closing.lean:727), word for word with the definitions that were
+-- LeanCodegen/Runtime/Contract/Closing.lean:727), word for word with the definitions that were
 -- since redefined or deleted written as their b576ef1c1 bodies:
--- * `contractRuntime program entry entryHeap` (b576ef1c1 Runtime/Contract/Closing.lean:76) was
+-- * `contractRuntime program entry entryHeap` (b576ef1c1 LeanCodegen/Runtime/Contract/Closing.lean:76) was
 --   `ContractLayer.extend (dispatcher program) (MpzGhost.ofHeap entry entryHeap)`;
--- * `Source.Model.allocatingNames` (b576ef1c1 Source/Model.lean:819) was the list of `Nat.add`,
+-- * `Source.Model.allocatingNames` (b576ef1c1 LeanCodegen/Source/Model.lean:819) was the list of `Nat.add`,
 --   `Nat.sub`, `Nat.mul` and `Int.ofNat`;
--- * `ContractCallRefines program function declaration code` (b576ef1c1 Closing.lean:129) was
+-- * `ContractCallRefines program function declaration code` (b576ef1c1 LeanCodegen/Runtime/Contract/Closing.lean:129) was
 --   `ContractCallRefinesAt program (dispatcher program) dispatcherIds function declaration code`,
---   `ContractCallRefinesAt` (Closing.lean:118) was `ContractCallRefinesWith MpzGhost.ofHeap`, and
---   `ContractCallRefinesWith` (Closing.lean:87) the conclusion below: for every entry world and
+--   `ContractCallRefinesAt` (LeanCodegen/Runtime/Contract/Closing.lean:118) was `ContractCallRefinesWith MpzGhost.ofHeap`, and
+--   `ContractCallRefinesWith` (LeanCodegen/Runtime/Contract/Closing.lean:87) the conclusion below: for every entry world and
 --   entry heap whose objects lie below `entry.sourceNext`, every terminating run of the body is a
 --   `ClightCallRunWhen (ContractInvariant entry entryHeap)` of the function;
--- * `ContractInvariant entry entryHeap allocation state` (b576ef1c1 Runtime/Contract/Call.lean:58)
+-- * `ContractInvariant entry entryHeap allocation state` (b576ef1c1 LeanCodegen/Runtime/Contract/Call.lean:58)
 --   was `entry.Extends allocation ∧ MpzGhost.MpzWithin entry entryHeap allocation state.heap`, and
---   `MpzGhost.MpzWithin` (b576ef1c1 Runtime/Contract.lean:262) the bound on the MPZ objects of the
+--   `MpzGhost.MpzWithin` (b576ef1c1 LeanCodegen/Runtime/Contract.lean:262) the bound on the MPZ objects of the
 --   heap written out in the invariant below.
 -- It holds by `contractCallRefinesAt_linked`, the instance of `contractCallRunAt_linked` at the
 -- ghost of the entry heap, at `dispatcher input.program` (`dataRuntimeIncludes_dispatcher`).
@@ -799,10 +799,10 @@ term, so the statement above is the old one after delta. -/
 
 namespace ContractGhostFixtures
 
-/-- b576ef1c1 CertiLean/Source/Model.lean:819, word for word. -/
+/-- b576ef1c1 LeanCodegen/Source/Model.lean:819, word for word. -/
 def allocatingNames : List Lean.Name := [``Nat.add, ``Nat.sub, ``Nat.mul, ``Int.ofNat]
 
-/-- b576ef1c1 CertiLean/Runtime/Contract.lean:262 (`MpzGhost.MpzWithin`), word for word. -/
+/-- b576ef1c1 LeanCodegen/Runtime/Contract.lean:262 (`MpzGhost.MpzWithin`), word for word. -/
 def MpzWithin (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap)
     (allocation : BlockAllocation) (heap : CertiLean.Runtime.Heap) : Prop :=
   ∀ ⦃address : SourceAddress⦄ ⦃object : CertiLean.Runtime.HeapObject⦄ ⦃value : Int⦄,
@@ -812,17 +812,17 @@ def MpzWithin (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap)
           ∃ entryObject : CertiLean.Runtime.HeapObject,
             entryHeap address = some entryObject ∧ entryObject.payload = .mpz value
 
-/-- b576ef1c1 CertiLean/Runtime/Contract/Call.lean:58, word for word. -/
+/-- b576ef1c1 LeanCodegen/Runtime/Contract/Call.lean:58, word for word. -/
 def ContractInvariant (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap)
     (allocation : BlockAllocation) (state : CertiLean.Runtime.State) : Prop :=
   entry.Extends allocation ∧ MpzWithin entry entryHeap allocation state.heap
 
-/-- b576ef1c1 CertiLean/Runtime/Contract/Closing.lean:76, word for word. -/
+/-- b576ef1c1 LeanCodegen/Runtime/Contract/Closing.lean:76, word for word. -/
 noncomputable def contractRuntime (program : CheckedProgram) (entry : BlockAllocation)
     (entryHeap : CertiLean.Runtime.Heap) : Runtime.Interface :=
   ContractLayer.extend (dispatcher program) (MpzGhost.ofHeap entry entryHeap)
 
-/-- b576ef1c1 CertiLean/Runtime/Contract/Closing.lean:87, word for word. -/
+/-- b576ef1c1 LeanCodegen/Runtime/Contract/Closing.lean:87, word for word. -/
 def ContractCallRefinesWith (ghostOf : BlockAllocation → CertiLean.Runtime.Heap → MpzGhost)
     (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (function : Clight.Function)
@@ -841,20 +841,20 @@ def ContractCallRefinesWith (ghostOf : BlockAllocation → CertiLean.Runtime.Hea
         (GeneratedValueType · declaration.type) arguments state
         (Source.Model.leave state bodyState) result
 
-/-- b576ef1c1 CertiLean/Runtime/Contract/Closing.lean:118, word for word. -/
+/-- b576ef1c1 LeanCodegen/Runtime/Contract/Closing.lean:118, word for word. -/
 def ContractCallRefinesAt (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (function : Clight.Function)
     (declaration : Decl .impure) (code : Code .impure) : Prop :=
   ContractCallRefinesWith MpzGhost.ofHeap program runtime projectionIds function declaration code
 
-/-- b576ef1c1 CertiLean/Runtime/Contract/Closing.lean:129, word for word. -/
+/-- b576ef1c1 LeanCodegen/Runtime/Contract/Closing.lean:129, word for word. -/
 def ContractCallRefines (program : CheckedProgram) (function : Clight.Function)
     (declaration : Decl .impure) (code : Code .impure) : Prop :=
   ContractCallRefinesAt program (dispatcher program) dispatcherIds function declaration code
 
 end ContractGhostFixtures
 
--- The old `contractCallRefines_linked` (b576ef1c1 Closing.lean:727) word for word at the copies
+-- The old `contractCallRefines_linked` (b576ef1c1 LeanCodegen/Runtime/Contract/Closing.lean:727) word for word at the copies
 -- of its definitions, by the same proof term.
 example {input : Closing.Input} (ready : input.CalleeEntryReady)
     (body : input.CalleeBody) (links : List (Lean.Name × Clight.Function))

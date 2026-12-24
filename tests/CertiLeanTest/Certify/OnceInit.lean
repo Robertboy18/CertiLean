@@ -4,14 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.OnceCold
-import CertiLean.EndToEnd.Closing.OnceInitial
-import CertiLean.EndToEnd.Closing.OnceInitRuns
+import CertiLean.EndToEnd.Closing.Once.Cold
+import CertiLean.EndToEnd.Closing.Once.Initial
+import CertiLean.EndToEnd.Closing.Once.InitRuns
 import CertiLean.Runtime.Header.Inline.CallSite
 import CertiLean.Simulation.Concrete.Call.Header
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.Tactic.Header.Basic
-import CertiLean.Tactic.Kernel
+import CertiLean.Simulation.Rows.Basic
+import CertiLean.Base.Kernel
 import CertiLean.Tactic.Axioms
 
 /-!

@@ -1,5 +1,7 @@
 import Lake
 
+/-! # Library, examples, regression tests and the certification command -/
+
 open Lake DSL
 
 package certiLean where
@@ -11,6 +13,11 @@ package certiLean where
 @[default_target]
 lean_lib CertiLean where
   globs := #[.andSubmodules `CertiLean]
+
+/-- The examples: theorems about single functions, which use the library and which it does not use. -/
+@[default_target]
+lean_lib CertiLeanExamples where
+  globs := #[.andSubmodules `CertiLeanExamples]
 
 /-- Regression tests, elaborated by `lake test` (or `lake build CertiLeanTest`). -/
 @[test_driver]
@@ -27,10 +34,10 @@ Lean's compiler of certify's binary.
 -/
 lean_lib CertiLeanCertify where
   globs := #[.one `CertiLeanCertify.Blockers, .one `CertiLeanCertify.Builtin,
-    .one `CertiLeanCertify.Claim, .one `CertiLeanCertify.ClosureRuns,
+    .andSubmodules `CertiLeanCertify.Claim, .one `CertiLeanCertify.ClosureRuns,
     .one `CertiLeanCertify.Context, .one `CertiLeanCertify.Extern,
     .one `CertiLeanCertify.CompilerData, .one `CertiLeanCertify.Controlled,
-    .one `CertiLeanCertify.Main, .one `CertiLeanCertify.Report,
+    .one `CertiLeanCertify.Preparation, .one `CertiLeanCertify.Main, .one `CertiLeanCertify.Report,
     .one `CertiLeanCertify.PublicationRetries, .one `CertiLeanCertify.Residual,
     .one `CertiLeanCertify.Returns, .one `CertiLeanCertify.Selection,
     .one `CertiLeanCertify.Statement, .one `CertiLeanCertify.TableClaim, .one `CertiLeanCertify.Takes,

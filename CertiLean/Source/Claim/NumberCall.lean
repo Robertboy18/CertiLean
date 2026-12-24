@@ -16,7 +16,7 @@ of it, and its step returns the word of the Lean function (`BoundedWord.value`).
 
 `mixHash` and `mixHash32` are `opaque` in Lean, so no theorem says what they return. Their steps
 return `ToClight.mixHash64` and `ToClight.mixHash32`, the functions that the C bodies in `lean.h`
-compute (`Runtime.Contract.MixHash`). That the compiled `mixHash` is this C function is an
+compute (`Contract.MixHash`). That the compiled `mixHash` is this C function is an
 assumption of the claims that use this table. The calls of `Source.Model.prims` have no such step.
 -/
 

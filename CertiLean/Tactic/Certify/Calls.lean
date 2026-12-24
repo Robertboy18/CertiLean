@@ -5,11 +5,11 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Header.Inline.CallSite
-import CertiLean.Tactic.Certify.ContractNodes
+import CertiLean.Tactic.Certify.Contract.Nodes
 import CertiLean.Tactic.Certify.Module
 import CertiLean.Tactic.Certify.ReturnEquation
-import CertiLean.Tactic.Quote.Identifier
-import CertiLean.EndToEnd.FilteredInput
+import CertiLean.ToClight.Identifier
+import CertiLean.Contract.FilteredInput
 import CertiLean.Tactic.Certify.Labeled
 
 /-!
@@ -268,6 +268,20 @@ def externCallers (evaluation : Evaluation) (scope : List Nat) (symbol : String)
     | _ => false
   (called.filter callsSymbol).eraseDups
 
+/-- Classify an arithmetic call by the canonical source name of its callee.
+Testing the one callee for membership and canonicalizing it once is equivalent
+to filtering every extern name for each kind, including for aliases. -/
+def arithmeticCall? {α : Type} (kinds : List α) (source : α → Name) :
+    Code .impure → Option (α × Name)
+  | .let declaration _ => match declaration.value with
+    | .fap name _ =>
+        if Source.externNames.contains name then
+          let target := Source.canonical name
+          (kinds.find? fun kind => target == source kind).map (·, name)
+        else none
+    | _ => none
+  | _ => none
+
 /-- Whether the Lean function `caller`, which a body calls through the C symbol of the header
 row of `function`, is `function` or an alias of it: a definition with a Lean body (such as a user
 `@[extern "lean_uint32_add"] def`), with no universe parameters, like `function`, whose constant
@@ -410,23 +424,23 @@ def conversionNodes (evaluation : Evaluation) (scope : List Nat) (input : Expr) 
           #[input, quote identifier, quote function, found] }
   return nodes.toList
 
-/-- The header nodes that the line and callee routes of the validator take as call targets for
-the definition `index` of `evaluation` (`bodyNodes` over `input`): one for each Lean function with a
-header row of the source model (`Source.rowOf?`) that a body that `index` reaches (`reach`) calls
-through the symbol of the row (`externCallers`), then the narrow conversions that those bodies call
-(`conversionNodes`). The theorem of these rows is `Header.computes_of_rowCall?`, one for the whole table: the
-source step evaluates the row on the words of the arguments, so a function whose Lean definition is
-opaque (`Float.toFloat32`) needs no theorem of its own. A body of the recording that `index` does
-not reach neither adds nor removes a header node. -/
-def lineHeaders (evaluation : Evaluation) (index : Nat) (input : Expr) :
+/-- Header rows and conversions called by the bodies in `scope`. A counted module can
+also include the bodies of closures and explicit roots, beyond full applications of its entry.
+Only actual calls at the matching C symbol contribute links (`externCallers`). -/
+def headersIn (evaluation : Evaluation) (scope : List Nat) (input : Expr) :
     MetaM (List HeaderNode) := do
-  let scope := reach evaluation index
   let headers ← bodyNodes evaluation input fun symbol => do
     let called := (externCallers evaluation scope symbol).filter fun function =>
       (Source.rowOf? function).any (·.symbol == symbol)
     return called.map fun function =>
       { function, symbol, computes := ``CompCert.V318.Concrete.Runtime.Header.computes_of_rowCall? }
   return headers ++ (← conversionNodes evaluation scope input)
+
+/-- The line and callee routes take the header nodes of the entry and the bodies it
+reaches by full applications. Unrelated bodies of the recording contribute no links. -/
+def lineHeaders (evaluation : Evaluation) (index : Nat) (input : Expr) :
+    MetaM (List HeaderNode) :=
+  headersIn evaluation (reach evaluation index) input
 
 /-- The type `Name × Clight.Function` of the links of `Closing.Input.linkedFunctions`. -/
 def linkType : Expr :=

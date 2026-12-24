@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.Bool
+import CertiLean.Simulation.Rows.Bool
 import CertiLean.Tactic.Axioms
 
 /-!

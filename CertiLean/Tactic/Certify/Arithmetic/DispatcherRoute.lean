@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Runtime.OnceDispatcher
-import CertiLean.Tactic.Certify.CallRoute
+import CertiLean.Tactic.Certify.Call.Route
 
 /-!
 # The dispatcher premises of the `Int` scaling route

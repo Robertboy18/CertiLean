@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLeanTest.Header.ArraySize
-import CertiLean.Tactic.Certify.ArraySizeReady
-import CertiLean.Runtime.Contract.ArraySize
+import CertiLean.Tactic.Certify.Array.SizeReady
+import CertiLean.Contract.Array.Size
 
 /-!
 # `SizeReady` of the test program by kernel lookups

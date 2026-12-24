@@ -613,17 +613,19 @@ def forwardDeclaration (name : Name) (signature : Compiler.LCNF.Signature .impur
 of the module of `name` when the environment has a module index for `name`, and in the state of the
 current module otherwise. An environment can have the index without the attribute: a module that is
 reached only through a `meta import` is loaded from its `.ir` file alone, which lists the names of
-its functions, and `getParam?` reads the entries of the `.olean` file. -/
+its functions, and `getParam?` reads the entries of the `.olean` file.
+These attributes are temporary and must stay on the current environment branch. The default
+`.mainOnly` mode of a parametric attribute rejects writes during asynchronous proofs. -/
 def withAttribute {α : Type} (attr : ParametricAttribute α) (env : Environment) (name : Name)
     (value? : Option α) : Environment :=
   match env.getModuleIdxFor? name with
-  | some index => attr.ext.toEnvExtension.modifyState env fun state =>
+  | some index => attr.ext.toEnvExtension.modifyState (asyncMode := .local) env fun state =>
       { state with importedEntries := state.importedEntries.modify index fun entries =>
           let others := entries.filter (·.1 != name)
           match value? with
           | some value => others.binInsert (fun a b => Name.quickLt a.1 b.1) (name, value)
           | none => others }
-  | none => attr.ext.modifyState env fun (order, values) =>
+  | none => attr.ext.modifyState (asyncMode := .local) env fun (order, values) =>
       match value? with
       | some value => (name :: order, values.insert name value)
       | none => (order.erase name, values.erase name)
@@ -697,7 +699,7 @@ def calledNames (declaration : Compiler.LCNF.Decl .impure) : CoreM (Array Name) 
   return names
 
 /-- References followed by Lean's `collectUsedDecls`, including initializers. -/
-private def references (decl : Compiler.LCNF.Decl .impure) : CoreM (Array Name) := do
+private def calleeReferences (decl : Compiler.LCNF.Decl .impure) : CoreM (Array Name) := do
   let env ← getEnv
   let init := getBuiltinInitFnNameFor? env decl.name <|> getInitFnNameFor? env decl.name
   return (← calledNames decl) ++ init.toArray
@@ -712,7 +714,7 @@ where
       if (← get).contains name then continue
       modify (·.insert name)
       if let some d ← Compiler.LCNF.getLocalImpureDecl? name then
-        if let some missing ← visit (← references d) then return some missing
+        if let some missing ← visit (← calleeReferences d) then return some missing
       else if (← Compiler.LCNF.getImpureSignature? name).isNone then
         return some name
     return none
@@ -725,7 +727,7 @@ def nameCallees (source : Environment) (link : Linked) : CoreM Linked := do
   let mut names := link.declarations
   for name in link.declarations do
     if let some declaration := (Compiler.LCNF.impureExt.getState (← getEnv)).find? name then
-      names := names ++ (← references declaration)
+      names := names ++ (← calleeReferences declaration)
   let mut signatures := link.signatures
   let mut named := link.named
   for name in names.toList.eraseDups do

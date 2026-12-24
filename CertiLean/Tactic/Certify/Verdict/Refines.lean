@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.GroundValueWorld
-import CertiLean.EndToEnd.Closing.GroundValueRuns
+import CertiLean.EndToEnd.Closing.Ground.ValueWorld
+import CertiLean.EndToEnd.Closing.Ground.ValueRuns
 import CertiLean.Tactic.Certify.Verdict.Steps
 
 /-!

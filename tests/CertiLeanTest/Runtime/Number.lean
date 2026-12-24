@@ -1,10 +1,10 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Runtime.Contract.MixHash
-import CertiLean.Runtime.Contract.NumberScalar
+import CertiLean.Contract.MixHash
+import CertiLean.Contract.NumberScalar
 import CertiLean.EndToEnd.ReplayNat
-import CertiLean.Tactic.Header.SignedWord
+import CertiLean.Simulation.Rows.SignedWord
 import CertiLean.Tactic.Axioms
 
 /-!

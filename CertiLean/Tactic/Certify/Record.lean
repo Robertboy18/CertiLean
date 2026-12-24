@@ -5,9 +5,9 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Bridge
-import CertiLean.Tactic.Certify.CodeName
-import CertiLean.Tactic.Kernel
-import CertiLean.Tactic.Quote.LCNF
+import CertiLean.EndToEnd.Certify.CodeName
+import CertiLean.Base.Kernel
+import CertiLean.Quote.LCNF
 
 /-!
 # `certilean_record`

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Direct.SupportedType
+import CertiLean.Impure.Direct.SupportedType
 
 /-!
 # Tests for `supported_eq` and `supported_cases`

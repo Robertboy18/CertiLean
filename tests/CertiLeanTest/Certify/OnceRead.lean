@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Closing.Once
 import CertiLean.Runtime.Header.Once
-import CertiLean.Simulation.Concrete.Body.OnceCold
+import CertiLean.Simulation.Concrete.Body.Once.Cold
 import CertiLean.Tactic.Certify.Certify
 import CertiLeanTest.Certify.EarlierDecision
 
@@ -95,7 +95,7 @@ and a once cell is warm.
 
 ## The warm premise of the once read at a populated frame
 
-`LocatedRecursiveWith.onceReadLet` (Simulation/Concrete/Body/OnceReadLet.lean) steps a callee body
+`LocatedRecursiveWith.onceReadLet` (Simulation/Concrete/Body/Once/ReadLet.lean) steps a callee body
 whose first statement reads one closed term through its once cell (`lean_obj_once`,
 lean.h:3821-3826, or a scalar once read, lean.h:3830-3871) under `RootFrame.OnceFilled` of the
 frame; `Closing.Input.CalleeEntryReady.onceCellsCallRefines` (EndToEnd/Closing/Once.lean) applies
@@ -116,7 +116,7 @@ that memory with the slot and the cell reserved (`RootFrame.OnceFilled.of_warm`)
 
 `onceBinder_cold` is an instance, for the certified row `OnceRead.onceBinder`, of the premise
 `OnceStatics.ColdOrWarm` that `OnceColdRuntimeLayer.clight1Once_closedConstantRead`
-(Simulation/Concrete/Body/OnceCold.lean) takes: the lowered file of `OnceRead.onceBinder` declares
+(Simulation/Concrete/Body/Once/Cold.lean) takes: the lowered file of `OnceRead.onceBinder` declares
 the slot and the cell of its closed term `_closed_19` as the C emitter does (the kernel's check
 `OnceStatics.cellsDefinedCheck`, `onceBinder_cellsDefined`), so in the initial memory of its program
 the table of `OnceRead.onceBinder.certified.refines` (`onceBinderStatics`, `onceBinder_refines`) is

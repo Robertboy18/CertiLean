@@ -4,14 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.SignedBitwise
-import CertiLean.Tactic.Header.Table
+import CertiLean.Simulation.Rows.SignedBitwise
+import CertiLean.Contract.Rows.Table
 import CertiLean.Tactic.Axioms
 
 /-!
 # Tests for the bitwise operations of the signed integer types of `lean.h`
 
-* Every theorem of `Tactic.Header.SignedBitwise` (and of the other modules of the namespaces
+* Every theorem of `Simulation.Rows.SignedBitwise` (and of the other modules of the namespaces
   `Tactic.Header.Int8`, …, `Tactic.Header.Int64`, `Tactic.Header.ISize` that it imports) depends
   on no axiom outside `propext`, `Classical.choice` and `Quot.sound`.
 * `headerTheorem?` maps each of the twenty functions `Int8.land` … `Int64.complement`,

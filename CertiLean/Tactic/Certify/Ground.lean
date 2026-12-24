@@ -4,15 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.GroundFunctions
+import CertiLean.EndToEnd.Closing.Ground.Functions
 import CertiLean.EndToEnd.EntryCheck.Render
 import CertiLean.EndToEnd.Evaluation
-import CertiLean.EndToEnd.FilteredInput
+import CertiLean.Contract.FilteredInput
 import CertiLean.Program.Ground.Layout
-import CertiLean.Program.Ground.Refines
+import CertiLean.Simulation.Ground.Refines
 import CertiLean.Program.Ground.Shapes
 import CertiLean.Tactic.Certify.Record
-import CertiLean.Tactic.Quote.Identifier
+import CertiLean.ToClight.Identifier
 
 /-!
 # The ground route

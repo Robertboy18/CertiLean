@@ -24,8 +24,8 @@ the theorem `refines_trees` named after it, when it is among the theorems that t
 added (`addedTheorems`), none otherwise. For every forest of buildable argument
 trees it constructs the caller memory and the arguments (`Tactic.Certify.Counted.addTrees` on the
 counted route, `AccumulatorWrapperRootsRefines.onTrees` and `ClosureWrapperRootsRefines.onTrees`
-on the forwarding route). The report lists it beside the claim of `claimTheorem`, whose corollary
-it is. -/
+on the forwarding route). An earlier successful pass can supply the principal claim and a later
+counted pass the argument trees. The report keeps them separate. -/
 def claimTrees? (refines : Name) (added : Array Name) : Option Name :=
   let trees := refines.appendAfter "_trees"
   if added.contains trees then some trees else none

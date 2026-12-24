@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.Counted
-import CertiLean.EndToEnd.Closing.JoinedCallee
+import CertiLean.EndToEnd.Closing.Joined.Callee
 import CertiLean.Simulation.Concrete.Heap.CalleeJoinsCheck
 
 /-!

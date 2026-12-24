@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Callee
 import CertiLean.Program.InitMem.Clight1
-import CertiLean.Runtime.ClosureApplication.Shared
+import CertiLean.Source.ClosureApplication.Shared
 
 /-!
 # The claim of a body that reads statics

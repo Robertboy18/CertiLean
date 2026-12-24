@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.CoveredCases
+import CertiLean.Simulation.Concrete.Body.Covered.Cases
 import CertiLean.Simulation.Concrete.Body.RunValidate
-import CertiLean.Simulation.Concrete.Heap.RunObjTag
+import CertiLean.Simulation.Concrete.Heap.Run.ObjTag
 
 /-!
 # The check of a run body that begins with object `cases`

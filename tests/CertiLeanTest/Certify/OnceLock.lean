@@ -5,12 +5,12 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanTest.Certify.Once
-import CertiLean.Simulation.Concrete.Body.OnceCold
+import CertiLean.Simulation.Concrete.Body.Once.Cold
 import CertiLean.Simulation.Concrete.Call.Header
 import CertiLean.Simulation.Concrete.SelfTail.Entry
-import CertiLean.EndToEnd.Dispatcher
-import CertiLean.EndToEnd.Closing.OnceCold
-import CertiLean.EndToEnd.Closing.OnceInitRuns
+import CertiLean.Simulation.Dispatcher
+import CertiLean.EndToEnd.Closing.Once.Cold
+import CertiLean.EndToEnd.Closing.Once.InitRuns
 import CertiLean.Tactic.Axioms
 
 /-!

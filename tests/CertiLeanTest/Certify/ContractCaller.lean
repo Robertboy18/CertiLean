@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.CalleeCaller
-import CertiLean.Runtime.Contract.CalleeProfile
+import CertiLean.Contract.Callee.Caller
+import CertiLean.Contract.Callee.Profile
 import CertiLeanTest.Certify.ContractCallee
-import CertiLean.Simulation.Concrete.Heap.CountedExternalUnion
+import CertiLean.Simulation.Concrete.Heap.Counted.ExternalUnion
 
 /-!
 # The callers of a table of contract callees

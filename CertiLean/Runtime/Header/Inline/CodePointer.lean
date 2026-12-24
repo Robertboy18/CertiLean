@@ -13,7 +13,7 @@ The root of a goal whose value builds a closure allocates it with
 `lean_alloc_closure((void*)f, n, k)`: the code pointer is the function designator of a global
 function `f`, read at its function type. This module gives the reader of an entry frame that reads
 such designators besides the arguments of its parameters, and the `reads` premise of
-`computes_of_callsReturnOwned` (`Runtime.Header.Inline.CallSiteOwned`) for it.
+`computes_of_callsReturnOwned` (`Simulation.Header.Inline.CallSiteOwned`) for it.
 
 * `GlobalRead.function`: a symbol of the global environment read at a function type is the
   pointer to its block, in every memory.

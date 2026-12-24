@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.Clight
-import CertiLean.EmitC.Utf8
+import CertiLean.Base.Utf8
 
 /-!
 # Typed surface C used by the emitter proof

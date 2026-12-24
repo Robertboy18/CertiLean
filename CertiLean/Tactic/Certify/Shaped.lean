@@ -4,23 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.CountedShaped
-import CertiLean.EndToEnd.Closing.CountedShapedLinked
-import CertiLean.EndToEnd.Closing.CountedShapedNonTail
+import CertiLean.EndToEnd.Closing.Counted.Shaped
+import CertiLean.EndToEnd.Closing.Counted.ShapedLinked
+import CertiLean.EndToEnd.Closing.Counted.ShapedNonTail
 import CertiLean.EndToEnd.Closing.ClaimedTyped
-import CertiLean.EndToEnd.Closing.CountedScalarShaped
-import CertiLean.EndToEnd.Closing.CountedScalarShapedModule
-import CertiLean.EndToEnd.Closing.CountedTyped
+import CertiLean.EndToEnd.Closing.Counted.ScalarShaped
+import CertiLean.EndToEnd.Closing.Counted.ScalarShapedModule
+import CertiLean.EndToEnd.Closing.Counted.Typed
 import CertiLean.EndToEnd.Closing.FieldShaped
-import CertiLean.EndToEnd.Closing.ScalarShaped
-import CertiLean.EndToEnd.Closing.ShapedLinked
+import CertiLean.EndToEnd.Closing.Scalar.Shaped
+import CertiLean.EndToEnd.Closing.Shaped.Linked
 import CertiLean.EndToEnd.Closing.Typed
 import CertiLean.Tactic.Certify.Calls
 import CertiLean.Tactic.Certify.Counted
-import CertiLean.Tactic.Certify.CountedReads
+import CertiLean.Tactic.Certify.Counted.Reads
 import CertiLean.Tactic.Certify.Module
 import CertiLean.Tactic.Certify.SelfTail
-import CertiLean.Tactic.Certify.ShapedCandidate
+import CertiLean.Tactic.Certify.Shaped.Candidate
 
 /-!
 # The shaped route of `certilean`

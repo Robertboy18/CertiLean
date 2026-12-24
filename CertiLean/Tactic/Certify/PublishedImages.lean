@@ -1,7 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.GroundPublished
+import CertiLean.Tactic.Closing.GroundPublished
 import CertiLean.Tactic.Certify.Decision
 
 /-!

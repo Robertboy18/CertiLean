@@ -22,8 +22,8 @@ premise on the memory or on the arguments is left.
 * `extended` writes an array and reads a cell. It reads no scalar field, and its claim is at
   `scalars = false`.
 
-The route fills no cell of `paired`: the initializer builds a constructor with 16 scalar bytes, whose
-scalar area `lean_alloc_ctor` leaves undefined, beside a read of a scalar field in the function.
+The initializer of `paired` writes both words of a 16-byte scalar area. This covers the
+uninitialized words of the fresh allocation before the function reads a scalar field.
 -/
 
 namespace CertiLeanTest.Certify.FilledScalars
@@ -99,7 +99,7 @@ run_meta
     let run := CertiLeanCertify.initializersRun env claim
     unless run.size == cells do throwError "{f}: initializers {run}"
 
-/-! ## Rejection -/
+/-! ## Full-word initialization -/
 
 /-- An object field and 16 scalar bytes. -/
 structure Two where
@@ -138,11 +138,16 @@ def fillText (f : Name) : Elab.Term.TermElabM Unit := do
 #guard_msgs in
 #eval fillText ``extended
 
-/--
-info: the counted route has no case for a constructor with a `size_t` field or more than 7 scalar
-bytes beside reads of scalar fields, in CertiLeanTest.Certify.FilledScalars.two:
--/
-#guard_msgs (whitespace := lax, substring := true) in
+/-- info: the cells of CertiLeanTest.Certify.FilledScalars.paired can be filled, scalars := true -/
+#guard_msgs in
 #eval fillText ``paired
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean paired
+
+example := (paired.certified.refines_initial_cells :
+  CountedEvaluatedCellRuns _ _ _ _ _ _ _ paired.certified.once_units _ _ _ _ _ _ _ _
+    false false true)
 
 end CertiLeanTest.Certify.FilledScalars

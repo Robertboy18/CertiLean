@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Runtime.Header.Inline.CallSite
 import CertiLean.Simulation.Concrete.IsScalar
-import CertiLean.Tactic.Header.Basic
+import CertiLean.Simulation.Rows.Basic
 import CertiLean.Tactic.Axioms
 
 /-!

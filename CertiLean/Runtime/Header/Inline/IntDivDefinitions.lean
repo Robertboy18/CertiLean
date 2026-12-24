@@ -36,7 +36,7 @@ converts (lean.h:2032-2033, 2113-2114); the remainders read them with `lean_scal
 and `n / d` at `int64_t` are defined on every nonzero divisor: `-2 ^ 31 / -1` is `2 ^ 31`, which
 `lean_int64_to_int` passes to `lean_big_int64_to_int`.
 
-This module holds definitions only; `Tactic.Header.IntDivision` states the executions of the four
+This module holds definitions only; `Contract.Rows.Int.Division` states the executions of the four
 functions on small tagged words. The functions are in the form before
 `SimplLocals` (Clight1), as CompCert 3.18's `clightgen` translates the C text: the parameters and
 the locals of both branches are variables in memory (`DivisionIdentifiers`, `Division.variables`),

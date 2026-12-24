@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Total
+import CertiLean.EndToEnd.Certify.Total
 
 /-!
 # Texts and diagnostics of the selection phase
@@ -448,7 +448,7 @@ The comparisons `Nat.decEq`, `Nat.decLt`, `Nat.decLe`, `Int.decEq`, `Int.decLt` 
 of the contract registry (`CallResultType.contractNames`) are externs that
 `CallResultType.checkExtern` accepts, whose inline `lean.h` functions `lean_nat_dec_eq`,
 `lean_nat_dec_lt`, `lean_nat_dec_le`, `lean_int_dec_eq`, `lean_int_dec_lt` and `lean_int_dec_le`
-call the runtime functions with contracts (`Runtime.Contract`). A lowered unit that declares these
+call the runtime functions with contracts (`Simulation.Contract`). A lowered unit that declares these
 functions defines them, with their compare bodies, `lean_is_scalar` and for the `Int` orders
 `lean_scalar_to_int` (`ToClight.natCompareBodies`; `lean_nat_big_eq`, `lean_nat_big_lt`,
 `lean_nat_big_le`, `lean_int_big_eq`, `lean_int_big_lt`, `lean_int_big_le` and the header's

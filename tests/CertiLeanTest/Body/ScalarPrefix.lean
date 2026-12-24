@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ScalarPrefix
+import CertiLean.EndToEnd.Closing.Scalar.Prefix
 
 /-!
 # A spine prefix of a join declaration and a byte read

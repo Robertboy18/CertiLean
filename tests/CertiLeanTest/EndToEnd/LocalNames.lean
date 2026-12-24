@@ -4,17 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.CallChain.Leaf
-import CertiLean.EndToEnd.FieldOf.Field
-import CertiLean.EndToEnd.WrapOf.Callee
+import CertiLeanExamples.CallChain.Leaf
+import CertiLeanExamples.FieldOf.Field
+import CertiLeanExamples.WrapOf.Callee
 import CertiLeanTest.EndToEnd.ToneOf.Callee
-import CertiLean.EndToEnd.EmptyByte
-import CertiLean.EndToEnd.KeepOpt
-import CertiLean.EndToEnd.MkPair32
-import CertiLean.EndToEnd.FirstExport.Execution
+import CertiLeanExamples.EmptyByte
+import CertiLeanExamples.KeepOpt
+import CertiLeanExamples.MkPair32
+import CertiLeanExamples.FirstExport.Execution
 import CertiLeanTest.EndToEnd.JoinLit.Execution
-import CertiLean.EndToEnd.FlipLoop.Execution
-import CertiLean.EndToEnd.ShiftLoop.Execution
+import CertiLeanExamples.FlipLoop.Execution
+import CertiLeanExamples.ShiftLoop.Execution
 import CertiLean.EndToEnd.ParameterEntry
 import CertiLean.EndToEnd.Call.Helpers
 

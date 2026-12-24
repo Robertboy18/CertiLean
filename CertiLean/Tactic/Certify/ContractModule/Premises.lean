@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.ContractModule.TailClaim
-import CertiLean.Tactic.Certify.WarmModule
+import CertiLean.Tactic.Certify.Warm.Module
 
 /-!
 # The premises of the claim of the contract module route

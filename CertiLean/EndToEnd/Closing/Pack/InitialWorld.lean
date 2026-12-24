@@ -2,8 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Closing.Pack.World
-import CertiLean.Tactic.Certify.ArrayPersistent.PushWorld
-import CertiLean.Tactic.Certify.ArrayPersistent.StaticEmpty
+import CertiLean.EndToEnd.Certify.ArrayPersistent.PushWorld
+import CertiLean.EndToEnd.Certify.ArrayPersistent.StaticEmpty
 
 /-! Construct the initial source heap from the program's static globals. -/
 

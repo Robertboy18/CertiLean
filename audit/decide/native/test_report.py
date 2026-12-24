@@ -43,6 +43,13 @@ class PartialResultsTest(unittest.TestCase):
         before = next(l for l in self.section([proved]).splitlines() if "before, from C code" in l)
         self.assertTrue(before.endswith("| 0 (0%) | 0 | - | - |"), before)
 
+    def test_new_times_are_separate(self):
+        record = next(r for r in self.certified if r["outcome"] == "proved")
+        section = self.section([dict(record, cpu="second processor")])
+        self.assertIn("second processor", section)
+        row = next(line for line in section.splitlines() if "now (" in line)
+        self.assertTrue(row.endswith("| - | - |"), row)
+
     def test_no_goal(self):
         # No goal measured yet, and only a goal that no proof reaches.
         self.assertEqual(self.section([]), "")

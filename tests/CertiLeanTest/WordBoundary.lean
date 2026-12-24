@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.WordBoundary
+import CertiLean.Program.WordBoundary
 import CertiLean.Simulation.Let.Word
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
+
+/-! # Word boundaries in generated code -/
 
 namespace CertiLeanTest.WordBoundary
 

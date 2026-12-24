@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The wrapper route over a callee of the join route with call, field and unbox `let`s
@@ -22,8 +23,8 @@ callee of `pickField` reads the field of the `some` arm, unboxes it at `UInt32` 
 `UInt32.toUInt64`, and `pickField` is certified too. The route covers every body of this form;
 these are three examples.
 
-`pickWide` stays rejected: the callee unboxes the field at `UInt64`, a type that the unbox `let`s
-of the route do not take (`ScalarUnbox.check`).
+`pickWide` unboxes a `UInt64` on the heap. Keep the earlier rejection and check the counted
+certificate for the wrapper and its callee.
 -/
 
 set_option linter.unusedVariables false
@@ -69,6 +70,10 @@ def pickWide (x : Option UInt64) (flag : Bool) : UInt64 :=
 /--
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.WrapperJoin.pickWide (witness hole, without node checks): let _x.11 := CertiLeanTest.Certify.WrapperJoin.pickWide._redArg x.9; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
+#guard_msgs (drop warning, all) in
+certilean_before_passes pickWide
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pickWide
 

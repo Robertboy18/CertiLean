@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLeanTest.Heap.FieldOf
-import CertiLean.Simulation.Concrete.Heap.ModuleClaim
+import CertiLean.Simulation.Concrete.Heap.Module.Claim
 import CertiLean.Source.ClaimExternal
 
 /-!

@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.CoveredRead
-import CertiLean.EndToEnd.FirstExport.Certificate
-import CertiLean.Simulation.Concrete.Heap.CoveredReadModule
+import CertiLean.Simulation.Concrete.Body.Covered.Read
+import CertiLeanExamples.FirstExport.Certificate
+import CertiLean.Simulation.Concrete.Heap.Covered.ReadModule
 import CertiLean.Simulation.Concrete.Heap.PersistentReadModule
 
 /-!

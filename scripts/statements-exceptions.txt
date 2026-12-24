@@ -26,7 +26,7 @@ CertiLean.CompCert.V318.Concrete.Runtime.CountedDropFrees: a new switch `contain
 CertiLean.CompCert.V318.Concrete.Runtime.CountedDropFrees.of_released: the tie `ReleasedTie` changed in both directions. It is weaker: a release may also free arrays, thunks and references whose words are at their blocks, so the conclusion is at `containers := true`. It is stronger: the capacity word of every counted string and scalar array can be read, and the block has the size computed from it; the old rule was wrong outside it. Lost: the conclusion at `containers := false`, which the old tie gave because it let no release free an array, a thunk or a reference; and the invariant after the drop is a parameter of its own (`after`); the old statement is the case `after = invariant`
 CertiLean.CompCert.V318.Concrete.Runtime.CountedDropSites: a new switch `containers` (arrays, thunks and references whose words are at their blocks), off by default; with it off this is the old definition
 CertiLean.CompCert.V318.Concrete.Runtime.CountedDropSites.sub: holds at both values of the new switch `containers` (arrays, thunks and references whose words are at their blocks); the old statement is the instance `containers := false`
-CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.decStep: holds at both values of the new switch `containers` (arrays, thunks and references whose words are at their blocks); the old statement is the instance `containers := false` at `scalars := false`; at `scalars := true` it is not the old statement: the premise `PayloadHeaders` is stronger (the capacity word of every counted string and scalar array can be read, and the block has the size computed from it); the old rule was wrong outside it; then takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
+CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.decStep: holds at both values of the new switch `containers` (arrays, thunks and references whose words are at their blocks); the old statement is the instance `containers := false` at `scalars := false`; at `scalars := true` it is not the old statement: the premise `PayloadHeaders` is stronger (the capacity word of every counted string and scalar array can be read, and the block has the size computed from it); the old rule was wrong outside it; then takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance. Holds for every exclusion list of the counted run, including [].
 CertiLean.CompCert.V318.Concrete.Runtime.DecRef.exists_decRefCascadeExecution: the premise `ReleaseReady` is now the weaker `ReleaseKinds` (`ReleaseReadyExcept.kinds`), so the old statement is a corollary
 CertiLean.CompCert.V318.Concrete.Runtime.DecRef.exists_decRefCascadeExecution_of_certificate: the premise `ReleaseReady` is now the weaker `ReleaseKinds` (`ReleaseReadyExcept.kinds`), so the old statement is a corollary
 CertiLean.CompCert.V318.Concrete.Runtime.DecRef.exists_decRefColdExecution_of_certificate: the premise `ReleaseReady` is now the weaker `ReleaseKinds` (`ReleaseReadyExcept.kinds`), so the old statement is a corollary
@@ -55,14 +55,14 @@ CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.LinkedSpecialRelea
 CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.LinkedSpecialRelease.simulate: the conclusion also gives `SizedBlock`, the premise that `ScalarRelease.intro` and `LinkedSpecialRelease.intro` have now; the old rule was wrong outside it: the runtime reads the capacity word at byte 16 for the size that it passes to `mi_free_size`, so on a block without this word the C code reads out of bounds
 CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.ScalarRelease.intro: one more premise, `SizedBlock`: a string or a scalar array has its capacity word, and the block has the size computed from it; the old rule was wrong outside it: the runtime reads the capacity word at byte 16 for the size that it passes to `mi_free_size`, so on a block without this word the C code reads out of bounds
 CertiLean.CompCert.V318.Concrete.Runtime.ReleasedObjects.keepsAllocation: the new object may also be an array, a thunk or a reference whose words are at its block (`containers`); at `containers := false`, the default, this is the old text, but the tie `ReleasedObjects` in it is weaker than at the base: it also admits counted arrays, thunks and references whose words are at their blocks; the old statement, at the old tie, is `State.ReleasedHeap.keepsAllocation` with `arrays` and `thunks` off
-CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.mk: has one more switch, `writes`, for the calls that write into an array in place; off by default; the old constructor is `switches` in tests/CertiLeanTest/Certify/RouteWrites.lean
+CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.mk: the writes, stringWrites and floats switches default to false. The six-switch constructor is switches in tests/CertiLeanTest/Certify/RouteWrites.lean
 CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh: a new switch `containers` (arrays, thunks and references whose words are at their blocks), off by default; with it off and `need.drops` off this is the old definition; with `need.drops` on the field `scalarHeaders` is stronger than at the base (`SpecialHeader`: the capacity word of a counted string or scalar array can be read, and the block has the size computed from it); the old rule was wrong outside it
-CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.mk: has one more condition, `arrayWrites`: with the new switch `writes` a new array that has a count can be written at its block; at `writes := false`, and for every object that is no array, it asks nothing. The old constructor is proved as `fresh` in tests/CertiLeanTest/Certify/RouteWrites.lean
-CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.exists_containerRelease: the release witness proves the extra arrayWrites condition both before and after release. The other six switches and every heap and release fact are unchanged
-CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.exists_every_kind: the example has the new switch `writes` on as well, so its tie holds more than the old one. The old example is proved from it as `everyKind` in tests/CertiLeanTest/Certify/RouteWrites.lean
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.mk: writes, stringWrites with drops and floats respectively require writable arrays, string capacity and storage, and binary64 loads for a fresh payload of the corresponding kind. With the switches off the earlier constructor is fresh in tests/CertiLeanTest/Certify/RouteWrites.lean ByteSpace and ByteOwner are vacuous with byteWrites off.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.exists_containerRelease: the release witness meets the added array and string write conditions before and after release. The floats switch is off and all original facts still hold
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.exists_every_kind: the witness also meets the array and string write conditions. The floats switch is off. The earlier witness follows as everyKind in tests/CertiLeanTest/Certify/RouteWrites.lean
 CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.keepsAllocation: the text names the arguments of `RouteTie.Fresh`, which has a new last argument; at `containers := false`, the default, and `need.drops` off this is the old statement; with `need.drops` on the tie differs from the base in both directions: it also admits counted arrays, thunks and references whose words are at their blocks, and it asks more of counted strings and scalar arrays, as `RouteTie.Fresh` does (the capacity word can be read, and the block has the size computed from it); the old rule was wrong outside it
-CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.mk: has one more part, `arrayWrites`: with the new switch `writes` every array that has a count can be written at its block; at `writes := false` the part asks nothing and the tie is the old one. The old constructor is proved as `tie` in tests/CertiLeanTest/Certify/RouteWrites.lean
-CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.withoutScalars: has the new switch `writes` of `RouteNeeds`, off by default; at `writes := false` it is the old statement, proved as `withoutScalars` in tests/CertiLeanTest/Certify/RouteWrites.lean
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.mk: writes requires writable counted arrays. With drops and stringWrites, strings need recorded capacity and counted strings need writable storage. With floats, floating point arrays need a binary64 payload tie. With all three switches off the earlier constructor is tie in tests/CertiLeanTest/Certify/RouteWrites.lean ByteSpace and ByteOwner are vacuous with byteWrites off.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.withoutScalars: has the new switch `writes` of `RouteNeeds`, off by default; at `writes := false` it is the old statement, proved as `withoutScalars` in tests/CertiLeanTest/Certify/RouteWrites.lean Clearing scalars preserves byteWrites, which defaults to false.
 CertiLean.CompCert.V318.Concrete.Runtime.SelfTailCallee.countedDropsMembersArrayCallRefinesAtCalls: holds for every precondition with `DropsPre`; at `countedBigArguments` and `countedCallIds` (`countedBigArguments_dropsPre`) it is the old statement
 CertiLean.CompCert.V318.Concrete.Runtime.SelfTailCallee.countedMembersArrayCallRefinesAtCalls: the premise that every dropped local reads a big number is now the weaker `CountedDropFrees` of each (`CountedDropFrees.of_mpz`), and `KeepsJump` the weaker `KeepsJumpUp` (`KeepsJump.up`); then holds at both values of the new switch `containers` (arrays, thunks and references whose words are at their blocks); the old statement is a corollary of the instance `containers := false` at `scalars := false`; at `scalars := true` it is not the old statement: the premise `PayloadHeaders` is stronger (the capacity word of every counted string and scalar array can be read, and the block has the size computed from it); the old rule was wrong outside it
 CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.iff_of_eq: two more premises, each asked only of the kinds whose release reads the word, because the header of these kinds includes `sized`: `capacityEq` of a string, an array and a scalar array, `otherEq` (`m_other`) of a scalar array; for every other kind `nofun` proves them, which is their default, so for a big number this is the old statement; the old rule was wrong outside it: the runtime reads the capacity word at byte 16 for the size that it passes to `mi_free_size`, so on a block without this word the C code reads out of bounds
@@ -70,7 +70,7 @@ CertiLean.CompCert.V318.Concrete.Runtime.SpecialHeader.mk: one more field, `size
 CertiLean.CompCert.V318.Concrete.Runtime.TableCallsRefineAt.of_kept: takes the reading of array and string objects as an instance (`ObjectReading`); at `ObjectReading.strict`, the only instance, it is the old statement
 CertiLean.CompCert.V318.Concrete.Runtime.exists_exclusiveCall: deleted; in the closure order of Lean 4.37 its statement is the case `extra := []` of `exists_exclusiveCallWith`
 CertiLean.CompCert.V318.Concrete.Runtime.exists_sharedCall: deleted; in the closure order of Lean 4.37 its statement is the case `extra := []` of `exists_sharedCallWith`
-CertiLean.EndToEnd.ReachedFrom.routeTie: has the new switch `writes` of `RouteNeeds`, off by default; at `writes := false` it is the old statement, proved as `reached` in tests/CertiLeanTest/Certify/RouteWrites.lean
+CertiLean.EndToEnd.ReachedFrom.routeTie: has the new switch `writes` of `RouteNeeds`, off by default; at `writes := false` it is the old statement, proved as `reached` in tests/CertiLeanTest/Certify/RouteWrites.lean Clearing scalars preserves byteWrites, which defaults to false.
 CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt: the optional predicate for string and thunk representations defaults to RouteStrings. Choosing StringsDefined recovers the array-only condition
 CertiLean.Runtime.State.ReleasedHeap.keepsAllocation: replaced by `State.ReleasedHeap.insert`, the same fact at one heap for every flag, which needs no state relation and no memory; `ReleasedObjects.keepsAllocation` is the law of an allocation for the tie of the route. The old statement is proved from it as `releasedHeap` in tests/CertiLeanTest/Certify/RouteWrites.lean
 CertiLean.Tactic.Certify.Assumed.holdsArray: meta code: replaced by `Assumed.holds`, which searches for any list of types, visits each type once and answers `true` when it cannot tell
@@ -383,14 +383,14 @@ CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntOfNat.Slice.lp64: the progr
 CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntOfNat.Slice.mk: the program may define `lean_unbox` or declare it (`UnboxMember`); a declaration, the old premise, is one of the two cases
 CertiLean.CompCert.V318.Concrete.Runtime.Contract.IntOfNat.Slice.unboxMember: the program may define `lean_unbox` or declare it (`UnboxMember`), so a slice exists for both headers
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.keeps: asks only `TieSteps` of the tie, which `TieKeeps` extends
-CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.letStep: the tie need not keep every constructor, only that of the `let` (`constructors`); `TieKeeps.keepsConstructor` gives it at every constructor, so the old statement is a corollary
+CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.letStep: the tie need not keep every constructor, only that of the `let` (`constructors`); `TieKeeps.keepsConstructor` gives it at every constructor, so the old statement is a corollary. Derives nonmembership from the existing value check. A run covering all runtime calls supplies the required refinements for any subset.
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.mk: asks only `TieSteps` of the tie, which `TieKeeps` extends; then its field on byte arrays is stated for every runtime table, and its calls are named by `Primitives.withTables`
 CertiLean.CompCert.V318.Concrete.Runtime.KeepsRouteStep.constructorLet: replaced by `KeepsRouteStep.keepsConstructor`, the same fact as a `KeepsConstructor`
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady: takes the switches of the scalar reads and of the closures (`scalars`, `closures`); with both off it is the old statement
 CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.map: takes the switches of the scalar reads and of the closures (`scalars`, `closures`); with both off it is the old statement; the primitives may have different applications of closures
-CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.moduleCallRunOn: takes the switches of the scalar reads and of the closures (`scalars`, `closures`); with both off it is the old statement; the tie needs the scalar areas only for `scalars`, and the arities of the partial applications are any table (`globals`), before that of the module; then its premise on the calls of the tables is `TablesRefineAt`, for all tables; before it named the `Array` table and the `Nat` functions
-CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.recursive: takes the switches of the scalar reads and of the closures (`scalars`, `closures`); with both off it is the old statement
-CertiLean.CompCert.V318.Concrete.Runtime.RouteProfile.mk: the profile has two more optional facts, the scalar getters and the headers of `lean_apply_n`; without them it is the old profile; then has the field `smallTags`, by default `none`: without it the check takes no default arm on an object, as before
+CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.moduleCallRunOn: takes the switches of the scalar reads and of the closures (`scalars`, `closures`); with both off it is the old statement; the tie needs the scalar areas only for `scalars`, and the arities of the partial applications are any table (`globals`), before that of the module; then its premise on the calls of the tables is `TablesRefineAt`, for all tables; before it named the `Array` table and the `Nat` functions. Only runtime calls admitted by the existing body check need refinements. Refinements for all calls still suffice.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteBodyReady.recursive: takes the switches of the scalar reads and of the closures (`scalars`, `closures`); with both off it is the old statement. Only runtime calls admitted by the existing body check need refinements. Refinements for all calls still suffice.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteProfile.mk: the scalar getters, application headers, smallTags and objectUnboxes are optional facts. With objectUnboxes absent the check still rejects heap unboxes.
 CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness.check: takes the switches of the scalar reads and of the closures (`scalars`, `closures`); with both off it is the old statement
 CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness.checkArms: takes the switches of the scalar reads and of the closures (`scalars`, `closures`); with both off it is the old statement
 CertiLean.CompCert.V318.Concrete.Runtime.RouteWitness.checkArms_sound: takes the switches of the scalar reads and of the closures (`scalars`, `closures`); with both off it is the old statement
@@ -440,7 +440,7 @@ CertiLean.EndToEnd.ClosureEntryReached.routeTie: the reached memories may now ha
 CertiLean.EndToEnd.ClosureEntryReached.tieReady: the reached memories may now have stores into the scalar areas, so the premise, asked only of a tie with `scalars`, is that these areas are filled (`ScalarHeapReady`), not that the constructors are narrow; without `scalars`, the only case that was used, it is the old statement
 CertiLean.EndToEnd.ClosureStaticReached.routeTie: the reached memories may now have stores into the scalar areas, so the premise, asked only of a tie with `scalars`, is that these areas are filled (`ScalarHeapReady`), not that the constructors are narrow; without `scalars`, the only case that was used, it is the old statement
 CertiLean.EndToEnd.CountedReachedRun.of_routeTie: takes a tie without `scalars` (`noScalars`), the only case that was used, where it is the old statement; `RouteWarmModuleCallRefinesAt.runFrom` is the claim for bodies that read scalar fields
-CertiLean.Tactic.Certify.CountedRoute.addBodyReady: meta code: takes the use of closures by the module (`ClosureUse`), and the switches `externs` and `smallTags`
+CertiLean.Tactic.Certify.CountedRoute.addBodyReady: meta code: takes the use of closures by the module (`ClosureUse`), and the switches `externs` and `smallTags`. The proof generator uses an explicit list of excluded names for both the table and the body checks.
 CertiLean.Tactic.Certify.CountedRoute.certify: takes how to run its optional claims (`optional`)
 CertiLean.Tactic.Certify.CountedRoute.namesOf: replaced by `CountedRoute.bindersOf`, which gives the types too
 CertiLean.Tactic.Certify.CountedRoute.tablesCallee: takes the variables of the caller as one array
@@ -883,15 +883,15 @@ CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.arrays: takes a `JoinedCalle
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.baseContext_eq: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.bytes: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance; then the field is now `runtimeCalls`, for every runtime table; the old one is the case `.bytes`
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.closed: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance; then the four tables of calls are named by `Primitives.withTables`
-CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.compatibility: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
-CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.directContext_eq: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
+CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.compatibility: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance. Holds for every exclusion list of the counted run, including [].
+CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.directContext_eq: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance. Holds for every exclusion list of the counted run, including [].
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.entries: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.exacts: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.filled: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
-CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.incStep: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
+CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.incStep: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance. Holds for every exclusion list of the counted run, including [].
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.keepsIncrement: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.keepsPreserve: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
-CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.namesNodup: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
+CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.namesNodup: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance. Holds for every exclusion list of the counted run, including [].
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.nats: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.onceReads: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.placed: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
@@ -903,7 +903,7 @@ CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.valueTyped: takes a `JoinedC
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.withinAssign: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.withinEntry: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
 CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.withinExisting: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
-CertiLean.CompCert.V318.Concrete.Runtime.CountedRun: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance
+CertiLean.CompCert.V318.Concrete.Runtime.CountedRun: takes a `JoinedCallee`, which `GeneratedCallee` extends, so the old statement is an instance. Runtime refinements are indexed by the names excluded at full applications. With [] the extra nonmembership holds for every operation.
 CertiLean.CompCert.V318.Concrete.Runtime.CountedScalarShapedReady.countedScalarShapedCallRefines: the same statement: a field of a `GeneratedCallee` is now read from the `JoinedCallee` that it extends
 CertiLean.CompCert.V318.Concrete.Runtime.CountedScalarShapedReady.moduleCallRefines_of_calls: the same statement: a field of a `GeneratedCallee` is now read from the `JoinedCallee` that it extends
 CertiLean.CompCert.V318.Concrete.Runtime.CountedScalarShapedReadyAt.countedRecursive: the same statement: a field of a `GeneratedCallee` is now read from the `JoinedCallee` that it extends
@@ -1388,9 +1388,9 @@ CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.readDropCallRefines: the same 
 CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.readDropCallRefinesAt: the same statement: a field of a `GeneratedCallee` is now read from the `JoinedCallee` that it extends
 CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.readDropCallRefinesWith: the same statement: a field of a `GeneratedCallee` is now read from the `JoinedCallee` that it extends
 CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.releasedModuleCallRefinesOver_linked: the same statement: a field of a `GeneratedCallee` is now read from the `JoinedCallee` that it extends
-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.routeBuiltModuleCallRefines_linked: without the hypothesis that the parameters of a member have different names, which the entry checks of its callee give; then stated for both values of the switches `externs` and `smallTags`; the old statement is the case where both are `false`
-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.routeClosuresModuleCallRefines_linked: without the hypothesis that the parameters of a member have different names, which the entry checks of its callee give; then stated for both values of the switches `externs` and `smallTags`; the old statement is the case where both are `false`
-CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.routeTablesModuleCallRefinesAt_linked: without the hypothesis that the parameters of a member have different names, which the entry checks of its callee give; then stated for both values of the switches `externs` and `smallTags`; the old statement is the case where both are `false`
+CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.routeBuiltModuleCallRefines_linked: without the hypothesis that the parameters of a member have different names, which the entry checks of its callee give; then stated for both values of the switches `externs` and `smallTags`; the old statement is the case where both are `false`. Uses the existing body exclusions in table readiness. Full readiness implies this weaker requirement. The refinement conclusion is unchanged.
+CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.routeClosuresModuleCallRefines_linked: without the hypothesis that the parameters of a member have different names, which the entry checks of its callee give; then stated for both values of the switches `externs` and `smallTags`; the old statement is the case where both are `false`. Uses the existing body exclusions in table readiness. Full readiness implies this weaker requirement. The refinement conclusion is unchanged.
+CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.routeTablesModuleCallRefinesAt_linked: without the hypothesis that the parameters of a member have different names, which the entry checks of its callee give; then stated for both values of the switches `externs` and `smallTags`; the old statement is the case where both are `false`. Uses the existing body exclusions in table readiness. Full readiness implies this weaker requirement. The refinement conclusion is unchanged.
 CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.routeWarmModuleCallRefinesAt_linked: without the hypothesis that the parameters of a member have different names, which the entry checks of its callee give; then now `Closing.Input.routeWarmModuleCallRefinesAt`, over every function map with `RouteFunctions`; the old statement is the instance at `CalleeEntryReady.routeFunctions`; corollary of the new claim at `externs := false`
 CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticCallee: the same statement: a field of a `GeneratedCallee` is now read from the `JoinedCallee` that it extends
 CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticOnceCellsCallRefines: the same statement: a field of a `GeneratedCallee` is now read from the `JoinedCallee` that it extends
@@ -1582,7 +1582,7 @@ CertiLean.CompCert.V318.Concrete.Runtime.Contract.externalCall_stringHash: at ev
 CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.arrayCallsRefineAt: holds at every condition `strings` that follows from `StringsDefined program` (`used`); the old statement is `used := id`
 CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.mk: has the operations that read string objects (`readsStrings`), and `refines` holds at every condition `strings` of the tie that such an operation of the program gives, before at `StringsDefined program` only
 CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.refines: has the operations that read string objects (`readsStrings`), and `refines` holds at every condition `strings` of the tie that such an operation of the program gives, before at `StringsDefined program` only
-CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.tablesRefineAt: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`)
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.tablesRefineAt: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`). An excluded family cannot supply an admitted runtime call. With [] every call matching the erasure mask is admitted.
 CertiLean.EndToEnd.RouteFunctions.mk: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`)
 CertiLean.EndToEnd.RouteFunctions.refines: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`)
 CertiLean.EndToEnd.RouteForeignClosures.mk: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`)
@@ -1590,10 +1590,10 @@ CertiLean.EndToEnd.RouteForeignClosures.runs: the tie of the counted route has t
 CertiLean.EndToEnd.CountedRunsFrom.of_held: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`); then replaced by `RouteWarmModuleCallRefinesAt.runsAfter` at each code map, for every value of the switches `externs`, `smallTags` and `scalars`; the old statement is the case without closures where all three are `false`
 CertiLean.EndToEnd.CellReady.of_route: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`); then at the switches `externs` and `smallTags` of the cell; the old statement is the case where both are `false`
 CertiLean.EndToEnd.RouteTablesModuleCallRefinesOver.filledCellRuns: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`); then replaced by `AfterCells.FromTie.filledCellRuns` at `RouteTablesModuleCallRefinesOver.fromTie`, for every value of the switches `externs`, `smallTags` and `scalars`; before, no body could read a scalar field; the old statement is the case where all three are `false`
-CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt.runFrom: generalized to every string and thunk predicate. With writes off and StringsDefined it gives the six-switch theorem runFrom in tests/CertiLeanTest/Certify/RouteWrites.lean
+CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt.runFrom: generalized to every string and thunk predicate. With writes off and StringsDefined it gives the six-switch theorem runFrom in tests/CertiLeanTest/Certify/RouteWrites.lean Clearing scalars preserves byteWrites, which defaults to false.
 CertiLean.EndToEnd.CountedRunsFrom.of_route: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`); then stated for both values of the switches `externs` and `smallTags`; the old statement is the case where both are `false`
-CertiLean.EndToEnd.Closing.Input.routeTablesModuleCallRefinesAt: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`)
-CertiLean.EndToEnd.Closing.Input.routeWarmModuleCallRefinesAt: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`)
+CertiLean.EndToEnd.Closing.Input.routeTablesModuleCallRefinesAt: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`). Uses the existing body exclusions in table readiness. Full readiness implies this weaker requirement. The refinement conclusion is unchanged.
+CertiLean.EndToEnd.Closing.Input.routeWarmModuleCallRefinesAt: the tie of the counted route has the strings and thunks under `RouteStrings program` in place of `StringsDefined program`; the two agree in a program that defines no function of a runtime table that reads strings (`RouteStrings.stringsDefined`). Uses the existing body exclusions in table readiness. Full readiness implies this weaker requirement. The refinement conclusion is unchanged.
 CertiLean.CompCert.V318.Concrete.Runtime.Header.scalarValues: replaced by `rowValues`; a row may take and return floats: its kinds are `RowKind`, a machine word (`ScalarKind`), a `Float` or a `Float32`; the old statement is the case of words
 CertiLean.Source.ScalarKind.Words: replaced by `RowKind.Words`; a row may take and return floats: its kinds are `RowKind`, a machine word (`ScalarKind`), a `Float` or a `Float32`; the old statement is the case of words
 CertiLean.Source.ScalarKind.words?: replaced by `RowKind.words?`; a row may take and return floats: its kinds are `RowKind`, a machine word (`ScalarKind`), a `Float` or a `Float32`; the old statement is the case of words
@@ -1664,8 +1664,10 @@ CertiLean.Source.Ownership.resultTags_closedCall_model: for a model whose `cases
 CertiLean.Tactic.Certify.CountedRoute.ModuleClaim.mk: meta code: has the switches `externs` and `smallTags`
 CertiLean.Tactic.Certify.CountedRoute.addFilled: meta code: takes the switches `externs` and `scalars`
 CertiLean.Tactic.Certify.CountedRoute.certifyModule: meta code: takes the switches `externs` and `smallTags`
-CertiLean.Tactic.Certify.CountedRoute.fillable: meta code: also returns the switch `scalars`, and no longer rejects a module that reads a scalar field
-CertiLean.Tactic.Certify.CountedRoute.needsOf: meta code: takes the evaluation, for the definitions of the program
+CertiLean.Tactic.Certify.CountedRoute.CellModule.mk: the driver uses InitializerRead for both a direct slot and a once cell
+CertiLean.Tactic.Certify.CountedRoute.CellModule.read: the driver returns the shared InitializerRead metadata for either kind of slot
+CertiLean.Tactic.Certify.CountedRoute.fillable: the driver also returns the scalar switch and accepts an optional module index to order imported definitions before local ones
+CertiLean.Tactic.Certify.CountedRoute.needsOf: Returns the base switches and the byte write flag computed from the active table calls.
 CertiLean.Tactic.Certify.Verdict.TableRoute.mk: meta code: has the table in place of the function that makes its checks
 CertiLean.Tactic.Certify.Verdict.TableRoute.of: meta code: now `TableRoute.of?`, which gives nothing for a table without a route of its own
 CertiLean.Tactic.Certify.Verdict.natExternals: deleted meta code: `Verdict.definitionChecks` makes the checks of the definitions for every table
@@ -1709,6 +1711,11 @@ CertiLean.Tactic.Certify.CountedRoute.build: has an optional `roots` argument fo
 CertiLean.Tactic.Certify.CountedRoute.candidate: has an optional `roots` argument for the requested members. Omitting it recovers the original behavior
 CertiLean.Tactic.Certify.CountedRoute.membersOf: has an optional `roots` argument for the requested members. Omitting it recovers the original behavior
 CertiLean.Tactic.Certify.CountedRoute.untaken?: has an optional `roots` argument for the requested members. Omitting it recovers the original behavior
+CertiLean.Tactic.Certify.certifyRecorded: the optional retry predicate requests additional counted claims and defaults to false
+CertiLean.Tactic.Certify.certifyRecordedWithMembers: the optional retry predicate is passed to the counted search and defaults to false
+CertiLean.Tactic.Certify.graftAudited: the audit checks claims under an optional renaming that defaults to the identity
+CertiLean.Tactic.Certify.graftConstant: recursive copies now honor an optional name map, retaining the original names by default
+CertiLean.Tactic.Certify.withFilledCells: the optional retry predicate extends the initializer search to other counted claims and defaults to false
 CertiLean.Tactic.Decide.Linked.mk: link metadata records redirected calls, added signatures and exported names, and the local signatures to retain when undoing a link
 CertiLean.CompCert.V318.Concrete.Runtime.BodyReadyWith.closureReturnAt: the primitive record update preserves smallTags. Its default false gives the same type with unbounded tags
 CertiLean.CompCert.V318.Concrete.Runtime.BodyReadyWith.closureReturnAtGuarded: the primitive record update preserves smallTags. Its default false gives the same type with unbounded tags
@@ -1861,3 +1868,187 @@ CertiLean.Source.Ownership.Invariant.OwningStep.closedCall: the primitive record
 CertiLean.Source.Ownership.Invariant.bodies_fields: the primitive record update preserves smallTags. Its default false gives the same type with unbounded tags
 CertiLean.Source.Ownership.Invariant.bodies_fieldsAt: the primitive record update preserves smallTags. Its default false gives the same type with unbounded tags
 CertiLean.closeCallsAt_heapBelowNextWith: the primitive record update preserves smallTags. Its default false gives the same type with unbounded tags
+CertiLean.CompCert.V318.Concrete.Runtime.ConstructorLocalBindingExecution.mk: records the readback of the partial last word after the local assignment
+CertiLean.CompCert.V318.Concrete.Runtime.ConstructorClight1SetterStep.mk: carries initialized scalar readback across one object-field assignment
+CertiLean.CompCert.V318.Concrete.Runtime.ConstructorClight1SetterSequenceOutcome.mk: carries initialized scalar readback across the object-field assignments
+CertiLean.CompCert.V318.Concrete.Runtime.ConstructorClight1ReferenceConstructorPrefixOutcome.mk: gives initialized scalar readback for the fresh constructor block
+CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.mk: accepts either checked definition of lean_unbox through NatComparison.UnboxMember, with the former external premise supplied by .external
+CertiLean.CompCert.V318.Concrete.Runtime.Contract.OfNat.Slice.unboxMember: a slice proves the external or inline definition of lean_unbox, and the conversion proofs run the selected definition
+CertiLean.CompCert.V318.Concrete.Runtime.BodyReadyWith.runtimeCall: FamilyOp includes every RuntimeOp through CallFamily.fixed and carries the same row and continuation evidence.
+CertiLean.CompCert.V318.Concrete.Runtime.CountedRun.runtimeCalls: requires runs for each CallFamily, retaining every fixed runtime table and adding system answers.
+CertiLean.CompCert.V318.Concrete.Runtime.PresentedPrimitiveCall.notRuntime: excludes operations of all fixed tables and system answers from the primitive case.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.mem_missing: applies the same missing-symbol check to any CallFamily operation, including fixed tables. Applies to every active runtime family. With [] the activity premise follows by reflexivity. RouteNeeds.missing unfolds to RouteConfig.missing with byteWrites off.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteStrings.stringsDefined: covers string reads in all call families, including those of every fixed table.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable: indexed by CallFamily. The fixed constructor preserves each RuntimeTable and its operations.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.Defined: uses the extended family index. The fixed case carries the original definition check.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.bytes: the index is CallFamily.fixed RuntimeTable.bytes, with the same operation type.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.entries: the contract list is indexed by CallFamily, including the original fixed tables.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.has: the operation is indexed by CallFamily. A fixed table has its original operation type.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.names: the index is CallFamily.fixed RuntimeTable.names, with the same operation type.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.none: the empty table is available at any CallFamily index, including every fixed table.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.numbers: the index is CallFamily.fixed RuntimeTable.numbers, with the same operation type.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.panics: the index is CallFamily.fixed RuntimeTable.panics, with the same operation type.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.readsStrings: classifies string reads of any family operation, specializing to the original fixed table operations.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.scalars: the index is CallFamily.fixed RuntimeTable.scalars, with the same operation type.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTable.writes: the index is CallFamily.fixed RuntimeTable.writes, with the same operation type.
+CertiLean.CompCert.V318.Concrete.Runtime.TablesDefined.mk: checks definitions across CallFamily.all, including all operations of each fixed table. RouteNeeds.missing unfolds to RouteConfig.missing with byteWrites off.
+CertiLean.CompCert.V318.Concrete.Runtime.TablesDefined.of_checks: derives the extended definition checks for all families, including the fixed tables. Checks the missing symbols for all active families. The empty exclusion list keeps the full check. RouteNeeds.missing unfolds to RouteConfig.missing with byteWrites off.
+CertiLean.CompCert.V318.Concrete.Runtime.TablesDefined.runtimeCalls: checks symbol definitions for every call family, including system answers.
+CertiLean.CompCert.V318.Concrete.Runtime.TablesRefineAt.mk: requires refinement of each call family, including all fixed tables.
+CertiLean.CompCert.V318.Concrete.Runtime.TablesRefineAt.of_alone: lifts call refinements over the extended family of tables, with the fixed calls unchanged. Generalized to runtime calls whose names survive a given filter. The empty filter admits every erasure-compatible call.
+CertiLean.CompCert.V318.Concrete.Runtime.TablesRefineAt.runtimeCalls: requires each family to refine its calls, including the original deterministic tables.
+CertiLean.CompCert.V318.Concrete.Runtime.routeTable: selects a table by CallFamily. The fixed cases select the tables of RuntimeTable.
+CertiLean.EndToEnd.StaticHeld.string: also records the capacity word at byte 16. A static string stores its UTF-8 byte size plus one there.
+CertiLean.Runtime.Primitives.call_of_withTables: the call rule applies to any CallFamily operation. CallFamily.fixed recovers each deterministic table.
+CertiLean.Runtime.Primitives.mem_tableNames: the table name characterization ranges over CallFamily.table, which includes every fixed table.
+
+# Runtime families excluded by checked bodies and table lookup proof generation
+CertiLean.CompCert.V318.Concrete.Runtime.TablesRefineAt: Runtime refinements are indexed by the names excluded at full applications. With [] the extra nonmembership holds for every operation.
+CertiLean.CompCert.V318.Concrete.Runtime.ExternsReady: Carries the names excluded by body checks. With [] every family is active and the full definition checks remain.
+CertiLean.CompCert.V318.Concrete.Runtime.TablesDefined: Carries the names excluded by body checks. With [] every family is active and the full definition checks remain.
+CertiLean.CompCert.V318.Concrete.Runtime.ExternsReady.none: Applies for every excluded list, including [], with externs off.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.mem_missing_array: Array operations stay in the missing list independently of exclusions on runtime families. RouteNeeds.missing unfolds to RouteConfig.missing with byteWrites off.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.missing: Takes an optional list of excluded runtime names. Its default [] retains every family.
+CertiLean.CompCert.V318.Concrete.Runtime.TablesRefineAt.of_closedCall: Generalized to runtime calls whose names survive a given filter. The empty filter admits every erasure-compatible call.
+CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.routeFunctions: Takes table readiness for any exclusion list. The empty list requires every family as before.
+CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.routeFunctions_natAbs: Takes table readiness for any exclusion list. The empty list requires every family as before.
+CertiLean.EndToEnd.Closing.Input.routeBuiltModuleCallRefines: Uses the existing body exclusions in table readiness. Full readiness implies this weaker requirement. The refinement conclusion is unchanged.
+CertiLean.EndToEnd.Closing.Input.routeClosuresModuleCallRefines: Uses the existing body exclusions in table readiness. Full readiness implies this weaker requirement. The refinement conclusion is unchanged.
+CertiLean.EndToEnd.Closing.Input.routeModuleCallRefinesOver: Uses the existing body exclusions in table readiness. Full readiness implies this weaker requirement. The refinement conclusion is unchanged.
+CertiLean.EndToEnd.Closing.Input.routeTablesModuleCallRefinesOver: Uses the existing body exclusions in table readiness. Full readiness implies this weaker requirement. The refinement conclusion is unchanged.
+CertiLean.EndToEnd.Closing.Input.routeWarmModuleCallRefinesOver: Uses the existing body exclusions in table readiness. Full readiness implies this weaker requirement. The refinement conclusion is unchanged.
+CertiLean.Tactic.Certify.CountedRoute.tablesDefined: The proof generator uses an explicit list of excluded names for both the table and the body checks.
+CertiLean.Tactic.Certify.CountedRoute.undefinedReason?: The diagnostic takes an optional list of excluded names. Its default [] checks every family.
+CertiLean.Tactic.Certify.Verdict.arrayExternals: The proof generator chooses lookup branches from the evaluation and ordered symbols. The kernel still checks the full lookup in the assembled program.
+CertiLean.Tactic.Certify.Verdict.tableExternals: The proof generator chooses lookup branches from the evaluation and ordered symbols. The kernel still checks the full lookup in the assembled program.
+
+# The cache lookup moved into checkOnceUsing. The public checkOnce signature is unchanged.
+CertiLean.Tactic.Certify.checkOnce.unsafe_1: Replaced by the identically typed checkOnceUsing.unsafe_1 generated for the same environment comparison.
+CertiLean.Tactic.Certify.checkOnce.unsafe_impl_2: Replaced by checkOnceUsing.unsafe_impl_2 with the same private input types and Boolean result.
+
+# RouteConfig extends RouteNeeds. Its coercion uses byteWrites = false, so both new permissions are vacuous.
+CertiLean.CompCert.V318.Concrete.Runtime.CellReady.run: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.FreshAnswers.laws: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.InitializersRun.called: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.InitializersRun.called_after: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.InitializersRun.constants: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.hasArrayCall_eq_true: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.array: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.bigNumber: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.byteArray: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.cell: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.constructor: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.countedArray: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.singleThreadedArray: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.string: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.thunk: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.Fresh.writtenString: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.acceptsCopy: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.arrayCallee_callRunAt: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.arrayLaws: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.assignConstant: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.changeCode: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.exclusiveHeader: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.exists_bigNumber: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.exists_coldRelease: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.exists_string: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.fillCell: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.fillResult: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.keeps: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.keepsAllocationWith: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.keepsErase: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.keepsInsert: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.keepsJump: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.keepsReplacement: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.markPersistent: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.markReady: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.markRun: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.marksBlock: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.mpzHeaders: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.of_objects: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.readsString: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.ready_empty: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.recount: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.reenter: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.releasedTie: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.releasesObjects: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.step: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.stringLaws: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.stringWriteLaws: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.RouteTie.tableKeeps: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.CompCert.V318.Concrete.Runtime.TieHeld.caller: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.AfterCells.FromTie: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.AfterCells.FromTie.constantsAt: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.AfterCells.FromTie.filledCellRuns: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.AfterCells.FromTie.filledConstantRuns: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.AfterCells.FromTie.filledConstants: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.AfterCells.FromTie.filledRunsAt: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.AfterCells.FromTie.staticConstantRuns: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.AfterCells.FromTie.staticFilledRuns: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.AfterCells.closures: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.AppliesFirst.not_foreignClosures: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.Closing.Input.ClosureCalleeReady: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.Closing.Input.staticWorld_routeTie: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.GroundValueInitialWorld.routeTie: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.HeaderRouteBuiltModuleCallRefines.staticRuns: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines.reachedRunsAt: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines.reachedRuns_uniform: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines.staticRuns: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines.staticRuns: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.HeaderWorld: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.ReachedPremise: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.ReachedPremise.complete: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.ReachedPremise.completeFrom: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.ReachedPremise.of_noScalars: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.ReachedPremise.scalarsFilled: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteBuiltModuleCallRefines.fromTie: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteClosuresModuleCallRefines.fromTie: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteClosuresModuleCallRefines.uniform: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteForeignClosures: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteForeignClosures.at: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteForeignClosures.none: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteForeignClosuresAt: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteForeignClosuresAt.except: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteForeignClosuresAt.none: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteFunction.Certified: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteFunction.Refines: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteFunctions: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteFunctions.natAbs: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteFunctions.nested: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteFunctions.or: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteFunctions.restrict: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteFunctions.withoutTables: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteTablesModuleCallRefinesOver.fromTie: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt.reachedRuns: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt.runsAfter: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteWarmModuleCallRefinesAt.staticRuns: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteWarmModuleCallRefinesOver: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.RouteWarmModuleCallRefinesOver.reachedRuns: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.StaticHeld.fresh: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.StaticPlan.Start.routeTie: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.StaticStart.routeTie: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.StaticWorld.routeTie: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.Named: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.Tables: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.calls: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.callsWith: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.calls_succ: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.closuresRun: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.closuresRunWith: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.not_calls_zero: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.not_foreignClosures: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.ofModule: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.refines: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.refines_member: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.refines_ofModule: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.tables_mono: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.World.tables_transport: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.Tactic.Certify.ByteWrite.keepsBuffer: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.Tactic.Certify.CountedIP.laws: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.Tactic.Certify.CountedRoute.needsExpr: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.Tactic.Certify.CountedRoute.scalarForms: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.Tactic.Certify.RefCall.has: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.Tactic.Certify.RefCall.supports: Specialize RouteConfig to the original read-only byte layout.
+CertiLean.EndToEnd.Examples.identity.certified.moduleName_eq: the recording names its defining module CertiLeanExamples.Examples after the library split. The identity declaration keeps its namespace.

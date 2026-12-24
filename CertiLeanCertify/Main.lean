@@ -4,23 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Decide
-import CertiLean.Tactic.Header.Domain
-import CertiLeanCertify.Blockers
-import CertiLeanCertify.Claim
-import CertiLeanCertify.Controlled
-import CertiLeanCertify.Extern
-import CertiLeanCertify.PublicationRetries
-import CertiLeanCertify.Residual
-import CertiLeanCertify.Statement
-import CertiLeanCertify.TrustPolicy
-import CertiLeanCertify.Report
-import CertiLeanCertify.Selection
+import CertiLeanCertify.Preparation
 
 /-!
 # `lake exe certify`
 
-`lake exe certify [--json] [--statements] [--strict] [--timings] [--ground] [--ground-batch <n>] [--blockers]
+`lake exe certify [--json] [--statements] [--strict] [--timings] [--world] [--ground] [--ground-batch <n>] [--blockers]
 [--functions FILE | --shard I/N] [--auxiliaries] [--linked-heartbeats <n>] [--cells-heartbeats <n>] [--package <Package>] <Module>`
 elaborates
 the source of the module `<Module>` (found under the working directory, then `tests/`, then the
@@ -93,8 +82,9 @@ as it does the functions of the module that the function calls. No check compare
 the C code that the modules of the callees compiled (an `.olean` stores no impure body), so such a
 certificate says nothing about the object code of those modules.
 
-A certified function that reads once cells also gets the claim from its filled once cells when the
-counted route states it (`Tactic.Certify.withFilledCells`). That step has an account of its own: its
+A conditional verdict also gets the counted claims when available. A reader of once cells gets
+the claim from its filled cells when the counted route states it (`Tactic.Certify.withFilledCells`).
+That step has an account of its own: its
 heartbeats count neither in the costs of the function nor toward `--linked-heartbeats` or
 `--publication-budget`, so the verdict of the decision and its cost are those without the step. Its
 limit (`--cells-heartbeats <n>`, in thousands, default 4000000, 0 for no limit but the one of the
@@ -279,7 +269,7 @@ gets the number of nodes of its impure LCNF body and the cost of every step
 (`StepCost`): wall-clock milliseconds, heartbeats, the kernel's share of both,
 and the size of the declarations the step adds; in the plain output as a line
 `costs: ...` after the function's line, in JSON as the fields `nodes` and
-`costs`, and apart from the total the cost of the step for the claim from the filled once cells
+`costs`, and apart from the total the cost of the additional counted claims
 (`Certified.cells?`, in JSON the field `cellsCost`; the field `cellsHeartbeats`, and a line after a
 rejection, give the heartbeats of all such steps); and the standard error gets a line
 `certify: elaborated <Module> in <ms> ms` after the elaboration of the module, followed by a line
@@ -315,8 +305,10 @@ alone. With `--timings` the standard error gets a line
 
 `--functions FILE` selects one function name per line (unknown or ambiguous names are errors).
 `--shard I/N` selects rows I, I+N, … in one-based report order. The two options are exclusive.
-Each run checks the whole module and its trust policy. With `--blockers`, each includes the full
-auxiliary list. Counts and `--strict` concern the selected rows and the module's trust policy.
+A compiler body explicitly selected by name gets an ordinary function row, including the linked
+retry when applicable. Each run checks the whole module and its trust policy. With `--blockers`,
+the auxiliary list includes all bodies without a function row in the unfiltered inventory.
+Counts and `--strict` concern the selected rows and the module's trust policy.
 The driver also decides the targets of selected functions with `@[implemented_by]`. In a module
 with certificate names, only the decisions tell which declarations are separate rows, so the
 selection there takes place after deciding all functions. Each shard has its own linked publication
@@ -332,6 +324,17 @@ the trusted `@[csimp]` theorems of the module, in JSON as the field
 policy's `extra` is not admitted by an argument `--allow-axiom <name>` (repeatable; the name as
 `toString` or `nameText` prints it). An `--allow-axiom` argument that admits none of `extra` gets a
 line on the standard error.
+
+With `--world`, certify also attempts one counted proof for the module, including boxed
+entries and compiler helpers. A function with a closure hypothesis gets a separate claim
+over the model-callable members of that program when the proof succeeds. Membership does
+not predict which function Lean partially applies. The JSON object `closureWorld` gives
+the claim, world, members, scope and separate premises, including the shared tables even
+when only another member reads closed terms. With `--statements` the role `closureWorld`
+records the theorem in the world environment. The trusted call lists cover ordinary
+entries only and can omit runtime calls of additional members.
+`adapted` records whether the bridge compared adapted declarations. The original claim
+and its closure hypothesis stay unchanged. Selection restricts the report only.
 
 With `--blockers`, a diagnostic that no verdict reads (`Blockers`), the JSON object of each
 function gets the field `blockers`: the nodes of its impure LCNF body, and of the bodies of the
@@ -360,598 +363,6 @@ open CertiLean.EndToEnd
 open CertiLean.Tactic.Certify
 
 namespace CertiLeanCertify
-
-/-- The options of a run. -/
-structure Arguments where
-  selection : Selection String := .all
-  json : Bool := false
-  statements : Bool := false
-  strict : Bool := false
-  timings : Bool := false
-  package? : Option String := none
-  module : Name := .anonymous
-  /-- The names that `--allow-axiom` admits beyond the standard axioms (`TrustPolicy`). -/
-  allowed : Array String := #[]
-  /-- Whether the functions are decided with the option `certified.ground` set (`--ground`). -/
-  ground : Bool := false
-  /-- Whether the JSON report has the blockers of the module route and the auxiliaries
-  (`--blockers`). -/
-  blockers : Bool := false
-  /-- Whether, with `--blockers`, the auxiliaries are decided by certify's routes
-  (`--auxiliaries`). -/
-  auxiliaries : Bool := false
-  /-- The largest number of declarations, with the local declarations they use, on which the ground
-  route runs for several simple ground declarations at once (`--ground-batch <n>`, `batchGround`);
-  0 runs it on each declaration alone. The kernel's work on a batch grows about linearly with its
-  declarations, and each batch evaluates again the declarations that its constants share with
-  those of other batches, so the default takes a batch to a few hundred declarations. -/
-  groundBatch : Nat := 256
-  /-- The limit of heartbeats, in thousands as the option `maxHeartbeats`, of each step of the
-  second decision of a function with the functions of other modules linked (`--linked-heartbeats
-  <n>`; 0 is no limit): a step that reaches it ends that decision, and the function keeps its first
-  verdict. The kernel's checks of a step count toward the limit (`certified.checkHeartbeats`). The
-  kernel stops a check at its steps, not at its allocations: a check of certify's
-  (`EndToEnd.withOwnHeartbeats`) does not start once the limit is spent, has what is left of it over
-  `EndToEnd.kernelHeartbeatsPerStep` for its steps, at least 1,000 (`EndToEnd.kernelStepLimit`), and
-  is followed by a check of the limit; a check that Lean makes itself has for its steps what was
-  left when the step started, except in a realization of a constant (`realizeConst`), which Lean
-  checks with no limit and does not count. So there is no fixed bound on what a step spends over the
-  limit. An optional attempt of a decision has a share of what is left, at least one heartbeat
-  (`boundedHeartbeats`), and in a step of a retry that is not a publication's, a form that a
-  decision tries after a failed one has the limit without the heartbeats of the failed one
-  (`skipHeartbeats`). Without a limit one such decision took 1,074 s (`Std.ExtTreeSet.erase`) and
-  was rejected. The steps of the retry of a publication share twice the limit
-  (`retryLimit`, `publicationBudget`).
-  -/
-  linkedHeartbeats : Nat := 300000
-  /-- The heartbeats, in thousands, that the linked retries of the publications of certified
-  functions share in one module (`--publication-budget <n>`; 0 is no limit). A retry runs only while
-  the module has spent less, or, for a function that reads fewer declarations of the module than
-  every one whose retry failed, from a reserve of a third of the budget (`Retries.allowance?`), and
-  all its steps share one allowance from its start, at most `retryLimit` of `linkedHeartbeats` and at most
-  what is left (`Context.start`, `certified.sharedHeartbeats`): the kernel's checks count toward it,
-  those of the attempts that fail and are dropped included (and the forms that `kernel_eval` tries
-  after a split that does not fit), each check of certify's has a share of what is left of it for
-  its steps and is followed by a check of it, as for `linkedHeartbeats`, and an optional attempt has
-  a share of what is left (`boundedHeartbeats`). The limit is checked where the elaboration checks
-  it and after each check, so a retry can pass its allowance by the work after its last check, by a
-  check that allocates more than `EndToEnd.kernelHeartbeatsPerStep` a step or has its 1,000 steps
-  when less is left, and by a check that Lean makes itself. No fixed bound holds for any of them,
-  and Lean's realizations of constants are not counted (`linkedHeartbeats`). A retry that is not
-  run or that spends its allowance or more keeps the function's first verdict.
-  The module counts all the heartbeats of a retry, its checks included (`allHeartbeats`), so by this
-  count it passes this budget and its reserve by at most what its last retry spent over its
-  allowance. One retry over a push tree of 27 cells took about 350,000 (172 s). At that rate the
-  default is about 4,400 s of one core and its reserve about 1,500 s more, which is an estimate, not
-  a bound on time. -/
-  publicationBudget : Nat := 9000000
-  /-- The limit of heartbeats, in thousands, of the step that adds the claim from the filled once cells
-  of a function to its verdict (`--cells-heartbeats <n>`), when given; else the default of the option
-  `certified.cellsHeartbeats`, which it sets (0: no limit but the one of the decision). -/
-  cellsHeartbeats? : Option Nat := none
-
-/-- Read the command line. -/
-def parseArguments : List String → Arguments → Option Arguments
-  | [], parsed => if parsed.module.isAnonymous then none else some parsed
-  | "--json" :: rest, parsed => parseArguments rest { parsed with json := true }
-  | "--statements" :: rest, parsed => parseArguments rest { parsed with json := true, statements := true }
-  | "--strict" :: rest, parsed => parseArguments rest { parsed with strict := true }
-  | "--timings" :: rest, parsed => parseArguments rest { parsed with timings := true }
-  | "--ground" :: rest, parsed => parseArguments rest { parsed with ground := true }
-  | "--blockers" :: rest, parsed => parseArguments rest { parsed with blockers := true }
-  | "--auxiliaries" :: rest, parsed => parseArguments rest { parsed with auxiliaries := true }
-  | "--functions" :: file :: rest, parsed =>
-      (Selection.parse? parsed.selection "--functions" file).bind fun selection =>
-        parseArguments rest { parsed with selection }
-  | "--shard" :: part :: rest, parsed =>
-      (Selection.parse? parsed.selection "--shard" part).bind fun selection =>
-        parseArguments rest { parsed with selection }
-  | "--ground-batch" :: size :: rest, parsed =>
-      size.toNat?.bind fun size => parseArguments rest { parsed with groundBatch := size }
-  | "--linked-heartbeats" :: limit :: rest, parsed =>
-      limit.toNat?.bind fun limit => parseArguments rest { parsed with linkedHeartbeats := limit }
-  | "--publication-budget" :: limit :: rest, parsed =>
-      limit.toNat?.bind fun limit => parseArguments rest { parsed with publicationBudget := limit }
-  | "--cells-heartbeats" :: limit :: rest, parsed =>
-      limit.toNat?.bind fun limit => parseArguments rest { parsed with cellsHeartbeats? := some limit }
-  | "--package" :: package :: rest, parsed =>
-      parseArguments rest { parsed with package? := some package }
-  | "--allow-axiom" :: name :: rest, parsed =>
-      parseArguments rest { parsed with allowed := parsed.allowed.push name }
-  | name :: rest, parsed =>
-      if parsed.module.isAnonymous && !name.startsWith "-" then
-        parseArguments rest { parsed with module := name.toName }
-      else none
-
-/-- The `@[csimp]` entries of `env`: the global ones, and the local and scoped ones in force. -/
-def csimpEntries (env : Environment) : List Compiler.CSimp.Entry :=
-  (Compiler.CSimp.ext.getState env).map.toList.map (·.2)
-
-/-- The commands of a module elaborated (`elaborateCommands`). -/
-structure Elaborated where
-  /-- The command state after the last command, with the messages of all commands. -/
-  state : Command.State
-  /-- How the passes of Lean's compiler differed from Lean's built-in passes in the first call of
-  the compiler, while the module elaborated, where they did (`passesCustomized?`). -/
-  customized? : Option String
-  /-- certify's own compilation of the module (`compileControlled`). -/
-  controlled : ControlledCompilation
-
-/-- A call of Lean's compiler while the module elaborated (`recordingCompiler`). -/
-structure CompiledUnder extends RecordedCall where
-  /-- How the passes of the compiler of the environment of the call differ from Lean's built-in
-  passes, when they do (`passesCustomized?`). -/
-  customized? : Option String
-  /-- Whether the call began while another recorded call ran: a call through
-  `Lean.compileDeclsRef` again, nested in that one. -/
-  nested : Bool
-
-/-- The phase, the phase after it, the name and the occurrence of each pass of `passes`. -/
-def passKeys (passes : Array Compiler.LCNF.Pass) : Array (Nat × Nat × Name × Nat) :=
-  passes.map fun pass => (pass.phase.toNat, pass.phaseOut.toNat, pass.name, pass.occurrence)
-
-/--
-How the passes of Lean's compiler in `env` differ from the built-in passes of Lean 4.37
-(`Lean.Compiler.LCNF.builtinPassManager`), when they do: a pass installer (`@[cpass]`) of the main
-module of `env` or of a module it imports ran, or one of the four lists of passes (base, mono, mono
-after lambda lifting, impure) differs from the built-in one in the phase, the phase after it, the
-name or the occurrence of a pass, the first such position given, as when a command changes the
-state of `Lean.Compiler.LCNF.passManagerExt` itself. A pass is identified by these four, not by its
-code; certify compiles the module again with the built-in passes of its own binary
-(`compileControlled`).
--/
-def passesCustomized? (env : Environment) : Option String := Id.run do
-  let (installers, manager) := Compiler.LCNF.passManagerExt.getState env
-  if let some installer := installers.head? then
-    return some s!"the module ran the pass installer {nameText installer}"
-  for index in [0:env.header.moduleNames.size] do
-    if let some installer := (Compiler.LCNF.passManagerExt.getModuleEntries env index)[0]? then
-      return some s!"the imported module {nameText env.header.moduleNames[index]!} ran the pass \
-        installer {nameText installer}"
-  let builtin := Compiler.LCNF.builtinPassManager
-  for (kind, passes, builtinPasses) in [("base", manager.basePasses, builtin.basePasses),
-      ("mono", manager.monoPasses, builtin.monoPasses),
-      ("mono after lambda lifting", manager.monoPassesNoLambda, builtin.monoPassesNoLambda),
-      ("impure", manager.impurePasses, builtin.impurePasses)] do
-    let keys := passKeys passes
-    let builtinKeys := passKeys builtinPasses
-    if keys != builtinKeys then
-      let position := (List.range (max keys.size builtinKeys.size)).find?
-        (fun position => keys[position]? != builtinKeys[position]?) |>.getD 0
-      let passText (passes : Array Compiler.LCNF.Pass) : String :=
-        match passes[position]? with
-        | some pass => s!"{nameText pass.name} (occurrence {pass.occurrence})"
-        | none => "no pass"
-      return some s!"the {kind} pass {position} of the compiler is {passText passes} where \
-        Lean's built-in passes have {passText builtinPasses}"
-  return none
-
-/--
-Lean's compiler `compile`, the function that `Lean.compileDecls` calls through
-`Lean.compileDeclsRef`, which first appends to `record` the call: the declarations `names` it
-receives, the options `options`, the context and the state where it begins, how the passes of the
-compiler of its environment differ from Lean's built-in ones (`passesCustomized?`), and whether it
-begins while another recorded call runs (`depth`, the number of recorded calls running). certify
-reads none of the compiler data that the call produces: it compiles the declarations that the call
-received again (`compileControlled`).
--/
-def recordingCompiler (record : IO.Ref (Array CompiledUnder)) (depth : IO.Ref Nat)
-    (compile : Array Name → Options → CoreM Unit) (names : Array Name) (options : Options) :
-    CoreM Unit := do
-  let nested := (← depth.get) > 0
-  record.modify (·.push {
-    received := names, options, context := ← read, state := ← get,
-    customized? := passesCustomized? (← getEnv), nested })
-  depth.modify (· + 1)
-  try compile names options
-  finally depth.modify (· - 1)
-
-/--
-Elaborate the commands of the module after its header, as `IO.processCommands` does, with the
-messages of all commands, and compile the module again (`compileControlled`): while the commands
-elaborate, `Lean.compileDeclsRef` holds `recordingCompiler`, which records each call of Lean's
-compiler; after the last command, Lean's compiler of certify's binary compiles again the
-declarations that each recorded call not nested in another received, in the order the calls
-began, in the environment after the last command with the compiler data of the environment of
-`commandState`, that of the module's imports. A nested call, as the compilation of the
-implementation of an `@[implemented_by]` declaration whose compilation was postponed
-(`Lean.Compiler.LCNF.resumeCompilation`), is made again by the compilation of the call it is nested
-in. The passes of the recorded calls are compared with Lean's built-in ones
-(`passesCustomized?`, `Elaborated.customized?`).
--/
-def elaborateCommands (inputCtx : Parser.InputContext) (parserState : Parser.ModuleParserState)
-    (commandState : Command.State) : IO Elaborated := do
-  let record ← IO.mkRef #[]
-  let depth ← IO.mkRef 0
-  let compile ← compileDeclsRef.get
-  compileDeclsRef.set (recordingCompiler record depth compile)
-  let (snap, messages) ← try
-      let initialSnap := (← Language.Lean.processCommands inputCtx parserState commandState none).get
-      let mut snap := initialSnap
-      repeat
-        match snap.nextCmdSnap? with
-        | some next => snap := next.task.get
-        | none => break
-      let messages := Language.toSnapshotTree initialSnap |>.getAll.map (·.diagnostics.msgLog)
-        |>.foldl (· ++ ·) {}
-      pure (snap, messages)
-    finally
-      compileDeclsRef.set compile
-  let calls ← record.get
-  let controlled ← compileControlled commandState.env snap.elabSnap.resultSnap.get.cmdState.env
-    ((calls.filter (!·.nested)).map (·.toRecordedCall))
-  let state := { snap.elabSnap.resultSnap.get.cmdState with messages }
-  return { state, customized? := calls.findSome? (·.customized?), controlled }
-
-/--
-What certify knows of where the impure LCNF declarations of the module come from: its own
-compilation of the module (`compileControlled`), in whose environment it records the functions,
-and the modules of the imported constants.
--/
-structure Provenance where
-  /-- certify's compilation of the module (`Elaborated.controlled`). -/
-  controlled : ControlledCompilation
-  /-- The module that the constant of a name comes from, when an imported module declares it. -/
-  importedFrom : Name → Option Name := fun _ => none
-
-/--
-Why certify does not certify the function `name` whose recording after its own compilation of the
-module has the impure LCNF declarations `declarations` (`Recording.localDeclarations`), when one of
-them is under the name of a constant of an imported module (`Provenance.importedFrom`): Lean's
-compiler compiled that constant again in the module, through `Lean.compileDecls` too, so the C
-file of the module defines the C function of a function of another module, which the C file of
-that module defines too, and which of the two a call runs is not known. Also when, after that
-compilation, one of them has no origin (`ControlledCompilation.origins`), when one under the name
-of a constant of the module, `name` included, is not the compilation of that constant's definition
-(`Origin.own`), and when one replaced a declaration that an earlier call stored under its name
-(`Origin.replaced`): Lean's compiler names the declarations it derives from a declaration `f` after
-`f`, whatever constant has that name, so that the declaration under the name of a constant is then
-one that the compiler generated, or one of two. The reason names the declarations that the calls
-received.
--/
-def Provenance.rejection? (provenance : Provenance) (name : Name)
-    (declarations : Array (Compiler.LCNF.Decl .impure)) : Option String := do
-  if let some (declaration, module) := declarations.findSome? fun declaration =>
-      (provenance.importedFrom declaration.name).map (declaration.name, ·) then
-    let subject := if declaration == name then s!"{name} is"
-      else s!"{name} uses {declaration}, which is"
-    return s!"{subject} a function of the imported module {module} that Lean's compiler \
-      compiled again in this module, so the C file of the module defines its C function, which \
-      the C file of {module} defines too, and which of the two a call runs is not known"
-  let constant declaration := provenance.controlled.env.contains declaration
-  let (declaration, origin?) ← declarations.findSome? fun declaration =>
-    match provenance.controlled.origins.get? declaration.name with
-    | none => some (declaration.name, none)
-    | some origin =>
-        if !origin.replaced.isEmpty || (!origin.own && constant declaration.name) then
-          some (declaration.name, some origin)
-        else none
-  let subject := if declaration == name then s!"the impure LCNF declaration of {name}"
-    else s!"{name} uses {declaration}, whose impure LCNF declaration"
-  let some origin := origin?
-    | return s!"{subject} has no origin in certify's compilation of the module: the last call \
-        of Lean's compiler to change it did not store it at its end, so it is not known to be \
-        the compilation of a definition"
-  let calls (received : Array Name) := ", ".intercalate (received.toList.map nameText)
-  let over := origin.replaced.foldl (init := "") fun over received =>
-    s!"{over}, over one it stored under that name while compiling {calls received}"
-  let naming := "Lean's compiler names the declarations it derives from a declaration f after f \
-    (f._redArg, f._lam_N, f._elam_N, f._closed_N, f._boxed, f._boxed_const_N, \
-    g._at_.f.spec_N), whatever constant has that name"
-  if origin.own then
-    return s!"{subject} is the compilation of {declaration} that Lean's compiler stored while \
-      compiling {calls origin.received}{over}, so the code that the module compiled before may \
-      call the one it replaced: {naming}"
-  let history := if origin.stores == 1 then
-      s!"Lean's compiler generated it while compiling {calls origin.received}{over}"
-    else s!"the call of Lean's compiler that compiled {calls origin.received} stored \
-      {origin.stores} declarations under that name{over}"
-  let kind := if constant declaration then
-      s!"the compilation of the definition of the constant {declaration} of the module"
-    else "the declaration that Lean's compiler generated under that name for the code that calls it"
-  return s!"{subject} is not known to be {kind}: {history}, and {naming}"
-
-/--
-The environment where certify proves the certificates of the functions of the module whose
-header is `header`: the environment of the module's imports and `Tactic.Certify.Certify`, with the
-main module of `header`, so that a constant the module imports is the same constant there; when
-the two do not import together, the environment of `Tactic.Certify.Certify` alone. `run` imports
-it once, after the module's imports and before the first command of the module elaborates, so that
-no code of the module has run when certify reads these .olean files ("Untrusted modules").
--/
-def certifyingEnvironment (header : EnvironmentHeader) (options : Options) : IO Environment := do
-  let certify : Import := { module := `CertiLean.Tactic.Certify.Certify }
-  let imports := header.imports
-  let imports := if imports.any (·.module == certify.module) then imports
-    else imports.push certify
-  let env ← try
-      enableInitializers
-      importModules imports options (loadExts := true)
-    catch _ =>
-      enableInitializers
-      importModules #[certify] options (loadExts := true)
-  return env.setMainModule header.mainModule
-
-/--
-A constant added to `env` after its imports, other than `name`, whose name without a private
-prefix is that of `name`. Lean panics when it adds `name` to an environment with such a constant
-(`AsyncConsts.add`, `Lean/Environment.lean:459`).
--/
-def privateHomonym? (env : Environment) (name : Name) : Option Name :=
-  let user := privateToUserName name
-  env.constants.map₂.foldl (init := none) fun found other _ =>
-    found <|> if other != name && privateToUserName other == user then some other else none
-
-/--
-Why `missingDependencies` copies nothing: a constant of the module that the environment has under
-another meaning (`originDisagreement`), or a constant certify does not copy.
--/
-inductive Uncopied where
-  /-- `constant`, a constant of the module that is not the constant of that name of the
-  environment, with why. -/
-  | disagreement (constant : Name) (why : String)
-  /-- `constant`, an axiom of the module. -/
-  | axiom (constant : Name)
-  /-- `constant`, an unsafe constant of the module. -/
-  | «unsafe» (constant : Name)
-  /-- `type`, an inductive type of the module in a mutual block. -/
-  | «mutual» (type : Name)
-  /-- More than `limit` constants of the module to copy. -/
-  | limit (limit : Nat)
-  /-- `type`, an inductive type of the module whose constructor `ctor` the module lacks. -/
-  | constructor (type ctor : Name)
-
-/--
-Which of the constants `subject` depends on, or `subject` itself when it is `self?`, certify does
-not copy into the environment where it proves the certificates, and why (`missingDependencies`).
--/
-def Uncopied.text (subject : String) (self? : Option Name) : Uncopied → String
-  | .disagreement c why => s!"{subject} depends on {c}, a constant of the module that is not the \
-      constant {c} of the environment where certify proves the certificates ({why})"
-  | .axiom c => clause c "an axiom of the module"
-  | .unsafe c => clause c "an unsafe constant of the module"
-  | .mutual c => clause c "an inductive type of a mutual block of the module"
-  | .limit n => s!"{subject} depends on more than {n} constants of the module that the \
-      environment where certify proves the certificates lacks"
-  | .constructor type ctor =>
-      clause type s!"an inductive type of the module that has no constructor {ctor} there"
-where
-  clause (c : Name) (what : String) : String :=
-    if self? == some c then s!"{subject} is {what}" else s!"{subject} depends on {c}, {what}"
-
-/--
-The constants of `moduleEnv` that the constants `roots` depend on (through types, values and the
-inductive types of constructors and recursors) and `env` does not contain, with the `ctorIdx` of
-each inductive type among them, in an order where each follows the constants it uses.
-Constructors and recursors are left out: the kernel generates them with their inductive type.
-The error `some (c, why)` when `roots` depend on a constant of the module that `env` contains,
-which is not the constant of that name of `env` or depends on a constant `c` that is not, with why
-(`originDisagreement` with `inCertificates`, the certificates that `env` holds as generated,
-the comparison `constantDisagreement` makes too), such as a constant the module defines under a
-name of the certifying machinery: a copy in `env` would name the constant of `env`
-instead (`Uncopied.disagreement`). The other errors of `Uncopied` when one of them is an axiom or
-unsafe, an inductive type of a mutual block, or when there are more than `limit`.
-
-The constants `originDisagreement` has compared are kept apart from those scheduled for the copy:
-the comparison of a constant of `env` can visit constants of the module that `env` lacks under
-their names (a matcher of the module that `env` names otherwise), which a constant to be copied
-may use too and which must then be copied.
--/
-partial def missingDependencies (moduleEnv env : Environment) (roots : List Name)
-    (inCertificates : Name → Bool := fun _ => false) (limit : Nat := 4096) :
-    Except Uncopied (Array ConstantInfo) :=
-  (roots.foldlM (fun state root => visit root state) ({}, {}, #[])).map (·.2.2)
-where
-  visit (n : Name) (state : NameSet × NameSet × Array ConstantInfo) :
-      Except Uncopied (NameSet × NameSet × Array ConstantInfo) := do
-    let (scheduled, compared, order) := state
-    if scheduled.contains n then return state
-    if env.contains n then
-      unless moduleEnv.contains n do return state
-      -- The constants it checks are constants of `env` or stand for them; `visit` schedules
-      -- those that `env` lacks when a constant to be copied uses them.
-      match originDisagreement moduleEnv env inCertificates [n] compared with
-      | .ok compared => return (scheduled, compared, order)
-      | .error (constant, why) => throw (.disagreement constant why)
-    let some info := moduleEnv.find? n | return state
-    if info.isUnsafe then throw (.unsafe n)
-    if order.size ≥ limit then throw (.limit limit)
-    let scheduled := scheduled.insert n
-    match info with
-    | .axiomInfo _ => throw (.axiom n)
-    | .ctorInfo ctor => visit ctor.induct (scheduled, compared, order)
-    | .recInfo recursor =>
-      recursor.all.foldlM (fun state m => visit m state) (scheduled, compared, order)
-    | .inductInfo type =>
-      unless type.all.length == 1 do throw (.mutual n)
-      let scheduled := type.ctors.foldl (·.insert ·) scheduled
-      let mut state := (scheduled, compared, order)
-      for m in info.type.getUsedConstants do state ← visit m state
-      for c in type.ctors do
-        let some ctor := moduleEnv.find? c | throw (.constructor n c)
-        for m in ctor.type.getUsedConstants do state ← visit m state
-      state := (state.1, state.2.1, state.2.2.push info)
-      visit (n ++ `ctorIdx) state
-    | _ =>
-      let mut state := (scheduled, compared, order)
-      for m in info.getUsedConstantsAsSet do state ← visit m state
-      return (state.1, state.2.1, state.2.2.push info)
-
-/--
-Add `infos` (`missingDependencies`) to the environment, each checked by the kernel (`addDeclSync`:
-under a limit the check counts toward it and stays within it), each inductive type with the layouts
-of its constructors in the environment `compiled` (`withCtorLayouts`), that of certify's
-compilation of the module (`ControlledCompilation.env`). The kernel adds none:
-Lean's compiler computes the layouts of a type when it compiles the type
-(`Lean.Compiler.LCNF.compileInductives`), which the copy does not do, and reads them from its cache
-(`Lean.Compiler.LCNF.getCtorLayout`, for the shaped route `Shaped.ctorLayouts?`).
--/
-def addDependencies (moduleEnv compiled : Environment) (infos : Array ConstantInfo) :
-    CoreM Unit := do
-  for info in infos do
-    match info with
-    | .defnInfo value => addDeclSync (.defnDecl value)
-    | .thmInfo value => addDeclSync (.thmDecl value)
-    | .opaqueInfo value => addDeclSync (.opaqueDecl value)
-    | .inductInfo value =>
-      let ctors ← value.ctors.mapM fun c => do
-        let some ctor := moduleEnv.find? c | throwError "{c} is not a constructor"
-        return { name := c, type := ctor.type : Constructor }
-      addDeclSync (.inductDecl value.levelParams value.numParams
-        [{ name := value.name, type := value.type, ctors }] false)
-      modifyEnv (withCtorLayouts compiled · value)
-    | _ => throwError "{info.name} is not added"
-
-/--
-Add to the current environment, the environment where certify proves the certificates of `name`
-after it has generated `name.certified.residual`, the constants of the module of `moduleEnv` that
-`proof`, the proof of that residual in the module (`moduleResidualProof?`), uses and the
-environment lacks, each checked by the kernel (`addDependencies`), and add their names to
-`copied`. An error when the kernel rejects a copy, when a constant it uses is not the constant of
-that name of the environment, the constants under `name.certified` compared with the certificates
-certify has generated (`missingDependencies`), or when a copy would be named like a certificate
-(`certificateOwner?`) or beside a constant of the same name up to a private prefix
-(`privateHomonym?`).
--/
-def copyProofDependencies (moduleEnv compiled : Environment) (copied : IO.Ref NameSet)
-    (name : Name) (proof : Expr) : Term.TermElabM Unit := do
-  let ns := name ++ `certified
-  let residual := ns ++ `residual
-  let env ← getEnv
-  match missingDependencies moduleEnv env proof.getUsedConstants.toList (ns.isPrefixOf ·) with
-  | .error (.disagreement constant why) =>
-      throwError "the proof of {residual} in the module uses {constant}, a constant of the \
-        module that is not the constant {constant} of the environment where certify proves the \
-        certificates ({why})"
-  | .error uncopied =>
-      throwError "{uncopied.text s!"the proof of {residual} in the module" none}, which certify \
-        does not copy"
-  | .ok infos =>
-      if let some info := infos.find? fun info => (certificateOwner? info.name).isSome then
-        throwError "the proof of {residual} in the module uses {info.name}, a constant of the \
-          module named like a certificate of {(certificateOwner? info.name).getD .anonymous}, \
-          which certify does not copy"
-      if let some (info, other) := infos.findSome? fun info =>
-          (privateHomonym? env info.name).map (info, ·) then
-        throwError "the proof of {residual} in the module uses {info.name}, which certify \
-          cannot copy into the environment where it proves the certificates, which has {other}, \
-          of the same name without a private prefix"
-      try addDependencies moduleEnv compiled infos catch error =>
-        throwError "the kernel rejects the copy of the constants of the module that the proof \
-          of {residual} in the module uses into the environment where certify proves the \
-          certificates: {error.toMessageData}"
-      copied.modify fun names => infos.foldl (fun names info => names.insert info.name) names
-
-/--
-The constants of the module of `moduleEnv` outside `done` that the constants `roots` depend on,
-through their types and values, the proofs of theorems included, with the whole mutual block and
-the constructors of each inductive type among them: the declarations `replayClosure` sends to the
-kernel again.
--/
-partial def localClosure (moduleEnv : Environment) (roots : List Name) (done : NameSet) :
-    Std.HashMap Name ConstantInfo :=
-  visit roots {}
-where
-  visit : List Name → Std.HashMap Name ConstantInfo → Std.HashMap Name ConstantInfo
-    | [], found => found
-    | name :: pending, found =>
-      if found.contains name || done.contains name then visit pending found else
-      if (moduleEnv.getModuleIdxFor? name).isSome then visit pending found else
-      match moduleEnv.find? name with
-      | none => visit pending found
-      | some info =>
-        let related := match info with
-          | .inductInfo type => type.all ++ type.ctors
-          | .ctorInfo ctor => [ctor.induct]
-          | .recInfo recursor => recursor.all
-          | _ => []
-        visit (info.getUsedConstantsAsSet.toList ++ related ++ pending) (found.insert name info)
-
-/--
-Check again with the kernel the constants of the module of `moduleEnv` that `roots` depend on
-(`localClosure`), from the declarations the module holds, whatever the options under which the
-module added them (`set_option debug.skipKernelTC true` adds a declaration without the kernel's
-check), as `Kernel.Environment.replay` does: inductive types by their whole mutual block, their
-constructors and recursors compared with those the kernel generates. `replayed` is the
-environment of the module's imports with the constants of the module checked so far, and their
-names. The result is `replayed` with the new constants, or the kernel's error, on one line.
--/
-def replayClosure (moduleEnv : Environment) (replayed : Kernel.Environment × NameSet)
-    (roots : List Name) : IO (Except String (Kernel.Environment × NameSet)) := do
-  let closure := localClosure moduleEnv roots replayed.2
-  if closure.isEmpty then return .ok replayed
-  try
-    let env ← Kernel.Environment.replay closure replayed.1
-    return .ok (env, closure.fold (init := replayed.2) fun done name _ => done.insert name)
-  catch error =>
-    return .error (" ".intercalate (((toString error).splitOn "\n").map (·.trimAscii.toString)
-      |>.filter (!·.isEmpty)))
-
-/-- The error when the certifying environment was not imported before the module elaborated. -/
-def notPreloaded : String :=
-  "certify: the certifying environment was not imported before the module elaborated"
-
-/-- `Context.run` renders kernel exceptions before returning them through `IO`. Recover only
-the duplicate-constructor diagnostic of the scheduled byte enumeration, at a name already
-present in the original destination. The recovery does not use the rejected safe definition. -/
-def byteIndexCopyCollision (source controlled destination : Environment) (domain : Name)
-    (infos : Array ConstantInfo) (options : Options) (error : IO.Error) : IO Bool := do
-  let .userError message := error | return false
-  let some ctors := byteEnumeration? source domain | return false
-  unless !destination.contains domain && byteEnumeration? controlled domain == some ctors &&
-      infos.any (fun info => info.name == domain && (info matches .inductInfo _)) do return false
-  ctors.anyM fun ctor => do
-    unless destination.contains ctor do return false
-    let expected := Kernel.Exception.alreadyDeclared destination.toKernelEnv ctor
-    return message == (← (expected.toMessageData options).toString)
-
-/-- A local mutual enumeration can have a checked implementation recording even when its
-safe specification cannot be copied. No member of its local closure is reused or installed. -/
-def mutualByteIndexRecording (source controlled destination : Environment) (spec code domain : Name) : Bool := Id.run do
-  unless spec == domain ++ `ctorIdx && ctorIdxImplementation? source spec == some code &&
-      matchingCodeName source controlled spec matches .ok _ do return false
-  let some (.inductInfo info) := source.find? domain | return false
-  unless info.all.length > 1 && info.all.contains domain do return false
-  for member in info.all do
-    let some ctors := byteEnumeration? source member | return false
-    unless byteEnumeration? controlled member == some ctors do return false
-  let roots := spec :: code :: info.all
-  let locals := localClosure source roots {}
-  for (name, constant) in locals do
-    let some observed := controlled.constants.map₂.find? name | return false
-    unless sameCopy constant observed do return false
-    if destination.contains name || (privateHomonym? destination name).isSome ||
-        (certificateOwner? name).isSome || (constant matches .axiomInfo _) ||
-        (constant.isUnsafe && name != code) then return false
-  return (originDisagreement source controlled (fun _ => false) roots {}).isOk &&
-    (originDisagreement source destination (fun _ => false) roots {}).isOk
-
-/-- Restore only the recognized index implementation after copying its safe specification.
-All its dependencies must already agree with the source. Never compile the unsafe definition
-in the certifying environment or overwrite a binding there. Returns whether it added a constant. -/
-def attachCtorIdx (source : Environment) (spec code : Name) : CoreM Bool := do
-  let env ← getEnv
-  unless ctorIdxImplementation? source spec == some code do
-    throwError "{code} is not the constructor-index implementation of {spec}"
-  let some (.defnInfo value) := source.find? code | throwError "no implementation {code}"
-  if let some owner := certificateOwner? code then
-    throwError "{code} is named like a certificate of {owner}"
-  if let some other := privateHomonym? env code then
-    throwError "{code} has the same name as {other} without a private prefix"
-  let present := env.contains code
-  let roots := spec :: (if present then [code] else (ConstantInfo.defnInfo value).getUsedConstantsAsSet.toList)
-  match missingDependencies source env roots with
-  | .error reason => throwError "{reason.text s!"{code}" (some code)}"
-  | .ok infos =>
-    unless infos.isEmpty do throwError "{code} requires uncopied declaration {infos[0]!.name}"
-  if let some previous := Compiler.getImplementedBy? env spec then
-    unless previous == code do throwError "{spec} already selects {previous}, not {code}"
-  unless present do addDeclSync (.defnDecl value)
-  if (Compiler.getImplementedBy? env spec).isNone then setImplementedBy spec code
-  match matchingCodeName source (← getEnv) spec with
-  | .error reason => throwError "{reason}"
-  | .ok checked => unless checked == code do throwError "the copy of {spec} does not select {code}"
-  return !present
 
 /--
 The verdict for the function `name` of the module elaborated in `moduleEnv`: for an `@[extern]`
@@ -1131,7 +542,8 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
     closeWithModuleProof (name ++ `certified ++ `residual) proof
       (copyProofDependencies moduleEnv controlledEnv copied name proof)
   let run (close? : Option (MVarId → Term.TermElabM Bool)) :=
-    context.run env (certifyRecorded code evaluated counts option close? noTotal? stage).run
+    context.run env (certifyRecorded code evaluated counts option close? noTotal? stage
+      (retryConditional name)).run
   let (certified, env) ← match stage, close? with
     | .passes _, _ => run close?
     | _, none => run none
@@ -1534,6 +946,41 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
     adapted.set adaptedAfter
   return (.rejected { first with passes := tried }, env, linked)
 
+/-- Run the shared proof in a fresh branch of the certifying environment. The other verdicts
+keep their own programs and assumptions even when the shared proof succeeds. -/
+def moduleWorld (context : Context) (moduleEnv certifying : Environment)
+    (provenance : Provenance) (entries : Array Entry) : IO (Array Entry) := do
+  let controlled := provenance.controlled.env
+  let roots := ((Compiler.LCNF.impureExt.getState controlled).toArray.filterMap fun (name, d) =>
+    if d.params.isEmpty || isExtern controlled name ||
+        (Compiler.getImplementedBy? controlled name).isSome
+      then none else some name).qsort Name.lt
+  let some first := roots[0]? | return entries
+  let run {α : Type} (env : Environment) (action : DecisionM α) : IO (α × Environment) := do
+    let (result, env) ← context.run env action.run
+    match result with
+    | .ok value => return (value, env)
+    | .error r => throw <| IO.userError s!"{r.phase}: {r.reason}"
+  let (recording, _) ← run controlled (recordDeclarationWithRoots first roots.toList.tail)
+  let own := recording.localDeclarations
+  if let some reason := provenance.rejection? first own <|> moduleDifference? moduleEnv first own then
+    throw <| IO.userError reason
+  let ((f, members), _) ← run controlled (RouteWorld.select recording roots.toList)
+  let ns := certileanNamespace certifying f
+  let ((recordName, evaluated), env) ← run certifying (addRecorded recording (ns ++ `record))
+  discard <| run moduleEnv (bridgeRecorded recordName evaluated)
+  let ((functions, claims), worldEnv) ← run env (RouteWorld.certifyWorld f evaluated members)
+  entries.mapM fun entry => do
+    let .certified _ := entry.verdict | return entry
+    if entry.closuresRun.isEmpty then return entry
+    let .ok code := matchingCodeName moduleEnv controlled entry.name | return entry
+    let some claim := claims.lookup code | return entry
+    let statements? ← entry.statements?.mapM fun rows => do
+      let (row, _) ← context.run worldEnv <| liftM (Statement.observe "closureWorld" claim)
+      return rows.push row
+    return { entry with statements?, closureWorld? := some {
+      claim, world := ns ++ `world, functions, adapted := evaluated.isCut } }
+
 /-- Certify the functions of the module and print the report; the exit code. -/
 def run (arguments : Arguments) : IO UInt32 := do
   let some selection ← arguments.selection.read | return 2
@@ -1583,6 +1030,15 @@ def run (arguments : Arguments) : IO UInt32 := do
       if arguments.timings then
         IO.eprintln s!"certify: the imports of {arguments.module} at the private level: {error}"
       pure env
+  -- Load the world theorems before executing any command of the input. The additional proof
+  -- needs only the recorded program. Keep its names out of the ordinary certifying environment.
+  let worldEnv? ← if arguments.world then do
+      let imports : Array Import := #[{ module := `CertiLean.Tactic.Certify.Certify },
+        { module := `CertiLean.EndToEnd.Closing.Closure.World }]
+      enableInitializers
+      let worldEnv ← importModules imports options (loadExts := true)
+      pure (some (worldEnv.setMainModule env.header.mainModule))
+    else pure none
   let importMs := (← IO.monoMsNow) - importStarted
   let elaborated ← elaborateCommands inputCtx parserState (Command.mkState env messages options)
   let messages := elaborated.state.messages
@@ -1600,6 +1056,12 @@ def run (arguments : Arguments) : IO UInt32 := do
   let certificates := certificatesOf moduleEnv
   let functions := (moduleEnv.constants.map₂.foldl (init := #[]) fun acc name info =>
     if isReported moduleEnv name info then acc.push name else acc).qsort nameLt
+  let controlledImpure := Compiler.LCNF.impureExt.getState elaborated.controlled.env
+  let functions := match selection with
+    | .functions requested =>
+        let scope := Blockers.Scope.of moduleEnv certifyingEnv controlledImpure
+        Selection.withHelpers requested moduleEnv scope functions
+    | _ => functions
   -- The functions by their names without a private prefix, as `certificateOwner?` gives them.
   let owners : Std.HashMap Name Name :=
     functions.foldl (init := {}) fun acc name => acc.insert (privateToUserName name) name
@@ -1637,7 +1099,6 @@ def run (arguments : Arguments) : IO UInt32 := do
   -- The `@[csimp]` theorems of the module in force after its last command.
   let moduleCsimp := (csimpEntries moduleEnv).toArray.filterMap fun entry =>
     if (moduleEnv.getModuleIdxFor? entry.thmName).isNone then some entry.thmName else none
-  let controlledImpure := Compiler.LCNF.impureExt.getState elaborated.controlled.env
   if arguments.groundBatch > 0 then
     if let some env := certifying then
       certifying := some (← batchGround context moduleEnv provenance certificates copied
@@ -1645,7 +1106,7 @@ def run (arguments : Arguments) : IO UInt32 := do
   let mut entries : Array Entry := #[]
   -- The linked publication retries of the module (`publicationBudget`).
   let publications ← IO.mkRef ({} : Retries)
-  -- The heartbeats so far of the steps for the claims from filled once cells: an account of its
+  -- The heartbeats so far of the steps for additional counted claims: an account of its
   -- own, which no budget counts, whatever becomes of the verdict after such a step.
   let cellsStart ← ownAccountHeartbeats.get
   for name in plain ++ named do
@@ -1995,6 +1456,8 @@ def run (arguments : Arguments) : IO UInt32 := do
         others, linked, csimp, cellsHeartbeats, domains, argumentDomains, premises, classified,
         level1Scope, reachedMemories?, filledClaim? := reported?.bind fun (env, claim) =>
           if fromFilledCells env claim then some (claim, initializersRun env claim) else none,
+        countedClaim? := (reported?.map (·.2)).filter fun claim =>
+          countedClaims.any fun (_, suffix) => claim == ns ++ suffix
         staticClaim? := (reported?.map (·.2)).filter (· == ns ++ `refines_initial_statics),
         closuresRun,
         reached?, trees?, coldClaim?, initialClaim?,
@@ -2031,11 +1494,19 @@ def run (arguments : Arguments) : IO UInt32 := do
       {spent / 1000} thousand heartbeats (budget {arguments.publicationBudget}), {skipped} not run"
   if arguments.timings then
     let cells := ((← ownAccountHeartbeats.get) - cellsStart) / 1000
-    IO.eprintln s!"certify: {arguments.module}: {cells} thousand heartbeats for the claims from \
-      filled once cells, which no cost and no budget above counts"
+    IO.eprintln s!"certify: {arguments.module}: {cells} thousand heartbeats for additional \
+      counted claims, which no cost and no budget above counts"
   if arguments.ground then
     entries := entries.map fun entry =>
       { entry with ground? := groundStatus entry.name entry.verdict }
+  if let some worldEnv := worldEnv?.filter (fun _ => entries.any (!·.closuresRun.isEmpty)) then
+    let start ← IO.monoMsNow
+    try
+      entries ← moduleWorld context moduleEnv worldEnv provenance entries
+    catch error =>
+      IO.eprintln s!"certify: no closure world for {arguments.module}: {error}"
+    if arguments.timings then
+      IO.eprintln s!"certify: closure world of {arguments.module} in {(← IO.monoMsNow) - start} ms"
   -- A function with `@[implemented_by]` gets the level-(1) claims of its target's entry.
   entries := replaceImplemented moduleEnv entries
   unless selection matches .all do
@@ -2109,6 +1580,8 @@ def run (arguments : Arguments) : IO UInt32 := do
   let rejectedCount := rejectedEntries.size
   let policy := TrustPolicy.ofTrustedBase axioms (csimp.map (·.1.thmName))
   let listText (texts : List String) := if texts.isEmpty then "none" else ", ".intercalate texts
+  let hasWorld := entries.any (·.closureWorld?.isSome)
+  let callScope := "Trusted call lists cover ordinary entries only. Additional closure world calls are excluded."
   if arguments.json then
     IO.println <| Json.compress <| Json.mkObj <| ([
       ("module", toString arguments.module),
@@ -2117,6 +1590,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         ("externs", toJson externs),
         ("initializerExterns", toJson initializerExterns),
         ("tableBodies", toJson tableBodies)] ++
+        (if hasWorld then [("callScope", toJson callScope)] else []) ++
         (if rejectedBindings.isEmpty then []
           else [("rejectedBindings", toJson rejectedBindings)]) ++
         (if natCompareBodies.isEmpty then []
@@ -2176,8 +1650,9 @@ def run (arguments : Arguments) : IO UInt32 := do
             unless rejection.costs.isEmpty do
               IO.println s!"  costs: {StepCost.report rejection.nodes rejection.costs}"
             unless entry.cellsHeartbeats == 0 do
-              IO.println s!"  apart from the costs, the claim from its filled once cells: \
+              IO.println s!"  apart from the costs, additional counted claims: \
                 {entry.cellsHeartbeats} thousand heartbeats"
+    if hasWorld then IO.println callScope
     IO.println s!"trusted axioms: {listText (axioms.toList.map nameText)}"
     IO.println s!"trusted external C functions: {listText externs.toList}"
     IO.println s!"trusted external C functions of the module initializer: \
@@ -2246,7 +1721,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         `EndToEnd.contractRuntime`, at every entry world and entry heap, from every call world \
         that extends the entry world where the ghost `MpzGhost.withWord` of the entry heap reads \
         each MPZ object of the source heap (`MpzTied`), assuming the lean.h externals \
-        {listText contractExterns} meet their contracts in `CertiLean.Runtime.Contract`): \
+        {listText contractExterns} meet their contracts in `CertiLean.Simulation.Contract`): \
         {listText (contracted.toList.map (nameText ·.name))}"
     -- The contract route at calls of `Nat.add` or `Nat.sub`: also under the contracts of the
     -- slow paths of the Nat arithmetic of `lean.h` (`NatArithCallRefines`, and
@@ -2635,7 +2110,7 @@ def main (args : List String) : IO UInt32 := do
   | some arguments => CertiLeanCertify.run arguments
   | none =>
       IO.eprintln "usage: lake exe certify [--json] [--statements] [--strict] [--allow-axiom <name>]... \
-        [--timings] [--ground] [--ground-batch <n>] [--blockers] [--auxiliaries] \
+        [--timings] [--world] [--ground] [--ground-batch <n>] [--blockers] [--auxiliaries] \
         [--functions FILE | --shard I/N] [--publication-budget <n>] \
         [--linked-heartbeats <n>] [--cells-heartbeats <n>] [--package <Package>] <Module>"
       return 2

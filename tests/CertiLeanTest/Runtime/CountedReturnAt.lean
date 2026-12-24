@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Contract.CountedReturnAt
+import CertiLean.Simulation.Contract.CountedReturnAt
 
 /-!
 # The counted route of a callee body at the invariant `True`

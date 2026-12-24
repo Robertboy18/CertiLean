@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Body.Ground
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Reads of ordinary constants
@@ -63,9 +64,8 @@ the global of each entry holds, at the chunk of its value, the value related to 
 of the signature of its name). `bigWordAgain`, a read of the `UInt64` constant `bigWord` of the
 unit, and `windowsAgain`, a read of the `Bool` constant `System.Platform.isWindows` of another
 module (IR type `UInt8`), are certified with that claim. `wordAndClosed` reads `bigWord` beside
-the closed term of a literal, which it reads through its once cell: the once route, whose claim
-(`WarmCallRefines`) is stated at statics placed as `lean_object *` words, does not take it, so it
-stays outside with the hole of the ground route at the once read.
+the closed term of a literal through its once cell. Its caller `wordAndClosedFirst` also unboxes
+the first component. Check the earlier rejection beside the counted certificate.
 -/
 
 namespace CertiLean.Tactic.ConstantReadTests
@@ -166,6 +166,10 @@ certilean wordAndClosed
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.ConstantReadTests.wordAndClosedFirst (witness hole, without node checks): let _x.19 := CertiLean.Tactic.ConstantReadTests.wordAndClosed n.18; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
   calls: the body of CertiLean.Tactic.ConstantReadTests.wordAndClosed has a call of lean_obj_once, a function of lean.h whose body the C file takes from the once reads of `ToClight.onceDefinitions`; lean_obj_once has no header row
 -/
+#guard_msgs (drop warning, all) in
+certilean_before_passes wordAndClosedFirst
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean wordAndClosedFirst
 

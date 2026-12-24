@@ -3,8 +3,8 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.StringCall
-import CertiLean.Tactic.Certify.ArrayCallLet
+import CertiLean.Contract.Certify.StringCall
+import CertiLean.EndToEnd.Certify.ArrayCallLet
 
 /-!
 # The external call step of `String.utf8ByteSize` at an extended runtime

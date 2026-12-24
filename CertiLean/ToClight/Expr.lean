@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Basic
-import CertiLean.Tactic.LoweringCases
+import CertiLean.Runtime.Lowering.Basic
+import CertiLean.Base.LoweringCases
 
 /-!
 # Expression and statement lowering

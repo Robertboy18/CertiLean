@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Body.ResetCallsCheck
 import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
-import CertiLean.Simulation.Concrete.Heap.ResetHeldStepsWith
+import CertiLean.Simulation.Concrete.Heap.Reset.HeldStepsWith
 
 /-!
 # The check of the releases before the reuse switch of a reset block, on examples

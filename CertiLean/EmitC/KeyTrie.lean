@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import Lean.Expr
-import CertiLean.EmitC.Utf8
+import CertiLean.Base.Utf8
 
 /-!
 # Association lists split by an index of their keys

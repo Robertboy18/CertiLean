@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.Ghost
+import CertiLean.Source.Concrete.Heap.Ghost
 import CertiLeanTest.Heap.Run
 
 /-!
@@ -17,7 +17,7 @@ body `let fst := p.0; return fst` in the same model from the same state that ret
 
 The body is the one Lean's default pipeline produces for
 `CertiLean.EndToEnd.FirstExport.firstExport` (`check_bridge` in
-`CertiLean/EndToEnd/FirstExport/Source.lean`). `certify` rejects it at its first reference-count
+`CertiLeanExamples/FirstExport/Source.lean`). `certify` rejects it at its first reference-count
 instruction ("inc _uniq.2 is not a let, a cases block on a byte or a return"); its projection is
 accepted. `tests/CertiLeanTest/Heap/Run.lean` gives its counted run
 (`firstExport_countedRunReady`) and its counted call from a mixed heap.

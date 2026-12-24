@@ -6,8 +6,9 @@ with a memory cap (16G by default), at most two processes at a time. A goal is p
 reports no error and the theorem depends on no axiom other than propext, Classical.choice and
 Quot.sound. The route of a proof is the one that `certified_decide` recorded
 (`CertiLean.Tactic.Decide.lastRoute`): `run` (the level-3 claim of the decision function and a
-checked run of its C code), `kernel` (the kernel evaluates the decision in the claim of the root) or
-`decide` (Lean's kernel decision, with no claim about C code).
+checked run of its C code), `kernel` (the kernel evaluates the decision in the claim of the root),
+`decide` (direct kernel decision) or `symbolic` (symbolic evaluation). The last two routes
+prove the source goal without a claim about C code.
 
     python3 audit/decide/run.py run [--only ID ...] [--resume]   # writes results.json, results.md
     python3 audit/decide/run.py check                            # results agree with corpus.json
@@ -23,8 +24,10 @@ results.md is not the table of results.json.
 import argparse
 import concurrent.futures
 import json
+import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -112,8 +115,42 @@ def outcome(output, rc):
     }
 
 
+def plain_goal(lean, timeout):
+    """Run a single goal in a new process group under the scheduler's memory limit."""
+    from proc_usage import cpu_model, sample
+    start = time.monotonic()
+    peak = 0
+    cpu = None
+    reason = None
+    with tempfile.TemporaryFile(mode="w+") as log:
+        proc = subprocess.Popen(["bash", "-c", 'exec nice -n 19 lake env lean "$1"', "lean", str(lean)],
+                                cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                                start_new_session=True)
+        while proc.poll() is None:
+            current, rss = sample(proc.pid)
+            if current is not None:
+                cpu = current
+            peak = max(peak, rss)
+            if cpu is not None and cpu >= 600:
+                reason = "600 s of CPU time"
+            elif time.monotonic() - start >= timeout:
+                reason = f"{timeout} s of wall time"
+            if reason:
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+                break
+            time.sleep(0.2)
+        log.seek(0)
+        output, rc = log.read(), proc.returncode
+    if reason:
+        output += f"\nerror: no result within {reason}"
+    return output, rc, dict(peak_rss_mb=peak, seconds=round(time.monotonic() - start, 2),
+                            cpu_seconds=cpu, cpu=cpu_model())
+
+
 def run_goal(corpus, goal, args):
-    wait_for_room(args)
+    if not args.plain:
+        wait_for_room(args)
     with tempfile.TemporaryDirectory(prefix="decide-") as tmp:
         lean = pathlib.Path(tmp) / "Goal.lean"
         lean.write_text(source(corpus, goal))
@@ -125,16 +162,21 @@ def run_goal(corpus, goal, args):
                  "-p", "MemorySwapMax=0"]
         if args.slice:
             scope.append(f"--slice={args.slice}")
-        try:
-            done = subprocess.run(scope + ["bash", "-c", inner], cwd=ROOT, capture_output=True,
-                                  text=True, timeout=args.timeout + 120)
-            output, rc = done.stdout + done.stderr, done.returncode
-            if rc == 124:
-                output += f"\nerror: no result within {args.timeout} s"
-        except subprocess.TimeoutExpired as e:
-            output, rc = (e.stdout or b"").decode() + f"\nerror: no result within {args.timeout} s", 1
+        if args.plain:
+            output, rc, usage = plain_goal(lean, args.timeout)
+        else:
+            try:
+                done = subprocess.run(scope + ["bash", "-c", inner], cwd=ROOT, capture_output=True,
+                                      text=True, timeout=args.timeout + 120)
+                output, rc = done.stdout + done.stderr, done.returncode
+                if rc == 124:
+                    output += f"\nerror: no result within {args.timeout} s"
+            except subprocess.TimeoutExpired as e:
+                output, rc = (e.stdout or b"").decode() + f"\nerror: no result within {args.timeout} s", 1
         result = {"id": goal["id"], **outcome(output, rc)}
-        if stats.exists() and stats.read_text().split():
+        if args.plain:
+            result.update(usage)
+        elif stats.exists() and stats.read_text().split():
             rss, seconds = stats.read_text().split()[-2:]
             result["seconds"], result["peak_rss_mb"] = float(seconds), int(rss) // 1024
     print(f"{result['id']}: {result['outcome']} {result['route'] or result['message']}",
@@ -150,14 +192,14 @@ def table(corpus, run):
     lines = ["# `certified_decide` on the goals of corpus.json", "",
              f"Written by `run.py` from results.json, at commit {run['commit']}, "
              "at the default maxHeartbeats 200000.", "",
-             "| Upstream file | Goals | Proved | Kernel decision | Run route | Kernel route | "
+             "| Upstream file | Goals | Proved | Direct | Symbolic | Run (C) | Kernel (C) | "
              "Not proved |",
-             "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
-    totals = [0] * 6
+             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    totals = [0] * 7
     for f in files:
         rs = [by_id[g["id"]] for g in corpus["goals"] if g["file"] == f and g["id"] in by_id]
         row = [len(rs), sum(r["outcome"] == "proved" for r in rs),
-               *(sum(r["route"] == route for r in rs) for route in ("decide", "run", "kernel")),
+               *(sum(r["route"] == route for r in rs) for route in ("decide", "symbolic", "run", "kernel")),
                sum(r["outcome"] != "proved" for r in rs)]
         totals = [a + b for a, b in zip(totals, row)]
         lines.append(f"| `{f}` | " + " | ".join(map(str, row)) + " |")
@@ -197,10 +239,11 @@ def check(corpus, run):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("command", choices=["run", "check"])
-    parser.add_argument("--jobs", type=int, default=2, help="Lean processes at once (at most 2)")
+    parser.add_argument("--plain", action="store_true", help="use the job memory limit and /proc")
+    parser.add_argument("--jobs", type=int, default=2, help="Lean processes at once (at most 2 unless --plain)")
     parser.add_argument("--memory", default="16G", help="MemoryMax of each scope")
     parser.add_argument("--slice", help="systemd slice of the scopes")
-    parser.add_argument("--timeout", type=int, default=1800, help="seconds per goal")
+    parser.add_argument("--timeout", type=int, default=None, help="seconds per goal")
     parser.add_argument("--min-available-gb", type=float, default=0,
                         help="wait before a launch while less memory is available")
     parser.add_argument("--max-busy", type=float, default=1.0,
@@ -209,6 +252,8 @@ def main():
     parser.add_argument("--resume", action="store_true",
                         help="keep the results of results.json and run the other goals")
     args = parser.parse_args()
+    if args.timeout is None:
+        args.timeout = 2400 if args.plain else 1800
     corpus = json.loads(CORPUS.read_text())
     if args.command == "check":
         problems = check(corpus, json.loads(RESULTS.read_text()))
@@ -231,7 +276,8 @@ def main():
         TABLE.write_text(table(corpus, run))
         return run
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(2, args.jobs))) as pool:
+    jobs = args.jobs if args.plain else min(2, args.jobs)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         for done in concurrent.futures.as_completed(
                 [pool.submit(run_goal, corpus, g, args) for g in goals]):
             result = done.result()

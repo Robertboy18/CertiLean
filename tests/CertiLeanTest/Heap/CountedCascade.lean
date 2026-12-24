@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.FirstExport.Execution
+import CertiLeanExamples.FirstExport.Execution
 import CertiLeanTest.EndToEnd.ToneOf.Callee
-import CertiLean.EndToEnd.Dispatcher
+import CertiLean.Simulation.Dispatcher
 import CertiLean.Simulation.Concrete.Body.RunValidate
 import CertiLeanTest.Heap.CountedRelease
 import CertiLeanTest.Heap.Run
-import CertiLean.EndToEnd.KeepOpt.Certificate
+import CertiLeanExamples.KeepOpt.Certificate
 import CertiLean.Simulation.Concrete.Body.Counted
 
 /-!

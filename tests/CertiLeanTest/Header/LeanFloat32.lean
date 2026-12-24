@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.LeanFloat32
+import CertiLean.Contract.Rows.LeanFloat32
 
 /-!
 # Tests for the `float` functions at Lean's `Float32`

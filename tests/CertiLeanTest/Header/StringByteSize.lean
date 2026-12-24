@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Contract.StringByteSize
+import CertiLean.Contract.String.ByteSize
 
 /-!
 # NON-VACUITY of the contracts of `lean_string_utf8_byte_size` and `lean_string_length`

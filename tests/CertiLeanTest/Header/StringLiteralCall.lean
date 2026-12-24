@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanTest.Header.ExternalCallTotal
-import CertiLean.Runtime.Header.Inline.CallSiteString
+import CertiLean.Simulation.Header.Inline.CallSiteString
 
 /-!
 # NON-VACUITY of the call of `lean_mk_string_unchecked` as an owned-call step

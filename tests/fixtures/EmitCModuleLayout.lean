@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import Lean.Elab.Frontend
 import CertiLeanTest.EmitC
 
+/-! # Checking the emitted layout of a module with private declarations -/
+
 open Lean Lean.Elab CertiLean.Audit.EmitCTranslationUnit
 
 set_option Elab.async false

@@ -1,9 +1,9 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.ClosureForwardRoots
+import CertiLean.EndToEnd.Closing.Closure.ForwardRoots
 import CertiLean.EndToEnd.Closing.SpineLayout
-import CertiLean.EndToEnd.Closing.ClosureAccumulator
+import CertiLean.EndToEnd.Closing.Closure.Accumulator
 
 /-! # Calling a wrapper with allocated arguments
 

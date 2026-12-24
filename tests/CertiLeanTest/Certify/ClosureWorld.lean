@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.ApplicationDepth
-import CertiLean.Tactic.Certify.RouteWorld
+import CertiLean.Tactic.Certify.Route.World
 import CertiLeanCertify.ClosureRuns
 import CertiLeanTest.Certify.CountedClosures
 import CertiLeanTest.Heap.CountedJoins

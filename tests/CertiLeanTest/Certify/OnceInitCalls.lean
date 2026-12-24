@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.Tactic.Certify.OnceInitCalls
+import CertiLean.Tactic.Certify.Once.InitCalls
 
 /-!
 # The initializer of a once cell on the call route

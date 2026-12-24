@@ -5,14 +5,14 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanAsm.Entry
-import CertiLean.EndToEnd.Examples.Cases
+import CertiLeanExamples.Examples.Cases
 
 /-!
 # Every premise of the headline at the checked entry of `Examples.classify`
 
 The premises of `headline`, with the imported module initializers appended to the entry program,
 hold together at one example: the checked entry of `CertiLean.EndToEnd.Examples.classify`
-(module `CertiLean.EndToEnd.Examples.Cases`; `classify .red .green 5 7 = 7`, the constructors
+(module `CertiLeanExamples.Examples.Cases`; `classify .red .green 5 7 = 7`, the constructors
 passed by their tags `0` and `1`) at the certificate
 `⟨⟨recording, false, false, 0⟩, .fragment .casesLine⟩`, the entry `certilean_entry`, the
 arguments `[.uint8 0, .uint8 1, .uint32 5, .uint32 7]`, the result `.uint32 7` and the word `7`.

@@ -3,8 +3,8 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Contract.ArraySwapIfInBounds
-import CertiLean.Runtime.Contract.ArrayPush
+import CertiLean.Contract.Array.SwapIfInBounds
+import CertiLean.Contract.Array.Push
 
 /-!
 # The contracts of `lean_array_fswap` and `lean_array_swap` on literals

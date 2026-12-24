@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 import CertiLeanCertify.Claim
 
 /-!
@@ -15,7 +15,8 @@ constructor object of the heap are then at its block (`ScalarHeapReady`).
 
 * `levelAfter` reads a `UInt32` field, `posAfter` a `USize` field, each after a `cases` on another
   field;
-* `dimmed` also builds a constructor with 5 scalar bytes and fills them.
+* `dimmed` also builds a constructor with 5 scalar bytes and fills them;
+* `advance` fills both a `size_t` field and a 64-bit scalar field.
 
 Each has two claims at the reached memories. `refines_reached_complete` has no premise: it is from
 the memories where every constructor object is placed together with all its scalar fields, which
@@ -25,7 +26,7 @@ an area of 8 bytes or more undefined, and a reached memory may have one that no 
 yet. The constructor objects of the argument trees have the scalar fields zero, so these bodies have
 no claim on them.
 
-The route rejects `bump`, which builds a constructor with 16 scalar bytes beside reads of scalar
+The route takes `bump`, which builds a constructor with 16 scalar bytes beside reads of scalar
 fields. Without the switch no read passes the check, for every body and every profile.
 -/
 
@@ -116,11 +117,27 @@ example {program : Concrete.CheckedProgram} {code : Name → Concrete.Value}
       stored :=
   reached.setScalar (.intro found payload rfl rfl (Nat.le_refl _) inRange written)
 
+/-- A constructor with full words in both parts of its scalar area. -/
+structure Position where
+  names : List Nat
+  pos : USize
+  hash : UInt64
+
+/-- Read both fields of the borrowed object and initialize the fresh result in each arm. -/
+def advance (n : Nat) (s : @& Position) : Position :=
+  match s.names with
+  | [] => { names := [n], pos := s.pos, hash := s.hash }
+  | _ :: ms => { names := ms, pos := s.pos, hash := s.hash }
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean advance
+
 /-! ## The report -/
 
 run_meta do
   let env ← getEnv
-  for function in [``levelAfter, ``dimmed, ``posAfter] do
+  for function in [``levelAfter, ``dimmed, ``posAfter, ``advance] do
     let refines := function ++ `certified.refines
     let filled := refines.appendAfter "_reached"
     let complete := filled.appendAfter "_complete"
@@ -142,7 +159,7 @@ run_meta do
     if env.contains (function ++ `certified.refines_trees) then
       throwError "{function} has a claim on argument trees"
 
-/-! ## Rejections -/
+/-! ## Reuse and scalar reads -/
 
 /-- An object field and 16 scalar bytes. -/
 structure Two where
@@ -169,13 +186,28 @@ def candidateText (f : Name) : Elab.Term.TermElabM Unit := do
           | .ok _ => logInfo m!"{f} is a candidate"
           | .error reason => logInfo m!"{reason}"
 
-/--
+/- Earlier candidate output
 info: the counted route has no case for a constructor with a `size_t` field or more than 7 scalar
 bytes beside reads of scalar fields, in CertiLeanTest.Certify.CountedScalars.bump:
 let reuseFailAlloc.14 := CertiLeanTest.Certify.CountedScalars.Two.mk tail.7
 -/
+/--
+error: certilean: S (selection): callee: the validator route takes the bodies of the fragment
+casesLine after increments, field projections, UInt32 unboxes, partial applications and constructors:
+cases on _uniq.3 : tobj: the discriminant has the type tobj in the emitter context, not UInt8
+  line: join point resetjp.9 is not a let, a cases block, an inc, a dec, a scalar set, a return or
+  unreachable
+-/
+#guard_msgs (whitespace := lax) in
+certilean_before_passes bump
+
+/-- info: CertiLeanTest.Certify.CountedScalars.bump is a candidate -/
 #guard_msgs (whitespace := lax) in
 #eval candidateText ``bump
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean bump
 
 section Switch
 
@@ -199,7 +231,8 @@ example {n : Nat} {object : FVarId} (read : declaration.value = .uproj n object)
       false := by
   simp [RouteWitness.plainCheck, read]
 
-/-- At the switch no constructor with a `size_t` field or more than 7 scalar bytes passes it. -/
+/-- At the switch the single-node check rejects every constructor
+with a `size_t` field or more than 7 scalar bytes. -/
 example {info : CtorInfo} {arguments : Array (Arg .impure)} {excluded : List Name}
     {checked : List (Decl .impure)} (value : declaration.value = .ctor info arguments)
     (wide : info.usize ≠ 0 ∨ 8 ≤ info.ssize) :

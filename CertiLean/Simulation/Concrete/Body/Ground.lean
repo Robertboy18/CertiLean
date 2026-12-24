@@ -5,9 +5,10 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.Concrete.Link
+import CertiLean.Source.ClaimExternal
 import CertiLean.Program.Ground.Represents
 import CertiLean.Simulation.Concrete.Call.Frame
-import CertiLean.Simulation.Concrete.Body.OnceRead
+import CertiLean.Simulation.Concrete.Body.Once.Read
 
 /-!
 # Ground statics: the pointer globals of closed terms

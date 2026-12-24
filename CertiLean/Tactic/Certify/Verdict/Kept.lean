@@ -7,8 +7,8 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Verdict.State
 import CertiLean.Tactic.Certify.Verdict.Routes
 import CertiLean.Tactic.Certify.JoinedModule
-import CertiLean.Tactic.Certify.WarmModule
-import CertiLean.Tactic.Certify.TaggedCall
+import CertiLean.Tactic.Certify.Warm.Module
+import CertiLean.Tactic.Certify.Tagged.Call
 
 /-!
 # The rejections that the decision keeps before K

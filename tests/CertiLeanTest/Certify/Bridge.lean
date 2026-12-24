@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.RecordingOf
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # Tests for `certilean_record`, `recording_of%` and `check_bridge`

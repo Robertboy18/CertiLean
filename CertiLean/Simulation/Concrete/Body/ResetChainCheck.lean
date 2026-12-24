@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.CoveredJoinsFacts
+import CertiLean.Simulation.Concrete.Body.Covered.JoinsFacts
 import CertiLean.Simulation.Concrete.Body.HolderReadsCheck
 import CertiLean.Simulation.Concrete.Body.HolderScalarReadsCheck
 import CertiLean.Simulation.Concrete.Body.ResetCallsCheck
 import CertiLean.Simulation.Concrete.Body.ResetHeldCheck
 import CertiLean.Simulation.Concrete.Cases.Check
-import CertiLean.Simulation.Concrete.Heap.CoveredScalarJoins
+import CertiLean.Simulation.Concrete.Heap.Covered.ScalarJoins
 
 /-!
 # The check of a chain of reset blocks nested at every depth

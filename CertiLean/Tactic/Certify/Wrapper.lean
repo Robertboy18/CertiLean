@@ -4,21 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.CountedWrapperChain
-import CertiLean.EndToEnd.Closing.CountedWrapperChecked
-import CertiLean.EndToEnd.Closing.JoinedCalls
-import CertiLean.EndToEnd.Closing.JoinMembers
-import CertiLean.EndToEnd.Closing.ScalarMember
-import CertiLean.EndToEnd.Closing.ScalarPrefixMembers
+import CertiLean.EndToEnd.Closing.Counted.WrapperChain
+import CertiLean.EndToEnd.Closing.Counted.WrapperChecked
+import CertiLean.EndToEnd.Closing.Joined.Calls
+import CertiLean.EndToEnd.Closing.Join.Members
+import CertiLean.EndToEnd.Closing.Scalar.Member
+import CertiLean.EndToEnd.Closing.Scalar.PrefixMembers
 import CertiLean.Tactic.Certify.Calls
-import CertiLean.Tactic.Certify.JoinContractWrapper
-import CertiLean.Tactic.Certify.JoinFields
-import CertiLean.Tactic.Certify.JoinShapedCalls
-import CertiLean.Tactic.Certify.ScalarPrefix
-import CertiLean.Tactic.Certify.ShapedTable
+import CertiLean.Tactic.Certify.Join.ContractWrapper
+import CertiLean.Tactic.Certify.Join.Fields
+import CertiLean.Tactic.Certify.Join.ShapedCalls
+import CertiLean.Tactic.Certify.Scalar.Prefix
+import CertiLean.Tactic.Certify.Shaped.Table
 import CertiLean.Tactic.Certify.Shaped
 import CertiLean.Tactic.Certify.Statics
-import CertiLean.Tactic.Certify.WrapperMember
+import CertiLean.Tactic.Certify.Wrapper.Member
 
 /-!
 # The wrapper route of `certilean`

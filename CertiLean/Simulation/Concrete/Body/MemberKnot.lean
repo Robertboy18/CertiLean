@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.ScalarMember
+import CertiLean.Simulation.Concrete.Body.Scalar.Member
 
 /-!
 # The call knot of the members of a module, from and to a premise

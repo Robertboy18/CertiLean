@@ -1,10 +1,10 @@
 # The site
 
 These scripts build [the site](https://robertboy18.github.io/CertiLean/) (the `gh-pages` branch) from a census of
-Init and Std: static HTML and inline SVG, with Python 3 and its standard library only.
+Init and Std. Set `CENSUS_COMMIT` to the public revision measured by the census. The output is static HTML and inline SVG, with Python 3 and its standard library only.
 
 ```sh
-python3 scripts/site/build.py --tsv census.tsv --census-commit 971b193967 --out ../site
+python3 scripts/site/build.py --tsv census.tsv --census-commit "$CENSUS_COMMIT" --out ../site
 python3 scripts/site/check.py ../site
 python3 scripts/site/test_site.py
 ```
@@ -21,8 +21,8 @@ python3 scripts/site/test_site.py
 
 ## The census
 
-A tab-separated table with a header and a row per name, from `lake exe certify --json --blockers` reports of every
-module. An empty field means none. The names of `nocode`, `gone` and `libm` can never be proved: the site lists them once, on
+A tab-separated table with a header and a row per name, from `lake exe certify --json --blockers` reports of the
+modules in the census. An empty field means none. The site lists `nocode`, `gone` and `libm` once on
 `never.html`, and leaves them out of every other count and of every percentage.
 
 | Column | Holds |
@@ -32,7 +32,7 @@ module. An empty field means none. The names of `nocode`, `gone` and `libm` can 
 | `dec19` | its category on December 19: `green`, `conditional`, `red`, `noSource`, `missing` or `unreported` |
 | `now` | its category: `green`, `initializers` (certified if the initializers of its once cells terminate), `assumed` (green under stated assumptions), `conditional`, `red`, `nocode` (no code of its own), `gone` (no longer in Lean), `libm` (a function of the C mathematics library, opaque in Lean), `missing` (not in its module's report) or `unreported` |
 | `level3` | `1` when certify proves level 3 |
-| `nolevel3` | `partial`, `opaque` or `unsafe` for a green name whose level 3 can never be proved |
+| `nolevel3` | `partial`, `opaque` or `unsafe` for a green or assumed name without a usable source equation for level 3 |
 | `memory` | `1` for a green name that lists additional memory premises |
 | `assumptions`, `premises` | JSON lists of the stated assumptions and of the premises left |
 | `blockers`, `calls` | JSON lists of the classes that keep a red name red and of the modules its calls go to |

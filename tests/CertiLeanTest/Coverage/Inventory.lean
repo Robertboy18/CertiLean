@@ -9,7 +9,7 @@ import CertiLean.Tactic.Certify.Certify
 import CertiLean.Simulation.Concrete.Body.Callee
 import CertiLean.Simulation.Concrete.Body.Counted
 import CertiLean.Simulation.Concrete.Body.ObjTag
-import CertiLean.Simulation.Concrete.Body.ScalarShaped
+import CertiLean.Simulation.Concrete.Body.Scalar.Shaped
 import CertiLean.Simulation.Concrete.Body.Shaped
 import CertiLean.Simulation.Concrete.Call.Header
 import CertiLean.Simulation.Concrete.Call.Module
@@ -23,43 +23,43 @@ import CertiLean.Simulation.Concrete.Data.Release
 import CertiLean.Simulation.Concrete.Data.ScalarSet
 import CertiLean.Simulation.Concrete.Data.ScalarSetInternal
 import CertiLean.Simulation.Concrete.Heap.Boundary
-import CertiLean.Simulation.Concrete.Heap.CallFloor
-import CertiLean.Simulation.Concrete.Heap.DecrementCall
-import CertiLean.Simulation.Concrete.Heap.CountedJoin
+import CertiLean.Simulation.Concrete.Heap.Call.Floor
+import CertiLean.Simulation.Concrete.Heap.Decrement.Call
+import CertiLean.Simulation.Concrete.Heap.Counted.Join
 import CertiLean.Simulation.Concrete.Heap.Delete
-import CertiLean.Simulation.Concrete.Heap.ModuleBoundary
+import CertiLean.Simulation.Concrete.Heap.Module.Boundary
 import CertiLean.Simulation.Concrete.Heap.ObjectSet
-import CertiLean.Simulation.Concrete.Heap.ResetJoin
+import CertiLean.Simulation.Concrete.Heap.Reset.Join
 import CertiLean.Simulation.Concrete.Heap.ScalarSet
 import CertiLean.Simulation.Concrete.Heap.SetTag
 import CertiLean.Simulation.Concrete.Heap.Unbox
 import CertiLean.Simulation.Concrete.Jump.Bodies
 import CertiLean.Simulation.Concrete.Jump.Framed
 import CertiLean.Simulation.Concrete.Jump.Recursive
-import CertiLean.Simulation.Concrete.Let.BigNatStep
-import CertiLean.Simulation.Concrete.Let.LiteralRooted
+import CertiLean.EndToEnd.Concrete.Let.BigNatStep
+import CertiLean.EndToEnd.Concrete.Let.LiteralRooted
 import CertiLean.Simulation.Concrete.SelfTail.Let
 import CertiLean.Simulation.Concrete.SelfTail.BufferedLet
 import CertiLean.Simulation.Let.ClosureApplication
 import CertiLean.Runtime.Concrete.ClosureApply
-import CertiLean.Source.Answer
-import CertiLean.Source.Choose
-import CertiLean.Source.Classify
-import CertiLean.Source.ColorCode
-import CertiLean.Source.GetOr0
-import CertiLean.Source.Identity
-import CertiLean.Source.IsSome
-import CertiLean.Source.Mixed
+import CertiLeanExamples.Source.Answer
+import CertiLeanExamples.Source.Choose
+import CertiLeanExamples.Source.Classify
+import CertiLeanExamples.Source.ColorCode
+import CertiLeanExamples.Source.GetOr0
+import CertiLeanExamples.Source.Identity
+import CertiLeanExamples.Source.IsSome
+import CertiLeanExamples.Source.Mixed
 import CertiLean.Source.Ownership.CasesFitLayout
 import CertiLean.Source.Ownership.Enter
 import CertiLean.Source.Ownership.EnterJoin
 import CertiLean.Source.Ownership.JoinTyped
 import CertiLean.Source.Ownership.JumpOwned
-import CertiLean.Source.Ownership.ResetDelete
-import CertiLean.Source.Ownership.ResetDeleteLift
+import CertiLean.Simulation.Ownership.ResetDelete
+import CertiLean.Simulation.Ownership.ResetDeleteLift
 import CertiLean.Source.Ownership.ResetReuse
-import CertiLean.Source.Ownership.ResetReuseTyped
-import CertiLean.Source.Pick
+import CertiLean.Simulation.Ownership.ResetReuseTyped
+import CertiLeanExamples.Source.Pick
 
 /-!
 # The coverage inventory of impure LCNF
@@ -371,14 +371,14 @@ def letValueRows : List Row := [
       (since hdr 5759656d) link them into the generated program (`Header.HeaderLink`, \
       `LineCalleeReady.callRefines_linked`, `moduleCallRefines_linked`), at level (1) only; the \
       counted call `let` of a counted callee (`CountedCallRunReady.call`, \
-      `countedCalleeLetRecursive`, `CertiLean/Simulation/Concrete/Heap/CallLet.lean:578`) runs \
+      `countedCalleeLetRecursive`, `CertiLean/Simulation/Concrete/Heap/Call/Let.lean:1032`) runs \
       in the closed-call semantics \
       of the module; the closed calls of a counted module, whose declarations may call each \
       other, are counted call runs that keep the caller's `HeapBoundary` \
       (`CountedModule.countedCallRuns`, `CountedModule.heapBoundary_of_closedCall`); the call \
       route of `certify` states level (3), without `f.certified.refines`, for a generated body \
       whose calls are of functions of the C file that it certifies first \
-      (`Tactic.Certify.certifyCalls`, `CertiLean/Tactic/Certify/CallRoute.lean:516`); no \
+      (`Tactic.Certify.certifyCalls`, `CertiLean/Tactic/Certify/Call/Route.lean:782`); no \
       `certilean` fragment. " ++ ownershipOpen },
   { construct := ``LetValue.pap
     ready := [``BodyReadyWith.pap]
@@ -396,10 +396,10 @@ def letValueRows : List Row := [
       the arities of the definitions of the C file and of the functions of other modules that it \
       declares, `Counted.papReason?`, `Counted.tablePapTargets`). Its step is the counted \
       `countedPapLetRecursive` \
-      (`CertiLean/Simulation/Concrete/Heap/CountedPap.lean:128`), which writes the fresh \
+      (`CertiLean/Simulation/Concrete/Heap/Counted/Pap.lean:305`), which writes the fresh \
       closure's count `1`, in the counted simulation of a certified body \
       (`CalleeBodyReadyWith.countedReturnRecursive`, \
-      `CertiLean/Simulation/Concrete/Heap/CountedSteps.lean:1085`), which gives \
+      `CertiLean/Simulation/Concrete/Heap/Counted/Steps.lean:1066`), which gives \
       `EntryCountedRefines` at headroom 0 (`CalleeEntryReady.entryCountedRefines`, \
       `CertiLean/EndToEnd/Closing/Counted.lean:262`): level (1) under the entry premise \
       `CountsReady 0`; the generated callee of a body that creates partial applications has the \
@@ -898,16 +898,16 @@ def codeRows : List Row := [
       `EntryCountedRefines` at headroom 0 (`CalleeEntryReady.entryCountedRefines`, \
       `CertiLean/EndToEnd/Closing/Counted.lean:262`, \
       through `CalleeBodyReadyAt.countedClightCallRun_zero`, \
-      `CertiLean/Simulation/Concrete/Body/CountedValidate.lean:277`): \
+      `CertiLean/Simulation/Concrete/Body/Counted/Validate.lean:292`): \
       level 1 under the entry premise `CountsReady 0`, reported with the \
       fragment `counted`, for primitive calls and the calls of header rows over the links of the \
       callee route (`Header.countedCallsRefine_links`). A `CountedBodyReady` body at the zero floor, a run of \
       increments that begins a body certified by `CalleeBodyReady`, is such a body \
       (`CountedBodyReady.calleeBodyReadyAt`, \
-      `CertiLean/Simulation/Concrete/Body/CountedValidate.lean:204`). Its increments are the step \
+      `CertiLean/Simulation/Concrete/Body/Counted/Validate.lean:206`). Its increments are the step \
       `framedIncRecursive_zero` (`CertiLean/Simulation/Concrete/Heap/Run.lean:341`, \
       through `CountedBodyReady.countedFramedLocatedRecursive_zero`, \
-      `CertiLean/Simulation/Concrete/Body/CountedValidate.lean:67`), whose count premise is \
+      `CertiLean/Simulation/Concrete/Body/Counted/Validate.lean:66`), whose count premise is \
       `CountsReady 0`, for every count: on a count without room the word enters the drop band \
       (`RefCount.Encodes.isDropStopped_incRefN`), which encodes the source count \
       `RefCount.stuck` that the increment gives (`CountsReady.increment_zero`, \
@@ -1023,7 +1023,7 @@ def codeRows : List Row := [
       `DeleteLive t` at the entry of every `resetjp` that `resetSwitchOf?` reads, in the counted \
       model. No `CalleeBodyReady` constructor, framed step or fragment; the ownership \
       checker takes `del` only of a reset token (`Rule.delNonToken`), and \
-      `Exec.delete_checked` (Source/Ownership/DeleteCheck.lean) lifts its acceptance for every \
+      `Exec.delete_checked` (Simulation/Ownership/DeleteCheck.lean) lifts its acceptance for every \
       program: from `Values` of the checker state, `RelOutside dead` and `DeleteLive x`, a \
       counted run and the ghost logical run of an accepted `del x; next` are runs of `next` from \
       states where the checker accepts `next` with `x` owned and `Values` and `RelOutside dead` \

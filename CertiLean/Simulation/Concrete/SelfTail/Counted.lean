@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Simulation.Concrete.SelfTail.Shaped
 import CertiLean.Simulation.Concrete.Jump.Premised
 import CertiLean.Simulation.Concrete.Heap.Run
-import CertiLean.Simulation.Concrete.Body.CountedShaped
+import CertiLean.Simulation.Concrete.Body.Counted.Shaped
 import CertiLean.Simulation.Concrete.Jump.Frontier
 
 /-!

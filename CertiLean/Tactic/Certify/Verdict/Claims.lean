@@ -4,26 +4,26 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EmitC.Calls
-import CertiLean.Tactic.Certify.ArrayClosing
-import CertiLean.Tactic.Certify.ArrayCounted
-import CertiLean.Tactic.Certify.ClosureRoute
-import CertiLean.Tactic.Certify.ContractModule
-import CertiLean.Tactic.Certify.ContractOnce
+import CertiLean.EndToEnd.Certify.ArrayClosing
+import CertiLean.EndToEnd.Certify.ArrayCounted
+import CertiLean.Tactic.Certify.Closure.Route
+import CertiLean.Tactic.Certify.Contract.Module
+import CertiLean.Tactic.Certify.Contract.Once
 import CertiLean.Tactic.Certify.Counted
-import CertiLean.Tactic.Certify.CoveredContract
-import CertiLean.Tactic.Certify.CoveredReadRoute
-import CertiLean.Tactic.Certify.CoveredRoute
-import CertiLean.Tactic.Certify.IntArithCalls
-import CertiLean.Tactic.Certify.JoinData
+import CertiLean.Tactic.Certify.Covered.Contract
+import CertiLean.Tactic.Certify.Covered.ReadRoute
+import CertiLean.Tactic.Certify.Covered.Route
+import CertiLean.Tactic.Certify.Calls.IntArith
+import CertiLean.Tactic.Certify.Join.Data
 import CertiLean.Tactic.Certify.JoinedModule
-import CertiLean.Tactic.Certify.NatArithCalls
-import CertiLean.Tactic.Certify.OnceInitCalls
-import CertiLean.Tactic.Certify.OfBitVecCalls
+import CertiLean.Tactic.Certify.Nat.ArithCalls
+import CertiLean.Tactic.Certify.Once.InitCalls
+import CertiLean.Tactic.Certify.Calls.OfBitVec
 import CertiLean.Tactic.Certify.RunCheck
 import CertiLean.Tactic.Certify.SelfTail
-import CertiLean.Tactic.Certify.TotalOption
-import CertiLean.Tactic.Certify.TotalValues
-import CertiLean.Tactic.Certify.WarmModule
+import CertiLean.Tactic.Certify.Total.Option
+import CertiLean.Tactic.Certify.Total.Values
+import CertiLean.Tactic.Certify.Warm.Module
 import CertiLean.Tactic.Certify.Wrapper
 
 /-!

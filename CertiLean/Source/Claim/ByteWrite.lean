@@ -16,11 +16,13 @@ open Lean CertiLean.Runtime
 
 namespace CertiLean.Source.Model
 
-/-- A byte array read, push or copy. -/
+/-- A byte array read, allocation, push or copy. -/
 inductive ByteWriteOp
   | read (op : ByteArrayOp)
   | push
   | copySlice
+  | empty
+  | getBang
   deriving DecidableEq
 
 namespace ByteWriteOp
@@ -28,19 +30,24 @@ namespace ByteWriteOp
 /-- The source function of each operation. -/
 def name : ByteWriteOp → Name
   | .read op => op.name
+  | .getBang => ``ByteArray.get!
+  | .empty => ``ByteArray.emptyWithCapacity
   | .push => ``ByteArray.push
   | .copySlice => ``ByteArray.copySlice
 
 /-- The external C function of each operation. -/
 def symbol : ByteWriteOp → String
   | .read op => op.symbol
+  | .getBang => "lean_byte_array_get"
+  | .empty => "lean_mk_empty_byte_array"
   | .push => "lean_byte_array_push"
   | .copySlice => "lean_byte_array_copy_slice"
 
 /-- Both writes pass all their arguments to C. Reads keep their erasure masks. -/
 def dropped : ByteWriteOp → List Bool
   | .read op => op.dropped
-  | .push => [false, false]
+  | .empty => [false]
+  | .getBang | .push => [false, false]
   | .copySlice => [false, false, false, false, false, false]
 
 /-- The writes are distinct from one another and from every read. -/
@@ -51,14 +58,14 @@ theorem name_inj {op op' : ByteWriteOp} (same : op.name = op'.name) : op = op' :
     | exact congrArg read (ByteArrayOp.name_inj same)
     | rename_i op; cases op <;> contradiction
 
-/-- The writes and the complete read table. -/
-def all : List ByteWriteOp := .push :: .copySlice :: ByteArrayOp.all.map read
+/-- Empty allocation, the writes and the complete read table. -/
+def all : List ByteWriteOp := .getBang :: .empty :: .push :: .copySlice :: ByteArrayOp.all.map read
 
 /-- The operation table is exhaustive. -/
 theorem mem_all (op : ByteWriteOp) : op ∈ all := by
   cases op with
-  | push | copySlice => simp [all]
-  | read op => exact .tail _ (.tail _ (List.mem_map_of_mem (ByteArrayOp.mem_all op)))
+  | getBang | empty | push | copySlice => simp [all]
+  | read op => exact .tail _ (.tail _ (.tail _ (.tail _ (List.mem_map_of_mem (ByteArrayOp.mem_all op)))))
 
 /-- One byte or a slice of a buffer. The source address and concrete block are
 the only parts that differ between the two representations. -/
@@ -230,6 +237,12 @@ def WriteStep (op : ByteWriteOp) (vs : List Value) (s final : State) (v : Value)
 
 /-- A read uses the existing source relation. A write can also allocate or release a buffer. -/
 def Step : ByteWriteOp → List Value → State → State → Value → Prop
+  | .getBang => fun vs s s' r =>
+      ∃ a o n c bytes i, vs = [.heap a, .tagged i] ∧ s.heap a = some o ∧
+        o.payload = .scalarArray 1 n c bytes ∧ i < bound ∧ s' = s ∧
+        r = .scalar (.uint8 (bytes[i]?.getD 0))
+  | .empty => fun vs s final v =>
+      ∃ c, c < bound ∧ vs = [.tagged c] ∧ final = (s.allocate (buffer c [])).1 ∧ v = .heap s.next
   | .read op => op.Step
   | op => WriteStep op
 
@@ -291,6 +304,12 @@ theorem Step.reads {op : ByteWriteOp} {vs s s' result} (step : op.Step vs s s' r
     ∀ x, s'.read x = s.read x := by
   cases op with
   | read op => exact ByteArrayOp.Step.reads (op := op) step
+  | getBang =>
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
+    exact fun _ => rfl
+  | empty =>
+    obtain ⟨_, _, _, rfl, _⟩ := step
+    exact fun _ => rfl
   | push => exact write_reads (op := .push) step
   | copySlice => exact write_reads (op := .copySlice) step
 

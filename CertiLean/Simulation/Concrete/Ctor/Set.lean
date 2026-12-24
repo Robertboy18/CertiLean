@@ -699,6 +699,12 @@ structure ConstructorClight1SetterStep
     PendingConstructorRelationCore projectionIds program.composites
       targetLocals baseAllocation finalAllocation baseState sourceState sourceResult info
       sourceArguments targetResult (cursor.initialized + 1) finalMemory
+  /-- Readback of the initialized part of the fresh constructor's scalar area. -/
+  initializedReads :
+    ScalarReads (.initial info.ssize) sourceArguments (List.replicate info.usize 0)
+      (List.replicate info.ssize 0) cursor.memory baseAllocation.targetNext →
+    ScalarReads (.initial info.ssize) sourceArguments (List.replicate info.usize 0)
+      (List.replicate info.ssize 0) finalMemory baseAllocation.targetNext
   /-- The step keeps the scalar heap relation of the fixed source heap. -/
   scalarHeap :
     EmbeddedConstructorScalarHeapRelation cursor.allocation.embedding
@@ -1715,6 +1721,10 @@ def ofFVar
           (ConstructorRuntimeLayer.extend base program projectionIds))
         caller continuation
   pending := execution.pending
+  initializedReads := fun reads =>
+    cursor.pending.initialized_fieldAssignment reads
+      (Nat.lt_of_succ_le execution.setterExecution.pending.constructorPrefix.initialized_le)
+      execution.setterExecution.assignment
   scalarHeap := fun scalarHeap =>
     cursor.pending.scalarHeap_fieldAssignment scalarHeap
       (Nat.lt_of_succ_le
@@ -1809,6 +1819,11 @@ def ofErased
       execution.targetExecution.steps
         (caller := caller) (continuation := continuation)
   pending := execution.pending
+  initializedReads := fun reads =>
+    execution.pendingAfterBox.initialized_fieldAssignment
+      (reads.agrees (execution.boxPreservation.agrees _ cursor.pending.freshValid))
+      (Nat.lt_of_succ_le execution.setterExecution.pending.constructorPrefix.initialized_le)
+      execution.setterExecution.assignment
   scalarHeap := fun scalarHeap =>
     execution.pendingAfterBox.scalarHeap_fieldAssignment
       (cursor.pending.scalarHeap_transport scalarHeap

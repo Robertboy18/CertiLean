@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Header.Inline.UIntDefinitions
-import CertiLean.Tactic.Header.Table
+import CertiLean.Contract.Rows.Table
 
 /-!
 # Tests for the table of the header functions on unboxed scalars
@@ -22,9 +22,9 @@ the theorem `∀ ident, function? symbol ident = some f` is added to the environ
 the kernel), where `f` is the function of the `Computes` statement of
 the row with its identifiers (the parameters of type `Clight.Ident` of the theorem) the naming
 `ident` at the C names of the entry (`UIntHeaderClight.Definition.names`), in order. Every row is
-in the table, the fifteen comparisons of `Tactic.Header.SignedCompare` (two temporaries `lhs` and
+in the table, the fifteen comparisons of `Simulation.Rows.SignedCompare` (two temporaries `lhs` and
 `rhs`) included; those of `ISize` have the bodies of those of `Int64`, as the 12 rows of `ISize`
-as the 64-bit word (`Tactic.Header.SignedWord`). The negative tests: the kernel rejects the same
+as the 64-bit word (`Simulation.Rows.SignedWord`). The negative tests: the kernel rejects the same
 theorem with the body of `lean_uint8_sub` for `lean_uint8_add`, with that of `lean_isize_sub` for
 `lean_isize_add`, with that of `lean_int16_to_isize` for `lean_int8_to_isize`, with that of
 `lean_int8_land` for `lean_int8_shift_right`, with that of `lean_int32_shift_left` for

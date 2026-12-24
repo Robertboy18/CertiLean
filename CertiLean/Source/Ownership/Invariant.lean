@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.Ownership
 import CertiLean.Runtime.ReuseCells
-import CertiLean.Simulation.Concrete.Heap.Ghost
+import CertiLean.Source.Concrete.Heap.Ghost
 import CertiLean.Runtime.RefCount.KnownCovers
 import CertiLean.Simulation.Concrete.Call.Module
 

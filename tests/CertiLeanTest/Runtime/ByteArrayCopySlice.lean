@@ -1,8 +1,8 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Runtime.Contract.ByteArrayGrow
-import CertiLean.EndToEnd.ReplayByteBuffer
+import CertiLean.Contract.Byte.ArrayGrow
+import CertiLean.Contract.ReplayByteBuffer
 
 /-!
 # The registered byte slice contract

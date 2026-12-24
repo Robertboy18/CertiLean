@@ -5,13 +5,13 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Source.Claim
-import CertiLean.Source.Choose
-import CertiLean.Source.Classify
-import CertiLean.Source.IsSome
-import CertiLean.Source.Corpus.IsEven
-import CertiLean.EndToEnd.Examples
-import CertiLean.EndToEnd.GetOr0.Source
-import CertiLean.Source.Claim.Object
+import CertiLeanExamples.Source.Choose
+import CertiLeanExamples.Source.Classify
+import CertiLeanExamples.Source.IsSome
+import CertiLeanExamples.Source.Corpus.IsEven
+import CertiLeanExamples.Examples
+import CertiLeanExamples.GetOr0.Source
+import CertiLean.EndToEnd.Claim.Object
 
 /-!
 # Tests for the claim levels
@@ -22,11 +22,11 @@ import CertiLean.Source.Claim.Object
   `Option UInt32` object in memory, runtime `IsScalarRuntimeLayer.extend base`).
 * Clight, the existential form from level 1 and a readback equation
   (`returnsCorrectly_of_refines_denote`): every function `certilean` certifies in
-  `EndToEnd.Examples` and `EndToEnd.Examples.Cases` (`identity`, `answer`, `second`, `mask`,
+  `EndToEnd.Examples` and `CertiLeanExamples.Examples.Cases` (`identity`, `answer`, `second`, `mask`,
   `choose`, `colorCode`, `pick`, `classify`, `mixed`), from `f.certified.refines` and the readback
   equation of the recorded body, which the kernel checks by `rfl` on each constructor of the
   examined parameters.
-* Clight, the existential form for an `Option UInt32` object (`Source.Claim.Object`): `isSome'`
+* Clight, the existential form for an `Option UInt32` object (`EndToEnd.Claim.Object`): `isSome'`
   from `isSome'.certified.refines` and its readback equation, and `isSome'` and `getOr0` from their
   `f.certified.returns`, in every runtime interface `IsScalarRuntimeLayer.extend base`.
 * Clight, level 3 (`totalCorrect_of_callFree`, over `clightSystem`): the same nine functions, whose
@@ -131,7 +131,7 @@ example : ReturnsCorrectly (sourceRun program10 Corpus.rootIsEven10.impure.name)
 /-! ## Clight, from level 1 and a readback equation
 
 `returnsCorrectly_of_refines_denote` on `f.certified.refines` for every function `certilean`
-certifies in `EndToEnd.Examples` and `EndToEnd.Examples.Cases`, with the contract instance
+certifies in `CertiLeanExamples.Examples` and `CertiLeanExamples.Examples.Cases`, with the contract instance
 `Fragment.contract_literalPrimitives`; the readback equation is checked by `rfl` on each
 constructor of the examined parameters. -/
 

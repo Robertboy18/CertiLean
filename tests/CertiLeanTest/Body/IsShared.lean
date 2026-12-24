@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.MkPair32.Exclusive
-import CertiLean.Tactic.Body.Search
+import CertiLeanExamples.MkPair32.Exclusive
+import CertiLean.EndToEnd.Body.Search
 
 /-!
 # Tests of the `isShared` node of the body validator

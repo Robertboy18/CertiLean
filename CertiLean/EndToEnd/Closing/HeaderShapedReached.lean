@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.ContractTyped
-import CertiLean.EndToEnd.Closing.CountedContractReached
-import CertiLean.EndToEnd.Closing.JoinWrapper
+import CertiLean.EndToEnd.Closing.Counted.ContractReached
+import CertiLean.EndToEnd.Closing.Join.Wrapper
 
 /-!
 # The shaped header contract claims at reached memories

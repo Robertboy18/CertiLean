@@ -3,10 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Contract.ShapedHeaders
+import CertiLean.Contract.ShapedHeaders
 
 /-!
-# Instances of the premises of `Runtime/Contract/ShapedHeaders.lean`
+# Instances of the premises of `Contract/ShapedHeaders.lean`
 
 The laws of `OtherHeaders` satisfy both premises of every `and` law. The entry premise
 `WithCounts 0` of the tie of a ghost and `OtherHeaders` gives `OtherHeaders`, and a `fields` claim

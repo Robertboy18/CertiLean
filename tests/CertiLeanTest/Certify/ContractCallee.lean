@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Certify
 import CertiLeanTest.Certify.CheckContract
-import CertiLean.Runtime.Contract.CalleeTable
+import CertiLean.Contract.Callee.Table
 
 /-!
 # A certified contract callee as a call target

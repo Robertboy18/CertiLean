@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.ArrayPushCopy
+import CertiLean.Contract.Array.PushCopy
 import CertiLean.Source.Claim.ArrayCall
 import CertiLean.Source.Ownership.Reuse
 

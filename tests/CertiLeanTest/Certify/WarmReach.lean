@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.WarmReach
+import CertiLean.EndToEnd.Closing.Warm.Reach
 
 /-!
 # A closed term that reads a tagged static keeps constructor values

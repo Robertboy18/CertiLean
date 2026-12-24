@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.NatDivision
-import CertiLean.Tactic.Header.NatRemainder
+import CertiLean.Contract.Rows.Nat.Division
+import CertiLean.Contract.Rows.Nat.Remainder
 import CertiLeanTest.Header.NatArithBig
 import CertiLeanTest.Header.ArraySize
 import CertiLean.Tactic.Axioms

@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.NestedCellInitial
-import CertiLean.EndToEnd.Closing.OnceNestedCells
-import CertiLean.Tactic.Certify.ContractModule
-import CertiLean.Tactic.Certify.OnceInitNested
-import CertiLean.Tactic.Certify.PublicationInputs
+import CertiLean.EndToEnd.Closing.Once.NestedCells
+import CertiLean.Tactic.Certify.Contract.Module
+import CertiLean.Tactic.Certify.Once.InitNested
+import CertiLean.Tactic.Certify.Publication.Inputs
 
 /-!
 # Once cells whose initializers read other once cells, on the contract module route

@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Closing.ForwardStatic
-import CertiLean.EndToEnd.Closing.StaticReadWorld
+import CertiLean.EndToEnd.Closing.Static.ReadWorld
 
 /-!
 # The concrete return of a static initializer

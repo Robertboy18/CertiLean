@@ -151,6 +151,10 @@ structure ConstructorClight1ReferenceConstructorPrefixOutcome
       (ConstructorRuntimeLayer.extend base program projectionIds)
       directContext scope finalCursor.loweringState targetLocals
       finalCursor.targetTemps finalCursor.allocation finalCursor.memory baseState
+  /-- Readback of the initialized part of the fresh constructor's scalar area. -/
+  initializedReads :
+    ScalarReads (.initial info.ssize) sourceArguments (List.replicate info.usize 0)
+      (List.replicate info.ssize 0) finalCursor.memory baseAllocation.targetNext
   /-- For a constructor with no `size_t` field and fewer than eight scalar
   bytes, the prefix takes the scalar heap relation before allocation to that
   of the final source heap. -/
@@ -529,6 +533,9 @@ theorem execute
     priorCapturedReads := by
       simpa using
         setters.preserveCapturedReads initial.priorCapturedReads
+    initializedReads := setters.outcome.initializedReads (by
+      rw [initial.cursorMemory_eq]
+      exact binding.initializedReads)
     scalarHeap := fun noUSize small scalarHeap =>
       setters.outcome.scalarHeap
         (by

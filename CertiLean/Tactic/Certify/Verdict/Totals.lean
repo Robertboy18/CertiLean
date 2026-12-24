@@ -6,10 +6,10 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Verdict.State
 import CertiLean.Tactic.Certify.Verdict.Steps
-import CertiLean.Tactic.Certify.CallRoute
-import CertiLean.Tactic.Certify.Total
-import CertiLean.Tactic.Certify.TotalOption
-import CertiLean.Tactic.Certify.TotalValues
+import CertiLean.Tactic.Certify.Call.Route
+import CertiLean.EndToEnd.Certify.Total
+import CertiLean.Tactic.Certify.Total.Option
+import CertiLean.Tactic.Certify.Total.Values
 
 /-!
 # The totals of the certification decision

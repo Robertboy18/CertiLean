@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.ContractArray
-import CertiLean.Tactic.Certify.ReadTie
-import CertiLean.Tactic.Header.NatArithCounted
+import CertiLean.EndToEnd.Certify.ContractArray
+import CertiLean.EndToEnd.Certify.ReadTie
+import CertiLean.Contract.Rows.Nat.ArithCounted
 import CertiLeanTest.Header.ArraySize
 
 /-!

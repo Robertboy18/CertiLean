@@ -1,7 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.Arithmetic.Range
+import CertiLean.Contract.Certify.Arithmetic.Range
 
 /-! Bounds for scaling by a positive coefficient read from an initialized integer cell. -/
 

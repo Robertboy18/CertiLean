@@ -10,7 +10,8 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.Concrete.Relocate
-import CertiLean.Source.ClaimExternal
+import CertiLean.CompCert.V318.TypeEq
+import CertiLean.Base.Utf8
 
 /-!
 # The link of two Clight programs

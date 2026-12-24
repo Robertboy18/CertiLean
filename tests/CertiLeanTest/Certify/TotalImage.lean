@@ -14,7 +14,7 @@ import CertiLean.Tactic.Certify.Certify
 on the input image of its arguments (`Source.Claim.imageInputs`): the option as `lean_box(0)` for
 `none` or a pointer to a constructor block with the field `lean_box(n)` for `some n`, built in the
 caller's memory (`Concrete.Runtime.objectImage`), whose Lean value is read back from the source
-state of the image (`Tactic.Certify.TotalValues`).
+state of the image (`Tactic.Certify.Total.Values`).
 
 * `constantWord` (the shape of `Corpus.Random.sample15`) and `constantFalse` (`sample22`) ignore
   the option; `belowOr` (`sample34`) matches on it and takes a `Nat` below `2 ^ 63`. The callee

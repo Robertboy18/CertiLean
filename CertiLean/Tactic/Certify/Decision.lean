@@ -7,16 +7,16 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Axioms
 import CertiLean.Tactic.Certify.CheckedDecl
 import CertiLean.Tactic.Certify.Diagnostics
-import CertiLean.Tactic.Header.Table
+import CertiLean.Contract.Rows.Table
 import CertiLean.Tactic.Certify.Ground
 import CertiLean.Tactic.Certify.Size
 import CertiLean.EndToEnd.Closing.Joins
 import CertiLean.EndToEnd.Closing.PapLine
-import CertiLean.EndToEnd.Closing.JoinedCallee
-import CertiLean.EndToEnd.Closing.JoinedCalls
-import CertiLean.EndToEnd.Closing.JoinedStatics
-import CertiLean.EndToEnd.Closing.JoinedOnceCold
-import CertiLean.EndToEnd.Closing.ScalarPrefix
+import CertiLean.EndToEnd.Closing.Joined.Callee
+import CertiLean.EndToEnd.Closing.Joined.Calls
+import CertiLean.EndToEnd.Closing.Joined.Statics
+import CertiLean.EndToEnd.Closing.Joined.OnceCold
+import CertiLean.EndToEnd.Closing.Scalar.Prefix
 
 /-!
 # Verdicts and the phases R, B and S of the certification decision
@@ -26,7 +26,7 @@ of its costs (`KernelCost`, `StepCost`), the monad `DecisionM` of the phases, th
 the generated declarations (`addDefinition`, `addTheorem`), and the phases that come before the
 kernel evaluation: R (record: `kindRejection`, `noTotalReason?`, `recordDeclaration` with the size
 limit `Size.tooLarge?`, `addRecorded`), B (bridge: `bridgeRecorded`) and S (selection:
-`selectBody`). The call route is in `Tactic.Certify.CallRoute`, the other phases and
+`selectBody`). The call route is in `Tactic.Certify.Call.Route`, the other phases and
 `certifyDeclaration` in `Tactic.Certify.Verdict`, whose module docstring describes every phase.
 -/
 
@@ -291,14 +291,13 @@ structure Certified where
   /-- The cost of each step, in order; the steps `record` and `bridge` when the caller
   ran them. -/
   costs : Array StepCost := #[]
-  /-- The cost of the step that looks for the claim from the filled once cells and adds it to the
-  verdict (`withFilledCells`), whether it adds one or not; none when that step did not run. It is on
-  an account of its own: neither `costs` nor the limit of the decision counts it. Its `kernel` is
-  the part of the decision that gave the claim, and with its `size` 0 when none was added. -/
+  /-- Cost of searching for additional counted claims, including claims from filled cells
+  (`withFilledCells`). The step has its own account outside `costs` and the decision limit.
+  When no claims are added, `kernel` and `size` are zero. -/
   cells? : Option StepCost := none
 
 /-- The costs as the reports print them (`StepCost.report`), and after them the cost of the step for
-the claim from the filled once cells, which their total does not include (`Certified.cells?`). -/
+the additional counted claims, which their total does not include (`Certified.cells?`). -/
 def Certified.costText (certified : Certified) : String :=
   StepCost.report certified.nodes certified.costs ++
     certified.cells?.elim "" fun cost => s!"; apart from the total {cost.text}"
@@ -374,17 +373,19 @@ def auditedAxioms (names : List Name) : DecisionM (Array Name) := do
   return used
 
 /-- `graftAudited source base ns claims`: the claims `claims` of the environment `source` added to
-the current environment with every constant they use (`graft`, against their common ancestor
-`base`; a constant of `source` that the current environment states otherwise is added under
-`ns.again`), and the axioms of the claims (`auditedAxioms`). A failure of the graft or of the audit
+the current environment under `preferred`, with every constant they use (`graftConstant`, against
+their common ancestor `base`). A dependency with a different statement there goes under
+`ns.again`. The audit checks the claims at their new names (`auditedAxioms`). A failure of either
 other than an interrupt, or a rejection of the audit, gives `none`, with the environment and the
 messages before it (`attemptOr`). -/
-def graftAudited (source base : Environment) (ns : Name) (claims : List Name) :
-    TermElabM (Option (Array Name)) := do
+def graftAudited (source base : Environment) (ns : Name) (claims : List Name)
+    (preferred : Name → Name := id) : TermElabM (Option (Array Name)) := do
   attemptOr (keep := Option.isSome) (do
-      claims.forM fun claim => discard <| graft source base claim
-        (ns ++ `again ++ ·.replacePrefix ns .anonymous)
-      return (← (auditedAxioms claims).run).toOption)
+      let again := fun name : Name => ns ++ `again ++ name.replacePrefix ns .anonymous
+      let added ← (claims.mapM fun claim =>
+        graftConstant source base again claim preferred).run' {}
+      unless added == claims.map preferred do return none
+      return (← (auditedAxioms added).run).toOption)
     fun _ => pure none
 
 /-! ## The phases -/
@@ -399,17 +400,24 @@ def replacedReason (f target : Name) : String :=
   s!"implemented_by {target}: Lean's compiler emits no code for {f} and runs the code of {target} \
     at each of its calls"
 
+/-- Check the defining module of a header theorem. Only the library's row modules supply
+rows for certification, even when a client registers the same attribute. -/
+def isHeaderRow (env : Environment) (row : Name) : Bool := Id.run do
+  let some idx := env.getModuleIdxFor? row | return false
+  let some mod := env.header.moduleNames[idx.toNat]? | return false
+  return [`CertiLean.Contract.Rows, `CertiLean.Simulation.Rows, `CertiLean.Runtime.Rows,
+    `CertiLean.EndToEnd.Rows, `CertiLean.Tactic.Rows].any (·.isPrefixOf mod)
+
 /-- R: why `f` is not a declaration with an impure LCNF body of this module, or `none`. The
 reason of an extern names its header theorem (`Header.headerTheorem?`) only when a module of the
-header table, `Tactic.Header`, states it: `@[header_row]` registers any theorem whose statement
+header table (`isHeaderRow`) states it: `@[header_row]` registers any theorem whose statement
 mentions `f` and `Computes`. An `unsafe` definition is not rejected here: level (1) relates the C
 code to the impure LCNF, however `f` is defined, and `noTotalReason?` leaves it without level 3. -/
 def kindRejection (f : Name) : CoreM (Option String) := do
   let env ← getEnv
   if let some symbol := getExternNameFor env `c f then
     if let some header ← Header.headerTheorem? f symbol then
-      let module? := (env.getModuleIdxFor? header).bind (env.header.moduleNames[·.toNat]?)
-      if module?.any (`CertiLean.Tactic.Header).isPrefixOf then
+      if isHeaderRow env header then
         return some s!"extern: implemented by the C function {symbol}; the Clight body of its \
           lean.h definition computes {f} ({header})"
     return some s!"extern: implemented by the C function {symbol}"

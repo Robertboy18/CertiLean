@@ -3,7 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Replay.RefCount
 import CertiLean.EndToEnd.Replay.Completeness
-import CertiLean.EndToEnd.Runtime.DispatcherExternals
+import CertiLean.Contract.Runtime.DispatcherExternals
 
 /-!
 # Replay completeness for statically checked dispatcher calls

@@ -1,8 +1,8 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Runtime.Contract.ArrayReplicate
-import CertiLean.Tactic.Certify.ArrayPersistent.PushMemory
+import CertiLean.Contract.Array.Replicate
+import CertiLean.EndToEnd.Certify.ArrayPersistent.PushMemory
 
 /-!
 # The capacity of the copy that `lean_array_push` makes

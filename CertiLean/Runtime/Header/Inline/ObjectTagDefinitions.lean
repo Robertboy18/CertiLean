@@ -40,7 +40,7 @@ This module gives their CompCert 3.18 Clight on the LP64 types (`size_t` is `uns
   `IsScalarRuntimeLayer.clight1ObjectTagFunction_body`: the bodies of the three Clight1 forms; the
   last needs the parameter to differ from the three temporaries.
 
-The module holds definitions and these equations only; `Runtime.Header.Inline.OriginalObjectTag`
+The module holds definitions and these equations only; `Runtime.Header.Inline.Original.ObjectTag`
 runs the Clight1 `lean_unbox` and `lean_obj_tag` on an immediate.
 -/
 

@@ -4,12 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.Counted
-import CertiLean.Runtime.Contract.Drops
-import CertiLean.Runtime.Contract.Increment
+import CertiLean.Simulation.Contract.Counted
+import CertiLean.Simulation.Contract.Drops
+import CertiLean.Simulation.Contract.Increment
 import CertiLean.Simulation.Concrete.Data.ReleaseMpz
-import CertiLean.Simulation.Concrete.Heap.CountedRelease
-import CertiLean.Simulation.Concrete.Heap.CountedSet
+import CertiLean.Simulation.Concrete.Heap.Counted.Release
+import CertiLean.Simulation.Concrete.Heap.Counted.Set
 
 /-!
 # Counted bodies with a final or non-final `lean_dec_ref` or `lean_dec`

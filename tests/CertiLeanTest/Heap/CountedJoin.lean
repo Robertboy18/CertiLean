@@ -5,11 +5,11 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Data.IsSharedLet
-import CertiLean.Simulation.Concrete.Heap.DecrementCall
-import CertiLean.Simulation.Concrete.Heap.ResetBlock
+import CertiLean.Simulation.Concrete.Heap.Decrement.Call
+import CertiLean.Simulation.Concrete.Heap.Reset.Block
 import CertiLean.Simulation.Concrete.Heap.Run
-import CertiLean.Simulation.Concrete.Heap.RunReset
-import CertiLean.Simulation.Concrete.Heap.RunReuse
+import CertiLean.Simulation.Concrete.Heap.Run.Reset
+import CertiLean.Simulation.Concrete.Heap.Run.Reuse
 
 /-!
 # Instances of the counted `jp` and `jmp` steps

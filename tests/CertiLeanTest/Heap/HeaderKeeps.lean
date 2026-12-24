@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.HeaderKeeps
-import CertiLean.Tactic.Header.NatHeaders
-import CertiLean.Runtime.Contract.MallocGhost
+import CertiLean.Simulation.Concrete.Heap.Header.Keeps
+import CertiLean.Contract.Rows.Nat.Headers
+import CertiLean.Contract.MallocGhost
 
 /-!
 # Instances of the premises of `Heap/HeaderKeeps.lean`

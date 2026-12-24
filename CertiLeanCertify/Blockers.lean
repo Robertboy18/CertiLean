@@ -260,6 +260,7 @@ private def Scope.contractCall (scope : Scope) (code : Code .impure) : Bool := I
   let .fap name _ := decl.value | return false
   if scope.headerFunctions.contains name then return false
   return scope.contractFunctions.contains name ||
+    CertiLean.Source.Model.StringWriteOp.all.any (fun op => op.name == name) ||
     (CertiLean.CompCert.V318.Concrete.Runtime.Contract.ObjectTagNat.functions
       CertiLean.EmitC.LP64ClightContext.sourceIdentifier name).isSome ||
     (Contract.contractCallee? code <|> Calls.natToIntCallee? code <|>

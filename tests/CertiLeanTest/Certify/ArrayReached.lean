@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ArrayReached
+import CertiLean.Tactic.Closing.ArrayReached
 import CertiLeanTest.Certify.ArrayCall
 import CertiLeanTest.Certify.ArrayModule
 import CertiLeanTest.Certify.ContractModule
@@ -15,7 +15,7 @@ import CertiLeanTest.Certify.StringCall
 Each claim of the array route has the corollary `reachedRuns`: `EndToEnd.CountedReachedRuns`, the
 run of the function from every memory reached from the initial memory of the program by emitted
 closure placements and constructor objects, with no premise on the arguments, where the ties of
-the array route, the MPZ tie and the counts are derived (`EndToEnd/Closing/ArrayReached.lean`).
+the array route, the MPZ tie and the counts are derived (`Tactic/Closing/ArrayReached.lean`).
 The examples state it for the certified claims of six functions of the array tests: `single`
 (`EndToEnd.ArrayCallRefines`), `getAt` (`EndToEnd.CountedArrayCallRefines`), `mkPair`
 (`EndToEnd.ArrayModuleCallRefines`), `pairOf` (`EndToEnd.CountedArrayModuleCallRefines`),

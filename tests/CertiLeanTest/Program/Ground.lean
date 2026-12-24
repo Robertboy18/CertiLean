@@ -9,7 +9,7 @@ import CertiLean.Program.Ground.Represents
 import CertiLean.Simulation.Concrete.Body.GroundConstructor
 import CertiLean.Simulation.Concrete.Body.GroundPersistent
 import CertiLean.Tactic.Certify.Record
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # Ground constants in the initial memory of recorded programs

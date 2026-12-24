@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Heap.RetainedDec
 import CertiLean.Simulation.Concrete.Data.ScalarProjLet
-import CertiLean.Simulation.Concrete.Heap.CoveredLeaf
+import CertiLean.Simulation.Concrete.Heap.Covered.Leaf
 import CertiLean.Simulation.Concrete.Body.Validate
 
 /-!

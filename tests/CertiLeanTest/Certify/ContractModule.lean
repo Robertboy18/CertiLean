@@ -10,7 +10,7 @@ import CertiLean.Tactic.Certify.Certify
 # Tests for the contract module route of `certilean`
 
 The contract module route (`Tactic.Certify.ContractModule`) takes a body of the line route whose
-module calls a comparison of the contract registry (`CertiLean.Runtime.Contract`) from a body
+module calls a comparison of the contract registry (`CertiLean.Simulation.Contract`) from a body
 that calls another function of its C file: every body of the module passes
 `ContractLine.check [] []`, and the module is certified at once, each member's body by one kernel
 evaluation of `BodyModule.validate` under the contract profile. The callees are certified first, as

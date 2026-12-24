@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ExactClosing
-import CertiLean.Tactic.Header.DivExactCheck
-import CertiLean.Tactic.Header.IntArithClosing
-import CertiLean.Tactic.Certify.ArrayCall
+import CertiLean.Tactic.Certify.Closing.Exact
+import CertiLean.Contract.Rows.DivExactCheck
+import CertiLean.Contract.Rows.Int.ArithClosing
+import CertiLean.Contract.Certify.ArrayCall
 import CertiLeanTest.Header.NatDivExact
 import CertiLeanTest.Header.IntDivExact
 import CertiLean.Tactic.Axioms

@@ -4,21 +4,22 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Kernel
-import CertiLean.Tactic.Quote.Identifier
+import CertiLean.Base.Kernel
+import CertiLean.ToClight.Identifier
 
 /-!
 # One kernel check of `evaluation_eq` per environment and options
 
 `checkOnce name equationName type term doc` evaluates `term` and has the kernel check
-`equationName : term = name` (`addValueReusing`), unless it made that check before from the same
+`equationName : term = name` (`addValueUsing`), unless it made that check before from the same
 environment under the same options. Then it sets the environment that the earlier check gave and
 checks nothing, at 0 heartbeats. The key is everything that the check reads: the environment object
 (pointer equality), the arguments of `checkOnce` and the whole effective `Options`, so another
 environment, name, type, term or option checks again. A check that fails is not kept, and neither
 is a check made under `debug.skipKernelTC = true`, which the kernel did not check. The claim, the
 declarations and the trust are those of the earlier check; only the work changes. `checkEvaluation`
-checks `f.certified.evaluation_eq` with it, whose term has the pipeline configuration.
+uses `checkOnceUsing` to propose the evaluation it already computed. Only the checked
+equation is reused, so the method of computing a candidate need not enter the key.
 
 `restoreReusingChecks s` restores `s` and keeps the checks made from the environment of `s`
 reusable: `Meta.SavedState.restore` can give another object for that environment (see there).
@@ -32,7 +33,7 @@ namespace CertiLean.Tactic.Certify
 
 open Lean Elab
 open Lean.Elab.Term (TermElabM)
-open CertiLean.EndToEnd (addValueReusing)
+open CertiLean.EndToEnd (addValueUsing evalQuoted)
 
 /-- What `checkOnce` checks, and the options it checks it under. -/
 private structure Check where
@@ -80,14 +81,15 @@ private def checkedEnvironment (env : Environment) : IO Environment :=
   return ((← restoredEnvironments.get).findSome? fun (restored, saved) =>
     if unsafe ptrEq restored env then some saved else none).getD env
 
-/-- Evaluate `term`, add `name : type` as its quoted value with the docstring `doc`, noncomputable,
-and have the kernel check `equationName : term = name`, with the source identifiers of the value
-quoted as constants (`Quote.quoteSourceIdentifiers`): the heartbeats, in thousands, and the
-milliseconds of the check. When `checkOnce` kept that check made from this environment
-(`checkedEnvironment`) under these options, set the environment after it, with the
+/-- On a cache miss use `propose` to quote the value of `term`, add it as the noncomputable
+`name : type` with docstring `doc`, and have the kernel check `equationName : term = name`,
+with the source identifiers of the value quoted as constants (`Quote.quoteSourceIdentifiers`).
+Return the heartbeats in thousands and the milliseconds of the check. When the same check
+was kept from this environment (`checkedEnvironment`) under these options, set the environment after it, with the
 `recordingConstGen` of the current one when that is larger (the counter is never lowered), and
 return `(0, 0)`. The check is kept when it succeeds and `debug.skipKernelTC` is false. -/
-def checkOnce (name equationName : Name) (type term : Expr) (doc : String) :
+def checkOnceUsing (propose : Expr → MetaM (Except String Expr))
+    (name equationName : Name) (type term : Expr) (doc : String) :
     TermElabM (Nat × Nat) := do
   let before ← getEnv
   let source ← checkedEnvironment before
@@ -100,10 +102,17 @@ def checkOnce (name equationName : Name) (type term : Expr) (doc : String) :
       options before (0 heartbeats)"
     return (0, 0)
   let (_, heartbeats, milliseconds) ←
-    addValueReusing none name equationName type term (some doc) false
-      CertiLean.Tactic.Quote.quoteSourceIdentifiers
+    addValueUsing propose 0 none name equationName type term (some doc) false fun literal =>
+      -- Each occurrence of a Clight identifier quotes all its bits. Share the identical
+      -- subtrees before decoding them so Expr.replace visits each identifier once.
+      CertiLean.Tactic.Quote.quoteSourceIdentifiers (_root_.ShareCommon.shareCommon' literal)
   unless debug.skipKernelTC.get check.options do
     evaluationChecks.modify (keep · { source, check, after := ← getEnv })
   return (heartbeats, milliseconds)
+
+/-- Check the equation once, using the interpreter to propose its value on a cache miss. -/
+def checkOnce (name equationName : Name) (type term : Expr) (doc : String) :
+    TermElabM (Nat × Nat) :=
+  checkOnceUsing evalQuoted name equationName type term doc
 
 end CertiLean.Tactic.Certify

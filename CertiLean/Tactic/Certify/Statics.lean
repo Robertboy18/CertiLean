@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.GroundLiteral
-import CertiLean.EndToEnd.Closing.JoinedStatics
+import CertiLean.EndToEnd.Closing.Ground.Literal
+import CertiLean.EndToEnd.Closing.Joined.Statics
 
 /-!
 # The ground statics of the callee route

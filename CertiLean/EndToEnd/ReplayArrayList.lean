@@ -4,15 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ReplayHeap
-import CertiLean.Source.Claim.ArrayToList
-import CertiLean.EndToEnd.ReplayByteBuffer
-import CertiLean.Runtime.Contract.ArrayGet
+import CertiLean.Contract.ReplayHeap
+import CertiLean.Simulation.Claim.ArrayToList
+import CertiLean.Contract.ReplayByteBuffer
+import CertiLean.Contract.Array.Get
 
 /-! # Checked conversions from boxed arrays
 
 Reconstruct the existing boxed-array call from actual slot loads and a checked
-release. The model in `Source.Claim.ArrayToList` treats only tagged elements and
+release. The model in `Simulation.Claim.ArrayToList` treats only tagged elements and
 builds the fresh list from the released memory. When a slot contains a pointer,
 use the reverse fold of `Array.toListImpl`, incrementing the elements before
 releasing the array. -/

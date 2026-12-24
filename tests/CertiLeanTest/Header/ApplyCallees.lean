@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Closure.Application
-import CertiLean.EndToEnd.Dispatcher
+import CertiLean.Simulation.Dispatcher
 import CertiLean.Passes.Boxing.Calls
 import CertiLeanTest.Closure.AppliedPass
 import CertiLeanTest.Header.NatAddSmall

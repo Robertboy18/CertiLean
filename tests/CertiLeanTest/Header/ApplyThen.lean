@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ClosureModule
+import CertiLean.EndToEnd.Closing.Closure.Module
 import CertiLean.Simulation.Concrete.Closure.Initialization
 import CertiLean.Simulation.Concrete.HeapImage
 import CertiLeanTest.Closure.BodyReadyTo

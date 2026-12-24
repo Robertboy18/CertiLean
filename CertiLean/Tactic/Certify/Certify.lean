@@ -4,27 +4,27 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.Registry
+import CertiLean.Contract.Registry
 import CertiLean.Tactic.Certify.Validation
 import CertiLean.Tactic.Certify.HeaderRoute
 import CertiLean.Tactic.Certify.Imported
-import CertiLean.Tactic.Header.Inline.ArrayUpdates
-import CertiLean.Tactic.Header.Inline.ColdTests
-import CertiLean.Tactic.Header.Inline.Compare
-import CertiLean.Tactic.Header.Inline.Constants
-import CertiLean.Tactic.Header.Inline.ExactDivision
-import CertiLean.Tactic.Header.Inline.Exclusive
-import CertiLean.Tactic.Header.Inline.Floats
-import CertiLean.Tactic.Header.Inline.Marks
-import CertiLean.Tactic.Header.Inline.NatArith
-import CertiLean.Tactic.Header.Inline.NumberCalls
-import CertiLean.Tactic.Header.Inline.OfNat
-import CertiLean.Tactic.Header.Inline.Owned
-import CertiLean.Tactic.Header.Inline.ScalarUpdates
-import CertiLean.Tactic.Header.Inline.Strings
-import CertiLean.Tactic.Header.Inline.ToInt
-import CertiLean.Tactic.Header.Inline.Utf8
-import CertiLean.Tactic.Names
+import CertiLean.Contract.Rows.Inline.ArrayUpdates
+import CertiLean.Contract.Rows.Inline.ColdTests
+import CertiLean.Contract.Rows.Inline.Compare
+import CertiLean.Contract.Rows.Inline.Constants
+import CertiLean.Contract.Rows.Inline.ExactDivision
+import CertiLean.Contract.Rows.Inline.Exclusive
+import CertiLean.Contract.Rows.Inline.Floats
+import CertiLean.Contract.Rows.Inline.Marks
+import CertiLean.Contract.Rows.Inline.NatArith
+import CertiLean.Contract.Rows.Inline.NumberCalls
+import CertiLean.Contract.Rows.Inline.OfNat
+import CertiLean.Contract.Rows.Inline.Owned
+import CertiLean.Contract.Rows.Inline.ScalarUpdates
+import CertiLean.Contract.Rows.Inline.Strings
+import CertiLean.Contract.Rows.Inline.ToInt
+import CertiLean.Contract.Rows.Inline.Utf8
+import CertiLean.Base.Names
 
 /-!
 # `certilean`
@@ -81,7 +81,7 @@ the command runs `Imported.certifyImported f` (`Tactic.Certify.Imported`) instea
 again and compared with its build, and the other steps are the same; the certificates are
 declarations of the current module. So a module that imports `M` certifies the declarations of
 `M` without changing `M`. The identifier `f` is a global constant or, by its name as written, the
-`private` declaration of one imported module (`resolveConst`, `Tactic.Names`), whose certificates
+`private` declaration of one imported module (`resolveConst`, `Base.Names`), whose certificates
 are then under its private name `_private.M.0.f.certified`. For such a declaration no budget warning
 is given.
 
@@ -103,14 +103,14 @@ open Lean Elab Command
 The kernel budget of one declaration, in the thousands of heartbeats that
 `maxHeartbeats` counts; AUTOMATION_PLAN 5.6 sets 5 s. Under `lake env lean`,
 the declarations of `EndToEnd.Examples` use 24300 to 24900 heartbeats and the
-casesLine declarations of `EndToEnd.Examples.Cases` 25100 to 26400; `lake build`
+casesLine declarations of `CertiLeanExamples.Examples.Cases` 25100 to 26400; `lake build`
 counts about 5% more, up to 27900. The casesLine declarations cost more for
 their larger programs, not for the casesLine test (`EndToEnd.Fragment.accepts`
 and `EndToEnd.lexicalCheck` together take under 400): in the pipeline evaluation
 (`f.certified.evaluation_eq`, up to 800 more) and, in `f.certified.ready`, in
 emitting and lowering every arm (`EndToEnd.Closing.Input.entryCheck`, up to
 1900). The object declarations `isSome'` and `getOr0` of
-`EndToEnd.IsSome.Source` and `EndToEnd.GetOr0.Source` use 22000 and 23100. The
+`CertiLeanExamples.IsSome.Source` and `CertiLeanExamples.GetOr0.Source` use 22000 and 23100. The
 budget is 35000, 25% above the largest.
 -/
 def kernelBudget : Nat := 35000
@@ -137,8 +137,15 @@ roots and residual tactics.
 syntax (name := certifyCertiLean) "certilean " ident
   (" with_members " "[" ident,* "]")? (" by " tacticSeq)? : command
 
+/-- `certilean f for_refinement` asks for `f.certified.refines` on an imported body.
+Use a separate file for the default result since both forms populate `f.certified`. -/
+syntax (name := certifyForRefinement) "certilean " ident &" for_refinement" : command
+
 /-- Elaborate and audit the command, returning the same certificate for reporting. -/
 def certifyCommand (stx : Syntax) (linkLimit? : Option Nat := none) : CommandElabM Certified := do
+  let (stx, refinementOnly) ← match stx with
+    | `(certilean $id for_refinement) => pure ((← `(certilean $id)).raw, true)
+    | _ => pure (stx, false)
   match stx with
   | `(certilean $id $[with_members [$members,*]]? $[by $tactic?]?) =>
       let f ← liftCoreM <| resolveConst id
@@ -156,6 +163,7 @@ def certifyCommand (stx : Syntax) (linkLimit? : Option Nat := none) : CommandEla
       -- A compiled declaration of an imported module: its recording from the module's source.
       -- The flag: whether the recording is that of an imported module.
       let decision : DecisionM (Certified × Bool) := do
+        if refinementOnly then return (← Imported.certifyRefinement f linkLimit?, true)
         if members.isSome && memberSpecs.isEmpty then
           reject "R (record)" "with_members needs a member distinct from the primary root"
         unless memberSpecs.isEmpty do
@@ -194,7 +202,7 @@ def certifyCommand (stx : Syntax) (linkLimit? : Option Nat := none) : CommandEla
   | _ => throwUnsupportedSyntax
 
 /-- Elaborates `certilean f`: runs `certifyCommand` on the command and discards the certificate it returns. -/
-@[command_elab certifyCertiLean] def elabCertifyCertiLean : CommandElab := fun stx =>
-  discard (certifyCommand stx)
+@[command_elab certifyCertiLean, command_elab certifyForRefinement] def elabCertifyCertiLean :
+    CommandElab := fun stx => discard (certifyCommand stx)
 
 end CertiLean.Tactic.Certify

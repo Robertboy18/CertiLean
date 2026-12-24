@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.Domain
+import CertiLean.Contract.Rows.Domain
 
 /-!
 # Tests of the domains of the source steps that certify prints

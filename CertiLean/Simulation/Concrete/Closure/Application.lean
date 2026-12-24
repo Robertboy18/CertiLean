@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.ClosureApplication.Shared
+import CertiLean.Source.ClosureApplication.Shared
 import CertiLean.Runtime.Concrete.ClosureApply
-import CertiLean.Runtime.Header.Inline.CallSiteSteps
+import CertiLean.Simulation.Header.Inline.CallSiteSteps
 import CertiLean.Runtime.Header.Inline.Concrete
 import CertiLean.Simulation.Concrete.Call.Module
 import CertiLean.Simulation.Concrete.Closure.Counts

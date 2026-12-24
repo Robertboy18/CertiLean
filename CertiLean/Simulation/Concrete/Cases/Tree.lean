@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Body.Callee
-import CertiLean.Simulation.Concrete.Body.ScalarShaped
+import CertiLean.Simulation.Concrete.Body.Scalar.Shaped
 
 /-!
 # Byte `cases` trees over leaves

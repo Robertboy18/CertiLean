@@ -6,12 +6,12 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Verdict.State
 import CertiLean.Tactic.Certify.Verdict.Steps
-import CertiLean.Tactic.Certify.TableModule
+import CertiLean.Tactic.Certify.Table.Module
 import CertiLean.Tactic.Certify.NestedCells
-import CertiLean.Tactic.Certify.ShapedTable
-import CertiLean.Tactic.Certify.CoveredReadRoute
-import CertiLean.Tactic.Certify.CoveredJoinsWrapperRoute
-import CertiLean.Tactic.Certify.CountedMembers
+import CertiLean.Tactic.Certify.Shaped.Table
+import CertiLean.Tactic.Certify.Covered.ReadRoute
+import CertiLean.Tactic.Certify.Covered.JoinsWrapperRoute
+import CertiLean.Tactic.Certify.Counted.Members
 import CertiLean.Tactic.Certify.KeptMembers
 import CertiLean.Tactic.Certify.Retained
 
@@ -184,7 +184,7 @@ def attempts (stated : Stated) : DecisionM Attempts := do
         { f, evaluation, members, recordE, evaluationE, validE := mkConst validName,
           checksE := mkConst checksName, evaluationBits, evaluationBitsEq := evaluationBits_eq }
         inline headers moduleLinksE moduleLinkedE (ContractModule.moduleReads recording evaluation
-          members) (arrayExternals? := some Verdict.arrayExternals)) : DecisionM _)
+          members) (arrayExternals? := some (Verdict.arrayExternals evaluation))) : DecisionM _)
   let contractModuleCosts? := contractModuleAttempt?.bind Except.toOption
   if !memberRoots.isEmpty && contractModuleCosts?.isNone then
     reject "I (instantiation)" (ContractModule.rejection contractModuleAttempt?

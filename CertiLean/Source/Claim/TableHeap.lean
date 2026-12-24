@@ -285,6 +285,12 @@ theorem _root_.CertiLean.Source.Model.RuntimeTable.tableStep {kind : RuntimeTabl
       | read op => exact ByteArrayOp.Step.same (op := op) step ▸ .refl _
       | push => exact written step
       | copySlice => exact written step
+      | getBang =>
+        obtain ⟨_, _, _, _, _, _, _, _, _, _, rfl, _⟩ := step
+        exact .refl _
+      | empty =>
+        obtain ⟨_, _, _, rfl, _⟩ := step
+        exact .allocate _ _ (by simp [ByteWriteOp.buffer])
   | numbers =>
       change NumberOp at op
       cases op with
@@ -322,11 +328,123 @@ theorem _root_.CertiLean.Source.Model.RuntimeTable.tableStep {kind : RuntimeTabl
   | names =>
       obtain rfl := NameOp.Step.state_eq (op := op) step
       exact .refl _
+  | arrayMarks =>
+      obtain ⟨_, _, _, _, -, -, -, rfl, -⟩ := step
+      exact .refl _
+  | refs =>
+      change RefOp at op
+      cases op with
+      | make k =>
+        obtain ⟨_, -, -, eq⟩ := step
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj eq
+        exact .allocate _ _ (by simp [CellKind.object])
+      | get =>
+        obtain ⟨_, _, _, _, _, _, -, -, -, -, inc⟩ := step
+        exact .increment inc
+  | stringTests =>
+      obtain ⟨_, _, _, _, -, -, -, rfl, -⟩ := step
+      exact .refl _
+  | freshBytes =>
+      change FreshBytesOp at op
+      obtain ⟨v, _, t, mid, -, -, -, -, first, -, last⟩ := step
+      have drop {b : Bool} {s s' : State} (h : FreshBytesOp.Drop b v s s') : s.TableStep s' := by
+        cases b
+        · change s' = s at h
+          exact h.symm ▸ State.TableStep.refl _
+        · exact SynchronousRelease.tableStep (value? := some v) h
+      exact .trans (drop first) (.trans (.allocate mid (op.object t) (by
+        unfold FreshBytesOp.object
+        split <;> simp [byteArrayObject, HeapObject.initialString])) (drop last))
   | panics =>
       change PanicOp at op
       cases op
       obtain ⟨_, message, _, _, -, -, taken, release⟩ := step
       exact .trans (.increment taken) (SynchronousRelease.tableStep (value? := some message) release)
+  | stringWrites =>
+      rcases StringWriteOp.Step.effect (op := op) step with ⟨rfl, -⟩ |
+        ⟨a, o, text, old, rule, out, found, payload, tag, other, write⟩
+      · exact .refl _
+      have release {exclusive middle} (give : ReleaseString a o state exclusive middle) :
+          state.TableStep middle := by
+        cases give with
+        | free last => exact .erase found (by intro eq; rw [eq] at last; cases last)
+        | drop _ run =>
+          cases run with
+          | heap lookup less =>
+            exact .decrement (.genericHeap (check := true) rfl
+              (.tail (.nonfinal lookup less) (.refl _ _)))
+      cases write with
+      | inPlace one =>
+        have eq : stringObject out old = { o with payload := (stringObject out old).payload } := by
+          obtain ⟨⟨rc, t, h⟩, data⟩ := o
+          simp only at one tag other
+          subst rc t h
+          rfl
+        rw [eq]
+        exact .payload _ found (fun _ _ _ => by rw [payload]; exact nofun)
+          (fun _ => by rw [payload]; exact nofun)
+      | copy _ give | unicode give =>
+        exact .trans (release give) (.allocate _ _ (by simp [stringObject, HeapObject.initialString]))
+
+end CertiLean.Runtime
+
+namespace CertiLean.Source.Model
+open CertiLean.Runtime
+
+namespace FreshAnswer
+
+/-- Building an answer leaves the locals alone and changes the heap only by counted allocations. -/
+theorem frame (x : FreshAnswer) (arg : Value) (s : State) :
+    (∀ f, (x.run arg s).1.read f = s.read f) ∧ s.TableStep (x.run arg s).1 := by
+  induction x generalizing s with
+  | argument | tagged => exact ⟨fun _ => rfl, .refl _⟩
+  | integer =>
+    rw [run]
+    split
+    · exact ⟨fun _ => rfl, .refl _⟩
+    · exact ⟨fun _ => rfl, .allocate _ _ (by simp [intObject, HeapObject.initialMPZ])⟩
+  | text => exact ⟨fun _ => rfl, .allocate _ _ (by simp [HeapObject.initialString])⟩
+  | unary tag x bytes ih =>
+    exact ⟨(ih s).1, .trans (ih s).2 (.allocate _ _ (by simp [record]))⟩
+  | binary tag x y bytes ix iy =>
+    have h := iy (x.run arg s).1
+    exact ⟨fun f => (h.1 f).trans ((ix s).1 f),
+      .trans (ix s).2 (.trans h.2 (.allocate _ _ (by simp [record])))⟩
+
+end FreshAnswer
+
+namespace AnswerOp
+
+/-- Retaining or consuming a filename and allocating the result preserve every local. -/
+theorem Step.frame {op : AnswerOp} {vs : List Value} {s t : State} {r : Value}
+    (step : op.Step vs s t r) : (∀ f, t.read f = s.read f) ∧ s.TableStep t := by
+  obtain ⟨arg, x, u, v, _, _, _, _, inc, drop, eq⟩ := step
+  have first : (∀ f, u.read f = s.read f) ∧ s.TableStep u := by
+    split at inc
+    · exact ⟨inc.preserves_read _ _ _ _ _ _, .increment inc⟩
+    · subst u; exact ⟨fun _ => rfl, .refl _⟩
+  have second : (∀ f, v.read f = u.read f) ∧ u.TableStep v := by
+    split at drop
+    · exact ⟨drop.preserves_read, SynchronousRelease.tableStep (value? := some arg) drop⟩
+    · subst v; exact ⟨fun _ => rfl, .refl _⟩
+  have h := x.frame arg v
+  rw [eq] at h
+  exact ⟨fun f => (h.1 f).trans ((second.1 f).trans (first.1 f)),
+    .trans first.2 (.trans second.2 h.2)⟩
+
+end AnswerOp
+
+/-- A step of either family changes the heap only through table operations. -/
+theorem CallFamily.tableStep {kind : CallFamily} {op : kind.Op} {vs s t r}
+    (step : kind.table.Step op vs s t r) : s.TableStep t := by
+  cases kind with
+  | fixed k => exact RuntimeTable.tableStep (kind := k) step
+  | answers => exact (AnswerOp.Step.frame (op := op) step).2
+
+end CertiLean.Source.Model
+
+namespace CertiLean.Runtime
+open Lean CertiLean.Source.Model
 
 /-! ## The calls of all tables -/
 
@@ -341,6 +459,6 @@ theorem Primitives.withTables_call {p : Primitives} {function : Name} {values : 
   · exact .inr (ArrayOp.CountedStep.tableStep step)
   · exact .inr (NatCallOp.Step.tableStep step)
   · exact .inr (ExactOp.Step.tableStep step)
-  · exact .inr (RuntimeTable.tableStep step)
+  · exact .inr (CallFamily.tableStep step)
 
 end CertiLean.Runtime

@@ -13,7 +13,7 @@ import CertiLean.Simulation.Concrete.Body.ShapedValidate
 constructor shape or a tree shape in the shape context. This module states the check of an object
 `cases` whose discriminant has any shape other than `live`: the discriminants whose tag read
 `lean_obj_tag` runs from the header relation of every heap object
-(`ObjectTagCalleeRuns.of_shapeHeaders`, `Runtime/Contract/ShapedHeaders.lean`).
+(`ObjectTagCalleeRuns.of_shapeHeaders`, `Contract/ShapedHeaders.lean`).
 
 * `claimsObject shapes x`: the shape context claims a shape other than `live` for `x`;
   `claimsObject_sound` gives that shape.

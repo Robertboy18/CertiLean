@@ -5,11 +5,11 @@ Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Entry
 import CertiLean.EndToEnd.EntryCheck.Render
-import CertiLean.EndToEnd.FilteredInput
+import CertiLean.Contract.FilteredInput
 import CertiLean.EndToEnd.NameIndex
 import CertiLean.EndToEnd.EntryCheck.Callees
-import CertiLean.EndToEnd.Runtime.CalledExternals
-import CertiLean.Tactic.Certify.Total
+import CertiLean.Contract.Runtime.CalledExternals
+import CertiLean.EndToEnd.Certify.Total
 
 /-!
 # A Boolean check of the entry run of a function of the closed fragments or of a module (every program)

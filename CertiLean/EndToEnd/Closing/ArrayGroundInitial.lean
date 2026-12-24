@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.ArrayGround
-import CertiLean.EndToEnd.Closing.GroundStringTie
+import CertiLean.Contract.Closing.GroundStringTie
 
 /-!
 # The run of a body with `Array` calls that reads ground string statics, at the initial memory

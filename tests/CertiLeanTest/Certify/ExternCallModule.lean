@@ -7,10 +7,10 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.Line
 import CertiLean.EndToEnd.Closing.Module
 import CertiLean.Simulation.Concrete.StraightLine.UInt8DecEq
-import CertiLean.Tactic.Body.Profile
-import CertiLean.Tactic.Body.Search
+import CertiLean.EndToEnd.Body.Profile
+import CertiLean.EndToEnd.Body.Search
 import CertiLean.Tactic.Certify.Record
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # `lower_refines_of_callsRefine` on a module whose body calls an extern

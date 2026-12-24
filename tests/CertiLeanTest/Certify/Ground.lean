@@ -4,11 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.GroundArguments
+import CertiLean.EndToEnd.Closing.Ground.Arguments
 import CertiLean.Simulation.Concrete.Body.Ground
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Tactic.Certify.Record
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # Tests for the emission of simple ground declarations

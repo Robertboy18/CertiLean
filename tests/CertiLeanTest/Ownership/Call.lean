@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Source.Ownership.Enter
-import CertiLean.Source.Ownership.ModelCalls
+import CertiLean.Contract.Ownership.ModelCalls
 import CertiLean.Source.Ownership.TreeValues
 import CertiLeanTest.Ownership.Backed
 import CertiLeanTest.Ownership.Generated

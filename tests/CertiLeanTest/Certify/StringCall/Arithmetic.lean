@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import CertiLeanCertify.Claim
 import CertiLeanTest.Certify.Verdict
 
+/-! # String size and arithmetic calls -/
+
 namespace CertiLeanTest.Certify.StringCall
 
 /-- Whether a string is empty: one call of `String.utf8ByteSize` and one of `Nat.decEq`. -/

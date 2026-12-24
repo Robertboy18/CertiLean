@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Body.ObjTagCallee
 import CertiLean.EndToEnd.EntryCheck.Calls
-import CertiLean.Runtime.Header.Inline.LP64ByteTag
+import CertiLean.ToClight.Header.Inline.LP64ByteTag
 
 /-!
 # Instances of the premises of the tag callee run

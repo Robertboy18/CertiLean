@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.NatToIntDefinitions
+import CertiLean.Runtime.Header.Inline.Nat.ToIntDefinitions
 
 /-!
 # The Clight bodies of `lean_to_string`, `lean_string_size` and `lean_string_utf8_byte_size`

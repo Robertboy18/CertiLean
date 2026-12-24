@@ -7,8 +7,8 @@ Authors: Robert Joseph George
 import CertiLean.CompCert.V318.Concrete.Model
 import CertiLean.EndToEnd.Evaluation.Certificates
 import CertiLean.Runtime.Header.Main
-import CertiLean.Runtime.Header.OriginalImmediate
-import CertiLean.Tactic.IdentifierNodup
+import CertiLean.Program.Header.OriginalImmediate
+import CertiLean.CompCert.V318.IdentifierNodup
 
 /-!
 # The fixed choices of a certified program

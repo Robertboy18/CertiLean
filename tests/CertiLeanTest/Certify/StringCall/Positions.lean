@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import CertiLeanCertify.Claim
 import CertiLeanTest.Certify.Verdict
 
+/-! # Reading UTF-8 at a byte position -/
+
 namespace CertiLeanTest.Certify.StringCall
 
 /-- The byte at a position before the end of a string: one call of `String.getUTF8Byte`. -/

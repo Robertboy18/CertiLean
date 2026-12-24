@@ -48,9 +48,13 @@ them apart, from the journal, and writes them to the -rerun file.
     AUDIT_ROOT=CHECKOUT python3 run.py measure --methods certified --results results-kfirst.json \
         --same-goals results.json --jobs 1
 
-It also adds results-native.json, `certified_decide +native` (method `certified-native`) on some of
+Use the same command with results-symbolic.json for the symbolic fallback.
+The report also adds results-native.json, `certified_decide +native` (method `certified-native`) on some of
 the same goals: a read-only copy of the file that another checkout writes with its copy of this runner, which adds
 that method.
+
+With --plain the scheduler limits memory (one goal per 36 GB job). The runner samples CPU and
+RSS from /proc and skips systemd, launch waits and shared slots. Otherwise:
 
 Every runner on the box takes one of MEASURE_SLOTS slots (file locks) for each goal it measures.
 Every Lean process runs at nice 19, in a systemd scope with a memory cap, and is launched only when
@@ -80,6 +84,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(os.environ.get("AUDIT_ROOT") or HERE.parent.parent.parent).resolve()
 sys.path.insert(0, str(HERE))
 from lex import occurrences  # noqa: E402
+sys.path.insert(1, str(HERE.parent))
+from proc_usage import cpu_model, sample  # noqa: E402
 
 CORPUS_DIR = pathlib.Path(os.environ.get("CORPUS_DIR", pathlib.Path.home() / ".cache/certilean-decide-corpus"))
 BUILD = CORPUS_DIR / "build"
@@ -89,11 +95,13 @@ RESULTS = HERE / "results.json"
 TABLE = HERE / "results.md"
 SCANS = CORPUS_DIR / "scans"
 LOGS = CORPUS_DIR / "logs"
-TOOLCHAIN = pathlib.Path.home() / ".elan/toolchains/leanprover--lean4---v4.37.0"
+ELAN = pathlib.Path(os.environ.get("ELAN_HOME", pathlib.Path.home() / ".elan"))
+TOOLCHAIN = ELAN / "toolchains/leanprover--lean4---v4.37.0"
 LEAN = TOOLCHAIN / "bin/lean"
 MATHLIB = CORPUS_DIR / "mathlib4/.lake"
 WRAPPER = ROOT / "audit/decide/native/CertiLeanAudit.lean"
 AUDIT_BUILD = ROOT / ".lake/build/audit"  # CertiLeanAudit.olean, compiled against ROOT's CertiLean
+PLAIN = False
 MEASURE_SLOTS = 2  # goals measured at once, over every runner
 CAP = 600  # CPU seconds for the goal
 WALL_CAP = 2400  # wall-clock seconds for the goal
@@ -251,6 +259,8 @@ def stop_live(signum, frame):
 def wait_for_room():
     """Return when `free -g` gives at least MIN_AVAILABLE_GB available and `mpstat 5 1` gives the
     box at most MAX_BUSY busy; checked before each launch of a Lean process."""
+    if PLAIN:
+        return
     with ROOM:
         while available_gb() < MIN_AVAILABLE_GB or busy() > MAX_BUSY:
             print("waiting for room", flush=True)
@@ -321,6 +331,9 @@ def lean_run(lean_file, env_extra, project, memory, events, cap=CAP, before_star
     weight = ["-p", f"CPUWeight={BACKGROUND_WEIGHT}"] if background else []
     cmd = ["systemd-run", "--user", "--scope", "-q", f"--unit={unit}", "--slice=leancodegen.slice",
            *weight, "-p", f"MemoryMax={memory}", "-p", "MemorySwapMax=0", "bash", "-c", inner]
+    if PLAIN:
+        cmd = ["bash", "-c", 'exec nice "$@"', "lean", "-n", str(NICE), str(LEAN),
+               "-DElab.async=false", str(lean_file)]
     out = open(log or os.devnull, "w")
     proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, env=env,
                             start_new_session=True, cwd=lean_file.parent)
@@ -328,13 +341,16 @@ def lean_run(lean_file, env_extra, project, memory, events, cap=CAP, before_star
     launched, started, stopped = time.time(), None, None
     cpu_start = cpu = peak = None
     while proc.poll() is None:
-        time.sleep(1)
+        time.sleep(0.2 if PLAIN else 1)
+        if proc.poll() is not None:
+            break
         now = time.time()
-        peak = max(peak or 0, scope_memory(proc.pid) or 0) or peak
+        current, rss = sample(proc.pid) if PLAIN else (scope_cpu(proc.pid), scope_memory(proc.pid))
+        peak = max(peak or 0, rss or 0) or peak
         if started is None and events.exists() and '"event":"start"' in events.read_text():
-            started, cpu_start = now, scope_cpu(proc.pid)
-        if started and cpu_start is not None:
-            cpu = scope_cpu(proc.pid) - cpu_start if scope_cpu(proc.pid) is not None else cpu
+            started, cpu_start = now, current
+        if started and cpu_start is not None and current is not None:
+            cpu = current - cpu_start
         if started and cpu is not None and cpu > cap:
             stopped = "cpu"
         elif started and now - started > (WALL_CAP if cpu_start is not None else cap):
@@ -350,7 +366,9 @@ def lean_run(lean_file, env_extra, project, memory, events, cap=CAP, before_star
     if stats.exists() and stats.read_text().split():
         r, s = stats.read_text().split()[-2:]
         rss, seconds = int(r) // 1024, float(s)
-    if scope_result(unit) == "oom-kill" and not stopped:
+    if PLAIN:
+        rss = peak
+    elif scope_result(unit) == "oom-kill" and not stopped:
         stopped, rss = "memory", rss or peak
     output = pathlib.Path(log).read_text(errors="replace") if log else ""
     return proc.returncode, output, seconds or time.time() - launched, rss, stopped, cpu
@@ -385,6 +403,11 @@ def local_modules(project):
                 continue
             mods[".".join(p.relative_to(base / r).with_suffix("").parts)] = p
     return mods
+
+
+def build_command(cmd, **kwargs):
+    """Drop the scope prefix when the scheduler limits the whole job."""
+    return subprocess.run(cmd[cmd.index("bash"):] if PLAIN else cmd, **kwargs)
 
 
 def build_project(project):
@@ -432,7 +455,7 @@ def build_project(project):
                     with BUILD_SLOTS:
                         wait_for_room()
                         env = dict(os.environ, LEAN_PATH=lean_path(project["name"]), **SYSTEMD)
-                        r = subprocess.run(["systemd-run", "--user", "--scope", "-q",
+                        r = build_command(["systemd-run", "--user", "--scope", "-q",
                                             "--slice=leancodegen.slice", "-p",
                                             f"CPUWeight={BACKGROUND_WEIGHT}",
                                             "-p", "MemoryMax=16G", "-p",
@@ -475,7 +498,7 @@ def cmd_build(args):
     # A running measurement loads the olean: it is only rewritten when the wrapper changed.
     if not olean.exists() or olean.stat().st_mtime < WRAPPER.stat().st_mtime:
         wait_for_room()
-        r = subprocess.run(["systemd-run", "--user", "--scope", "-q", "--slice=leancodegen.slice",
+        r = build_command(["systemd-run", "--user", "--scope", "-q", "--slice=leancodegen.slice",
                             "-p", "MemoryMax=16G", "-p", "MemorySwapMax=0", "bash", "-c",
                             f"prlimit --pid $$ --core=1:1; export LEAN_NUM_THREADS=6; exec nice -n {NICE} "
                             f"lake env lean -o {olean} {WRAPPER}"], cwd=ROOT, env=env)
@@ -562,6 +585,9 @@ def measure_slot():
     file locks, so that at most that many goals are measured at once. Runners wait for a slot in
     turn (the queue lock), so that one that frees a slot does not take it again ahead of another
     that is waiting."""
+    if PLAIN:
+        yield
+        return
     locks = CORPUS_DIR / "meta"
     locks.mkdir(parents=True, exist_ok=True)
     with open(locks / "measure-queue.lock", "w") as queue:
@@ -702,9 +728,16 @@ def cmd_measure(args):
         sys.exit("CertiLean/ or the wrapper has uncommitted changes")
     if results.get("tree") not in (None, tree) and not args.any_commit:
         sys.exit(f"{path.name} is of tree {results['tree']}, the checkout is {tree}")
-    cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo")
-                if l.startswith("model name")), None)
-    results.update(commit=git("rev-parse", "HEAD"), tree=tree, cpu=cpu, cores=os.cpu_count())
+    cpu = cpu_model()
+    results.update(commit=git("rev-parse", "HEAD"), tree=tree)
+    if not results["results"]:
+        results.update(cpu=cpu, cores=os.cpu_count())
+    elif results.get("cpu") != cpu:
+        # Preserve the processor of older rows before dropping the file-wide label.
+        for row in results["results"]:
+            row.setdefault("cpu", results.get("cpu"))
+        results.pop("cpu", None)
+        results.pop("cores", None)
     known = {key(r): r for r in results["results"]}
     goals = [g for g in measured_goals(corpus["goals"])
              if not args.only or any(o in g["id"] for o in args.only)]
@@ -743,6 +776,7 @@ def cmd_measure(args):
 
     def one(gm):
         r = run_goal(gm[0], gm[1], args.unlimited, sources)
+        r["cpu"] = cpu
         with lock:
             known[key(r)] = r
             results["results"] = sorted(known.values(), key=key)
@@ -822,7 +856,7 @@ def cmd_report(args):
     report.main(load(SOURCES, {}), load(CORPUS, {}), with_unlimited("results"), TABLE,
                 load(HERE / "sample.json", {}), args, with_unlimited("results-after"),
                 load(HERE / "results-native.json", {}), load(HERE / "results-final.json", {}),
-                load(HERE / "results-kfirst.json", {}))
+                load(HERE / "results-kfirst.json", {}), load(HERE / "results-symbolic.json", {}))
 
 
 def main():
@@ -831,7 +865,10 @@ def main():
     parser.add_argument("--only", nargs="*")
     parser.add_argument("--methods", nargs="*", default=list(METHODS))
     parser.add_argument("--unlimited", action="store_true")
-    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--plain", action="store_true", help="use the job memory limit and /proc")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--resume", action="store_true", help="keep completed measurements (default)")
+    mode.add_argument("--force", action="store_true")
     parser.add_argument("--any-commit", action="store_true")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--limit", type=int)
@@ -842,7 +879,9 @@ def main():
                         help="keep measuring the runs that appear in the --same-goals file")
     parser.add_argument("--max-runs", type=int,
                         help="measure until the results file has this many runs of these methods")
+    global PLAIN
     args = parser.parse_args()
+    PLAIN = args.plain
     signal.signal(signal.SIGTERM, stop_live)
     signal.signal(signal.SIGINT, stop_live)
     {"build": cmd_build, "scan": cmd_scan, "measure": cmd_measure, "recheck": cmd_recheck,

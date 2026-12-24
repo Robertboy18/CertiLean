@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.CoveredJoinsCheck
-import CertiLean.Simulation.Concrete.Body.CoveredScalarCasesCheck
+import CertiLean.Simulation.Concrete.Body.Covered.JoinsCheck
+import CertiLean.Simulation.Concrete.Body.Covered.ScalarCasesCheck
 import CertiLean.Tactic.Certify.RecordingOf
 import CertiLean.EndToEnd.Evaluation
 import CertiLeanTest.Heap.ResetNestedCheck

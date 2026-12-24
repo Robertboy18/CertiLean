@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Axioms
-import CertiLean.Tactic.Certify.NameCalls
-import CertiLean.Tactic.Certify.RouteReady
+import CertiLean.Tactic.Certify.Calls.Name
+import CertiLean.Tactic.Certify.Route.Ready
 
 /-!
 # Two objects of one name in a memory
@@ -50,14 +50,14 @@ of a name: two object fields and 8 scalar bytes. -/
 theorem exists_part {code : Name → Value} {ghost : MpzGhost} (framed : ghost.Framed)
     {entry allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
     (ready : TieReady dispatcherIds
-      (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
+      (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
       state memory)
     (tag : Nat) (small : tag ≤ 2) (pre component : ImageValue)
     (fields : pre.WellFormed state.next ∧ component.WellFormed state.next) {bytes : List UInt8}
     (length : bytes.length = 8) :
     ∃ (later : BlockAllocation) (laterMemory : Memory.State),
       TieReady dispatcherIds
-        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) later
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) later
         (state.allocate (ConstructorImage.sourceObject ⟨tag, [pre, component], [], bytes⟩
           [pre.source, component.source])).1 laterMemory := by
   obtain ⟨later, laterMemory, -, -, laterReady⟩ :=
@@ -100,7 +100,7 @@ theorem exists_objects (hashOf : Name → UInt64) :
       (state : CertiLean.Runtime.State) (memory : Memory.State),
       ghost.Framed ∧ ghost.headed.Route entry ∧
       TieReady dispatcherIds
-        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
         state memory ∧
       NameAt hashOf state full (.heap 6) ∧ NameAt hashOf state full (.heap 7) ∧
       NameAt hashOf state package (.heap 2) := by
@@ -114,7 +114,7 @@ theorem exists_objects (hashOf : Name → UInt64) :
   -- the two strings
   obtain ⟨_, _, -, kept, first⟩ := RouteTie.exists_string (projectionIds := dispatcherIds)
     framed.headed
-    (RouteTie.ready_empty (need := ⟨true, true, true, true, true, true, true⟩)
+    (RouteTie.ready_empty (need := (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds))
       (code := fun _ => .pointer .one Offset.zero) (strings := True) start) literal (by decide)
   obtain ⟨block, same, valid, read⟩ := literal
   obtain ⟨_, _, -, -, second⟩ := RouteTie.exists_string (text := "Lean") framed.headed first
@@ -147,7 +147,7 @@ theorem exists_calls (hashOf : Name → UInt64) :
       (state : CertiLean.Runtime.State) (memory : Memory.State)
       (v v' w : CertiLean.Runtime.Value) (x y z : Value),
       TieReady dispatcherIds
-        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
         state memory ∧
       allocation.ArgumentsRelation [v, v', w] [x, y, z] ∧ x ≠ y ∧
       Contract.NameHolds hashOf ghost.headed memory full x ∧

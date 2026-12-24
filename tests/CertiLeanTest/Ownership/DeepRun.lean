@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.DeepRun
+import CertiLean.Contract.Ownership.DeepRun
 import CertiLeanTest.Ownership.FieldTypes
 import CertiLeanTest.Ownership.CasesFitLayout
 
@@ -14,7 +14,7 @@ At the type `P` with one constructor `P.mk` of one object field of type `S` (mod
 `CertiLeanTest.Ownership.FieldTypes`: `pairLayouts`, `pairFields`, `pairCtors`, `projState`), the
 code `projCode`, `let y := oproj[0] x; oset x[0] := y; return y` at `x : P`, `y : S`, under the
 primitives of the source model and calls without a step (`noCalls`). Each theorem below is one
-instance of a general theorem of `CertiLean.Source.Ownership.DeepRun`, with its premises:
+instance of a general theorem of `CertiLean.Contract.Ownership.DeepRun`, with its premises:
 
 * `projCode_checked`: `layoutCheckedLets` at `letDeeps` and `osetsChecked` at `objectSetTyped`
   accept `projCode`. `storeSelf_rejected`: `osetsChecked` rejects `oset x[0] := x` (`x` has the

@@ -8,6 +8,8 @@ import CertiLeanCertify.Claim
 import CertiLeanTest.Certify.EarlierDecision
 import CertiLeanTest.Certify.Verdict
 
+/-! # String calls with a byte cursor -/
+
 namespace CertiLeanTest.Certify.StringCall
 
 /-- A string with a byte offset in it. -/

@@ -6,6 +6,9 @@ Authors: Robert Joseph George
 
 import CertiLeanCertify.Claim
 import CertiLeanTest.Certify.Verdict
+import CertiLeanTest.Certify.EarlierDecision
+
+/-! # String size and equality calls -/
 
 namespace CertiLeanTest.Certify.StringCall
 
@@ -41,11 +44,18 @@ info: array: the array route states no total; CertiLeanTest.Certify.StringCall.s
 #guard_msgs (drop warning, all) in
 #eval verdictOf ``sameText
 
-/--
+/- The earlier verdictOf output was
 info: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.StringCall.joined (witness hole, without node checks): let _x.3 := String.append a.1 b.2; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
+/--
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.StringCall.joined (witness hole): let _x.3 := String.append a.1 b.2; the search has no case for this node, and the search with node checks leaves a hole at it or above it; the residual CertiLeanTest.Certify.StringCall.joined.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ joined.certified.holes → CertiLean.CompCert.V318.Concrete.Runtime.CalleeBodyReady joined.certified.input.programCertificate joined.certified.program (CertiLean.EndToEnd.dispatcher joined.certified.program) CertiLean.EndToEnd.dispatcherIds [joined.certified.declaration] (CertiLean.Source.Model.prims.withPartialApply (CertiLean.GlobalInfo.ofDecls [joined.certified.declaration])) joined.certified.input.functions (joined.certified.ready.callee joined.certified.program (CertiLean.EndToEnd.dispatcher joined.certified.program)) hole
+-/
 #guard_msgs (drop warning, all) in
-#eval verdictOf ``joined
+certilean_before_passes joined
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean joined
 
 /--
 info: array: the array route states no total; CertiLeanTest.Certify.StringCall.charAt.certified.refines holds at the source model with the `Array` calls under the array tie (`EndToEnd.ArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)

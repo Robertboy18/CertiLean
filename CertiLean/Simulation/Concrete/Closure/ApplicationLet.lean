@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Closure.Application
 import CertiLean.Simulation.Concrete.Data.ScalarProjLet
-import CertiLean.Simulation.Concrete.Heap.CallLet
+import CertiLean.Simulation.Concrete.Heap.Call.Let
 
 /-!
 # The counted closure-application let

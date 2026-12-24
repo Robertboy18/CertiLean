@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 import CertiLeanCertify.Statement
 
+/-! # Recovering the original theorem statement -/
+
 namespace CertiLeanTest.Certify.Statement
 
 open Lean CertiLeanCertify

@@ -4,15 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.CoveredCheck
-import CertiLean.Simulation.Concrete.Heap.CoveredResetCalls
+import CertiLean.Simulation.Concrete.Body.Covered.Check
+import CertiLean.Simulation.Concrete.Heap.Covered.ResetCalls
 
 /-!
 # The check of the call `let`s before the reuse switch of a reset block
 
 In the body `let y := g x; jp reusejp z := body; cases f ...` of a `resetjp` join point, the call
 `let`s between the constructor and literal `let`s and the reuse switch meet `ResetCallsReady`
-(Simulation/Concrete/Heap/CoveredResetCalls.lean). This module computes them:
+(Simulation/Concrete/Heap/Covered/ResetCalls.lean). This module computes them:
 
 * `resetCallLets call held code`: the call `let`s at the head of `code` that the call check `call`
   accepts on the owned locals `held`, the owned locals after them, the sum of their costs and the

@@ -18,7 +18,7 @@ let y := twice x; let z := twice y; let w := Nat.add z y; dec y; dec z; return w
 with `twice` a member of its module (not inlined). It releases two locals bound by calls of a
 member, each a nonpersistent `dec` of an owned `Nat`. The body of `twice` returns the result of
 `Nat.add`, the shape of `doubleDeclaration` in tests/CertiLeanTest/Heap/BigResults.lean, whose
-calls return big numbers by `bigResult_closedCall` (Runtime/Contract/BigResults.lean).
+calls return big numbers by `bigResult_closedCall` (Contract/Big/Results.lean).
 `quadOf.certified.refines` is the `EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines` of
 its module `[quadOf, twice]`, from
 `Closing.Input.CalleeEntryReady.countedDropsNatArithModuleCallRefines_linked`: the contract module

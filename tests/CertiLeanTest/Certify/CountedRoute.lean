@@ -224,8 +224,8 @@ run_meta do
     throwError "orDefault.certified.refines_initial_cells has premises"
   -- A body without drops and `cases` on objects asks for the counts and the big numbers only.
   let some info := env.find? ``raise.certified.refines | throwError "no claim of raise"
-  let switches := mkAppN (mkConst ``CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.mk)
-    (.replicate 7 (toExpr false))
+  let switches := CertiLean.Tactic.Certify.CountedRoute.needsExpr
+    { drops := false, closures := false, tags := false, scalars := false, arrays := false }
   let type := mkAppN info.type.getAppFn (info.type.getAppArgs.set! 0 switches)
   unless (CertiLeanCertify.claimForm? env type).map (·.premises) ==
       some (dropsAndTags.extract 0 2) do

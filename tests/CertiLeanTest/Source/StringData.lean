@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.StringData
-import CertiLean.EndToEnd.Dispatcher
+import CertiLean.Simulation.Claim.StringData
+import CertiLean.Simulation.Dispatcher
 import CertiLean.Tactic.Axioms
 
 /-!

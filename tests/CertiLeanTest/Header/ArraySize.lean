@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.ArraySize
-import CertiLean.Tactic.Certify.ArrayCall
-import CertiLean.Runtime.Contract.ArrayPush
-import CertiLean.Tactic.Kernel
+import CertiLean.Contract.Rows.ArraySize
+import CertiLean.Contract.Certify.ArrayCall
+import CertiLean.Contract.Array.Push
+import CertiLean.Base.Kernel
 import CertiLeanTest.Header.Int64SintSmall
 import CertiLean.Tactic.Axioms
 

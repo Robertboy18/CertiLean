@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.EntryCheck.Render
 import CertiLean.EndToEnd.Evaluation
 import CertiLean.Tactic.Axioms
-import CertiLean.Tactic.IdentifierNodup
+import CertiLean.CompCert.V318.IdentifierNodup
 
 /-!
 # `certilean_certificate`: the certificate lemmas of an end-to-end example

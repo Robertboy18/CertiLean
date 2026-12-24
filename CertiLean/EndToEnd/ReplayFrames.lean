@@ -1,7 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.ReplayHeap
+import CertiLean.Contract.ReplayHeap
 import CertiLean.CompCert.V318.Concrete.Memory.Locals
 import CertiLean.Simulation.Concrete.Body.GroundFrame
 

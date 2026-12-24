@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Body.ShapedValidate
-import CertiLean.Simulation.Concrete.Heap.CallBelowNext
+import CertiLean.Simulation.Concrete.Heap.Call.BelowNext
 
 /-!
 # Object `cases` on a field of a parameter

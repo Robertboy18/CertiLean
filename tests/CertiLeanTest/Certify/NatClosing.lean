@@ -5,9 +5,9 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Evaluation
-import CertiLean.Tactic.Certify.NatClosing
+import CertiLean.Tactic.Certify.Nat.Closing
 import CertiLean.Tactic.Certify.Record
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # The definitions of a recorded program at the C names of the exported `Nat` runtime functions

@@ -4,14 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.SignedShift
-import CertiLean.Tactic.Header.Table
+import CertiLean.Simulation.Rows.SignedShift
+import CertiLean.Contract.Rows.Table
 import CertiLean.Tactic.Axioms
 
 /-!
 # Tests for the shifts of the signed types
 
-* The 8 header theorems of `Tactic.Header.SignedShift` depend on no axiom outside `propext`,
+* The 8 header theorems of `Simulation.Rows.SignedShift` depend on no axiom outside `propext`,
   `Classical.choice` and `Quot.sound`.
 * `headerTheorem?` maps each of `Int8.shiftLeft` … `Int64.shiftRight` (`Generate.signedShiftRows`)
   and its C function to its generated theorem, and matches neither the C function of the unsigned

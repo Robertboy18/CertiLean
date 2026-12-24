@@ -39,7 +39,7 @@ COLUMNS = {"green": ("green",), "initializers": ("initializers",),
            "assumed": ("assumed",), "conditional": ("conditional",), "red": ("red",),
            "unmeasured": ("missing", "unreported")}
 CATEGORIES = ("green", "initializers", "assumed", "conditional", "red", "missing", "unreported")
-# Names that can never be proved: counted only under their reason and `never`.
+# Excluded names count only under their reason and `never`.
 NEVER = ("nocode", "gone", "libm")
 # The numbers a page may state in its own words: versions, dates, the claim levels and the examples of the text.
 FIXED = {
@@ -149,7 +149,7 @@ def premise_name(p):
 
 class Recount:
     """The count of each key, from the rows; `groups` maps a group to the modules its page lists. Every count but
-    those of `NEVER` leaves out the names that can never be proved."""
+    those of `NEVER` leaves out excluded names."""
 
     def __init__(self, rows, groups, documents):
         self.never = Counter(r["now"] for r in rows if r["now"] in NEVER)
@@ -349,7 +349,7 @@ class Checker:
             if where[m] != 1:
                 self.problem("group pages", f"the module {m} is on {where[m]} group pages")
         for m in sorted(set(where) - listed):
-            self.problem("group pages", f"the module {m} is on a group page but has no name that can be proved")
+            self.problem("group pages", f"the module {m} is on a group page but has no eligible name")
         return groups
 
     def documents(self):

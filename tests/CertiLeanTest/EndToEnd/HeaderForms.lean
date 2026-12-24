@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.KeepOpt.Certificate
+import CertiLeanExamples.KeepOpt.Certificate
 import CertiLeanTest.EndToEnd.ToneOf.Callee
-import CertiLean.EndToEnd.ExitSeven.Certificate
+import CertiLeanExamples.ExitSeven.Certificate
 
 /-!
 # Header facts of the closed examples

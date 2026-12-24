@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Body.Callee
 import CertiLean.Simulation.Concrete.Body.Counted
-import CertiLean.EndToEnd.CallChain.Mid
+import CertiLeanExamples.CallChain.Mid
 
 /-!
 # Tests of the lowering theorem of a module

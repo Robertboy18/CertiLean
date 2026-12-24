@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 import CertiLeanCertify.Main
 
+/-! # A local definition for report selection -/
+
 namespace CertiLeanTest.ReportRoot
 
 open Lean CertiLean.Tactic.Certify CertiLeanCertify
@@ -44,6 +46,13 @@ run_cmd Elab.Command.liftCoreM do
   unless !allAux.contains impl && allAux.contains other &&
       !(unreportedAuxiliaries env scope #[safe, spoof, other]).contains other do
     throwError "wrong physical auxiliary inventory"
+  let ordinary := #[safe, spoof]
+  let requested := #[toString impl, nameText other, toString other, "missing"]
+  let candidates := Selection.withHelpers requested env scope ordinary
+  unless candidates == (ordinary.push other).qsort nameLt &&
+      Selection.withHelpers #[toString impl, "missing"] env scope ordinary == ordinary &&
+      !(unreportedAuxiliaries env scope candidates).contains other do
+    throwError "wrong selection of compiler bodies"
   let added ← attachCtorIdx env safe impl
   unless !added do throwError "overwrote an existing implementation"
   let accepted ← try attachCtorIdx env spoof other *> pure true catch _ => pure false

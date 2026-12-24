@@ -5,8 +5,8 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Decision
-import CertiLean.Tactic.Header.Claim
-import CertiLean.Tactic.Header.Inline.Row
+import CertiLean.Contract.Rows.Claim
+import CertiLean.Contract.Rows.Inline.Row
 
 /-!
 # The header route: an `@[extern]` function by the header row of its `lean.h` body
@@ -14,8 +14,8 @@ import CertiLean.Tactic.Header.Inline.Row
 An `@[extern]` function `f` has no C body of its own: the C code of its callers calls its C
 function `symbol`, and when `symbol` is a `static inline` function of `lean.h` each compiled caller
 links that body. `headerRoute? f` certifies `f` at level (3) from the header row of `f` and
-`symbol` (`Header.headerTheorem?`, the rows registered by `@[header_row]` in the modules of
-`Tactic.Header`), one lookup over the whole table, the same for every row:
+`symbol` (`Header.headerTheorem?`, the rows registered by `@[header_row]` in the modules
+recognized by `isHeaderRow`), one lookup over the whole table, the same for every row:
 
 * `f.certified.computes`: the statement of the row's theorem, proved by it: for every program,
   runtime interface and distinct parameter identifiers, the call of the Clight body of `symbol` on
@@ -35,7 +35,7 @@ naming the missing row (`noRowReason`); a function with `@[implemented_by]` besi
 left to the other phases. The route covers every row of the table, not one function.
 
 A function with no `@[header_row]` row but a level-(3) row (`@[header_total]`,
-`Tactic.Header.Claim`, `totalRowOf?`), whose arguments and result relations represent (the
+`Contract.Rows.Claim`, `totalRowOf?`), whose arguments and result relations represent (the
 `double`s of `lean_float_add`, `Tactic.Header.LeanFloat`), gets `f.certified.total` alone, the row's
 statement at `f` (`totalRowRoute`), with the same fragment and trusted transcription and the
 certificate kind `total`: there is no `f.certified.computes`.
@@ -69,23 +69,22 @@ def headerTrusted (symbol : String) : String :=
     (docs/TRUST.md)"
 
 /-- The row of the `@[extern]` function `f` that `lookup f symbol` finds for its C function
-`symbol`, when a module of `Tactic.Header` declares its theorem: the C function and the theorem,
+`symbol`, when a header table module declares its theorem: the C function and the theorem,
 `none` when `f` has no C function or no such row. -/
 def rowOf? (lookup : Name → String → CoreM (Option Name)) (f : Name) :
     CoreM (Option (String × Name)) := do
   let env ← getEnv
   let some symbol := getExternNameFor env `c f | return none
   let some row ← lookup f symbol | return none
-  let module? := (env.getModuleIdxFor? row).bind (env.header.moduleNames[·.toNat]?)
-  return if module?.any (`CertiLean.Tactic.Header).isPrefixOf then some (symbol, row) else none
+  return if isHeaderRow env row then some (symbol, row) else none
 
-/-- The header row of the `@[extern]` function `f` that a module of `Tactic.Header` registers
+/-- The header row of the `@[extern]` function `f` that a header table module registers
 (`@[header_row]`): its C function and theorem, `none` when `f` has no C function or no such row. -/
 def headerRowOf? (f : Name) : CoreM (Option (String × Name)) :=
   rowOf? Header.headerTheorem? f
 
-/-- The level-(3) header row of the `@[extern]` function `f` that a module of `Tactic.Header`
-registers (`@[header_total]`, `Tactic.Header.Claim`): its C function and theorem, `none` when `f`
+/-- The level-(3) header row of the `@[extern]` function `f` that a header table module
+registers (`@[header_total]`, `Contract.Rows.Claim`): its C function and theorem, `none` when `f`
 has no C function or no such row. -/
 def totalRowOf? (f : Name) : CoreM (Option (String × Name)) :=
   rowOf? Header.headerTotalTheorem? f

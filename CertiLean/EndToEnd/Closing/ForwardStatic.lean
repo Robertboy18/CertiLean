@@ -1,8 +1,8 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.GroundRun
-import CertiLean.EndToEnd.Closing.CountedRead
+import CertiLean.EndToEnd.Closing.Ground.Run
+import CertiLean.EndToEnd.Closing.Counted.Read
 
 /-!
 # Initializers forwarding a ground static through an erased-argument helper

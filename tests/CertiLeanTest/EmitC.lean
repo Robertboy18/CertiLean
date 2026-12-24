@@ -5,12 +5,12 @@ Authors: Robert Joseph George
 -/
 
 import Lean.Elab.Command
-import CertiLean.EmitC.Main
-import CertiLean.EndToEnd.ExitSeven.Source
-import CertiLean.EmitC.Init
+import CertiLean.ToClight.Main
+import CertiLeanExamples.ExitSeven.Source
+import CertiLean.ToClight.Init
 import CertiLean.Program.Pipeline
 import CertiLean.Program.Unit
-import CertiLean.ToClight.LP64
+import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # Differential test of the transparent emitter
@@ -869,7 +869,7 @@ section
 
 /-
 The root `main : IO UInt32` whose generated entry point the test checks is the
-one of `CertiLean.EndToEnd.ExitSeven.Source`, imported above: a library has
+one of `CertiLeanExamples.ExitSeven.Source`, imported above: a library has
 one root `main`.
 -/
 

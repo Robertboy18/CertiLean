@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Tests for certify on functions with floats
@@ -18,7 +19,7 @@ parameters, results and fields:
 * calls of the exported functions of the runtime library (`Source.Model.ScalarOp`), of each of them
   at both formats, and with a function of `lean.h` in the same body (`orElse`).
 
-Not certified: `sumPair`, whose pair holds boxed floats, and `sinPlus`, which calls the C math
+`sumPair` reads two boxed floats through the counted heap unboxes. `sinPlus` calls the C math
 library. A result of `sin` can be any NaN, and no contract of it is stated.
 -/
 
@@ -143,13 +144,17 @@ certilean number32
 #guard_msgs (drop warning, all) in
 certilean orElse
 
-/-! ## Not certified -/
+/-! ## Heap unboxing and the limit on external math calls -/
 
 /-- The two fields are boxed `double`s. -/
 def sumPair (p : Float × Float) : Float := p.1 + p.2
 
 /-- error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.Floats.sumPair (witness hole): let fst.2 := proj[0] p.1 -/
 #guard_msgs (substring := true, drop warning, error) in
+certilean_before_passes sumPair
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean sumPair
 
 def sinPlus (x : Float) : Float := x.sin + 1.0

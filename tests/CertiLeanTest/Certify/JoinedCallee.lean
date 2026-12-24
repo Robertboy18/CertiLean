@@ -3,8 +3,8 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.JoinedCallee
-import CertiLean.EndToEnd.Closing.JoinedModule
+import CertiLean.EndToEnd.Closing.Joined.Callee
+import CertiLean.EndToEnd.Closing.Joined.Module
 import CertiLean.EndToEnd.EntryCheck.Callees
 import CertiLeanTest.Certify.JoinPoint
 

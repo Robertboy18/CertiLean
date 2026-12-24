@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.CompCert.V318.Concrete.Memory.ByteRange
 import CertiLean.Runtime.Concrete.Alloc
+import CertiLean.Runtime.Concrete.Indexed
 
 /-!
 # String objects in CompCert memory

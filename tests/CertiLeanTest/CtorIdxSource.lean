@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 import CertiLeanTest.CtorIdxRecording
 
+/-! # Source runs of a constructor index -/
+
 namespace CertiLeanTest.CtorIdxSource
 
 open Lean Compiler.LCNF CertiLean CertiLean.EndToEnd CertiLean.CompCert.V318 CtorIdxCodeName

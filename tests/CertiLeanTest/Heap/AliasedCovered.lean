@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.CoveredCheck
+import CertiLean.Simulation.Concrete.Body.Covered.Check
 import CertiLean.Tactic.Axioms
 
 /-!

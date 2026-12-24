@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.FieldOf.Call
+import CertiLeanExamples.FieldOf.Call
 import CertiLeanTest.EndToEnd.FieldOf.Emitted
-import CertiLean.Simulation.Concrete.Heap.CountedErase
-import CertiLean.Simulation.Concrete.Heap.ModuleBoundary
+import CertiLean.Simulation.Concrete.Heap.Counted.Erase
+import CertiLean.Simulation.Concrete.Heap.Module.Boundary
 
 /-!
 # A counted module with a call: `fieldOf` calls `field`

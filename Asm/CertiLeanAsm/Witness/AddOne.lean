@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLeanAsm.Entry
 import CertiLean.Tactic.Certify.Imported
-import CertiLean.EndToEnd.Examples
+import CertiLeanExamples.Examples
 
 /-!
 # Every premise of the headline with calls at the checked entry of `Examples.addOne`
@@ -17,7 +17,7 @@ program, hold together at one example: the entry of `CertiLean.EndToEnd.Examples
 `⟨⟨recording, false, false, 0⟩, 4096⟩` (the fuel `4096`), the entry `certilean_entry`, the
 arguments `[.uint32 3]`, the result `.uint32 4` and the word `4`. The recording is
 `addOne.certified.record`, which `certilean_record` (`CertiLean.Tactic.Certify.Imported`) adds from
-Lean's compiler and the emitter's preparation on `CertiLean.EndToEnd.Examples` elaborated again
+Lean's compiler and the emitter's preparation on `CertiLeanExamples.Examples` elaborated again
 from its source.
 `entry_witness` (`CertiLean.Entry`) generates them at the calls form
 (`type`, `check`, `headline`), each checked by the kernel, and `behaves`, `headlineCalls` at them

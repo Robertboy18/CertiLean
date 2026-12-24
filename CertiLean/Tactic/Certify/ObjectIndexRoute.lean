@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Evaluation.ObjectIndexPrefix
 import CertiLean.EndToEnd.Evaluation.ObjectIndexTotal
 import CertiLean.Tactic.Certify.HeaderRoute
-import CertiLean.Tactic.Certify.CodeName
+import CertiLean.EndToEnd.Certify.CodeName
 
 /-!
 # The object index route of `certify`

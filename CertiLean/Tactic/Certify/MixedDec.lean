@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.ContractNodes
-import CertiLean.Tactic.Certify.OfBitVecCalls
-import CertiLean.Tactic.Header.NatCallDropsModule
+import CertiLean.Tactic.Certify.Contract.Nodes
+import CertiLean.Tactic.Certify.Calls.OfBitVec
+import CertiLean.Contract.Rows.Nat.CallDropsModule
 
 /-! # Scalar decrement wrappers over the Nat external table -/
 

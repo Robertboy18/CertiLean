@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Main
+import CertiLean.ToClight.Main
 
 /-!
 # Recordings of one code generator run
@@ -284,7 +284,7 @@ def package : PkgId := "certiLean"
 
 /--
 The emitter's view of the environment of an example module that imports
-`CertiLean.Program.Unit` and `CertiLean.Tactic.Kernel`. For each example that
+`CertiLean.Program.Unit` and `CertiLean.Base.Kernel`. For each example that
 uses it, it answers every query the emitter makes for that module as the real
 environment does; the example's bridge check compares each answer.
 -/
@@ -293,14 +293,14 @@ def environment : Resolve.EmitEnvironment where
     { module := `Init },
     { module := `Init, isMeta := true },
     { module := `CertiLean.Program.Unit },
-    { module := `CertiLean.Tactic.Kernel }]
+    { module := `CertiLean.Base.Kernel }]
   isModule := false
   package? := some package
   importPackage? moduleName :=
     if moduleName == `Init then
       some none
     else if moduleName == `CertiLean.Program.Unit ||
-        moduleName == `CertiLean.Tactic.Kernel then
+        moduleName == `CertiLean.Base.Kernel then
       some (some package)
     else
       none

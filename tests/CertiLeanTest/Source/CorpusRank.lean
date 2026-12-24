@@ -4,17 +4,17 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Corpus.Arith
-import CertiLean.Source.Corpus.EvenM
-import CertiLean.Source.Corpus.IsEven
-import CertiLean.Source.Corpus.JpEx
-import CertiLean.Source.Corpus.Pow3
+import CertiLeanExamples.Source.Corpus.Arith
+import CertiLeanExamples.Source.Corpus.EvenM
+import CertiLeanExamples.Source.Corpus.IsEven
+import CertiLeanExamples.Source.Corpus.JpEx
+import CertiLeanExamples.Source.Corpus.Pow3
 
 /-!
 # The rank of the corpus checks
 
 Each check of `CertiLean.Source.Corpus.*` ranks its keys by `levelRank level measure`
-(`CertiLean.Source.Corpus.Rank`). The examples below state the retired `rank_level` theorem of
+(`CertiLeanExamples.Source.Corpus.Rank`). The examples below state the retired `rank_level` theorem of
 each check, each one application of `levelRank_level` at the check's own `level` and `measure`.
 -/
 

@@ -7,9 +7,9 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Verdict.State
 import CertiLean.Tactic.Certify.Verdict.Refines
 import CertiLean.Tactic.Certify.Verdict.Steps
-import CertiLean.Tactic.Certify.ContractCells
+import CertiLean.Tactic.Certify.Contract.Cells
 import CertiLean.Tactic.Certify.DropsInitialClaim
-import CertiLean.Tactic.Certify.ContractShaped
+import CertiLean.Tactic.Certify.Contract.Shaped
 
 /-!
 # The claim of the callee and line routes

@@ -9,7 +9,7 @@ import CertiLeanTest.EndToEnd.EntryCheck.Calls
 # Instances of `EntryCheck.Calls`: more fuel, and the step from an `EntryCheck` certificate
 
 Scope: the hand-built `breakSwitch` and the function `classify` of
-`CertiLean.EndToEnd.Examples.Cases`, from `CertiLeanTest.EndToEnd.EntryCheck.Calls`.
+`CertiLeanExamples.Examples.Cases`, from `CertiLeanTest.EndToEnd.EntryCheck.Calls`.
 
 The fuel bounds the depth of the run: at the fuel `2` the run of `breakSwitch` at `1` gives `none`
 (`breakSwitch_return_two`), and at the fuel `4096` it gives `1`, as at `64`

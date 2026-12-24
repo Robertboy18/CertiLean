@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EmitC.CallSearch
 import CertiLean.Simulation.Let.Literal
 import CertiLean.ToClight.Call.Box
-import CertiLean.ToClight.LP64
+import CertiLean.Runtime.Lowering.LP64
 
 /-! # LP64 lowering of a natural literal passed as `uint64_t` -/
 

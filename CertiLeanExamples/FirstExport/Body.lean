@@ -1,0 +1,203 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+
+import CertiLeanExamples.FirstExport.Certificate
+import CertiLean.Simulation.Concrete.Cases.ObjTagSlice
+import CertiLean.Simulation.Concrete.Data.Release
+import CertiLean.Simulation.Concrete.Heap.Counted
+
+/-!
+# The body of `firstExport` after its projection
+
+The emitted-function data of `firstExport` (`directContext`, `placement`, `functionNames`) and
+the recursive simulation of the part of its body after `let fst := p.0`:
+
+* `objectLayout_eq`: the `lean_object` composite of `checked` at the identifiers of a release
+  certificate of `DropExport.header`;
+* `tailRecursive`: for every base runtime, primitive set and release certificate of
+  `DropExport.header`, a `FactLocatedRecursive` simulation of `inc fst; dec p; return fst` over
+  `clightModel checked (RefCountRuntimeLayer.extend base)` at headroom 1 and the fact
+  `CountsAbove (fun _ => 0) ∧ PairCell p fst 1`, built from `countedIncRecursive` at no reserved
+  block (`FactLocatedRecursive.of_countedLocatedRecursiveWith`), `decReleasePairRecursive` and
+  `LocatedRecursiveWith.returnLocal`.
+-/
+
+namespace CertiLean.EndToEnd.FirstExport
+
+open Lean
+open Lean.Compiler.LCNF
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Laws
+open CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean.EmitC
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.EmitC.Simulation
+open CertiLean.EmitC.RuntimeRefinement
+open CertiLean.EmitC.GeneratedMain
+
+/-- The internalized body of `firstExport`. -/
+abbrev internalCode : Code .impure := code (.num `fst 2)
+
+/-- The body of `firstExport` after `let fst := p.0`. -/
+abbrev tail : Code .impure :=
+  .inc (uniqFVarId 2) 1 true false (.dec (uniqFVarId 1) 1 false false none (.return (uniqFVarId 2)))
+
+/-- The internalized body is `let fst := p.0` followed by `tail`. -/
+theorem internalCode_eq : internalCode = .let (projectionDecl (.num `fst 2)) tail := rfl
+
+certilean_certificate value_eq (code := internalCode)
+
+/-- The emitter context of `firstExport`'s body. -/
+certilean_certificate directContext
+
+/-- The emitter context targets LP64. -/
+certilean_certificate directContext_target
+
+certilean_certificate requireFunction_eq
+
+/-- The lowering of the parameter list of `definition`. -/
+certilean_certificate parameterLowering
+
+certilean_certificate body (code := internalCode)
+
+certilean_certificate startState
+
+certilean_certificate bodyLowering
+
+certilean_certificate placement (model := clightModel checked) (code := internalCode)
+
+certilean_certificate functionNames (code := internalCode)
+
+/--
+The `lean_object` composite of `checked` at the identifiers `ids` of a release certificate of
+`DropExport.header`: the certificate pins the composite and field identifiers to those of the
+generated-main inline header.
+-/
+theorem objectLayout_eq {ids : CtorReleaseHeaderClight.Identifiers}
+    (release :
+      DataRuntimeHeaderClight.ReleaseBoundaryCertificate clightContext DropExport.header ids) :
+    checked.composites ids.projection.objectComposite =
+      some ids.projection.objectLayout := by
+  have composite :
+      ids.projection.objectComposite =
+        Program.GeneratedMainInlineHeader.identifiers.projection.objectComposite :=
+    Option.some.inj (release.objectCompositeIdentifier_eq.symm.trans rfl)
+  have referenceCount :
+      ids.projection.referenceCountField =
+        Program.GeneratedMainInlineHeader.identifiers.projection.referenceCountField :=
+    Option.some.inj (release.referenceCountFieldIdentifier_eq.symm.trans rfl)
+  have scalarSize :
+      ids.projection.scalarSizeField =
+        Program.GeneratedMainInlineHeader.identifiers.projection.scalarSizeField :=
+    Option.some.inj (release.scalarSizeFieldIdentifier_eq.symm.trans rfl)
+  have other :
+      ids.projection.otherField =
+        Program.GeneratedMainInlineHeader.identifiers.projection.otherField :=
+    Option.some.inj (release.otherFieldIdentifier_eq.symm.trans rfl)
+  have tag :
+      ids.projection.tagField =
+        Program.GeneratedMainInlineHeader.identifiers.projection.tagField :=
+    Option.some.inj (release.tagFieldIdentifier_eq.symm.trans rfl)
+  show Program.GeneratedMainInlineHeader.compositeEnvironment _ = _
+  rw [composite,
+    IsScalarRuntimeLayer.compositeEnvironment_objectComposite]
+  simp only [ObjectHeaderIdentifiers.objectLayout, ObjectHeaderIdentifiers.composite,
+    ObjectHeaderIdentifiers.composite, referenceCount, scalarSize, other, tag]
+  rfl
+
+/--
+For every base runtime `base`, primitive set `primitives` and release certificate `release` of
+`DropExport.header` at identifiers `ids`, the part `inc fst; dec p; return fst` of
+`firstExport`'s body has a recursive simulation over `clightModel checked
+(RefCountRuntimeLayer.extend base)` with the concrete reference effects, at the projection
+identifiers `ids.projection`, headroom 1 and the fact `CountsAbove (fun _ => 0) ∧ PairCell p
+fst 1`, for all continuations, locals, root world, joins and source result.  The increment
+carries the fact to `PairCell p fst 2` (`PairCell.increment`), which gives the release premise
+of the final `dec` (`decReleasePairRecursive`).
+-/
+theorem tailRecursive
+    (base : Concrete.Runtime.Interface)
+    (primitives : CertiLean.Runtime.Primitives)
+    {ids : CtorReleaseHeaderClight.Identifiers}
+    (release :
+      DataRuntimeHeaderClight.ReleaseBoundaryCertificate clightContext DropExport.header ids)
+    (functionContinuation executionContinuation :
+      ClightSemantics.Continuation
+        (clightModel checked (RefCountRuntimeLayer.extend base)))
+    (targetLocals :
+      ClightSemantics.LocalEnvironment
+        (clightModel checked (RefCountRuntimeLayer.extend base)))
+    (rootAllocation : BlockAllocation)
+    (sourceJoins : JoinEnv)
+    (sourceResult :
+      ExecResult (CertiLean.Runtime.model primitives.withConcreteReferenceEffects)) :
+    FactLocatedRecursive checked (RefCountRuntimeLayer.extend base)
+      primitives.withConcreteReferenceEffects ids.projection directContext lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult 1
+      (fun source => CountsAbove (fun _ => 0) source ∧
+        CertiLean.Runtime.PairCell (uniqFVarId 1) (uniqFVarId 2) 1 source)
+      tail := by
+  obtain ⟨ownership⟩ := ownershipHeader
+  exact
+    FactLocatedRecursive.of_countedLocatedRecursiveWith
+      (LocatedEntryRelation.countedIncRecursive (certified := programCertificate)
+        (RefCountRuntimeLayer.includes_extend base) checked_input ownership
+        directContext_target (functionNames _ functionContinuation)
+        (count := 1)
+        (fact := fun source => CountsAbove (fun _ => 0) source ∧
+          CertiLean.Runtime.PairCell (uniqFVarId 1) (uniqFVarId 2) 1 source)
+        (nextFact := fun source => CountsAbove (fun _ => 0) source ∧
+          CertiLean.Runtime.PairCell (uniqFVarId 1) (uniqFVarId 2) 2 source)
+        (by decide)
+        (fun holds read step room =>
+          ⟨holds.1.increment step room, holds.2.increment read step (by decide)⟩)
+        (FactLocatedRecursive.countedLocatedRecursiveWith
+          (LocatedEntryRelation.decReleasePairRecursive (certified := programCertificate)
+            (CertiLean.Runtime.withConcreteReferenceEffects_refines primitives)
+            checked_input release (RefCountRuntimeLayer.includes_extend base)
+            (objectLayout_eq release) programCertificate.definitionNamesNodup
+            (functionNames _ functionContinuation)
+            (by decide)
+            (CountedLocatedRecursive.of_locatedRecursive 0 _
+              (LocatedRecursiveWith.returnLocal (frame := none) (invariant := none)
+                (fvarId := uniqFVarId 2) trivial)))
+          _ _))
+
+/--
+A concrete `FactLocatedRecursive`: `tailRecursive` at the release certificate of
+`DropExport.releaseHeader`, for every base runtime, primitive set, continuations, locals, root
+world, joins and source result.
+-/
+theorem exists_tailRecursive
+    (base : Concrete.Runtime.Interface)
+    (primitives : CertiLean.Runtime.Primitives)
+    (functionContinuation executionContinuation :
+      ClightSemantics.Continuation
+        (clightModel checked (RefCountRuntimeLayer.extend base)))
+    (targetLocals :
+      ClightSemantics.LocalEnvironment
+        (clightModel checked (RefCountRuntimeLayer.extend base)))
+    (rootAllocation : BlockAllocation)
+    (sourceJoins : JoinEnv)
+    (sourceResult :
+      ExecResult (CertiLean.Runtime.model primitives.withConcreteReferenceEffects)) :
+    ∃ ids : CtorReleaseHeaderClight.Identifiers,
+      DataRuntimeHeaderClight.ReleaseBoundaryCertificate clightContext DropExport.header ids ∧
+        FactLocatedRecursive checked (RefCountRuntimeLayer.extend base)
+          primitives.withConcreteReferenceEffects ids.projection directContext lowered
+          functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+          sourceResult 1
+          (fun source => CountsAbove (fun _ => 0) source ∧
+            CertiLean.Runtime.PairCell (uniqFVarId 1) (uniqFVarId 2) 1 source)
+          tail := by
+  obtain ⟨ids, release, -⟩ := DropExport.releaseHeader
+  exact ⟨ids, release,
+    tailRecursive base primitives release functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult⟩
+
+end CertiLean.EndToEnd.FirstExport

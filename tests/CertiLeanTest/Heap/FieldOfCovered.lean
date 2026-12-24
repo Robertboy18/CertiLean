@@ -4,11 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.CoveredCall
+import CertiLean.Simulation.Concrete.Body.Covered.Call
 import CertiLean.Simulation.Concrete.Body.RunValidate
-import CertiLean.Simulation.Concrete.Heap.CoveredImage
-import CertiLean.Simulation.Concrete.Heap.CoveredPrim
-import CertiLean.Tactic.Body.Profile
+import CertiLean.Simulation.Concrete.Heap.Covered.Image
+import CertiLean.Simulation.Concrete.Heap.Covered.Prim
+import CertiLean.EndToEnd.Body.Profile
 import CertiLeanTest.Heap.FieldOf
 
 /-!

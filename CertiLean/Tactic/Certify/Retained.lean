@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Closing.RetainedRoute
-import CertiLean.Tactic.Certify.Total
+import CertiLean.EndToEnd.Certify.Total
 
 /-!
 # The total of a body that returns a retained argument

@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.CoveredKeeping
-import CertiLean.Simulation.Concrete.Heap.CoveredPersistent
-import CertiLean.Simulation.Concrete.Heap.CoveredRead
-import CertiLean.Simulation.Concrete.Heap.CoveredReadCall
+import CertiLean.Simulation.Concrete.Heap.Covered.Keeping
+import CertiLean.Simulation.Concrete.Heap.Covered.Persistent
+import CertiLean.Simulation.Concrete.Heap.Covered.Read
+import CertiLean.Simulation.Concrete.Heap.Covered.ReadCall
 
 /-!
 # Owned reads of persistent statics and cells

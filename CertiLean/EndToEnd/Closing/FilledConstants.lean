@@ -1,0 +1,455 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.EndToEnd.Closing.Static.ByteArea
+import CertiLean.EndToEnd.Closing.Static.Filled
+import CertiLean.EndToEnd.Closing.Route.Constants
+
+/-!
+# The counted route after direct assignments and once publication
+
+`AfterCells.FromTie.filledConstantRuns` starts in the initial memory of the program. The reader
+inherits its ordinary counted claim after the two sequences of initializers. Both sequences are
+conditional on source runs. This describes their calls, stores and marks, without claiming that
+program startup or a particular first access reaches this memory.
+-/
+
+namespace CertiLean.EndToEnd
+
+open Lean
+open Lean.Compiler.LCNF
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean.EmitC
+open CertiLean.EmitC.Simulation
+
+/-- Direct constants first, then once cells. The reader starts with both tables and the same
+values as in the source runs. Either phase can be empty. -/
+theorem AfterCells.FromTie.filledConstants {after : AfterCells} {need : RouteConfig}
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {declarations : List (Decl .impure)}
+    {inits pointers : List (Name × Clight.Ident)} {members : List Closing.Input}
+    {constants cells : List CellUnit} {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {reserved : Block → Prop} {ghost : MpzGhost} {allocation : BlockAllocation}
+    {start middle final : CertiLean.Runtime.State} {memory : Memory.State}
+    {value : Name → SourceValue}
+    (runs : after.FromTie need program projectionIds own)
+    (framed : ghost.Framed) (all : need.MarksAll)
+    (direct : InitializersRun value constants start middle)
+    (once : InitializersRun value cells middle final)
+    (ready : ConstantsReady (WithCounts 0 (RouteTie need noCode (RouteStrings program)
+      ghost.headed allocation)) program runtime projectionIds declarations inits members pointers
+      constants)
+    (cellReady : CellsReady (WithCounts 0 (RouteTie need noCode (RouteStrings program)
+      ghost.headed allocation)) program runtime projectionIds declarations inits members
+        (pointers ++ constants.map CellUnit.pointer) [] cells)
+    (unique : ((pointers ++ constants.map CellUnit.pointer).map Prod.snd).Nodup)
+    (types : ∀ unit ∈ constants, ∀ member ∈ members, ∀ info,
+      Direct.requireFunction member.directContext unit.cell.1 = .ok info →
+        info.signature.type = unit.cell.2.1)
+    (distinct : ((cells.map (·.cell)).flatMap fun cell => [cell.2.2.1, cell.2.2.2]).Nodup)
+    (apart : ∀ static ∈ pointers ++ constants.map CellUnit.pointer, ∀ unit ∈ cells,
+      static.2 ≠ unit.cell.2.2.1 ∧ static.2 ≠ unit.cell.2.2.2)
+    (globals : ∀ identifier block, (Global.ofProgram program.input).findSymbol identifier =
+      some block → memory.validBlock block)
+    (old : ∀ address, address < allocation.sourceNext → start.Persistent (.heap address))
+    (held : TieHeld projectionIds reserved 0
+      (RouteTie need noCode (RouteStrings program) ghost.headed allocation) allocation start memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (placed : ∀ member ∈ members, (StaticValues.mk pointers value).PlacedAt member.directContext
+      program.input reserved allocation memory)
+    (slots : ConstantSlots program.input reserved constants value memory)
+    (cold : ∀ unit ∈ cells, GeneratedValueType (value unit.cell.1) unit.cell.2.1 →
+      (cellTable [unit.cell] value).ColdOrWarm program.input (fun _ => none) reserved allocation
+        memory)
+    (within : own ⊆ cells.map (·.cell)) :
+    ∃ (stored : Memory.State) (world : BlockAllocation) (filled : Memory.State),
+      ConstantsCalled program runtime inits value (constants.map CellUnit.pointer) memory stored ∧
+      InitializersCalled program runtime inits value (cells.map (·.cell)) stored filled ∧
+      (∀ codes, ClosureCallerReady projectionIds codes world final filled reserved) ∧
+      Closing.TablesWarm members program.input (pointers ++ constants.map CellUnit.pointer)
+        (cells.map (·.cell)) value reserved world filled ∧
+      after value reserved world final filled := by
+  have below : ∀ identifier block, (Global.ofProgram program.input).findSymbol identifier =
+      some block → block.toNat < allocation.targetNext.toNat := by
+    rw [← held.relation.targetNext_eq]
+    exact globals
+  obtain ⟨later, stored, extension, assigned, next, stillValid, placed, persistent, kept⟩ :=
+    direct.constants framed all ready below unique types (.refl _) old held valid placed slots
+  have stillCold : ∀ unit ∈ cells, GeneratedValueType (value unit.cell.1) unit.cell.2.1 →
+      (cellTable [unit.cell] value).ColdOrWarm program.input (fun _ => none) reserved later
+        stored := by
+    intro unit member typed
+    have initial := cold unit member typed
+    refine initial.transport_of_agrees extension fun named listed slot state slotSymbol
+      stateSymbol => ?_
+    obtain ⟨slot', state', slotSymbol', slotReserved, stateSymbol', stateReserved, -⟩ :=
+      initial named listed
+    obtain rfl := Option.some.inj (slotSymbol.symm.trans slotSymbol')
+    obtain rfl := Option.some.inj (stateSymbol.symm.trans stateSymbol')
+    obtain rfl := List.mem_singleton.mp listed
+    have injective := (Global.ofProgram_symbolsDistinct program.input).injective
+    have ne := fun other (mem : other ∈ constants) =>
+      apart other.pointer (List.mem_append_right _ (List.mem_map_of_mem mem)) unit member
+    exact ⟨kept.agrees slot ⟨slotReserved, fun other mem same =>
+      (ne other mem).1 (injective _ _ _ same slotSymbol)⟩,
+      kept.agrees state ⟨stateReserved, fun other mem same =>
+        (ne other mem).2 (injective _ _ _ same stateSymbol)⟩⟩
+  obtain ⟨world, filled, -, called, tied, valid, statics, warm, -, typed⟩ :=
+    once.called_after framed all cellReady below distinct apart nofun extension persistent next
+      stillValid placed (.nil rfl) stillCold
+  exact ⟨stored, world, filled, assigned, called, tied.caller all.2.2, ⟨statics, warm.warm⟩,
+    runs (fun cell mem => typed cell (within mem)) framed tied valid⟩
+
+/-- The direct slots of constants are reserved in addition to the statics and the once cells. -/
+def constantReserved (input : Clight.ProgramInput) (pointers : List (Name × Clight.Ident))
+    (address : Name → SourceAddress) (constants cells : List CellUnit) (block : Block) : Prop :=
+  Closing.groundCellReserved input pointers address (cells.map (·.cell)) block ∨
+    ∃ unit ∈ constants, (Global.ofProgram input).findSymbol unit.pointer.2 = some block
+
+/-- Check the width and permissions of each slot and the IR types of all its uses. -/
+noncomputable def constantCheck (input : Closing.Input) (members : List Closing.Input)
+    (constants : List CellUnit) : Bool :=
+  constants.all fun unit =>
+    (match input.evaluation.lowered.definitions.lookup unit.pointer.2 with
+    | some (.variable v) =>
+      decide (Global.initDataListSize v.initializers =
+        Int.ofNat (Memory.chunkSize (OnceStatics.typeChunk unit.cell.2.1))) &&
+        !v.readonly && !v.volatile
+    | _ => false) &&
+    members.all fun member =>
+      match Direct.requireFunction member.directContext unit.cell.1 with
+      | .ok info =>
+        match info.signature.type, unit.cell.2.1 with
+        | .const a [], .const b [] => decide (a = b)
+        | _, _ => false
+      | .error _ => true
+
+/-- From the definitions and signatures checked by the kernel, each result has the width of
+its global and the type required by its readers. -/
+theorem of_constantCheck {input : Closing.Input} {members : List Closing.Input}
+    {constants : List CellUnit} {memory : Memory.State}
+    (initialized : Global.initialMemory input.program.input = some memory)
+    (checked : constantCheck input members constants = true) :
+    (∀ unit ∈ constants, ∀ member ∈ members, ∀ info,
+      Direct.requireFunction member.directContext unit.cell.1 = .ok info →
+        info.signature.type = unit.cell.2.1) ∧
+    ∀ pointers address cells value, ConstantSlots input.program.input
+      (constantReserved input.program.input pointers address constants cells)
+      constants value memory := by
+  have both := List.all_eq_true.mp checked
+  simp only [Bool.and_eq_true] at both
+  constructor
+  · intro unit listed member inside info found
+    have h := List.all_eq_true.mp
+      (both unit listed).2 member inside
+    rw [found] at h
+    dsimp only at h
+    split at h
+    · rename_i a b left right
+      rw [left, right, of_decide_eq_true h]
+    · contradiction
+  · intro pointers address cells value unit listed typed
+    have h := (both unit listed).1
+    split at h
+    · rename_i v found
+      simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
+      obtain ⟨⟨size, readonly⟩, volatile⟩ := h
+      obtain ⟨block, symbol, -, access⟩ := Global.initialMemory_validAccess_writable _ memory
+        unit.pointer.2 v (OnceStatics.typeChunk unit.cell.2.1) size (by simp [Memory.aligned])
+        readonly volatile input.programCertificate.definitionNamesNodup (input.lowered_mem found)
+        initialized
+      exact ⟨block, symbol, .inr ⟨unit, listed, symbol⟩, typed.slotChunk_eq.symm ▸ access⟩
+    · contradiction
+
+/-- The two sequences of source runs and their consequences at a specified starting world. -/
+def ConstantRunsAt (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (members : List Closing.Input)
+    (pointers : List (Name × Clight.Ident)) (constants cells : List CellUnit)
+    (inits : List (Name × Clight.Ident)) (address : Name → SourceAddress)
+    (allocation : BlockAllocation) (start : CertiLean.Runtime.State) (memory : Memory.State)
+    (after : AfterCells) : Prop :=
+  let ghost := (MpzGhost.withMalloc allocation start.heap).headed
+  let reserved := constantReserved program.input pointers address constants cells
+  let runtime := contractArrayRuntimeOver (base ghost) ghost
+  ∀ (value : Name → SourceValue) (middle final : CertiLean.Runtime.State),
+    (∀ static ∈ pointers, value static.1 = .heap (address static.1)) →
+    InitializersRun value constants start middle →
+    InitializersRun value cells middle final →
+    ∃ (stored : Memory.State) (world : BlockAllocation) (filled : Memory.State),
+      ConstantsCalled program runtime inits value (constants.map CellUnit.pointer) memory stored ∧
+      InitializersCalled program runtime inits value (cells.map (·.cell)) stored filled ∧
+      (∀ codes, ClosureCallerReady projectionIds codes world final filled reserved) ∧
+      Closing.TablesWarm members program.input (pointers ++ constants.map CellUnit.pointer)
+        (cells.map (·.cell)) value reserved world filled ∧
+      after value reserved world final filled
+/-- A reader from the initial memory, conditional on source runs of the direct initializers
+and then of the once initializers. The same values are used throughout both sequences. -/
+def FilledConstantRuns (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (declarations : List (Decl .impure))
+    (strings : List (Name × String)) (members : List Closing.Input)
+    (pointers : List (Name × Clight.Ident)) (constants cells : List CellUnit)
+    (inits : List (Name × Clight.Ident)) (ownMembers : List Closing.Input)
+    (ownPointers : List (Name × Clight.Ident))
+    (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (after : AfterCells) : Prop :=
+  (ownMembers ⊆ members ∧ ownPointers ⊆ pointers ++ constants.map CellUnit.pointer ∧
+    own ⊆ cells.map (·.cell)) ∧
+    ∃ (memory : Memory.State) (address : Name → SourceAddress) (allocation : BlockAllocation)
+      (objects : SourceAddress → CertiLean.Runtime.HeapObject),
+      Global.initialMemory program.input = some memory ∧
+      GroundValueInitialWorld program declarations pointers strings memory address allocation
+        objects ∧
+      let start := GroundStatics.initialSourceOf allocation.sourceNext objects
+      ConstantRunsAt base program projectionIds members pointers constants cells inits address
+        allocation start memory after
+
+/-- A starting world with the statics placed and both kinds of slot reserved suffices for
+the reader. This works for either representation of the static objects. -/
+theorem AfterCells.FromTie.constantsAt {after : AfterCells} {need : RouteConfig}
+    {base : MpzGhost → Runtime.Interface} {input : Closing.Input}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {pointers : List (Name × Clight.Ident)}
+    {members : List Closing.Input}
+    (objectsChecked : Closing.Input.tableObjectsCheck members pointers = true)
+    {constants cells : List CellUnit}
+    (constantsChecked : constantCheck input members constants = true)
+    (cellsChecked : OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions
+      ((cells.map (·.cell)).map fun entry => (entry.1, entry.2.2))
+      (OnceStatics.cellChunk (cells.map (·.cell))) = true)
+    (distinctNames : (((constants ++ cells).map (·.cell)).map (·.1)).Nodup)
+    (apart : (((pointers ++ constants.map CellUnit.pointer).map Prod.snd) ++
+      ((cells.map (·.cell)).flatMap fun cell => [cell.2.2.1, cell.2.2.2])).Nodup)
+    (all : need.MarksAll) {inits : List (Name × Clight.Ident)}
+    (ready : ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
+      ConstantsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
+          (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
+        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
+          (MpzGhost.withMalloc entry entryHeap).headed)
+        projectionIds input.recording.internalized.declarations.toList inits members pointers
+        constants ∧
+      CellsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
+          (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
+        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
+          (MpzGhost.withMalloc entry entryHeap).headed)
+        projectionIds input.recording.internalized.declarations.toList inits members
+        (pointers ++ constants.map CellUnit.pointer) [] cells)
+    {memory : Memory.State} {allocation : BlockAllocation} {address : Name → SourceAddress}
+    {start : CertiLean.Runtime.State}
+    (initialized : Global.initialMemory input.program.input = some memory)
+    (old : ∀ source, source < allocation.sourceNext → start.Persistent (.heap source))
+    (held : TieHeld projectionIds
+      (constantReserved input.program.input pointers address constants cells) 0
+      (RouteTie need noCode (RouteStrings input.program)
+        (MpzGhost.withMalloc allocation start.heap).headed allocation) allocation start memory)
+    (valid : ∀ block, constantReserved input.program.input pointers address constants cells block →
+      memory.validBlock block)
+    (placed : (GroundStatics.mk pointers address).Placed input.program.input
+      (constantReserved input.program.input pointers address constants cells) allocation memory)
+    {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (within : own ⊆ cells.map (·.cell))
+    (runs : after.FromTie need input.program projectionIds own) :
+    ConstantRunsAt base input.program projectionIds members pointers constants cells inits address
+      allocation start memory after := by
+  have globals : ∀ id block, (Global.ofProgram input.program.input).findSymbol id = some block →
+      memory.validBlock block := fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
+        input.programCertificate.definitionNamesNodup initialized symbol
+  let reserved := constantReserved input.program.input pointers address constants cells
+  obtain ⟨types, slots⟩ := of_constantCheck initialized constantsChecked
+  unfold ConstantRunsAt
+  dsimp only
+  intro value middle final sameStatics direct once
+  have valuesPlaced : (StaticValues.mk pointers value).Placed input.program.input reserved
+      allocation memory := by
+    intro static member
+    obtain ⟨block, symbol, inside, allocated, load⟩ := placed static member
+    refine ⟨block, _, symbol, inside, ?_, load, ?_⟩ <;> dsimp only <;>
+      rw [sameStatics static member]
+    · trivial
+    · exact EmbeddedValueRelation.heap_iff.mpr ⟨allocated, rfl⟩
+  obtain ⟨constantsReady, cellsReady⟩ := ready allocation start.heap
+  obtain ⟨unique, distinct, separate⟩ := List.nodup_append.mp apart
+  refine runs.filledConstants (MpzGhost.withMalloc_framed allocation start.heap) all direct once
+    constantsReady cellsReady unique types distinct ?_ globals
+    old held
+    valid (fun member listed => valuesPlaced.placedAt
+      (Closing.Input.of_tableObjectsCheck objectsChecked member listed))
+    (slots _ _ _ _) ?_ within
+  · intro static listed unit member
+    have h := separate _ (List.mem_map_of_mem listed)
+    exact ⟨h _ (List.mem_flatMap.mpr ⟨unit.cell, List.mem_map_of_mem member, List.mem_cons_self⟩),
+      h _ (List.mem_flatMap.mpr ⟨unit.cell, List.mem_map_of_mem member,
+        List.mem_cons_of_mem _ List.mem_cons_self⟩)⟩
+  · rw [List.map_append, List.map_append, List.nodup_append] at distinctNames
+    have distinctNames := distinctNames.2.1
+    intro unit member typed
+    exact (Closing.Input.coldUnit initialized cellsChecked distinctNames allocation pointers
+      address value unit member typed).mono fun _ => .inl
+
+/-- Kernel checks of the static objects, direct slots and cold cells supply the starting world
+of the mixed run. The source runs are the only remaining initializer hypothesis. -/
+theorem AfterCells.FromTie.filledConstantRuns {after : AfterCells} {need : RouteConfig}
+    {base : MpzGhost → Runtime.Interface} {input : Closing.Input}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {pointers : List (Name × Clight.Ident)}
+    {names : List (Name × String)}
+    (table : pointers =
+      names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2))
+    (read : input.groundReadCheck names = true) {strings : List (Name × String)}
+    (checked : input.groundValueCheck names strings = true) {members : List Closing.Input}
+    (objectsChecked : Closing.Input.tableObjectsCheck members pointers = true)
+    {constants cells : List CellUnit}
+    (constantsChecked : constantCheck input members constants = true)
+    (directApart : input.cellsApartCheck names (constants.map (·.cell)) = true)
+    (cellsChecked : OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions
+      ((cells.map (·.cell)).map fun entry => (entry.1, entry.2.2))
+      (OnceStatics.cellChunk (cells.map (·.cell))) = true)
+    (apartChecked : input.cellsApartCheck names (cells.map (·.cell)) = true)
+    (distinctNames : (((constants ++ cells).map (·.cell)).map (·.1)).Nodup)
+    (apart : (((pointers ++ constants.map CellUnit.pointer).map Prod.snd) ++
+      ((cells.map (·.cell)).flatMap fun cell => [cell.2.2.1, cell.2.2.2])).Nodup)
+    (all : need.MarksAll) {inits : List (Name × Clight.Ident)}
+    (ready : ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
+      ConstantsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
+          (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
+        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
+          (MpzGhost.withMalloc entry entryHeap).headed)
+        projectionIds input.recording.internalized.declarations.toList inits members pointers
+        constants ∧
+      CellsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
+          (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
+        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
+          (MpzGhost.withMalloc entry entryHeap).headed)
+        projectionIds input.recording.internalized.declarations.toList inits members
+        (pointers ++ constants.map CellUnit.pointer) [] cells)
+    {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
+    {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (within : ownMembers ⊆ members ∧ ownPointers ⊆ pointers ++ constants.map CellUnit.pointer ∧
+      own ⊆ cells.map (·.cell))
+    (runs : after.FromTie need input.program projectionIds own) :
+    FilledConstantRuns base input.program projectionIds
+      input.recording.internalized.declarations.toList strings members pointers constants cells inits
+      ownMembers ownPointers own after := by
+  obtain ⟨memory, initialized, address, allocation, objects, world, objectNotCell, cellsValid, -,
+    -⟩ := Closing.Input.coldCellWorld table read checked cellsChecked apartChecked
+  have globals : ∀ id block, (Global.ofProgram input.program.input).findSymbol id = some block →
+      memory.validBlock block := fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
+        input.programCertificate.definitionNamesNodup initialized symbol
+  let reserved := constantReserved input.program.input pointers address constants cells
+  let start := GroundStatics.initialSourceOf allocation.sourceNext objects
+  have started : StaticStart input.program reserved allocation start memory := by
+    refine ⟨_, _, _, _, _, initialized, world, ?_, rfl⟩
+    rintro block ((pointer | cell) | ⟨unit, member, symbol⟩)
+    · exact .inl pointer
+    · exact .inr ⟨cellsValid block cell, fun source below equal =>
+        objectNotCell source below (equal ▸ cell)⟩
+    refine .inr ⟨globals _ _ symbol, ?_⟩
+    intro source below equal
+    obtain ⟨static, staticMember, rfl⟩ := world.2.2.2.2.2.2 source below
+    have targets := Closing.Input.findSymbol_pointerTarget (input := input) initialized
+      (table ▸ world.1) (Closing.Input.of_groundReadCheck read).2
+    obtain ⟨named, namedMember, eq⟩ := List.mem_map.mp (table ▸ staticMember)
+    subst static
+    obtain ⟨target, pointer, found⟩ := targets named namedMember
+    have differs := (Closing.Input.of_cellsApartCheck directApart unit.cell
+      (List.mem_map_of_mem member) named namedMember).2 _ (.inl rfl)
+    exact differs.2 target pointer ((Global.ofProgram_symbolsDistinct input.program.input).injective
+      _ _ _ symbol (equal ▸ found))
+  obtain ⟨callerReady, valid⟩ := started.ready (code := noCode) projectionIds
+  exact ⟨within, memory, address, allocation, objects, initialized, world,
+    runs.constantsAt objectsChecked constantsChecked cellsChecked distinctNames apart all ready
+      initialized (fun _ below => world.persistent_below below)
+      ⟨callerReady.1, callerReady.2.1,
+        ClosureStaticReached.routeTie (.start started) fun _ => started.scalarHeapReady⟩
+      valid (world.1.mono fun _ inside => .inl (.inl inside)) within.2.2⟩
+
+/-- The direct and once runs with the static objects of a plan, including arrays and
+constructors with scalar fields. -/
+def StaticConstantRuns (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (items : List Surface.ExternalItem)
+    (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
+    (constants cells : List CellUnit) (inits : List (Name × Clight.Ident))
+    (ownMembers : List Closing.Input) (ownPointers : List (Name × Clight.Ident))
+    (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (after : AfterCells) : Prop :=
+  let statics := plan.statics items names
+  (ownMembers ⊆ members ∧ ownPointers ⊆ statics.pointers ++ constants.map CellUnit.pointer ∧
+    own ⊆ cells.map (·.cell)) ∧
+    ∃ (memory : Memory.State) (allocation : BlockAllocation),
+      plan.Start program.input items noCode
+        (constantReserved program.input statics.pointers statics.address constants cells)
+        allocation plan.state memory ∧
+      ConstantRunsAt base program projectionIds members statics.pointers constants cells inits
+        statics.address allocation plan.state memory after
+
+/-- A checked closure-free plan supplies the initial world for both kinds of initializer. -/
+theorem AfterCells.FromTie.staticConstantRuns {after : AfterCells} {need : RouteConfig}
+    {base : MpzGhost → Runtime.Interface} {input : Closing.Input}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {plan : StaticPlan}
+    {names : List (Name × String)}
+    (sound : plan.Sound input.programCertificate.surfaceUnit.items)
+    (free : plan.closureFree = true)
+    (reads : plan.readsCheck input.programCertificate.surfaceUnit.items names = true)
+    {pointers : List (Name × Clight.Ident)}
+    (table : pointers = (plan.statics input.programCertificate.surfaceUnit.items names).pointers)
+    {members : List Closing.Input}
+    (objectsChecked : Closing.Input.tableObjectsCheck members pointers = true)
+    {constants cells : List CellUnit}
+    (constantsChecked : constantCheck input members constants = true)
+    (apartChecked : plan.apartCheck input.programCertificate.surfaceUnit.items names
+      ((constants ++ cells).map (·.cell)) = true)
+    (cellsChecked : OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions
+      ((cells.map (·.cell)).map fun entry => (entry.1, entry.2.2))
+      (OnceStatics.cellChunk (cells.map (·.cell))) = true)
+    (distinctNames : (((constants ++ cells).map (·.cell)).map (·.1)).Nodup)
+    (apart : (((pointers ++ constants.map CellUnit.pointer).map Prod.snd) ++
+      ((cells.map (·.cell)).flatMap fun cell => [cell.2.2.1, cell.2.2.2])).Nodup)
+    (all : need.MarksAll) {inits : List (Name × Clight.Ident)}
+    (ready : ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
+      ConstantsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
+          (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
+        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
+          (MpzGhost.withMalloc entry entryHeap).headed)
+        projectionIds input.recording.internalized.declarations.toList inits members pointers
+        constants ∧
+      CellsReady (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
+          (MpzGhost.withMalloc entry entryHeap).headed entry)) input.program
+        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
+          (MpzGhost.withMalloc entry entryHeap).headed)
+        projectionIds input.recording.internalized.declarations.toList inits members
+        (pointers ++ constants.map CellUnit.pointer) [] cells)
+    {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
+    {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (within : ownMembers ⊆ members ∧ ownPointers ⊆ pointers ++ constants.map CellUnit.pointer ∧
+      own ⊆ cells.map (·.cell))
+    (runs : after.FromTie need input.program projectionIds own) :
+    StaticConstantRuns base input.program projectionIds input.programCertificate.surfaceUnit.items
+      plan names members constants cells inits ownMembers ownPointers own after := by
+  subst pointers
+  let statics := plan.statics input.programCertificate.surfaceUnit.items names
+  let reserved := constantReserved input.program.input statics.pointers statics.address constants cells
+  obtain ⟨memory, initialized, allocation, world⟩ := input.staticWorld sound
+  have world := world noCode (plan.codesAt_of_closureFree free _ _)
+  obtain ⟨placed, pointerBlocks⟩ := input.staticWorld_placed initialized world reads
+  have globals : ∀ id block, (Global.ofProgram input.program.input).findSymbol id = some block →
+      memory.validBlock block := fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
+        input.programCertificate.definitionNamesNodup initialized symbol
+  have outside : ∀ block, reserved block → memory.validBlock block ∧
+      ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block := by
+    rintro block ((pointer | ⟨entry, member, symbol⟩) | ⟨unit, member, symbol⟩)
+    · exact pointerBlocks block pointer
+    · refine ⟨symbol.elim (globals _ _) (globals _ _),
+        world.notCell sound apartChecked ⟨entry, ?_, symbol⟩⟩
+      rw [List.map_append, List.map_append]
+      exact List.mem_append_right _ member
+    · exact ⟨globals _ _ symbol, world.notCell sound apartChecked
+        ⟨(unit.cell.1, unit.cell.2.2),
+          List.mem_map_of_mem (List.mem_map_of_mem (List.mem_append_left _ member)), .inl symbol⟩⟩
+  have caller := world.closureCallerReady (ids := projectionIds) (reserved := reserved)
+    fun source below inside => (outside _ inside).2 source below rfl
+  exact ⟨within, memory, allocation, ⟨initialized, world, outside, rfl⟩,
+    runs.constantsAt objectsChecked constantsChecked cellsChecked distinctNames apart all ready
+      initialized (fun _ below => world.persistent below)
+      ⟨caller.1, caller.2.1, world.writerTie (input := input) initialized _ _ _⟩ (fun block inside => (outside block inside).1)
+      (placed.mono fun _ inside => .inl (.inl inside)) within.2.2⟩
+
+end CertiLean.EndToEnd

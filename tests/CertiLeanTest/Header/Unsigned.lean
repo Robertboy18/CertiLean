@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.Table
+import CertiLean.Contract.Rows.Table
 import CertiLean.Tactic.Axioms
 
 /-!
 # Tests for the width-generic unsigned header theorems
 
-* Every theorem of `Tactic.Header.UIntType` (`Tactic.Header.Unsigned`) depends on no axiom outside
+* Every theorem of `Tactic.Header.UIntType` (`Simulation.Rows.Unsigned`) depends on no axiom outside
   `propext`, `Classical.choice` and `Quot.sound`.
 * The per-width rows are the generic theorems at their width, with the same statements.
 * `@[header_row]` rejects a theorem registered for a C function that is not the one of its Lean

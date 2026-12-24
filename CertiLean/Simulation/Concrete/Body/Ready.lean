@@ -16,7 +16,7 @@ import CertiLean.Simulation.Concrete.SelfTail.BufferedCallee
 import CertiLean.Source.Claim.ArrayCall
 import CertiLean.Source.Claim.NatCall
 import CertiLean.Source.Claim.ExactCall
-import CertiLean.Source.Claim.RuntimeTable
+import CertiLean.Source.Claim.CallFamily
 
 /-!
 # The bodies the framed steps cover
@@ -975,7 +975,7 @@ inductive BodyReadyWith
   | runtimeCall
       {declaration : LetDecl .impure}
       {next : Code .impure}
-      (row : Source.Model.RuntimeOp)
+      (row : Source.Model.FamilyOp)
       (call : ErasedExternCallLet program callee.directContext callee.lowered.function declaration)
       (named : call.name = row.kind.table.name row.op)
       (symbol : call.cName = row.kind.table.symbol row.op)

@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.Simulation.Concrete.Closure.BodyReady
 import CertiLean.Simulation.Concrete.Closure.Signatures
 import CertiLean.Simulation.Concrete.Closure.Return
-import CertiLean.Runtime.Contract.CountedReturnAt
+import CertiLean.Simulation.Contract.CountedReturnAt
 
 /-!
 # Certified bodies that apply closures, to the closure blocks after the return
@@ -20,7 +20,7 @@ blocks of its source heap holds them again after the return. It is
 at the entry. Both tails, the counted tail and the body after a call, are
 `BodyReadyWith.closureReturnAtGuarded`: every counted certified body to the closure blocks
 after the return at the facts of the setter check,
-`BodyReadyWith.countedReturnRecursiveAtGuarded` (`Runtime/Contract/CountedReturnAt.lean`) at
+`BodyReadyWith.countedReturnRecursiveAtGuarded` (`Simulation/Contract/CountedReturnAt.lean`) at
 the closure heap relation; `BodyReadyWith.closureReturnAt` is its form at the fact `True`
 for a body that passes the setter check. The further laws of the closure heap relation are
 `EmbeddedClosureHeapRelation.keepsIncrementZero`, `.keepsReplaceStore` and `.keepsPreserveTarget`

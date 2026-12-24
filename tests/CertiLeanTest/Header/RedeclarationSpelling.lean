@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import CertiLean.EmitC.Surface
 import CertiLean.EmitC.Upstream
 
+/-! # Spelling of names supplied by the header -/
+
 namespace CertiLeanTest.Header.RedeclarationSpelling
 
 open CertiLean.EmitC

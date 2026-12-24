@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.ArrayPersistent.PushFrame
-import CertiLean.Tactic.Certify.ArrayCall
+import CertiLean.Contract.Certify.ArrayCall
 
 /-!
 # The persistent push primitive

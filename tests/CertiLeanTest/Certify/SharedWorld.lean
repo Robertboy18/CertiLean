@@ -1,0 +1,34 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.Tactic.Certify.Route.World
+
+/-! # The counted claim for a second root of a shared world -/
+
+namespace CertiLeanTest.Certify.SharedWorld
+
+open Lean Elab Command CertiLean.Tactic.Certify
+
+def runFirst (f : Nat → Nat) (n : Nat) := f n
+def runSecond (g : Nat → Nat) (n : Nat) := g (g n)
+def testZero (n : Nat) := n == 0
+
+run_cmd do
+  let first := ``runFirst
+  let second := ``runSecond
+  let test := ``testZero
+  let boxed := Compiler.LCNF.mkBoxedName test
+  let .ok (names, claims) ← liftTermElabM <| (do
+      let (_, recording, _) ← prepareDeclaration first none [second, test, boxed]
+      let (f, roots) ← RouteWorld.select recording [first, second, test, boxed]
+      RouteWorld.certifyWorld f recording roots).run
+    | throwError "no shared world"
+  unless names.contains second && names.contains boxed && !names.contains test &&
+      claims.lookup second == some (first ++ `certified.callee ++ second ++ `refines_world) do
+    throwError "unexpected closure domain {names} or member claims {claims}"
+
+#assert_axioms runFirst.certified.callee.CertiLeanTest.Certify.SharedWorld.runSecond.refines_world
+
+end CertiLeanTest.Certify.SharedWorld

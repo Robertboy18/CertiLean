@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.LP64
-import CertiLean.Tactic.Kernel
+import CertiLean.Runtime.Lowering.LP64
+import CertiLean.Base.Kernel
 
 /-!
 # The Clight target of the end-to-end examples

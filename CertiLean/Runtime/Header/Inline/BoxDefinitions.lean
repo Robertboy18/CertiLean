@@ -28,7 +28,7 @@ This module gives its CompCert 3.18 Clight over a lowering context, in two forms
   `boxFunction_body` and `boxFunction_type`.
 
 The module holds definitions and these equations only; `Clight1.InitializationHeader.box_word_steps`
-(`Runtime.Header.Inline.OriginalBox`) runs the Clight1 form on LP64.
+(`Runtime.Header.Inline.Original.Box`) runs the Clight1 form on LP64.
 -/
 
 namespace CertiLean.EmitC.InitializationHeaderClight

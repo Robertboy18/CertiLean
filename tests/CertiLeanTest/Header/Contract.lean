@@ -4,14 +4,14 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.BigSizeToInt
-import CertiLean.Runtime.Contract.NatCompare
-import CertiLean.Runtime.Contract.Route
-import CertiLean.EndToEnd.Dispatcher
+import CertiLean.Simulation.Contract.BigSizeToInt
+import CertiLean.Contract.Nat.Compare
+import CertiLean.Simulation.Contract.Route
+import CertiLean.Simulation.Dispatcher
 import CertiLean.Tactic.Axioms
 
 /-!
-# Tests for the runtime contracts (`Runtime.Contract`)
+# Tests for the runtime contracts (`Simulation.Contract`)
 
 * Every declaration of `MpzGhost`, `Contract` and `ContractLayer` depends on no axiom outside
   `propext`, `Classical.choice` and `Quot.sound`.

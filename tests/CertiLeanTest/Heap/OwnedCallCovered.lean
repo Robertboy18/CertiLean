@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.CoveredCall
-import CertiLean.Simulation.Concrete.Heap.CoveredImage
-import CertiLean.Tactic.Body.CoveredProfile
+import CertiLean.Simulation.Concrete.Body.Covered.Call
+import CertiLean.Simulation.Concrete.Heap.Covered.Image
+import CertiLean.EndToEnd.Body.CoveredProfile
 import CertiLeanTest.Heap.FieldOf
 import CertiLeanTest.Heap.OwnedCall.Call
 

@@ -14,7 +14,7 @@ single-threaded object of count at least `floor x`. The `inc` constructor raises
 local by the increment (`CountsAtLeast.raiseFloor`), and `dec` needs `1 < floor x`.
 
 `incDec_countedRunReady`: in the program and emitter context of `firstExport` (the recorded module
-`CertiLean.EndToEnd.FirstExport.Source`), the body `inc p n c; dec p; return p` is a counted run
+`CertiLeanExamples.FirstExport.Source`), the body `inc p n c; dec p; return p` is a counted run
 at the floor `ownedFloor` (`p` owns one reference: its object is single-threaded of count at least
 1), for every increment `0 < n ≤ LEAN_RC_INC_MAX` and check flag. Without the raise of the floor
 by the `inc`, the `dec` of `p` would be rejected at this floor.

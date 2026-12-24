@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLeanTest.EndToEnd.ToneOf.Callee
 import CertiLeanTest.Heap.CountedBodies
-import CertiLean.Simulation.Concrete.Heap.CountedSteps
+import CertiLean.Simulation.Concrete.Heap.Counted.Steps
 
 /-!
 # The counted simulation of a certified body: `tone`

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.FilledCells
-import CertiLean.Tactic.Certify.RouteClosures
+import CertiLean.Tactic.Certify.Route.Closures
 
 /-!
 # The claims of modules with closures at a memory with its once cells filled
@@ -66,7 +66,7 @@ relation `calls below` for each nesting depth, and a depth such that they meet
 `RouteForeignClosuresAt` at every depth `below ≤ depth`. Then the function runs from every memory
 reached from the one that the initializers leave where `warm` holds (`RunsAfterAt`), over the
 applications of these closures at `depth` (`gradedCalls`). The rest is as in `AfterCells.built`. -/
-def AfterCells.closures (need : RouteNeeds) (base : MpzGhost → Runtime.Interface)
+def AfterCells.closures (need : RouteConfig) (base : MpzGhost → Runtime.Interface)
     (program : CheckedProgram) (context : Direct.Context)
     (projectionIds : ProjectionHeaderClight.Identifiers) (members : List Closing.Input)
     (pointers : List (Name × Clight.Ident))
@@ -97,7 +97,7 @@ def AfterCells.closures (need : RouteNeeds) (base : MpzGhost → Runtime.Interfa
                     warm program projectionIds P function declaration code reserved world state
                     memory
 
-variable {need : RouteNeeds} {base : MpzGhost → Runtime.Interface} {program : CheckedProgram}
+variable {need : RouteConfig} {base : MpzGhost → Runtime.Interface} {program : CheckedProgram}
   {context : Direct.Context} {projectionIds : ProjectionHeaderClight.Identifiers}
   {members : List Closing.Input} {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {globals : GlobalInfo}

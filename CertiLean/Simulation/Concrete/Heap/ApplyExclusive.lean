@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Heap.ApplyShared
-import CertiLean.Simulation.Concrete.Heap.CallFrame
+import CertiLean.Simulation.Concrete.Heap.Call.Frame
 
 /-!
 # The ownership contract of a saturating closure application

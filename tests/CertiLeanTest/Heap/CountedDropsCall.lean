@@ -3,8 +3,8 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Runtime.Contract.BigResults
-import CertiLean.Runtime.Contract.BigSizeToInt
+import CertiLean.Contract.Big.Results
+import CertiLean.Simulation.Contract.BigSizeToInt
 import CertiLeanTest.Heap.CountedRelease
 
 /-!

@@ -3,8 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EmitC.ZeroParameterMain
+import CertiLean.Program.ZeroParameterMain
 import CertiLean.CompCert.V318.Concrete.Link
+import CertiLean.Source.ClaimExternal
 
 /-!
 # The `int (void)` entry that calls one function, run from every initial state

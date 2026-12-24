@@ -4,12 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.IsSome
-import CertiLean.EndToEnd.GetOr0
-import CertiLean.EndToEnd.JoinLit.Certified
-import CertiLean.EndToEnd.FlipLoop.Certified
-import CertiLean.EndToEnd.ShiftLoop.Certified
-import CertiLean.EndToEnd.EmptyByte
+import CertiLeanExamples.IsSome
+import CertiLeanExamples.GetOr0
+import CertiLeanExamples.JoinLit.Certified
+import CertiLeanExamples.FlipLoop.Certified
+import CertiLeanExamples.ShiftLoop.Certified
+import CertiLeanExamples.EmptyByte
 import CertiLeanTest.EndToEnd.ToneOf.Execution
 
 /-!

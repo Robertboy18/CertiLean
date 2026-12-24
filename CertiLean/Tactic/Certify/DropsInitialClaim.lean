@@ -3,10 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.CountedContractReached
-import CertiLean.EndToEnd.Closing.CountedStaticReached
-import CertiLean.Tactic.Certify.CountedInitialClaim
-import CertiLean.Tactic.Header.DropsInitial
+import CertiLean.EndToEnd.Closing.Counted.ContractReached
+import CertiLean.EndToEnd.Closing.Counted.StaticReached
+import CertiLean.Tactic.Certify.Counted.InitialClaim
+import CertiLean.EndToEnd.Rows.DropsInitial
 
 /-!
 # The claims of the contract route with drops from the initial memory

@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Source.Ownership.CasesKnown
-import CertiLean.Source.Ownership.SelectAlt
+import CertiLean.Runtime.Ownership.SelectAlt
 
 /-!
 # `AltValue` from the layouts of the constructors of a type

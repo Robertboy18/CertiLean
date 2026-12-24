@@ -101,6 +101,81 @@ theorem scalarValue_eval {model : Model} {locals : LocalEnvironment model}
     rw [named]
     exact .cast CertiLean.Tactic.ClightSteps.EvalExpr.temp_set_self casts
 
+/-- The unsigned scalar branch with either implementation of `lean_unbox`. The casts
+and the release of locals take place in the memory returned by that call. -/
+theorem clight1_ofNat_steps_of_unboxSteps {model : Model} {functionEntry : FunctionEntry model}
+    {kind : Kind} {pointer : Clight.CType} {ids : Identifiers}
+    {unbox : Clight.Fundef} {unboxTraces : List model.Trace} {unboxMemory : model.Memory}
+    {x answer isScalarValue unboxValue unboxed converted result : model.Value}
+    {locals : LocalEnvironment model} {temps : TempEnvironment model}
+    {initialMemory bodyMemory finalMemory : model.Memory}
+    (entry :
+      functionEntry (clight1OfNatFunction kind pointer ids) [x] initialMemory locals temps
+        bodyMemory)
+    (argument : ∀ temps : TempEnvironment model,
+      EvalExpr model locals temps bodyMemory (.variable ids.argument pointer) x)
+    (argumentCast : model.cast x pointer pointer bodyMemory = some x)
+    (classifyIsScalar :
+      model.classifyFunction (NatCompareClight.isScalarType pointer) =
+        some ([pointer], uint8Type, Clight.defaultCallingConvention))
+    (evalIsScalar : ∀ temps : TempEnvironment model,
+      EvalExpr model locals temps bodyMemory
+        (.variable ids.isScalar (NatCompareClight.isScalarType pointer)) isScalarValue)
+    (findIsScalar :
+      model.findFunction isScalarValue = some (AdaptedHeader.isScalarFundef pointer))
+    (isScalarCall : NatCompareClight.IsScalarAnswer model bodyMemory x answer)
+    (scalar : model.boolValue answer uint8Type bodyMemory = some true)
+    (classifyUnbox :
+      model.classifyFunction (NatCompareClight.unboxType pointer) =
+        some ([pointer], uint64Type, Clight.defaultCallingConvention))
+    (evalUnbox : ∀ temps : TempEnvironment model,
+      EvalExpr model locals temps bodyMemory
+        (.variable ids.unbox (NatCompareClight.unboxType pointer)) unboxValue)
+    (findUnbox : model.findFunction unboxValue = some unbox)
+    (unboxType : fundefType unbox = NatCompareClight.unboxType pointer)
+    (unboxSteps : ∀ (function : Clight.Function) (target : Clight.Ident)
+      (locals : LocalEnvironment model) (temps : TempEnvironment model)
+      (continuation : Continuation model),
+      Steps model functionEntry
+        (.calling unbox [x] (.call (some target) function locals temps continuation) bodyMemory)
+        unboxTraces
+        (.executing function .skip continuation locals (temps.set target unboxed) unboxMemory))
+    (casts : ScalarCasts model kind unboxMemory unboxed converted)
+    (returnCast :
+      model.cast converted kind.width.operationType kind.width.type unboxMemory = some result)
+    (freeLocals : model.freeLocals (model.blocksOfLocals locals) unboxMemory finalMemory) :
+    ∃ traces, ∀ (caller : Clight.Function) (target : Clight.Ident)
+      (callerLocals : LocalEnvironment model) (callerTemps : TempEnvironment model)
+      (continuation : Continuation model),
+      Steps model functionEntry
+        (.calling (.internal (clight1OfNatFunction kind pointer ids)) [x]
+          (.call (some target) caller callerLocals callerTemps continuation) initialMemory)
+        traces
+        (.executing caller .skip continuation callerLocals (callerTemps.set target result)
+          finalMemory) := by
+  have body := clight1OfNatFunction_body kind pointer ids
+  rw [ofNatStatement] at body
+  have callArgument : ∀ temps : TempEnvironment model,
+      EvalExprList model locals temps bodyMemory [.variable ids.argument pointer] [pointer]
+        [x] :=
+    fun temps => .cons (argument temps) argumentCast .nil
+  have isScalarSteps := fun (function : Clight.Function) => AdaptedHeader.isScalar_steps
+    (functionEntry := functionEntry) (objectPointerType := pointer) isScalarCall function
+    ids.isScalarTemporary
+  have convertEval : ∀ temps : TempEnvironment model,
+      EvalExpr model locals (temps.set ids.unboxTemporary unboxed) unboxMemory
+        (scalarValue kind (.tempVariable ids.unboxTemporary uint64Type)) converted :=
+    fun _ => scalarValue_eval casts
+  have resultEval : ∀ temps : TempEnvironment model,
+      EvalExpr model locals (temps.set ids.resultTemporary converted) unboxMemory
+        (.tempVariable ids.resultTemporary kind.width.operationType) converted :=
+    fun _ => CertiLean.Tactic.ClightSteps.EvalExpr.temp_set_self
+  apply Exists.intro
+  intro caller target callerLocals callerTemps continuation
+  clight_steps [entry, body, classifyIsScalar, evalIsScalar, findIsScalar, callArgument,
+    isScalarSteps, scalar, classifyUnbox, evalUnbox, findUnbox, unboxType, unboxSteps, convertEval,
+    resultEval, returnCast, freeLocals]
+
 /--
 The scalar branch of the Clight1 `lean_uintN_of_nat` of `kind` in any Clight model:
 `lean_is_scalar` answers a true `uint8_t` on `x`; the external `unboxExternal` found at
@@ -154,39 +229,10 @@ theorem clight1_ofNat_scalar_steps {model : Model} {functionEntry : FunctionEntr
         traces
         (.executing caller .skip continuation callerLocals (callerTemps.set target result)
           finalMemory) := by
-  have body := clight1OfNatFunction_body kind pointer ids
-  rw [ofNatStatement] at body
-  have callArgument : ∀ temps : TempEnvironment model,
-      EvalExprList model locals temps bodyMemory [.variable ids.argument pointer] [pointer]
-        [x] :=
-    fun temps => .cons (argument temps) argumentCast .nil
-  have isScalarSteps := fun (function : Clight.Function) => AdaptedHeader.isScalar_steps
-    (functionEntry := functionEntry) (objectPointerType := pointer) isScalarCall function
-    ids.isScalarTemporary
-  have unboxSteps : ∀ (function : Clight.Function) (target : Clight.Ident)
-      (locals : LocalEnvironment model) (temps : TempEnvironment model)
-      (continuation : Continuation model),
-      Steps model functionEntry
-        (.calling (.external unboxExternal [pointer] uint64Type
-            Clight.defaultCallingConvention) [x]
-          (.call (some target) function locals temps continuation) bodyMemory)
-        [model.emptyTrace, model.emptyTrace]
-        (.executing function .skip continuation locals (temps.set target unboxed)
-          bodyMemory) :=
-    fun _ _ _ _ _ => .cons (.externalFunction unboxCall) (.cons .returnState (.refl _))
-  have convertEval : ∀ temps : TempEnvironment model,
-      EvalExpr model locals (temps.set ids.unboxTemporary unboxed) bodyMemory
-        (scalarValue kind (.tempVariable ids.unboxTemporary uint64Type)) converted :=
-    fun _ => scalarValue_eval casts
-  have resultEval : ∀ temps : TempEnvironment model,
-      EvalExpr model locals (temps.set ids.resultTemporary converted) bodyMemory
-        (.tempVariable ids.resultTemporary kind.width.operationType) converted :=
-    fun _ => CertiLean.Tactic.ClightSteps.EvalExpr.temp_set_self
-  apply Exists.intro
-  intro caller target callerLocals callerTemps continuation
-  clight_steps [entry, body, classifyIsScalar, evalIsScalar, findIsScalar, callArgument,
-    isScalarSteps, scalar, classifyUnbox, evalUnbox, findUnbox, unboxSteps, convertEval,
-    resultEval, returnCast, freeLocals]
+  exact clight1_ofNat_steps_of_unboxSteps entry argument argumentCast classifyIsScalar
+    evalIsScalar findIsScalar isScalarCall scalar classifyUnbox evalUnbox findUnbox rfl
+    (fun _ _ _ _ _ => .cons (.externalFunction unboxCall) (.cons .returnState (.refl _)))
+    casts returnCast freeLocals
 
 /-- The value `narrowed` that the scalar branch of `lean_intN_of_nat` or `lean_intN_of_int` at the
 inner call `inner` computes from the inner result `unboxed` at `memory`: the cast of `unboxed`

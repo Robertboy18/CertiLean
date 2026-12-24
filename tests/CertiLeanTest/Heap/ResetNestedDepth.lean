@@ -12,8 +12,8 @@ import CertiLeanTest.Certify.EarlierDecision
 `Outer.setO` updates a field of the middle structure: two nested reset blocks, certified. `Outer.setB` and
 `Outer.setA` update a field of the innermost structure (an object field and a `UInt8` field): the compiled
 body has three nested reset blocks, each reused in place or by a fresh constructor. The routes before the last
-passes reject both (`certilean_before_passes` pins the rejection of `Outer.setB`). The counted route certifies
-`Outer.setB`; `Outer.setA`, whose written field is a scalar, stays rejected.
+passes reject both. The counted route certifies both updates, including the scalar store in
+`Outer.setA`.
 -/
 
 namespace CertiLeanTest.Heap.ResetNestedDepth
@@ -63,6 +63,12 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point resetjp.6 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all, whitespace := lax) in
+certilean_before_passes Outer.setA
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean Outer.setA
+example := (Outer.setA.certified.refines :
+  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLeanTest.Heap.ResetNestedDepth

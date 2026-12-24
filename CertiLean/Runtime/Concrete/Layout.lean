@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Runtime.Header.ObjTag
 import CertiLean.Runtime.Header.Projection
-import CertiLean.ToClight.LP64
+import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # Concrete runtime layouts
@@ -14,7 +14,7 @@ import CertiLean.ToClight.LP64
 The LP64 byte offsets of `lean_object` and `lean_ctor_object` and the CompCert
 layouts of the runtime composites declared by the reconstructed header. The
 projection header's `lean_object` and `lean_ctor_object` composites are those of
-`ToClight.Objects` when their identifiers name the same C names, and the layout
+`Runtime.Lowering.Objects` when their identifiers name the same C names, and the layout
 environment of the LP64 object composites gives them the layouts
 `ObjectHeaderIdentifiers.objectLayout` and `ctorLayout` that the header proofs use.
 -/
@@ -177,7 +177,7 @@ theorem ctorComposite_eq_objects (identifier : String → Clight.Ident) (ids : I
   rfl
 
 /--
-CompCert's layout functions accept the LP64 object composites of `ToClight.Objects`, and their
+CompCert's layout functions accept the LP64 object composites of `Runtime.Lowering.Objects`, and their
 environment gives `lean_object` the layout `ids.objectLayout` of any projection identifiers that
 name `lean_object` and its members by their LP64 identifiers.
 -/
@@ -223,7 +223,7 @@ theorem lp64ObjectsEnvironment_object (ids : Identifiers)
           rfl
 
 /--
-CompCert's layout functions accept the LP64 object composites of `ToClight.Objects`, and their
+CompCert's layout functions accept the LP64 object composites of `Runtime.Lowering.Objects`, and their
 environment gives `lean_ctor_object` the layout `ctorLayout ids` of any projection identifiers that
 name `lean_object`, `lean_ctor_object` and the members of `lean_ctor_object` by their LP64
 identifiers.

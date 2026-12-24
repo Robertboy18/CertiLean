@@ -1,7 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Header.WarmBinary.Execute
+import CertiLean.Contract.Rows.WarmBinary.Execute
 import CertiLean.Tactic.Certify.Arithmetic.WarmResult
 import CertiLean.EndToEnd.Closing.Once
 

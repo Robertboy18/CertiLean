@@ -90,7 +90,20 @@ theorem Step.unique {op : ByteWriteOp} {vs : List Value}
     (left : op.Step vs s t x) (right : op.Step vs s u y) : t = u ∧ x = y := by
   cases op with
   | read op => exact ByteArrayOp.Step.unique (op := op) left right
+  | getBang =>
+    obtain ⟨a, o, _, _, _, i, rfl, found, payload, -, rfl, rfl⟩ := left
+    obtain ⟨a', _, _, _, _, i', same, found', payload', -, rfl, rfl⟩ := right
+    obtain ⟨rfl, rfl⟩ : a = a' ∧ i = i' := by simpa using same
+    obtain rfl := Option.some.inj (found.symm.trans found')
+    rw [payload] at payload'
+    cases payload'
+    exact ⟨rfl, rfl⟩
   | push => exact WriteStep.unique (op := .push) left right
+  | empty =>
+    obtain ⟨c, _, rfl, rfl, rfl⟩ := left
+    obtain ⟨d, _, eq, rfl, rfl⟩ := right
+    obtain rfl : c = d := by simpa using eq
+    exact ⟨rfl, rfl⟩
   | copySlice => exact WriteStep.unique (op := .copySlice) left right
 
 end ByteWriteOp
@@ -109,5 +122,10 @@ theorem RuntimeTable.step_unique {a b : RuntimeTable} {p : a.Op} {q : b.Op}
   | scalars => exact ScalarOp.Step.unique (op := p) left right
   | names => exact NameOp.Step.unique (op := p) left right
   | panics => exact PanicOp.Step.unique (op := p) left right
+  | refs => exact RefOp.Step.unique (op := p) left right
+  | stringWrites => exact StringWriteOp.Step.unique (op := p) left right
+  | freshBytes => exact FreshBytesOp.Step.unique (op := p) left right
+  | stringTests => exact StringTestOp.Step.unique (op := p) left right
+  | arrayMarks => exact ArrayMarkOp.Step.unique (op := p) left right
 
 end CertiLean.Source.Model

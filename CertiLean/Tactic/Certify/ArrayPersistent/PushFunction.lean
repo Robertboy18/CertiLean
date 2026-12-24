@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.ArrayPersistent.PushBody
-import CertiLean.EndToEnd.Closing.WarmTables
+import CertiLean.EndToEnd.Closing.Warm.Tables
 
 /-! # Running the generated Clight initializer in a warm world -/
 

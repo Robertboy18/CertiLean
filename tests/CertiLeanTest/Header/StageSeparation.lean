@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import CertiLean.Runtime.Header.Clight1
 import CertiLean.CompCert.V318.Concrete.Model
 
+/-! # Separating header stages with different bodies -/
+
 namespace CertiLean.EmitC.LiteralHeaderClight
 
 open CertiLean.CompCert.V318

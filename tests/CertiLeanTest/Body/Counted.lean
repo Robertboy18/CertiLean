@@ -5,13 +5,13 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Body.Counted
-import CertiLean.EndToEnd.FieldOf.Field
+import CertiLeanExamples.FieldOf.Field
 import CertiLeanTest.Body.Shaped
 
 /-!
 # Tests of certified bodies that begin with counted reference-count instructions
 
-`fieldIncCode` is the body of `field` (`EndToEnd.FieldOf.Field`) after a nonpersistent
+`fieldIncCode` is the body of `field` (`CertiLeanExamples.FieldOf.Field`) after a nonpersistent
 `inc p.1` of its `obj` parameter, and `fieldPersistentCode` the body after a persistent `inc p.1`
 and a persistent `dec p.1`.
 

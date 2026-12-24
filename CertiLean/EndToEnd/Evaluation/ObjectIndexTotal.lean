@@ -2,11 +2,11 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 
-import CertiLean.Source.Claim.ImmediateCall
+import CertiLean.EndToEnd.Claim.ImmediateCall
 import CertiLean.Source.Claim.ClosedCall
 import CertiLean.EndToEnd.Evaluation.ObjectIndex
-import CertiLean.EndToEnd.Runtime.CalledExternalsKey
-import CertiLean.EndToEnd.Dispatcher
+import CertiLean.Contract.Runtime.CalledExternalsKey
+import CertiLean.Simulation.Dispatcher
 
 /-!
 # Total correctness of generated constructor indices

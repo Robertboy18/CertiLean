@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.CoveredJoinsWrapper
+import CertiLean.EndToEnd.Closing.Covered.JoinsWrapper
 
 /-!
 # Tests of the check of a wrapper of a joins member

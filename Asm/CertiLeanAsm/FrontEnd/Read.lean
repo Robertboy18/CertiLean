@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLeanAsm.FrontEnd.Read.Parse
 import CertiLeanAsm.FrontEnd.Render
 import CertiLeanAsm.FrontEnd.Elab
-import CertiLean.EmitC.Init
+import CertiLean.ToClight.Init
 
 /-!
 # Reading the C text that Lean's emitter prints

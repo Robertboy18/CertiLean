@@ -8,7 +8,7 @@ import CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals
 import CertiLean.Simulation.Concrete.Cases.ObjTagNat
 import CertiLean.Simulation.Concrete.Heap.Call
 import CertiLean.Simulation.Concrete.Layers.Includes
-import CertiLean.Tactic.ClightSteps
+import CertiLean.CompCert.V318.Semantics.StepTactic
 
 /-!
 # The LP64 caller of `lean_obj_tag_nat`

@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Assumption
 import CertiLean.EndToEnd.Closing.TableTyped
-import CertiLean.EndToEnd.Closing.CountedStaticReached
+import CertiLean.EndToEnd.Closing.Counted.StaticReached
 import CertiLean.Simulation.Concrete.Closure.SpineEntry
 
 /-!

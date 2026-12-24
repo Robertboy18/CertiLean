@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.CountedModule
-import CertiLean.Tactic.Certify.PathsBig
+import CertiLean.Tactic.Certify.Counted.Module
+import CertiLean.Tactic.Certify.Paths.Big
 
 /-!
 # The proof steps of the counted closure route

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Closure.ObjTag
-import CertiLean.Runtime.Contract.ClosureCompare
+import CertiLean.Contract.Closure.Compare
 
 /-!
 # The contract calls of the closure `cases` bodies hold on the contract route

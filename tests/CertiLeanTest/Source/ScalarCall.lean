@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.FlipLoop.Execution
+import CertiLeanExamples.FlipLoop.Execution
 import CertiLeanTest.EndToEnd.ToneOf.Execution
-import CertiLean.Source.Claim.ScalarCall
+import CertiLean.EndToEnd.Claim.ScalarCall
 
 /-!
 # Level 3 of scalar functions of a closed module from their closed summaries

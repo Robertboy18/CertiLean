@@ -15,7 +15,7 @@ whose C function is a `static inline` function of `lean.h` with a header row, an
 `f.certified.computes`, the statement of the row's theorem, and `f.certified.total`, level (3) at
 Clight, both over every program and runtime interface; the row of `USize.add` is under the premise
 `System.Platform.numBits = 64`, and so are its theorems. `certilean strictOr` and
-`certilean strictAnd` take the rows of `Tactic.Header.Strict`. A second `certilean UInt32.add`
+`certilean strictAnd` take the rows of `Contract.Rows.Strict`. A second `certilean UInt32.add`
 is rejected, since the certificates exist. `certilean Float.add` and `certilean Float.neg`
 take the level-(3) header rows of `Tactic.Header.LeanFloat` (`@[header_total]`): each adds
 `f.certified.total` alone, for the `double`s whose bits read as the arguments, and a second

@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.Shaped
-import CertiLean.EndToEnd.GetOr0
+import CertiLeanExamples.GetOr0
 import CertiLean.Simulation.Concrete.Body.Counted
 import CertiLean.Tactic.Body.Callee
 import CertiLeanTest.Body.Shaped
@@ -17,7 +17,7 @@ import CertiLeanTest.Body.Shaped
 generated function whose body is certified, from premises a caller establishes: argument values
 of the generated parameter types, with the parameter shapes in the caller's heap, from a caller
 state whose objects lie below `next`, and a source execution of the body. This file instantiates
-every premise for the recorded `getOr0` (`EndToEnd.GetOr0.Source`):
+every premise for the recorded `getOr0` (`CertiLeanExamples.GetOr0.Source`):
 
 * the program `callProgram`: the program of the recorded C file checked against the replacement
   runtime header, with the inline-closure header the recording uses (`headerBuilt`);

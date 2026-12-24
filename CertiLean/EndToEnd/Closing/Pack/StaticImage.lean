@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Closing.Pack.Transition
-import CertiLean.Tactic.Certify.ArrayPersistent.ReadOnly
+import CertiLean.EndToEnd.Certify.ArrayPersistent.ReadOnly
 
 /-! # Carrying a static array across a publication boundary -/
 

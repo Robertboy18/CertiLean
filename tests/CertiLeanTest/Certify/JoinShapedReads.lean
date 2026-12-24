@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on a join point and an object `cases` on a parameter with field reads
@@ -20,7 +21,8 @@ This file pins examples:
 * `scalarJoin` (a `UInt32` field of a structure with a `UInt8` field) and `usizeJoin` (a `USize`
   field of a structure with an object field) are certified; `scalarJoin.certified.refines` is its
   `ScalarShapedCallRefines`;
-* `wideRead` (a `UInt64` field, unboxed from an `Option UInt64` after the read) stays rejected.
+* `wideRead` (a `UInt64` field, unboxed from an `Option UInt64` after the read) needs the
+  counted heap unbox. Check the earlier rejection and the certified call.
 -/
 
 set_option linter.unusedVariables false
@@ -81,6 +83,10 @@ def wideRead (o : @& Option Pt) (w : @& Option UInt64) (a b : Bool) : UInt64 :=
 error: certilean: S (selection): callee: the validator route takes the bodies of the fragment casesLine after increments, field projections, UInt32 unboxes, partial applications and constructors: join point _jp.5 is not a let, a cases block on a byte or a return
   line: join point _jp.5 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
+#guard_msgs (drop warning, all) in
+certilean_before_passes wideRead
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean wideRead
 

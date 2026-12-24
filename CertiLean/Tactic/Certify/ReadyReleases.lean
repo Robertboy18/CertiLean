@@ -4,15 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.ArrayHeld
-import CertiLean.Tactic.Certify.RouteReady
+import CertiLean.Contract.Array.Held
+import CertiLean.Tactic.Certify.Route.Ready
 
 /-!
 # Releases in the memories of a counted body
 
 The tie of a counted body (`RouteTie`) lets a release meet every kind of object that the loop of
 `lean_dec_ref_cold` frees. This module runs such releases in the ready states of
-`CertiLean.Tactic.Certify.RouteReady`.
+`CertiLean.Tactic.Certify.Route.Ready`.
 
 * `RouteTie.exists_coldRelease`: in every ready state, the source release of an object of count 1
   is a cold release of its block, and the state after it is ready. The object is of any kind of
@@ -26,8 +26,9 @@ The tie of a counted body (`RouteTie`) lets a release meet every kind of object 
   `RouteTie.Fresh.countedArray`: the case of a new array.
 * `RouteTie.Fresh.cell`: the conditions of the tie hold for every counted thunk and reference whose
   header and words are at its block.
-* `RouteTie.exists_containerRelease`: a closed instance with every switch on: a heap with a counted
-  array of a constructor object, a thunk and a reference, whose release frees every object.
+* `RouteTie.exists_containerRelease`: a closed instance with `floats` and `byteWrites` off.
+  The heap holds a counted array of a constructor object, a thunk and a reference. Releasing the array
+  frees every object.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -92,7 +93,7 @@ end TieReady
 
 namespace RouteTie
 
-variable {need : RouteNeeds} {code : Name → Value} {strings : Prop} {ghost : MpzGhost}
+variable {need : RouteConfig} {code : Name → Value} {strings : Prop} {ghost : MpzGhost}
   {entry allocation : BlockAllocation} {projectionIds : ProjectionHeaderClight.Identifiers}
   {state later : CertiLean.Runtime.State} {memory : Memory.State} {block : Block}
 
@@ -205,8 +206,8 @@ theorem exists_coldRelease (framed : ghost.Framed) (drops : need.drops = true)
     finalCounts, keeps _ laws.decrement laws.release tied⟩
 
 /-- **A counted array of a constructor object, a thunk and a reference, whose release frees every
-object of the heap.** With every switch of the tie on, at every projection identifiers, there is a
-ready state whose heap holds the string `"Lean"`, a constructor object with that string, a forced
+object of the heap.** With all switches except `floats` and `byteWrites` enabled, for any projection identifiers
+there is a ready state whose heap holds the string `"Lean"`, a constructor object with that string, a forced
 thunk of the number 5, a reference to the number 5 and the array of the last three, each with the
 count 1. The source release of the array ends with an empty heap, and it is a cold release of the
 block of the array (`RefCountRuntimeLayer.ColdRelease`), after which the state is ready again. -/
@@ -215,7 +216,7 @@ theorem exists_containerRelease (projectionIds : ProjectionHeaderClight.Identifi
       (state later : CertiLean.Runtime.State) (memory finalMemory : Memory.State),
       ghost.Framed ∧ ghost.headed.Route entry ∧
       TieReady projectionIds
-        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry)
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry)
         allocation state memory ∧
       state.heap 0 = some (.initialString "Lean") ∧
       state.heap 1 = some (ConstructorImage.sourceObject ⟨1, [.ref 0], [], []⟩ [.heap 0]) ∧
@@ -226,19 +227,19 @@ theorem exists_containerRelease (projectionIds : ProjectionHeaderClight.Identifi
       (∀ address, later.heap address = none) ∧
       RefCountRuntimeLayer.ColdRelease memory (allocation.embedding 4) finalMemory ∧
       TieReady projectionIds
-        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry)
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry)
         allocation later finalMemory := by
   obtain ⟨start, literal, -⟩ :=
     CertiLean.Source.Claim.exists_literalStringArgumentMemory Memory.empty "Lean"
   have framed := MpzGhost.withMalloc_framed (BlockAllocation.entry start.nextBlock)
     CertiLean.Runtime.Heap.empty
-  have keeps := keepsAllocationWith (need := ⟨true, true, true, true, true, true, true⟩)
+  have keeps := keepsAllocationWith (need := (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds))
     (code := fun _ => .pointer .one Offset.zero) (strings := True)
     (entry := BlockAllocation.entry start.nextBlock) framed.headed
   have five (world : BlockAllocation) : world.ValueRelation (.tagged 5) (.long (taggedWord 5)) :=
     { representation := .tagged _ (by decide), allocated := trivial }
   obtain ⟨_, _, -, -, first⟩ := exists_string (projectionIds := projectionIds) framed.headed
-    (ready_empty (need := ⟨true, true, true, true, true, true, true⟩)
+    (ready_empty (need := (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds))
       (code := fun _ => .pointer .one Offset.zero) (strings := True) start) literal (by decide)
   obtain ⟨_, _, -, -, second⟩ := first.exists_constructor (keeps false) ⟨1, [.ref 0], [], []⟩
     ⟨by decide, by decide, List.forall_mem_singleton.mpr Nat.zero_lt_one, by decide⟩

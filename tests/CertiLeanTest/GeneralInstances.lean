@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.Bool
-import CertiLean.Tactic.Header.LeanFloat
+import CertiLean.Simulation.Rows.Bool
+import CertiLean.Contract.Rows.LeanFloat
 import CertiLean.Simulation.Concrete.Laws
 import CertiLean.EmitC.Text.Basic
 import CertiLean.Runtime.Ownership

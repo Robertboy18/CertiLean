@@ -1,4 +1,5 @@
 import CertiLean
+import CertiLeanExamples
 
 /-!
 # Statements of the library

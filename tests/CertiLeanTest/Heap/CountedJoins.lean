@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Tactic.Certify.RecordingOf
-import CertiLean.Tactic.Quote.LCNF
+import CertiLean.Quote.LCNF
 
 /-!
 # The counted route with join points, and a run through its claim

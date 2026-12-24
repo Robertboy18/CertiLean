@@ -8,9 +8,9 @@ import Lean.Compiler.LCNF.EmitC
 import CertiLean.EmitC.Resolve
 import CertiLean.EndToEnd.ByteTagReturns
 import CertiLean.Program.Unit
-import CertiLean.Tactic.Certify.CodeName
-import CertiLean.Tactic.Quote.LCNF
-import CertiLean.Tactic.Quote.Surface
+import CertiLean.EndToEnd.Certify.CodeName
+import CertiLean.Quote.LCNF
+import CertiLean.Quote.Surface
 import CertiLean.ToClight.Declaration
 import CertiLean.ToClight.FunctionBody
 

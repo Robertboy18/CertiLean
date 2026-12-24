@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.StringSize
-import CertiLean.Runtime.Contract.StringEq
-import CertiLean.Tactic.Kernel
+import CertiLean.Contract.Rows.StringSize
+import CertiLean.Contract.String.Eq
+import CertiLean.Base.Kernel
 import CertiLeanTest.Header.Int64SintSmall
 import CertiLean.Tactic.Axioms
 

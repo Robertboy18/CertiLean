@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Runtime.Includes
+import CertiLean.Simulation.Runtime.Includes
 import CertiLean.Simulation.Main.RuntimeExtension
 
 /-!
@@ -45,7 +45,7 @@ every external function (the premise of certify's `f.certified.returnsAtCalls` a
   `GeneratedRuntime.includesOn_restrict`: it meets `IncludesOn E`, for every `E`.
 
 `EndToEnd.ReturnsAtCalls.of_includesOn` (EndToEnd/Refinement.lean) is the transport of a return;
-`EndToEnd.WrapOf.wrapOfReturns_some_of_includesFor` (EndToEnd/WrapOf/IncludesFor.lean) is the one
+`EndToEnd.WrapOf.wrapOfReturns_some_of_includesFor` (CertiLeanExamples/WrapOf/IncludesFor.lean) is the one
 of `wrapOf`, whose run calls `lean_box_uint32`, `lean_alloc_ctor` and `lean_ctor_set`, and
 `EndToEnd.WrapOf.wrapOfReturns_some_restrict` is it at the generated runtime cut down to these
 three.

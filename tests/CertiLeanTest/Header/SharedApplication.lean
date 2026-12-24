@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.CallSiteFixed
+import CertiLean.Simulation.Header.Inline.CallSiteFixed
 import CertiLeanTest.Header.OwnedApplication
 
 /-!

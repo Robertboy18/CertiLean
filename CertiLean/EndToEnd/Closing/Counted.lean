@@ -5,9 +5,9 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.Module
-import CertiLean.Simulation.Concrete.Body.CountedValidate
-import CertiLean.Simulation.Concrete.Heap.HeaderCalls
-import CertiLean.Runtime.ClosureApplication.Shared
+import CertiLean.Simulation.Concrete.Body.Counted.Validate
+import CertiLean.Simulation.Concrete.Heap.Header.Calls
+import CertiLean.Source.ClosureApplication.Shared
 
 /-!
 # The counted route of the closing theorem

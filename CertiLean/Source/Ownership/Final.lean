@@ -8,7 +8,7 @@ import CertiLean.Source.Ownership.Backed
 import CertiLean.Source.Ownership.Closure
 import CertiLean.Source.Ownership.Decrement
 import CertiLean.Source.Ownership.ReuseBody
-import CertiLean.Simulation.Concrete.Heap.CoveredLocals
+import CertiLean.Simulation.Concrete.Heap.Covered.Locals
 
 /-!
 # The lift of a run of a checked body that ends in `dec`s

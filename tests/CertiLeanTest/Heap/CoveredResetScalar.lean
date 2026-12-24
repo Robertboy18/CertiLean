@@ -4,9 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.CoveredScalarJoinsCheck
-import CertiLean.EndToEnd.Closing.CoveredScalarJoinsEntry
+import CertiLean.Simulation.Concrete.Body.Covered.ScalarJoinsCheck
+import CertiLean.EndToEnd.Closing.Covered.ScalarJoinsEntry
 import CertiLeanTest.Heap.CoveredJoinsCheck
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Reset blocks that bind an unboxed scalar literal
@@ -56,8 +57,8 @@ the least budget above and the layouts of the structure. That claim gives a worl
 that relates the scalar fields of the source heap to the placed memory (`ScalarHeapReady`) and
 states its call in that world. The heap image places every object with its object fields, `size_t`
 fields and scalar bytes (`ConstructorImage`), so at the structure parameter the claim covers calls
-with a heap-allocated constructor argument. certify still rejects `restart`, whose reset block binds
-a string constant, with the message pinned below.
+with a heap-allocated constructor argument. The earlier check rejects `restart`, whose reset block
+binds a string constant. The counted route handles its statics.
 
 `scalarVerdictWith` is the evaluation of `checkScalarJoinsWith` at a given `resetCalls`, and
 `scalarVerdict` is it at `false`. At `true` the reset block may also hold the steps of
@@ -269,7 +270,19 @@ error: certilean: S (selection): callee: the validator route takes the bodies of
   line: join point resetjp.4 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all, whitespace := lax) in
+certilean_before_passes restart
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean restart
+
+/-- There are no once cells, so every assignment satisfies the type check. -/
+example (value : Name → SourceValue) : HeaderRouteTablesModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false }
+    restart.certified.program [restart.certified.input] restart.certified.module_statics [] value
+    (List.map Closing.Input.declaration [restart.certified.input]) restart.certified.function
+    restart.certified.declaration restart.certified.code :=
+  restart.certified.refines value (by simp)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

@@ -31,12 +31,11 @@ at a runtime that includes the contracts of `lean_string_utf8_byte_size`,
 `lean_string_dec_eq`, `lean_string_utf8_get`, `lean_string_utf8_extract_fast`,
 `lean_string_utf8_extract`, `lean_string_utf8_next`, `lean_string_utf8_prev`,
 `lean_string_get_byte_fast`, `lean_string_utf8_get_fast`, `lean_string_utf8_next_fast`,
-`lean_string_utf8_at_end` and `lean_string_length` (`Runtime.Contract.StringByteSize`,
-`Runtime.Contract.StringDecEq`, `Runtime.Contract.StringGet`, `Runtime.Contract.StringExtract`,
-`Runtime.Contract.StringPosition`, `Runtime.Contract.StringByte`). `posChar` is
-`String.Pos.get`, whose body is one call of `String.decodeChar`. The source model has no rule
-for `String.append`, which has no contract, so a body that calls it keeps a hole at the call and
-`certilean` stops before the kernel evaluation. `byteAfter` reads the byte after a
+`lean_string_utf8_at_end` and `lean_string_length` (`Contract.String.ByteSize`,
+`Contract.String.DecEq`, `Contract.String.Get`, `Contract.String.Extract`,
+`Contract.String.Position`, `Contract.String.Byte`). `posChar` is
+`String.Pos.get`, whose body is one call of `String.decodeChar`. The counted route takes
+`String.append`, including growth and copies of shared strings. `byteAfter` reads the byte after a
 position: its body calls its copy `byteAfter._redArg`, another member of the module, which adds
 one to the position (`Nat.add`) and calls `String.getUTF8Byte`, an operation of the `Array`
 table: the contract module route at the reads of the table certifies it, with the Nat arithmetic
@@ -93,7 +92,7 @@ that header certifies (`EndToEnd.HeaderArrayModuleCallRefines`). `sameBytes`, `b
 `String.Slice.Pattern.Internal.memcmpStr`, `memcmpStrLt` or `memcmpStrCompare`, operations of the
 table (`Source.Model.ArrayOp.memcmp`, `Source.Model.ArrayOp.memcmpLt`,
 `Source.Model.ArrayOp.memcmpCompare`) at the contracts of `lean_string_memcmp`,
-`lean_string_memcmp_lt` and `lean_string_memcmp_compare` (`Runtime.Contract.StringMemcmp`), so
+`lean_string_memcmp_lt` and `lean_string_memcmp_compare` (`Contract.String.Memcmp`), so
 `certilean` certifies them on the array route. `internalLength`, `internalChar`, `internalNext`,
 `internalAtEnd`, `internalByte` and `internalSub` call the opaque externs `String.Internal.length`,
 `String.Internal.get`, `String.Internal.next`, `String.Internal.atEnd`,
@@ -102,8 +101,7 @@ table (`Source.Model.ArrayOp.memcmp`, `Source.Model.ArrayOp.memcmpLt`,
 `String.getUTF8Byte` and `String.Pos.Raw.extract`: they are operations of the table with the steps
 of those functions (`Source.Model.ArrayOp.internalLength`, …), so `certilean` certifies them on
 the array route at the same contracts. These pins record
-the verdict of each call; a route for `String.append` or for the reads in another member of the
-module changes its pin.
+the verdict of each call, including the earlier rejection of `String.append`.
 -/
 
 namespace CertiLeanTest.Certify.StringCall

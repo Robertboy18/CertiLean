@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Closure.ApplicationLet
-import CertiLean.Simulation.Concrete.Heap.CountedObjTag
-import CertiLean.Simulation.Concrete.Heap.HeaderKeeps
+import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
+import CertiLean.Simulation.Concrete.Heap.Header.Keeps
 
 /-!
 # Object `cases` on a discriminant of any kind in the closure simulations

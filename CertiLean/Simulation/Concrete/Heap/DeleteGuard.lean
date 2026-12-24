@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.RefCount.HeapLaw
 import CertiLean.Runtime.SetGuard
-import CertiLean.Simulation.Concrete.Heap.CountedKeeping
+import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
 import CertiLean.Simulation.Concrete.Heap.DeleteReset
 
 /-!
@@ -141,18 +141,27 @@ def deletedIdsAlt : Alt .impure → List FVarId
   termination_by structural alternative => alternative
 end
 
+/-- A join can jump to an enclosing join that deletes a captured local. Keep the
+constructor and count facts for those locals through intermediate joins, even if the
+intermediate body has no deletion. Never carry a fact across a parameter that shadows it.
+Every incoming jump must establish the resulting contract. -/
+def DeleteContract.inScope (rest : List DeleteContract) (guards : List SetGuard)
+    (constructors : List FVarId) (declaration : FunDecl .impure) : DeleteContract :=
+  let params := declaration.params.toList.map (·.fvarId)
+  let ids := deletedIds declaration.value
+  let needed := rest.flatMap (·.constructors) ++ ids
+  { name := declaration.fvarId
+    params
+    deleted := if (params.map (·.name)).Nodup then params.filter ids.contains else []
+    guards := guards.filter fun guard => needed.any guard.mentions && !params.any guard.mentions
+    constructors := constructors.filter fun id => needed.contains id && !params.contains id }
+
 /-- The contract of the join point `declaration` defined at the facts `guards` and `constructors`:
 its parameters that its body deletes, when the names of its parameters are distinct, and the facts
 about the other locals that its body deletes. -/
 def DeleteContract.of (guards : List SetGuard) (constructors : List FVarId)
     (declaration : FunDecl .impure) : DeleteContract :=
-  let params := declaration.params.toList.map (·.fvarId)
-  let ids := deletedIds declaration.value
-  { name := declaration.fvarId
-    params
-    deleted := if (params.map (·.name)).Nodup then params.filter ids.contains else []
-    guards := guards.filter fun guard => ids.any guard.mentions && !params.any guard.mentions
-    constructors := constructors.filter fun id => ids.contains id && !params.contains id }
+  inScope [] guards constructors declaration
 
 /-- The `counted` and `flag` facts at the start of the body of a join point. -/
 def DeleteContract.entryGuards (contract : DeleteContract) : List SetGuard :=
@@ -209,8 +218,8 @@ def deletesLive (contracts : List DeleteContract) (guards : List SetGuard)
   | .fun _ _ _ => true
   | .jp declaration next =>
       deletesLiveFunDecl contracts guards constructors declaration &&
-        deletesLive (DeleteContract.of guards constructors declaration :: contracts) guards
-          constructors next
+        deletesLive (DeleteContract.inScope contracts guards constructors declaration :: contracts)
+          guards constructors next
   | .jmp target arguments =>
       match contracts.find? (·.name == target) with
       | some contract => contract.ready guards constructors arguments.toList
@@ -232,7 +241,8 @@ def deletesLive (contracts : List DeleteContract) (guards : List SetGuard)
 def deletesLiveFunDecl (contracts : List DeleteContract) (guards : List SetGuard)
     (constructors : List FVarId) : FunDecl .impure → Bool
   | .mk fvarId binderName params type body =>
-      let contract := DeleteContract.of guards constructors (.mk fvarId binderName params type body)
+      let contract := DeleteContract.inScope contracts guards constructors
+        (.mk fvarId binderName params type body)
       !contracts.any (·.name == fvarId) &&
         deletesLive contracts contract.entryGuards contract.entryConstructors body
   termination_by structural declaration => declaration
@@ -382,22 +392,23 @@ theorem guardsAfter_hold {primitives : Primitives} (keeps : primitives.KeepsCoun
   · exact all.afterLet (EvalLet.keepsCounted keeps evaluation)
 
 /-- **The facts at the start of a join point body.** A jump that establishes the contract
-`DeleteContract.of outer constructors declaration` at a state where the facts of the jump hold
+`DeleteContract.inScope rest outer constructors declaration` at a state where the facts of the jump hold
 binds the parameters of `declaration` in a state where the facts of the contract hold: a deleted
 parameter reads the value of its argument, erased or a counted constructor, and a local that is no
 parameter keeps its value. -/
-theorem DeleteContract.ready_hold {primitives : Primitives} {guards outer : List SetGuard}
+theorem DeleteContract.inScope_hold {rest : List DeleteContract} {primitives : Primitives}
+    {guards outer : List SetGuard}
     {constructors outerConstructors : List FVarId} {declaration : FunDecl .impure}
     {arguments : List (Arg .impure)} {values : List Value} {state later : State}
     (all : SetGuard.All guards state)
     (named : ∀ fvarId ∈ constructors, state.ConstructorAt fvarId)
     (ready :
-      (DeleteContract.of outer outerConstructors declaration).ready guards constructors
+      (DeleteContract.inScope rest outer outerConstructors declaration).ready guards constructors
         arguments = true)
     (evaluated : EvalArgs (model primitives) state arguments values)
     (bound : bindParams (model primitives) declaration.params.toList values state = some later) :
-    SetGuard.All (DeleteContract.of outer outerConstructors declaration).entryGuards later ∧
-      ∀ fvarId ∈ (DeleteContract.of outer outerConstructors declaration).entryConstructors,
+    SetGuard.All (DeleteContract.inScope rest outer outerConstructors declaration).entryGuards later ∧
+      ∀ fvarId ∈ (DeleteContract.inScope rest outer outerConstructors declaration).entryConstructors,
         later.ConstructorAt fvarId := by
   have heap := State.heap_next_of_bindParams bound
   have length : declaration.params.toList.length = arguments.length :=
@@ -411,11 +422,11 @@ theorem DeleteContract.ready_hold {primitives : Primitives} {guards outer : List
     exact congrArg FVarId.mk same
   simp only [DeleteContract.ready, Bool.and_eq_true] at ready
   obtain ⟨⟨guardsReady, constructorsReady⟩, argumentsReady⟩ := ready
-  have deleted : ∀ fvarId ∈ (DeleteContract.of outer outerConstructors declaration).deleted,
+  have deleted : ∀ fvarId ∈ (DeleteContract.inScope rest outer outerConstructors declaration).deleted,
       later.CountedAt fvarId ∧ later.ConstructorAt fvarId := by
     intro fvarId member
     have inside := member
-    simp only [DeleteContract.of] at inside
+    simp only [DeleteContract.inScope] at inside
     split at inside
     · rename_i distinct
       obtain ⟨parameter, parameterMember, rfl⟩ :=
@@ -429,7 +440,7 @@ theorem DeleteContract.ready_hold {primitives : Primitives} {guards outer : List
       obtain ⟨value, zippedValue, argumentValue⟩ := evaluated.exists_mem_zip zipped
       have read := CompCert.V318.Concrete.Runtime.bindParams_read_of_mem_zip
         (by simpa [List.map_map, Function.comp_def] using distinct) bound zippedValue
-      have listed : (DeleteContract.of outer outerConstructors declaration).deleted.contains
+      have listed : (DeleteContract.inScope rest outer outerConstructors declaration).deleted.contains
           parameter.fvarId = true := List.contains_iff_mem.mpr member
       simp only [listed, Bool.not_true, Bool.false_or] at passed
       split at passed
@@ -491,6 +502,22 @@ theorem DeleteContract.ready_hold {primitives : Primitives} {guards outer : List
       exact (named fvarId found).congr (outside fvarId fun inside => by
         rw [List.contains_iff_mem.mpr inside] at fresh
         exact Bool.noConfusion fresh) heap.1 heap.2
+
+/-- The jump rule with no enclosing contracts. -/
+theorem DeleteContract.ready_hold {primitives : Primitives} {guards outer : List SetGuard}
+    {constructors outerConstructors : List FVarId} {declaration : FunDecl .impure}
+    {arguments : List (Arg .impure)} {values : List Value} {state later : State}
+    (all : SetGuard.All guards state)
+    (named : ∀ fvarId ∈ constructors, state.ConstructorAt fvarId)
+    (ready :
+      (DeleteContract.of outer outerConstructors declaration).ready guards constructors
+        arguments = true)
+    (evaluated : EvalArgs (model primitives) state arguments values)
+    (bound : bindParams (model primitives) declaration.params.toList values state = some later) :
+    SetGuard.All (DeleteContract.of outer outerConstructors declaration).entryGuards later ∧
+      ∀ fvarId ∈ (DeleteContract.of outer outerConstructors declaration).entryConstructors,
+        later.ConstructorAt fvarId :=
+  DeleteContract.inScope_hold (rest := []) all named ready evaluated bound
 
 /-- The code of every alternative of a checked list passes `deletesLive` at the facts of its
 arm. -/
@@ -556,7 +583,7 @@ theorem ContractsReady.insert {declaration : FunDecl .impure} :
 contract with the contracts `rest`. -/
 def DeleteContract.Passes (rest : List DeleteContract) (contract : DeleteContract)
     (declaration : FunDecl .impure) : Prop :=
-  ∃ guards constructors, contract = .of guards constructors declaration ∧
+  ∃ guards constructors, contract = .inScope rest guards constructors declaration ∧
     deletesLive rest contract.entryGuards contract.entryConstructors declaration.value = true
 
 /-- `DeletesAt joins state code`: the objects of `state` are below its heap frontier, and `code`
@@ -663,10 +690,10 @@ theorem InPlaceAt.joinPoint {declaration : FunDecl .impure}
   | mk fvarId binderName params type value =>
   rw [deletesLiveFunDecl, Bool.and_eq_true, Bool.not_eq_true'] at body
   refine ⟨guarded.joinPoint, bounded,
-    .of guards constructors (.mk fvarId binderName params type value) :: contracts, guards,
-    constructors, ⟨⟨_, ?_, guards, constructors, rfl, body.2⟩, ready.insert body.1⟩, rest, all,
+    .inScope contracts guards constructors (.mk fvarId binderName params type value) :: contracts,
+    guards, constructors, ⟨⟨_, ?_, guards, constructors, rfl, body.2⟩, ready.insert body.1⟩, rest, all,
     named⟩
-  simp [JoinEnv.insert, DeleteContract.of]
+  simp [JoinEnv.insert, DeleteContract.inScope]
 
 /-- The invariant at the start of the body of the join point of a jump. -/
 theorem InPlaceAt.jump {target : FVarId} {arguments : Array (Arg .impure)}
@@ -685,7 +712,7 @@ theorem InPlaceAt.jump {target : FVarId} {arguments : Array (Arg .impure)}
     have heap := State.heap_next_of_bindParams bound
     exact ⟨guarded.jump join evaluated bound,
       (State.keepsConstructors_law.ofHeap heap.1 heap.2 bounded).1, rest, _, _, restReady, body,
-      DeleteContract.ready_hold all named checked evaluated bound⟩
+      DeleteContract.inScope_hold all named checked evaluated bound⟩
   · cases checked
 
 /-- The invariant of one arm of a `cases` at a state where the arm is selected
@@ -818,7 +845,7 @@ theorem deletesLive_of_setsGuarded {calls : Bool} :
       rw [deletesLive]
       split at checked <;> exact deletesLive_of_setsGuarded next checked free names nothing
   | _, _, _, _, _, .fun .., _, _, _, _ => by simp only [deletesLive]
-  | _, _, guards, _, constructors, .jp declaration next, checked, free, names, nothing => by
+  | _, _, guards, empty, constructors, .jp declaration next, checked, free, names, nothing => by
       rw [setsGuarded, Bool.and_eq_true] at checked
       rw [deletedIds, List.append_eq_nil_iff] at free
       rw [deletesLive, Bool.and_eq_true]
@@ -830,7 +857,9 @@ theorem deletesLive_of_setsGuarded {calls : Bool} :
         · cases declaration with
           | mk _ _ _ _ body =>
             have nil : deletedIds body = [] := by simpa only [deletedIdsFunDecl] using free.1
-            simp [DeleteContract.IsEmpty, DeleteContract.of, FunDecl.value, nil]
+            have none : empty.flatMap DeleteContract.constructors = [] :=
+              List.flatMap_eq_nil_iff.mpr fun c hc => (nothing c hc).2.2
+            simp [DeleteContract.IsEmpty, DeleteContract.inScope, FunDecl.value, nil, none]
         · exact nothing contract member
   | contracts, _, _, empty, _, .jmp target arguments, checked, _, names, nothing => by
       rw [setsGuarded] at checked

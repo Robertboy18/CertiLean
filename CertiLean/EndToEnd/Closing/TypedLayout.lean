@@ -1,8 +1,8 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.ClosureRootsReached
-import CertiLean.EndToEnd.Closing.ShapedReached
+import CertiLean.EndToEnd.Closing.Closure.RootsReached
+import CertiLean.EndToEnd.Closing.Shaped.Reached
 
 /-!
 # Constructing the arguments of the typed claims

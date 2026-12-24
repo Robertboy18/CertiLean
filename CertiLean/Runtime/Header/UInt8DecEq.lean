@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.ToClight.Scalar
+import CertiLean.Runtime.Lowering.Scalar
 
 /-!
 # The Clight of `lean_uint8_dec_eq`

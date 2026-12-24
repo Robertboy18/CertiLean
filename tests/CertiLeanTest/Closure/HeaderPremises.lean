@@ -7,7 +7,7 @@ import CertiLean.Simulation.Concrete.Closure.ObjTagRun
 import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
 import CertiLean.Simulation.Concrete.Closure.Projection
 import CertiLean.Simulation.Concrete.Closure.RefCountWith
-import CertiLean.Simulation.Concrete.Heap.HeaderSteps
+import CertiLean.Simulation.Concrete.Heap.Header.Steps
 import CertiLean.Tactic.Axioms
 
 /-!

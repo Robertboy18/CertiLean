@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Closure.ApplicationLet
-import CertiLean.Simulation.Concrete.Heap.CountedObjTag
+import CertiLean.Simulation.Concrete.Heap.Counted.ObjTag
 
 /-!
 # The tag of an object `cases` that its source execution selects

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Ground
-import CertiLean.Simulation.Concrete.Body.OnceStored
+import CertiLean.Simulation.Concrete.Body.Once.Stored
 
 /-!
 # The claim of a body that reads once cells
@@ -23,7 +23,7 @@ cells it reads, anywhere in it:
 
 * `OnceCallRefines`: `CallRefines` over the primitives that read the warm cells, whose reads of
   the names of the table return their stored values (`OnceStatics.stored`,
-  Simulation/Concrete/Body/OnceStored.lean), for every caller world in which the table is warm
+  Simulation/Concrete/Body/Once/Stored.lean), for every caller world in which the table is warm
   (`OnceStatics.Warm`), the premise that certify prints;
 * `CalleeBodyReadyWith.withWarmCells`: a certified body is certified over the primitives that
   read warm cells;
@@ -39,7 +39,7 @@ cells it reads, anywhere in it:
   (`GeneratedCallee.callRun_at`); `Closing.Input.CalleeEntryReady.onceCellsCallRefines` is its
   instance with no link. Certify's once route applies the first at a body with header calls
   (`Calls.lineHeaders`) and the second otherwise, at the table of the once targets of its body
-  (`Closing.Input.onceTarget`, EndToEnd/Closing/OnceCold.lean).
+  (`Closing.Input.onceTarget`, EndToEnd/Closing/Once/Cold.lean).
 -/
 
 namespace CertiLean.EndToEnd

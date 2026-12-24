@@ -164,4 +164,35 @@ theorem length_set (text : String) (p : String.Pos.Raw) (c : Char) :
     (String.Pos.Raw.set text p c).length = text.length := by
   simp only [String.Pos.Raw.set, ← String.length_toList, String.toList_ofList, length_utf8SetAux]
 
+/-- At the end of a prefix, replace the next character, leaving the suffix alone. -/
+theorem utf8SetAux_split (c d : Char) (tail : List Char) :
+    ∀ (front : List Char) (i n : Nat),
+      i + (front.flatMap String.utf8EncodeChar).length = n →
+      String.Pos.Raw.utf8SetAux c (front ++ d :: tail) ⟨i⟩ ⟨n⟩ = front ++ c :: tail
+  | [], i, n, eq => by
+    simp at eq
+    subst n
+    simp [String.Pos.Raw.utf8SetAux]
+  | x :: xs, i, n, eq => by
+    simp only [List.flatMap_cons, List.length_append, String.length_utf8EncodeChar] at eq
+    have := x.utf8Size_pos
+    rw [List.cons_append, String.Pos.Raw.utf8SetAux,
+      ite_eq_right (by simp [String.Pos.Raw.ext_iff]; omega), List.cons_append]
+    exact congrArg (x :: ·) (utf8SetAux_split c d tail xs (i + x.utf8Size) n (by omega))
+
+/-- The raw byte-index operation and the position operation replace the same character. -/
+theorem raw_eq_pos {s : String} (p : s.Pos) (hp : p ≠ s.endPos) (c : Char) :
+    String.Pos.Raw.set s p.offset c = p.set c hp := by
+  have split := congrArg String.toList (String.Pos.eq_copy_sliceTo_append_get hp)
+  simp only [String.toList_append, String.toList_singleton, List.append_assoc, List.cons_append,
+    List.nil_append] at split
+  rw [String.Pos.set_eq_append]
+  apply String.toList_inj.mp
+  simp only [String.Pos.Raw.set, String.toList_ofList, String.toList_append,
+    String.toList_singleton, List.append_assoc, List.cons_append, List.nil_append]
+  rw [split]
+  exact utf8SetAux_split c _ _ _ 0 p.offset.byteIdx (by
+    rw [length_flatMap_toList, String.Slice.utf8ByteSize_copy, String.utf8ByteSize_sliceTo,
+      Nat.zero_add])
+
 end CertiLean.Runtime.StringSet

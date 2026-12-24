@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Axioms
-import CertiLean.Tactic.Certify.PanicCalls
-import CertiLean.Tactic.Certify.RouteArrays
-import CertiLean.Tactic.Certify.RouteReady
+import CertiLean.Tactic.Certify.Calls.Panic
+import CertiLean.Tactic.Certify.Route.Arrays
+import CertiLean.Tactic.Certify.Route.Ready
 
 /-!
 # A panic for every count of its message
@@ -96,6 +96,12 @@ theorem exists_message {need : RouteNeeds} {code : Name → Value} {strings : Pr
           · exact .inl rfl
           · exact .inr (.inr ⟨n + 1, rfl,
               .inr (.inr (.inr (.inl ⟨rfl, .string, .inl ⟨rfl, _, _, _, _, rfl⟩⟩)))⟩)
+        stringCaps := fun _ _ => stringCaps_reads.count
+          (fun _ _ _ _ payload => by cases payload; exact (StringArea.initial allocated holds).capacity)
+          stored
+        stringAreas := fun _ _ _ => stringAreas_reads.count
+          (fun _ _ _ _ payload => by cases payload; exact StringArea.initial allocated holds)
+          stored
         scalarHeaders := by
           rintro _ _ (⟨rfl, -⟩ | ⟨-, _, _, _, _, same⟩) -
           · exact (SpecialHeader.iff_of_eq (kind := .string) bits
@@ -152,7 +158,7 @@ theorem exists_call (text : String)
     ∃ (code : Name → Value) (ghost : MpzGhost) (entry allocation laterAllocation : BlockAllocation)
       (state later : CertiLean.Runtime.State) (memory laterMemory : Memory.State) (x y : Value),
       TieReady dispatcherIds
-        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry) allocation
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
         state memory ∧
       state.heap 0 = some (.initialString text) ∧
       state.heap 1 =
@@ -165,7 +171,7 @@ theorem exists_call (text : String)
         (CertiLean.Runtime.HeapObject.initialString text).withReferences ∧
       Contract.PanicReturns [x, y] memory x laterMemory ∧
       TieReady dispatcherIds
-        (RouteTie ⟨true, true, true, true, true, true, true⟩ code True ghost.headed entry)
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry)
         laterAllocation later laterMemory := by
   obtain ⟨start, literal, -⟩ :=
     CertiLean.Source.Claim.exists_literalStringArgumentMemory Memory.empty text
@@ -174,7 +180,7 @@ theorem exists_call (text : String)
   -- the default value and the message
   obtain ⟨_, _, -, kept, first⟩ := RouteTie.exists_string (projectionIds := dispatcherIds)
     framed.headed
-    (RouteTie.ready_empty (need := ⟨true, true, true, true, true, true, true⟩)
+    (RouteTie.ready_empty (need := (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds))
       (code := fun _ => .pointer .one Offset.zero) (strings := True) start) literal fits
   obtain ⟨block, same, valid, read⟩ := literal
   obtain ⟨allocation, memory, ready⟩ := exists_message framed.headed first

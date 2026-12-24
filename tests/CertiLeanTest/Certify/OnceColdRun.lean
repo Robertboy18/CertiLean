@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.ColdMark
-import CertiLean.Runtime.Contract.HeaderWarmShapedInitial
+import CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial
 import CertiLeanTest.Certify.OnceInitObject
 
 /-!

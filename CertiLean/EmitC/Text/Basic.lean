@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EmitC.ListInduction
 import CertiLean.EmitC.Types
-import CertiLean.Tactic.LoweringCases
+import CertiLean.Base.LoweringCases
 
 /-!
 # Rendered text of emitted statements

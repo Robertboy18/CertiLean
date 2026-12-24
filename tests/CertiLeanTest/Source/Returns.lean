@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Clight
+import CertiLean.EndToEnd.Clight
 
 /-!
 # The `UInt32` forms of the source-to-Clight return theorems
 
 `returning_of_resultRelation`, `returns_of_execution` and `returns_of_source`
-(`CertiLean/Source/Clight.lean`) hold for every returned `Runtime.Scalar`, with the Clight value
+(`CertiLean/EndToEnd/Clight.lean`) hold for every returned `Runtime.Scalar`, with the Clight value
 `EndToEnd.scalarValue` of the scalar. Each `example` below is the statement of the retired
 `UInt32` form of one of them, copied with its binders and conclusion, proved by the general
 theorem: the Clight value of `.uint32 v` is `.int v`.

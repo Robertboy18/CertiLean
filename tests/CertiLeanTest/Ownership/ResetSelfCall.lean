@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Runtime.TreeSize
-import CertiLean.Simulation.Concrete.Heap.CoveredRunBound
+import CertiLean.Simulation.Concrete.Heap.Covered.RunBound
 import CertiLean.Source.Ownership.CallsMeetAt
 import CertiLean.Tactic.Axioms
 

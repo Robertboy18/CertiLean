@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ShapedModule
+import CertiLean.EndToEnd.Closing.Shaped.Module
 
 /-!
 # The wrapper route: a body that calls a shaped body and then returns a local value

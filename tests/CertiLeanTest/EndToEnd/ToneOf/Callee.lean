@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.ToneOf.Tone
+import CertiLeanExamples.ToneOf.Tone
 import CertiLean.EndToEnd.ParameterEntry
 import CertiLean.Simulation.Concrete.Body.Callee
-import CertiLean.Tactic.Body.Search
+import CertiLean.EndToEnd.Body.Search
 import CertiLean.EndToEnd.Closing.CalleeParameters
 
 /-!

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.ClosureTailsRoom
+import CertiLean.EndToEnd.Closing.Closure.TailsRoom
 import CertiLean.Simulation.Concrete.Closure.ObjTag
 import CertiLean.Simulation.Concrete.Closure.SpineEntry
 import CertiLeanTest.Body.ShapedClosed
@@ -12,7 +12,7 @@ import CertiLeanTest.Body.ShapedClosed
 /-!
 # The closure cases on a spine local, on the recorded `isSome'`
 
-`isSome'` (`EndToEnd.IsSome.Source`) cases on its borrowed `Option UInt32` parameter; each arm
+`isSome'` (`CertiLeanExamples.IsSome.Source`) cases on its borrowed `Option UInt32` parameter; each arm
 binds a `UInt32` literal and returns it. This file builds the closure cases certificate
 `ClosureCasesReadyOn` of that body with the parameter as a spine local at no positions, by hand
 from the recorded data: the checker builds `ClosureCasesReadyWith` certificates only (no spine),

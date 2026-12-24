@@ -2,9 +2,9 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.EndToEnd.Closing.RetainedTotal
-import CertiLean.Source.Claim.Retained.Bounds
-import CertiLean.EndToEnd.Dispatcher
-import CertiLean.EndToEnd.Runtime.CalledExternalsKey
+import CertiLean.EndToEnd.Claim.Retained.Bounds
+import CertiLean.Simulation.Dispatcher
+import CertiLean.Contract.Runtime.CalledExternalsKey
 
 /-! # Unary retained results at the generated runtime
 

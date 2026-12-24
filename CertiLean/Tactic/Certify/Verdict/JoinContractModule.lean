@@ -3,8 +3,8 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.JoinContractModule
-import CertiLean.Tactic.Certify.JoinContract
+import CertiLean.EndToEnd.Closing.Join.ContractModule
+import CertiLean.Tactic.Certify.Join.Contract
 import CertiLean.Tactic.Certify.JoinedModule
 import CertiLean.Tactic.Certify.Verdict.JoinShaped
 import CertiLean.Tactic.Certify.Wrapper

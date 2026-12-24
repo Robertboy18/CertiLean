@@ -65,7 +65,7 @@ certilean Lean.Name.instDecidableEq
 example : RouteStrings hashAll.certified.program :=
   have found : (functionAt hashAll.certified.program.input.definitions
       (LP64ClightContext.sourceIdentifier "lean_string_hash")).isSome = true := by decide +kernel
-  .inr ⟨.names, .hash, rfl, _, _, rfl, mem_of_functionAt (Option.some_get found).symm⟩
+  .inr ⟨.fixed .names, CertiLean.Source.Model.NameOp.hash, rfl, _, _, rfl, mem_of_functionAt (Option.some_get found).symm⟩
 
 /-- No string operation of the `Array` table gives them. -/
 example : ¬ StringsDefined hashAll.certified.program := by

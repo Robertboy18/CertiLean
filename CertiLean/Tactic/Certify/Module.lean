@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.CountedModuleMembers
-import CertiLean.EndToEnd.Closing.ShapedSelf
-import CertiLean.EndToEnd.FilteredInput
-import CertiLean.Tactic.Certify.CodeName
+import CertiLean.EndToEnd.Closing.Counted.ModuleMembers
+import CertiLean.EndToEnd.Closing.Shaped.Self
+import CertiLean.Contract.FilteredInput
+import CertiLean.EndToEnd.Certify.CodeName
 
 /-!
 # The module route of `certilean`

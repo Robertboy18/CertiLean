@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.CoveredCalleeJoinsCheck
-import CertiLean.EndToEnd.Closing.ScalarShaped
+import CertiLean.Simulation.Concrete.Heap.Covered.CalleeJoinsCheck
+import CertiLean.EndToEnd.Closing.Scalar.Shaped
 import CertiLean.Source.Ownership.EnterJoin
 import CertiLean.Tactic.Certify.RecordingOf
 import CertiLean.EndToEnd.Evaluation

@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Program.Ground.SourceCalls
+import CertiLean.Simulation.Ground.SourceCalls
 import CertiLean.Tactic.Axioms
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # The reads of the pushes of an array need `GroundCallsIn`

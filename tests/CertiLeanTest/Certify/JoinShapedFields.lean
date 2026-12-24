@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # `certilean` on a join point and an object `cases` on a parameter with field `let`s
@@ -23,8 +24,8 @@ inline-closure header, whose check takes no object `cases`. This file pins examp
   `fieldOnly` (a `UInt32` field and no call), `byteJoin` (a `UInt8` field added to `k`) and
   `ownedJoin` (`fieldOnly` on an owned parameter) are certified; `fieldJoin.certified.refines` is its
   `ShapedCallRefines`;
-* `wideJoin`, `fieldOnly` at `UInt64`, whose unbox `let` the check does not take, is decided again
-  without the routes of the inline-closure header and keeps the rejection of the callee route.
+* `wideJoin` needs a heap unbox at `UInt64`. Check the rejection of the earlier routes and the
+  counted certificate.
 -/
 
 namespace CertiLean.Tactic.JoinShapedFieldsTests
@@ -96,6 +97,10 @@ def wideJoin (o : @& Option UInt64) (a b : Bool) : UInt64 :=
 error: certilean: S (selection): callee: the validator route takes the bodies of the fragment casesLine after increments, field projections, UInt32 unboxes, partial applications and constructors: join point _jp.4 is not a let, a cases block on a byte or a return
   line: join point _jp.4 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
+#guard_msgs (drop warning, all) in
+certilean_before_passes wideJoin
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean wideJoin
 

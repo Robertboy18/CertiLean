@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Evaluation.ObjectIndexSource
 import CertiLean.EndToEnd.Evaluation.ObjectIndexLink
-import CertiLean.EndToEnd.Closing.ShapedModule
+import CertiLean.EndToEnd.Closing.Shaped.Module
 
 /-! # Object-index callers selected from an evaluated recording
 

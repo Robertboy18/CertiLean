@@ -3,8 +3,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.Arithmetic.Scale
 import CertiLean.Source.Claim.FixedCall
-import CertiLean.Runtime.Contract.TablesCellInitial
-import CertiLean.Source.Claim.ImmediateCall
+import CertiLean.EndToEnd.Contract.TablesCellInitial
+import CertiLean.EndToEnd.Claim.ImmediateCall
 
 /-!
 # Warm runs of the `Int` scaling wrappers

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.OnceMark
+import CertiLean.Simulation.Concrete.Body.Once.Mark
 
 /-! # Checked persistence of freshly initialized objects
 

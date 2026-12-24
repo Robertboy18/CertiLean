@@ -6,8 +6,8 @@ Authors: Robert Joseph George
 import CertiLean.Simulation.Concrete.Closure.BodyReady
 import CertiLean.Simulation.Concrete.Closure.BodyReadyTo
 import CertiLean.Simulation.Concrete.Closure.OwnedSteps
-import CertiLean.Simulation.Concrete.Heap.CountedCascade
-import CertiLean.Simulation.Concrete.Heap.CoveredRun
+import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
+import CertiLean.Simulation.Concrete.Heap.Covered.Run
 import CertiLean.Simulation.Concrete.Closure.KeepBig
 
 /-!

@@ -3,10 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.OnceCold
-import CertiLean.Tactic.Header.IntArithOnceModule
-import CertiLean.Runtime.Contract.TablesModule
-import CertiLean.Tactic.Header.NatArithOnceModule
+import CertiLean.EndToEnd.Closing.Once.Cold
+import CertiLean.Contract.Rows.Int.ArithOnceModule
+import CertiLean.Contract.TablesModule
+import CertiLean.Contract.Rows.Nat.ArithOnceModule
 
 /-!
 # The contract module route with once reads

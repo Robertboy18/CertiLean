@@ -5,8 +5,8 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Simulation.Concrete.Body.RunValidate
 import CertiLean.Simulation.Concrete.Call.HeapBelow
-import CertiLean.Simulation.Concrete.Heap.RunKeeps
-import CertiLean.Simulation.Concrete.Heap.RunPersistent
+import CertiLean.Simulation.Concrete.Heap.Run.Keeps
+import CertiLean.Simulation.Concrete.Heap.Run.Persistent
 
 /-!
 # Body runs as call relations of the run check

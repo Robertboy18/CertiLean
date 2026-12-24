@@ -10,7 +10,7 @@ import CertiLean.Tactic.Axioms
 /-!
 # Tests of the validators on persistent reference-count instructions
 
-`leafIncCode persistent` is the body of `leaf` (`EndToEnd.CallChain.Leaf`) with an `inc` of the
+`leafIncCode persistent` is the body of `leaf` (`CertiLeanExamples.CallChain.Leaf`) with an `inc` of the
 box `_x.2` after its `let`, and `leafDecCode` is the body with a persistent `dec` of `_x.2`
 there. The emitter writes no C for a persistent `inc` or `dec` (`Lean.Compiler.LCNF.EmitC`), and
 the source step of either leaves the state unchanged.

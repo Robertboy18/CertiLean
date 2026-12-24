@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.NatArith
+import CertiLean.Contract.Nat.Arith
 import CertiLean.Simulation.Concrete.Body.Ground
 import CertiLean.Tactic.Axioms
 

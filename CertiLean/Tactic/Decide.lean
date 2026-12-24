@@ -21,7 +21,11 @@ emits for a decision procedure.
 adds no trusted item. It says nothing about C code. It has `certified.kernelShare` percent of
 `maxHeartbeats` (`firstLimit`), and the routes from C code keep the budgets that they have without
 it. When it stops at its limit and those routes give no proof, it runs again with all of
-`maxHeartbeats`. At the share `0` it does not run, so that a proof is from certified C code.
+`maxHeartbeats`. If reduction was stuck and the compiler routes gave no proof, the
+symbolic decision (`symbolicDecision?`) uses the remaining share to prove the same goal by
+call-by-value evaluation. If the evaluator reaches its recursion limit in an equality,
+it can normalize an input and leave the outer application to kernel conversion.
+A share of `0` skips both source decisions and requires certified C code.
 
 **The run route.** The decision function `g` of `p` takes the fixed-width integer
 literals of `p` as parameters (`Decide.runProof`): `g xs := decide (P xs)` with `P lits` equal to
@@ -61,9 +65,9 @@ set options `certified.verbose`, `certified.kernelShare`, `certified.replayFuel`
 messages: the route of a proof (which `set_option trace.CertiLean.decide true` shows too), why the
 routes before it gave none, and on failure the full reason of each route, including, for a
 rejection in G (residual) without a residual statement, what `certify` decides for each function of
-the C file that the lowered Clight body of the root calls (`calleeVerdicts`). `+fast` proves `p` by
-rewriting and kernel reduction only (`sourceProof`), with no claim about C code. `+complete` also
-requires an x86-64 certificate and needs `CertiLeanMeta.Decision`.
+the C file that the lowered Clight body of the root calls (`calleeVerdicts`). `+fast` uses direct
+and symbolic decision and source rewrites (`proveFast`), with no claim about C code. `+complete`
+also requires an x86-64 certificate and needs `CertiLeanMeta.Decision`.
 
 **The observation in the kernel.** `root.observed` is built by the builder of `root.certified.total`
 itself, with the constant `Bool.true` in place of the root: on the scalar route
@@ -195,7 +199,7 @@ register_option certified.verbose : Bool := {
 register_option certified.kernelShare : Nat := {
   defValue := 10
   descr := "default of `certified_decide (share := n)`: the percentage of `maxHeartbeats` that \
-    Lean's kernel decision has before the routes from C code; 0 skips the kernel decision. A share \
+    direct and symbolic decision share; 0 skips both. A share \
     above 100 counts as 100. With `maxHeartbeats 0` the first kernel decision still has a finite \
     limit, the default of `maxHeartbeats`. These limits count steps and allocations; they do not \
     limit wall time or memory."
@@ -217,15 +221,13 @@ register_option certified.runtimeFuel : Nat := {
 options `certified.verbose`, `certified.kernelShare`, `certified.replayFuel`,
 `certified.runtimeFuel` and `certified.linkLimit` give the defaults (`Config.ofOptions`). -/
 structure Config where
-  /-- Prove the proposition by rewriting and kernel reduction only (`sourceProof`). No C code is
-  compiled, and the proof says nothing about C code. -/
+  /-- Use source decision and rewriting only (`proveFast`). No C code is compiled. -/
   fast : Bool := false
   /-- Report the route of a proof, and on failure the full reason of each route. Only the
   messages change. -/
   verbose : Bool := false
-  /-- The percentage of `maxHeartbeats` that Lean's kernel decision (`kernelDecision`) has before
-  the routes from C code (`firstLimit`). `0` skips the kernel decision, so that a proof is from
-  certified C code. -/
+  /-- The percentage of `maxHeartbeats` for direct and symbolic decision (`firstLimit`).
+  Without `+fast`, `0` requires a proof from certified C code. -/
   share : Nat := 10
   /-- Outer replay rounds of a checked run, up to four Clight transitions each
   (`Replay.stepBound`). -/
@@ -970,15 +972,16 @@ private def report (cfg : Config) (message : MessageData) : TermElabM Unit := do
   trace[CertiLean.decide] message
   if cfg.verbose then logInfo m!"certified_decide: {message}"
 
-/-- The steps of `certified_decide` that can prove a goal: Lean's kernel decision, which says nothing
-about C code, and the run route and the kernel route from certified C code. -/
+/-- `decide` and `symbolic` record source proofs by direct and symbolic evaluation.
+The run and kernel routes use certified C code. -/
 inductive Route where
-  | decide | run | kernel
+  | decide | run | kernel | symbolic
   deriving BEq, Repr
 
 instance : ToString Route where
   toString
     | .decide => "decide"
+    | .symbolic => "symbolic"
     | .run => "run"
     | .kernel => "kernel"
 
@@ -1030,6 +1033,60 @@ def proveByCertifiedCode (cfg : Config) (p inst : Expr) : TermElabM Expr := do
       route: {why}"
     return proof
 
+/-- Check the proof against the original proposition and audit all its dependencies. -/
+private def checkDecision (p proof : Expr) (limit : Nat) : TermElabM (Except Failure Expr) := do
+  let name ← withOptions (maxHeartbeats.set · limit) (mkAuxLemmaSync [] p proof)
+  if let .error why ← (auditedAxioms [name]).run then
+    return .error (.error m!"{why.phase}: {why.reason}")
+  return .ok (mkConst name)
+
+/-- For `f x = y`, normalize just the input when symbolic evaluation of the full
+decision reaches the recursion limit. Congruence gives `f x = f x′`, so the kernel
+still has to verify `f x′ = y` by conversion when it checks the proof. -/
+private def reduceInput? (p : Expr) : MetaM (Option Expr) := do
+  let some (_, lhs, rhs) := p.eq? | return none
+  let reduce (e : Expr) : MetaM (Option Expr) := do
+    let .app f x := e.consumeMData | return none
+    let .step _ h .. ← Lean.Meta.Tactic.Cbv.cbvEntry x | return none
+    return some (← mkCongrArg f h)
+  if let some h ← reduce lhs then return some h
+  let some h ← reduce rhs | return none
+  return some (← mkEqSymm h)
+
+/-- A stuck kernel reduction can leave a decision that computes by proved equations.
+Use Lean's symbolic call-by-value evaluator on exactly the same decision, charging its
+proof and final audit to the unused portion of the first decision's share. -/
+private def symbolicDecision? (p inst : Expr) (remaining : Nat) : TermElabM (Option Expr) := do
+  if remaining < 1000 then return none
+  let start ← allHeartbeats
+  let now ← IO.getNumHeartbeats
+  let bound (c : Core.Context) :=
+    let cap := now - c.initHeartbeats + remaining
+    { c with maxHeartbeats := if c.maxHeartbeats == 0 then cap else min cap c.maxHeartbeats }
+  tryCatchRuntimeEx (withTheReader Core.Context bound do
+    let some proof ← tryCatchRuntimeEx (do
+      let decided ← mkEq (mkApp2 (mkConst ``Decidable.decide) p inst) (mkConst ``Bool.true)
+      let eq ← mkFreshExprSyntheticOpaqueMVar decided
+      Lean.Meta.Tactic.Cbv.cbvDecideGoal eq.mvarId!
+      return some (mkApp3 (mkConst ``of_decide_eq_true) p inst (← instantiateMVars eq)))
+      (fun err => if err.isMaxRecDepth then reduceInput? p else throw err) | return none
+    let context ← readThe Core.Context
+    let now ← IO.getNumHeartbeats
+    if limitSpent now context then return none
+    let .ok proof ← checkDecision p proof (kernelStepLimit now context) | return none
+    if (← allHeartbeats) - start > remaining then return none
+    return some proof)
+    fun err => if err.isInterrupt then throw err else pure none
+
+/-- A direct decision checks the proposition without a compiler certificate. -/
+private def directMessage : MessageData :=
+  "proved by Lean's kernel decision (`decide +kernel`), with no \
+    claim about C code"
+
+/-- Distinguish symbolic proofs from both direct reduction and compiler certificates. -/
+private def symbolicMessage : MessageData :=
+  "proved by checked symbolic evaluation, with no claim about C code"
+
 /-- Lean's own kernel decision of `p`, the proof of `decide +kernel`: the kernel evaluates
 `decide p` while it checks `of_decide_eq_true (Eq.refl true) : p`, in at most `limit` thousand
 steps (`0` is no limit). The proof may use no axiom but the standard three. No code is compiled, so
@@ -1037,14 +1094,9 @@ the proof says nothing about C code. -/
 private def kernelDecision (p inst : Expr) (limit : Nat) : TermElabM (Except Failure Expr) := do
   let yes := mkConst ``Bool.true
   let decided ← mkEq (mkApp2 (mkConst ``Decidable.decide) p inst) yes
-  let proof := mkApp3 (mkConst ``of_decide_eq_true) p inst
-    (mkExpectedPropHint (← mkEqRefl yes) decided)
-  tryCatchRuntimeEx
-    (do
-      let name ← withOptions (maxHeartbeats.set · limit) (mkAuxLemmaSync [] p proof)
-      if let .error why ← (auditedAxioms [name]).run then
-        return .error (.error m!"{why.phase}: {why.reason}")
-      return .ok (mkConst name))
+  let eq := mkExpectedPropHint (← mkEqRefl yes) decided
+  let proof := mkApp3 (mkConst ``of_decide_eq_true) p inst eq
+  tryCatchRuntimeEx (checkDecision p proof limit)
     fun err => do
       if err.isInterrupt then throw err
       if err.isRuntime then return .error (.error err.toMessageData)
@@ -1064,12 +1116,12 @@ private def firstLimit (share : Nat) (options : Options) : Nat :=
   | limit => max 1 (limit * min share 100 / 100)
 
 /-- A proof of `p` by the first of these that gives one:
-1. Lean's kernel decision (`kernelDecision`) within `cfg.share` percent of `maxHeartbeats`
-   (`firstLimit`);
+1. Lean's kernel decision within `cfg.share` percent of `maxHeartbeats` (`firstLimit`);
 2. the routes from certified C code (`proveByCertifiedCode`), whose heartbeat budget does not count
    the kernel decision's, so that it proves what it proves without the kernel decision;
-3. the kernel decision with all of `maxHeartbeats`, when the first stopped at its limit and the
-   routes do not refute `p` or find a partial definition that blocks its decision.
+3. if the compiler routes neither refute `p` nor find a blocking partial definition,
+   symbolic decision with the unused share when reduction was stuck, or the kernel
+   decision with all of `maxHeartbeats` when the first stopped at its limit.
 
 At `cfg.share = 0` only the routes from certified C code run. An error is that of those routes, with
 the limit at which the kernel decision stopped. Each step that gives no proof is reported, also when
@@ -1080,29 +1132,44 @@ private def prove (cfg : Config) (p inst : Expr) : TermElabM Expr := do
   let restart ← restartPoint
   let start ← IO.getNumHeartbeats
   let failures ← IO.mkRef (#[] : Array MessageData)
-  let failed (why : MessageData) : TermElabM Unit := do
-    restart
+  let reportFailure (why : MessageData) : TermElabM Unit := do
     -- The trace survives `restart`; the messages do not.
     let earlier ← failures.modifyGet fun all => (all, all.push why)
     if cfg.verbose then
       for failure in earlier do logInfo m!"certified_decide: {failure}"
     report cfg why
+  let failed (why : MessageData) : TermElabM Unit := do
+    restart
+    reportFailure why
   let decision (limit : Nat) : TermElabM (Except Failure Expr) := do
     let result ← kernelDecision p inst limit
     match result with
-    | .ok _ => proved cfg .decide "proved by Lean's kernel decision (`decide +kernel`), with no \
-        claim about C code"
+    | .ok _ => proved cfg .decide directMessage
     | .error why => failed m!"no proof by Lean's kernel decision (`decide +kernel`): {why}"
     return result
-  match ← decision (firstLimit cfg.share (← getOptions)) with
+  let share := firstLimit cfg.share (← getOptions)
+  let initial ← allHeartbeats
+  match ← decision share with
   | .ok proof => return proof
   | .error why =>
+    let remaining := share * 1000 - ((← allHeartbeats) - initial)
+    let codeStart ← IO.getNumHeartbeats
     tryCatchRuntimeEx (withoutHeartbeatsSince start (proveByCertifiedCode cfg p inst)) fun err => do
-      let .steps first := why | throw err
       let .error ref msg := err | throw err
       if err.isInterrupt ||
           msg.hasTag (fun t => t == `CertiLean.refuted || t == `CertiLean.partialSource) then
         throw err
+      if let .notTrue := why then
+        -- Defer symbolic evaluation so existing compiler certificates take precedence.
+        -- As for the direct decision, compiler work is outside the decision's budget.
+        let restore ← restartPoint
+        restart
+        if let some proof ← withoutHeartbeatsSince codeStart (symbolicDecision? p inst remaining) then
+          reportFailure m!"no proof from certified C code:\n{msg}"
+          proved cfg .symbolic symbolicMessage
+          return proof
+        restore
+      let .steps first := why | throw err
       let mut why := why
       let all := maxHeartbeats.get (← getOptions)
       if all == 0 || first < all then
@@ -1129,37 +1196,66 @@ def goalProposition (expectedType : Expr) : MetaM (Expr × Expr) := do
 def elabConfig (stx : Syntax) : TacticM Config := do
   elabConfigOver stx (Config.ofOptions (← getOptions))
 
-/-- `+fast`: a proof of `p` by rewriting and kernel reduction (`sourceProof`), with no claim about
-C code. Without `cfg.verbose`, a failed reduction gives a short message. -/
-private def proveFast (cfg : Config) (p inst : Expr) : TermElabM Expr :=
-  tryCatchRuntimeEx (sourceProof p) fun err => do
+/-- In `+fast` mode, try source rewrites before direct decision for container
+observations. This avoids materializing the container when fusion applies. Otherwise
+start with direct decision, and reserve the unused share for symbolic evaluation. -/
+private def proveFast (cfg : Config) (p inst : Expr) : TermElabM Expr := do
+  let rewrite := tryCatchRuntimeEx (sourceProof p) fun err => do
     let .error ref msg := err | throw err
     if cfg.verbose then
       throw (withSourceHint p inst (.error ref m!"certified_decide +fast: {msg}"))
     throw (withSourceHint p inst (.error ref m!"certified_decide +fast: rewriting and kernel \
       reduction do not prove the proposition.\nFor details, use `certified_decide +fast +verbose`."))
+  if cfg.share == 0 then return ← rewrite
+  let restore ← restartPoint
+  let budget := firstLimit cfg.share (← getOptions) * 1000
+  let initial ← allHeartbeats
+  let remaining : TermElabM Nat := do return budget - ((← allHeartbeats) - initial)
+  let direct? : TermElabM (Option Expr) := do
+    let steps := (← remaining) / 1000
+    if steps == 0 then return none
+    let .ok proof ← kernelDecision p inst steps | return none
+    proved cfg .decide directMessage
+    return some proof
+  -- The presence of an observation does not imply its argument matches a rewrite.
+  if !(observationRules p).isEmpty then
+    return ← tryCatchRuntimeEx rewrite fun err => do
+      let .error .. := err | throw err
+      if err.isInterrupt || err.isMaxHeartbeat then throw err
+      let failed ← restartPoint
+      restore
+      if let some proof ← direct? then return proof
+      failed
+      throw err
+  if let some proof ← direct? then return proof
+  restore
+  if let some proof ← symbolicDecision? p inst (← remaining) then
+    proved cfg .symbolic symbolicMessage
+    return proof
+  restore
+  rewrite
 
 /--
 `certified_decide` proves a closed decidable goal `p`. It takes the first proof that it finds:
 
-1. Lean's own kernel decision, the proof of `decide +kernel`, within a share of `maxHeartbeats`.
-   That proof is checked by the kernel and uses only the standard axioms, so this adds no trusted
-   item. It says nothing about C code.
+1. Lean's kernel decision (`decide +kernel`), within a share of `maxHeartbeats`. This
+   is a kernel-checked source proof with no claim about C code.
 2. The C code that Lean's compiler emits for the decision of `p`. The C function of the decision
    function of `p` (its fixed-width integer literals as parameters) is certified at level (3) for
    every input, and the kernel checks one run of it on the literals of `p`
    (`EndToEnd.Replay.of_checkRounds`); where that function has no level-3 certificate, the kernel
    evaluates `decide p` in the certificate of the root `decide p`
    (`Source.Claim.TotalCorrect.of_totalCorrect_true`).
-3. The kernel decision with all of `maxHeartbeats`, when the first one stopped at its limit.
+3. If direct reduction was stuck, symbolic evaluation with the unused decision share.
+   If the first kernel decision hit its limit, direct reduction with all of `maxHeartbeats`.
 
 The allowed axioms are `propext`, `Classical.choice` and `Quot.sound`, except with `+native`.
 Options (`Decide.Config`):
 
-* `(share := n)`: the percentage of `maxHeartbeats` for the first kernel decision
-  (`certified.kernelShare`, 10 by default). With `(share := 0)` there is no kernel decision, and a
-  proof is from certified C code;
-* `+fast`: prove `p` by rewriting and kernel reduction only, with no claim about C code;
+* `(share := n)`: the percentage of `maxHeartbeats` for direct and symbolic decision
+  (`certified.kernelShare`, 10 by default). Outside `+fast`, zero requires certified C code;
+* `+fast`: try direct then symbolic decision before source rewriting. Container observations
+  try rewriting first. A zero share uses only rewriting. This mode makes no claim about C code;
 * `+verbose`: report the route of the proof and why the routes before it gave none, and the full
   reason of each route on failure. `set_option trace.CertiLean.decide true` reports the routes too;
 * `(rounds := n)`, `(runtime := n)`: the replay budgets (`certified.replayFuel`,

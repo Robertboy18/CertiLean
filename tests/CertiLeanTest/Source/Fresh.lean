@@ -4,15 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.Fresh
+import CertiLean.Simulation.Claim.Fresh
 import CertiLean.Source.ClaimExternal
-import CertiLean.EndToEnd.Dispatcher
+import CertiLean.Simulation.Dispatcher
 import CertiLean.Tactic.Axioms
 
 /-!
 # Fresh heap results: the level-3 route and the string layout
 
-Uses of `CertiLean/Source/Claim/Fresh.lean`:
+Uses of `CertiLean/Simulation/Claim/Fresh.lean`:
 
 * for every layout `M`, `MemRep.freshOutputs M` are outputs of the level-3 route
   `totalCorrect_of_externalCallsClosed_memory`: its premise `continuation` holds by `id`, so a

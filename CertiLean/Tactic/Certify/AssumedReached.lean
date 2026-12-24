@@ -5,7 +5,9 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Assumed
-import CertiLean.Tactic.Names
+import CertiLean.Base.Names
+
+/-! # Inspecting the assumptions of a reached claim -/
 
 namespace CertiLean.Tactic.Certify
 

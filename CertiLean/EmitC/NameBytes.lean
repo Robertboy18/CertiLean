@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EmitC.Utf8
+import CertiLean.Base.Utf8
 import Lean.Compiler.LCNF.Types
 
 /-!

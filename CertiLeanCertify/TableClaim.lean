@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.Assumption
 import CertiLean.Source.Claim.CallTable
 import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Tactic.Header.Domain
-import CertiLean.Tactic.Header.Inline.Step
+import CertiLean.Contract.Rows.Domain
+import CertiLean.Contract.Rows.Inline.Step
 
 /-!
 # Claims for calls through a runtime table
@@ -74,7 +74,9 @@ def tableClaim? (env : Environment) (name : Name) (args : Array Expr) (bytes : S
         lean_float_of_bits, lean_float_isnan, lean_float_isfinite and lean_float_isinf and those of \
         lean_float32, at every ghost of the route"
   | `CertiLean.EndToEnd.ByteWriteRefines =>
-      form #["ByteWrite.Tied caller"] "EndToEnd.byteWriteRuntime with byte array reads and \
+      form #["ByteWrite.Tied caller"] "EndToEnd.byteWriteRuntime with byte array reads \
+        including lean_byte_array_get on tagged indices, lean_mk_empty_byte_array \
+        on successful allocation with a tagged capacity, and \
         the contracts of lean_byte_array_push and lean_byte_array_copy_slice on \
         unmarked buffers with tagged slice arguments, checked capacities and reference counts"
   | `CertiLean.EndToEnd.BorrowedNumbersRefine =>

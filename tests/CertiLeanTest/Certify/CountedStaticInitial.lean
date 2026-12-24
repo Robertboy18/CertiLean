@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLeanTest.Certify.Counted
-import CertiLean.EndToEnd.Closing.CountedStaticInitial
+import CertiLean.EndToEnd.Closing.Counted.StaticInitial
 
 /-!
 # Tests for the counted claims from the initial memory with its statics

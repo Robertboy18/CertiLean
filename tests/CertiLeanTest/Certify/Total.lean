@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.EndToEnd.Examples.Cases
+import CertiLeanExamples.Examples.Cases
 
 /-!
 # Tests for `f.certified.total`
@@ -17,7 +17,7 @@ whose Lean types are scalar types (`Tactic.Certify.totalTheorem?`):
 * `pickByte : Bool → UInt8 → UInt8 → UInt8` (a `cases` block on a `Bool` parameter, a `UInt8`
   result) and `isWarm : Shade → Bool` (a `cases` block on an enumeration parameter, a `Bool`
   result): their `total` theorems, at the statements below, with `#print axioms`;
-* `choose` of `EndToEnd.Examples.Cases`: `choose.certified.total` has the statement of the hand
+* `choose` of `CertiLeanExamples.Examples.Cases`: `choose.certified.total` has the statement of the hand
   proof `CertiLeanTest.Readback.choose_totalCorrect`;
 * `nextShade : Shade → Shade` (an enumeration result): its `total` theorem, whose injectivity
   is `enumValue_injective` with the left inverse `Tactic.Certify.enumBack` of the bytes;

@@ -4,36 +4,36 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ContractModule
-import CertiLean.Tactic.Certify.ContractOnce
-import CertiLean.Tactic.Certify.NatArithCalls
-import CertiLean.Tactic.Certify.IntArithCalls
-import CertiLean.Tactic.Certify.NatAbsCalls
+import CertiLean.Tactic.Certify.Contract.Module
+import CertiLean.Tactic.Certify.Contract.Once
+import CertiLean.Tactic.Certify.Nat.ArithCalls
+import CertiLean.Tactic.Certify.Calls.IntArith
+import CertiLean.Tactic.Certify.Nat.AbsCalls
 import CertiLean.Tactic.Certify.Counted
 import CertiLean.Tactic.Certify.RunCheck
 import CertiLean.Tactic.Certify.Wrapper
 import CertiLean.EmitC.Calls
-import CertiLean.Tactic.Certify.OfBitVecCalls
-import CertiLean.Tactic.Certify.TotalOption
-import CertiLean.Tactic.Certify.TotalValues
-import CertiLean.Tactic.Certify.ClosureRoute
+import CertiLean.Tactic.Certify.Calls.OfBitVec
+import CertiLean.Tactic.Certify.Total.Option
+import CertiLean.Tactic.Certify.Total.Values
+import CertiLean.Tactic.Certify.Closure.Route
 import CertiLean.Tactic.Certify.SelfTail
-import CertiLean.Tactic.Certify.ArrayClosing
-import CertiLean.Tactic.Certify.ArrayCounted
-import CertiLean.Tactic.Certify.CoveredRoute
-import CertiLean.Tactic.Certify.CoveredReadRoute
-import CertiLean.Tactic.Certify.WarmModule
-import CertiLean.Tactic.Certify.CoveredContract
-import CertiLean.Tactic.Certify.ContractShaped
-import CertiLean.Tactic.Certify.ContractWarmShaped
+import CertiLean.EndToEnd.Certify.ArrayClosing
+import CertiLean.EndToEnd.Certify.ArrayCounted
+import CertiLean.Tactic.Certify.Covered.Route
+import CertiLean.Tactic.Certify.Covered.ReadRoute
+import CertiLean.Tactic.Certify.Warm.Module
+import CertiLean.Tactic.Certify.Covered.Contract
+import CertiLean.Tactic.Certify.Contract.Shaped
+import CertiLean.Tactic.Certify.Contract.WarmShaped
 import CertiLean.Tactic.Certify.JoinedModule
-import CertiLean.Tactic.Certify.JoinData
-import CertiLean.Tactic.Certify.ArrayHeader
+import CertiLean.Tactic.Certify.Join.Data
+import CertiLean.Tactic.Certify.Array.Header
 import CertiLean.EndToEnd.Closing.ArrayGroundInitial
-import CertiLean.Tactic.Certify.ContractArray
-import CertiLean.Tactic.Certify.NatClosing
-import CertiLean.Tactic.Certify.TableRoute
-import CertiLean.Tactic.Certify.OnceInitCalls
+import CertiLean.EndToEnd.Certify.ContractArray
+import CertiLean.Tactic.Certify.Nat.Closing
+import CertiLean.Tactic.Certify.Table.Route
+import CertiLean.Tactic.Certify.Once.InitCalls
 
 /-!
 # Steps of the certification decision
@@ -380,42 +380,25 @@ def residualPath (checkedHoles : Array Expr) (closeResidual? : Option (MVarId �
   | .ok kernel => pure kernel
   | .error reason => reject "G (residual)" s!"callee: {reason}"
 
-/--
-The proof of `ArrayCallees.Externals` of the callees of the program `programE` with the distinct
-definition names `namesNodupE`: one kernel reduction of a mask, whose bit `i` says whether the
-program defines the `i`-th operation of the table (`ArrayCallees.fundef` is `some`), then one field
-per operation, in constructor order, by `Or.inl` or `Or.inr` of `Eq.refl`, which the kernel checks
-when the theorem that uses it is added. A program that defines an operation with another function
-fails that check.
--/
-def arrayExternals (programE namesNodupE : Expr) : TermElabM Expr := do
+/-- Prove `ArrayCallees.Externals` in constructor order. The lowered definitions
+select a disjunct, and the kernel verifies the full equation for every operation
+against the assembled program when the theorem is added. -/
+def arrayExternals (evaluation : Evaluation) (programE namesNodupE : Expr) : TermElabM Expr := do
   let calleesE := mkApp2
     (mkConst ``CompCert.V318.Concrete.Runtime.ArrayCallees.ofNodup) programE
     namesNodupE
   let fundefType := mkConst ``CompCert.V318.Clight.Fundef
-  let opType := mkConst ``Source.Model.ArrayOp
   let fundefOf (op : Expr) := mkApp3
     (mkConst ``CompCert.V318.Concrete.Runtime.ArrayCallees.fundef) programE calleesE op
-  -- `ArrayOp.all.foldr (fun op acc => 2 * acc + ((callees.fundef op).isSome).toNat) 0`
-  let natType := mkConst ``Nat
-  let step := Expr.lam `op opType (Expr.lam `acc natType
-    (mkApp2 (mkConst ``Nat.add) (mkApp2 (mkConst ``Nat.mul) (mkRawNatLit 2) (.bvar 0))
-      (mkApp (mkConst ``Bool.toNat)
-        (mkApp2 (mkConst ``Option.isSome [Level.zero]) fundefType (fundefOf (.bvar 1)))))
-    .default) .default
-  let maskE := mkApp5 (mkConst ``List.foldr [Level.zero, Level.zero]) opType natType step
-    (mkRawNatLit 0) (mkConst ``Source.Model.ArrayOp.all)
-  let mask ← match ← Body.kernelWhnf maskE with
-    | .lit (.natVal n) => pure n
-    | e => throwError "the definitions of the array table do not reduce{indentExpr e}"
-  let field (i : Nat) (op : Name) : TermElabM Expr := do
+  let symbols := Source.Model.ArrayOp.all.map Source.Model.ArrayOp.symbol
+  let field (op : Name) (symbol : String) : TermElabM Expr := do
     let fundefE := fundefOf (mkConst op)
     let noneE := mkApp (mkConst ``Option.none [Level.zero]) fundefType
     let someE := mkApp2 (mkConst ``Option.some [Level.zero]) fundefType
       (mkApp (mkConst ``Tactic.Certify.ArrayCall.callee) (mkConst op))
     let isNone ← mkEq fundefE noneE
     let isSome ← mkEq fundefE someE
-    if !mask.testBit i then
+    if !hasExtern evaluation symbol then
       let proof ← mkExpectedTypeHint (← mkEqRefl noneE) isNone
       return mkApp3 (mkConst ``Or.inl) isNone isSome proof
     let proof ← mkExpectedTypeHint (← mkEqRefl someE) isSome
@@ -423,9 +406,10 @@ def arrayExternals (programE namesNodupE : Expr) : TermElabM Expr := do
   -- one field of `ArrayCallees.Externals` per operation, in constructor order
   let some (.inductInfo table) := (← getEnv).find? ``Source.Model.ArrayOp
     | throwError "no table of the array route"
-  return mkAppN
-    (mkConst ``CompCert.V318.Concrete.Runtime.ArrayCallees.Externals.mk)
-    (#[programE, calleesE] ++ (← table.ctors.toArray.zipIdx.mapM fun (op, i) => field i op))
+  unless table.ctors.length == symbols.length do throwError "unexpected number of array operations"
+  let fields ← (table.ctors.zip symbols).toArray.mapM fun (op, symbol) => field op symbol
+  return mkAppN (mkConst ``CompCert.V318.Concrete.Runtime.ArrayCallees.Externals.mk)
+    (#[programE, calleesE] ++ fields)
 
 /--
 The note `note` of a verdict of the array route on the source step of the operation `op` of
@@ -655,7 +639,7 @@ def arrayAttempt (closeResidual? : Option (MVarId → TermElabM Bool)) (checkedH
         toString (Body.witnessFormat arrayWitness))
     let externalsE ← match table? with
       | some table => table.check evaluation inputE programE namesNodupE
-      | none => arrayExternals programE namesNodupE
+      | none => arrayExternals evaluation programE namesNodupE
     discard <| addResidual #[] witnessText
     let kernel ← addTheorem bodyReadyName type value
       (if drops then s!"The body of `{f}` passes `BodyModule.validateAtWith` with reference counts and releases enabled for every ghost."
@@ -1201,7 +1185,7 @@ def contractArrayOr (closeResidual? : Option (MVarId → TermElabM Bool))
           (arrayHeader := contractHeader || arrayHeader) with
       | .ok (kernel, linksE, selectionArgs, _) =>
           return some (kernel, linksE, selectionArgs,
-            ← inPhase "I (instantiation)" (arrayExternals programE namesNodupE))
+            ← inPhase "I (instantiation)" (arrayExternals evaluation programE namesNodupE))
       | .error _ => pure none)
     fun _ => pure none
   let some (kernel, linksE, selectionArgs, externalsE) := attempt

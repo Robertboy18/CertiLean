@@ -5,17 +5,17 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanTest.Header.ExternalCall
-import CertiLean.Tactic.Header.ClaimCalls
-import CertiLean.Source.Claim.Object
-import CertiLean.EndToEnd.Runtime.CalledExternals
-import CertiLean.EndToEnd.Dispatcher
-import CertiLean.Tactic.Header.ClaimDispatcher
+import CertiLean.Contract.Rows.ClaimCalls
+import CertiLean.EndToEnd.Claim.Object
+import CertiLean.Contract.Runtime.CalledExternals
+import CertiLean.Simulation.Dispatcher
+import CertiLean.Contract.Rows.ClaimDispatcher
 
 /-!
 # Level 3 for a body that calls the adapted `lean_is_scalar`
 
 Scope: `Tactic.Header.totalCorrect_of_computes_externalCallsClosed`
-(CertiLean/Tactic/Header/ClaimCalls.lean): level 3 with external calls.
+(CertiLean/Contract/Rows/ClaimCalls.lean): level 3 with external calls.
 
 * `calledExternals_testProgram`: the only external function that `testFunction` calls in
   `testProgram` is the adapted `lean_is_scalar`.
@@ -86,7 +86,7 @@ theorem testFunction_totalCorrect :
 /-! ## Level 3 at the dispatcher from the Boolean checks
 
 `Tactic.Header.totalCorrect_of_computes_calledExternalsCheck`
-(CertiLean/Tactic/Header/ClaimDispatcher.lean): its premises
+(CertiLean/Contract/Rows/ClaimDispatcher.lean): its premises
 hold with `allowed = [lean_is_scalar]` (`testFunction_totalCorrect_dispatcher`) and with
 `allowed = [lean_is_scalar, lean_dec]`, `lean_dec` by `ReleaseExternal`
 (`releaseFunction_totalCorrect_dispatcher`, a body that calls `lean_dec` on every run). -/

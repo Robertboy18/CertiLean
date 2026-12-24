@@ -37,7 +37,7 @@ def pipelineConfig (inline : Bool) : EndToEnd.Config × Name × Name × Name × 
 /-- K. Check the recording, rendering, global names and resolved calls before building a
 `Closing.Input`. Both the general routes and closed execution use these same kernel checks.
 `evaluation_eq` is checked once per environment, recording, configuration and options
-(`checkOnce`). -/
+(`checkOnceUsing`). -/
 def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (f ns : Name) (inline : Bool)
     (compiled : Except Evaluation.Error Evaluation) (prior? : Option String := none) :
     DecisionM (Evaluation × Bool × Expr × Expr × Array (String × Nat)) := do
@@ -61,8 +61,13 @@ def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (f ns : Name) (inli
       | none => throwThe Rejection rejection
   let mut kernelHeartbeats : Array (String × Nat) := #[]
   let mut mark ← Mark.now
+  -- Selection has already run the pipeline. Quote its result only on a cache miss.
+  -- On failure keep the interpreter's diagnostic for the recorded term.
+  let check := match compiled with
+    | .ok e => checkOnceUsing (fun _ => return .ok (toExpr e))
+    | .error _ => checkOnce
   let (heartbeats, milliseconds) ← inKernel <|
-    checkOnce evaluationName (ns ++ `evaluation_eq) (mkConst ``Evaluation)
+    check evaluationName (ns ++ `evaluation_eq) (mkConst ``Evaluation)
       (mkApp2 (mkConst ``evaluate) lp64 recordE)
       s!"The evaluation of the pipeline under `{configName}` on `{recordName}`, \
         checked by the kernel in `{ns ++ `evaluation_eq}`."

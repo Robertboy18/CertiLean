@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.EntryCheck.Render
-import CertiLean.EmitC.WordBoundary
+import CertiLean.Program.WordBoundary
 import CertiLean.Runtime.Header.Extension
 
 /-! Link a lowered file against its configured header and retain the checked layout together

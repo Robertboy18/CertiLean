@@ -4,11 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Arguments
-import CertiLean.EndToEnd.Closing.ArrayArguments
-import CertiLean.Tactic.Certify.ArrayHeader
+import CertiLean.Tactic.Closing.ArrayArguments
+import CertiLean.Tactic.Certify.Array.Header
 import CertiLean.Tactic.Certify.Decision
 import CertiLean.Tactic.Certify.DropsInitialClaim
-import CertiLean.Tactic.Certify.Heartbeats
+import CertiLean.Base.Heartbeats.Basic
 
 /-!
 # The reported claim under an assumption on the arguments

@@ -8,7 +8,9 @@ import CertiLean.Simulation.Concrete.Body.ByteWriteCheck
 import CertiLean.Simulation.Concrete.Body.NameCheck
 import CertiLean.Simulation.Concrete.Body.NumberCheck
 import CertiLean.Simulation.Concrete.Body.PanicCheck
-import CertiLean.Simulation.Concrete.Body.ScalarExportCheck
+import CertiLean.Simulation.Concrete.Body.RefCheck
+import CertiLean.Simulation.Concrete.Body.StringChecks
+import CertiLean.Simulation.Concrete.Body.Scalar.ExportCheck
 
 /-!
 # Selecting the checked tables
@@ -27,7 +29,7 @@ open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
-open CertiLean.Source.Model (RuntimeTable)
+open CertiLean.Source.Model (RuntimeTable CallFamily)
 
 /-- The result kind checked by each table. -/
 def _root_.CertiLean.Source.Model.RuntimeTable.resultScalar : (kind : RuntimeTable) →
@@ -39,7 +41,8 @@ def _root_.CertiLean.Source.Model.RuntimeTable.resultScalar : (kind : RuntimeTab
   | .ip => fun _ => none
   | .scalars => Source.Model.ScalarOp.resultScalar
   | .names => Source.Model.NameOp.resultScalar
-  | .panics => fun _ => none
+  | .panics | .refs | .stringWrites | .freshBytes | .arrayMarks => fun _ => none
+  | .stringTests => fun _ => some ``UInt8
 
 /-- The tables supply the result kind of every source step. -/
 theorem _root_.CertiLean.Source.Model.RuntimeTable.generatedValueType (kind : RuntimeTable)
@@ -56,14 +59,65 @@ theorem _root_.CertiLean.Source.Model.RuntimeTable.generatedValueType (kind : Ru
   | scalars => exact Source.Model.ScalarOp.generatedValueType (op := op) typed step
   | names => exact Source.Model.NameOp.generatedValueType (op := op) typed step
   | panics => exact Source.Model.PanicOp.generatedValueType (op := op) typed step
+  | refs => exact Source.Model.RefOp.generatedValueType (op := op) typed step
+  | arrayMarks =>
+      obtain ⟨_, _, _, _, -, -, -, -, rfl⟩ := step
+      exact .heap _ _ typed
+  | stringWrites =>
+      rcases Source.Model.StringWriteOp.Step.effect (op := op) step with ⟨_, _, rfl⟩ |
+        ⟨_, _, _, _, _, _, _, _, _, _, write⟩
+      · exact .heap _ _ typed
+      · cases write <;> exact .heap _ _ typed
+  | freshBytes => exact Source.Model.FreshBytesOp.generatedValueType (op := op) typed step
+  | stringTests => exact Source.Model.StringTestOp.generatedValueType (op := op) typed step
+
+/-- Each system call returns an object, including a tagged immediate for an absent key. -/
+def _root_.CertiLean.Source.Model.CallFamily.resultScalar : (kind : CallFamily) → kind.Op → Option Name
+  | .fixed k => k.resultScalar
+  | .answers => fun _ => none
+
+theorem _root_.CertiLean.Source.Model.CallFamily.generatedValueType (kind : CallFamily)
+    {op : kind.Op} {arguments state finalState result} {type : Expr}
+    (typed : ExternResultType (kind.resultScalar op) type)
+    (step : kind.table.Step op arguments state finalState result) :
+    GeneratedValueType result type := by
+  cases kind with
+  | fixed k => exact k.generatedValueType typed step
+  | answers =>
+    change Source.Model.AnswerOp at op
+    obtain ⟨arg, x, _, v, _, _, ok, _, _, _, eq⟩ := step
+    obtain rfl : result = (x.run arg v).2 := (congrArg Prod.snd eq).symm
+    cases op with
+    | getenv =>
+      rcases ok with rfl | ⟨_, _, rfl⟩
+      · exact .tagged _ _ typed
+      · exact .heap _ _ typed
+    | now => obtain ⟨_, rfl⟩ := ok; exact .heap _ _ typed
+    | metadata =>
+      simp only [Source.Model.AnswerOp.Allowed] at ok
+      split at ok
+      · subst x; exact .heap _ _ typed
+      · rcases ok with ⟨_, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ <;> exact .heap _ _ typed
+    | realpath =>
+      simp only [Source.Model.AnswerOp.Allowed] at ok
+      split at ok
+      · subst x; exact .heap _ _ typed
+      · rcases ok with ⟨_, rfl⟩ | rfl <;> exact .heap _ _ typed
+
+/-- The `let` is a checked call of one of the selected runtime tables. With no selection this check
+accepts no calls. -/
+def checkFamilyCall (selection : Option (List CallFamily)) {program : CheckedProgram}
+    {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
+    (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
+  selection.any fun kinds => kinds.any fun kind =>
+    kind.checkCall kind.resultScalar program callee P declaration next
 
 /-- The `let` is a checked call of one of the selected runtime tables. With no selection this check
 accepts no calls. -/
 def checkRuntimeCall (selection : Option (List RuntimeTable)) {program : CheckedProgram}
     {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
     (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
-  selection.any fun kinds => kinds.any fun kind =>
-    kind.checkCall kind.resultScalar program callee P declaration next
+  checkFamilyCall (selection.map (List.map CallFamily.fixed)) callee P declaration next
 
 section
 
@@ -82,6 +136,26 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {tails drops applies : Bool}
 
 /-- The selector carries the non-duplication proof required by the generic rule. -/
+theorem checkFamilyCall_sound
+    {selection : Option (List CallFamily ×
+      PLift ((program.input.definitions.map Prod.fst).Nodup))}
+    {declaration : LetDecl .impure} {next : Code .impure}
+    (externCalls :
+      ∀ name arguments state finalState result,
+        primitives.call name arguments state finalState result →
+          Source.Model.Prim name arguments state finalState result)
+    (checked : checkFamilyCall (selection.map Prod.fst) callee P declaration next = true)
+    (nextReady :
+      BodyReadyWith certified program runtime projectionIds P primitives functions callee
+        counted pointers cells tails drops applies next) :
+    BodyReadyWith certified program runtime projectionIds P primitives functions callee
+      counted pointers cells tails drops applies (.let declaration next) := by
+  rcases selection with _ | ⟨kinds, ⟨nodup⟩⟩
+  · cases checked
+  · obtain ⟨kind, -, checked⟩ := List.any_eq_true.mp checked
+    exact kind.checkCall_sound kind.resultScalar kind.generatedValueType nodup externCalls
+      checked nextReady
+/-- The selector carries the non-duplication proof required by the generic rule. -/
 theorem checkRuntimeCall_sound
     {selection : Option (List RuntimeTable ×
       PLift ((program.input.definitions.map Prod.fst).Nodup))}
@@ -96,11 +170,10 @@ theorem checkRuntimeCall_sound
         counted pointers cells tails drops applies next) :
     BodyReadyWith certified program runtime projectionIds P primitives functions callee
       counted pointers cells tails drops applies (.let declaration next) := by
-  rcases selection with _ | ⟨kinds, ⟨nodup⟩⟩
+  rcases selection with _ | ⟨kinds, nodup⟩
   · cases checked
-  · obtain ⟨kind, -, checked⟩ := List.any_eq_true.mp checked
-    exact kind.checkCall_sound kind.resultScalar kind.generatedValueType nodup externCalls
-      checked nextReady
+  · exact checkFamilyCall_sound (selection := some (kinds.map CallFamily.fixed, nodup))
+      externCalls checked nextReady
 
 end
 

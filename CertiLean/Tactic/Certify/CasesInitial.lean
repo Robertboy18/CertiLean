@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.OnceObjectCases
-import CertiLean.Tactic.Certify.OnceInitObjectNested
+import CertiLean.EndToEnd.Closing.Once.ObjectCases
+import CertiLean.Tactic.Certify.Once.InitObjectNested
 
 /-!
 # Once reads in the arms of byte `cases`, in certify

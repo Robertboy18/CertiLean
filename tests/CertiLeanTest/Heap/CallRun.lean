@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Heap.CalleesModule
-import CertiLean.Simulation.Concrete.Heap.ModuleRun
+import CertiLean.Simulation.Concrete.Heap.Module.Run
 import CertiLeanTest.Heap.Run
 
 /-!

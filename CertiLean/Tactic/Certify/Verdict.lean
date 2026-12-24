@@ -196,7 +196,7 @@ phase V (`checkCertificate`) is in `Tactic.Certify.Validation`; the helpers that
 state `returns` (`resultsOf`, `ReturnPath`) are in `Tactic.Certify.Returns`.
 
 The verdict types, `DecisionM` and the phases R, B and S are in `Tactic.Certify.Decision`;
-the call route C is in `Tactic.Certify.CallRoute`; `certifyDeclaration`, `certifyRecorded`, the
+the call route C is in `Tactic.Certify.Call.Route`; `certifyDeclaration`, `certifyRecorded`, the
 names of the certificates (`certificateSuffixes`, `certificateOwner?`) and the functions a
 declaration's C calls (`headerCallsOf`, `calleesOf`) are in `Tactic.Certify.Declaration`.
 

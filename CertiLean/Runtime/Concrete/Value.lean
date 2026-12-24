@@ -8,7 +8,7 @@ import CertiLean.CompCert.V318.Concrete.Model
 import CertiLean.Runtime.Concrete.TaggedWord
 import CertiLean.Runtime.Header.Value
 import CertiLean.Runtime.Literal
-import CertiLean.ToClight.LP64
+import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # Concrete values and worlds

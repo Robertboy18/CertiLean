@@ -6,19 +6,19 @@ Authors: Robert Joseph George
 
 import CertiLeanAsm.Entry
 import CertiLean.Tactic.Certify.Imported
-import CertiLean.EndToEnd.ToneOf.Source
+import CertiLeanExamples.ToneOf.Source
 
 /-!
 # Every premise of the headline at the checked entry of `ToneOf.tone`
 
 The premises of `headline`, with the imported module initializers appended to the entry program,
 hold together at one example: the checked entry of `CertiLean.EndToEnd.ToneOf.tone` (module
-`CertiLean.EndToEnd.ToneOf.Source`; `tone .green = 20`, the constructor passed by its tag `1`)
+`CertiLeanExamples.ToneOf.Source`; `tone .green = 20`, the constructor passed by its tag `1`)
 at the certificate `⟨⟨recording, false, false, 0⟩, .fragment .casesLine⟩`, the entry
 `certilean_entry`, the arguments `[.uint8 1]`, the result `.uint32 20` and the word `20`. The
 recording is `tone.certified.record`, which `certilean_record`
 (`CertiLean.Tactic.Certify.Imported`) adds from Lean's compiler and the emitter's preparation on
-`CertiLean.EndToEnd.ToneOf.Source` elaborated again from its source. `entry_witness`
+`CertiLeanExamples.ToneOf.Source` elaborated again from its source. `entry_witness`
 (`CertiLean.Entry`) generates the premises, each checked by the kernel, and `behaves`, `headline`
 at them (one example, not a family).
 -/

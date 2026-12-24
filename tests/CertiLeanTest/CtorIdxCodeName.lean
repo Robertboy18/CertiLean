@@ -9,6 +9,8 @@ import Lean.Compiler.LCNF.EmitC
 import Lean.Elab.Command
 import Lean.Elab.Frontend
 
+/-! # The compiler name recorded for a constructor index -/
+
 namespace CertiLeanTest.CtorIdxCodeName
 
 inductive Color where | red | blue

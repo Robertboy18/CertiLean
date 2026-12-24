@@ -45,7 +45,7 @@ search leaves a hole or the check fails; the validator route then decides the bo
 search has no call target other than the header rows, so a body with another call (of an external primitive or of a function of the module) leaves
 a hole and the route declines.
 
-On the module route (`module?`, `certifyModule`, in `Tactic/Certify/CountedModule.lean` with
+On the module route (`module?`, `certifyModule`, in `Tactic/Certify/Counted/Module.lean` with
 the data of the route, `Context`, and its theorems, `Outcome`), the call targets are one per member
 of the module; see that module.
 

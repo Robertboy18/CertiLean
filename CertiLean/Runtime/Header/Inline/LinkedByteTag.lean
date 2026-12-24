@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Header.Inline.ImmediateDefinitions
-import CertiLean.Runtime.Header.Inline.OriginalByteTag
+import CertiLean.Runtime.Header.Inline.Original.ByteTag
 
 /-!
 # Linking the byte caller to the original immediate-object header

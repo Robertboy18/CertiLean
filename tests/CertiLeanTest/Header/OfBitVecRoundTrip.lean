@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Contract.OfBitVecRoute
+import CertiLean.Contract.Of.BitVecRoute
 import CertiLeanTest.Header.OfBitVecSelection
 
 /-!
@@ -29,7 +29,7 @@ it has the `filtered` input `Closing.Input.ofDefinedChecks`, built here as for `
   (`Source.Model.Prim.uintOfBitVec`) holds at every argument of `roundTrip`.
 
 No route uses the call-route refinement (a filtered total through these functions needs an Entry
-form over a runtime family, CertiLean/Runtime/Contract/OfBitVecRoute.lean), so no certify
+form over a runtime family, CertiLean/Contract/Of/BitVecRoute.lean), so no certify
 verdict depends on it.
 -/
 

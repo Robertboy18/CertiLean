@@ -8,7 +8,7 @@ import CertiLean.EndToEnd.ReplayLiteral
 import CertiLean.EndToEnd.ReplayFrames
 import CertiLean.EndToEnd.ReplayMark
 import CertiLean.EndToEnd.Evaluation
-import CertiLean.Simulation.Concrete.Body.OnceCold
+import CertiLean.Simulation.Concrete.Body.Once.Cold
 
 /-! # Saturated closure calls in closed replay
 

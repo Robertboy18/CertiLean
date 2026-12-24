@@ -7,6 +7,8 @@ Authors: Robert Joseph George
 import CertiLeanCertify.Claim
 import CertiLeanTest.Certify.Verdict
 
+/-! # Comparing ranges of string bytes -/
+
 namespace CertiLeanTest.Certify.StringCall
 
 open String.Slice.Pattern.Internal (memcmpStr memcmpStrLt memcmpStrCompare)

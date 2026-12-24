@@ -1,0 +1,711 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.Contract.Route.Body
+import CertiLean.Simulation.Concrete.Body.ApplyCheck
+import CertiLean.Simulation.Concrete.Body.SelfTailCheck
+import CertiLean.Simulation.Concrete.Jump.Check
+import CertiLean.Simulation.Concrete.Jump.Data
+
+/-!
+# The check of the bodies of the counted route
+
+`RouteWitness.check` decides `RouteBodyReady` against a witness with one node per construct, and the
+kernel evaluates it on a closed body. The nodes that have a certificate of the base route are
+checked by the body validator on the node alone, before `return` (`RouteWitness.nodeCheck`), so
+every value that the validator takes and the route simulates is taken here without a second check.
+
+* `RouteWitness`: the witness.
+* `RouteProfile`: the facts of the module that the check reads, those of the body validator with
+  those of the nodes that only the route takes.
+* `RouteWitness.check`: the check, under the join declarations in scope.
+* `RouteWitness.check_sound`: a body that passes it is `RouteBodyReady`.
+
+A node outside `RouteBodyReady` fails the check at every witness.
+-/
+
+namespace CertiLean.CompCert.V318.Concrete.Runtime
+
+open Lean
+open Lean.Compiler.LCNF
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean
+open CertiLean.EmitC
+open CertiLean.EmitC.SemanticBridge
+open CertiLean.EmitC.Simulation
+
+/-- The witness of a body of the counted route, one node per construct: `leaf` for `return x` and
+`unreach`, `tail` for a self tail call, `step node next` for a node that the body validator takes
+alone with the witness `node`, `filled` for a constructor with its setters,
+`plain next` for a node that the route checks itself (`plainCheck`),
+`join` for a join declaration with the witnesses of its body and of the code after it, `jump` for a
+jump, and `cases` with one witness per arm. -/
+inductive RouteWitness : Type where
+  | leaf
+  | tail
+  | step (node : BodyWitness) (next : RouteWitness)
+  | filled (next : RouteWitness)
+  | plain (next : RouteWitness)
+  | join (body next : RouteWitness)
+  | jump
+  | cases (arms : List RouteWitness)
+  deriving Inhabited
+
+/-- The facts of a module that the check of the counted route reads: those of the body validator
+(`BodyProfile`) and those of the nodes that only the route takes. A fact that is `none` rejects the
+nodes that need it. -/
+structure RouteProfile (program : CheckedProgram) (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (runtimeHeader : Program.HeaderBoundary)
+    (primitives : CertiLean.Runtime.Primitives) : Type
+    extends BodyProfile program runtime projectionIds runtimeHeader primitives where
+  /-- The layer of `lean_obj_tag` (used by a `cases` on objects). -/
+  objectTags : Option (ObjectTagLayer program runtime) := none
+  /-- The header certificate of `lean_del_object` (used by `del`). -/
+  deleteHeader :
+    Option
+      (PLift
+        (Nonempty
+          (DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+            runtimeHeader))) :=
+    none
+  /-- The scalar getters of the inline header are functions of the program (used by `sproj` and
+  `uproj`). -/
+  getters : Option (PLift (GetterMembers program)) := none
+  /-- The four external unbox helpers are declared and their contracts are available. -/
+  objectUnboxes : Option (PLift (UnboxMembers program ∧
+    ∃ ghost, ContractLayer.IncludesOf Contract.objectUnboxEntries runtime ghost)) := none
+  /-- A `cases` of `primitives` reads only tags below `2 ^ 32` (used by a `cases` on objects with a
+  default arm). -/
+  smallTags : Option (PLift (primitives.smallTags = true)) := none
+
+/-- The profile of the same module over the primitives with the bound on the tags of a `cases`
+(`Primitives.withSmallTags`), which changes no other fact of the profile: at `small = true` the
+check also takes a `cases` on objects with a default arm. The presented primitive is left out; it
+is set over the primitives with the bound. -/
+def RouteProfile.withSmallTags {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
+    {primitives : CertiLean.Runtime.Primitives}
+    (profile : RouteProfile program runtime projectionIds runtimeHeader primitives) (small : Bool) :
+    RouteProfile program runtime projectionIds runtimeHeader (primitives.withSmallTags small) where
+  literal := profile.literal
+  boxing := profile.boxing.map fun ⟨steps⟩ => ⟨⟨steps.box, steps.unbox⟩⟩
+  littleEndian := profile.littleEndian
+  boxHeader := profile.boxHeader
+  literalHeader := profile.literalHeader
+  scalarBoxHeader := profile.scalarBoxHeader
+  setterHeader := profile.setterHeader
+  unreachableHeader := profile.unreachableHeader
+  scalarBoxingLayer := profile.scalarBoxingLayer
+  constructorLayer := profile.constructorLayer
+  projectionHeader := profile.projectionHeader
+  emittedProgram := profile.emittedProgram
+  composites := profile.composites
+  externCalls := profile.externCalls
+  applications := profile.applications
+  decrement := profile.decrement.map fun ⟨steps⟩ => ⟨⟨steps.decrement, steps.delete⟩⟩
+  release := profile.release
+  setterLayer := profile.setterLayer
+  setters := profile.setters
+  counts := profile.counts
+  closure := profile.closure
+  partialApplications := profile.partialApplications
+  arrayCallees := profile.arrayCallees
+  natCalls := profile.natCalls
+  rowResults := profile.rowResults
+  exclusive := profile.exclusive
+  setTagHeader := profile.setTagHeader
+  decrementHeader := profile.decrementHeader
+  exactCalls := profile.exactCalls
+  tableCalls := profile.tableCalls
+  mixedDec := profile.mixedDec
+  objectTags := profile.objectTags
+  deleteHeader := profile.deleteHeader
+  getters := profile.getters
+  objectUnboxes := profile.objectUnboxes
+  smallTags := match small with
+    | true => some ⟨primitives.withSmallTags_smallTags true⟩
+    | false => none
+
+/-- Only an unbox of a heap object needs both the scalar tie and the external helpers. -/
+def objectUnboxType (type : Expr) : Bool :=
+  boxingScalarType? type && !taggedBoxType? type
+
+namespace RouteWitness
+
+variable
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {primitives : CertiLean.Runtime.Primitives}
+    {functions : Name → Option Clight.Function}
+
+/-- The code after a node that is checked alone. -/
+def stop : Code .impure := .return ⟨.anonymous⟩
+
+/-- `nodeCheck profile module P callee drops node code`: the body validator takes `code`, a node
+before `stop`, with the witness `node` and no hole, in a counted body. -/
+def nodeCheck (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (module : BodyModule program functions) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime) (drops : Bool) (node : BodyWitness)
+    (code : Code .impure) : Bool :=
+  module.validateAtWith profile.toBodyProfile P callee true drops node code
+
+/-- A constructor `value` has no `size_t` field and fewer than eight scalar bytes; every other value
+passes. -/
+def smallCheck : LetValue .impure → Bool
+  | .ctor info _ => info.usize == 0 && decide (info.ssize < 8)
+  | _ => true
+
+/-- `smallCheck` is sound. -/
+theorem smallCheck_sound {value : LetValue .impure} (valid : smallCheck value = true)
+    ⦃info : CtorInfo⦄ ⦃arguments : Array (Arg .impure)⦄ (shape : value = .ctor info arguments) :
+    info.usize = 0 ∧ info.ssize < 8 := by
+  subst shape
+  simpa [smallCheck] using valid
+
+section
+attribute [local instance high] EmitC.Utf8.Name.bytesDecEq
+
+/-- Stop as soon as the constructor is readable. Before then, only aligned, in-range
+setter calls on the fresh local are allowed. -/
+def fill? (x : FVarId) (info : CtorInfo) (m : ScalarMask) (code : Code .impure) :
+    Option (Code .impure) :=
+  if m.covers info.usize info.ssize then some code else
+    match code with
+    | .sset obj w k _ ty next =>
+      if obj.name = x.name ∧ w = info.size + info.usize ∧
+          k + (CertiLean.scalarByteWidth? ty).getD 0 ≤ info.ssize ∧ 8 * w + k < UInt32.size ∧
+          Int.ofNat (8 + 8 * w + k) % ScalarSetRuntimeLayer.storeAlignment ty = 0 then
+        fill? x info (ScalarMask.scalar k ty info m) next
+      else none
+    | .uset obj i _ next =>
+      if obj.name = x.name ∧ info.size ≤ i ∧ i < info.size + info.usize ∧ i < UInt32.size then
+        fill? x info (ScalarMask.usize i info m) next
+      else none
+    | _ => none
+
+end
+
+theorem fill?_sound (x : FVarId) (info : CtorInfo) (m : ScalarMask)
+    (code tail : Code .impure) (h : fill? x info m code = some tail) :
+    FillChain x info tail m code := by
+  unfold fill? at h
+  split at h
+  · cases h
+    exact .done (by assumption)
+  split at h
+  · rename_i obj w k y ty next
+    split at h
+    · rename_i ok
+      obtain ⟨eq, _, _, fit, aligned⟩ := ok
+      have : obj = x := by cases obj; cases x; simp_all
+      subst obj
+      exact .scalar fit aligned (fill?_sound x info _ next tail h)
+    · cases h
+  · rename_i obj i y next
+    split at h
+    · rename_i ok
+      obtain ⟨eq, _, _, fit⟩ := ok
+      have : obj = x := by cases obj; cases x; simp_all
+      subst obj
+      exact .usize fit (fill?_sound x info _ next tail h)
+    · cases h
+  · cases h
+
+/-- The continuation of a wide constructor whose setters cover every full word. -/
+def filled? (d : LetDecl .impure) (rest : Code .impure) : Option (Code .impure) :=
+  match d.value with
+  | .ctor info args =>
+    if smallCheck (.ctor info args) then none
+    else fill? d.fvarId info (.initial info.ssize) rest
+  | _ => none
+
+/-- Whether the route takes the `let` `declaration` before `next` once the body validator takes it
+alone: an exclusiveness test, at `closures` a partial application, or a value that passes
+`ContractLine.checkValue excluded checked` and is no self tail call, before `next` and before
+`stop`. At `scalars` a constructor also passes `smallCheck`. -/
+def letCheck (callee : JoinedCallee program runtime) (scalars closures : Bool)
+    (excluded : List Name) (checked : List (Decl .impure)) (declaration : LetDecl .impure)
+    (next : Code .impure) : Bool :=
+  match declaration.value with
+  | .isShared _ => true
+  | .pap _ _ => closures
+  | value =>
+      !Direct.isTailCall callee.directContext (.let declaration stop) &&
+        !Direct.isTailCall callee.directContext (.let declaration next) &&
+        ContractLine.checkValue excluded checked value && (!scalars || smallCheck value)
+
+/-- Whether the profile has what a decrement at a known layout with `objects` object fields needs:
+the reference-count layer, the header of `lean_dec_ref_known` and the decrement steps of the
+primitives. -/
+def knownCheck (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (objects : Nat) : Bool :=
+  profile.counts.isSome && profile.decrementHeader.isSome && profile.decrement.isSome &&
+    decide (objects < 2 ^ 32)
+
+/-- Whether the profile has what a read of a scalar or a `size_t` field needs, for every field: the
+projection identifiers and the helpers of the inline header, its composites and its getters. -/
+def readCheck (profile : RouteProfile program runtime projectionIds runtimeHeader primitives) :
+    Bool :=
+  profile.projectionHeader.isSome && profile.emittedProgram.isSome && profile.composites.isSome &&
+    profile.getters.isSome
+
+/-- Whether the route takes a node `code` of straight-line code that it checks itself, `false` at
+every other node:
+* a boxing or unboxing at any of the seven boxed types, with `scalars` for heap reads;
+* at `scalars`, a read of a scalar field at an aligned offset that fits an `unsigned int`, or of a
+  `size_t` field at an index below `2 ^ 31` (`readCheck`);
+* at `closures`, the application of a closure (`checkApply`);
+* a count step of a persistent object, or a decrement at a known layout (`knownCheck`);
+* a tag update, or a store of a scalar field at an offset that fits an `unsigned int` and is aligned
+  for its type;
+* a deletion. That its object is a counted constructor is no part of this check: `declsInPlace`
+  checks it on the whole module. -/
+def plainCheck (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (callee : JoinedCallee program runtime) (drops scalars closures : Bool) :
+    Code .impure → Bool
+  | .let declaration _ =>
+      match declaration.value with
+      | .box _ _ =>
+          profile.scalarBoxingLayer.isSome && profile.scalarBoxHeader.isSome &&
+            profile.boxing.isSome && profile.littleEndian.isSome
+      | .unbox _ =>
+          profile.projectionHeader.isSome && profile.emittedProgram.isSome &&
+            profile.boxing.isSome && (ScalarUnbox.check declaration.type ||
+              (objectUnboxType declaration.type && scalars && profile.littleEndian.isSome &&
+                profile.objectUnboxes.isSome))
+      | .sproj wordIndex offset _ =>
+          scalars && readCheck profile && profile.littleEndian.isSome &&
+            decide (8 * wordIndex + offset < UInt32.size) &&
+            (scalarFieldTypeOf? declaration.type).any fun fieldType =>
+              decide (offset % Memory.chunkSize (ScalarSetRuntimeLayer.valueChunk fieldType) = 0)
+      | .uproj index _ =>
+          scalars && readCheck profile && decide (index < 2 ^ 31) &&
+            isUSizeType declaration.type
+      | .fvar _ _ =>
+          closures && profile.applications.isSome &&
+            checkApply profile.boxHeader.isSome callee.directContext declaration
+      | _ => false
+  | .inc _ _ _ true _ => true
+  | .dec _ _ _ true _ _ => profile.decrement.isSome
+  | .dec _ 1 _ false (some objects) _ => drops && knownCheck profile objects
+  | .setTag _ _ _ => profile.setterLayer.isSome && profile.setTagHeader.isSome
+  | .sset _ wordIndex offset _ type _ =>
+      profile.setterLayer.isSome && profile.setters.isSome && profile.littleEndian.isSome &&
+        decide (8 * wordIndex + offset < UInt32.size) &&
+        decide (Int.ofNat (8 + 8 * wordIndex + offset) %
+          ScalarSetRuntimeLayer.storeAlignment type = 0)
+  | .uset _ index _ _ =>
+      profile.setterLayer.isSome && profile.setters.isSome && decide (index < UInt32.size)
+  | .del _ _ =>
+      profile.counts.isSome && profile.deleteHeader.isSome && profile.decrement.isSome
+  | _ => false
+
+/-- The code after a node of straight-line code. -/
+def rest? : Code .impure → Option (Code .impure)
+  | .let _ rest | .inc _ _ _ _ rest | .dec _ _ _ _ _ rest | .oset _ _ _ rest | .uset _ _ _ rest
+  | .sset _ _ _ _ _ rest | .setTag _ _ rest | .del _ rest => some rest
+  | _ => none
+
+/-- Whether the route takes a `cases` on `discriminant` with `alternatives`: on a `UInt8` (that the
+emitter lowers to an `if` or to a `switch`), or at `tags`, with the layer of `lean_obj_tag`, on a
+local of object type: its arms all name constructors, or, at `small`, they are any arms, since then
+a `cases` reads only tags below `2 ^ 32`, which `lean_obj_tag` returns unchanged. -/
+def casesCheck (layer : Option (ObjectTagLayer program runtime))
+    (callee : JoinedCallee program runtime) (tags small : Bool) (discriminant : FVarId)
+    (alternatives : List (Alt .impure)) : Bool :=
+  match callee.directContext.localType discriminant with
+  | some type =>
+      isConstType ``UInt8 type ||
+        tags && layer.isSome && Direct.isObjectType type &&
+          (constructorArms alternatives || small)
+  | none => false
+
+mutual
+
+/-- `witness.check profile module P callee tails joins drops tags scalars closures excluded checked
+env code`: the witness matches the body `code` node by node, and every node is one that the counted
+route simulates under the join declarations `env`, the innermost first (`RouteBodyReady`). -/
+def check (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (module : BodyModule program functions) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime)
+    (tails joins drops tags scalars closures : Bool) (excluded : List Name)
+    (checked : List (Decl .impure)) :
+    RouteWitness → List (FunDecl .impure) → Code .impure → Bool
+  | .leaf, _, code =>
+      match code with
+      | .return _ | .unreach _ => true
+      | _ => false
+  | .tail, _, code =>
+      match code with
+      | .let declaration next =>
+          tails &&
+            (profile.boxHeader.isSome && selfTailCheck callee.directContext declaration next ||
+              selfTailBufferedCheck callee.directContext declaration next)
+      | _ => false
+  | .filled next, env, code =>
+      match code with
+      | .let declaration rest =>
+        match filled? declaration rest with
+        | some suffix =>
+          profile.constructorLayer.isSome && profile.setterHeader.isSome &&
+            profile.setterLayer.isSome && profile.setters.isSome && profile.littleEndian.isSome &&
+            check profile module P callee tails joins drops tags scalars closures excluded checked
+              next env suffix
+        | none => false
+      | _ => false
+  | .step node next, env, code =>
+      match code with
+      | .let declaration rest =>
+          nodeCheck profile module P callee drops node (.let declaration stop) &&
+            letCheck callee scalars closures excluded checked declaration rest &&
+            check profile module P callee tails joins drops tags scalars closures excluded checked
+              next env rest
+      | .inc objectId count check? false rest =>
+          nodeCheck profile module P callee drops node (.inc objectId count check? false stop) &&
+            check profile module P callee tails joins drops tags scalars closures excluded checked
+              next env rest
+      | .dec objectId 1 check? false none rest =>
+          drops &&
+            nodeCheck profile module P callee drops node
+              (.dec objectId 1 check? false none stop) &&
+            check profile module P callee tails joins drops tags scalars closures excluded checked
+              next env rest
+      | .oset objectId index value rest =>
+          nodeCheck profile module P callee drops node (.oset objectId index value stop) &&
+            check profile module P callee tails joins drops tags scalars closures excluded checked
+              next env rest
+      | _ => false
+  | .plain next, env, code =>
+      match rest? code with
+      | some rest =>
+          plainCheck profile callee drops scalars closures code &&
+            check profile module P callee tails joins drops tags scalars closures excluded checked
+              next env rest
+      | none => false
+  | .join body next, env, code =>
+      match code with
+      | .jp declaration rest =>
+          joins && (JoinEnv.ofList env declaration.fvarId).isNone &&
+            check profile module P callee tails joins drops tags scalars closures excluded checked
+              body env declaration.value &&
+            check profile module P callee tails joins drops tags scalars closures excluded checked
+              next (declaration :: env) rest
+      | _ => false
+  | .jump, env, code =>
+      match code with
+      | .jmp target _ =>
+          joins && profile.boxHeader.isSome && (JoinEnv.ofList env target).isSome
+      | _ => false
+  | .cases arms, env, code =>
+      match code with
+      | .cases (.mk _ _ discriminant ⟨alternatives⟩) =>
+          casesCheck profile.objectTags callee tags profile.smallTags.isSome discriminant
+              alternatives &&
+            checkArms profile module P callee tails joins drops tags scalars closures excluded
+              checked arms env alternatives
+      | _ => false
+  termination_by structural witness => witness
+
+/-- `check` of every arm of `alternatives` against its witness of `arms`. -/
+def checkArms (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (module : BodyModule program functions) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime)
+    (tails joins drops tags scalars closures : Bool) (excluded : List Name)
+    (checked : List (Decl .impure)) :
+    List RouteWitness → List (FunDecl .impure) → List (Alt .impure) → Bool
+  | [], _, [] => true
+  | arm :: arms, env, alternative :: alternatives =>
+      check profile module P callee tails joins drops tags scalars closures excluded checked arm env
+          alternative.getCode &&
+        checkArms profile module P callee tails joins drops tags scalars closures excluded checked
+          arms env alternatives
+  | _, _, _ => false
+  termination_by structural arms => arms
+
+end
+
+variable {profile : RouteProfile program runtime projectionIds runtimeHeader primitives}
+  {module : BodyModule program functions} {P : List (Decl .impure)}
+  {callee : JoinedCallee program runtime}
+  {tails joins drops tags scalars closures : Bool} {excluded : List Name}
+  {checked : List (Decl .impure)}
+
+/-- `plainCheck` is sound: a node that passes it is a node of the route when the code after it is
+certified. -/
+theorem plainCheck_sound {env : JoinEnv} {code rest : Code .impure}
+    (valid : plainCheck profile callee drops scalars closures code = true)
+    (after : rest? code = some rest)
+    (ready :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee
+        module.statics module.cells tails joins drops tags scalars closures excluded checked env
+        rest) :
+    RouteBodyReady certified program runtime projectionIds P primitives functions callee
+      module.statics module.cells tails joins drops tags scalars closures excluded checked env
+      code := by
+  unfold plainCheck at valid
+  split at valid
+  · obtain rfl := Option.some.inj after
+    split at valid
+    · rename_i shape
+      simp only [Bool.and_eq_true] at valid
+      obtain ⟨⟨⟨layer, header⟩, boxing⟩, order⟩ := valid
+      obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp layer
+      obtain ⟨⟨header⟩, _⟩ := Option.isSome_iff_exists.mp header
+      obtain ⟨⟨boxing⟩, _⟩ := Option.isSome_iff_exists.mp boxing
+      obtain ⟨⟨littleEndian⟩, _⟩ := Option.isSome_iff_exists.mp order
+      exact .box includes (fun type => Classical.choice (header type)) boxing littleEndian shape
+        ready
+    · rename_i shape
+      simp only [Bool.and_eq_true] at valid
+      obtain ⟨⟨⟨projection, emitted⟩, boxing⟩, scalar⟩ := valid
+      obtain ⟨⟨projectionIds_eq⟩, _⟩ := Option.isSome_iff_exists.mp projection
+      obtain ⟨⟨certificate⟩, _⟩ := Option.isSome_iff_exists.mp emitted
+      obtain ⟨⟨boxing⟩, _⟩ := Option.isSome_iff_exists.mp boxing
+      rw [Bool.or_eq_true] at scalar
+      rcases scalar with tagged | heap
+      · obtain ⟨_, _, ⟨scalar⟩⟩ := ScalarUnbox.nonempty_of_check tagged
+        exact .unbox projectionIds_eq certificate boxing scalar shape ready
+      · simp only [objectUnboxType, Bool.and_eq_true, Bool.not_eq_true'] at heap
+        obtain ⟨⟨⟨⟨supported, object⟩, on⟩, order⟩, helpers⟩ := heap
+        obtain ⟨type, typed⟩ := Correspondence.ScalarBoxingType.of_boxingScalarType supported
+        obtain ⟨⟨little⟩, _⟩ := Option.isSome_iff_exists.mp order
+        obtain ⟨⟨members, _, includes⟩, _⟩ := Option.isSome_iff_exists.mp helpers
+        exact .unboxObject on projectionIds_eq certificate members includes boxing little
+          (typed.symm ▸ object) shape typed.symm ready
+    · rename_i shape
+      simp only [readCheck, Bool.and_eq_true, decide_eq_true_eq] at valid
+      obtain ⟨⟨⟨⟨on, ⟨⟨projection, emitted⟩, composites⟩, getters⟩, order⟩, fit⟩, typed⟩ := valid
+      obtain ⟨⟨projectionIds_eq⟩, _⟩ := Option.isSome_iff_exists.mp projection
+      obtain ⟨⟨certificate⟩, _⟩ := Option.isSome_iff_exists.mp emitted
+      obtain ⟨⟨composites_eq⟩, _⟩ := Option.isSome_iff_exists.mp composites
+      obtain ⟨⟨getters⟩, _⟩ := Option.isSome_iff_exists.mp getters
+      obtain ⟨⟨littleEndian⟩, _⟩ := Option.isSome_iff_exists.mp order
+      obtain ⟨fieldType, found, aligned⟩ := (Option.any_eq_true _ _).mp typed
+      exact .scalarProjection on projectionIds_eq certificate composites_eq getters littleEndian
+        shape (scalarFieldTypeOf?_sound found) (of_decide_eq_true aligned) fit ready
+    · rename_i shape
+      simp only [readCheck, Bool.and_eq_true, decide_eq_true_eq] at valid
+      obtain ⟨⟨⟨on, ⟨⟨projection, emitted⟩, composites⟩, getters⟩, bound⟩, typed⟩ := valid
+      obtain ⟨⟨projectionIds_eq⟩, _⟩ := Option.isSome_iff_exists.mp projection
+      obtain ⟨⟨certificate⟩, _⟩ := Option.isSome_iff_exists.mp emitted
+      obtain ⟨⟨composites_eq⟩, _⟩ := Option.isSome_iff_exists.mp composites
+      obtain ⟨⟨getters⟩, _⟩ := Option.isSome_iff_exists.mp getters
+      exact .usizeProjection on projectionIds_eq certificate composites_eq getters shape
+        (isUSizeType_sound typed) bound ready
+    · simp only [Bool.and_eq_true] at valid
+      obtain ⟨⟨on, headers⟩, taken⟩ := valid
+      obtain ⟨⟨headers⟩, _⟩ := Option.isSome_iff_exists.mp headers
+      obtain ⟨_, _, _, ⟨header⟩, valueShape, size_eq, objectType, bounded, argumentTypes,
+          erasedBox⟩ := checkApply_facts headers
+        (fun boxed => by
+          obtain ⟨⟨header⟩, _⟩ := Option.isSome_iff_exists.mp boxed
+          exact header) taken
+      exact .apply on header valueShape size_eq objectType bounded argumentTypes erasedBox ready
+    · cases valid
+  · obtain rfl := Option.some.inj after
+    exact .persistentInc ready
+  · obtain rfl := Option.some.inj after
+    obtain ⟨⟨refinement⟩, _⟩ := Option.isSome_iff_exists.mp valid
+    exact .persistentDec refinement ready
+  · obtain rfl := Option.some.inj after
+    simp only [Bool.and_eq_true, knownCheck, decide_eq_true_eq] at valid
+    obtain ⟨on, ⟨⟨counts, header⟩, decrement⟩, fit⟩ := valid
+    obtain ⟨⟨includes, _⟩, _⟩ := Option.isSome_iff_exists.mp counts
+    obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp header
+    obtain ⟨⟨refinement⟩, _⟩ := Option.isSome_iff_exists.mp decrement
+    exact .decKnown on includes header refinement fit ready
+  · obtain rfl := Option.some.inj after
+    rw [Bool.and_eq_true] at valid
+    obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp valid.1
+    obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp valid.2
+    exact .setTag includes header ready
+  · obtain rfl := Option.some.inj after
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at valid
+    obtain ⟨⟨⟨⟨layer, setters⟩, order⟩, fit⟩, aligned⟩ := valid
+    obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp layer
+    obtain ⟨setters, _⟩ := Option.isSome_iff_exists.mp setters
+    obtain ⟨⟨littleEndian⟩, _⟩ := Option.isSome_iff_exists.mp order
+    exact .scalarSet includes setters littleEndian fit aligned ready
+  · obtain rfl := Option.some.inj after
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at valid
+    obtain ⟨⟨includes⟩, _⟩ := Option.isSome_iff_exists.mp valid.1.1
+    obtain ⟨setters, _⟩ := Option.isSome_iff_exists.mp valid.1.2
+    exact .usizeSet includes setters valid.2 ready
+  · obtain rfl := Option.some.inj after
+    simp only [Bool.and_eq_true] at valid
+    obtain ⟨⟨includes, _⟩, _⟩ := Option.isSome_iff_exists.mp valid.1.1
+    obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp valid.1.2
+    obtain ⟨⟨refinement⟩, _⟩ := Option.isSome_iff_exists.mp valid.2
+    exact .delete includes header refinement ready
+  · cases valid
+
+mutual
+
+/-- **The check of the counted route is sound.** A body `code` that passes `RouteWitness.check`
+under the join declarations `env` is `RouteBodyReady` under their join environment, at the closed
+terms of the call table `module`, for every program, module `P` and callee. -/
+theorem check_sound :
+    ∀ (witness : RouteWitness) (env : List (FunDecl .impure)) (code : Code .impure),
+      witness.check profile module P callee tails joins drops tags scalars closures excluded checked
+          env code = true →
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          module.statics module.cells tails joins drops tags scalars closures excluded checked
+          (JoinEnv.ofList env) code
+  | .leaf, env, code, valid => by
+      cases code with
+      | «return» fvarId => exact .return fvarId
+      | unreach type => exact .unreachable type
+      | _ => simp [check] at valid
+  | .tail, env, code, valid => by
+      cases code with
+      | «let» declaration next =>
+          simp only [check, Bool.and_eq_true, Bool.or_eq_true] at valid
+          refine .tail valid.1 ?_
+          rcases valid.2 with ⟨boxHeader, inPlace⟩ | buffered
+          · obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp boxHeader
+            exact .inl ⟨⟨SelfTailSite.ofCheck inPlace⟩, ⟨header⟩⟩
+          · exact .inr ⟨SelfTailBufferedSite.ofCheck buffered⟩
+      | _ => simp [check] at valid
+  | .filled next, env, code, valid => by
+      unfold check at valid
+      split at valid
+      · rename_i d rest
+        split at valid
+        · rename_i tail found
+          simp only [Bool.and_eq_true] at valid
+          obtain ⟨⟨⟨⟨⟨ctor, header⟩, layer⟩, setters⟩, little⟩, recursive⟩ := valid
+          obtain ⟨⟨ctor⟩, _⟩ := Option.isSome_iff_exists.mp ctor
+          obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp header
+          obtain ⟨⟨layer⟩, _⟩ := Option.isSome_iff_exists.mp layer
+          obtain ⟨setters, _⟩ := Option.isSome_iff_exists.mp setters
+          obtain ⟨⟨little⟩, _⟩ := Option.isSome_iff_exists.mp little
+          unfold filled? at found
+          split at found
+          · rename_i info args shape
+            split at found
+            · cases found
+            · rename_i wide
+              refine .filled ctor header layer setters little shape ?_
+                (fill?_sound _ _ _ _ _ found) (check_sound next env tail recursive)
+              simp only [smallCheck, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at wide ⊢
+              omega
+          · cases found
+        · cases valid
+      · cases valid
+  | .step node next, env, code, valid => by
+      unfold check at valid
+      split at valid
+      · rename_i declaration rest
+        simp only [Bool.and_eq_true] at valid
+        have nextReady := check_sound next env rest valid.2
+        have ready := BodyModule.validateAtWith_sound (certified := certified) (tails := tails)
+          valid.1.1
+        have taken := valid.1.2
+        unfold letCheck at taken
+        split at taken
+        · rename_i objectId shared
+          exact .isShared ready shared nextReady
+        · rename_i shape
+          exact .pap taken ready shape nextReady
+        · simp only [Bool.and_eq_true, Bool.not_eq_true'] at taken
+          exact .letStep ready taken.1.1.1 taken.1.1.2 taken.1.2
+            (fun on => smallCheck_sound (by simpa [on] using taken.2)) nextReady
+      · simp only [Bool.and_eq_true] at valid
+        exact .inc (BodyModule.validateAtWith_sound valid.1) (check_sound next env _ valid.2)
+      · simp only [Bool.and_eq_true] at valid
+        exact .dec valid.1.1 (BodyModule.validateAtWith_sound valid.1.2)
+          (check_sound next env _ valid.2)
+      · simp only [Bool.and_eq_true] at valid
+        exact .objectSet (BodyModule.validateAtWith_sound valid.1) (check_sound next env _ valid.2)
+      · cases valid
+  | .plain next, env, code, valid => by
+      unfold check at valid
+      split at valid
+      · rename_i rest after
+        rw [Bool.and_eq_true] at valid
+        exact plainCheck_sound valid.1 after (check_sound next env rest valid.2)
+      · cases valid
+  | .join body next, env, code, valid => by
+      cases code with
+      | jp declaration rest =>
+          simp only [check, Bool.and_eq_true, Option.isNone_iff_eq_none] at valid
+          exact .jp valid.1.1.1 valid.1.1.2 (check_sound body env _ valid.1.2)
+            (check_sound next (declaration :: env) rest valid.2)
+      | _ => simp [check] at valid
+  | .jump, env, code, valid => by
+      cases code with
+      | jmp target arguments =>
+          simp only [check, Bool.and_eq_true] at valid
+          obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp valid.1.2
+          obtain ⟨declaration, declared⟩ := Option.isSome_iff_exists.mp valid.2
+          exact .jmp arguments valid.1.1 header declared
+      | _ => simp [check] at valid
+  | .cases arms, env, code, valid => by
+      unfold check at valid
+      split at valid
+      · rename_i typeName resultType discriminant alternatives
+        simp only [Bool.and_eq_true] at valid
+        have armsReady := checkArms_sound arms env alternatives valid.2
+        have taken := valid.1
+        unfold casesCheck at taken
+        split at taken
+        · rename_i type lookup
+          simp only [Bool.or_eq_true, Bool.and_eq_true] at taken
+          rcases taken with uint8 | ⟨⟨⟨on, hasLayer⟩, objectType⟩, bounded⟩
+          · obtain rfl := eq_of_isConstType uint8
+            by_cases route : caseAlternativesUseSwitch alternatives = true
+            · exact .scalarSwitch lookup rfl route armsReady
+            · exact .scalarIf lookup (by simpa using route) armsReady
+          · obtain ⟨layer, _⟩ := Option.isSome_iff_exists.mp hasLayer
+            refine .objectCases on layer lookup objectType (bounded.imp_right fun small => ?_)
+              armsReady
+            obtain ⟨⟨small⟩, _⟩ := Option.isSome_iff_exists.mp small
+            exact small
+        · cases taken
+      · cases valid
+  termination_by structural witness => witness
+
+/-- `check_sound` for every arm of a `cases`. -/
+theorem checkArms_sound :
+    ∀ (arms : List RouteWitness) (env : List (FunDecl .impure))
+      (alternatives : List (Alt .impure)),
+      checkArms profile module P callee tails joins drops tags scalars closures excluded checked
+          arms env alternatives = true →
+        ∀ alternative ∈ alternatives,
+          RouteBodyReady certified program runtime projectionIds P primitives functions callee
+            module.statics module.cells tails joins drops tags scalars closures excluded checked
+            (JoinEnv.ofList env) alternative.getCode
+  | [], _, alternatives, valid => by
+      cases alternatives with
+      | nil => exact fun _ member => nomatch member
+      | cons => simp [checkArms] at valid
+  | arm :: arms, env, alternatives, valid => by
+      cases alternatives with
+      | nil => exact fun _ member => nomatch member
+      | cons head tail =>
+          simp only [checkArms, Bool.and_eq_true] at valid
+          intro alternative member
+          rcases List.mem_cons.mp member with rfl | member
+          · exact check_sound arm env _ valid.1
+          · exact checkArms_sound arms env tail valid.2 alternative member
+  termination_by structural arms => arms
+
+end
+
+end RouteWitness
+
+end CertiLean.CompCert.V318.Concrete.Runtime

@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Cases.ObjTag
 import CertiLean.Simulation.Concrete.Call.Callee
-import CertiLean.Source.Ownership.SelectAlt
+import CertiLean.Runtime.Ownership.SelectAlt
 
 /-!
 # The heap-shape invariant of reachable source states

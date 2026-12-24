@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Source.Claim.ArrayCall
-import CertiLean.Runtime.Contract.ArrayPush
+import CertiLean.Contract.Array.Push
 import CertiLean.Tactic.Axioms
 
 /-!

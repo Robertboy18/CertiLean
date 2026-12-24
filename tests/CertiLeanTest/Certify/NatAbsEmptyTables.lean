@@ -17,8 +17,8 @@ closed term. A declaration that calls it, `leToNat` (as `Std.Time.Internal.Bound
 member and both tables empty: `f.certified.refines` is
 `EndToEnd.CountedDropsNatArithNatAbsTablesModuleCallRefines` (with `Int.ofNat` and without the
 `Int` arithmetic) or `EndToEnd.CountedDropsNatAbsTablesModuleCallRefines` (with `Int.sub`), from
-the theorems of `CertiLean/Tactic/Header/NatAbsNatArithTables.lean` and
-`CertiLean/Tactic/Header/NatAbsDropsTables.lean`. These are examples: the route takes every such
+the theorems of `CertiLean/Contract/Rows/Nat/AbsNatArithTables.lean` and
+`CertiLean/Contract/Rows/Nat/AbsDropsTables.lean`. These are examples: the route takes every such
 module. For `toNatL` alone, `ContractModule.moduleAlone` requires a ground static or a closed
 term. The counted route certifies it with both tables empty.
 -/

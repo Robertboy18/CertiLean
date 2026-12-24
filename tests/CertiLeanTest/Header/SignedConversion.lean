@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.SignedConversion
+import CertiLean.Simulation.Rows.SignedConversion
 import CertiLean.Tactic.Axioms
 
 /-!
 # Tests for the conversions between the signed integer types of `lean.h`
 
-* Every theorem of `Tactic.Header.SignedConversion` (and of the other modules of the namespaces
+* Every theorem of `Simulation.Rows.SignedConversion` (and of the other modules of the namespaces
   `Tactic.Header.Int8`, …, `Tactic.Header.Int64` that it imports) depends on no axiom outside
   `propext`, `Classical.choice` and `Quot.sound`.
 * The twelve theorems at the concrete parameter identifier `1` (`Positive.one`) on concrete

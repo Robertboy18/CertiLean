@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Runtime.Header.Inline.OriginalObjectTag
+import CertiLean.Runtime.Header.Inline.Original.ObjectTag
 import CertiLean.Simulation.Cases.ObjTag
 import CertiLean.Simulation.Concrete.Inline
 import CertiLean.Simulation.Concrete.Layers.Union

@@ -4,12 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.CallGraph
-import CertiLean.Tactic.Certify.NatToIntCalls
-import CertiLean.Tactic.Header.IntArith
-import CertiLean.Tactic.Header.UIntOfNat
-import CertiLean.Tactic.Header.NatToInt
-import CertiLean.Tactic.Header.EnumTag
+import CertiLean.Tactic.Certify.Call.Graph
+import CertiLean.Tactic.Certify.Nat.ToIntCalls
+import CertiLean.Contract.Rows.Int.Arith
+import CertiLean.Contract.Rows.UIntOfNat
+import CertiLean.Contract.Rows.Nat.ToInt
+import CertiLean.Contract.Rows.EnumTag
 
 /-!
 # The nodes of the call route at the dispatcher

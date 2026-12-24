@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.CoveredCheck
+import CertiLean.Simulation.Concrete.Body.Covered.Check
 import CertiLean.Simulation.Concrete.Body.Validate
-import CertiLean.Simulation.Concrete.Heap.CountedCascade
+import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
 import CertiLean.Simulation.Concrete.Heap.StaticsCall
 
 /-!

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.Tactic.Certify.RouteWorld
+import CertiLean.Tactic.Certify.Route.World
 import CertiLeanCertify.ClosureRuns
 
 /-!
@@ -27,9 +27,8 @@ counted route.
   which nothing here partially applies, so only `guarded` is in the world (`guarded_mem`).
 * `pick` applies a test. With the member `isShort` its world has the boxed version of `isShort`
   (`pick_mem`), the function of the closures that `isShort` has in a program.
-* `pickAt` takes a `UInt64`, and the route has no case for the `unbox` in its boxed version. The
-  command leaves this one out with a message, and the boxed version of `isShort` is still in the
-  world (`pickAt_mem`).
+* `pickAt` takes a `UInt64`. Heap unboxing lets its boxed version join the boxed version of
+  `isShort` in the world. Check both members and exclude all others (`pickAt_mem`).
 * `choose` takes a `Bool`, and the parameter of `skip` is borrowed. The command adds the boxed
   versions of both, so the world of `choose` with the member `skip` has the closures of both
   (`choose_mem`).
@@ -196,11 +195,23 @@ theorem pick_mem :
 #guard_msgs (drop warning, drop info, all) in
 certilean_world pickAt with_members [isShort]
 
-/-- The world of `pickAt` has the boxed version of `isShort` only. -/
-theorem pickAt_mem :
-    ∀ f, pickAt.certified.world.functions f → f.declaration.name = mkBoxedName ``isShort := by
-  rintro _ ⟨_, _, named, _, _, _, _, rfl⟩
-  exact List.mem_singleton.mp named
+/-- The world contains exactly the two boxed members, including the one that unboxes a word. -/
+theorem pickAt_mem (name : Name) :
+    (∃ f, pickAt.certified.world.functions f ∧ f.declaration.name = name) ↔
+      name ∈ [mkBoxedName ``pickAt, mkBoxedName ``isShort] := by
+  constructor
+  · rintro ⟨_, ⟨_, _, named, _, _, _, _, rfl⟩, rfl⟩
+    exact named
+  · simp only [List.mem_cons, List.not_mem_nil, or_false]
+    rintro (rfl | rfl)
+    · exact ⟨_, ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)),
+        by decide +kernel, _,
+        pickAt.certified.callee.CertiLeanTest.Certify.WorldMembers.pickAt._boxed.ready.toCalleeEntryReady.value,
+        _, rfl, rfl⟩, rfl⟩
+    · exact ⟨_, ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_cons_self ..))), by decide +kernel, _,
+        pickAt.certified.callee.CertiLeanTest.Certify.WorldMembers.isShort._boxed.ready.toCalleeEntryReady.value,
+        _, rfl, rfl⟩, rfl⟩
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

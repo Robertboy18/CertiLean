@@ -2,8 +2,8 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.Arithmetic.WarmResult
-import CertiLean.Tactic.Certify.OnceInitNested
-import CertiLean.Tactic.Certify.CallRoute
+import CertiLean.Tactic.Certify.Once.InitNested
+import CertiLean.Tactic.Certify.Call.Route
 
 /-!
 # The warm-return theorem of the `Int` scaling route

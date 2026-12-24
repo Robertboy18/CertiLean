@@ -5,15 +5,15 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Body.ShapedValidate
-import CertiLean.Tactic.Body.Search
-import CertiLean.Tactic.Body.Profile
-import CertiLean.EndToEnd.CallChain.Mid
+import CertiLean.EndToEnd.Body.Search
+import CertiLean.EndToEnd.Body.Profile
+import CertiLeanExamples.CallChain.Mid
 
 /-!
 # Tests of the validator of bodies with object `cases` on boxes and calls
 
-`leaf` (`EndToEnd.CallChain.Leaf`) boxes its `UInt8` parameter into `_x.2` and returns
-`Option.some _x.2`; `mid` (`EndToEnd.CallChain.Mid`) returns `_x.5 := leaf x.4`. The signature
+`leaf` (`CertiLeanExamples.CallChain.Leaf`) boxes its `UInt8` parameter into `_x.2` and returns
+`Option.some _x.2`; `mid` (`CertiLeanExamples.CallChain.Mid`) returns `_x.5 := leaf x.4`. The signature
 `chainSignature` claims `live` for `_x.2`, the shape of `Option.some` (`someShape`) for the
 result of `leaf` and for `_x.5`, and `someShape` for the results of `leaf` and `mid`.
 

@@ -10,13 +10,9 @@ import Std.Time.Date.Unit.Month
 /-!
 # The first verdict, with no error, when the second decision runs out late
 
-`Std.Time.Month.Quarter.ofMonth` at `maxHeartbeats 23750`, the case next to the one of
-`FirstVerdictKept` (22500): the first decision fits and the second runs out of heartbeats.
-When this test was written, it ran out in a bounded attempt of a closed cells claim, within which an
-elaboration logged the end of the attempt's heartbeats as an error of a tactic block (Lean's
-`runTactic`) before the attempt threw. The attempt is dropped with its messages, so `certilean` keeps
-the first verdict with no error, adds no constant of the second decision and no claim from the cells
-stored. One example of the boundary, not a result for every function.
+With 11000 heartbeats the second decision on `Std.Time.Month.Quarter.ofMonth`
+has more time than in `FirstVerdictKept` but still falls short. Its provisional
+declarations and any errors from that attempt must be discarded together.
 -/
 
 namespace CertiLean.Tactic.FirstVerdictKeptNoErrorTests
@@ -24,7 +20,7 @@ namespace CertiLean.Tactic.FirstVerdictKeptNoErrorTests
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 set_option Elab.async false in
-set_option maxHeartbeats 23750 in
+set_option maxHeartbeats 11000 in
 certilean Std.Time.Month.Quarter.ofMonth
 
 open Lean Elab in

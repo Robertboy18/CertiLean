@@ -1,6 +1,8 @@
 import P
 import Q
 import Init
+
+/-! # Kernel checks for JSON parsing -/
 open Lean
 
 instance [BEq α] [BEq β] : BEq (Except α β) where

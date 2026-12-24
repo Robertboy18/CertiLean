@@ -77,7 +77,7 @@ theorem ConstructorAllocationMemory.functional {memory finalMemory finalMemory' 
 
 /-- Close a goal that equates two runtime externals with different emitted names: unfold the
 external functions of the data and closure layers to their emitted names. A scoped tactic: the
-per-layer name lemmas of `EndToEnd.Dispatcher` (`EndToEnd.closure_nonReleaseName` and the four
+per-layer name lemmas of `Simulation.Dispatcher` (`EndToEnd.closure_nonReleaseName` and the four
 others) use it too. -/
 scoped macro "distinct_externals" : tactic =>
   `(tactic| simp_all [ToClight.externalFunction_eq, ConstructorAllocation.external,

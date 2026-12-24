@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.DefinedHeader
-import CertiLean.Tactic.Body.Profile
+import CertiLean.EndToEnd.Body.Profile
 
 /-!
 # Header certificates transported to the header without the declarations a unit defines

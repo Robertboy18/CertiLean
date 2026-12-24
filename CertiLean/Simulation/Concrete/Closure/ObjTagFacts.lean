@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Body.CoveredCases
+import CertiLean.Simulation.Concrete.Body.Covered.Cases
 import CertiLean.Simulation.Concrete.Closure.ObjTagOthers
 import CertiLean.Simulation.Concrete.Closure.OwnedApplyCalls
 import CertiLean.Simulation.Concrete.Closure.Shared

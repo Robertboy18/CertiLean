@@ -601,7 +601,7 @@ namespace CertiLean.Tactic.Header.Division
 
 /-- The literals of `INT64_MAX`, `INT64_MIN` and the 64-bit word with every bit set (`SIZE_MAX` at
 LP64), as powers of two: the only facts about 64-bit literals that
-`Clight1Literal.sizeMaximum_shiftRight` below and the values of `Tactic.Header.SignedArithmetic`
+`Clight1Literal.sizeMaximum_shiftRight` below and the values of `Simulation.Rows.SignedArithmetic`
 (`Division.longMinimum_value`, ...) use. It is stated here, upstream of both. -/
 theorem int64_literals : 2 ^ (64 - 1) - 1 = 9223372036854775807 ∧
     2 ^ (64 - 1) = 9223372036854775808 ∧ 2 ^ 64 - 1 = 18446744073709551615 :=

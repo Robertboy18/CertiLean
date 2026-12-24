@@ -4,27 +4,27 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.IsSome
-import CertiLean.EndToEnd.GetOr0
-import CertiLean.EndToEnd.EmptyByte
+import CertiLeanExamples.IsSome
+import CertiLeanExamples.GetOr0
+import CertiLeanExamples.EmptyByte
 import CertiLeanTest.EndToEnd.ToneOf.Execution
-import CertiLean.EndToEnd.JoinLit.Certified
-import CertiLean.EndToEnd.FlipLoop.Certified
-import CertiLean.EndToEnd.ShiftLoop.Certified
-import CertiLean.EndToEnd.FirstExport.Execution
-import CertiLean.EndToEnd.KeepOpt
-import CertiLean.EndToEnd.MkPair32
-import CertiLean.EndToEnd.WrapOf.Execution
-import CertiLean.EndToEnd.Dispatcher
-import CertiLean.Source.Answer
-import CertiLean.Source.Identity
-import CertiLean.Source.Choose
-import CertiLean.Source.ColorCode
-import CertiLean.Source.Pick
-import CertiLean.Source.IsSome
-import CertiLean.Source.Classify
-import CertiLean.Source.Mixed
-import CertiLean.Source.GetOr0
+import CertiLeanExamples.JoinLit.Certified
+import CertiLeanExamples.FlipLoop.Certified
+import CertiLeanExamples.ShiftLoop.Certified
+import CertiLeanExamples.FirstExport.Execution
+import CertiLeanExamples.KeepOpt
+import CertiLeanExamples.MkPair32
+import CertiLeanExamples.WrapOf.Execution
+import CertiLean.Simulation.Dispatcher
+import CertiLeanExamples.Source.Answer
+import CertiLeanExamples.Source.Identity
+import CertiLeanExamples.Source.Choose
+import CertiLeanExamples.Source.ColorCode
+import CertiLeanExamples.Source.Pick
+import CertiLeanExamples.Source.IsSome
+import CertiLeanExamples.Source.Classify
+import CertiLeanExamples.Source.Mixed
+import CertiLeanExamples.Source.GetOr0
 
 /-!
 # The closed theorems over the fixed runtime

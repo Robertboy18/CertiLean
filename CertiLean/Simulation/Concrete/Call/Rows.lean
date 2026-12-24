@@ -5,13 +5,13 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Source.Header
-import CertiLean.Tactic.Header.UInt16
-import CertiLean.Tactic.Header.UInt32
-import CertiLean.Tactic.Header.UInt64
-import CertiLean.Tactic.Header.USize
-import CertiLean.Tactic.Header.Bool
-import CertiLean.Tactic.Header.FloatCast
-import CertiLean.Tactic.Header.SignedWord
+import CertiLean.Simulation.Rows.UInt16
+import CertiLean.Simulation.Rows.UInt32
+import CertiLean.Simulation.Rows.UInt64
+import CertiLean.Simulation.Rows.USize
+import CertiLean.Simulation.Rows.Bool
+import CertiLean.Contract.Rows.FloatCast
+import CertiLean.Simulation.Rows.SignedWord
 
 /-!
 # The table bodies of the header rows

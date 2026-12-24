@@ -4,16 +4,16 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.CoveredCheck
+import CertiLean.Simulation.Concrete.Body.Covered.Check
 import CertiLean.Simulation.Concrete.Cases.Check
-import CertiLean.Simulation.Concrete.Heap.ResetHeldSteps
+import CertiLean.Simulation.Concrete.Heap.Reset.HeldSteps
 
 /-!
 # The check of the calls and releases before the reuse switch of a reset block
 
 In the body `let y := g m; dec m; jp reusejp z := body; cases f ...` of a `resetjp` join point,
 the call `let`s and the releases between the constructor and literal `let`s and the reuse switch
-meet `ResetHeldReady` (Simulation/Concrete/Heap/ResetHeldSteps.lean). This module computes them:
+meet `ResetHeldReady` (Simulation/Concrete/Heap/Reset/HeldSteps.lean). This module computes them:
 
 * `resetHeldSteps context call token flag masked known held code`: the call `let`s, boxed scalar
   `let`s, releases, `inc`s of owned locals, field projections of owned locals with their `inc`,

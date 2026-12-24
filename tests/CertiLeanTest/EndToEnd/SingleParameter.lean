@@ -4,11 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.EmptyByte
-import CertiLean.EndToEnd.FirstExport.Execution
-import CertiLean.EndToEnd.KeepOpt
+import CertiLeanExamples.EmptyByte
+import CertiLeanExamples.FirstExport.Execution
+import CertiLeanExamples.KeepOpt
 import CertiLeanTest.EndToEnd.ToneOf.Execution
-import CertiLean.EndToEnd.WrapOf.Execution
+import CertiLeanExamples.WrapOf.Execution
 
 /-!
 # The entry of the one-parameter examples
@@ -16,7 +16,7 @@ import CertiLean.EndToEnd.WrapOf.Execution
 The retired `entry_parameter` theorems of `EmptyByte`, `FirstExport`, `KeepOpt` and `ToneOf` and
 `wrapOfEntry_parameter` of `WrapOf` are each the same case analysis of `function_entry1` on a
 lowered function with one by-value parameter, which `FunctionEntry1.singleParameter_readback`
-(EndToEnd/SingleParameter.lean) states once and each use applies in place. The examples below are
+(CertiLeanExamples/SingleParameter.lean) states once and each use applies in place. The examples below are
 their original statements, each one application of that theorem to the module's
 `lowered_parameters` equation and the canonicity of the argument.
 -/

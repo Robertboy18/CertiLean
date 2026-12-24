@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EmitC.ListInduction
 import CertiLean.ToClight.Expr
-import CertiLean.Tactic.LoweringCases
+import CertiLean.Base.LoweringCases
 
 /-!
 # Locality of statement lowering

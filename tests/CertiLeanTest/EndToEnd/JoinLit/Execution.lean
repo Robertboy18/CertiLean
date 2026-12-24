@@ -23,7 +23,7 @@ and its lowering at the entry of `joinLit`'s Clight function: the root runtime i
 at `lexicalRoot` (`AllocationRootRuntimeInvariant.ofFunctionEntryAt`), the exact located root
 `locatedRoot`, and the join environment of the continuation (`joinTarget_of_lookup`,
 `joinTarget_emitJoinPoints`). The result of the call, `joinLit b x` for every Boolean `b` and byte
-`x` at every runtime interface, is `returns` in `EndToEnd.JoinLit.Certified`, from
+`x` at every runtime interface, is `returns` in `CertiLeanExamples.JoinLit.Certified`, from
 `certilean joinLit`.
 -/
 

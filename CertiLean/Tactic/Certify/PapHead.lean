@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.ClosureSteps
+import CertiLean.Tactic.Certify.Closure.Steps
 
 /-!
 # The owned head of a body that partially applies and applies no closure

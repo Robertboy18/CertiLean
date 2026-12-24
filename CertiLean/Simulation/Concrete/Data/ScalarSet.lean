@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Contract.Route.Filled
 import CertiLean.Simulation.Concrete.Data.RefCount
 import CertiLean.Simulation.Call.Field
 import CertiLean.Simulation.Concrete.Data.ScalarSetCall
@@ -634,7 +635,7 @@ as in `scalarSetRecursive`.
 Both located entries are anchored at the same lexical root `root` and the same Clight tail
 `clightTail`, both arbitrary.
 -/
-theorem exists_scalarSetStep
+theorem exists_scalarSetStepFilled
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -694,6 +695,8 @@ theorem exists_scalarSetStep
           directContext lowered.function lowered.stringTable
           functionContinuation loweringState targetLocals targetTemps allocation
           laterMemory sourceJoins laterState next clightTail root ∧
+        FillsSlots objectId (ScalarMask.scalar offset type) allocation sourceState targetMemory
+          allocation laterState laterMemory ∧
         (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
             targetMemory →
           EmbeddedConstructorScalarHeapRelation allocation.embedding laterState.heap
@@ -883,6 +886,12 @@ theorem exists_scalarSetStep
       blockCall childEmission lowering.lowerFunction lowering.lowerArguments
   refine
     ⟨laterMemory, childLocated,
+      fun _ _ partialReads =>
+        (partialReads.scalarSet objectRead (fun _ _ otherLookup =>
+            located.entry.invariant.state.runtime.heapAddressBelow otherLookup)
+          littleStep rfl valueRelated offsetFit
+          (ScalarSetRuntimeLayer.scalarAssignment_of_store
+            (composites := program.composites) offsetFit storedMemory)),
       fun scalars =>
         EmbeddedConstructorScalarHeapRelation.ofScalarSet scalars
           (fun _ _ otherLookup =>
@@ -969,6 +978,101 @@ theorem exists_scalarSetStep
       simulation := resources.toSimulation
       derivation := .successor child.derivation .scalarSet resources
     }⟩
+
+theorem exists_scalarSetStep
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {functionDeclaration : Decl .impure}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {sourceJoins : JoinEnv}
+    (includes : ScalarSetRuntimeLayer.Includes runtime program)
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (littleEndian : primitives.byteOrder = .little)
+    {objectId valueId : FVarId}
+    {wordIndex offset : Nat}
+    {type : Expr}
+    {next : Code .impure}
+    (setterHeader :
+      ∀ {fieldType : ScalarFieldType}, fieldType.supported.expr = type →
+        ScalarSetHeaderClight.HeaderBoundaryCertificate
+          LP64ClightContext.context runtimeHeader fieldType)
+    (offsetFit : 8 * wordIndex + offset < UInt32.size)
+    (aligned :
+      Int.ofNat (8 + 8 * wordIndex + offset) %
+          ScalarSetRuntimeLayer.storeAlignment type =
+        0)
+    {loweringState : ToClight.State}
+    {targetTemps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation}
+    {targetMemory : Memory.State}
+    {sourceState laterState : Runtime.State}
+    {sourceObject sourceValue : Runtime.Value}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    (located :
+      LocatedEntryRelation program runtime projectionIds
+        directContext lowered.function lowered.stringTable
+        functionContinuation loweringState targetLocals targetTemps allocation
+        targetMemory sourceJoins sourceState
+        (.sset objectId wordIndex offset valueId type next) clightTail root)
+    (writable : ScalarAreaWritable allocation sourceState targetMemory objectId)
+    (sourceTyped : SourceStateTyped directContext sourceState)
+    (objectRead :
+      (Runtime.model primitives).read sourceState objectId = some sourceObject)
+    (valueRead :
+      (Runtime.model primitives).read sourceState valueId = some sourceValue)
+    (setStep :
+      (Runtime.model primitives).scalarSet sourceObject wordIndex offset
+        sourceValue type sourceState laterState) :
+    ∃ laterMemory,
+      LocatedEntryRelation program runtime projectionIds
+          directContext lowered.function lowered.stringTable
+          functionContinuation loweringState targetLocals targetTemps allocation
+          laterMemory sourceJoins laterState next clightTail root ∧
+        (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
+            targetMemory →
+          EmbeddedConstructorScalarHeapRelation allocation.embedding laterState.heap
+            laterMemory) ∧
+        ScalarAreaWritable allocation laterState laterMemory objectId ∧
+        SourceStateTyped directContext laterState ∧
+        (∀ reserved : Block → Prop, allocation.embedding.Avoids reserved →
+          targetMemory.PreservesReservedBlocks reserved laterMemory) ∧
+        (∀ {headroom : Nat}, CountsReady headroom allocation sourceState targetMemory →
+          CountsReady headroom allocation laterState laterMemory) ∧
+        (∀ premise, KeepsReplaceStore premise →
+          premise allocation sourceState targetMemory →
+          premise allocation laterState laterMemory) ∧
+        ∀ {resultRelation :
+            ExecResult (Runtime.model primitives) →
+              ClightSemantics.State (clightModel program runtime) → Prop}
+          {sourceResult : ExecResult (Runtime.model primitives)},
+          RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+              directContext LP64ClightContext.context loweringState
+              (Clight1FunctionEntry program runtime) lowered.function
+              executionContinuation targetLocals targetTemps laterMemory
+              sourceJoins laterState next sourceResult clightTail →
+            Nonempty
+              (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+                directContext LP64ClightContext.context loweringState
+                (Clight1FunctionEntry program runtime) lowered.function
+                executionContinuation targetLocals targetTemps targetMemory
+                sourceJoins sourceState
+                (.sset objectId wordIndex offset valueId type next)
+                sourceResult clightTail) := by
+  obtain ⟨a, l, _, rest⟩ :=
+    exists_scalarSetStepFilled (executionContinuation := executionContinuation)
+      includes environment littleEndian setterHeader offsetFit aligned located writable sourceTyped objectRead valueRead setStep
+  exact ⟨a, l, rest⟩
 
 /--
 `sset objectId[wordIndex, offset] : type := valueId; next` extends a writable recursive simulation
@@ -1071,7 +1175,7 @@ of the `uset` from the original entry.
 Both located entries are anchored at the same lexical root `root` and the same Clight tail
 `clightTail`, both arbitrary.
 -/
-theorem exists_usizeSetStep
+theorem exists_usizeSetStepFilled
     {program : CheckedProgram}
     {runtime : Runtime.Interface}
     {primitives : Runtime.Primitives}
@@ -1124,6 +1228,8 @@ theorem exists_usizeSetStep
           directContext lowered.function lowered.stringTable
           functionContinuation loweringState targetLocals targetTemps allocation
           laterMemory sourceJoins laterState next clightTail root ∧
+        FillsSlots objectId (ScalarMask.usize index) allocation sourceState targetMemory
+          allocation laterState laterMemory ∧
         (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
             targetMemory →
           EmbeddedConstructorScalarHeapRelation allocation.embedding laterState.heap
@@ -1304,6 +1410,12 @@ theorem exists_usizeSetStep
       parentCall childEmission lowering.lowerFunction lowering.lowerArguments
   refine
     ⟨laterMemory, childLocated,
+      fun _ _ partialReads =>
+        (partialReads.usizeSet objectRead (fun _ _ otherLookup =>
+            located.entry.invariant.state.runtime.heapAddressBelow otherLookup)
+          runtimeStep indexFit
+          (ScalarSetRuntimeLayer.usizeAssignment_of_store
+            (composites := program.composites) indexFit storedMemory)),
       fun scalars =>
         EmbeddedConstructorScalarHeapRelation.ofUSizeSet scalars
           (fun _ _ otherLookup =>
@@ -1393,6 +1505,93 @@ theorem exists_usizeSetStep
       simulation := resources.toSimulation
       derivation := .successor child.derivation .usizeSet resources
     }⟩
+
+theorem exists_usizeSetStep
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {functionDeclaration : Decl .impure}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {sourceJoins : JoinEnv}
+    (includes : ScalarSetRuntimeLayer.Includes runtime program)
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (setterHeader :
+      USizeSetHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
+        runtimeHeader)
+    {objectId valueId : FVarId}
+    {index : Nat}
+    {next : Code .impure}
+    (indexFit : index < UInt32.size)
+    {loweringState : ToClight.State}
+    {targetTemps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation}
+    {targetMemory : Memory.State}
+    {sourceState laterState : Runtime.State}
+    {sourceObject sourceValue : Runtime.Value}
+    {root : Option LexicalRoot}
+    {clightTail : List Clight.Statement}
+    (located :
+      LocatedEntryRelation program runtime projectionIds
+        directContext lowered.function lowered.stringTable
+        functionContinuation loweringState targetLocals targetTemps allocation
+        targetMemory sourceJoins sourceState
+        (.uset objectId index valueId next) clightTail root)
+    (writable : ScalarAreaWritable allocation sourceState targetMemory objectId)
+    (sourceTyped : SourceStateTyped directContext sourceState)
+    (objectRead :
+      (Runtime.model primitives).read sourceState objectId = some sourceObject)
+    (valueRead :
+      (Runtime.model primitives).read sourceState valueId = some sourceValue)
+    (setStep :
+      (Runtime.model primitives).usizeSet sourceObject index sourceValue
+        sourceState laterState) :
+    ∃ laterMemory,
+      LocatedEntryRelation program runtime projectionIds
+          directContext lowered.function lowered.stringTable
+          functionContinuation loweringState targetLocals targetTemps allocation
+          laterMemory sourceJoins laterState next clightTail root ∧
+        (EmbeddedConstructorScalarHeapRelation allocation.embedding sourceState.heap
+            targetMemory →
+          EmbeddedConstructorScalarHeapRelation allocation.embedding laterState.heap
+            laterMemory) ∧
+        ScalarAreaWritable allocation laterState laterMemory objectId ∧
+        SourceStateTyped directContext laterState ∧
+        (∀ reserved : Block → Prop, allocation.embedding.Avoids reserved →
+          targetMemory.PreservesReservedBlocks reserved laterMemory) ∧
+        (∀ {headroom : Nat}, CountsReady headroom allocation sourceState targetMemory →
+          CountsReady headroom allocation laterState laterMemory) ∧
+        (∀ premise, KeepsReplaceStore premise →
+          premise allocation sourceState targetMemory →
+          premise allocation laterState laterMemory) ∧
+        ∀ {resultRelation :
+            ExecResult (Runtime.model primitives) →
+              ClightSemantics.State (clightModel program runtime) → Prop}
+          {sourceResult : ExecResult (Runtime.model primitives)},
+          RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+              directContext LP64ClightContext.context loweringState
+              (Clight1FunctionEntry program runtime) lowered.function
+              executionContinuation targetLocals targetTemps laterMemory
+              sourceJoins laterState next sourceResult clightTail →
+            Nonempty
+              (RecursiveSimulation.RecursiveBasicBlockSimulation resultRelation
+                directContext LP64ClightContext.context loweringState
+                (Clight1FunctionEntry program runtime) lowered.function
+                executionContinuation targetLocals targetTemps targetMemory
+                sourceJoins sourceState (.uset objectId index valueId next)
+                sourceResult clightTail) := by
+  obtain ⟨a, l, _, rest⟩ :=
+    exists_usizeSetStepFilled (executionContinuation := executionContinuation)
+      includes environment setterHeader indexFit located writable sourceTyped objectRead valueRead setStep
+  exact ⟨a, l, rest⟩
 
 /--
 `uset objectId[index] := valueId; next` extends a writable recursive simulation of `next` for

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Heartbeats
+import CertiLean.Base.Heartbeats
 
 /-!
 # A step with a heartbeat account of its own
@@ -20,7 +20,7 @@ error.
 The attempts of the step and the kernel's checks share its limit (`certified.sharedHeartbeats`), which
 is never above the limit that the step starts under (`ownLimit`). As every limit of heartbeats, it is
 checked where the elaboration checks it and after each check of certify's, so a step can pass it, by no
-fixed bound (`Tactic/Heartbeats.lean`).
+fixed bound (`Base/Heartbeats.lean`).
 -/
 
 namespace CertiLean.Tactic.Certify

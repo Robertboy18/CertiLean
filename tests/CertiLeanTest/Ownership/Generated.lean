@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.FieldOf.Source
-import CertiLean.Source.Ownership.Covered
+import CertiLeanExamples.FieldOf.Source
+import CertiLean.Simulation.Ownership.Covered
 import CertiLean.Source.Ownership.Tree
 import CertiLean.Source.Ownership.Typed
 import CertiLeanTest.Heap.OwnedCall.Source

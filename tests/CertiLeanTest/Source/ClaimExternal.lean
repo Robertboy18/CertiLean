@@ -5,11 +5,11 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Source.ClaimExternal
-import CertiLean.Source.Claim.Object
+import CertiLean.EndToEnd.Claim.Object
 import CertiLean.Simulation.Concrete.Layers.RefCountFunctional
-import CertiLean.EndToEnd.KeepOpt
-import CertiLean.EndToEnd.FirstExport.Execution
-import CertiLean.EndToEnd.Dispatcher
+import CertiLeanExamples.KeepOpt
+import CertiLeanExamples.FirstExport.Execution
+import CertiLean.Simulation.Dispatcher
 import CertiLean.Tactic.Axioms
 
 /-!

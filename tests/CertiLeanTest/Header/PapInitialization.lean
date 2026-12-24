@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLeanTest.Header.ExternalCallTotal
 import CertiLeanTest.Header.SharedApplication
-import CertiLean.Runtime.Header.Inline.CallSitePap
+import CertiLean.Simulation.Header.Inline.CallSitePap
 import CertiLean.Simulation.Concrete.UnsignedToNat
 
 /-!

@@ -9,7 +9,7 @@ import CertiLean.Tactic.Decide.Link
 import CertiLean.Tactic.Certify.ImportedIdentity
 import CertiLean.Tactic.Certify.Record
 import CertiLean.EndToEnd.Closing.StoredReader
-import CertiLean.Tactic.Certify.PublicationPath
+import CertiLean.Tactic.Certify.Publication.Path
 
 /-!
 # Recordings and certificates of imported declarations
@@ -326,6 +326,20 @@ def forwardingSite (f : Name) (linkLimit? : Option Nat := none) :
   let (f, spec, recording) ← checkedRecording f linkLimit?
   Forward.buildSite f (spec ++ `certified) recording
 
+/-- Both searches use the same source and bridge checks. A reason to omit the total
+keeps the call route from preempting a refinement of the recorded body. -/
+private def certifyBody (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool))
+    (linkLimit? : Option Nat) (refinementOnly : Bool) : DecisionM Certified := do
+  let (f, spec, recording) ← checkedRecording f linkLimit?
+  let reason ← if refinementOnly then pure (some "requested an LCNF refinement")
+    else noTotalReason? spec
+  let result ← certifyRecorded f recording (← constructorCounts f) (← optionParameter f)
+    closeResidual? reason
+  -- A ground constant can have a ground claim without a theorem about an LCNF body.
+  if refinementOnly && !(← getEnv).contains (spec ++ `certified.refines) then
+    reject "S (selection)" s!"{spec}: the {result.fragment} route produced no LCNF refinement"
+  return result
+
 /-- The certification of the declaration `f` of an imported module: `certifyRecorded` (with the
 constructor counts, the `Option` parameter test, the tactic `closeResidual?` for residual goals
 and the reason for no `total` of `f`, as `certifyDeclaration` passes them) on the recording
@@ -335,9 +349,12 @@ is of the current module, or `recordImported` fails (its message), and when the 
 the size limit (`Size.tooLarge?`). -/
 def certifyImported (f : Name) (closeResidual? : Option (MVarId → TermElabM Bool) := none)
     (linkLimit? : Option Nat := none) :
-    DecisionM Certified := do
-  let (f, spec, recording) ← checkedRecording f linkLimit?
-  certifyRecorded f recording (← constructorCounts f) (← optionParameter f) closeResidual?
-    (← noTotalReason? spec)
+    DecisionM Certified :=
+  certifyBody f closeResidual? linkLimit? false
+
+/-- Request a refinement of the impure LCNF of an imported declaration, even when a
+proof of its Lean result would normally be selected first. -/
+def certifyRefinement (f : Name) (linkLimit? : Option Nat := none) : DecisionM Certified :=
+  certifyBody f none linkLimit? true
 
 end CertiLean.Tactic.Certify.Imported

@@ -7,8 +7,8 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Verdict.State
 import CertiLean.Tactic.Certify.Verdict.Claims
 import CertiLean.Tactic.Certify.JoinedModule
-import CertiLean.Tactic.Certify.ScalarPrefix
-import CertiLean.Tactic.Certify.JoinData
+import CertiLean.Tactic.Certify.Scalar.Prefix
+import CertiLean.Tactic.Certify.Join.Data
 
 /-!
 # The claim of the join route with call `let`s

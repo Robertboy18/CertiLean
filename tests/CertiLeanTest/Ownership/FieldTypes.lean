@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.FieldTypes
+import CertiLean.Contract.Ownership.FieldTypes
 
 /-!
 # An instance of the field types of the heap
@@ -12,7 +12,7 @@ A type `P` with one constructor `P.mk` (tag 0) of one object field of type `S` (
 field and one scalar byte), and `S` with one
 constructor `S.mk` (tag 0) without fields (`pairLayouts`, `pairFields`). `pairState` is the empty
 state after the allocation of `P.mk S.mk` at address 0. Each theorem below is one instance of a
-general theorem of `CertiLean.Source.Ownership.FieldTypes`, with its premises:
+general theorem of `CertiLean.Contract.Ownership.FieldTypes`, with its premises:
 
 * `pair_allocation`: `HeapTyped.constructorAllocation` at the empty typing gives a typing of
   `pairState` at which the cell is of `DeepAt` at `P`.

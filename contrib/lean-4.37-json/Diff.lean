@@ -1,6 +1,8 @@
 import P
 import Q
 import Lean.Data.Json
+
+/-! # Comparing parser results on JSON inputs -/
 open Lean
 def checkOne (s : String) : IO Unit := do
   match Json.parse s, CheckedJson.parse s with

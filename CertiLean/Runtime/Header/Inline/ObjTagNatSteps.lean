@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
-import CertiLean.Tactic.ClightSteps
+import CertiLean.CompCert.V318.Semantics.StepTactic
 
 /-!
 # The step sequence of `lean_obj_tag_nat`

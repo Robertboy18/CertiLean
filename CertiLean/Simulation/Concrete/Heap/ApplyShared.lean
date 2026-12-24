@@ -5,9 +5,9 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Heap.ApplyContract
-import CertiLean.Runtime.ClosureApplication.Shared
-import CertiLean.Runtime.Contract.Increment
-import CertiLean.Simulation.Concrete.Heap.CoveredRun
+import CertiLean.Source.ClosureApplication.Shared
+import CertiLean.Simulation.Contract.Increment
+import CertiLean.Simulation.Concrete.Heap.Covered.Run
 import CertiLean.Source.Ownership.Final
 import CertiLean.Source.Ownership.ResetEntry
 

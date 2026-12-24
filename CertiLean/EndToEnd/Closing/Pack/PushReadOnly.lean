@@ -1,8 +1,8 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.GroundString
-import CertiLean.Tactic.Certify.ArrayPersistent.PushMemory
+import CertiLean.EndToEnd.Closing.Ground.String
+import CertiLean.EndToEnd.Certify.ArrayPersistent.PushMemory
 
 /-! # The copying runtime preserves static read-only objects -/
 

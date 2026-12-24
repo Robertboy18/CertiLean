@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.Semantics.Rebase
-import CertiLean.Runtime.Header.Inline.CallSiteOwned
+import CertiLean.Simulation.Header.Inline.CallSiteOwned
 
 /-!
 # Runs of the bodies of `lean.h` to a postcondition

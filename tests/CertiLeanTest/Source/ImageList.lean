@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Claim.ImageCount
+import CertiLean.Simulation.Claim.ImageCount
 import CertiLean.Tactic.Axioms
 
 /-!

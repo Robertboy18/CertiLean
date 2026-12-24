@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.IntDivisionBig
+import CertiLean.Contract.Rows.Int.DivisionBig
 import CertiLeanTest.Header.IntDivisionSmall
 import CertiLeanTest.Header.IntArithBig
 import CertiLean.Tactic.Axioms

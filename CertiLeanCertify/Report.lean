@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Assumption
-import CertiLean.Tactic.Header.Domain
+import CertiLean.Contract.Rows.Domain
 import CertiLeanCertify.Blockers
 import CertiLeanCertify.Claim
 import CertiLeanCertify.ClosureRuns
@@ -123,6 +123,22 @@ def nameText : Name → String
           "«" ++ s.foldl (fun acc c =>
             acc ++ if c == '\\' || c == '»' then "\\" ++ c.toString else charText c) "" ++ "»"
       | .anonymous => ""
+
+/-- The domain of the additional claim in the plain report. -/
+def ClosureWorldDomain.text (domain : ClosureWorldDomain) : String :=
+  s!"{nameText domain.claim} in {nameText domain.world}" ++
+    (if domain.adapted then " (adapted bridge)" else "") ++
+    s!" over [{", ".intercalate (domain.functions.map nameText)}]. {ClosureWorldDomain.scope} " ++
+    s!"Requires {", ".intercalate ClosureWorldDomain.premises.toList}."
+
+/-- Component arrays preserve each name independently of its display string. -/
+def ClosureWorldDomain.json (domain : ClosureWorldDomain) : Json :=
+  Json.mkObj [("claim", toJson domain.claim.toString), ("claimComponents", nameComponents domain.claim),
+    ("world", toJson domain.world.toString), ("worldComponents", nameComponents domain.world),
+    ("functions", toJson (domain.functions.map toString)),
+    ("functionComponents", toJson (domain.functions.map nameComponents)),
+    ("scope", toJson ClosureWorldDomain.scope), ("premises", toJson ClosureWorldDomain.premises),
+    ("adapted", toJson domain.adapted)]
 
 /-- The order of the report: by `Name.toString`, and by `nameText` between names that print the
 same. -/
@@ -250,12 +266,16 @@ structure Entry where
   then that claim is among `listedPremises` when the certification added it. The plain report names
   the theorem after the reached claim, the JSON report has it in the field `theorems`. -/
   staticClaim? : Option Name := none
+  /-- The counted theorem supplying the premises beside the original verdict, when selected. -/
+  countedClaim? : Option Name := none
   /-- What the claims of a certified function assume about the runs of the functions of closures,
   each read off its statement (`closureRunRows`): the closures that the module gets from elsewhere,
   as from the arguments, apart from those that it builds itself. A hypothesis of a route that names
   it as a premise too (`namedRunPremises`) is in both. The plain report prints them in the lines
   `  closures run (roles): ...` (`closureRunLines`), the JSON report in the field `closuresRun`. -/
   closuresRun : Array ClosureRunRow := #[]
+  /-- A separate theorem for calls restricted to the closures of a checked module. -/
+  closureWorld? : Option ClosureWorldDomain := none
   /-- The stated assumptions (`@[certilean_assumption]`, `Assumption.assumptionsIn`) that occur in
   the statements of the theorems of a certified function (every claim the report lists and every
   theorem that its certification added to the certifying environment, `addedTheorems`: the claims
@@ -539,11 +559,13 @@ def Entry.line (entry : Entry) : String :=
           let first := ((reason.splitOn "\n").headD "").trimAscii.toString
           s!" (return theorem failed: {printable first})"
         | none => ""
-      s!"certified {name}: {nameText certified.refines}\
+      let counted := (entry.countedClaim?.map fun n => s!"{nameText n}, ").getD ""
+      s!"certified {name}: {counted}{nameText certified.refines}\
         {match entry.reached? with | some reached => s!", {nameText reached}" | none => ""}\
         {match entry.trees? with | some trees => s!", {nameText trees}" | none => ""}\
         {match entry.filledClaim? with
-          | some (filled, _) => if filled == certified.refines then "" else s!", {nameText filled}"
+          | some (filled, _) => if filled == certified.refines || entry.countedClaim? == some filled
+              then "" else s!", {nameText filled}"
           | none => ""}\
         {match entry.staticClaim? with | some statics => s!", {nameText statics}" | none => ""}\
         {match certified.returns? with | some returns => s!", {nameText returns}" | none => ""}\
@@ -591,7 +613,9 @@ def Entry.listedLines (entry : Entry) : Array String :=
   entry.listedPremises.flatMap fun (role, claim, premises?) =>
     match premises? with
     | some premises =>
-        let rest := premises.map (s!"    {role} premise: {·}") ++
+        let domain := if role == "built" then
+          #[s!"    {role} domain: {ArgumentDomain.builtMemories.text}"] else #[]
+        let rest := domain ++ premises.map (s!"    {role} premise: {·}") ++
           (entry.listedRun? claim).toArray.map (s!"    {role} {initializersText ·}") ++
           (entry.listedScope? claim).toArray.map (s!"    {role} scope: {·}")
         if rest.isEmpty then #[] else #[s!"  {role} claim: {nameText claim}"] ++ rest
@@ -607,6 +631,7 @@ def Entry.claimText (entry : Entry) : Array String :=
   claimLines entry.premises entry.domains entry.bridge? entry.classified ++
     (entry.filledClaim?.map (initializersLines ·.2)).getD #[] ++
     closureRunLines entry.closuresRun ++
+    (entry.closureWorld?.toArray.map fun d => s!"  domain: {d.text}") ++
     entry.assumptions.map (s!"  assumption: {·}") ++ scopeLines entry.level1Scope ++
     initialLines entry.level1Scope ++ reachedLines entry.reachedMemories? ++
     layoutLines entry.layouts ++ parameterLines entry.parameterLayouts
@@ -663,6 +688,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
           if cells.isEmpty then [] else [("initializersRun", toJson (cells.map toString))]
       | none => []) ++
     closureRunFields entry.closuresRun ++
+    (entry.closureWorld?.toList.map fun d => ("closureWorld", d.json)) ++
     (if entry.assumptions.isEmpty then []
       else [("assumptions", toJson (entry.assumptions.map toString))]) ++
     layoutFields entry.layouts ++ parameterFields entry.parameterLayouts ++
@@ -678,7 +704,10 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
       else [("listedClaims", Json.arr (entry.listedPremises.map fun (role, claim, premises?) =>
         Json.mkObj ([("role", toJson role), ("theorem", toJson claim.toString)] ++
           (match premises? with
-          | some premises => [("premises", toJson premises)]
+          | some premises => [("premises", toJson premises)] ++
+              (if role == "built" then
+                [("argumentDomains", toJson #[ArgumentDomain.builtMemories.name]),
+                 ("domains", toJson #[ArgumentDomain.builtMemories.text])] else [])
           | none => [("claim", toJson "unclassified")]) ++
           ((entry.listedRun? claim).map fun cells =>
             ("initializersRun", toJson (cells.map toString))).toList ++
@@ -700,9 +729,11 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
         ("nameComponents", nameComponents entry.name), ("status", "certified"),
         ("fragment", certified.fragment),
         ("level1Scope", entry.level1Scope),
-        ("theorems", toJson ((#[certified.refines] ++ entry.reached?.toArray ++
+        ("theorems", toJson ((entry.countedClaim?.toArray ++ #[certified.refines] ++
+          entry.reached?.toArray ++
           entry.trees?.toArray ++
-          (entry.filledClaim?.toArray.map (·.1)).filter (· != certified.refines) ++
+          (entry.filledClaim?.toArray.map (·.1)).filter
+            (fun n => n != certified.refines && entry.countedClaim? != some n) ++
           entry.staticClaim?.toArray ++
           certified.returns?.toArray ++
           certified.returnsAtCalls?.toArray).map toString)),

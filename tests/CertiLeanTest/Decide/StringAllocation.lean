@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Simulation.Concrete.Layers.StringAllocation
-import CertiLean.Source.Claim.Fresh
+import CertiLean.Simulation.Claim.Fresh
 
 /-!
 # `lean_mk_string_unchecked` on a generated literal

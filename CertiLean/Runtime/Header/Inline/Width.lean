@@ -22,7 +22,7 @@ The lemmas of the widths promoted to `int` (`bits < 32`: `uint8_t`, `uint16_t`) 
 arithmetic of the concrete model on the zero-extended values (`Concrete.Word32`,
 `Concrete.FixedWidth`) to the Lean operations (`add_toUInt32`, …, `signedShiftRight_toUInt32`), and
 those of every width relate the bit vectors to the comparisons (`ult_toBitVec`, `ule_toBitVec`).
-They are proved once, over the width; the `header_simp` lemmas of `Tactic.Header.Word` are their
+They are proved once, over the width; the `header_simp` lemmas of `Simulation.Rows.Word` are their
 instances.
 -/
 

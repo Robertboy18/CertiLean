@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanTest.Header.ExternalCallTotal
-import CertiLean.Runtime.Header.Inline.CallSiteRelease
+import CertiLean.Simulation.Header.Inline.CallSiteRelease
 
 /-!
 # NON-VACUITY of the call of `lean_array_to_list` as an owned-call step

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.RunCases
+import CertiLean.EndToEnd.Closing.Run.Cases
 import CertiLean.Simulation.Concrete.Body.RunClosed
 import CertiLean.Simulation.Concrete.Body.RunValidate
 import CertiLean.Simulation.Concrete.Body.StaticsRunCases

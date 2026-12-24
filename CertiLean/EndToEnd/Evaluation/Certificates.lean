@@ -5,9 +5,9 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Program.Certificate
-import CertiLean.Tactic.Kernel
-import CertiLean.Tactic.Quote.LCNF
-import CertiLean.Tactic.Quote.Surface
+import CertiLean.Base.Kernel
+import CertiLean.Quote.LCNF
+import CertiLean.Quote.Surface
 
 /-!
 # Generic certificate constructors

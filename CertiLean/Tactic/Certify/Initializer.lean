@@ -1,9 +1,9 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.Tactic.Certify.ArrayModule
-import CertiLean.Tactic.Certify.CountedRead
-import CertiLean.Tactic.Certify.OnceInitObjectNested
+import CertiLean.Tactic.Certify.Array.Module
+import CertiLean.Tactic.Certify.Counted.Read
+import CertiLean.Tactic.Certify.Once.InitObjectNested
 
 /-! # Checking an initializer as the entry point of a private module -/
 

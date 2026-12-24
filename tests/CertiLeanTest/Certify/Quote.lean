@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import Lean.Compiler.LCNF.PhaseExt
 import Lean.Meta.Check
 import Lean.Meta.Eval
-import CertiLean.Tactic.Quote.LCNF
+import CertiLean.Quote.LCNF
 
 /-!
 # Tests for the impure LCNF quoter

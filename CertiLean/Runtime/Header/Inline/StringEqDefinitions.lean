@@ -30,7 +30,7 @@ The CompCert 3.18 Clight of the Lean 4.37.0 runtime-header functions behind the 
 The temporaries are listed newest first, as in `fn_temps`, and the `skip`s of `SimplExpr`'s
 `makeseq`, which the exporters do not print, are kept (`Clight.Statement.makeSeq`).
 `lean_string_dec_eq` calls `lean_string_eq` into its own `_t'1` (`decTemporary`) and returns it.
-This module holds definitions only; `Tactic.Header.StringEq` states their executions.
+This module holds definitions only; `CertiLean.Contract.Rows.StringEq` states their executions.
 
 * `eqFunction`: `lean_string_eq`, with the condition `sameObject` (`s1 == s2`, a pointer
   comparison), the size calls and comparison (`sizeCalls`, `sameSize`) and the call of the slow

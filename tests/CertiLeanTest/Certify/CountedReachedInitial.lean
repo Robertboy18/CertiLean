@@ -3,8 +3,8 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.CountedInitial
-import CertiLean.EndToEnd.Closing.CountedReachedInitial
+import CertiLean.EndToEnd.Closing.Counted.Initial
+import CertiLean.EndToEnd.Closing.Counted.ReachedInitial
 import CertiLeanTest.Certify.ContractModule
 
 /-!

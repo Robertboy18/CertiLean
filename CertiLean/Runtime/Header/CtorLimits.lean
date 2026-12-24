@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Impure.Ready
-import CertiLean.Runtime.Header.Constants
+import CertiLean.EmitC.Header.Constants
 
 /-!
 # Constructor limits of `lean_alloc_ctor`
@@ -15,7 +15,7 @@ import CertiLean.Runtime.Header.Constants
 and that header sets these macros to 243, 255 and 1023. Lean's emitter passes
 `sizeof(size_t)*usize + ssize` as `scalar_sz`, which is `8 * usize + ssize` on LP64. This module
 relates the limits of `RuntimeLimits.lean64` to the generated record `constants` of
-`Runtime.Header.Constants`:
+`EmitC.Header.Constants`:
 
 * `runtimeLimits_lean64`: the tag bound and the exclusive field and scalar-byte bounds of
   `RuntimeLimits.lean64` are the fields `maxCtorTag`, `maxCtorFields` and `maxCtorScalarsSize` of

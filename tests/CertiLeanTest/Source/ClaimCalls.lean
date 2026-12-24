@@ -7,8 +7,8 @@ Authors: Robert Joseph George
 import CertiLean.Source.ClaimCalls
 import CertiLean.Source.ClaimExternal
 import CertiLean.Runtime.Header.Inline.CallSite
-import CertiLean.Tactic.Header.ClaimCalls
-import CertiLean.Tactic.Header.UInt32
+import CertiLean.Contract.Rows.ClaimCalls
+import CertiLean.Simulation.Rows.UInt32
 import CertiLean.Tactic.Axioms
 
 /-!

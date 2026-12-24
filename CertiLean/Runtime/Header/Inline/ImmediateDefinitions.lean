@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.Header.Inline.ObjectTagDefinitions
-import CertiLean.Runtime.Header.Inline.OriginalScalar
+import CertiLean.Runtime.Header.Inline.Original.Scalar
 import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
 
 /-!

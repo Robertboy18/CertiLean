@@ -1,17 +1,17 @@
 # `certified_decide` on the goals of corpus.json
 
-Written by `run.py` from results.json, at commit 41802623e87773181f70f3e22334fa32d4f9252c, at the default maxHeartbeats 200000.
+Written by `run.py` from results.json, at commit 249ced914e08d1d06bbfed87b617e1f88525e973, at the default maxHeartbeats 200000.
 
-| Upstream file | Goals | Proved | Run route | Kernel route | Not proved |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `rangePolymorphic` | 75 | 75 | 0 | 75 | 0 |
-| `sint_conversions` | 20 | 20 | 12 | 8 | 0 |
-| `array_isEqvAux` | 11 | 11 | 0 | 11 | 0 |
-| `1985` | 8 | 0 | 0 | 0 | 8 |
-| `trivial_uint` | 5 | 5 | 4 | 1 | 0 |
-| `string_slice` | 3 | 3 | 0 | 3 | 0 |
-| `11773` | 2 | 2 | 0 | 2 | 0 |
-| **Total** | **124** | **116** | **16** | **100** | **8** |
+| Upstream file | Goals | Proved | Direct | Symbolic | Run (C) | Kernel (C) | Not proved |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `rangePolymorphic` | 75 | 75 | 5 | 0 | 0 | 70 | 0 |
+| `sint_conversions` | 20 | 20 | 12 | 0 | 0 | 8 | 0 |
+| `array_isEqvAux` | 11 | 11 | 10 | 0 | 0 | 1 | 0 |
+| `1985` | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| `trivial_uint` | 5 | 5 | 4 | 0 | 0 | 1 | 0 |
+| `string_slice` | 3 | 3 | 0 | 0 | 0 | 3 | 0 |
+| `11773` | 2 | 2 | 2 | 0 | 0 | 0 | 0 |
+| **Total** | **124** | **116** | **33** | **0** | **0** | **83** | **8** |
 
 | Goal | Statement | Result |
 | --- | --- | --- |

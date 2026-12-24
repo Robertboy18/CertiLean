@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Data.ScalarAlloc
+import CertiLean.Contract.Route.Filled
 
 /-!
 # The scalar heap relation across a pending constructor
@@ -235,6 +235,43 @@ theorem scalarHeap_assignLocal
         (relation.sourceHeapBelow address object lookup)
         (same ▸ destinationLocal))
     assignment
+
+
+theorem freshValid
+    (p : PendingConstructorRelationCore ids composites locals baseAllocation allocation
+      baseState sourceState sourceResult info sourceArguments targetResult initialized memory) :
+    memory.validBlock baseAllocation.targetNext := by
+  have below : baseAllocation.sourceNext < baseAllocation.extend.sourceNext := by
+    simp [BlockAllocation.extend]
+  have lt := allocation.embedding.maps_below
+    (show baseAllocation.sourceNext < allocation.sourceNext by rw [p.sourceNext_eq_extend]; exact below)
+  rw [p.allocationExtension.toBlock_eq below, BlockAllocation.extend_new] at lt
+  unfold Memory.State.validBlock
+  rwa [p.targetNext_eq]
+
+theorem initialized_fieldAssignment {assigned : Memory.State} {v : Value}
+    (p : PendingConstructorRelationCore ids composites locals baseAllocation allocation
+      baseState sourceState sourceResult info sourceArguments targetResult initialized memory)
+    (reads : ScalarReads (.initial info.ssize) sourceArguments (List.replicate info.usize 0)
+      (List.replicate info.ssize 0) memory baseAllocation.targetNext)
+    (inside : initialized < sourceArguments.length)
+    (assignment : Memory.assign composites ids.objectPointerType memory baseAllocation.targetNext
+      (Layout.constructorObjectFieldOffset initialized) .full v assigned) :
+    ScalarReads (.initial info.ssize) sourceArguments (List.replicate info.usize 0)
+      (List.replicate info.ssize 0) assigned baseAllocation.targetNext := by
+  have fit : initialized < 256 := by
+    have h := inside
+    rw [p.arity] at h
+    simpa [RuntimeLimits.lean64] using Nat.lt_trans h p.readiness.2.1
+  constructor
+  · intro i w found known
+    rw [Memory.State.load_store_other_same_block (objectFieldAssignment_store fit assignment)
+      (by left; simp only [Memory.chunkSize, Int.ofNat_eq_natCast]; omega)]
+    exact reads.word i w found known
+  · intro i b found known
+    rw [Memory.State.load_store_other_same_block (objectFieldAssignment_store fit assignment)
+      (by left; simp only [Memory.chunkSize, Int.ofNat_eq_natCast]; omega)]
+    exact reads.byte i b found known
 
 end PendingConstructorRelationCore
 

@@ -9,7 +9,7 @@ import CertiLean.Tactic.Certify.Linked
 import CertiLean.CompCert.V318.Concrete.Link
 import CertiLean.EndToEnd.Closing.Link
 import CertiLean.Tactic.Certify.RecordingOf
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # The caller module of the linking tests

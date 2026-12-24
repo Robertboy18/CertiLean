@@ -8,7 +8,7 @@ import CertiLean.EmitC.NameBytes
 import CertiLean.EmitC.Mangle
 import CertiLean.EmitC.Surface
 import CertiLean.Impure.Ready
-import CertiLean.Tactic.LoweringCases
+import CertiLean.Base.LoweringCases
 import Lean.Compiler.LCNF.SimpleGroundExpr
 
 /-!

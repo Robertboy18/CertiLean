@@ -3,9 +3,9 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosureWorld
+import CertiLean.EndToEnd.Closing.Closure.World
 import CertiLean.Simulation.Concrete.Data.GeneratedClosures
-import CertiLean.Tactic.Certify.RouteReady
+import CertiLean.Tactic.Certify.Route.Ready
 
 /-!
 # At nesting depth 0 no closure is applied
@@ -232,7 +232,7 @@ theorem AppliesFirst.not_returning {program : CheckedProgram} {function : Clight
 `RouteForeignClosures`**, when the call starts in a state that some memory holds under the counts and
 the tie of the route (`ready`) with some C arguments (`related`): at depth 0 the C function of the
 called name does not return. -/
-theorem AppliesFirst.not_foreignClosures {need : RouteNeeds}
+theorem AppliesFirst.not_foreignClosures {need : RouteConfig}
     (tied : (need.drops || need.closures) = true) {externs : Bool} {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers} {codes : Name → Concrete.Value}
     {built : List Name} {call : SourceCalls} {name : Name} {arguments : List SourceValue}
@@ -264,7 +264,7 @@ theorem AppliesFirst.not_foreignClosures {need : RouteNeeds}
 an application**: a relation with one call of this function, from a state that some memory holds, does
 not meet `RouteForeignClosures`. The calls of the world at each depth meet
 `RouteForeignClosuresAt` (`World.closuresRun`). -/
-theorem World.not_foreignClosures {need : RouteNeeds} {externs : Bool} {program : CheckedProgram}
+theorem World.not_foreignClosures {need : RouteConfig} {externs : Bool} {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     (w : World need (externBase externs (routeBase program)) program projectionIds)
     {f : RouteFunction}

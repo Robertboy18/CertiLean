@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.KeepOpt.Source
+import CertiLeanExamples.KeepOpt.Source
 import CertiLean.Runtime.ReuseCells
 import CertiLean.Source.Ownership.Holds
 import CertiLean.Source.Ownership.Initial

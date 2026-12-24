@@ -3,8 +3,8 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Source.Ownership.TypedContract
-import CertiLean.Source.Ownership.TypedVerdict
+import CertiLean.Contract.Ownership.TypedContract
+import CertiLean.Contract.Ownership.TypedVerdict
 import CertiLeanTest.Ownership.CasesLayout
 import CertiLeanTest.Ownership.JoinTyped
 

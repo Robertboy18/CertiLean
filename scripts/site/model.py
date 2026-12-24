@@ -14,7 +14,7 @@ import re
 
 # The categories of census-match.py, in the order the site shows them, with their labels.
 CATEGORIES = ("green", "initializers", "assumed", "conditional", "red", "missing", "unreported", "nocode", "gone", "libm")
-# The names that can never be proved: they are listed once, on their own page, and are in no other count.
+# Excluded names have their own page and do not enter the percentages.
 NEVER = ("nocode", "gone", "libm")
 SHORT = {
     "green": "green",
@@ -22,9 +22,9 @@ SHORT = {
     "assumed": "green under stated assumptions",
     "conditional": "conditional",
     "red": "red",
-    "nocode": "can never be proved: no code of its own",
-    "gone": "can never be proved: not in Lean {lean}",
-    "libm": "can never be proved: a function of the C mathematics library",
+    "nocode": "no separate emitted function",
+    "gone": "absent from Lean {lean}",
+    "libm": "system math library function",
     "missing": "not in its module's report",
     "unreported": "not measured",
 }
@@ -34,15 +34,13 @@ LONG = {
     "assumed": "certified under one or more registered assumptions",
     "conditional": "certified under premises that are left, or with an unclassified claim",
     "red": "not certified yet",
-    "nocode": "the module's compiled code has no declaration of its own for it, so there is no C of its own to "
-              "check; where it is inlined, its code is part of its callers' C",
+    "nocode": "Lean {lean} emits no separate function for this name. Inlined code is part of its callers’ C",
     "gone": "the name does not exist in Lean {lean}, so there is nothing to check",
-    "libm": "the function is opaque in Lean, and its code is in the C mathematics library of the system (sin, exp, "
-            "floor and the like), so there is neither a Lean definition nor C from Lean to compare",
+    "libm": "Lean calls the system math library for these functions. This census checks code emitted by Lean",
     "missing": "certify completed the module's report, and the name is not in it",
     "unreported": "the module's report is missing or went over the time limit",
 }
-# Columns of the tables: one per category that can be proved, with the two unmeasured ones together.
+# Columns of the tables: one per eligible category, with the two unmeasured ones together.
 COLUMNS = (("green", ("green",)), ("initializers", ("initializers",)),
            ("assumed", ("assumed",)), ("conditional", ("conditional",)),
            ("red", ("red",)), ("unmeasured", ("missing", "unreported")))
@@ -129,7 +127,7 @@ def column_counts(rows):
 
 
 class Census:
-    """The rows of one census, with every count the pages show in `facts`. `rows` are the names that can be proved:
+    """The rows of one census, with every count the pages show in `facts`. `rows` are the eligible names.
     every count and percentage is of these. `never` are the others, counted per reason only."""
 
     def __init__(self, rows):
@@ -268,7 +266,7 @@ def decide_facts(repo):
     # A run with --resume writes its results as it goes: use them only when every goal has one.
     if goals and all(g["id"] in outcome for g in goals):
         proved = [g for g in goals if outcome.get(g["id"], {}).get("outcome") == "proved"]
-        # A goal that can never be proved is in no count but its own.
+        # Count excluded goals separately.
         never = [g for g in goals if g.get("expected") == "impossible"]
         goals = [g for g in goals if g not in never]
         proved = [g for g in proved if g in goals]

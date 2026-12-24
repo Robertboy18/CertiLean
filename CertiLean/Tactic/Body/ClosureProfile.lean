@@ -3,11 +3,11 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosureHeader
-import CertiLean.Tactic.Body.Profile
+import CertiLean.EndToEnd.Closing.Closure.Header
+import CertiLean.EndToEnd.Body.Profile
 import CertiLean.Simulation.Concrete.Layers.ClosureApplication
 import CertiLean.Simulation.Concrete.Layers.ClosureDepth
-import CertiLean.Runtime.ClosureApplication.Shared
+import CertiLean.Source.ClosureApplication.Shared
 
 /-!
 # The profile of the body validator for bodies that apply closures

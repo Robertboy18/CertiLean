@@ -55,6 +55,12 @@ Lean's compiler turns a definition into impure LCNF (its last intermediate form)
 
 `lake exe certify <Module>` does this for every function of a module and prints one verdict per function.
 
+For an imported function, `certilean f for_refinement` requests the proof that the C body
+refines its impure LCNF, even when the default search finds a proof of the Lean result first.
+For example, `certilean Nat.toUInt64 for_refinement` produces `Nat.toUInt64.certified.refines`
+for the conversion of tagged naturals below `2^63`. Use separate files to check both forms
+since they populate the same certificate namespace.
+
 After certification, you can request a reached claim under its argument assumption
 when the report selects a different claim. For example,
 
@@ -129,7 +135,7 @@ Every result is at one of three levels, and we count them separately (`CertiLean
 
 | Entry point | Proof path |
 | --- | --- |
-| `certified_decide +fast` | Lean decision → rewriting and kernel reduction → proof of the proposition, with no claim about C code |
+| `certified_decide +fast` | Lean decision → direct or symbolic evaluation or rewriting → proof of the proposition, with no claim about C code |
 | `certified_decide` | Lean decision → Lean's kernel evaluates it → proof of the proposition; when that gives none, the path of the next row |
 | `certified_decide (share := 0)` | Lean decision → compiler → emitted C → Clight certificates → proof of the proposition |
 | [`certified_decide +complete`](MetaAsm/README.md) | Clight decision → supplied C entry and checked compilation → proposition and x86-64 exit status 1 |
@@ -157,7 +163,7 @@ reaches its limit, the tactic proves `p` from two Clight claims, on one of two r
   by unfolding. `certify` proves that the C function of `g` terminates and computes `g` for
   every input. The kernel checks one run of that C function on the literals, from the initial
   memory of the program, which returns `true`.
-  [`Replay.of_checkRounds`](CertiLean/EndToEnd/Replay.lean) gives `p`. The kernel does not
+  [`Replay.of_checkRounds`](CertiLean/Contract/Replay.lean) gives `p`. The kernel does not
   evaluate `decide p`. A run that returns `false` refutes `p`.
 - **Kernel route.** When `p` has no such literal, `g` has no level-3 certificate, or the run
   fails (stuck, out of rounds or heartbeats, no Boolean result, rejected by the kernel), the root
@@ -192,9 +198,12 @@ the list. The assembly entry point keeps the original root.
 
 Use `certified_decide (share := 0)` to check what the compiler emitted. It skips the first kernel
 evaluation, so its proof comes from the C code. If you only need a
-proof of the Lean proposition, `certified_decide +fast` tries rewriting and kernel
-reduction directly. It audits the proof’s axioms, skips compilation and produces no
-Clight certificates. It can fail on goals the compiled route handles.
+proof of the Lean proposition, `certified_decide +fast` tries direct reduction and
+uses the remaining share for symbolic evaluation before trying source rewrites.
+It tries rewrites first for container observations such as list length. With
+`+fast (share := 0)` it uses only source rewriting and kernel reduction.
+It audits the proof’s axioms and skips compilation. It can fail on goals
+the compiled route handles.
 
 `certified_decide +native` proves `p` from one run of an executable. It certifies the decision
 function `g` of the run route at level 3 and compiles the C entry that calls `g` on the literals
@@ -234,7 +243,7 @@ the value needed after simplification and tries a source proof before reporting 
 partial definition in an unused branch doesn't block the proof.
 
 In compiler mode, symbolic search and replay share one checked recording. When the root and a separate callee both
-allocate closures, the tactic tries [checked replay](CertiLean/EndToEnd/Replay.lean) first.
+allocate closures, the tactic tries [checked replay](CertiLean/Contract/Replay.lean) first.
 Otherwise it starts with the usual level 3 routes.
 The kernel checks the entry, steps and returned value. The claim covers every call continuation
 at the specified entry memory under the [runtime model](docs/TRUST.md#closed-decision-procedures).
@@ -245,30 +254,46 @@ all six checks in `lake comparator --paranoid` accepted three `certified_decide`
 including a Clight replay. The only permitted axioms were `propext`, `Classical.choice`
 and `Quot.sound`.
 
+### How often can `certified_decide` replace `native_decide`?
+
+Of the [92 public goals in the default run](audit/decide/native/results-symbolic.json), 88 are eligible.
+The default tactic proves 76 of those 88 and `+fast` proves 78. Both prove 116 of
+[124 Lean controls](audit/decide/results.md). Both use the original limits and a 10% decision share.
+
+| Goals | Mode | Proved / eligible | Direct | Symbolic | Rewriting | C kernel | C run |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Public | Default | 76 / 88 | 61 | 5 | 0 | 10 | 0 |
+| Public | `+fast` | 78 / 88 | 57 | 15 | 6 | 0 | 0 |
+| Lean | Default | 116 / 116 | 33 | 0 | 0 | 83 | 0 |
+| Lean | `+fast` | 116 / 116 | 30 | 56 | 30 | 0 | 0 |
+
+`+fast` proves every goal the default run proves and two more in `grind_spoly.lean`.
+It proves the proposition entirely in Lean. Only the last two columns count proofs
+about compiled C. Every proof uses at most `propext`, `Classical.choice` and `Quot.sound`.
+
+The eligible public count excludes one false goal and three that need equations Lean 4.37.0
+does not provide. The eight excluded Lean controls depend on partial JSON parsing
+or formatting functions.
+
 The Init and Std census below counts individual functions. The [decision procedure results](docs/COVERAGE.md#decision-procedures)
 count whole goals separately.
 
 ## How far does it get on Init and Std?
 
-On December 19 we checked the same **11,717 Init and Std names** on Lean 4.37.0.
-[Look up a function](https://robertboy18.github.io/CertiLean/progress.html) or [check the counts](docs/COVERAGE.md).
+The Lean 4.37.0 [census](docs/COVERAGE.md) counts **11,463 eligible names**.
+[Look up a function](https://robertboy18.github.io/CertiLean/progress.html) to see its verdict.
 
-| Result | Entries |
-| --- | ---: |
-| Green within the reported scope | 4,068 (34.72%) |
-| Conditional or unclassified | 1,689 |
-| No certificate | 5,564 |
-| No matching result | 396 |
+| Result | Functions | What it means |
+| --- | ---: | --- |
+| Green | 5,282 (46.08%) | 1,371 of these rely on correct runs of closures passed as arguments |
+| Initializers | 56 | The proof requires the initializers of the function’s once cells to terminate |
+| Assumed | 637 | One or more registered assumptions |
+| Conditional | 3,518 | Other premises remain or the claim is unclassified |
+| Red | 1,960 | No certificate |
+| Missing | 10 | The name is missing from its module’s report |
 
-Of the green entries, 1,459 list additional memory premises. The count measures function
-certificates within their stated scope. Assembly correctness requires a separate proof.
-
-In a separate run at the default maxHeartbeats 200000, `certified_decide` proved **116 of 124**
-closed goals from Lean’s tests ([audit/decide](audit/decide/results.md)). 16 proofs take the run
-route and 100 the kernel route. For example, it proved `#[0, 1, 2].allDiff = true` on the kernel
-route. Certifying the implementation of `Array.allDiff` for arbitrary inputs remains open.
-The other eight goals are impossible to verify in stock Lean, because they reduce to partial
-definitions (`Lean.Json.Parser.anyCore`, `Std.Format.be`).
+The verdict describes a function within its stated scope. A proof about assembly needs
+the separate checks below.
 
 ## Down to assembly
 
@@ -327,7 +352,7 @@ checker for the code Lean's own compiler emits.
 The toolchain is the one in `lean-toolchain` (Lean 4.37.0), which elan picks up.
 
 ```bash
-lake build                       # the library
+lake build                       # the library and CertiLeanExamples
 lake test                        # the regression tests (CertiLeanTest)
 lake env lean audit/Axioms.lean  # the axiom audit: only propext, Classical.choice and Quot.sound
 lake exe certify <Module>        # a verdict and the theorems for each function of <Module>
@@ -337,14 +362,16 @@ lake exe certify <Module>        # a verdict and the theorems for each function 
   the working directory, `tests/`, then the pinned toolchain's `src/lean/`. For example, run
   `lake exe certify --json --blockers Init.Data.Option.Basic` from the repository root.
 - `--functions FILE` selects one name per line. Use the names from the plain report.
-  An empty list, unknown name or ambiguous name is an error.
+  You can also list a compiler-generated helper by its name from the defining module's
+  `--json --blockers` auxiliary list. It gets a function row with the usual checks and linked
+  retries. An empty list, unknown name or ambiguous name is an error.
 - `--shard I/N` selects rows I, I+N, … in report order, starting at 1. Save the JSON reports
   as `DIR/<Module>.shard-1.json` through `DIR/<Module>.shard-N.json` and run
   `python3 scripts/join_shards.py DIR <Module>` to write `DIR/<Module>.json`.
   Use the same source, toolchain and options for every part. Each shard gets its own
   `--publication-budget` (default 9,000,000), so a retry that a whole run skips can succeed.
   Compare runs with the same partition.
-- Each selection keeps the module's trust checks and, with `--blockers`, the full auxiliary list.
+- Each selection keeps the module's trust checks and, with `--blockers`, all remaining auxiliaries.
   With `--strict`, the exit code is 1 when a listed function isn't certified or the trust policy
   names anything beyond the three axioms without a matching `--allow-axiom`.
 - `lake build` builds only the library, and the repository requires no other package. The assembly package builds on
@@ -353,6 +380,8 @@ lake exe certify <Module>        # a verdict and the theorems for each function 
 Neither CompCert nor CompCert4Lean is part of this repository. To build the assembly package, get CompCert4Lean from
 [its authors](https://github.com/fanlong/compcert4lean), and [Asm/PORTING.md](Asm/PORTING.md) says what to change for
 Lean 4.37.
+
+See [Layers of the library](docs/LAYERS.md) for the module layout and the import check.
 
 ## Contributing
 

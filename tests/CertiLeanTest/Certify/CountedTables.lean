@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Certify
 import CertiLeanCertify.Claim
 import CertiLeanTest.Certify.CountedRoute
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Calls of the tables of standard externs on the counted route
@@ -30,8 +31,7 @@ source model has the calls of the tables (`Primitives.withTables`) and the runti
 each of these programs. A module without a call of a table has its claim at `externs = false`, whose
 source model has no such calls (`CertiLeanTest.Certify.CountedRoute`).
 
-The route rejects a program that defines an operation of the tables without a refinement on it, with
-its C name in the reason: `pushByte` pushes on a byte array.
+The read-only switches reject `pushByte`. The writer configuration certifies `pushBelow`.
 -/
 
 namespace CertiLeanTest.Certify.CountedTables
@@ -39,7 +39,6 @@ namespace CertiLeanTest.Certify.CountedTables
 open Lean
 open CertiLean.EndToEnd
 open CertiLean.CompCert.V318.Concrete.Runtime (ExternsReady)
-open CertiLeanTest.Certify.CountedRoute (candidateText)
 
 /-- Puts the entry of `xs` at `i` in place of the head of a list. -/
 def headFrom (xs : Array Nat) (i : Nat) (x : List Nat) : List Nat :=
@@ -170,7 +169,7 @@ certilean fill
 
 example := (fill.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
 
-/-! ## Rejections -/
+/-! ## Byte array writes -/
 
 /-- Pushes the head of a list on a byte array after a read of its size. -/
 def pushByte (b : ByteArray) (x : List UInt8) : ByteArray :=
@@ -183,7 +182,43 @@ info: the counted route has no refinement for the calls of lean_byte_array_push 
 tables of standard externs
 -/
 #guard_msgs (whitespace := lax) in
-#eval candidateText ``pushByte
+#eval show Elab.Term.TermElabM Unit from do
+  let .ok recording ← (CertiLean.Tactic.Certify.recordDeclaration ``pushByte).run
+    | throwError "missing recording"
+  let .ok evaluation := evaluate Config.lp64InlineClosure recording
+    | throwError "missing evaluation"
+  let some reason := CertiLean.Tactic.Certify.CountedRoute.undefinedReason? evaluation
+    { drops := true, closures := false, tags := true, scalars := false, arrays := false, bytes := true }
+    | throwError "the read-only switches accepted a push"
+  logInfo reason
+
+/--
+error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.CountedTables.pushByte (witness cases [leaf, value (hole)], without node checks): let _x.4 := ByteArray.size b.1; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
+-/
+#guard_msgs (drop warning, all) in
+certilean_before_passes pushByte
+
+/-- info: CertiLeanTest.Certify.CountedTables.pushByte is a candidate -/
+#guard_msgs in
+#eval CertiLeanTest.Certify.CountedRoute.candidateText ``pushByte
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean pushByte
+
+example := (pushByte.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+
+/-- Use a separate size limit so the push tests only the byte table and comparison. -/
+def pushBelow (b : ByteArray) (x : List UInt8) (limit : Nat) : ByteArray :=
+  match x with
+  | [] => b
+  | y :: _ => if b.size < limit then b.push y else b
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean pushBelow
+
+example := (pushBelow.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
 
 /-! ## Reports -/
 
@@ -193,12 +228,32 @@ def tablesScope : String :=
   "generated-main data runtime with the assumed big-number, Nat arithmetic, Int arithmetic, Array, \
     String and Thunk contracts and those of the exported Nat runtime functions, of the exact \
     quotients of Nat and Int, of the slow path of Int.natAbs, of the writes of arrays with any \
-    number of references, of the reads of byte arrays, of the number table (conversions between \
+    number of references, of the reads of byte arrays including lean_byte_array_get, of \
+    lean_mk_empty_byte_array, lean_byte_array_push and lean_byte_array_copy_slice, of lean_float_array_size, \
+    lean_float_array_fget and lean_float_array_uget, of the number table (conversions between \
     numbers and words, trailing-zero counts, hashes), of the exported functions on floats, of the \
-    comparison of names, of the hash of strings and of panicCore"
+    comparison of names, of the hash of strings, of IPv4 and IPv6 parsing and rendering, of panicCore, \
+      of mark propagation on unmarked arrays, \
+      of string construction, writes, UTF-8 conversion, comparisons and position tests, \
+      of thunk, reference and finished task allocation, of single-threaded \
+      reference reads, of the external helpers for unboxing UInt64, USize, Float and Float32, \
+      of environment lookups, of Linux x86-64 metadata and real paths, and of the clock. \
+      Under these contracts and the memory premises, each terminating source run has a matching \
+      modeled Clight run with the same permitted system answers. Their accuracy is unverified."
 
 run_meta do
   let env ← getEnv
+  let premises := ((CertiLeanCertify.claimReport env ``pushBelow.certified.refines).1).getD #[]
+  let reads := ((CertiLeanCertify.claimReport env ``byteFrom.certified.refines).1).getD #[]
+  -- A held byte array supplies the live bytes. A writer additionally needs ByteSpace and ByteOwner.
+  unless env.contains (``byteFrom ++ `certified.refines_built) do
+    throwError "missing held claim for a byte read"
+  if env.contains (``pushBelow ++ `certified.refines_built) then
+    throwError "a byte writer requires the full storage permissions"
+  unless reads.any (·.startsWith "PayloadTie ByteArrayHeld") do throwError "missing bytes in {reads}"
+  for part in #["ByteSpace caller", "ByteOwner caller"] do
+    if reads.any (·.startsWith part) then throwError "unexpected {part} in {reads}"
+    unless premises.any (·.startsWith part) do throwError "missing {part} in {premises}"
   let scope (claim : Name) := (CertiLeanCertify.claimReport env claim).2
   unless scope ``headFrom.certified.refines == tablesScope do
     throwError "headFrom.certified.refines: {scope ``headFrom.certified.refines}"

@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Returns
-import CertiLean.Runtime.Header.Inline.LP64ByteTag
+import CertiLean.ToClight.Header.Inline.LP64ByteTag
 
 /-! # Return value of the 64-bit byte-tag caller
 

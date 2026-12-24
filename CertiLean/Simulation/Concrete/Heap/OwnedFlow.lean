@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.CoveredRun
-import CertiLean.Simulation.Concrete.Heap.ResetCallsRun
+import CertiLean.Simulation.Concrete.Heap.Covered.Run
+import CertiLean.Simulation.Concrete.Heap.Reset.CallsRun
 
 /-!
 # Owned locals along the code, and the `dec` that may free

@@ -1205,6 +1205,12 @@ structure ConstructorClight1SetterSequenceOutcome
       targetLocals finalCursor.allocation sourceState finalCursor.memory
   valueRelation :
     finalCursor.allocation.ValueRelation sourceResult targetResult
+  /-- Readback of the initialized part of the fresh constructor's scalar area. -/
+  initializedReads :
+    ScalarReads (.initial info.ssize) sourceArguments (List.replicate info.usize 0)
+      (List.replicate info.ssize 0) cursor.memory baseAllocation.targetNext →
+    ScalarReads (.initial info.ssize) sourceArguments (List.replicate info.usize 0)
+      (List.replicate info.ssize 0) finalCursor.memory baseAllocation.targetNext
   /-- The setters keep the scalar heap relation of the fixed source heap. -/
   scalarHeap :
     EmbeddedConstructorScalarHeapRelation cursor.allocation.embedding
@@ -1407,6 +1413,7 @@ private theorem executeFrom
               cursor.memory clightSuffix⟩
         stateRelation
         valueRelation
+        initializedReads := id
         scalarHeap := id
         preservation := Memory.State.PreservesReservedBlocks.refl _ cursor.memory
       }
@@ -1483,6 +1490,7 @@ private theorem executeFrom
               (suffixNonempty tailPrefix.clightStatements)⟩
         stateRelation := tail.outcome.stateRelation
         valueRelation := tail.outcome.valueRelation
+        initializedReads := fun r => tail.outcome.initializedReads (head.step.initializedReads r)
         scalarHeap := fun scalarHeap =>
           tail.outcome.scalarHeap (head.step.scalarHeap scalarHeap)
         preservation :=

@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.Main
-import CertiLean.EmitC.Ready.Callable
-import CertiLean.EmitC.Ready.Section
+import CertiLean.ToClight.Main
+import CertiLean.ToClight.Ready.Callable
+import CertiLean.ToClight.Ready.Section
 import CertiLean.EmitC.Text
 import CertiLean.EmitC.Run
 

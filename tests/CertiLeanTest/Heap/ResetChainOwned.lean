@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Body.CoveredScalarJoinsCheck
+import CertiLean.Simulation.Concrete.Body.Covered.ScalarJoinsCheck
 import CertiLeanTest.Heap.ResetChainCheck
 
 open Lean Lean.Compiler.LCNF

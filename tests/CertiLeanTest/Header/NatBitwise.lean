@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Header.NatBitwise
+import CertiLean.Contract.Rows.Nat.Bitwise
 import CertiLeanTest.Header.NatArithBig
 import CertiLean.Tactic.Axioms
 

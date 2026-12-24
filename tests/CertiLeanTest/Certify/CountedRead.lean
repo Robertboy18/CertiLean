@@ -85,8 +85,9 @@ through its once cell, and calls the conversion `UInt8.ofNat`. A body that compa
 projects and unboxes no object, has no count step and calls only comparisons of the contract
 registry and `ofNat` and `ofInt` conversions of the fixed-width integer types, one conversion at
 least, is the module of its definition alone too, and the selection of the route takes the
-conversion nodes: the claim of each is `EndToEnd.ContractOnceModuleCallRefines` over the module of
-its definition alone, one example of every such body.
+conversion nodes. The claim for `clampInt8` uses the inline-closure header
+(`EndToEnd.HeaderContractOnceModuleCallRefines`), and the claim for `wrapUInt8` uses
+`EndToEnd.ContractOnceModuleCallRefines`. Both retain the typed once cells.
 
 `schemePort`, with the text of `Std.Http.URI.Scheme.defaultPort`, compares its argument with two
 closed strings, simple ground declarations that the C file stores as statics, by `String.decEq`, an
@@ -412,7 +413,7 @@ certilean CountedRead.clampInt8
 
 -- The claim of `clampInt8` over the module of `clampInt8` alone, at its once cells.
 example := (CountedRead.clampInt8.certified.refines : ∀ value _typed,
-  CertiLean.EndToEnd.ContractOnceModuleCallRefines CountedRead.clampInt8.certified.program
+  CertiLean.EndToEnd.HeaderContractOnceModuleCallRefines CountedRead.clampInt8.certified.program
     ⟨_, value⟩ ([CountedRead.clampInt8.certified.input].map
       CertiLean.EndToEnd.Closing.Input.declaration)
     CountedRead.clampInt8.certified.function _ _)

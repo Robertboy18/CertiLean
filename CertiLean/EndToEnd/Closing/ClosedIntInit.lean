@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.ClosedInit
-import CertiLean.Runtime.Contract.IntOfNat
+import CertiLean.Contract.IntOfNat
 
 /-!
 # The initializer of an object once cell whose closed term is a small `Int` literal

@@ -13,7 +13,7 @@ The Clight1 body of `lean_dec` (`DataRuntimeHeaderClight.decFunction`, the relea
 `CtorReleaseHeaderClight.decFunction` restored by `Clight1Header.withoutLiftedLocals`) and the
 identifier packages that `DataRuntimeHeaderClight.identifiers` resolves it over: those of the
 projection, inline, initialization, release and reference-count slices. They only need the
-Clight syntax and the frontend context of `ToClight.Basic`, so this module sits below
+Clight syntax and the frontend context of `Runtime.Lowering.Basic`, so this module sits below
 `ToClight.Function`, which lowers the `UIntN.ofBitVec` calls with them (`OfNatClight.ofBitVecUnit`).
 Each declaration keeps the name and the statement it had in its slice's module
 (Runtime/Header/Clight1.lean, Box.lean, Basic.lean, Projection.lean, Main.lean, Release.lean and

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Source.Corpus.Pow3
+import CertiLeanExamples.Source.Corpus.Pow3
 
 /-!
 # Mutation tests for the step proof of `pow3`

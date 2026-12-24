@@ -11,8 +11,8 @@ import CertiLean.Runtime.Header.Inline.Log2
 import CertiLean.Runtime.Header.Inline.Signed
 import CertiLean.Runtime.Header.Inline.SignedArithmetic
 import CertiLean.Runtime.Header.Inline.SizeShift
-import CertiLean.Tactic.Header.Generate.FloatRows
-import CertiLean.Tactic.LoweringCases
+import CertiLean.Contract.Rows.Generate.FloatRows
+import CertiLean.Base.LoweringCases
 
 /-!
 # The table of the header functions on unboxed scalars
@@ -31,22 +31,22 @@ body over every naming `ident : String → Clight.Ident` of these names:
   rows of `lean_usize_add`, `_sub`, `_mul`,
   `_shift_left`, `_shift_right`, `_complement`, `_neg`, `_log2` and `lean_uint64_to_usize` assume
   `System.Platform.numBits = 64`, a family of rows for 64-bit targets only;
-* the 16 signed functions of `Tactic.Header.Signed`, whose bodies are the unsigned ones;
-* the 12 conversions between the signed types of `Tactic.Header.SignedConversion`, with the
+* the 16 signed functions of `Simulation.Rows.Signed`, whose bodies are the unsigned ones;
+* the 12 conversions between the signed types of `Simulation.Rows.SignedConversion`, with the
   bodies of `Runtime.Header.Inline.Signed`;
 * the 10 conversions of `Tactic.Header.Bool`, with the bodies of `Runtime.Header.Inline.UInt` and
   `Runtime.Header.Inline.Bool`;
 * the 15 signed comparisons `lean_intN_dec_eq`, `_dec_lt` and `_dec_le` and `lean_isize_dec_eq`,
-  `_dec_lt` and `_dec_le` of `Tactic.Header.SignedCompare`, with the body
+  `_dec_lt` and `_dec_le` of `Simulation.Rows.SignedCompare`, with the body
   `SignedHeaderClight.compare`, generated from the signed types and the comparisons
   (`signed_compare_definitions%`, `Tactic.Header.Generate.Signed`); the rows of `ISize` assume
   `System.Platform.numBits = 64`, a family of rows for 64-bit targets only;
 * the 20 bitwise operations `lean_intN_land`, `_lor`, `_xor` and `_complement` and
-  `lean_isize_land`, `_lor`, `_xor` and `_complement` of `Tactic.Header.SignedBitwise`, with the
+  `lean_isize_land`, `_lor`, `_xor` and `_complement` of `Simulation.Rows.SignedBitwise`, with the
   bodies `SignedHeaderClight.bitwise` and `SignedHeaderClight.complement`, generated from the
   signed types and the bitwise operations (`signed_bitwise_definitions%`,
   `Tactic.Header.Generate.Signed`); the rows of `ISize` assume `System.Platform.numBits = 64`;
-* the 10 shifts `lean_intN_shift_left` and `lean_intN_shift_right` of `Tactic.Header.SignedShift`
+* the 10 shifts `lean_intN_shift_left` and `lean_intN_shift_right` of `Simulation.Rows.SignedShift`
   and `lean_isize_shift_left` and `lean_isize_shift_right` of `Tactic.Header.SizeShift`, with the
   bodies `SignedHeaderClight.shiftLeft` and `SignedHeaderClight.shiftRight` of
   `Runtime.Header.Inline.SignedShift` and, at `ISize`, `SignedHeaderClight.sizeShiftLeft` and
@@ -54,14 +54,14 @@ body over every naming `ident : String → Clight.Ident` of these names:
   (`signedShiftRows` in `signed_bitwise_definitions%`); the rows of `ISize` assume
   `System.Platform.numBits = 64`;
 * the 5 functions `lean_intN_abs` and `lean_isize_abs` and the 10 functions `lean_intN_div`,
-  `lean_intN_mod`, `lean_isize_div` and `lean_isize_mod` of `Tactic.Header.SignedArithmetic`, with
+  `lean_intN_mod`, `lean_isize_div` and `lean_isize_mod` of `Simulation.Rows.SignedArithmetic`, with
   the bodies `SignedHeaderClight.abs`, `SignedHeaderClight.widened` (at `int8_t` … `int32_t`) and
   `SignedHeaderClight.checked` (at `int64_t` and `ptrdiff_t`) of
   `Runtime.Header.Inline.SignedArithmetic`, generated from the tables `signedAbsRows` and
   `signedDivisionRows` (in `signed_bitwise_definitions%`); the rows of `ISize` assume
   `System.Platform.numBits = 64`;
 * the 12 functions of `ISize` as the 64-bit word `lean_isize_add`, `_sub`, `_mul`, `_neg`,
-  `lean_intN_to_isize` and `lean_isize_to_intN` of `Tactic.Header.SignedWord`, with the bodies of
+  `lean_intN_to_isize` and `lean_isize_to_intN` of `Simulation.Rows.SignedWord`, with the bodies of
   `Int64` (`UIntHeaderClight.add` … at `.uint64`, `SignedHeaderClight.conversion` at the types of
   `int64_t`), generated from the one table `Tactic.Header.Generate.wordRows`
   (`isize_word_definitions%`); their rows assume `System.Platform.numBits = 64`;

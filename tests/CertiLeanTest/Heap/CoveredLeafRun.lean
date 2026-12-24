@@ -3,8 +3,8 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Heap.CoveredLeafRun
-import CertiLean.Runtime.Contract.ClosureCompare
+import CertiLean.Simulation.Concrete.Heap.Covered.LeafRun
+import CertiLean.Contract.Closure.Compare
 
 /-!
 # The premises of the soundness of the covered runs with big-number leaves

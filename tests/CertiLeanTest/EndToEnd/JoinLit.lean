@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.JoinLit.Certified
+import CertiLeanExamples.JoinLit.Certified
 import CertiLean.Tactic.Axioms
 
 /-!

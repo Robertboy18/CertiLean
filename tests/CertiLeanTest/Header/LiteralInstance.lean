@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.EmptyByte
-import CertiLean.Simulation.Concrete.Let.LiteralRooted
-import CertiLean.Tactic.Body.Profile
-import CertiLean.Runtime.Contract.RouteLine
+import CertiLeanExamples.EmptyByte
+import CertiLean.EndToEnd.Concrete.Let.LiteralRooted
+import CertiLean.EndToEnd.Body.Profile
+import CertiLean.Simulation.Contract.RouteLine
 import CertiLean.Program.InitMem.Clight1
 
 /-!

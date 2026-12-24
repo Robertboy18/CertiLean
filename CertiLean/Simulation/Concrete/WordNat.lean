@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EmitC.WordBoundary
+import CertiLean.Program.WordBoundary
 import CertiLean.Runtime.Concrete.Alloc
 import CertiLean.Simulation.Concrete.Layers.Union
-import CertiLean.ToClight.LP64
+import CertiLean.Runtime.Lowering.LP64
 
 /-!
 # The external call `lean_big_uint64_to_nat` on LP64

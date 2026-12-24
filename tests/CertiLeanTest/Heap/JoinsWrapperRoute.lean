@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 import Std.Data.DTreeMap.Internal.Cell
 
 /-!
@@ -33,7 +34,8 @@ nested record updates of `Std.Http.Protocol.H1.Machine`, has a member that reads
 `invert` of the held reference before the reset block of that field: the member passes
 `checkScalarJoinsOn … true` at the field layouts of the reset block of the field of its parameter,
 and the wrapper's claim is at the field layouts of its argument. The cast `Pair.cast` of a holder
-of two references, both updated, stays rejected: no budget passes the check of its member. The
+of two references, both updated, fails the covered check. The counted route certifies the
+wrapper together with its member and requires scalar field reads. The
 updates `Box.setItems` and `Box.setFlag` of a field of a held record, one from a parameter and one
 from an unboxed literal, are certified by the same route at the field layouts of the held record.
 -/
@@ -194,7 +196,21 @@ def Pair.cast {n m : Nat} (input : Pair n) (h : n ≤ m) : Pair m :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Heap.JoinsWrapperRoute.Pair.cast (witness hole, without node checks): let _x.33 := CertiLeanTest.Heap.JoinsWrapperRoute.Pair.cast._redArg input.31; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes Pair.cast
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean Pair.cast
+
+/-- The counted module includes the worker that updates both fields. -/
+example : HeaderRouteModuleCallRefines
+    { drops := true, closures := false, tags := true, scalars := true, arrays := false }
+    Pair.cast.certified.program
+    (List.map Closing.Input.declaration
+      [Pair.cast.certified.input,
+        Pair.cast.certified.callee.CertiLeanTest.Heap.JoinsWrapperRoute.Pair.cast._redArg.input])
+    Pair.cast.certified.function Pair.cast.certified.declaration Pair.cast.certified.code :=
+  Pair.cast.certified.refines
 
 /-- A holder of a record of two lists and a flag, at an index that the code does not use. -/
 structure Cell (n : Nat) where

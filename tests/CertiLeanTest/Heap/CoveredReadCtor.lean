@@ -5,9 +5,9 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
-import CertiLean.EndToEnd.EmptyByte.Source
-import CertiLean.EndToEnd.ToneOf.Source
-import CertiLean.EndToEnd.DropExport.Source
+import CertiLeanExamples.EmptyByte.Source
+import CertiLeanExamples.ToneOf.Source
+import CertiLeanExamples.DropExport.Source
 
 /-!
 # A read stored whole in a constructor beside a projection of it

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.ResetBlock
+import CertiLean.Simulation.Concrete.Heap.Reset.Block
 import CertiLeanTest.Ownership.Invariant
 import CertiLeanTest.Ownership.ReuseRun
 

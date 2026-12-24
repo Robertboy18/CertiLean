@@ -1,6 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+import CertiLean.Source.Claim.ArrayMarkCall
 import CertiLean.Source.Claim.ByteArrayRead
 import CertiLean.Source.Claim.ByteWrite
 import CertiLean.Source.Claim.FloatRead
@@ -8,6 +9,10 @@ import CertiLean.Source.Claim.IPCall
 import CertiLean.Source.Claim.NameCall
 import CertiLean.Source.Claim.NumberCall
 import CertiLean.Source.Claim.PanicCall
+import CertiLean.Source.Claim.RefCall
+import CertiLean.Source.Claim.StringWrite
+import CertiLean.Source.Claim.FreshBytes
+import CertiLean.Source.Claim.StringTests
 import CertiLean.Source.Claim.ScalarExport
 
 /-!
@@ -32,6 +37,11 @@ inductive RuntimeTable where
   | scalars
   | names
   | panics
+  | refs
+  | stringWrites
+  | freshBytes
+  | stringTests
+  | arrayMarks
   deriving DecidableEq
 
 namespace RuntimeTable
@@ -39,7 +49,8 @@ namespace RuntimeTable
 /-- The runtime tables, in the order of the constructors. Everything that ranges over all tables reads
 this list. -/
 def kinds : List RuntimeTable :=
-  [.bytes, .floats, .writes, .numbers, .ip, .scalars, .names, .panics]
+  [.bytes, .floats, .writes, .numbers, .ip, .scalars, .names, .panics, .refs, .stringWrites,
+    .freshBytes, .stringTests, .arrayMarks]
 
 /-- Every runtime table is in `kinds`. -/
 theorem mem_kinds (kind : RuntimeTable) : kind ∈ kinds := by
@@ -55,6 +66,11 @@ def Op : RuntimeTable → Type
   | .scalars => ScalarOp
   | .names => NameOp
   | .panics => PanicOp
+  | .refs => RefOp
+  | .stringWrites => StringWriteOp
+  | .freshBytes => FreshBytesOp
+  | .stringTests => StringTestOp
+  | .arrayMarks => ArrayMarkOp
 
 /-- The source steps and their C presentations. -/
 def table : (kind : RuntimeTable) → CallTable kind.Op
@@ -66,6 +82,11 @@ def table : (kind : RuntimeTable) → CallTable kind.Op
   | .scalars => ScalarOp.table
   | .names => NameOp.table
   | .panics => PanicOp.table
+  | .refs => RefOp.table
+  | .stringWrites => StringWriteOp.table
+  | .freshBytes => FreshBytesOp.table
+  | .stringTests => StringTestOp.table
+  | .arrayMarks => ArrayMarkOp.table
 
 /-- The finite list used to resolve a declaration. -/
 def all : (kind : RuntimeTable) → List kind.Op
@@ -77,6 +98,11 @@ def all : (kind : RuntimeTable) → List kind.Op
   | .scalars => ScalarOp.all
   | .names => NameOp.all
   | .panics => PanicOp.all
+  | .refs => RefOp.all
+  | .stringWrites => StringWriteOp.all
+  | .freshBytes => FreshBytesOp.all
+  | .stringTests => StringTestOp.all
+  | .arrayMarks => ArrayMarkOp.all
 
 /-- Searching each list covers every operation of the corresponding table. -/
 theorem mem_all (kind : RuntimeTable) (op : kind.Op) : op ∈ kind.all := by
@@ -89,6 +115,11 @@ theorem mem_all (kind : RuntimeTable) (op : kind.Op) : op ∈ kind.all := by
   | scalars => exact ScalarOp.mem_all op
   | names => exact NameOp.mem_all op
   | panics => exact PanicOp.mem_all op
+  | refs => exact RefOp.mem_all op
+  | stringWrites => exact StringWriteOp.mem_all op
+  | freshBytes => exact FreshBytesOp.mem_all op
+  | stringTests => exact StringTestOp.mem_all op
+  | arrayMarks => exact ArrayMarkOp.mem_all op
 
 section Lookup
 
@@ -109,7 +140,7 @@ theorem name_outside (kind : RuntimeTable) (op : kind.Op) :
     change ByteWriteOp at op
     cases op with
     | read op => exact ByteArrayOp.name_outside op
-    | push | copySlice => decide +kernel
+    | getBang | empty | push | copySlice => decide +kernel
   | numbers =>
     change NumberOp at op
     cases op with
@@ -124,6 +155,15 @@ theorem name_outside (kind : RuntimeTable) (op : kind.Op) :
   | scalars => change ScalarOp at op; cases op <;> decide +kernel
   | names => change NameOp at op; cases op <;> decide +kernel
   | panics => change PanicOp at op; cases op; decide +kernel
+  | refs =>
+    change RefOp at op
+    cases op with
+    | make k => cases k <;> decide +kernel
+    | get => decide +kernel
+  | stringWrites => change StringWriteOp at op; cases op <;> decide +kernel
+  | freshBytes => change FreshBytesOp at op; cases op <;> decide +kernel
+  | stringTests => change StringTestOp at op; cases op <;> decide +kernel
+  | arrayMarks => change ArrayMarkOp at op; cases op; decide +kernel
 
 /-- Two tables that contain a declaration agree on its symbol, erasure mask
 and semantic step. Only immutable reads occur in both byte array tables. -/
@@ -146,6 +186,21 @@ theorem same_step_of_name {a b : RuntimeTable} {x : a.Op} {y : b.Op}
     cases eq
     exact ⟨rfl, rfl, rfl⟩
 
+/-- A name absent from each of the three earlier layers has only primitive calls. -/
+theorem call_of_outside {p : Primitives} {f : Name} {vs : List Value} {s s' : State} {r : Value}
+    (arrays : f ∉ ArrayOp.all.map ArrayOp.name) (nats : f ∉ NatCallOp.all.map NatCallOp.name)
+    (exacts : f ∉ [ExactOp.nat.name, ExactOp.int.name])
+    (call : (p.withArrayCalls.withNatCalls.withTable ExactOp.table).call f vs s s' r) :
+    p.call f vs s s' r := by
+  rcases call with ((base | ⟨x, eq, -⟩) | ⟨y, eq, -⟩) | ⟨z, eq, -⟩
+  · exact base
+  · exact absurd (eq ▸ List.mem_map_of_mem (ArrayOp.mem_all x)) arrays
+  · exact absurd (eq ▸ List.mem_map_of_mem (NatCallOp.mem_all y)) nats
+  · apply False.elim
+    apply exacts
+    rw [← eq]
+    cases z <;> simp [ExactOp.table]
+
 /-- A call at this name in the earlier layers must already come from the primitive calls. -/
 theorem call_of_withExacts (kind : RuntimeTable) {p : Primitives} {op : kind.Op} {f : Name}
     (named : f = kind.table.name op) {vs : List Value} {s s' : State} {r : Value}
@@ -153,27 +208,28 @@ theorem call_of_withExacts (kind : RuntimeTable) {p : Primitives} {op : kind.Op}
     p.call f vs s s' r := by
   subst f
   have out := kind.name_outside op
-  rcases call with ((base | ⟨x, eq, -⟩) | ⟨y, eq, -⟩) | ⟨z, eq, -⟩
-  · exact base
-  · exact absurd (eq ▸ List.mem_map_of_mem (ArrayOp.mem_all x)) out.2.1
-  · exact absurd (eq ▸ List.mem_map_of_mem (NatCallOp.mem_all y)) out.2.2.1
-  · apply False.elim
-    apply out.2.2.2.1
-    rw [← eq]
-    cases z <;> simp [ExactOp.table]
+  exact call_of_outside out.2.1 out.2.2.1 out.2.2.2.1 call
 
-/-- The operation found by the check is the operation it names. -/
-def ofName? (kind : RuntimeTable) (name : Name) : Option kind.Op :=
-  kind.all.find? fun op => kind.table.name op == name
+/-- Lookup by the UTF-8 bytes of the declaration name. -/
+def lookup? {α : Type} (t : CallTable α) (ops : List α) (name : Name) : Option α :=
+  ops.find? fun op => t.name op == name
 
 end Lookup
 
-/-- The lookup compares Lean identifiers by their UTF-8 bytes. -/
-theorem name_of_ofName? {kind : RuntimeTable} {name : Name} {op : kind.Op}
-    (found : kind.ofName? name = some op) : kind.table.name op = name := by
+theorem lookup_name {α : Type} {t : CallTable α} {ops : List α} {name : Name} {op : α}
+    (found : lookup? t ops name = some op) : t.name op = name := by
   have named := List.find?_some found
   rw [CertiLean.EmitC.Utf8.Name.bytesBEq_eq] at named
   exact beq_iff_eq.mp named
+
+/-- The operation found by the check is the operation it names. -/
+def ofName? (kind : RuntimeTable) (name : Name) : Option kind.Op :=
+  lookup? kind.table kind.all name
+
+/-- The lookup compares Lean identifiers by their UTF-8 bytes. -/
+theorem name_of_ofName? {kind : RuntimeTable} {name : Name} {op : kind.Op}
+    (found : kind.ofName? name = some op) : kind.table.name op = name :=
+  lookup_name (t := kind.table) found
 
 end RuntimeTable
 

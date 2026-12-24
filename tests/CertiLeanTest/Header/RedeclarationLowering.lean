@@ -6,6 +6,8 @@ Authors: Robert Joseph George
 
 import CertiLean.ToClight.Declaration
 
+/-! # Lowering a repeated function prototype -/
+
 namespace CertiLeanTest.Header.RedeclarationLowering
 
 open CertiLean.CompCert.V318 CertiLean.EmitC

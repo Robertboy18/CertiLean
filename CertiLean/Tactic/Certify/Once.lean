@@ -4,11 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.OnceCold
-import CertiLean.EndToEnd.Closing.OnceInitial
-import CertiLean.EndToEnd.Closing.OnceCounted
-import CertiLean.EndToEnd.Closing.OnceObjectCold
-import CertiLean.EndToEnd.Closing.StaticOnce
+import CertiLean.EndToEnd.Closing.Once.Cold
+import CertiLean.EndToEnd.Closing.Once.Initial
+import CertiLean.EndToEnd.Closing.Once.Counted
+import CertiLean.EndToEnd.Closing.Once.ObjectCold
+import CertiLean.EndToEnd.Closing.Static.Once
 import CertiLean.Tactic.Certify.Decision
 import CertiLean.Tactic.Certify.Statics
 import CertiLean.Tactic.Certify.Calls

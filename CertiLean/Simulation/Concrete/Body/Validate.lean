@@ -303,7 +303,7 @@ structure BodyProfile (program : CheckedProgram) (runtime : Runtime.Interface)
   presentedPrimitive : Option (PresentedPrimitiveTarget program runtime projectionIds primitives) := none
   /-- The runtime tables whose calls a body may have, and the proof that program definitions have
   unique names. -/
-  tableCalls : Option (List Source.Model.RuntimeTable ×
+  tableCalls : Option (List Source.Model.CallFamily ×
     PLift ((program.input.definitions.map Prod.fst).Nodup)) := none
   /-- A checked scalar wrapper using the external reference-count helper. -/
   mixedDec : Option (PLift (∃ ids : CtorReleaseHeaderClight.Identifiers,
@@ -893,7 +893,7 @@ and it has the callees of the `Array` table and the `let` passes `ArrayCallees.c
 (`BodyProfile.natCalls`) and the `let` passes `NatCallOp.checkCall`, or it has the calls of the
 exact quotients (`BodyProfile.exactCalls`) and the `let` passes `ExactOp.checkCall`, or it has the
 calls of runtime tables (`BodyProfile.tableCalls`) and the `let` passes the check of one of them
-(`checkRuntimeCall`). -/
+(`checkFamilyCall`). -/
 def BodyProfile.checkArrayCall
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
     (callee : JoinedCallee program runtime) (P : List (Decl .impure))
@@ -906,7 +906,7 @@ def BodyProfile.checkArrayCall
         Source.Model.NatCallOp.checkCall program callee P declaration next ||
       profile.exactCalls.isSome &&
         Source.Model.ExactOp.checkCall program callee P declaration next ||
-      checkRuntimeCall (profile.tableCalls.map Prod.fst) callee P declaration next)
+      checkFamilyCall (profile.tableCalls.map Prod.fst) callee P declaration next)
 
 /-- Preserve the table-call check and also accept a proof-bearing presented target only
 for a counted body with checked drops. -/
@@ -1614,7 +1614,7 @@ theorem BodyProfile.checkArrayCall_sound
     · cases arrayChecked
   · exact Source.Model.NatCallOp.checkCall_sound nodup externCalls natChecked nextReady
   · exact Source.Model.ExactOp.checkCall_sound nodup externCalls exactChecked nextReady
-  · exact checkRuntimeCall_sound (selection := profile.tableCalls) externCalls runtimeChecked nextReady
+  · exact checkFamilyCall_sound (selection := profile.tableCalls) externCalls runtimeChecked nextReady
 
 /-- The mode-aware extension reuses the table-call theorem or its exact semantic target. -/
 theorem BodyProfile.checkArrayCallWithPresented_sound

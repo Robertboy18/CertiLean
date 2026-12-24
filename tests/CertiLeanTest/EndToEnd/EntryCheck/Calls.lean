@@ -4,15 +4,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.EntryCheck.CallSteps
-import CertiLean.EndToEnd.Examples.Cases
-import CertiLean.EndToEnd.ToneOf.Source
+import CertiLeanExamples.Examples.Cases
+import CertiLeanExamples.ToneOf.Source
 import CertiLeanTest.Certify.Calls
 
 /-!
 # Instances of `EntryCheck.Calls.check`: a call of `lean.h`, and `switch` bodies
 
 Scope: the functions `addOne` and `nextTwice` of `CertiLeanTest.Certify.Calls`, `classify` of
-`CertiLean.EndToEnd.Examples.Cases`, `tone` and `toneOf` of `CertiLean.EndToEnd.ToneOf.Source`,
+`CertiLeanExamples.Examples.Cases`, `tone` and `toneOf` of `CertiLeanExamples.ToneOf.Source`,
 and one hand-built Clight function (`breakSwitch`).
  `addOne` (`x + 1` at `UInt32`, certified by `certilean` on the `calls` route: its C body
 calls `lean_uint32_add`, whose body the lowered file takes from `lean.h`) is a function that
@@ -199,7 +199,7 @@ theorem classify_runs :
 
 /-! ## `tone` and `toneOf` -/
 
-/-- The certificate of `tone`: the recording of `CertiLean.EndToEnd.ToneOf.Source` (the
+/-- The certificate of `tone`: the recording of `CertiLeanExamples.ToneOf.Source` (the
 declarations `tone` and `toneOf`), no inlined closure, not filtered, the index `0` and the fuel
 `4096`. -/
 noncomputable def toneCertificate : Calls.Certificate :=

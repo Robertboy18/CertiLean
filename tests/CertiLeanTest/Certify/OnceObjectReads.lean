@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.OnceObjectReads
+import CertiLean.EndToEnd.Closing.Once.ObjectReads
 import CertiLeanTest.Certify.OnceColdRun
 import CertiLeanTest.Certify.OnceInitInt
 import CertiLeanTest.Certify.OnceInitObject

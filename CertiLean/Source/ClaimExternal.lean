@@ -37,7 +37,7 @@ for a set of internal functions closed under calls (`ClightSemantics.CallsClosed
 * `externalCallsClosed_of_names`: the same for the internal functions named by a list `names`
   (`NamedFunctions`) with the callee predicate `namedCallee`, from the Boolean check
   `namesClosedCheck`, which the kernel evaluates, with the Boolean type equality `typeBeq`
-  (`eq_of_typeBeq`, defined with the lowering state in `ToClight/Basic.lean`).
+  (`eq_of_typeBeq`, defined with the lowering state in `Runtime/Lowering/Basic.lean`).
 -/
 
 namespace CertiLean.Source.Claim

@@ -8,7 +8,7 @@ import CertiLean.CompCert.V318.Concrete.Memory.ActiveLocals
 import CertiLean.Runtime.Concrete.TaggedWord
 import CertiLean.Runtime.Header.Inline.ObjTagNatDefinitions
 import CertiLean.Runtime.Header.Inline.UnaryCall
-import CertiLean.Tactic.ClightSteps
+import CertiLean.CompCert.V318.Semantics.StepTactic
 
 /-!
 # A byte caller of `lean_box`, a tag function and `lean_dec`

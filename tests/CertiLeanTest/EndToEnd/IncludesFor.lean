@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.CallChain.IncludesFor
-import CertiLean.EndToEnd.WrapOf.IncludesFor
-import CertiLean.EndToEnd.Runtime.CalledExternalsKey
+import CertiLeanExamples.CallChain.IncludesFor
+import CertiLeanExamples.WrapOf.IncludesFor
+import CertiLean.Contract.Runtime.CalledExternalsKey
 
 /-!
 # Tests for `Source.Claim.calledExternals_eq_of_check`

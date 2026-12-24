@@ -107,7 +107,7 @@ def log2Of (x : UInt32) : UInt32 := x.log2
 certilean log2Of
 
 /-- The hash mix of `x` with itself: the call of `lean_uint64_mix_hash` steps by its contract
-(`Runtime.Contract.MixHash`), so the claim is the refinement of the number table. -/
+(`Contract.MixHash`), so the claim is the refinement of the number table. -/
 def mixOf (x : UInt64) : UInt64 := mixHash x x
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/

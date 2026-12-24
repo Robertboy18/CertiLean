@@ -3,12 +3,12 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosureModuleAt
+import CertiLean.EndToEnd.Closing.Closure.ModuleAt
 
 /-!
 # The primitive calls of a module claim back to the closure blocks
 
-`Closing.moduleEntryClosureCountedRefinesAt_closures` (`EndToEnd/Closing/ClosureModuleAt.lean`)
+`Closing.moduleEntryClosureCountedRefinesAt_closures` (`EndToEnd/Closing/Closure/ModuleAt.lean`)
 proves the runs of the primitive calls at the names of the function map by
 `Closing.callsRefineAt_closureLinks`. The example: without links, for every module whose members
 name no modeled extern, at every code map, closure applications and arities. The code map of the

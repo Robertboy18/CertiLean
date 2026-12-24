@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import Lean
-import CertiLean.Tactic.Quote.LCNF
+import CertiLean.Quote.LCNF
 
 /-!
 # Recording compiled code as kernel constants

@@ -3,8 +3,8 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.ClosureModule
-import CertiLean.EndToEnd.Closing.ClosureOwnedCalls
+import CertiLean.EndToEnd.Closing.Closure.Module
+import CertiLean.EndToEnd.Closing.Closure.OwnedCalls
 import CertiLean.Simulation.Concrete.Closure.OwnedCalls
 import CertiLean.Simulation.Concrete.Closure.Signatures
 import CertiLeanTest.Header.ApplyLet

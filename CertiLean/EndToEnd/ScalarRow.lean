@@ -6,7 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Returns
 import CertiLean.Runtime.Concrete.Value
-import CertiLean.Tactic.Kernel
+import CertiLean.Base.Kernel
 
 /-!
 # Scalar rows of generated C parameters

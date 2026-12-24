@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Simulation.Concrete.Heap.ResetNested
+import CertiLean.Simulation.Concrete.Heap.Reset.Nested
 import CertiLeanTest.Heap.ResetJoin
 
 /-!
 # Instances of the facts of a reset block nested in an enclosing one
 
-`CertiLean.Simulation.Concrete.Heap.ResetNested` takes a reset block in the body of the join
+`CertiLean.Simulation.Concrete.Heap.Reset.Nested` takes a reset block in the body of the join
 point of an enclosing reset block. Below, the enclosing block has the token `T`, the flag `F` and
 the reuse cell `0` of `twoCell` (`CertiLeanTest.Heap.ResetCell`), whose one field `.heap 1` the
 masked local `z` reads.

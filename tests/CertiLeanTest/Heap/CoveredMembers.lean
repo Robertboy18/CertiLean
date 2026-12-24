@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.EndToEnd.Closing.CoveredModule
-import CertiLean.Tactic.Certify.CoveredRoute
+import CertiLean.EndToEnd.Closing.Covered.Module
+import CertiLean.Tactic.Certify.Covered.Route
 import CertiLeanTest.Certify.CountedProjection
 import CertiLeanTest.Certify.ModuleCountedHeader
 import CertiLeanTest.Heap.CheckedDecRun

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Calls
-import CertiLean.EndToEnd.Closing.JoinedModule
+import CertiLean.EndToEnd.Closing.Joined.Module
 
 /-!
 # The joined module route of `certilean`

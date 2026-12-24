@@ -6,9 +6,9 @@ Authors: Robert Joseph George
 
 import CertiLean.Simulation.Concrete.Body.SelfTailCheck
 import CertiLean.Simulation.Concrete.SelfTail.Module
-import CertiLean.EndToEnd.FlipLoop.Execution
-import CertiLean.Tactic.Body.Profile
-import CertiLean.Tactic.Body.Search
+import CertiLeanExamples.FlipLoop.Execution
+import CertiLean.EndToEnd.Body.Profile
+import CertiLean.EndToEnd.Body.Search
 import CertiLean.Tactic.Axioms
 
 /-!

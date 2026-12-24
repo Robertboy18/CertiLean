@@ -9,7 +9,7 @@ import CertiLean.Simulation.Concrete.Call.Header
 import CertiLean.Simulation.Concrete.Call.ExternLink
 import CertiLean.Simulation.Concrete.Call.Let
 import CertiLean.Simulation.Concrete.UnsignedToNat
-import CertiLean.Tactic.Header.Table
+import CertiLean.Contract.Rows.Table
 
 /-!
 # Tests for the source rows of the header table

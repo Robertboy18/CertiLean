@@ -5,7 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Runtime.RefCount.LastReference
-import CertiLean.Source.Closed
+import CertiLean.Runtime.Closed
 
 /-!
 # Runs keep uncounted objects
