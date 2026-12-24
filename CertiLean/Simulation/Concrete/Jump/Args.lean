@@ -1087,14 +1087,23 @@ structure AllocationJumpArgumentsResult
             assignment.2) =
       .ok (refinedJumpAssignments parameters surfaceValues)
 
-/--
-Execute every ordinary jump assignment while threading the exact
-source state and its typing, lowering state, concrete memory, allocation
-world, and child lexical-read boundary. Each parameter write keeps the source
-state typed: the bound value has the argument's generated type, which emits
-to the same C type as the parameter.
--/
-theorem allocationJumpArguments
+/-- Each destination is separate from the reads still to come when it is
+written. Earlier arguments have already been read and may name this destination. -/
+def OrderedReads (ctx : Direct.Context) :
+    List (Param .impure) → List (Arg .impure) → Prop
+  | p :: ps, _ :: args =>
+    NameReadiness.JumpCNamesStable ctx [p] args ∧ OrderedReads ctx ps args
+  | _, _ => True
+
+/-- Pairwise separation implies separation in assignment order. -/
+theorem OrderedReads.ofStable {ctx : Direct.Context} :
+    ∀ {ps args}, NameReadiness.JumpCNamesStable ctx ps args → OrderedReads ctx ps args
+  | [], _, _ => trivial
+  | _ :: _, [], _ => trivial
+  | _ :: _, _ :: _, h => ⟨⟨h.arguments_tail.1, trivial⟩, ofStable h.tail⟩
+
+/-- The assignment simulation needs only separation from future reads. -/
+theorem allocationJumpArgumentsOrdered
     (primitives : Runtime.Primitives)
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
@@ -1128,7 +1137,7 @@ theorem allocationJumpArguments
     (argumentsEvaluated :
       EvalArgs (Runtime.model primitives) sourceState arguments sourceValues)
     (stable :
-      NameReadiness.JumpCNamesStable directContext parameters arguments)
+      OrderedReads directContext parameters arguments)
     (typesReady :
       Readiness.JumpArgumentTypesReady
         directContext parameters arguments)
@@ -1179,7 +1188,7 @@ theorem allocationJumpArguments
         {initialMemory : Memory.State},
         EvalArgs (Runtime.model primitives) sourceState arguments
             sourceValues →
-          NameReadiness.JumpCNamesStable directContext parameters arguments →
+          OrderedReads directContext parameters arguments →
             Readiness.JumpArgumentTypesReady directContext parameters
                 arguments →
               bindParams (Runtime.model primitives) parameters sourceValues
@@ -1294,7 +1303,7 @@ theorem allocationJumpArguments
               EvalArgs (Runtime.model primitives)
                 (sourceState.write parameter.fvarId Runtime.Value.erased)
                 arguments sourceValues :=
-            evalArgs_afterJumpParameterWrite stable.arguments_tail
+            evalArgs_afterJumpParameterWrite stable.1
               destination argumentReads.tail tailEvaluation
           let nextReads :
               AllocationRemainingFVarReads program runtime directContext
@@ -1302,7 +1311,7 @@ theorem allocationJumpArguments
                 (initialTemps.set fresh.identifier (.long Word64.one))
                 execution.targetExecution.laterAllocation
                 execution.targetExecution.finalMemory arguments sourceValues :=
-            execution.afterRemainingReads stable.arguments_tail
+            execution.afterRemainingReads stable.1
               argumentReads.tail
           let nextEntryReads :
               ScopedCapturedReadBoundary program runtime directContext
@@ -1322,7 +1331,7 @@ theorem allocationJumpArguments
             sourceTyped.writeEmitted destination.parameterLocalEmission
               (Direct.parameterExpression_type destination.parameterEmission)
               (.tagged 0 parameter.type typesReady.erasedHeadEmission)
-          rcases induction nextEvaluation stable.tail
+          rcases induction nextEvaluation stable.2
               typesReady.erasedTail binding
               execution.targetExecution.finalRelation nextTyped nextReads
               nextEntryReads
@@ -1411,13 +1420,13 @@ theorem allocationJumpArguments
               EvalArgs (Runtime.model primitives)
                 (sourceState.write parameter.fvarId value)
                 arguments sourceValues :=
-            evalArgs_afterJumpParameterWrite stable.arguments_tail
+            evalArgs_afterJumpParameterWrite stable.1
               destination argumentReads.tail tailEvaluation
           let nextReads :
               AllocationRemainingFVarReads program runtime directContext
                 initialLoweringState targetLocals initialTemps initialAllocation
                 execution.finalMemory arguments sourceValues :=
-            execution.afterRemainingReads stable.arguments_tail
+            execution.afterRemainingReads stable.1
               argumentReads.tail
           let nextEntryReads :
               ScopedCapturedReadBoundary program runtime directContext
@@ -1440,7 +1449,7 @@ theorem allocationJumpArguments
                           destination.parameterEmission)))
                     (sourceTyped.generatedAt currentSourceRead
                       sourceTypeLookup)) read
-          rcases induction nextEvaluation stable.tail typesReady.fvarTail
+          rcases induction nextEvaluation stable.2 typesReady.fvarTail
               binding execution.finalRelation nextTyped nextReads
               nextEntryReads destinations.tail localEntry with
             ⟨tailResult⟩
@@ -1490,5 +1499,85 @@ theorem allocationJumpArguments
       consCase arguments sourceValues argumentsEvaluated)
       argumentsEvaluated stable typesReady binding relation sourceTyped
       argumentReads entryReads destinations localEntry
+
+/--
+Execute every ordinary jump assignment while threading the exact
+source state and its typing, lowering state, concrete memory, allocation
+world, and child lexical-read boundary. Each parameter write keeps the source
+state typed: the bound value has the argument's generated type, which emits
+to the same C type as the parameter.
+-/
+theorem allocationJumpArguments
+    (primitives : Runtime.Primitives)
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    {runtimeHeader : Program.HeaderBoundary}
+    (header :
+      Clight1.BoxHeader.HeaderBoundaryCertificate
+        LP64ClightContext.context runtimeHeader)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    {directContext : Direct.Context}
+    {scope : Scope}
+    {function : Clight.Function}
+    {continuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {clightSuffix : List Clight.Statement}
+    (laws :
+      JumpArgumentLaws program runtime header projectionIds
+        directContext function)
+    {parameters : List (Param .impure)}
+    {arguments : List (Arg .impure)}
+    {sourceValues : List Runtime.Value}
+    {sourceState finalSourceState : Runtime.State}
+    {initialLoweringState : ToClight.State}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {initialTemps :
+      ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {initialAllocation : BlockAllocation}
+    {initialMemory : Memory.State}
+    (sourceTyped :
+      SourceStateTyped directContext sourceState)
+    (argumentsEvaluated :
+      EvalArgs (Runtime.model primitives) sourceState arguments sourceValues)
+    (stable :
+      NameReadiness.JumpCNamesStable directContext parameters arguments)
+    (typesReady :
+      Readiness.JumpArgumentTypesReady
+        directContext parameters arguments)
+    (binding :
+      bindParams (Runtime.model primitives) parameters sourceValues
+          sourceState =
+        some finalSourceState)
+    (relation :
+      GeneratedFunctionStateRelation projectionIds program.composites
+        targetLocals initialAllocation sourceState initialMemory)
+    (argumentReads :
+      AllocationRemainingFVarReads program runtime directContext
+        initialLoweringState targetLocals initialTemps initialAllocation
+        initialMemory arguments sourceValues)
+    (entryReads :
+      ScopedCapturedReadBoundary program runtime directContext scope
+        initialLoweringState targetLocals initialTemps initialAllocation
+        initialMemory sourceState)
+    (destinations :
+      AllocationJumpDestinationBoundary directContext function
+        initialLoweringState parameters)
+    (localEntry :
+      JumpLocalEntry (clightModel program runtime)
+        LP64ClightContext.context directContext function
+        initialLoweringState targetLocals)
+    (suffixNonempty :
+      ∀ clightStatements,
+        Clight.Statement.sourceSeq
+          (clightStatements ++ clightSuffix) ≠ .skip) :
+    Nonempty
+      (AllocationJumpArgumentsResult (scope := scope) program runtime projectionIds
+        directContext function continuation clightSuffix parameters arguments
+        sourceValues sourceState finalSourceState initialLoweringState
+        targetLocals initialTemps initialAllocation initialMemory) :=
+  allocationJumpArgumentsOrdered primitives program runtime header projectionIds laws sourceTyped
+    argumentsEvaluated (.ofStable stable) typesReady binding relation argumentReads entryReads
+    destinations localEntry suffixNonempty
 
 end CertiLean.CompCert.V318.Concrete.Runtime

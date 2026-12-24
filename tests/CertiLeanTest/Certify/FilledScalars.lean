@@ -17,8 +17,8 @@ premise on the memory or on the arguments is left.
 
 * `raised` reads a `Bool` field and a cell; certify evaluates the initializer;
 * `replaceFirst` reads no scalar field, but the initializer of its cell does, from an object with
-  scalar fields that a second cell holds. That initializer has a `cases`, which the evaluation does not
-  take, so the claim has the runs of the initializers as its hypothesis;
+  scalar fields that a second cell holds. The replay projects the discriminant and selects the
+  matching arm;
 * `extended` writes an array and reads a cell. It reads no scalar field, and its claim is at
   `scalars = false`.
 
@@ -67,7 +67,25 @@ def replaceFirst (xs : List (List Nat)) : List (List Nat) :=
 certilean replaceFirst
 
 example := (replaceFirst.certified.refines_initial_cells :
-  CountedFilledCellRuns _ _ _ _ _ _ _ replaceFirst.certified.once_units _ _ _ _ _ _ _ _
+  CountedEvaluatedCellRuns _ _ _ _ _ _ _ replaceFirst.certified.once_units _ _ _ _ _ _ _ _
+    false false true)
+
+/-- A branch that projects the level and decrements the temporary natural number. -/
+@[noinline] def higher (s : Mark) : List Nat :=
+  if s.strong then (s.level.toNat + 1) :: s.names else []
+
+/-- The initializer runs `higher` on an earlier published constructor. -/
+def withLevel (xs : List (List Nat)) : List (List Nat) :=
+  match xs with
+  | [] => []
+  | _ :: rest => higher (strongMark []) :: rest
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean withLevel
+
+example := (withLevel.certified.refines_initial_cells :
+  CountedEvaluatedCellRuns _ _ _ _ _ _ _ withLevel.certified.once_units _ _ _ _ _ _ _ _
     false false true)
 
 /-- Puts an integer at the end of `xs` for every entry of `ys`. -/
@@ -89,15 +107,19 @@ example := (extended.certified.refines_initial_cells :
 -- memories where each constructor object has its scalar fields when the claim is at `scalars = true`.
 run_meta
   let env ← getEnv
-  for (f, cells, complete) in [(``raised, 0, true), (``replaceFirst, 2, true),
-      (``extended, 0, false)] do
+  for (f, complete) in [(``raised, true), (``replaceFirst, true), (``withLevel, true),
+      (``extended, false)] do
     let claim := f ++ `certified ++ `refines_initial_cells
     let (premises, scope) := CertiLeanCertify.claimReport env claim
     unless premises == some #[] do throwError "{f}: premises {premises}"
     unless ((toString (repr scope)).splitOn "CompleteFrom").length == (if complete then 2 else 1) do
       throwError "{f}: scope {repr scope}"
     let run := CertiLeanCertify.initializersRun env claim
-    unless run.size == cells do throwError "{f}: initializers {run}"
+    unless run.isEmpty do throwError "{f}: initializers {run}"
+    if f == ``replaceFirst || f == ``withLevel then
+      let some info := env.find? claim | throwError "missing claim"
+      unless (CertiLeanCertify.initializerCells? env info.type.getAppArgs).any (·.size == 2) do
+        throwError "{f}: expected two evaluated cells"
 
 /-! ## Full-word initialization -/
 

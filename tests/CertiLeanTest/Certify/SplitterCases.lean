@@ -49,6 +49,10 @@ def splitQ (x : List Nat) (h1 : Unit → Nat) (h2 : Nat → Nat) (h3 : Nat → N
 #guard_msgs (drop warning, all) in
 certilean splitQ
 
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms splitQ.certified.refines_layout_paths
+
 -- The claim of `splitQ` is `ModuleEntryClosureSpinesRootsRefines`, with the premise
 -- `ParametersSpines` in it except at kept arguments laid out from the initial memory whose spine
 -- argument is a spine tree of the layout (`ParametersSpineTrees`).

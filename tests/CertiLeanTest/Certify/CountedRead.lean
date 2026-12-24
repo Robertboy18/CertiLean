@@ -224,6 +224,15 @@ end CountedRead
 #guard_msgs (drop warning, all) in
 certilean CountedRead.lexPair
 
+/-- The static code pointers and the caller's placements supply the two closure reads. -/
+example := (CountedRead.lexPair.certified.refines_initial_closures_reached :
+  CertiLean.EndToEnd.Closing.ReadStatics CountedRead.lexPair.certified.input _ _ _ _ _ _
+    CountedRead.lexPair.certified.function _ _)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms CountedRead.lexPair.certified.refines_initial_closures_reached
+
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean CountedRead.lexOf

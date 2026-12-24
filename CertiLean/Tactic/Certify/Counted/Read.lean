@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Counted.ReadInitial
+import CertiLean.EndToEnd.Closing.Counted.ReadStatics
+import CertiLean.Tactic.Certify.Static.Initial
 import CertiLean.Tactic.Certify.Counted
 import CertiLean.Tactic.Certify.Warm.Module
 
@@ -303,6 +305,31 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
           pure none
       if let some heartbeats := initial then
         costs := costs.push (initialName, heartbeats)
+        let later := initialName.appendAfter "_reached"
+        -- Use the positions of this header's file. The kernel checks the same plan
+        -- against the actual program certificate and reads back each code symbol.
+        let attempt : TermElabM Nat := do
+          let .ok tables := StaticInitial.planFor items context.evaluation recording statics
+            | throwError "no plan for the closure statics"
+          let itemsE ← mkAppM ``Surface.TranslationUnit.items
+            #[← mkAppM ``Program.Certificate.surfaceUnit
+              #[mkApp (mkConst ``Closing.Input.programCertificate) first.input]]
+          let plan := mkAppN (mkConst ``StaticPlan.ofTables)
+            #[itemsE, toExpr tables.positions, toExpr tables.splits, toExpr tables.functions]
+          let sound := mkAppN (mkConst ``StaticPlan.sound_of_check)
+            #[plan, itemsE, ← mkEqRefl (mkApp (mkConst ``ToClight.shapeTable) itemsE), checked]
+          let named := mkApp3 (mkConst ``StaticPlan.named_of_check) plan
+            (mkApp (mkConst ``Closing.Input.directContext) first.input) checked
+          let proof := mkAppN (mkConst ``Closing.WarmModuleCountedRefinesAt.readStatics)
+            (#[first.input, runtimeE, globalsE, plan, toExpr statics.toList, staticsE, membersE,
+              ← mkEqRefl staticsE, sound, named, checked, checked] ++ initialArgs ++ #[mkConst refinesName])
+          hooks.addTheorem later (← inferType proof) proof
+            "The checked static image supplies the closure pointers and counts from the initial \
+              memory through caller placements of closures and constructor objects."
+        if let some cost ← attemptOr (some <$> attempt) (fun e => do
+            trace[CertiLean.kernel] "no placed closure claim of {context.f}: {e.toMessageData}"
+            return none) then
+          costs := costs.push (later, cost)
   return costs
 
 /-- The warm module route for `f` (`WarmModule.certify`), and the counted read route (`certify`)

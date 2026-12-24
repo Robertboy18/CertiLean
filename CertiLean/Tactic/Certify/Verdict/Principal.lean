@@ -41,7 +41,8 @@ def principal (stated : Stated) (attempts : Attempts) (totals : Totals) (progres
   let mut { kernelHeartbeats, mark, .. } := progress
   mark ← Mark.now
   -- The principal claim: the typed claim of the shaped route, of the contract shaped route or of
-  -- the join route when it states one (`Shaped.Outcome.typed?`, `routeTyped?`); on the once
+  -- the join route when it states one (`Shaped.Outcome.typed?`, `routeTyped?`), the ground
+  -- route's claim after caller allocations (`refines_caller`), or on the once
   -- route and the join route with once reads, the claim with no premise
   -- `refines_initial_closed` or `refines_initial_nested` when certify states it
   -- (`Once.addNoPremiseClaim`), else, at an object once read whose initializer reads ground
@@ -125,6 +126,8 @@ def principal (stated : Stated) (attempts : Attempts) (totals : Totals) (progres
       push (← StepCost.since mark "published" [name] kernel)
       reachedNames := reachedNames.push name
       mark ← Mark.now
+  for suffix in [`refines_initial_cells_reached, `refines_initial_closures_reached] do
+    if env.contains (ns ++ suffix) then reachedNames := reachedNames.push (ns ++ suffix)
   let theorems := #[refinesName] ++ (if principal == refinesName then #[] else #[principal]) ++
     returns?.toArray ++ callTheorems ++ total?.toArray ++ returnsAtCalls?.toArray ++
     returnsValue?.toArray ++ reachedNames

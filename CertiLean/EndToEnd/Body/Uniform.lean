@@ -176,7 +176,7 @@ theorem BodyModule.checkCall_congr (agree : p₁.Agree p₂) (module : BodyModul
     (declaration : LetDecl .impure) (next : Code .impure) :
     module.checkCall p₁ P callee₁ index declaration next =
       module.checkCall p₂ P callee₂ index declaration next := by
-  simp only [BodyModule.checkCall, BodyModule.checkCallAt, directContext, function,
+  simp only [BodyModule.checkCall, BodyModule.checkCallAt, BodyModule.checkCallUsing, directContext, function,
     CallTarget.checkExtern_congr agree]
 
 /-- `BodyModule.checkMemberCall` takes the same value at callees with the same emitter context and

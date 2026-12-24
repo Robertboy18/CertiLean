@@ -7,11 +7,11 @@ from model import COLUMNS, COLUMN_TITLES, fmt
 
 REPO = "https://github.com/Robertboy18/CertiLean"
 HERE = Path(__file__).resolve().parent
-NAV = (("index.html", "Overview"), ("how.html", "How it works"), ("assembly.html", "Down to assembly"),
+NAV = (("index.html", "Overview"), ("how.html", "How it works"), ("assembly.html", "Assembly"),
        ("compare.html", "Comparison"), ("progress.html", "Progress"), ("roadmap.html", "Roadmap"),
        ("start.html", "Get started"))
-DESCRIPTION = ("CertiLean proves in Lean, one function at a time, that the C code Lean's compiler emits matches its "
-               "intermediate code and, for some functions, computes the Lean definition, down to x86-64 assembly.")
+DESCRIPTION = ("CertiLean checks the C emitted by Lean’s compiler against its intermediate code. "
+               "Explore the proofs, the Init and Std census and selected results down to x86-64 assembly.")
 
 
 def esc(text):

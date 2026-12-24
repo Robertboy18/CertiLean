@@ -108,4 +108,20 @@ certilean negHead
 
 example := (negHead.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
 
+-- Only the boxed unit argument selects the target word-size contract.
+example (s : CertiLean.Runtime.State) :
+    CellReplay.table ``System.Platform.getNumBits [.tagged 0] s = some (s, .tagged 64) := rfl
+
+example (s : CertiLean.Runtime.State) :
+    CellReplay.table ``System.Platform.getNumBits [.tagged 1] s = none := rfl
+
+-- Word cardinalities use an exponent equal to the word width.
+example (s : CertiLean.Runtime.State) :
+    CellReplay.table ``Nat.pow [.tagged 2, .tagged 64] s =
+      some (CertiLean.Source.Model.natResult? s (2 ^ 64)) := rfl
+
+-- Reject expensive powers before computing the result.
+example (s : CertiLean.Runtime.State) :
+    CellReplay.table ``Nat.pow [.tagged 2, .tagged 4097] s = none := rfl
+
 end CertiLeanTest.Certify.CountedNumbers

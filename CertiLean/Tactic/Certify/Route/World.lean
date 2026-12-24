@@ -135,15 +135,14 @@ def callable (contextE inputE : Expr) : MetaM Bool := do
     (mkApp (mkConst ``ClosureApplicationRuntimeLayer.calleeFunctionType)
       (← mkAppM ``List.length #[parametersE]))
 
-/-- Adds `f.certified.members_refine`, `f.certified.world` and `f.certified.refines_world` from the
-certificate `f.certified.refines` of a module that applies closures, and the claims at the reached
+/-- Adds `members_refine`, `world` and `refines_world` under `ns` from the
+certificate `refines` of a module that applies closures, and the claims at the reached
 memories. It throws when `f` has no such certificate or `lean_apply_n` may call no function of the
-module. Returns the callable names and the claims by member. With `specialize`, instantiate
+module (in local mode, returns empty lists for the latter). Returns the callable names and the
+claims by member. With `specialize`, instantiate
 `members_refine` once per remaining member, using the same world and checked call table. -/
-def addClaims (f : Name) (specialize : Bool) :
+private def claimsFrom (f ns refines : Name) (specialize : Bool) (localOnly := false) :
     MetaM (List Name × List (Name × Name)) := do
-  let ns := certileanNamespace (← getEnv) f
-  let refines := ns ++ `refines
   let some info := (← getEnv).find? refines | throwError "certilean_world: {f} has no certificate"
   let some value := info.value? (allowOpaque := true)
     | throwError "certilean_world: {refines} has no proof term"
@@ -155,6 +154,17 @@ def addClaims (f : Name) (specialize : Bool) :
     let #[needE, programE, contextE, membersE, staticsE, cellsE, valueE, globalsE, builtE,
         declarationsE, functionE, declarationE, codeE, externsE, smallTagsE] := claim.getAppArgs
       | throwError "unexpected claim{indentExpr claim}"
+    -- The model-callable members, including any compatible borrowed signatures.
+    let some (_, inputs) := membersE.listLit? | throwError "unexpected module{indentExpr membersE}"
+    let members ← inputs.mapM fun input => do
+      let nameE ← mkProjection (mkApp (mkConst ``Closing.Input.declaration) input) `name
+      let some name ← Body.decodeName nameE | throwError "no name for the member{indentExpr input}"
+      return { (default : Module.Member) with name, input }
+    let names ← members.filterMapM fun { name, input, .. } => do
+      return if ← callable contextE input then some name else none
+    if names.isEmpty then
+      if localOnly then return ([], [])
+      throwError "certilean_world: `lean_apply_n` may call no function of the module of {f}"
     let arguments := proof.getAppArgs
     let mappedE ← ContractModule.binderAt (← inferType proof.getAppFn) arguments.pop
     let some (_, lookup, _) := mappedE.eq? | throwError "unexpected premise{indentExpr mappedE}"
@@ -174,16 +184,6 @@ def addClaims (f : Name) (specialize : Bool) :
       (mkAppN proof.getAppFn (arguments.extract 0 (arguments.size - memberArguments)))
       s!"Every function of the module of `{f}` has the claim of the counted route for a module that \
         applies closures, that of `{refines}`."
-    -- The model-callable members, including any compatible borrowed signatures.
-    let some (_, inputs) := membersE.listLit? | throwError "unexpected module{indentExpr membersE}"
-    let members ← inputs.mapM fun input => do
-      let nameE ← mkProjection (mkApp (mkConst ``Closing.Input.declaration) input) `name
-      let some name ← Body.decodeName nameE | throwError "no name for the member{indentExpr input}"
-      return { (default : Module.Member) with name, input }
-    let names ← members.filterMapM fun { name, input, .. } => do
-      return if ← callable contextE input then some name else none
-    if names.isEmpty then
-      throwError "certilean_world: `lean_apply_n` may call no function of the module of {f}"
     let namesNodupE ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
       #[none, none, none, none, none, none, none, none,
         mkApp (mkConst ``Closing.Input.programCertificate) inputs.head!]
@@ -215,6 +215,18 @@ def addClaims (f : Name) (specialize : Bool) :
     addClaim refinesWorld functionE declarationE codeE (atBinders refines)
       s!"The claim `{refines}` over the closures of the functions {names} of the module itself \
         (`{world}`), with no premise on closures (`EndToEnd.World.refines_ofModule`)."
+    -- A grafted certificate can lack the original reached claims. Derive the run
+    -- directly at the program's symbols using the checked world at each depth.
+    if localOnly then
+      let claim := atBinders refinesWorld
+      forallBoundedTelescope (← inferType claim) (some 3) fun args _ => do
+        let #[codes, pointers, depth] := args | throwError "unexpected world claim"
+        let atMap ← mkLambdaFVars #[codes, pointers] (mkAppN claim args)
+        let run ← mkAppM ``RouteWarmModuleCallRefinesAt.programRuns #[atMap]
+        add (ns ++ `program_runs) (← mkForallFVars #[depth] (← inferType run))
+          (← mkLambdaFVars #[depth] run)
+          s!"The claim `{refinesWorld}` at complete placements, with pointers from the program."
+      return (names, [(f, refinesWorld)])
     -- The claims at the reached memories, by the premises of those of `f`.
     for suffix in ["_reached", "_reached_complete"] do
       let some info := (← getEnv).find? (refines.appendAfter suffix) | continue
@@ -250,6 +262,54 @@ def addClaims (f : Name) (specialize : Bool) :
           s!"The claim for `{member.name}` over the closures of `{world}` by `{membersRefine}`."
         claims := (member.name, name) :: claims
     return (names, claims.reverse)
+
+/-- Reuse a counted claim, including one grafted beside an earlier verdict, for the
+module's own callable functions. Audit both the general and complete placement claims. -/
+def localClaims (f ns refines : Name) : Term.TermElabM (List Name) := do
+  let (names, _) ← claimsFrom f ns refines false true
+  if names.isEmpty then return []
+  let claims := [ns ++ `refines_world, ns ++ `program_runs]
+  let .ok _ ← (auditedAxioms claims).run
+    | throwError "certilean_world: the local claims of {f} failed the axiom audit"
+  return names
+
+/-- Instantiate the local world at a checked static plan. Reuse the proof arguments of
+the ordinary static claim and check them against this same program and its resolved map. -/
+def staticClaim (ns statics : Name) : Term.TermElabM Unit := do
+  let some proof := (← getConstInfo statics).value? (allowOpaque := true)
+    | throwError "no proof for {statics}"
+  unless proof.isAppOf ``HeaderRouteClosuresModuleCallRefines.staticRuns do
+    throwError "expected a static claim for a module applying closures"
+  let arg := argumentAt proof
+  let source ← arg `refines
+  let #[values, typed] := source.getAppArgs | throwError "expected closed terms and their types"
+  let claim := mkApp2 (mkConst (ns ++ `refines_world)) values typed
+  let name := ns ++ `static_runs
+  forallBoundedTelescope (← inferType claim) (some 3) fun args _ => do
+    let #[codes, _, depth] := args | throwError "unexpected world claim"
+    let input ← arg `input
+    let program := mkApp (mkConst ``Closing.Input.program) input
+    let context ← arg `context
+    let resolved := mkApp3 (mkConst ``codePointerMap) program context codes
+    let pointers := mkApp3 (mkConst ``codePointers_codePointerMap) program context codes
+    let coded ← mkAppM ``StaticPlan.Named.codesAt #[← arg `named, pointers]
+    let run := mkApp3 claim resolved pointers depth
+    let rule := ``RouteWarmModuleCallRefinesAt.staticRuns
+    let chosen := [(`input, input), (`plan, ← arg `plan), (`names, ← arg `names),
+      (`members, ← arg `members), (`sound, ← arg `sound), (`coded, coded),
+      (`reads, ← arg `reads), (`objects, ← arg `objects), (`refines, run)]
+    let arguments ← StaticInitial.argumentNames rule
+    let application ← mkAppOptM rule (arguments.map (List.lookup · chosen))
+    let value ← mkLambdaFVars #[codes, depth] (← instantiateMVars application)
+    discard <| addTheorem name (← inferType value) value
+      s!"The calls of the local world from the checked statics of `{statics}`."
+  let .ok _ ← (auditedAxioms [name]).run | throwError "failed static world audit"
+
+/-- Build a world from the ordinary counted certificate of the entry. -/
+def addClaims (f : Name) (specialize : Bool) :
+    MetaM (List Name × List (Name × Name)) := do
+  let ns := certileanNamespace (← getEnv) f
+  claimsFrom f ns (ns ++ `refines) specialize
 
 /-- Add the claims for the primary function alone. -/
 def addWorld (f : Name) : MetaM Unit :=

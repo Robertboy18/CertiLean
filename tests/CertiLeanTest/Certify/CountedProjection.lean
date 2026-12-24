@@ -97,9 +97,21 @@ example :=
 /-- The first position of a window, as `Subarray.start`. -/
 def Window.start (w : Window) : Nat := w.begin
 
+set_option certified.callerHeaps true in
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean Window.start
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms Window.start.certified.refines_placed
+
+/-- An array of the window can be placed before its enclosing constructor. -/
+example {xs : List CertiLean.Runtime.Value} {cap : Nat}
+    (room : xs.length ≤ cap) (objects : CertiLean.Runtime.allObjectValues xs) :
+    EndToEnd.OpaqueObject (Source.Model.arrayObject cap xs) 1 :=
+  ⟨Source.Model.ArrayOp.arrayObject_valid room objects, fun _ _ _ => nofun,
+    fun _ _ _ => nofun, ⟨Nat.one_pos, by decide⟩⟩
 
 /-- info: false -/
 #guard_msgs in

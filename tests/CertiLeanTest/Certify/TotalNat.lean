@@ -13,7 +13,7 @@ import CertiLean.Tactic.Certify.Certify
 (`Tactic.Certify.totalTheorem?`, `Source.Claim.totalCorrect_of_refines_denote_nat`): at every
 runtime interface, every execution of a call of the Clight function ends, and every outcome is
 the tagged word `.long (taggedWord n)` (`Source.Claim.MemRep.nat`) of the value `n` of the
-function. The literals of these bodies call the header's `lean_unsigned_to_nat`, whose small
+function. The smaller literals call the header's `lean_unsigned_to_nat`, whose small
 branch makes no external call
 (`Concrete.Runtime.Clight1Literal.literalUnsignedToNat_internalSteps`).
 
@@ -25,7 +25,7 @@ branch makes no external call
   returning the tagged word `.uint64 (taggedWord (f x))` (`Returns.of_forall_totalValue`; tested
   at `five`);
 * `wide : UInt8 → Nat` (the literal `2 ^ 32`, which the emitter builds with `lean_uint64_to_nat`):
-  no `total`; the body validator leaves its literal as a hole, so `certilean` fails.
+  the linked word header gives the tagged result without allocating a big number.
 -/
 
 namespace CertiLeanTest.Certify.TotalNat
@@ -89,18 +89,15 @@ certilean Tone.rank
 /-- The natural number `2 ^ 32`, ignoring a byte. -/
 def wide (_ : UInt8) : Nat := 4294967296
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.TotalNat.wide (witness hole): let _x.2 := 4294967296;
--/
-#guard_msgs (substring := true, drop warning, all) in
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean wide
 
-/-- The literal `2 ^ 32` has no `total`: the body is not certified, its literal is a hole. -/
-example : True := by
-  run_tac do
-    if (← Lean.getEnv).contains `CertiLeanTest.Certify.TotalNat.wide.certified.total then
-      Lean.throwError "wide.certified.total was added"
-  trivial
+/-- The call returns the tagged value of the Lean definition through the linked word wrapper. -/
+example (x : UInt8) :
+    Returns wide.certified.program wide.certified.function [.uint8 x]
+      (.uint64 (CompCert.V318.Concrete.Runtime.taggedWord (wide x))) :=
+  wide.certified.returnsValue x
 
 #check @five.certified.total
 #check @natOf.certified.total

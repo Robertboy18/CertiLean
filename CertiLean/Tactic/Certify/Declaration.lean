@@ -8,6 +8,10 @@ import CertiLean.Tactic.Certify.Byte.IndexRoute
 import CertiLean.Tactic.Certify.ObjectIndexRoute
 import CertiLean.Tactic.Certify.GroundVerdict
 import CertiLean.Tactic.Certify.Closure.Forward
+import CertiLean.Tactic.Certify.Closure.Paths
+import CertiLean.Tactic.Certify.Counted.Images
+import CertiLean.Tactic.Certify.Counted.Source
+import CertiLean.Tactic.Certify.Selected
 import CertiLean.Tactic.Certify.Counted.Route
 import CertiLean.Tactic.Certify.RetainedHelper
 import CertiLean.Base.Heartbeats.Basic
@@ -283,11 +287,11 @@ C function from the arguments of the parameters that are not void, and the claim
 that release owned objects of any kind `ReleasedModuleCallRefines` and
 `HeaderReleasedModuleCallRefines`, and the claims of the counted route
 `HeaderRouteModuleCallRefines`, `HeaderRouteTablesModuleCallRefines`,
-`HeaderRouteBuiltModuleCallRefines` and `HeaderRouteClosuresModuleCallRefines`. Every
-other claim relates the argument values of the C function to the arguments of all of the
-parameters, and the C function of a declaration with a void parameter has no C parameter at it
-(`emitDefinitionParameters`), so there no argument values meet that premise and such a claim holds
-of every C function.
+`HeaderRouteBuiltModuleCallRefines` and `HeaderRouteClosuresModuleCallRefines`. For claims
+after initialization, `afterCellsEntry?` checks the continuation separately.
+Claims that relate the argument values of the C function to the arguments of all of the
+parameters are vacuous at a void parameter. The emitter omits that parameter
+(`emitDefinitionParameters`), so no argument values can meet the premise.
 -/
 def nonvoidClaims : List Name :=
   [``HeaderRouteModuleCallRefines, ``HeaderRouteTablesModuleCallRefines,
@@ -331,6 +335,28 @@ def nonvoidClaims : List Name :=
     ``CompCert.V318.Concrete.Runtime.CoveredScalarJoinsPresentEntryRefines,
     ``CompCert.V318.Concrete.Runtime.ReadCallRefines]
 
+/-- Counted claims indexed by whether they prove the initializer runs or take them as input. -/
+def initializedClaimHeads (evaluated : Bool) : List Name :=
+  if evaluated then
+    [``CountedEvaluatedCellRuns, ``EvaluatedCellRuns, ``EvaluatedConstantRuns,
+     ``EvaluatedStaticRuns, ``EvaluatedStaticConstantRuns, ``EvaluatedOrderedRuns]
+  else
+    [``CountedFilledCellRuns, ``FilledCellRuns, ``StaticFilledRuns, ``FilledConstantRuns,
+     ``StaticConstantRuns, ``OrderedRuns]
+
+/-- Recover the call after initialization. The two counted forms fix the continuation
+to `AfterCells.tables`. For the others the predicate alone says nothing about the call,
+so inspect the actual continuation. All three forms use `RunsAfterAt`, which passes
+`nonvoidEntries` to the C function. Reject an arbitrary `AfterCells` predicate. -/
+def afterCellsEntry? (head : Name) (arguments : Array Expr) : Option (Name × Array Expr) := do
+  if head == ``CountedFilledCellRuns || head == ``CountedEvaluatedCellRuns then
+    return (head, arguments)
+  guard ((initializedClaimHeads false).contains head || (initializedClaimHeads true).contains head)
+  let after := (← arguments.back?).consumeMData
+  let form ← after.getAppFn.constName?
+  guard ([``AfterCells.tables, ``AfterCells.built, ``AfterCells.closures].contains form)
+  return (form, after.getAppArgs)
+
 /--
 The head constant of the claim `type` of a refinement theorem: past its binders and premises, past
 an existential (`∃ x, body` names the head of `body`) and past the conjuncts before the last one
@@ -347,7 +373,8 @@ partial def claimHead (type : Expr) : Option Name :=
 /--
 `certified`, when the declaration `f` of `recording` has no void parameter or `certified` is a
 refinement theorem whose claim (`claimHead`: past its binders, existentials and all conjuncts but
-the last) is one of `nonvoidClaims`, with no other
+the last) is one of `nonvoidClaims` or whose call after initialization is recognized by
+`afterCellsEntry?`, with no other
 certificate; otherwise the rejection in S that names the void parameter and the claim of the route
 (`voidParameter`).
 -/
@@ -357,8 +384,10 @@ def voidParameterCheck (f : Name) (recording : Recording) (certified : Certified
       declaration.name == f && declaration.params.any (·.type.isVoid) do
     return certified
   let type := (← getConstInfo certified.refines).type
-  let claim := type.getForallBody.consumeMData.getAppFn.constName?
-  if certified.kind == .refines && (claimHead type).any nonvoidClaims.contains &&
+  let body := type.getForallBody.consumeMData
+  let claim := body.getAppFn.constName?
+  let after := claim.bind (afterCellsEntry? · body.getAppArgs)
+  if certified.kind == .refines && ((claimHead type).any nonvoidClaims.contains || after.isSome) &&
       certified.returns?.isNone &&
       certified.returnsAtCalls?.isNone && certified.returnsValue?.isNone &&
       certified.total?.isNone then
@@ -366,8 +395,8 @@ def voidParameterCheck (f : Name) (recording : Recording) (certified : Certified
   reject "S (selection)" s!"voidParameter: {f} has a void parameter, and the claim \
     {claim.getD certified.refines} of the {certified.fragment} route relates the argument values of \
     its C function to the arguments of all of its parameters, which that function, with no C \
-    parameter at a void one, does not take; only {nonvoidClaims} state the run from the arguments \
-    of the parameters that are not void"
+    parameter at a void one, does not take; only {nonvoidClaims} and recognized calls after \
+    initialization state the run from the arguments of the parameters that are not void"
 
 /-- What `certifyRecordedWithMembers` decides: the decision before the last passes and, when it
 rejects the body, the passes (`whole`); that decision alone, marking the passes in `seen` (`old`);
@@ -397,7 +426,14 @@ def countedClaims : List (Name × Name) :=
   [(`refines, `refines_counted), (`refines_reached, `refines_counted_reached),
    (`refines_reached_complete, `refines_counted_reached_complete),
    (`refines_initial_statics, `refines_counted_initial_statics),
-   (`refines_initial_cells, `refines_counted_initial_cells)]
+   (`refines_initial_cells, `refines_counted_initial_cells),
+   (`refines_initial_cells_reached, `refines_counted_initial_cells_reached),
+   (`refines_graph, `refines_graph)]
+
+/-- Supplemental claims from the counted retry and the entry switch check. -/
+def countedNames : List Name :=
+  List.map Prod.snd countedClaims ++ [`refines_counted_images, `refines_counted_paths, `refines_counted_source,
+    `refines_selected, `refines_layout_paths]
 
 /-- The report can ask for the counted claims when its chosen theorem has premises. -/
 abbrev TryCounted := Environment → Certified → TermElabM Bool
@@ -406,12 +442,36 @@ private def noCountedClaim {α : Type} (f : Name) (reason : MessageData) : TermE
   trace[CertiLean.kernel] "certilean {f}: no additional counted claim: {reason}"
   return none
 
-/-- Decide from the original state, then check the selected claims and their dependencies again
-beside the earlier certificate. Keep the established name for the claim from filled cells. -/
+/-- Check the selected statements in the original reader namespace. The
+proofs at `again` have already passed the kernel and the axiom audit. Sharing
+them keeps the kernel from evaluating the same initializer sequence twice. -/
+private def shareCounted (ns scope : Name) (claims : List (Name × Name)) :
+    TermElabM (Option (Array Name)) := do
+  if claims.isEmpty then return none
+  let mut added := []
+  for (source, target) in claims do
+    let proof := source.replacePrefix ns scope
+    let some (.thmInfo info) := (← getEnv).find? proof | return none
+    let doc := (← findDocString? (← getEnv) proof).getD ""
+    discard <| addTheorem target info.type (mkConst proof) doc
+    added := target :: added
+  let .ok axioms ← (auditedAxioms added).run | return none
+  return some axioms
+
+/-- Keep the principal proof. Check each initializer once alongside it when a
+sequence is available. For an independent reader, only import the selected
+claims from the second decision and the declarations on which they depend. -/
 private def countedClaims? (entry decided : Before Term.SavedState) (f ns : Name)
     (recording : Recording) (certified : Certified) (retry : TryCounted) (filled requestedOnly : Bool) :
     TermElabM (Option (Array Name × KernelCost × Nat)) := do
-  let more ← retry entry.env certified
+  let source := [`typed_reached_assumed, `refines_reached_assumed].findSome? fun suffix =>
+    let name := ns ++ suffix
+    if (reachedSource? decided.env name).isSome then some name else none
+  -- The source proof retains full-width tags. A retry that would
+  -- restrict them could introduce a new domain in the original report.
+  let requested ← retry entry.env certified
+  let more := requested && (source.isNone ||
+    !CountedRoute.takesDefaults recording.localDeclarations.toList)
   if requestedOnly && !more then return none
   let cells := ns ++ `refines_initial_cells
   let fill := !filled && CountedRoute.fills f recording
@@ -429,48 +489,74 @@ private def countedClaims? (entry decided : Before Term.SavedState) (f ns : Name
           return none
     if (CountedRoute.untaken? f recording).isSome then return none
   Core.checkMaxHeartbeats "additional counted claims"
-  entry.restore
+  -- Both evaluations refer to the same recorded program. The alternative
+  -- header and its dependency declarations get their own reserved namespace.
+  let scope := if fill then ns ++ `again else ns
+  if fill then
+    let record := mkConst (ns ++ `record)
+    addDefinition (scope ++ `record) (← inferType record) record
+      "The original recording used by the counted initializer checks."
+  else entry.restore
   let second ← match ← (do
-      voidParameterCheck f recording (← CountedRoute.build f recording) : DecisionM Certified).run with
+      voidParameterCheck f recording (← CountedRoute.buildAt f scope recording []) :
+      DecisionM Certified).run with
     | .ok second => pure second
     | .error rejection => return ← noCountedClaim f rejection.reason
-  let secondEnv ← getEnv
-  decided.restore
-  -- The old cell proof can already supply a reached theorem as a dependency. Keep
-  -- every such name and use fresh names only for claims still to be added.
-  let original ← if fill && secondEnv.contains cells && !entry.env.contains cells then
-      graftAudited secondEnv entry.env ns [cells]
-    else pure none
-  let current ← getEnv
+  let checked ← getEnv
+  unless fill do decided.restore
+  let available (name : Name) :=
+    let proof := name.replacePrefix ns scope
+    checked.contains proof && !entry.env.contains proof && (!fill || !decided.env.contains proof)
+  let starts := fill && available cells && !decided.env.contains cells
+  -- A cell proof can also supply the reader's reached-memory theorem.
+  -- Keep these dependencies at their public names, just as grafting the
+  -- initializer first does. Reserve counted names for independent claims.
+  let dependencies := match checked.find? (scope ++ `refines_initial_cells) with
+    | some (.thmInfo info) => if starts then info.value.getUsedConstants else #[]
+    | _ => #[]
+  let shared := countedClaims.filterMap fun (old, _) => do
+    let name := ns ++ old
+    guard (dependencies.contains (scope ++ old) && available name && !decided.env.contains name)
+    return name
   let names := if more then countedClaims.filterMap fun (old, fresh) => do
       let source := ns ++ old
-      guard (secondEnv.contains source && !entry.env.contains source)
-      guard (decided.env.contains source || !current.contains source)
+      guard (available source && (!starts || source != cells) && !shared.contains source)
       return (source, ns ++ fresh)
     else []
-  -- Keep secondary claims at their original names. A previous pass can already
-  -- have supplied a proof about argument trees, in which case it takes priority.
   let secondary := [built, ns ++ `refines_built_cells, ns ++ `refines_trees].filter fun name =>
-    secondEnv.contains name && !current.contains name
+    available name && !decided.env.contains name
   let wanted := names.map (·.1) ++ secondary
-  -- A tree proof uses the counted run from reached memories. When only the tree
-  -- was requested, keep that dependency out of the principal claim selection.
   let preferred (name : Name) :=
-    if !more && name == ns ++ `refines_reached && !current.contains name then
+    if !more && name == ns ++ `refines_reached && !decided.env.contains name then
       ns ++ `again.refines_reached
     else (names.lookup name).getD name
-  -- Rechecking a quoted recording can traverse the same nested lists as addRecorded.
-  let extra ← if wanted.isEmpty then pure none else
-    withOptions (maxRecDepth.set · recordingRecDepth)
-      (graftAudited secondEnv entry.env ns wanted preferred)
-  if original.isNone && extra.isNone then
-    return ← noCountedClaim f "no additional claim passed the audit"
-  let axioms := (original.getD #[] ++ extra.getD #[]).toList.eraseDups.toArray
+  let extra ← withOptions (maxRecDepth.set · recordingRecDepth) do
+    if fill then
+      let selected := if starts then cells :: shared else []
+      shareCounted ns scope (selected.map (fun n => (n, n)) ++ wanted.map fun n => (n, preferred n))
+    else if wanted.isEmpty then pure none
+    else graftAudited checked entry.env ns wanted preferred
+  let some used := extra | return ← noCountedClaim f "no additional claim passed the audit"
+  -- A shaped claim can reuse the same source transfer on an existing retry.
+  let reached := ns ++ `refines_reached
+  let source := source.orElse fun _ =>
+    if hasReachedShape decided.env reached then some reached else none
+  let derived ← if let some name := source then
+      if names.contains (ns ++ `refines_reached, ns ++ `refines_counted_reached) then
+        countedSource? name (ns ++ `refines_counted_reached) (ns ++ `refines_counted_source)
+      else pure none
+    else if names.contains (ns ++ `refines, ns ++ `refines_counted) then
+      countedImages? certified.refines (ns ++ `refines_counted) (ns ++ `refines_counted_images)
+    else pure none
+  let (cost, derivedAxioms) := derived.getD ({}, #[])
+  let kernel := (StepCost.total second.costs).kernel
+  let axioms := (used ++ derivedAxioms).toList.eraseDups.toArray
   let added := (← getEnv).constants.map₂.foldl (init := []) fun names name _ =>
     if decided.env.contains name then names else name :: names
   let size ← declarationSize added
   Core.checkMaxHeartbeats "additional counted claims"
-  return some (axioms, (StepCost.total second.costs).kernel, size)
+  return some (axioms, ⟨kernel.heartbeats + cost.heartbeats,
+    kernel.milliseconds + cost.milliseconds⟩, size)
 
 /-- Add the counted claims requested by the report or the claim from filled once cells.
 Failure, including exhaustion of `certified.cellsHeartbeats`, leaves the verdict unchanged.
@@ -486,15 +572,32 @@ private def addCountedClaims (entry : Before Term.SavedState) (f : Name) (record
   let filled := filledClaims.any (decided.env.contains <| ns ++ ·)
   let started ← IO.monoMsNow
   let limit := 1000 * CertiLean.Tactic.Certify.certified.cellsHeartbeats.get (← getOptions)
-  let step : TermElabM (Option (Array Name × KernelCost × Nat)) :=
-    attemptOr (keep := Option.isSome)
+  let step : TermElabM (Option (Array Name × KernelCost × Nat)) := do
+    let extra ← attemptOr (keep := Option.isSome)
       (countedClaims? entry decided f ns recording certified retry filled requestedOnly)
       fun error => noCountedClaim f error.toMessageData
+    -- Derive the missing shapes from the allocated graph, forwarded roots or a direct switch.
+    -- Retain the earlier claims, including optional representation claims.
+    let checked ← if decided.env.contains (ns ++ `refines_assumed) then
+        arrayImage? (ns ++ `refines_assumed) (ns ++ `refines_array_image)
+      else if decided.env.contains (ns ++ `refines_reached) then
+        countedPaths? certified.refines (ns ++ `refines_counted_paths)
+      else if let some proof ← layoutPaths? certified.refines (ns ++ `refines_layout_paths) then
+        pure (some proof)
+      else selectedSwitch? (ns ++ `refines) (ns ++ `refines_selected)
+    let some (cost, used, proofSize) := checked | return extra
+    let (axioms, kernel, size) := extra.getD (#[], {}, 0)
+    return some ((axioms ++ used).toList.eraseDups.toArray,
+      ⟨kernel.heartbeats + cost.heartbeats, kernel.milliseconds + cost.milliseconds⟩,
+      size + proofSize)
   let (claim?, heartbeats) ← withOwnAccount limit step
   if requestedOnly && claim?.isNone then return certified
   let (axioms, kernel, size) := claim?.getD (#[], {}, 0)
   let env ← getEnv
-  let stepName := if env.contains (ns ++ `refines_counted) ||
+  let stepName := if env.contains (ns ++ `refines_array_image) then "argument graph and additional claims"
+    else if env.contains (ns ++ `refines_layout_paths) then "layout paths and additional claims"
+    else if env.contains (ns ++ `refines_selected) then "entry switch and additional claims"
+    else if env.contains (ns ++ `refines_counted) || env.contains (ns ++ `refines_counted_paths) ||
       [`refines_built, `refines_trees].any (fun suffix =>
         env.contains (ns ++ suffix) && !decided.env.contains (ns ++ suffix)) then
       "counted claims"
@@ -718,25 +821,29 @@ a module reads are `module_statics` and `cells`, or `tables_statics` and `tables
 of `WarmModule` and `CountedRead`. `static_plan` is the plan of the static objects that the closed
 terms of a module of the counted route reach, for its claim `refines_initial_statics`
 (`StaticInitial.add`). The counted route also states `refines_built` at held heaps and
-`refines_built_cells` after initialization when available.
+`refines_built_cells` after initialization when available. Its joint member checks
+are `entries_ready` and `bodies_ready`, its table check is `externs_ready`, and
+`initializer_runs` is the shared proof of the initialization sequence.
 -/
 def certificateSuffixes : List Name :=
   [`record, `evaluation, `evaluation_eq, `valid, `sections, `sections_eq, `sections_render,
     `checks, `input, `ready, `program, `function, `params, `declaration, `code, `parameter,
     `links, `statics, `holes, `residual, `body_ready, `forward, `refines, `returns, `computes, `total,
-    `released, `released_ready,
+    `released, `released_ready, `entries_ready, `bodies_ready, `externs_ready, `linked, `member,
     `refines_reached, `refines_reached_complete, `refines_built, `refines_built_cells,
-    `refines_trees, `refines_fresh,
-    `refines_initial_cells, `static_plan, `refines_initial_statics,
-    `typed_reached, `typed_layout, `refines_initial_closed_reached,
-    `refines_initial_closures, `refines_published, `refines_published_static,
+    `refines_trees, `refines_fresh, `refines_placed,
+    `refines_initial_cells, `refines_initial_cells_reached, `static_plan, `refines_initial_statics,
+    `refines_caller, `typed_reached, `typed_layout, `refines_initial_closed_reached,
+    `refines_initial_closures, `refines_initial_closures_reached,
+    `refines_published, `refines_published_static, `refines_published_chain,
     `refines_published_tagged, `refines_published_array, `refines_packed,
     `refines_initial_nested_reached, `refines_reached_initial, `typed_reached_initial,
     `initializers, `initializers_eq, `byteIndex, `byteIndexBody, `byteIndexRuns, `byteIndexEncoding,
     `objectIndex, `objectIndexLayout, `objectIndexClosure, `objectIndexCallRun, `runtime,
     `returnsValue, `module_statics, `cells, `tables_statics, `tables_cells, `refines_cold,
-    `body_ready_cold, `once_members, `once_statics, `once_units, `once_inits] ++
-      countedClaims.map (·.2) ++ Assumed.sources.map (·.appendAfter "_assumed")
+    `body_ready_cold, `initializer_plan, `initializer_runs,
+    `direct_units, `once_members, `once_statics, `once_units, `once_inits] ++
+      countedNames ++ [`refines_array_image] ++ Assumed.sources.map (·.appendAfter "_assumed")
 
 /-- The components below `f.certified` under which the certification of `f` puts the constants of a
 part of its module: those of a member `g` (`callee.g`), of the initializers of once cells (`init`,

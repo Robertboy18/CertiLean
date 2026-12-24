@@ -76,6 +76,8 @@ structure Arguments where
   (`retryLimit`, `publicationBudget`).
   -/
   linkedHeartbeats : Nat := 300000
+  /-- A caller-specified limit also opts out of the extra counted attempt. -/
+  explicitLinkedLimit : Bool := false
   /-- The heartbeats, in thousands, that the linked retries of the publications of certified
   functions share in one module (`--publication-budget <n>`; 0 is no limit). A retry runs only while
   the module has spent less, or, for a function that reads fewer declarations of the module than
@@ -122,7 +124,7 @@ def parseArguments : List String → Arguments → Option Arguments
   | "--ground-batch" :: size :: rest, parsed =>
       size.toNat?.bind fun size => parseArguments rest { parsed with groundBatch := size }
   | "--linked-heartbeats" :: limit :: rest, parsed =>
-      limit.toNat?.bind fun limit => parseArguments rest { parsed with linkedHeartbeats := limit }
+      limit.toNat?.bind fun limit => parseArguments rest { parsed with linkedHeartbeats := limit, explicitLinkedLimit := true }
   | "--publication-budget" :: limit :: rest, parsed =>
       limit.toNat?.bind fun limit => parseArguments rest { parsed with publicationBudget := limit }
   | "--cells-heartbeats" :: limit :: rest, parsed =>
@@ -326,15 +328,17 @@ def Provenance.rejection? (provenance : Provenance) (name : Name)
 
 /--
 The environment where certify proves the certificates of the functions of the module whose
-header is `header`: the environment of the module's imports and `Tactic.Certify.Certify`, with the
+header is `header`: its imports, `Tactic.Certify.Certify` and `EndToEnd.Closing.Closure.World`, with the
 main module of `header`, so that a constant the module imports is the same constant there; when
-the two do not import together, the environment of `Tactic.Certify.Certify` alone. `run` imports
+these do not import together, the two CertiLean imports alone. `run` imports
 it once, after the module's imports and before the first command of the module elaborates, so that
 no code of the module has run when certify reads these .olean files ("Untrusted modules").
 -/
 def certifyingEnvironment (header : EnvironmentHeader) (options : Options) : IO Environment := do
   let certify : Import := { module := `CertiLean.Tactic.Certify.Certify }
+  let world : Import := { module := `CertiLean.EndToEnd.Closing.Closure.World }
   let imports := header.imports
+  let imports := if imports.any (·.module == world.module) then imports else imports.push world
   let imports := if imports.any (·.module == certify.module) then imports
     else imports.push certify
   let env ← try
@@ -342,7 +346,7 @@ def certifyingEnvironment (header : EnvironmentHeader) (options : Options) : IO 
       importModules imports options (loadExts := true)
     catch _ =>
       enableInitializers
-      importModules #[certify] options (loadExts := true)
+      importModules #[certify, world] options (loadExts := true)
   return env.setMainModule header.mainModule
 
 /--

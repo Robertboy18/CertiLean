@@ -86,9 +86,8 @@ scalar bytes of the constructor that its closed term builds, by the recorded dec
 field by its ground expression, or of a `Name` or another boxed scalar, whose scalar words are all
 scalar bytes. A closure has the Lean name that the function table gives its C function. An error,
 with the reason, when one of these is missing. -/
-def plan (evaluation : Evaluation) (recording : Recording) (statics : Array (Name × String)) :
-    Except String Tables := do
-  let items := (evaluation.fileUnit Config.lp64InlineClosure).items
+def planFor (items : List Surface.ExternalItem) (evaluation : Evaluation) (recording : Recording)
+    (statics : Array (Name × String)) : Except String Tables := do
   let table := (shapeTable items).toArray
   let entries := evaluation.functions.entries
   let starts ← statics.foldlM (init := #[]) fun starts (name, cName) => do
@@ -124,6 +123,11 @@ def plan (evaluation : Evaluation) (recording : Recording) (statics : Array (Nam
     | _ => pure ()
   return { positions := positions.toList, splits := splits.toList, functions := functions.toList }
 
+/-- Choose positions in the file with the inline closure header. -/
+def plan (evaluation : Evaluation) (recording : Recording) (statics : Array (Name × String)) :
+    Except String Tables :=
+  planFor (evaluation.fileUnit Config.lp64InlineClosure).items evaluation recording statics
+
 /-- The names of the arguments of the constant `name`, by its type. -/
 def argumentNames (name : Name) : MetaM (Array Name) := do
   forallTelescope (← inferType (mkConst name)) fun binders _ =>
@@ -134,27 +138,25 @@ no argument of this name. -/
 def argument? (claim : Expr) (name : Name) : MetaM (Option Expr) := do
   return ((← argumentNames claim.getAppFn.constName!).idxOf? name).bind (claim.getAppArgs[·]?)
 
-/-- The claim `ns.refines_initial_statics` of a function whose module reads the closed terms
-`statics`, each with its C name, and no once cell: from the initial memory of the program and every
-memory built from it, with no premise on the memory or on the arguments
-(`EndToEnd.StaticModuleRunsAt`). `ns.refines` is the claim of the function at every value of its
-closed terms, in one of the forms that have a theorem `staticRuns`, `inputE` the input of a
-definition of the module and `evaluation` and `recording` its evaluation and recording. It adds the
-plan `ns.static_plan` of the statics (`plan`) and the claim at its values. It throws when there is
-no plan, or when a check fails. -/
-def add (hooks : Module.Hooks) (evaluation : Evaluation) (recording : Recording) (ns : Name)
-    (inputE : Expr) (statics : Array (Name × String)) : TermElabM Unit := do
-  let { positions, splits, functions } ← match plan evaluation recording statics with
-    | .ok tables => pure tables
-    | .error reason => throwError "{reason}"
-  let itemsE ← mkAppM ``Surface.TranslationUnit.items
+/-- The checked plan at the actual values of its closed terms. Both the reached claim and
+the caller graph claim use these arguments. -/
+structure Applied where
+  claim : Expr
+  arguments : List (Name × Expr)
+  binders : Array Expr
+  context : Expr
+  named : Expr
+
+/-- Items of the translation unit whose static objects the plan describes. -/
+private def itemsOf (inputE : Expr) : MetaM Expr :=
+  return ← mkAppM ``Surface.TranslationUnit.items
     #[← mkAppM ``Program.Certificate.surfaceUnit
       #[mkApp (mkConst ``Closing.Input.programCertificate) inputE]]
-  hooks.addDefinition (ns ++ `static_plan) (mkConst ``StaticPlan)
-    (mkAppN (mkConst ``StaticPlan.ofTables)
-      #[itemsE, toExpr positions, toExpr splits, toExpr functions])
-    s!"The static objects of the C file that the closed terms of the module reach, with their \
-      source addresses: {positions.length} of them, by their positions among the items of the file."
+
+/-- Instantiate the module claim at the plan and collect the proof terms for each check. -/
+def applied (ns : Name) (inputE : Expr) (statics : Array (Name × String)) :
+    TermElabM Applied := do
+  let itemsE ← itemsOf inputE
   let planE := mkConst (ns ++ `static_plan)
   let namesE := toExpr statics.toList
   let valueE := mkApp3 (mkConst ``StaticPlan.value) planE itemsE namesE
@@ -173,16 +175,39 @@ def add (hooks : Module.Hooks) (evaluation : Evaluation) (recording : Recording)
   let checked (check : Expr) : MetaM Expr := do
     return mkExpectedPropHint RunCheck.trueRefl (← mkEq check (mkConst ``Bool.true))
   let tableE ← mkEqRefl (mkApp (mkConst ``shapeTable) itemsE)
+  let named := mkAppN (mkConst ``StaticPlan.named_of_check)
+    #[planE, contextE, ← checked (mkApp2 (mkConst ``StaticPlan.namedCheck) planE contextE)]
   let chosen : List (Name × Expr) :=
     [(`input, inputE), (`context, contextE), (`plan, planE), (`names, namesE),
       (`table, ← mkEqRefl pointersE), (`values, ← mkEqRefl valueE),
       (`sound, mkAppN (mkConst ``StaticPlan.sound_of_check)
         #[planE, itemsE, tableE, ← checked (mkApp2 (mkConst ``StaticPlan.check) planE itemsE)]),
-      (`named, mkAppN (mkConst ``StaticPlan.named_of_check)
-        #[planE, contextE, ← checked (mkApp2 (mkConst ``StaticPlan.namedCheck) planE contextE)]),
+      (`named, named),
       (`reads, ← checked (mkApp3 (mkConst ``StaticPlan.readsCheck) planE itemsE namesE)),
       (`objects, ← checked (mkApp2 (mkConst ``Closing.Input.tableObjectsCheck) membersE pointersE)),
       (`refines, refinesE)]
+  return ⟨claim, chosen, refinesE.getAppArgs, contextE, named⟩
+
+/-- The claim `ns.refines_initial_statics` of a function whose module reads the closed terms
+`statics`, each with its C name, and no once cell: from the initial memory of the program and every
+memory built from it, with no premise on the memory or on the arguments
+(`EndToEnd.StaticModuleRunsAt`). `ns.refines` is the claim of the function at every value of its
+closed terms, in one of the forms that have a theorem `staticRuns`, `inputE` the input of a
+definition of the module and `evaluation` and `recording` its evaluation and recording. It adds the
+plan `ns.static_plan` of the statics (`plan`) and the claim at its values. It throws when there is
+no plan, or when a check fails. -/
+def add (hooks : Module.Hooks) (evaluation : Evaluation) (recording : Recording) (ns : Name)
+    (inputE : Expr) (statics : Array (Name × String)) : TermElabM Unit := do
+  let { positions, splits, functions } ← match plan evaluation recording statics with
+    | .ok tables => pure tables
+    | .error reason => throwError "{reason}"
+  let itemsE ← itemsOf inputE
+  hooks.addDefinition (ns ++ `static_plan) (mkConst ``StaticPlan)
+    (mkAppN (mkConst ``StaticPlan.ofTables)
+      #[itemsE, toExpr positions, toExpr splits, toExpr functions])
+    s!"The static objects of the C file that the closed terms of the module reach, with their \
+      source addresses: {positions.length} of them, by their positions among the items of the file."
+  let { claim, arguments := chosen, .. } ← applied ns inputE statics
   -- The theorem of this form of the claim, whose last argument is the claim.
   let theoremName := claim.getAppFn.constName! ++ `staticRuns
   let arguments := (← argumentNames theoremName).toList.takeWhile (· != `refines) ++ [`refines]

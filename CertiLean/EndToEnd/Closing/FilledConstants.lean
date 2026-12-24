@@ -83,21 +83,11 @@ theorem AfterCells.FromTie.filledConstants {after : AfterCells} {need : RouteCon
       (cellTable [unit.cell] value).ColdOrWarm program.input (fun _ => none) reserved later
         stored := by
     intro unit member typed
-    have initial := cold unit member typed
-    refine initial.transport_of_agrees extension fun named listed slot state slotSymbol
-      stateSymbol => ?_
-    obtain ⟨slot', state', slotSymbol', slotReserved, stateSymbol', stateReserved, -⟩ :=
-      initial named listed
-    obtain rfl := Option.some.inj (slotSymbol.symm.trans slotSymbol')
-    obtain rfl := Option.some.inj (stateSymbol.symm.trans stateSymbol')
-    obtain rfl := List.mem_singleton.mp listed
-    have injective := (Global.ofProgram_symbolsDistinct program.input).injective
-    have ne := fun other (mem : other ∈ constants) =>
-      apart other.pointer (List.mem_append_right _ (List.mem_map_of_mem mem)) unit member
-    exact ⟨kept.agrees slot ⟨slotReserved, fun other mem same =>
-      (ne other mem).1 (injective _ _ _ same slotSymbol)⟩,
-      kept.agrees state ⟨stateReserved, fun other mem same =>
-        (ne other mem).2 (injective _ _ _ same stateSymbol)⟩⟩
+    refine ConstantSlots.keepCells (cold unit member typed) extension kept ?_
+    intro other mem cell inside
+    have := List.mem_singleton.mp inside
+    subst cell
+    exact apart other.pointer (List.mem_append_right _ (List.mem_map_of_mem mem)) unit member
   obtain ⟨world, filled, -, called, tied, valid, statics, warm, -, typed⟩ :=
     once.called_after framed all cellReady below distinct apart nofun extension persistent next
       stillValid placed (.nil rfl) stillCold
@@ -206,6 +196,21 @@ def FilledConstantRuns (base : MpzGhost → Runtime.Interface) (program : Checke
       ConstantRunsAt base program projectionIds members pointers constants cells inits address
         allocation start memory after
 
+/-- Ground pointers already have the source values used to run the initializers. -/
+theorem GroundStatics.placedValues {pointers : List (Name × Clight.Ident)}
+    {address : Name → SourceAddress} {value : Name → SourceValue}
+    {input : Clight.ProgramInput} {reserved : Block → Prop}
+    {allocation : BlockAllocation} {memory : Memory.State}
+    (placed : (GroundStatics.mk pointers address).Placed input reserved allocation memory)
+    (sameStatics : ∀ static ∈ pointers, value static.1 = .heap (address static.1)) :
+    (StaticValues.mk pointers value).Placed input reserved allocation memory := by
+  intro static member
+  obtain ⟨block, symbol, inside, allocated, load⟩ := placed static member
+  refine ⟨block, _, symbol, inside, ?_, load, ?_⟩ <;> dsimp only <;>
+    rw [sameStatics static member]
+  · trivial
+  · exact EmbeddedValueRelation.heap_iff.mpr ⟨allocated, rfl⟩
+
 /-- A starting world with the statics placed and both kinds of slot reserved suffices for
 the reader. This works for either representation of the static objects. -/
 theorem AfterCells.FromTie.constantsAt {after : AfterCells} {need : RouteConfig}
@@ -260,14 +265,7 @@ theorem AfterCells.FromTie.constantsAt {after : AfterCells} {need : RouteConfig}
   unfold ConstantRunsAt
   dsimp only
   intro value middle final sameStatics direct once
-  have valuesPlaced : (StaticValues.mk pointers value).Placed input.program.input reserved
-      allocation memory := by
-    intro static member
-    obtain ⟨block, symbol, inside, allocated, load⟩ := placed static member
-    refine ⟨block, _, symbol, inside, ?_, load, ?_⟩ <;> dsimp only <;>
-      rw [sameStatics static member]
-    · trivial
-    · exact EmbeddedValueRelation.heap_iff.mpr ⟨allocated, rfl⟩
+  have valuesPlaced := GroundStatics.placedValues placed sameStatics
   obtain ⟨constantsReady, cellsReady⟩ := ready allocation start.heap
   obtain ⟨unique, distinct, separate⟩ := List.nodup_append.mp apart
   refine runs.filledConstants (MpzGhost.withMalloc_framed allocation start.heap) all direct once
@@ -381,6 +379,52 @@ def StaticConstantRuns (base : MpzGhost → Runtime.Interface) (program : Checke
       ConstantRunsAt base program projectionIds members statics.pointers constants cells inits
         statics.address allocation plan.state memory after
 
+/-- Reserve the direct slots and the flags and slots of the once cells outside
+the static heap. The same world supports every dependency order of these stores. -/
+theorem Closing.Input.constantStart (need : RouteConfig)
+    (projectionIds : ProjectionHeaderClight.Identifiers) {input : Closing.Input}
+    {plan : StaticPlan} {names : List (Name × String)} {constants cells : List CellUnit}
+    (sound : plan.Sound input.programCertificate.surfaceUnit.items)
+    (free : plan.closureFree = true)
+    (reads : plan.readsCheck input.programCertificate.surfaceUnit.items names = true)
+    (apartChecked : plan.apartCheck input.programCertificate.surfaceUnit.items names
+      ((constants ++ cells).map (·.cell)) = true) :
+    let statics := plan.statics input.programCertificate.surfaceUnit.items names
+    let reserved := constantReserved input.program.input statics.pointers statics.address constants cells
+    ∃ memory allocation,
+      plan.Start input.program.input input.programCertificate.surfaceUnit.items noCode
+        reserved allocation plan.state memory ∧
+      (∀ source, source < allocation.sourceNext → plan.state.Persistent (.heap source)) ∧
+      TieHeld projectionIds reserved 0 (RouteTie need noCode (RouteStrings input.program)
+        (MpzGhost.withMalloc allocation plan.state.heap).headed allocation) allocation plan.state memory ∧
+      (∀ block, reserved block → memory.validBlock block) ∧
+      statics.Placed input.program.input reserved allocation memory := by
+  let statics := plan.statics input.programCertificate.surfaceUnit.items names
+  let reserved := constantReserved input.program.input statics.pointers statics.address constants cells
+  obtain ⟨memory, initialized, allocation, world⟩ := input.staticWorld sound
+  have world := world noCode (plan.codesAt_of_closureFree free _ _)
+  obtain ⟨placed, pointerBlocks⟩ := input.staticWorld_placed initialized world reads
+  have globals : ∀ id block, (Global.ofProgram input.program.input).findSymbol id = some block →
+      memory.validBlock block := fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
+        input.programCertificate.definitionNamesNodup initialized symbol
+  have outside : ∀ block, reserved block → memory.validBlock block ∧
+      ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block := by
+    rintro block ((pointer | ⟨entry, member, symbol⟩) | ⟨unit, member, symbol⟩)
+    · exact pointerBlocks block pointer
+    · refine ⟨symbol.elim (globals _ _) (globals _ _),
+        world.notCell sound apartChecked ⟨entry, ?_, symbol⟩⟩
+      rw [List.map_append, List.map_append]
+      exact List.mem_append_right _ member
+    · exact ⟨globals _ _ symbol, world.notCell sound apartChecked
+        ⟨(unit.cell.1, unit.cell.2.2),
+          List.mem_map_of_mem (List.mem_map_of_mem (List.mem_append_left _ member)), .inl symbol⟩⟩
+  have caller := world.closureCallerReady (ids := projectionIds) (reserved := reserved)
+    fun source below inside => (outside _ inside).2 source below rfl
+  exact ⟨memory, allocation, ⟨initialized, world, outside, rfl⟩,
+    (fun _ below => world.persistent below),
+    ⟨caller.1, caller.2.1, world.writerTie (input := input) initialized _ _ _⟩,
+    (fun block inside => (outside block inside).1), placed.mono fun _ inside => .inl (.inl inside)⟩
+
 /-- A checked closure-free plan supplies the initial world for both kinds of initializer. -/
 theorem AfterCells.FromTie.staticConstantRuns {after : AfterCells} {need : RouteConfig}
     {base : MpzGhost → Runtime.Interface} {input : Closing.Input}
@@ -425,31 +469,11 @@ theorem AfterCells.FromTie.staticConstantRuns {after : AfterCells} {need : Route
     StaticConstantRuns base input.program projectionIds input.programCertificate.surfaceUnit.items
       plan names members constants cells inits ownMembers ownPointers own after := by
   subst pointers
-  let statics := plan.statics input.programCertificate.surfaceUnit.items names
-  let reserved := constantReserved input.program.input statics.pointers statics.address constants cells
-  obtain ⟨memory, initialized, allocation, world⟩ := input.staticWorld sound
-  have world := world noCode (plan.codesAt_of_closureFree free _ _)
-  obtain ⟨placed, pointerBlocks⟩ := input.staticWorld_placed initialized world reads
-  have globals : ∀ id block, (Global.ofProgram input.program.input).findSymbol id = some block →
-      memory.validBlock block := fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
-        input.programCertificate.definitionNamesNodup initialized symbol
-  have outside : ∀ block, reserved block → memory.validBlock block ∧
-      ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block := by
-    rintro block ((pointer | ⟨entry, member, symbol⟩) | ⟨unit, member, symbol⟩)
-    · exact pointerBlocks block pointer
-    · refine ⟨symbol.elim (globals _ _) (globals _ _),
-        world.notCell sound apartChecked ⟨entry, ?_, symbol⟩⟩
-      rw [List.map_append, List.map_append]
-      exact List.mem_append_right _ member
-    · exact ⟨globals _ _ symbol, world.notCell sound apartChecked
-        ⟨(unit.cell.1, unit.cell.2.2),
-          List.mem_map_of_mem (List.mem_map_of_mem (List.mem_append_left _ member)), .inl symbol⟩⟩
-  have caller := world.closureCallerReady (ids := projectionIds) (reserved := reserved)
-    fun source below inside => (outside _ inside).2 source below rfl
-  exact ⟨within, memory, allocation, ⟨initialized, world, outside, rfl⟩,
+  obtain ⟨memory, allocation, start, old, held, valid, placed⟩ :=
+    input.constantStart need projectionIds (constants := constants) (cells := cells)
+      sound free reads apartChecked
+  exact ⟨within, memory, allocation, start,
     runs.constantsAt objectsChecked constantsChecked cellsChecked distinctNames apart all ready
-      initialized (fun _ below => world.persistent below)
-      ⟨caller.1, caller.2.1, world.writerTie (input := input) initialized _ _ _⟩ (fun block inside => (outside block inside).1)
-      (placed.mono fun _ inside => .inl (.inl inside)) within.2.2⟩
+      start.1 old held valid placed within.2.2⟩
 
 end CertiLean.EndToEnd

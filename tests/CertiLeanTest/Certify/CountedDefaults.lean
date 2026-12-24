@@ -184,7 +184,8 @@ certilean levels
 example := fun value typed => (levels.certified.refines value typed :
   HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ false true)
 example := (levels.certified.refines_initial_cells :
-  CountedFilledCellRuns _ _ _ _ _ _ _ levels.certified.once_units _ _ _ _ _ _ _ _ false true)
+  EvaluatedStaticRuns _ _ _ _ levels.certified.initializer_plan _ _ levels.certified.once_units
+    _ _ _ _ (AfterCells.tables _ _ _ _ _ _ _ _ _ _ false true false))
 
 /-- Adds the level of a dark shade. -/
 def adder : Shade → Option (Nat → Nat)
@@ -225,8 +226,10 @@ run_meta do
       some #[] do throwError "darker: premises at the reached memories"
   -- The claim after the initializers names their cells, and it has the domain too.
   let filled := ``levels.certified.refines_initial_cells
+  let some evaluated := env.find? filled | throwError "no claim for levels"
   unless (CertiLeanCertify.claimReportWithReached env filled).1.1 == some #[] &&
-      (CertiLeanCertify.initializersRun env filled).size == 1 &&
+      (CertiLeanCertify.initializersRun env filled).isEmpty &&
+      (CertiLeanCertify.initializerCells? env evaluated.type.getAppArgs).any (·.size == 1) &&
       CertiLeanCertify.defaultArmDomains env [filled] == #[CertiLeanCertify.defaultArmDomain] do
     throwError "levels: {CertiLeanCertify.initializersRun env filled}"
   let some info := env.find? ``darker.certified.refines | throwError "no claim of darker"

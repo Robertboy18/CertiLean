@@ -304,6 +304,35 @@ structure SelfTailSite (directContext : Direct.Context)
   pointer. -/
   voidErased : SelfTailVoidErased directContext argumentArray
 
+/-- A self tail call assigned in place, allowing reads of parameters that
+are written only after the read. The original emitter branch test still applies. -/
+structure OrderedTail (directContext : Direct.Context)
+    (declaration : LetDecl .impure) (next : Code .impure) : Type where
+  /-- The arguments of the call. -/
+  argumentArray : Array (Arg .impure)
+  value_eq : declaration.value = .fap directContext.currentFunction argumentArray
+  selected : Direct.isTailCall directContext (.let declaration next) = true
+  noOverwrite :
+    Direct.overwritesLaterParameter
+        ((selfTailNonvoidPairs directContext argumentArray).map Prod.fst)
+        ((selfTailNonvoidPairs directContext argumentArray).map Prod.snd) = false
+  stable :
+    OrderedReads directContext
+      ((selfTailAssignedPairs directContext argumentArray).map Prod.fst)
+      ((selfTailAssignedPairs directContext argumentArray).map Prod.snd)
+  typesReady :
+    Readiness.JumpArgumentTypesReady directContext
+      ((selfTailAssignedPairs directContext argumentArray).map Prod.fst)
+      ((selfTailAssignedPairs directContext argumentArray).map Prod.snd)
+  /-- Every `void` parameter takes the erased argument, at a type emitted as a Lean object
+  pointer. -/
+  voidErased : SelfTailVoidErased directContext argumentArray
+
+/-- The pairwise name check suffices for the ordered check. -/
+def SelfTailSite.ordered {ctx : Direct.Context} {d : LetDecl .impure} {k : Code .impure}
+    (site : SelfTailSite ctx d k) : OrderedTail ctx d k :=
+  { site with stable := .ofStable site.stable }
+
 /--
 The target frame after the assignments of the parameters `parameters` of a self tail call, at
 the source state `boundState` that binds them: the temporaries, the allocation world and the
@@ -465,17 +494,8 @@ abbrev SelfTailRestart {program : CheckedProgram} {runtime : Runtime.Interface}
       (ResultRelation program runtime primitives projectionIds
         executionContinuation.callContinuation targetLocals rootAllocation))
 
-/--
-**The simulation of a self tail call at one located entry**, for any result relation
-`resultRelation`. The emitted block assigns the changed non-`void` parameters, run as the jump
-arguments of `ErasedLetProgramEnvironment.jumpArguments` with the C
-parameters of the function as destinations, then jumps to `_start`. `restart` states what happens
-after the jump: from the target frame after the assignments (`assigned`), with as many arguments as
-parameters, evaluated to `values`, and the source call of the current function on `values`
-returning `result` in `callState`, the body at `_start` runs to a state related by
-`resultRelation` to the source result of the `let`.
--/
-theorem LocatedEntryRelation.selfTailSimulation
+/-- The in-place self tail simulation with separation only from later reads. -/
+theorem LocatedEntryRelation.selfTailSimulationOrdered
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -515,7 +535,7 @@ theorem LocatedEntryRelation.selfTailSimulation
     (header :
       Clight1.BoxHeader.HeaderBoundaryCertificate
         LP64ClightContext.context runtimeHeader)
-    (site : SelfTailSite directContext declaration next)
+    (site : OrderedTail directContext declaration next)
     (placement :
       EmittedFunctionStartPlacement directContext rootCode LP64ClightContext.context
         lowered executionContinuation)
@@ -657,8 +677,9 @@ theorem LocatedEntryRelation.selfTailSimulation
             intro equality
             cases equality))
   rcases
-      environment.jumpArguments header projectionIds
-        (continuation := executionContinuation) sourceTyped
+      allocationJumpArgumentsOrdered primitives program runtime header projectionIds
+        (continuation := executionContinuation) (environment.jumpArgumentLaws header projectionIds)
+        sourceTyped
         assignedEvaluated site.stable site.typesReady binding
         located.entry.invariant.state
         (lexicalEntry.capturedReads.argReads assignedEvaluated assignedReady)
@@ -706,6 +727,115 @@ theorem LocatedEntryRelation.selfTailSimulation
         resultRelated := ⟨rfl, resultRelated⟩ }
   exact ⟨{ simulation := simulation, derivation := .selfTail site.selected simulation }⟩
 
+/--
+**The simulation of a self tail call at one located entry**, for any result relation
+`resultRelation`. The emitted block assigns the changed non-`void` parameters, run as the jump
+arguments of `ErasedLetProgramEnvironment.jumpArguments` with the C
+parameters of the function as destinations, then jumps to `_start`. `restart` states what happens
+after the jump: from the target frame after the assignments (`assigned`), with as many arguments as
+parameters, evaluated to `values`, and the source call of the current function on `values`
+returning `result` in `callState`, the body at `_start` runs to a state related by
+`resultRelation` to the source result of the `let`.
+-/
+theorem LocatedEntryRelation.selfTailSimulation
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {primitives : Runtime.Primitives}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {functionDeclaration : Decl .impure}
+    {directContext : Direct.Context}
+    {lowered : ToClight.LoweredFunction}
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals :
+      ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (Runtime.model primitives)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {declaration : LetDecl .impure}
+    {next rootCode : Code .impure}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
+    {loweringState : ToClight.State}
+    {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+    {allocation : BlockAllocation} {targetMemory : Memory.State} {sourceState : Runtime.State}
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (header :
+      Clight1.BoxHeader.HeaderBoundaryCertificate
+        LP64ClightContext.context runtimeHeader)
+    (site : SelfTailSite directContext declaration next)
+    (placement :
+      EmittedFunctionStartPlacement directContext rootCode LP64ClightContext.context
+        lowered executionContinuation)
+    (entryName_eq : placement.entryName = "_start")
+    (located :
+      LocatedEntryRelation program runtime projectionIds directContext
+        lowered.function lowered.stringTable functionContinuation loweringState targetLocals
+        targetTemps allocation targetMemory sourceJoins sourceState (.let declaration next)
+        clightTail root)
+    (sourceTyped : SourceStateTyped directContext sourceState)
+    (execution :
+      Exec (Runtime.model primitives) sourceJoins sourceState (.let declaration next)
+        sourceResult)
+    (restart :
+      ∀ {scope : Scope} {values : List Runtime.Value} {callState : Runtime.State}
+        {result : Runtime.Value} {assignedValues : List Runtime.Value}
+        {boundState : Runtime.State},
+        directContext.currentParameters.toList.length = site.argumentArray.toList.length →
+        Every (ArgReady scope) site.argumentArray.toList →
+        EvalArgs (Runtime.model primitives) sourceState site.argumentArray.toList values →
+        (Runtime.model primitives).call directContext.currentFunction values sourceState
+          callState result →
+        EvalArgs (Runtime.model primitives) sourceState
+          ((selfTailAssignedPairs directContext site.argumentArray).map Prod.snd)
+          assignedValues →
+        bindParams (Runtime.model primitives)
+            ((selfTailAssignedPairs directContext site.argumentArray).map Prod.fst)
+            assignedValues sourceState =
+          some boundState →
+        ∀ (assigned :
+            SelfTailAssigned (scope := scope) program runtime projectionIds directContext
+              lowered.function
+              ((selfTailAssignedPairs directContext site.argumentArray).map Prod.fst)
+              boundState targetLocals allocation targetMemory),
+          ∃ traces targetState,
+            ClightSemantics.Steps (clightModel program runtime)
+                (Clight1FunctionEntry program runtime)
+                (.executing lowered.function
+                  (Clight.Statement.sourceSeq placement.bodyStatements)
+                  (ClightSemantics.Continuation.afterSourceSeq
+                    placement.toStartLabelPlacement.outerAfter
+                    executionContinuation.callContinuation)
+                  targetLocals assigned.finalTemps assigned.finalMemory)
+                traces targetState ∧
+              resultRelation
+                (.returned result
+                  ((Runtime.model primitives).write callState declaration.fvarId result))
+                targetState) :
+    Nonempty
+      (RecursiveSimulation.RecursiveBasicBlockSimulation
+        (PinnedResultRelation resultRelation sourceResult)
+        directContext LP64ClightContext.context loweringState
+        (Clight1FunctionEntry program runtime) lowered.function
+        executionContinuation targetLocals targetTemps targetMemory
+        sourceJoins sourceState (.let declaration next) sourceResult clightTail) :=
+  LocatedEntryRelation.selfTailSimulationOrdered environment header site.ordered placement
+    entryName_eq located sourceTyped execution restart
+
 section SelfTailLetWith
 
 variable
@@ -740,6 +870,54 @@ include moduleName declarationNames output resolved runtimeBoundary runtimeHeade
     frame invariant program runtime primitives projectionIds functionDeclaration directContext
     lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
     sourceResult
+
+/-- Restart at the ordered in-place assignments under the same frame and entry premises. -/
+theorem LocatedRecursiveWith.selfTailLetWithOrdered
+    {entryPremises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    {resultRelation :
+      ExecResult (Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {declaration : LetDecl .impure}
+    {next rootCode : Code .impure}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
+    (environment :
+      ErasedLetProgramEnvironment certified program
+        runtime functionDeclaration directContext lowered.function)
+    (header :
+      Clight1.BoxHeader.HeaderBoundaryCertificate
+        LP64ClightContext.context runtimeHeader)
+    (site : OrderedTail directContext declaration next)
+    (placement :
+      EmittedFunctionStartPlacement directContext rootCode LP64ClightContext.context
+        lowered executionContinuation)
+    (entryName_eq : placement.entryName = "_start")
+    (restart :
+      SelfTailRestartWith frame primitives projectionIds targetLocals rootAllocation placement
+        site.argumentArray declaration.fvarId entryPremises resultRelation) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation
+      sourceJoins sourceResult resultRelation (.let declaration next) clightTail root
+      entryPremises := by
+  apply LocatedRecursiveWith.introWith
+  intro _ _ _ _ _ premises located held sourceTyped _ rootExtension preserved execution
+  rcases frame with _ | ⟨reserved, rootMemory, returnType⟩
+  · exact
+      LocatedEntryRelation.selfTailSimulationOrdered environment header site placement entryName_eq
+        located sourceTyped execution
+          fun arity ready evaluated call assignedEvaluated binding assigned =>
+            withEntryPremises_iff.mp
+              (restart arity site.voidErased rootExtension located.entry.invariant.state)
+              held ready evaluated call assignedEvaluated binding assigned
+  · exact
+      LocatedEntryRelation.selfTailSimulationOrdered environment header site placement entryName_eq
+        located sourceTyped execution
+          fun arity ready evaluated call assignedEvaluated binding assigned =>
+            withEntryPremises_iff.mp
+              (restart premises.1 premises.2.1 premises.2.2.1 premises.2.2.2 arity
+                site.voidErased rootExtension located.entry.invariant.state)
+              held ready evaluated call assignedEvaluated binding assigned
+              (assigned.reservedPreservation premises.1 premises.2.2.2 preserved)
 
 /--
 **The located step of a self tail call, at every root frame, invariant, list of entry premises
@@ -782,26 +960,9 @@ theorem LocatedRecursiveWith.selfTailLetWith
     LocatedRecursiveWith frame invariant program runtime primitives projectionIds directContext
       lowered functionContinuation executionContinuation targetLocals rootAllocation
       sourceJoins sourceResult resultRelation (.let declaration next) clightTail root
-      entryPremises := by
-  apply LocatedRecursiveWith.introWith
-  intro _ _ _ _ _ premises located held sourceTyped _ rootExtension preserved execution
-  rcases frame with _ | ⟨reserved, rootMemory, returnType⟩
-  · exact
-      LocatedEntryRelation.selfTailSimulation environment header site placement entryName_eq
-        located sourceTyped execution
-          fun arity ready evaluated call assignedEvaluated binding assigned =>
-            withEntryPremises_iff.mp
-              (restart arity site.voidErased rootExtension located.entry.invariant.state)
-              held ready evaluated call assignedEvaluated binding assigned
-  · exact
-      LocatedEntryRelation.selfTailSimulation environment header site placement entryName_eq
-        located sourceTyped execution
-          fun arity ready evaluated call assignedEvaluated binding assigned =>
-            withEntryPremises_iff.mp
-              (restart premises.1 premises.2.1 premises.2.2.1 premises.2.2.2 arity
-                site.voidErased rootExtension located.entry.invariant.state)
-              held ready evaluated call assignedEvaluated binding assigned
-              (assigned.reservedPreservation premises.1 premises.2.2.2 preserved)
+      entryPremises :=
+  LocatedRecursiveWith.selfTailLetWithOrdered environment header site.ordered placement
+    entryName_eq restart
 
 /--
 **The located step of a self tail call, at every root frame and invariant**: `selfTailLetWith`

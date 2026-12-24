@@ -30,6 +30,11 @@ Cong Wang, Zhiyang Chen, Fan Long and Martin Rinard takes the result to an x86-6
 assembly model. Each [assembly witness](../README.md#down-to-assembly) needs
 the entry, translation and compilation checks.
 
+[Meta’s Lean CompCert](https://github.com/facebookresearch/lean-compcert) is
+an optional route. The [MetaAsm theorem](../MetaAsm/CertiLeanMeta/Decision.lean)
+requires a proof that the C entry agrees with the CertiLean call and a checked
+compilation of that entry. The worked examples use CompCert4Lean.
+
 ## LeanExe
 
 ![LeanExe and CertiLean side by side](figures/leanexe-vs-certilean.png)

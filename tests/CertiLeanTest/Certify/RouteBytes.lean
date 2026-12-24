@@ -96,7 +96,12 @@ def sliceInto (src dst : ByteArray) (i j n : Nat) (precise : Bool)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
+set_option certified.callerHeaps true in
 certilean sliceInto
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms sliceInto.certified.refines_graph
 
 example := (sliceInto.certified.refines : HeaderRouteModuleCallRefines
   { drops := true, closures := false, tags := true, scalars := false, arrays := false,

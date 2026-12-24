@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.FilledConstants
+import CertiLean.EndToEnd.Closing.Route.OrderedRuns
 import CertiLean.Tactic.Certify.Route.Built
 
 /-!
@@ -109,6 +109,21 @@ theorem FilledConstantRuns.builtMemory
       constants units
       inits ownMembers ownPointers cells
         (AfterCells.builtMemory need program ownMembers ownPointers cells) := by projectHeld runs
+
+/-- After a mixture of direct and once initializers, the reader may use the held heap
+and the exact subset of the two tables that its own certificate requires. -/
+theorem OrderedRuns.builtMemory {order : InitializerOrder}
+    (runs : OrderedRuns base program projectionIds items plan names members units order
+      inits ownMembers ownPointers cells (AfterCells.held need program cells)) :
+    OrderedRuns base program projectionIds items plan names members units order
+      inits ownMembers ownPointers cells
+        (AfterCells.builtMemory need program ownMembers ownPointers cells) := by
+  obtain ⟨sequence, within, m, w, start, run⟩ := runs
+  refine ⟨sequence, within, m, w, start, ?_⟩
+  dsimp only
+  intro value state statics execution
+  obtain ⟨world, last, called, ready, warm, held⟩ := run value state statics execution
+  exact ⟨world, last, called, ready, warm, AfterCells.held.project within warm held⟩
 
 /-- The reader's held memory after direct assignments and once cells from a static plan. -/
 theorem StaticConstantRuns.builtMemory

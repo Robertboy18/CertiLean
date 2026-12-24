@@ -170,6 +170,32 @@ theorem ReleasingWordCalls.keepsFrameShapes
   obtain ⟨release, -⟩ := releasing called
   exact (release.append frame).keepsPayloads ready reaches lookup
 
+/-- Reinsert erased scalar arguments in call order and keep the other owned
+locals as the caller frame. -/
+theorem _root_.CertiLean.Runtime.OwnedLocalsReady.erasedFrame
+    {owned borrowed consumed rest : List Lean.FVarId} {closure : Lean.FVarId}
+    {state : CertiLean.Runtime.State} {closureValue : CertiLean.Runtime.Value}
+    {values extra : List CertiLean.Runtime.Value}
+    (ready : CertiLean.Runtime.OwnedLocalsReady owned borrowed state true)
+    (perm : owned.Perm (closure :: consumed ++ rest))
+    (read : state.read closure = some closureValue)
+    (reads : values.Perm (consumed.filterMap state.read ++ extra))
+    (erased : ∀ value ∈ extra, value = .erased) :
+    CertiLean.Runtime.ArgumentsReady (closureValue :: values ++ rest.filterMap state.read) state true := by
+  have unnamed : ∀ address, CertiLean.Runtime.Value.heap address ∉ extra :=
+    fun _ inExtra => nomatch erased _ inExtra
+  have front : (extra ++ owned.filterMap state.read).Perm
+      (closureValue :: values ++ rest.filterMap state.read) := by
+    have moved := perm.filterMap state.read
+    rw [List.filterMap_append, List.filterMap_cons_some read] at moved
+    refine List.perm_iff_count.mpr fun value => ?_
+    have owns := List.perm_iff_count.mp moved value
+    have counts := List.perm_iff_count.mp reads value
+    simp only [List.count_append, List.count_cons] at owns counts ⊢
+    omega
+  exact ⟨CertiLean.Runtime.ReleaseReady.perm (ready.1.append_unnamed unnamed) front, ready.2.1,
+    ready.2.2.1, ready.2.2.2.1⟩
+
 /-- **The spine of an owned local that an application leaves alone survives it.** Under
 `ApplicationsKeepFrameShapes`, an application of an owned closure to the values `values`, which are
 the reads of the owned locals `consumed` and the erased values `extra` up to order (`owned` is a
@@ -192,20 +218,7 @@ theorem SpineConstructors.applyClosure_erased {indices : List Nat}
     (member : other ∈ rest) (otherRead : state.read other = some tag)
     (spine : SpineConstructors indices state tag) :
     SpineConstructors indices (finalState.write resultId result) tag := by
-  have unnamed : ∀ address, CertiLean.Runtime.Value.heap address ∉ extra :=
-    fun _ inExtra => nomatch erased _ inExtra
-  have front : (extra ++ owned.filterMap state.read).Perm
-      (closureValue :: values ++ rest.filterMap state.read) := by
-    have moved := perm.filterMap state.read
-    rw [List.filterMap_append, List.filterMap_cons_some read] at moved
-    refine List.perm_iff_count.mpr fun value => ?_
-    have owns := List.perm_iff_count.mp moved value
-    have counts := List.perm_iff_count.mp reads value
-    simp only [List.count_append, List.count_cons] at owns counts ⊢
-    omega
-  exact (spine.applyClosure keeps apply
-    ⟨CertiLean.Runtime.ReleaseReady.perm (ready.1.append_unnamed unnamed) front, ready.2.1,
-      ready.2.2.1, ready.2.2.2.1⟩
+  exact (spine.applyClosure keeps apply (ready.erasedFrame perm read reads erased)
     (List.mem_filterMap.mpr ⟨other, member, otherRead⟩)).of_heap_eq
     (CertiLean.Runtime.State.write_heap _ _ _)
 

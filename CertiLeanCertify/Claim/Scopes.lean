@@ -163,6 +163,15 @@ structure ReachedMemories where
   others : Array String
   deriving BEq, Repr, Inhabited
 
+/-- Counted placements admit fresh blocks with opaque payloads as well as
+constructor and closure placements. -/
+def ReachedMemories.placed : ReachedMemories :=
+  ⟨"CountedPlacement", #["CountsReady entry"]⟩
+
+/-- A placement for a closure module must use the module's own code map. -/
+def ReachedMemories.closurePlaced : ReachedMemories :=
+  ⟨"CountedPlacement", #["CountsReady entry", "EmbeddedClosureHeapRelation caller"]⟩
+
 /-- The memories of the counted claims from the memories reached from the initial memory
 (`countedReachedScopeUnder`): `ClosureEntryReached`, with `CountsReady entry` and the premises
 `more` at any other memory (`readPremise` for the claims of the modules with reads of the `Array`

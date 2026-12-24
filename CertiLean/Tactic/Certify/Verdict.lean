@@ -15,6 +15,7 @@ import CertiLean.Tactic.Certify.Verdict.JoinCalls
 import CertiLean.Tactic.Certify.Verdict.FragmentClaims
 import CertiLean.Tactic.Certify.Verdict.Totals
 import CertiLean.Tactic.Certify.Verdict.Principal
+import CertiLean.Tactic.Certify.Verdict.Word
 
 /-!
 # The certification decision for one declaration
@@ -355,6 +356,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   let evaluated : Verdict.Evaluated :=
     { toFrame := frame, toKept := kept, evaluation, filtered, evaluationBits, evaluationBits_eq,
       evaluationE, validName := ns ++ `valid, checksName := ns ++ `checks }
+  if let some certified ← Verdict.word? evaluated costs then return certified
   let mark ← Mark.now
   let (selection, callsReason?) ← match ← Verdict.selection evaluated selected? costs with
     | .inl certified => return certified

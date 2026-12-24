@@ -210,6 +210,7 @@ declarations whose calls the module proves itself and `excluded` the names that 
   constructor, an object projection, a boxing to a tagged pointer, a read of a closed term, and a
   call of a function of the module, a linked function or a runtime contract. At `scalars = true` a
   constructor has no `size_t` field and fewer than eight scalar bytes (`small`);
+* `boxedCall`: an ordinary call with the certified header for erased arguments;
 * `persistentInc`, `inc`, `dec`: an increment, and at `drops = true` a decrement of one reference;
 * `decKnown`: at `drops = true`, a decrement of one reference to an object with `objects` object
   fields, `lean_dec_ref_known`;
@@ -276,6 +277,12 @@ inductive RouteBodyReady
           Nonempty (SelfTailBufferedSite callee.directContext declaration next)) :
       RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
         cells tails joins drops tags scalars closures excluded checked env (.let declaration next)
+  | orderedTail {env : JoinEnv} {declaration : LetDecl .impure} {next : Code .impure}
+      (allowed : tails = true)
+      (site : OrderedTail callee.directContext declaration next)
+      (header : Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags scalars closures excluded checked env (.let declaration next)
   | filled {env : JoinEnv} {declaration : LetDecl .impure} {rest next : Code .impure}
       {info : CtorInfo} {args : Array (Arg .impure)}
       (ctor : ConstructorRuntimeLayer.Includes runtime program projectionIds)
@@ -301,6 +308,19 @@ inductive RouteBodyReady
       (small :
         scalars = true → ∀ ⦃info : CtorInfo⦄ ⦃arguments : Array (Arg .impure)⦄,
           declaration.value = .ctor info arguments → info.usize = 0 ∧ info.ssize < 8)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags scalars closures excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags scalars closures excluded checked env (.let declaration next)
+  | boxedCall {env : JoinEnv} {declaration : LetDecl .impure} {next : Code .impure}
+      (call : CallLet program callee.directContext callee.lowered.function functions declaration)
+      (header : Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+      (notTail : Direct.isTailCall callee.directContext (.let declaration next) = false)
+      (parameterTypes :
+        CallParameterTypes.checkModule callee.directContext P call.name call.arguments.toList = true)
+      (resultType : CallResultType.checkModule P call.name declaration.type = true)
+      (value : ContractLine.checkValue excluded checked declaration.value = true)
       (nextReady :
         RouteBodyReady certified program runtime projectionIds P primitives functions callee
           pointers cells tails joins drops tags scalars closures excluded checked env next) :
@@ -661,10 +681,13 @@ theorem RouteBodyReady.map
   | «return» fvarId => exact .return fvarId
   | unreachable type => exact .unreachable type
   | tail allowed site => exact .tail allowed site
+  | orderedTail allowed site header => exact .orderedTail allowed site header
   | filled ctor header includes setters little shape reference chain _ next =>
       exact .filled ctor header includes setters (order little) shape reference chain next
   | letStep ready restNotTail notTail value small _ next =>
       exact .letStep (node ready) restNotTail notTail value small next
+  | boxedCall call header notTail params result value _ next =>
+      exact .boxedCall call header notTail params result value next
   | persistentInc _ next => exact .persistentInc next
   | inc ready _ next => exact .inc (node ready) next
   | dec allowed ready _ next => exact .dec allowed (node ready) next
@@ -753,6 +776,7 @@ theorem CalleeBodyReadyWith.isShared_inv
         (‹ErasedExternCallLet _ _ _ _› : ErasedExternCallLet ..).value_eq
     | exact nomatch shared.symm.trans (‹OrdinaryCallLet _ _ _ _› : OrdinaryCallLet ..).value_eq
     | exact nomatch shared.symm.trans (‹SelfTailSite _ _ _› : SelfTailSite ..).value_eq
+    | exact nomatch shared.symm.trans (‹OrderedTail _ _ _› : OrderedTail ..).value_eq
     | exact nomatch shared.symm.trans
         (‹SelfTailBufferedSite _ _ _› : SelfTailBufferedSite ..).value_eq
     | (simp_all; done)
@@ -923,6 +947,10 @@ theorem RouteBodyReady.recursive
       · exact callee.selfTailLetWith run.programInput run.baseContext_eq site header
           (restarts allowed _ _ _)
       · exact callee.selfTailBufferedLetWith site (restarts allowed _ _ _)
+  | orderedTail allowed site header =>
+      subst same
+      exact callee.selfTailLetWithOrdered run.programInput run.baseContext_eq site header
+        (restarts allowed _ _ _)
   | filled ctor header includes setters little shape reference chain _ nextRecursive =>
       refine RouteStep.filled (primitives := { primitives with call := R })
         environment includes keeps ctor header setters little shape reference chain keepsInPlace
@@ -931,6 +959,12 @@ theorem RouteBodyReady.recursive
   | letStep node restNotTail notTail value small _ nextRecursive =>
       refine run.letStep node restNotTail notTail value ?_
         (fun _ _ shape => keeps.keepsConstructor fun on => small on shape)
+        (nextRecursive returnsReady.letDecl_next same bodies grows)
+      exact ⟨fun _ _ _ guarded evaluation =>
+        CertiLean.Runtime.InPlaceAt.letStep guarded keepsInPlace evaluation,
+          fun _ _ _ _ _ _ _ => trivial⟩
+  | boxedCall call header notTail params result _ _ nextRecursive =>
+      refine run.callStep call notTail params result (.inr ⟨header⟩) ?_
         (nextRecursive returnsReady.letDecl_next same bodies grows)
       exact ⟨fun _ _ _ guarded evaluation =>
         CertiLean.Runtime.InPlaceAt.letStep guarded keepsInPlace evaluation,

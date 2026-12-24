@@ -947,6 +947,11 @@ using a layer still depends on the runtime meeting that specification.
     Copying releases one reference of the old buffer.
     The contract has these cases and no other. Trusted too is
     that the allocation succeeds: Lean's runtime stops the program when memory runs out.
+  - *Target word size* ([Platform](../CertiLean/Contract/Platform.lean)).
+    We trust that [`lean_system_platform_nbits`](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/platform.cpp#L12-L17)
+    takes boxed unit, returns boxed 64 on LP64, and leaves memory unchanged.
+    The operational proof fixes the target pointer width. Lean's opaque
+    `System.Platform.getNumBits` remains platform dependent.
   - *Numbers* ([Number](../CertiLean/Contract/Number.lean),
     [NatCall](../CertiLean/Contract/Nat/Call.lean)): `lean_nat_trailing_zeros` and `lean_int_trailing_zeros`
     (`object.cpp:1736-1745`), whose count must be below 2^64, the range of the `size_t` that they return through;

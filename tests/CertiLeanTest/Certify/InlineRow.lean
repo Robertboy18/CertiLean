@@ -70,9 +70,14 @@ certilean Nat.beq
 example : Refines (Source.Model.Prim ``Nat.beq) MpzTied (Compare.code .eq) :=
   Nat.beq.certified.refines
 
+set_option certified.callerHeaps true in
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 certilean Array.size
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms _root_.Array.size.certified.refines_graph
 
 /-- The certificate of `Array.size` uses no contract. -/
 example : Tactic.Header.Inline.Array.size.contracts = [] ∧

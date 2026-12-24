@@ -149,6 +149,7 @@ theorem CalleeBodyReadyWith.pap_inv
     | exact nomatch valueShape.symm.trans
         (‹OrdinaryCallLet _ _ _ _› : OrdinaryCallLet ..).value_eq
     | exact nomatch valueShape.symm.trans (‹SelfTailSite _ _ _› : SelfTailSite ..).value_eq
+    | exact nomatch valueShape.symm.trans (‹OrderedTail _ _ _› : OrderedTail ..).value_eq
     | exact nomatch valueShape.symm.trans
         (‹SelfTailBufferedSite _ _ _› : SelfTailBufferedSite ..).value_eq
     | (simp_all; done)

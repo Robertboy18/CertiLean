@@ -1214,6 +1214,71 @@ variable {functionContinuation executionContinuation :
     {here there : Option (CertiLean.Runtime.State → Prop)}
     {tails drops : Bool}
 
+/-- An ordinary call in the counted module. A variable-only call needs no setup.
+For erased arguments the caller resolves `lean_box` in the certified program and
+uses the local allocation at this very entry to rule out shadowing. -/
+theorem callStep {declaration : LetDecl .impure} {next : Code .impure}
+    (call : CallLet program callee.directContext callee.lowered.function functions declaration)
+    (notTail : Direct.isTailCall callee.directContext (.let declaration next) = false)
+    (parameterTypes :
+      CallParameterTypes.checkModule callee.directContext P call.name call.arguments.toList = true)
+    (resultType : CallResultType.checkModule P call.name declaration.type = true)
+    (setup : (∀ argument ∈ call.arguments.toList, argument ≠ .erased) ∨
+      Nonempty (Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
+    (site : CountedLetCall { primitives with call := R } pre here there declaration)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) there program runtime
+        { primitives with call := R } projectionIds callee.directContext callee.lowered
+        functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation next clightTail root [WithCounts 0 good]) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) here program runtime
+      { primitives with call := R } projectionIds callee.directContext callee.lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation (.let declaration next) clightTail root [WithCounts 0 good] := by
+  intro valid avoids below unreserved _ _ _ _ _ located
+  have setups : CallArgumentsSetups { primitives with call := R } program runtime projectionIds
+      callee.directContext targetLocals call.arguments.toList
+      (call.function.parameters.map Prod.snd) := by
+    rcases setup with variables | ⟨⟨header⟩⟩
+    · exact AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes variables
+    exact AllocationRemainingFVarReads.callArgumentsSetups header run.compatibility
+      (fun temps memory =>
+        Clight1.BoxCallExecution.resolvedTarget (temps := temps) certified header
+          (run.programInput ▸ Laws.globalEnvironment program runtime memory)
+          (Laws.functionClassification program runtime)
+          (ClightSemantics.FunctionEntry1LocalAllocation.elim
+            located.entry.invariant.localEntry.functionAllocation (·.localAbsent
+              (callee.functionNames.runtimeIdentifierAbsent Clight1.BoxHeader.boxName
+                header.boxIdentifier BoxFunctionNames.boxGeneratedNameSeparation
+                header.runtime.initialization.boxIdentifier_eq))))
+      call.argumentTypes
+  exact (
+    (LocatedRecursiveWith.callLetStepAt_of_lowering
+      (good := fun allocation state memory =>
+        WithCounts 0 good allocation state memory ∧ within allocation state memory)
+      (fun _ _ _ _ _ relation _ _ extension _ preserved tied =>
+        ⟨run.keeps.preserveCounts tied.1 relation.runtime extension preserved,
+          run.withinExisting extension preserved tied.2⟩)
+      (fun _ _ _ _ _ _ _ outcome _ _ tied =>
+        ⟨run.keeps.writeCounts tied.1 outcome.finalRelation outcome.destinationLookup
+            outcome.assignment,
+          run.withinAssign outcome.destinationLookup outcome.assignment tied.2⟩)
+      call.toCallLetTarget
+      (run.refined.callLetRefinesAt call.toCallLetTarget
+        (site.2 _ _ call.toCallLetTarget.value_eq))
+      notTail (CallParameterTypes.of_checkModule parameterTypes)
+      setups
+      (by
+        intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
+        exact ⟨_, _, call.lowering_setup destination argumentsEmission argumentsLength
+          argumentsLowering fresh⟩)
+      (fun _ _ _ result _ => CallResultType.of_checkModule resultType result)
+      site.1
+      (nextRecursive.change_entryPremise
+        fun _ _ _ _ _ _ tied => tied.1)).change_entryPremise
+      fun _ _ _ premises extension preserved tied =>
+        ⟨tied, run.withinEntry premises extension preserved⟩) valid avoids below unreserved located
+
 /--
 **One `let` of the counted route, before any code.** A certificate of the `let` before some code
 `rest` (`CalleeBodyReadyWith … (.let declaration rest)`), whose value passes
@@ -1381,33 +1446,7 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
                   outcome.assignment)
                 nextExecution
   | call call _ parameterTypes variables resultType _ =>
-      exact
-        (LocatedRecursiveWith.callLetStepAt_of_lowering
-          (good := fun allocation state memory =>
-            WithCounts 0 good allocation state memory ∧ within allocation state memory)
-          (fun _ _ _ _ _ relation _ _ extension _ preserved tied =>
-            ⟨run.keeps.preserveCounts tied.1 relation.runtime extension preserved,
-              run.withinExisting extension preserved tied.2⟩)
-          (fun _ _ _ _ _ _ _ outcome _ _ tied =>
-            ⟨run.keeps.writeCounts tied.1 outcome.finalRelation outcome.destinationLookup
-                outcome.assignment,
-              run.withinAssign outcome.destinationLookup outcome.assignment tied.2⟩)
-          call.toCallLetTarget
-          (run.refined.callLetRefinesAt call.toCallLetTarget
-            (site.2 _ _ call.toCallLetTarget.value_eq))
-          notTail (CallParameterTypes.of_checkModule parameterTypes)
-          (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
-            variables)
-          (by
-            intro _ _ destination _ _ _ argumentsEmission argumentsLength argumentsLowering fresh
-            exact ⟨_, _, call.lowering_setup destination argumentsEmission argumentsLength
-              argumentsLowering fresh⟩)
-          (fun _ _ _ result _ => CallResultType.of_checkModule resultType result)
-          site.1
-          (nextRecursive.change_entryPremise
-            fun _ _ _ _ _ _ tied => tied.1)).change_entryPremise
-          fun _ _ _ premises extension preserved tied =>
-            ⟨tied, run.withinEntry premises extension preserved⟩
+      exact run.callStep call notTail parameterTypes resultType (.inl variables) site nextRecursive
   | rowCall call _ outside variables resultTyped _ =>
       exact
         (LocatedRecursiveWith.callLetStepAt_of_lowering

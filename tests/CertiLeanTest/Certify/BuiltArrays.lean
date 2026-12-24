@@ -35,7 +35,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC
 open CertiLean.Runtime (State HeapObject)
-open CertiLean.Source.Model (ArrayOp arrayObject)
+open CertiLean.Source.Model (ArrayOp arrayObject intObject)
 
 /-- Puts the entry of `xs` at `i` in place of the head of a list. -/
 def headAt (xs : Array Nat) (i : Nat) (x : List Nat) : List Nat :=
@@ -43,9 +43,30 @@ def headAt (xs : Array Nat) (i : Nat) (x : List Nat) : List Nat :=
   | [] => []
   | y :: ys => if h : i < xs.size then xs[i] :: ys else y :: ys
 
+set_option certified.callerHeaps true in
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean headAt
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms headAt.certified.refines_graph
+
+/-- Every integer can be placed after any graph and has a target argument. -/
+theorem bigArg {codes : Lean.Name → Value} {start s : CertiLean.Runtime.State}
+    {reserved : Block → Prop} {w : BlockAllocation} {m : Memory.State}
+    (graph : HeapGraph codes start s) (held : HeapHeld .all codes True reserved w start m)
+    (i : Int) :
+    ∃ layout memory word, HeapHeld .all codes True reserved layout
+      (s.allocate (intObject i)).1 memory ∧ layout.ValueRelation (.heap s.next) word := by
+  obtain ⟨layout, memory, _, _, after, _⟩ := (graph.number i).realize held
+  have value : GraphValue (s.allocate (intObject i)).1 (.heap s.next) :=
+    .pointer (CertiLean.Runtime.State.allocate_lookup _ _)
+  obtain ⟨_, word, related⟩ := value.word after
+  exact ⟨layout, memory, word, after, related⟩
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms bigArg
 
 /-- The constructor `List.cons`. -/
 def cons : CtorInfo := { name := ``List.cons, cidx := 1, size := 2, usize := 0, ssize := 0 }

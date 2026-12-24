@@ -26,7 +26,7 @@ elab "check_conditional " id:ident : command => do
       | throwError "missing counted claim"
     let some premises := claim.premises? | throwError "unclassified"
     logInfo m!"{claim.reported.replacePrefix ns .anonymous}, {premises.size} premises"
-    return #[verdict.refines, reached]
+    return [verdict.refines, reached, claim.reported].eraseDups.toArray
   Axioms.assertAxioms names Axioms.defaultAllowed
 
 def enabled : Std.Format.FlattenAllowability → Bool
@@ -46,11 +46,35 @@ def result : Except ε α → Option α
   | .error _ => none
 
 /--
-info: refines, 3 premises
+info: refines_counted_images, 0 premises
 ---
-info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 check_conditional result
+
+/-- A list eliminator with an optional representation claim. -/
+def first? : List α → Option α
+  | [] => none
+  | x :: _ => some x
+
+/--
+info: typed_reached_assumed, 0 premises
+---
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+check_conditional first?
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms first?.certified.refines_counted_source
+
+/-- info: some ([]) [] -/
+#guard_msgs in
+run_elab do
+  let env ← getEnv
+  let name := ``first?.certified.refines_counted_source
+  logInfo m!"{claimPremises env name} {claimAssumptions env [name]}"
 
 end CertiLeanTest.Certify.Conditional

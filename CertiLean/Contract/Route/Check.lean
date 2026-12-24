@@ -334,6 +334,24 @@ def casesCheck (layer : Option (ObjectTagLayer program runtime))
           (constructorArms alternatives || small)
   | none => false
 
+/-- The ordinary call path can run the setup of erased arguments. Other call modes
+keep their own argument checks. -/
+def ordinary (info : Direct.FunctionInfo) (_ : List (Arg .impure)) : Bool :=
+  info.callMode matches .ordinary
+
+/-- Fallback for a call that needs `lean_box(0)` before entering the linked function.
+Use the original call table, including the function lookup in this program. -/
+def boxedCheck (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
+    (module : BodyModule program functions) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime) (node : BodyWitness)
+    (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
+  match node with
+  | .call index .leaf =>
+      profile.boxHeader.isSome &&
+        module.checkCallUsing ordinary profile.toBodyProfile P callee.directContext
+          callee.lowered.function index declaration next
+  | _ => false
+
 mutual
 
 /-- `witness.check profile module P callee tails joins drops tags scalars closures excluded checked
@@ -353,7 +371,7 @@ def check (profile : RouteProfile program runtime projectionIds runtimeHeader pr
       match code with
       | .let declaration next =>
           tails &&
-            (profile.boxHeader.isSome && selfTailCheck callee.directContext declaration next ||
+            (profile.boxHeader.isSome && OrderedTail.check callee.directContext declaration next ||
               selfTailBufferedCheck callee.directContext declaration next)
       | _ => false
   | .filled next, env, code =>
@@ -370,7 +388,8 @@ def check (profile : RouteProfile program runtime projectionIds runtimeHeader pr
   | .step node next, env, code =>
       match code with
       | .let declaration rest =>
-          nodeCheck profile module P callee drops node (.let declaration stop) &&
+          (nodeCheck profile module P callee drops node (.let declaration stop) ||
+            boxedCheck profile module P callee node declaration rest) &&
             letCheck callee scalars closures excluded checked declaration rest &&
             check profile module P callee tails joins drops tags scalars closures excluded checked
               next env rest
@@ -574,11 +593,10 @@ theorem check_sound :
       cases code with
       | «let» declaration next =>
           simp only [check, Bool.and_eq_true, Bool.or_eq_true] at valid
-          refine .tail valid.1 ?_
           rcases valid.2 with ⟨boxHeader, inPlace⟩ | buffered
           · obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp boxHeader
-            exact .inl ⟨⟨SelfTailSite.ofCheck inPlace⟩, ⟨header⟩⟩
-          · exact .inr ⟨SelfTailBufferedSite.ofCheck buffered⟩
+            exact .orderedTail valid.1 (OrderedTail.ofCheck inPlace) header
+          · exact .tail valid.1 (.inr ⟨SelfTailBufferedSite.ofCheck buffered⟩)
       | _ => simp [check] at valid
   | .filled next, env, code, valid => by
       unfold check at valid
@@ -612,8 +630,23 @@ theorem check_sound :
       · rename_i declaration rest
         simp only [Bool.and_eq_true] at valid
         have nextReady := check_sound next env rest valid.2
+        rcases Bool.or_eq_true_iff.mp valid.1.1 with standard | boxed
+        case inr =>
+          unfold boxedCheck at boxed
+          split at boxed
+          · simp only [Bool.and_eq_true] at boxed
+            obtain ⟨⟨⟨header⟩⟩, _⟩ := Option.isSome_iff_exists.mp boxed.1
+            refine BodyModule.checkCallUsing_elim boxed.2 ?_ ?_
+            · intro call params _ result
+              have taken := valid.1.2
+              simp only [letCheck, call.value_eq, Bool.and_eq_true, Bool.not_eq_true'] at taken
+              exact .boxedCall call header taken.1.1.2 params result (by rw [call.value_eq]; exact taken.1.2)
+                nextReady
+            · intro call _ mode
+              simp [ordinary, call.callMode] at mode
+          · cases boxed
         have ready := BodyModule.validateAtWith_sound (certified := certified) (tails := tails)
-          valid.1.1
+          standard
         have taken := valid.1.2
         unfold letCheck at taken
         split at taken

@@ -224,7 +224,8 @@ structure Progress where
   totalScope? : Option TotalScope := none
   /-- The kernel cost of the total. -/
   totalKernel : KernelCost := {}
-  /-- The typed claim of the contract shaped route or of the join route with object `cases`. -/
+  /-- The claim selected in addition to `refines`: the typed claim of the contract shaped
+  or object join route, or the ground claim after caller allocations. -/
   routeTyped? : Option Name := none
   /-- Why the ground route states no claim at the initial memory. -/
   groundFallback? : Option String := none

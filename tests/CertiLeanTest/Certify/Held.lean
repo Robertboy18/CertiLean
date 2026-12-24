@@ -30,18 +30,19 @@ theorem statics : ∃ codes reserved allocation memory,
 
 open FilledCells in
 example := (insert.certified.refines_built_cells :
-  FilledCellRuns _ _ _ _ _ _ _ insert.certified.once_units _ _ _ _
+  StaticFilledRuns _ _ _ _ insert.certified.initializer_plan _ _ insert.certified.once_units _ _ _ _
     (AfterCells.builtMemory _ _ _ _ _))
 
 -- Instantiate the function claim with the tables and heap supplied by the initializers.
-open FilledCells.insert.certified.initAt.CertiLeanTest.Certify.FilledCells.insert in
+open FilledCells.insert in
 example := fun value reserved world state memory
     (start : AfterCells.builtMemory (.filled false) certified.program [certified.input]
       certified.module_statics certified.cells value reserved world state memory) codes
     arguments caller entry result final =>
   BuiltRuns.afterCells (arguments := arguments) (state := caller) (entryState := entry)
     (result := result) (bodyState := final) (certified.refines_built value start.1 codes)
-    (Closing.tablesWarm_transport _ _ _ _ _) (start.2 codes)
+    (Closing.tablesWarm_transport _ _ _ _ _)
+    ((start.2 codes).restrictTo (by constructor <;> decide))
 
 open StaticInitial in
 /-- A wide scalar array with spare capacity next to the static objects. -/
@@ -83,6 +84,7 @@ run_meta do
     unless form.covers .arrays && form.reached?.isNone do throwError "wrong domain for {name}"
 
 #assert_axioms statics wide AfterCells.held_fromTie FilledCellRuns.builtMemory BuiltRuns.afterCells
+  StaticFilledRuns.builtMemory BuiltMemory.restrictTo FilledCells.insert.certified.refines_built_cells
   StaticPlan.Built.heapHeld HeapHeld.exists_scalarArrayWithContents
 
 end CertiLeanTest.Certify.Held

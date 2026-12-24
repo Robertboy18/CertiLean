@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EndToEnd.Closing.Ground.Caller
 import CertiLean.Tactic.Certify.Verdict.State
 import CertiLean.Tactic.Certify.Verdict.Refines
 import CertiLean.Tactic.Certify.Verdict.Steps
@@ -27,6 +28,35 @@ open Lean.Elab.Term (TermElabM elabTermEnsuringType synthesizeSyntheticMVarsNoPo
 open Lean.Compiler.LCNF
 open CertiLean.EndToEnd
 open CertiLean.Tactic
+
+/-- Keep the startup theorem and also certify calls after allocation of the caller's
+objects. For a result that already describes the static values, recover the simpler
+placement proof from the same checked body and table. -/
+private def groundCaller? (stated : Stated) (ready : BodyReady) (staticsE : Expr)
+    (statics : Array (Name × String)) : TermElabM (Option (Name × KernelCost)) := do
+  let { inputE, programE, functionE, paramsE, codeE, parameters, ns, refinesName, .. } := stated
+  unless parameters.any fun p => p.type == ImpureType.object || p.type == ImpureType.tobject do
+    return none
+  attemptOr (do
+    let body := mkConst (ns ++ `body_ready)
+    let initial ← if (← getConstInfo refinesName).type.isAppOf ``GroundInitialRefines then
+        pure (mkConst refinesName)
+      else do
+        let (_, proof) ← Statics.initialClaim inputE ready.entryReadyE ready.calleeBodyE
+          staticsE body programE functionE paramsE codeE statics
+        pure proof
+    let (_, general) ← Statics.refinesClaim inputE ready.entryReadyE ready.calleeBodyE
+      staticsE body programE functionE paramsE codeE true
+    let args := #[programE, staticsE, functionE, paramsE, codeE]
+    let name := ns ++ `refines_caller
+    let kernel ← addTheorem name (mkAppN (mkConst ``GroundCallerRefines) args)
+      (mkAppN (mkConst ``GroundInitialRefines.caller) (args ++ #[initial, general]))
+      s!"Refinement of `{stated.f}` after caller allocations. The allocation extends the \
+        program's world and the memory keeps the initialized blocks. Fresh blocks can hold \
+        arbitrary caller objects. The original startup claim is `{refinesName}`."
+    return some (name, kernel)) fun error => do
+      trace[CertiLean.kernel] "no caller claim for {ns}: {error.toMessageData}"
+      return none
 
 /-- The claim `f.certified.refines` over the body certificate `ready`, with the reason for no `total` that its
 route has. -/
@@ -60,6 +90,12 @@ def bodyClaim (stated : Stated) (ready : BodyReady) (progress : Progress) : Deci
       kernelHeartbeats := kernelHeartbeats.push ("refines", kernel.heartbeats)
       push (← StepCost.since mark "refines" [refinesName] kernel)
       mark ← Mark.now
+      if fallback?.isNone then
+        if let some (name, cost) ← groundCaller? stated ready staticsE statics then
+          routeTyped? := some name
+          kernelHeartbeats := kernelHeartbeats.push ("refines_caller", cost.heartbeats)
+          push (← StepCost.since mark "caller" [name] cost)
+          mark ← Mark.now
       totalReason? := some reason
     else if let some (names, kernel, cold, staticsName?, counted) := onceRead? then
       -- The once route: its claim, `OnceCallRefines`, was added with its body (level 1 under the

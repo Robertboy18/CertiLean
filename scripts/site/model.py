@@ -29,10 +29,10 @@ SHORT = {
     "unreported": "not measured",
 }
 LONG = {
-    "green": "certified with no remaining premise except that any closures passed in and called run correctly",
+    "green": "certified for the stated runtime and memory conditions. Any callbacks supplied by the caller must run correctly when called",
     "initializers": "certified if the initializers of its once cells terminate",
     "assumed": "certified under one or more registered assumptions",
-    "conditional": "certified under premises that are left, or with an unclassified claim",
+    "conditional": "a proof has outstanding premises or the checker could not classify the claim",
     "red": "not certified yet",
     "nocode": "Lean {lean} emits no separate function for this name. Inlined code is part of its callers’ C",
     "gone": "the name does not exist in Lean {lean}, so there is nothing to check",

@@ -41,6 +41,47 @@ open CertiLean.EmitC
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 
+/-- Check each written C name against the argument reads that follow its write. -/
+def OrderedReads.check (ctx : Direct.Context) :
+    List (Param .impure) → List (Arg .impure) → Bool
+  | p :: ps, _ :: args =>
+    (NameReadiness.certifyJumpCNamesStable ctx [p] args).isSome && check ctx ps args
+  | _, _ => true
+
+/-- Each successful check protects all the remaining reads after that assignment. -/
+theorem OrderedReads.of_check {ctx : Direct.Context} :
+    ∀ {ps args}, check ctx ps args = true → OrderedReads ctx ps args
+  | [], _, _ => trivial
+  | _ :: _, [], _ => trivial
+  | _ :: _, _ :: _, ok => by
+    simp only [check, Bool.and_eq_true] at ok
+    exact ⟨(Option.get _ ok.1).down, of_check ok.2⟩
+
+/-- The emitter must choose the in-place branch. Check names only for
+assignments actually made, retaining the type and erased-parameter checks. -/
+def OrderedTail.check (ctx : Direct.Context) (d : LetDecl .impure) (k : Code .impure) : Bool :=
+  Direct.isTailCall ctx (.let d k) &&
+    match d.value with
+    | .fap _ args =>
+      let ps := selfTailNonvoidPairs ctx args
+      let writes := selfTailAssignedPairs ctx args
+      !Direct.overwritesLaterParameter (ps.map Prod.fst) (ps.map Prod.snd) &&
+        OrderedReads.check ctx (writes.map Prod.fst) (writes.map Prod.snd) &&
+        decide (Readiness.JumpArgumentTypesReady ctx (writes.map Prod.fst) (writes.map Prod.snd)) &&
+        selfTailVoidErasedCheck ctx args
+    | _ => false
+
+/-- A checked site in the in-place branch of the tail-call emitter. -/
+def OrderedTail.ofCheck {ctx : Direct.Context} {d : LetDecl .impure} {k : Code .impure}
+    (ok : check ctx d k = true) : OrderedTail ctx d k := by
+  unfold check at ok
+  have ⟨selected, rest⟩ := Bool.and_eq_true_iff.mp ok
+  let selection := isTailCall_decompose selected
+  rw [selection.declarationValue] at rest
+  simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at rest
+  exact ⟨selection.argumentArray, selection.declarationValue, selected, rest.1.1.1,
+    OrderedReads.of_check rest.1.1.2, rest.1.2, selfTailVoidErased_of_check rest.2⟩
+
 /-- Whether the self tail call of the function of `directContext` with the arguments
 `argumentArray` is lowered by the emitter's in-place branch: assigning the non-`void` parameters in
 order overwrites no later parameter (`Direct.overwritesLaterParameter`), and the assigned

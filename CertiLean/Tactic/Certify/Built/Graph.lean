@@ -1,0 +1,256 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLean.Tactic.Certify.Built.Bytes
+
+/-!
+# Constructing the target heap of a source graph
+
+The caller describes source objects, their sizes, references to earlier objects
+and counts. The construction chooses the blocks, contents and target words.
+No memory or target layout is an input to the graph.
+-/
+
+namespace CertiLean.EndToEnd
+
+open Lean Lean.Compiler.LCNF
+open CertiLean.CompCert.V318
+open CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean.EmitC
+open CertiLean.Source.Model (CapacityFits arrayObject intObject)
+open CertiLean.Runtime (HeapObject allObjectValues)
+
+/-- A boxed immediate or a pointer to an object already in the source heap. -/
+inductive GraphValue (s : CertiLean.Runtime.State) : SourceValue → Prop
+  | small {n : Nat} (fits : n < 2 ^ 63) : GraphValue s (.tagged n)
+  | pointer {a obj} (found : s.heap a = some obj) : GraphValue s (.heap a)
+
+/-- A finite graph in construction order. Children may have multiple parents
+and the caller can set any positive single-threaded count below saturation. -/
+inductive HeapGraph (codes : Name → Value) (start : CertiLean.Runtime.State) :
+    CertiLean.Runtime.State → Prop
+  | empty : HeapGraph codes start start
+  | array {s cap xs} (prior : HeapGraph codes start s)
+      (fits : CapacityFits cap) (room : List.length xs ≤ cap)
+      (values : ∀ v ∈ xs, GraphValue s v) :
+      HeapGraph codes start (s.allocate (arrayObject cap xs)).1
+  | ctor {s info fields words bytes} (prior : HeapGraph codes start s)
+      (ready : CtorReady RuntimeLimits.lean64 info) (arity : List.length fields = info.size)
+      (values : ∀ v ∈ fields, GraphValue s v)
+      (sizes : List.length words = info.usize) (length : List.length bytes = info.ssize) :
+      HeapGraph codes start (s.allocate (constructorWith info fields words bytes)).1
+  | closure {s fn arity args block offset} (prior : HeapGraph codes start s)
+      (fits : arity < 2 ^ 16) (partialArgs : List.length args < arity)
+      (pointer : codes fn = .pointer block offset) (values : ∀ v ∈ args, GraphValue s v) :
+      HeapGraph codes start (s.allocateClosure fn arity args).1
+  | string {s} (prior : HeapGraph codes start s) (text : String)
+      (fits : stringDataOffset + (text.utf8ByteSize + 1) < UInt64.size) :
+      HeapGraph codes start (s.allocate (HeapObject.initialString text)).1
+  | number {s} (prior : HeapGraph codes start s) (n : Int) :
+      HeapGraph codes start (s.allocate (intObject n)).1
+  | scalarArray {s width size cap bytes} (prior : HeapGraph codes start s)
+      (small : width < 128) (length : List.length bytes = width * size) (room : size ≤ cap)
+      (fits : 24 + width * cap < 2 ^ 64) :
+      HeapGraph codes start (s.allocate ⟨⟨.singleThreaded 1, 248, width⟩,
+        .scalarArray width size cap bytes⟩).1
+  | cell {s children} (prior : HeapGraph codes start s) (obj : HeapObject)
+      (valid : obj.Valid RuntimeLimits.lean64) (single : obj.header.references = .singleThreaded 1)
+      (payload : obj.payload.elements? false true = some children)
+      (values : ∀ v ∈ children, GraphValue s v) :
+      HeapGraph codes start (s.allocate obj).1
+  | share {s a obj before count} (prior : HeapGraph codes start s)
+      (found : s.heap a = some obj) (single : obj.header.references = .singleThreaded before)
+      (positive : 0 < count) (bound : count < 2 ^ 31) :
+      HeapGraph codes start (s.replaceObject a (obj.withReferences (.singleThreaded count)))
+
+variable {codes : Name → Value} {start s : CertiLean.Runtime.State} {w : BlockAllocation}
+  {m : Memory.State} {reserved : Block → Prop} {layout : RouteNeeds} {strings : Prop}
+
+/-- Every graph value has a target word in a realization of its source heap. -/
+theorem GraphValue.word {v : SourceValue} (value : GraphValue s v)
+    (held : HeapHeld layout codes strings reserved w s m) :
+    v.IsObject ∧ ∃ target, w.ValueRelation v target := by
+  cases value with
+  | small fits => exact ⟨trivial, _, .mk (.tagged _ fits) trivial⟩
+  | pointer found => exact ⟨trivial, _, held.pointer found⟩
+
+/-- Realize the children of a new object in order, including repeated pointers. -/
+theorem GraphValue.words {vs : List SourceValue} (values : ∀ v ∈ vs, GraphValue s v)
+    (held : HeapHeld layout codes strings reserved w s m) :
+    allObjectValues vs ∧ ∃ targets, w.ArgumentsRelation vs targets := by
+  induction vs with
+  | nil => exact ⟨by simp [allObjectValues], [], .nil⟩
+  | cons v vs ih =>
+    obtain ⟨_, _, word⟩ := (values v List.mem_cons_self).word held
+    obtain ⟨_, _, words⟩ := ih fun x hx => values x (List.mem_cons_of_mem _ hx)
+    exact ⟨fun x hx => ((values x hx).word held).1, _, .cons word words⟩
+
+/-- Construct the target heap for a graph, preserving the initial allocation and
+the blocks reserved for globals. Byte writers can also carry their storage
+permissions through every allocation and reference-count store. -/
+theorem HeapGraph.realize (graph : HeapGraph codes start s)
+    (held : HeapHeld layout codes strings reserved w start m) :
+    ∃ later memory, w.Extends later ∧ Memory.State.PreservesReservedBlocks reserved m memory ∧
+      HeapHeld layout codes strings reserved later s memory ∧
+      (ByteStorage w start m → ByteStorage later s memory) := by
+  induction graph with
+  | empty => exact ⟨_, _, .refl _, .refl _ _, held, id⟩
+  | array _ fits room values ih =>
+    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨objects, _, words⟩ := GraphValue.words values h
+    obtain ⟨_, keep, after⟩ := h.exists_array fits room objects words
+    exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
+        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep (fun _ _ _ => nofun)⟩
+  | ctor _ ready arity values sizes length ih =>
+    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨objects, _, words⟩ := GraphValue.words values h
+    obtain ⟨_, keep, after⟩ := h.exists_constructor ready arity words objects sizes length
+    exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
+        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep (fun _ _ _ => nofun)⟩
+  | closure _ fits partialArgs pointer values ih =>
+    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨objects, _, words⟩ := GraphValue.words values h
+    obtain ⟨_, keep, after⟩ := h.exists_closure fits partialArgs pointer words objects
+    exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
+        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep (fun _ _ _ => nofun)⟩
+  | string _ text fits ih =>
+    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, _, ext, keep, after⟩ := h.exists_string text fits
+    exact ⟨_, _, extends_.trans ext, kept.trans (keep.preservesReservedBlocks h.reservedValid), after,
+      fun b => (bytes b).allocate h after ext keep (fun _ _ _ => nofun)⟩
+  | number _ n ih =>
+    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, keep, after⟩ := h.exists_bigNumber n
+    exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
+        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep (fun _ _ _ => nofun)⟩
+  | scalarArray _ small length room fits ih =>
+    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, storage, keep, after, _⟩ := h.exists_scalarArrayStorage small length room fits
+    refine ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
+        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep ?_⟩
+    intro n cap xs eq
+    cases eq
+    rw [h.sourceNext_eq, BlockAllocation.extend_new, ← h.targetNext_eq]
+    exact storage rfl
+  | cell _ obj valid single payload values ih =>
+    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, keep, after⟩ := h.exists_cell valid single payload (GraphValue.words values h).1
+      fun v hv => ((values v hv).word h).2
+    refine ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
+        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep ?_⟩
+    intro n cap xs eq
+    rw [eq] at payload
+    cases payload
+  | share _ found single positive bound ih =>
+    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, store, after⟩ := h.exists_countStore found single positive bound
+    have rel := h.relation dispatcherIds
+    refine ⟨_, _, extends_, kept.trans ⟨?_, ?_⟩, after, fun b =>
+      ⟨PayloadPart.recount byteSpace_reads (bytes b).1 rel found store
+          (fun _ => by rw [single]; exact nofun),
+        PayloadPart.recount byteOwner_reads (bytes b).2 rel found store
+          (fun _ => by rw [single]; exact nofun)⟩⟩
+    · rw [h.targetNext_eq, after.targetNext_eq]
+      exact Nat.le_refl _
+    · intro b inside
+      refine Memory.State.store_agreesAt_of_ne ?_ store
+      intro eq
+      exact h.avoidsReserved _ (h.sourceNext_eq ▸ h.wellFormed.heapBelowNext _ _ found)
+        (eq ▸ inside)
+
+/-- For each graph over a given source state, construct a target heap and prove
+every typed, terminating call in that heap returns to its caller, keeping the reserved blocks. -/
+def GraphCalls (layout : RouteNeeds) (strings : Prop) (codes : Name → Value)
+    (reserved : Block → Prop)
+    (start : CertiLean.Runtime.State) (program : CheckedProgram)
+    (runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface)
+    (prims : CertiLean.Runtime.Primitives) (fn : Clight.Function) (decl : Decl .impure)
+    (body : Code .impure) : Prop :=
+  ∀ state, HeapGraph codes start state →
+    ∃ allocation memory, HeapHeld layout codes strings reserved allocation state memory ∧
+    ∀ args entry result final,
+      ParametersTyped decl.params.toList args →
+      bindParams (CertiLean.Runtime.model prims) decl.params.toList args
+        (Source.Model.enter state) = some entry →
+      Exec (CertiLean.Runtime.model prims) .empty entry body (.returned result final) →
+      ∀ targets, allocation.ArgumentsRelation (nonvoidEntries decl.params.toList args) targets →
+        ArgumentsCasted program (runtime allocation state.heap) memory
+          (fn.parameters.map Prod.snd) targets →
+        ∀ caller locals temps continuation temporary,
+          ClightCallReturns program (runtime allocation state.heap) dispatcherIds
+            reserved reserved fn targets caller locals temps continuation
+            temporary memory allocation (GeneratedValueType · decl.type)
+            (Source.Model.leave state final) result
+
+/-- Realize the graph once for all arguments. The only extra values needed by
+a reader of closed terms are those preserved in the reserved blocks. -/
+theorem BuiltRuns.onGraphs {need : RouteNeeds} {program : CheckedProgram}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface}
+    {prims : CertiLean.Runtime.Primitives} {fn : Clight.Function} {decl : Decl .impure}
+    {body : Code .impure}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    (runs : BuiltRuns need codes warm program runtime prims fn decl body)
+    (held : HeapHeld layout codes strings reserved w start m)
+    (sufficient : ∀ {a s m}, HeapHeld layout codes strings reserved a s m →
+      HeapHeld need codes (RouteStrings program) reserved a s m)
+    (later : ∀ a mem, w.Extends a → Memory.State.PreservesReservedBlocks reserved m mem →
+      warm reserved a mem) :
+    GraphCalls layout strings codes reserved start program runtime prims fn decl body := by
+  intro state graph
+  obtain ⟨allocation, memory, ext, kept, h, _⟩ := graph.realize held
+  refine ⟨allocation, memory, h, ?_⟩
+  intro args entry result final typed bound exec targets related casts caller locals temps k tmp
+  obtain ⟨v, m', w', traces, steps, ext, frame, after, value, resultType⟩ :=
+    runs args state entry result final typed bound exec _ _ _ _ ⟨sufficient h, later _ _ ext kept⟩
+      related casts caller locals temps k tmp
+  exact ⟨v, m', w', traces, steps, ext, frame, after.1.relation _, value, resultType⟩
+/-- Every source graph over the initial state has a target layout from which
+all terminating typed calls run. No target memory or heap invariant is supplied
+by the caller. A graph may share subobjects and contain closures, arrays,
+thunks, references, scalar arrays, big numbers and strings. -/
+def GraphRuns (codes : Name → Value) (program : CheckedProgram)
+    (runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface)
+    (prims : CertiLean.Runtime.Primitives) (fn : Clight.Function) (decl : Decl .impure)
+    (body : Code .impure) : Prop :=
+  ∃ initial address first objects,
+    Global.initialMemory program.input = some initial ∧
+    GroundValueInitialWorld program [] [] [] initial address first objects ∧
+    GraphCalls .all True codes (fun _ => False) (GroundStatics.initialSourceOf first.sourceNext objects)
+      program runtime prims fn decl body
+
+/-- Instantiate a held-heap claim on the graph constructed from the empty
+initial world. The construction supplies every part of the active tie. -/
+theorem BuiltRuns.graphRuns {need : RouteNeeds} {program : CheckedProgram}
+    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface}
+    {prims : CertiLean.Runtime.Primitives} {fn : Clight.Function} {decl : Decl .impure}
+    {body : Code .impure}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    (runs : BuiltRuns need codes warm program runtime prims fn decl body)
+    (empty : ∀ a m, warm (fun _ => False) a m)
+    (found : ∃ memory, Global.initialMemory program.input = some memory ∧
+      ∃ address allocation objects,
+        GroundValueInitialWorld program [] [] [] memory address allocation objects) :
+    GraphRuns codes program runtime prims fn decl body := by
+  obtain ⟨initial, init, address, first, objects, world⟩ := found
+  have started : StaticStart program (fun _ => False) first
+      (GroundStatics.initialSourceOf first.sourceNext objects) initial :=
+    ⟨[], [], [], address, objects, init, world, fun _ => False.elim, rfl⟩
+  exact ⟨initial, address, first, objects, init, world,
+    runs.onGraphs started.heapHeld HeapHeld.of_all (fun _ _ _ _ => empty _ _)⟩
+
+/-- A closure module with no table reads requires no warm objects. -/
+theorem Closing.emptyTables (members : List Closing.Input) (input : Clight.ProgramInput)
+    (value : Name → SourceValue) (a : BlockAllocation) (m : Memory.State) :
+    Closing.TablesWarm members input [] [] value (fun _ => False) a m :=
+  ⟨fun _ _ => StaticValues.placed_nil _ _ _ _ _, OnceStatics.warm_nil _ _ _ _ _⟩
+
+end CertiLean.EndToEnd

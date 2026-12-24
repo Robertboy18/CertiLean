@@ -38,18 +38,15 @@ open CertiLean.Tactic.Certify
 
 namespace CertiLeanCertify
 
-/-- A splitter realized for an imported matcher is not a function of this module. A splitter
-that Lean compiles as a separate alias of a local matcher is: its recording has its own C
-symbol, whether the matcher is public or private. -/
-private def reportSplitter (env : Environment) (name : Name) (info : ConstantInfo) : Bool :=
+/-- A local matcher's splitter can be an alias or have its own body. Either contributes
+a function when Lean emits it. Realizations for imported matchers stay outside this module. -/
+private def reportSplitter (env : Environment) (name : Name) : Bool :=
   match name with
   | .str parent "splitter" => Id.run do
     let publicParent := privateToUserName parent
     unless Meta.isMatcherCore env parent || Meta.isMatcherCore env publicParent do return true
-    let .defnInfo definition := info | return false
-    let .const matcher _ := definition.value | return false
-    return (matcher == parent || matcher == publicParent) && Meta.isMatcherCore env matcher &&
-      env.constants.map₂.contains matcher && env.constants.map₂.contains name &&
+    let localMatcher (n : Name) := env.constants.map₂.contains n && Meta.isMatcherCore env n
+    return (localMatcher parent || localMatcher publicParent) && env.constants.map₂.contains name &&
       (Compiler.LCNF.impureExt.getState env).contains name
   | _ => true
 
@@ -75,7 +72,7 @@ def isReported (env : Environment) (name : Name) (info : ConstantInfo) : Bool :=
       ((Compiler.LCNF.impureExt.getState env).find? name).isSome ||
       (declRangeExt.find? env name).isSome || (ctorIdxImplementation? env name).isSome) &&
     !(Meta.isMatcherCore env name) && !isAuxRecursor env name && !isNoConfusion env name &&
-    reportSplitter env name info &&
+    reportSplitter env name &&
     match info with
     | .defnInfo _ | .opaqueInfo _ => true
     | _ => false
@@ -276,6 +273,8 @@ structure Entry where
   closuresRun : Array ClosureRunRow := #[]
   /-- A separate theorem for calls restricted to the closures of a checked module. -/
   closureWorld? : Option ClosureWorldDomain := none
+  /-- Calls among callable members of this entry’s own checked program. -/
+  localWorld? : Option ClosureWorldDomain := none
   /-- The stated assumptions (`@[certilean_assumption]`, `Assumption.assumptionsIn`) that occur in
   the statements of the theorems of a certified function (every claim the report lists and every
   theorem that its certification added to the certifying environment, `addedTheorems`: the claims
@@ -631,6 +630,7 @@ def Entry.claimText (entry : Entry) : Array String :=
   claimLines entry.premises entry.domains entry.bridge? entry.classified ++
     (entry.filledClaim?.map (initializersLines ·.2)).getD #[] ++
     closureRunLines entry.closuresRun ++
+    (entry.localWorld?.toArray.map fun d => s!"  domain: {d.text}") ++
     (entry.closureWorld?.toArray.map fun d => s!"  domain: {d.text}") ++
     entry.assumptions.map (s!"  assumption: {·}") ++ scopeLines entry.level1Scope ++
     initialLines entry.level1Scope ++ reachedLines entry.reachedMemories? ++
@@ -688,6 +688,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
           if cells.isEmpty then [] else [("initializersRun", toJson (cells.map toString))]
       | none => []) ++
     closureRunFields entry.closuresRun ++
+    (entry.localWorld?.toList.map fun d => ("localWorld", d.json)) ++
     (entry.closureWorld?.toList.map fun d => ("closureWorld", d.json)) ++
     (if entry.assumptions.isEmpty then []
       else [("assumptions", toJson (entry.assumptions.map toString))]) ++

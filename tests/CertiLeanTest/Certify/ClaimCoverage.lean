@@ -169,10 +169,9 @@ that of `ContractAloneTests.durNanos`, the same at the inline-closure header
 (`HeaderCountedDropsIntArithTablesModuleCallRefines`), under `headerIntArithScope`; the claims
 with tables do so from every memory reached from an initial world with statics
 (`ClosureStaticReached`), in place of the initial memory (`CountedStaticReachedRuns`). The principal
-claim of `NatIntTablesTests.sbn` is its `refines_initial_cells` (`CountedClosedCellRuns`): that run
-at a memory reached from an initial world with statics by the stores of its once cells, where the
-tables are warm with each cell holding the value its initializer returns, which states no premise,
-under its scope followed by those words. The claim
+claim of `NatIntTablesTests.sbn` uses `refines_initial_cells_reached` (`AfterStores`). The
+initializers supply the values of the once cells. The claim extends to subsequent placements of
+closures and constructors and writes of scalar fields that preserve the reserved blocks. The claim
 of `CountedCallerTests.pickIfLe`, a module with checked drops at that header without the `Nat`
 arithmetic (`HeaderCountedDropsModuleCallRefines`) whose body drops or passes a parameter,
 states `SourceReps caller arguments` from the reached memories, at the generated-main data
@@ -298,17 +297,17 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.CountedDropsNatArithTablesModuleCallRefines,
   `CertiLean.EndToEnd.CountedDropsNatIntArithTablesModuleCallRefines,
   `CertiLean.EndToEnd.CountedDropsTablesModuleCallRefines, `CertiLean.EndToEnd.CountedEvaluatedCellRuns,
-  `CertiLean.EndToEnd.CountedFilledCellRuns, `CertiLean.EndToEnd.CountedIntArithCallRefines,
-  `CertiLean.EndToEnd.CountedNatAbsCallRefines, `CertiLean.EndToEnd.CountedNatArithCallRefines,
-  `CertiLean.EndToEnd.CountedNatArithModuleCallRefines, `CertiLean.EndToEnd.CountedNatArithOnceModuleCallRefines,
-  `CertiLean.EndToEnd.CountedNestedCellRuns, `CertiLean.EndToEnd.CoveredContractCallRefines,
-  `CertiLean.EndToEnd.EntryCountedRefines, `CertiLean.EndToEnd.FilledConstantRuns,
-  `CertiLean.EndToEnd.GroundCallRefines, `CertiLean.EndToEnd.GroundConstructorInitialRuns,
-  `CertiLean.EndToEnd.GroundInitialRefines, `CertiLean.EndToEnd.GroundStringInitialRefines,
-  `CertiLean.EndToEnd.GroundStringInitialRuns, `CertiLean.EndToEnd.GroundValueConstructorInitialRuns,
-  `CertiLean.EndToEnd.HeaderArrayContractCallRefines, `CertiLean.EndToEnd.HeaderContractCallRefines,
-  `CertiLean.EndToEnd.HeaderContractMemberCallRefines, `CertiLean.EndToEnd.HeaderContractModuleCallRefines,
-  `CertiLean.EndToEnd.HeaderContractOnceModuleCallRefines,
+  `CertiLean.EndToEnd.CountedIntArithCallRefines, `CertiLean.EndToEnd.CountedNatAbsCallRefines,
+  `CertiLean.EndToEnd.CountedNatArithCallRefines, `CertiLean.EndToEnd.CountedNatArithModuleCallRefines,
+  `CertiLean.EndToEnd.CountedNatArithOnceModuleCallRefines, `CertiLean.EndToEnd.CountedNestedCellRuns,
+  `CertiLean.EndToEnd.CoveredContractCallRefines, `CertiLean.EndToEnd.EntryCountedRefines,
+  `CertiLean.EndToEnd.EvaluatedConstantRuns, `CertiLean.EndToEnd.EvaluatedOrderedRuns,
+  `CertiLean.EndToEnd.EvaluatedStaticRuns, `CertiLean.EndToEnd.GroundCallRefines,
+  `CertiLean.EndToEnd.GroundConstructorInitialRuns, `CertiLean.EndToEnd.GroundInitialRefines,
+  `CertiLean.EndToEnd.GroundStringInitialRefines, `CertiLean.EndToEnd.GroundStringInitialRuns,
+  `CertiLean.EndToEnd.GroundValueConstructorInitialRuns, `CertiLean.EndToEnd.HeaderArrayContractCallRefines,
+  `CertiLean.EndToEnd.HeaderContractCallRefines, `CertiLean.EndToEnd.HeaderContractMemberCallRefines,
+  `CertiLean.EndToEnd.HeaderContractModuleCallRefines, `CertiLean.EndToEnd.HeaderContractOnceModuleCallRefines,
   `CertiLean.EndToEnd.HeaderContractOnceShapedModuleCallRefines,
   `CertiLean.EndToEnd.HeaderContractScalarShapedCallRefines, `CertiLean.EndToEnd.HeaderContractShapedCallRefines,
   `CertiLean.EndToEnd.HeaderContractShapedModuleCallRefines, `CertiLean.EndToEnd.HeaderContractTypedCallRefines,
@@ -337,11 +336,12 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.NatArithOnceModuleCallRefines, `CertiLean.EndToEnd.NatCallRefines,
   `CertiLean.EndToEnd.ObjectRefines, `CertiLean.EndToEnd.OnceCallRefines, `CertiLean.EndToEnd.OnceCellsCallRefinesWarm,
   `CertiLean.EndToEnd.OnceInitialRefines, `CertiLean.EndToEnd.OnceInitialRefinesAt,
-  `CertiLean.EndToEnd.OnceObjectNestedRefines, `CertiLean.EndToEnd.OnceObjectScalarRefines, `CertiLean.EndToEnd.Refines,
-  `CertiLean.EndToEnd.ScalarEntry, `CertiLean.EndToEnd.StaticCallRefines, `CertiLean.EndToEnd.StaticCallRefinesAt,
-  `CertiLean.EndToEnd.WarmCallRefines, `CertiLean.EndToEnd.WarmCountedRefines,
-  `CertiLean.EndToEnd.Closing.WarmModuleCallRefinesAt, `CertiLean.EndToEnd.Closing.WarmModuleClosedCellRuns,
-  `CertiLean.EndToEnd.Closing.WarmModuleCountedRefinesAt, `CertiLean.EndToEnd.Closing.WarmModuleValueInitialRuns,
+  `CertiLean.EndToEnd.OnceObjectNestedRefines, `CertiLean.EndToEnd.OnceObjectScalarRefines,
+  `CertiLean.EndToEnd.OrderedRuns, `CertiLean.EndToEnd.Refines, `CertiLean.EndToEnd.ScalarEntry,
+  `CertiLean.EndToEnd.StaticCallRefines, `CertiLean.EndToEnd.StaticCallRefinesAt, `CertiLean.EndToEnd.WarmCallRefines,
+  `CertiLean.EndToEnd.WarmCountedRefines, `CertiLean.EndToEnd.Closing.WarmModuleCallRefinesAt,
+  `CertiLean.EndToEnd.Closing.WarmModuleClosedCellRuns, `CertiLean.EndToEnd.Closing.WarmModuleCountedRefinesAt,
+  `CertiLean.EndToEnd.Closing.WarmModuleValueInitialRuns,
   `CertiLean.EndToEnd.Closing.Input.CountedDropsIntArithModuleCallRefines,
   `CertiLean.EndToEnd.Closing.Input.CountedDropsNatArithModuleCallRefines,
   `CertiLean.EndToEnd.Closing.Input.CountedDropsNatCallIntArithModuleCallRefines,
@@ -505,7 +505,7 @@ info: "#[OnceStatics.Warm caller] | EndToEnd.dispatcher with the assumed big-num
 #eval claimText ``CertiLean.Tactic.ContractAloneTests.hourOfNat.certified.refines
 
 /--
-info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, the Int arithmetic contracts and the Nat arithmetic contracts, from a memory reached from an initial world with statics by the stores of the once cells, where the tables are warm with each once cell holding the value its initializer returns | initial false | assumptions #[]"
+info: "#[] | EndToEnd.dispatcher with the assumed big-number contracts, the Int arithmetic contracts and the Nat arithmetic contracts, from a memory reached from an initial world with statics by the stores of the once cells, where the tables are warm with each once cell holding the value its initializer returns, and from every memory reached thereafter by placing closures and constructors and writing scalar fields without modifying the reserved blocks | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.NatIntTablesTests.sbn.certified.refines_initial_cells

@@ -1,0 +1,146 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+import CertiLean.EndToEnd.Closing.Route.Order
+import CertiLean.EndToEnd.Closing.Route.RunStatic
+
+/-!
+# Calls after a mixture of direct initializers and lazy constants
+
+The table of source calls is in dependency order. The static plan supplies the starting
+heap, including initially cold flags and storage for direct assignments. Replay proves
+the source runs from exactly that heap.
+-/
+
+namespace CertiLean.EndToEnd
+
+open Lean Lean.Compiler.LCNF
+open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
+open CertiLean.CompCert.V318.Concrete.Runtime
+open CertiLean.EmitC CertiLean.EmitC.Simulation
+
+/-- For each source run in dependency order, Clight calls the initializers and performs
+their stores in that order. The reader's conclusion holds at the resulting source and target
+states. The separate unit list lets the report name every initializer in order. -/
+def OrderedRuns (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
+    (projectionIds : ProjectionHeaderClight.Identifiers) (items : List Surface.ExternalItem)
+    (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
+    (units : List CellUnit) (order : InitializerOrder) (inits : List (Name × Clight.Ident))
+    (ownMembers : List Closing.Input) (ownPointers : List (Name × Clight.Ident))
+    (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (after : AfterCells) : Prop :=
+  let statics := plan.statics items names
+  let pointers := statics.pointers ++ order.assignments.map CellUnit.pointer
+  let cells := order.cells.map (·.cell)
+  let reserved := constantReserved program.input statics.pointers statics.address
+    order.assignments order.cells
+  units = order.units ∧
+    (ownMembers ⊆ members ∧ ownPointers ⊆ pointers ∧ own ⊆ cells) ∧
+    ∃ (memory : Memory.State) (first : BlockAllocation),
+      plan.Start program.input items noCode reserved first plan.state memory ∧
+      let ghost := (MpzGhost.withMalloc first plan.state.heap).headed
+      let runtime := contractArrayRuntimeOver (base ghost) ghost
+      ∀ value final,
+        (∀ p ∈ statics.pointers, value p.1 = .heap (statics.address p.1)) →
+        InitializersRun value units plan.state final →
+        ∃ world last, order.Called program runtime inits value memory last ∧
+          (∀ codes, ClosureCallerReady projectionIds codes world final last reserved) ∧
+          Closing.TablesWarm members program.input pointers cells value reserved world last ∧
+          after value reserved world final last
+
+/-- Disjoint storage and a certificate for each prefix suffice for the full order,
+including a direct initializer reading a value produced by a lazy initializer. -/
+theorem AfterCells.FromTie.orderedRuns {after : AfterCells} {need : RouteConfig}
+    {base : MpzGhost → Runtime.Interface} {input : Closing.Input}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {plan : StaticPlan}
+    {names : List (Name × String)}
+    (sound : plan.Sound input.programCertificate.surfaceUnit.items)
+    (free : plan.closureFree = true)
+    (reads : plan.readsCheck input.programCertificate.surfaceUnit.items names = true)
+    {pointers : List (Name × Clight.Ident)}
+    (table : pointers = (plan.statics input.programCertificate.surfaceUnit.items names).pointers)
+    {members : List Closing.Input}
+    (objectsChecked : Closing.Input.tableObjectsCheck members pointers = true)
+    {units : List CellUnit} {order : InitializerOrder} (sequence : units = order.units)
+    (checked : constantCheck input members order.assignments = true)
+    (disjoint : plan.apartCheck input.programCertificate.surfaceUnit.items names
+      ((order.assignments ++ order.cells).map (·.cell)) = true)
+    (defined : OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions
+      ((order.cells.map (·.cell)).map fun entry => (entry.1, entry.2.2))
+      (OnceStatics.cellChunk (order.cells.map (·.cell))) = true)
+    (distinctNames : (((order.assignments ++ order.cells).map (·.cell)).map (·.1)).Nodup)
+    (apart : (((pointers ++ order.assignments.map CellUnit.pointer).map Prod.snd) ++
+      ((order.cells.map (·.cell)).flatMap fun cell => [cell.2.2.1, cell.2.2.2])).Nodup)
+    (all : need.MarksAll) {inits : List (Name × Clight.Ident)}
+    (ready : ∀ (entry : BlockAllocation) (heap : CertiLean.Runtime.Heap),
+      InitializerOrder.Ready (WithCounts 0 (RouteTie need noCode (RouteStrings input.program)
+          (MpzGhost.withMalloc entry heap).headed entry)) input.program
+        (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry heap).headed)
+          (MpzGhost.withMalloc entry heap).headed)
+        projectionIds input.recording.internalized.declarations.toList inits members pointers [] order)
+    {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
+    {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (within : ownMembers ⊆ members ∧ ownPointers ⊆ pointers ++ order.assignments.map CellUnit.pointer ∧
+      own ⊆ order.cells.map (·.cell))
+    (runs : after.FromTie need input.program projectionIds own) :
+    OrderedRuns base input.program projectionIds input.programCertificate.surfaceUnit.items
+      plan names members units order inits ownMembers ownPointers own after := by
+  subst pointers units
+  obtain ⟨memory, first, start, old, held, valid, placed⟩ :=
+    input.constantStart need projectionIds (constants := order.assignments) (cells := order.cells)
+      sound free reads disjoint
+  refine ⟨rfl, within, memory, first, start, ?_⟩
+  dsimp only
+  intro value final same source
+  obtain ⟨types, slots⟩ := of_constantCheck start.1 checked
+  obtain ⟨unique, distinct, separate⟩ := List.nodup_append.mp apart
+  have values := GroundStatics.placedValues placed same
+  have globals : ∀ id b, (Global.ofProgram input.program.input).findSymbol id = some b →
+      b.toNat < first.targetNext.toNat := by
+    rw [← held.relation.targetNext_eq]
+    exact fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
+      input.programCertificate.definitionNamesNodup start.1 symbol
+  rw [List.map_append, List.map_append, List.nodup_append] at distinctNames
+  obtain ⟨world, last, called, tied, good, tables, typed⟩ :=
+    InitializerOrder.run (MpzGhost.withMalloc_framed first plan.state.heap) all source
+      (ready first plan.state.heap) globals unique types distinct
+      (fun static listed cell member =>
+        let h := separate _ (List.mem_map_of_mem listed)
+        ⟨h _ (List.mem_flatMap.mpr ⟨cell, member, List.mem_cons_self⟩),
+          h _ (List.mem_flatMap.mpr ⟨cell, member, List.mem_cons_of_mem _ List.mem_cons_self⟩)⟩)
+      nofun (.refl _) old held valid (fun member h => values.placedAt
+        (Closing.Input.of_tableObjectsCheck objectsChecked member h))
+      (.nil rfl) (slots _ _ _ _)
+      (fun u h t => (Closing.Input.coldUnit start.1 defined distinctNames.2.1 first _ _ value
+        u h t).mono fun _ => .inl)
+  exact ⟨world, last, called, tied.caller all.2.2, tables,
+    runs (fun c mem => typed c (within.2.2 mem)) (MpzGhost.withMalloc_framed _ _) tied good⟩
+
+section
+variable {base : MpzGhost → Runtime.Interface} {program : CheckedProgram}
+  {items : List Surface.ExternalItem} {ids : ProjectionHeaderClight.Identifiers}
+  {plan : StaticPlan} {names : List (Name × String)} {members : List Closing.Input}
+  {units : List CellUnit} {order : InitializerOrder} {inits : List (Name × Clight.Ident)}
+  {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
+  {own : List (Name × Expr × Clight.Ident × Clight.Ident)} {after : AfterCells}
+
+/-- The ordered claim together with a witnessed run from the static state. -/
+def EvaluatedOrderedRuns (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
+    (ids : ProjectionHeaderClight.Identifiers) (items : List Surface.ExternalItem)
+    (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
+    (units : List CellUnit) (order : InitializerOrder) (inits : List (Name × Clight.Ident))
+    (ownMembers : List Closing.Input) (ownPointers : List (Name × Clight.Ident))
+    (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (after : AfterCells) : Prop :=
+  OrderedRuns base program ids items plan names members units order inits ownMembers ownPointers own
+    after ∧ plan.Ran items names units
+
+/-- Check the execution in dependency order, with the initial values of the plan. -/
+theorem OrderedRuns.replay
+    (claim : OrderedRuns base program ids items plan names members units order inits ownMembers
+      ownPointers own after)
+    (fuel : Nat) (checked : CellReplay.fromPlan plan items names fuel units = true) :
+    EvaluatedOrderedRuns base program ids items plan names members units order inits ownMembers
+      ownPointers own after :=
+  ⟨claim, CellReplay.fromPlan_sound checked⟩
+
+end
+end CertiLean.EndToEnd

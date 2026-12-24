@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.FilledCells
+import CertiLean.EndToEnd.Closing.Route.RunCells
 import CertiLean.Tactic.Axioms
 
 /-!
@@ -168,6 +168,43 @@ def units (P : List (Decl .impure)) (slot cell otherSlot otherCell : CompCert.V3
       cells := [] },
     { cell := (`d, ImpureType.object, otherSlot, otherCell), code := negEarlier, calls := P,
       pointers := [], cells := [(`c, ImpureType.object, slot, cell)] }]
+
+/-- Combine two published objects into a fresh array. -/
+def pairArray (capacity : Nat) : Code .impure :=
+  .let ⟨⟨`x⟩, `x, ImpureType.object, .fap `c #[]⟩ <|
+  .let ⟨⟨`y⟩, `y, ImpureType.object, .fap `d #[]⟩ <|
+  .let ⟨⟨`n⟩, `n, ImpureType.tagged, .lit (.nat capacity)⟩ <|
+  .let ⟨⟨`a⟩, `a, ImpureType.object, .fap ``Array.mkEmpty #[.erased, .fvar ⟨`n⟩]⟩ <|
+  .let ⟨⟨`b⟩, `b, ImpureType.object, .fap ``Array.push #[.erased, .fvar ⟨`a⟩, .fvar ⟨`x⟩]⟩ <|
+  .let ⟨⟨`r⟩, `r, ImpureType.object, .fap ``Array.push #[.erased, .fvar ⟨`b⟩, .fvar ⟨`y⟩]⟩
+    (.return ⟨`r⟩)
+
+/-- The last initializer reads the array after publication, in the same heap. -/
+def arrayUnits (capacity : Nat) (a b c d e f g h : CompCert.V318.Clight.Ident) : List CellUnit :=
+  let earlier := units [] a b c d
+  let array := (`pair, ImpureType.object, e, f)
+  earlier ++ [
+    { cell := array, code := pairArray capacity, calls := [], pointers := [],
+      cells := earlier.map CellUnit.cell, externs := true },
+    { cell := (`copy, ImpureType.object, g, h), calls := [], pointers := [], cells := [array],
+      code := .let ⟨⟨`x⟩, `x, ImpureType.object, .fap `pair #[]⟩ (.return ⟨`x⟩) }]
+
+example (a b c d e f g h) : CellReplay.check 3 (arrayUnits 2 a b c d e f g h) = true := rfl
+
+-- The second push would need reallocation.
+example (a b c d e f g h) : CellReplay.check 3 (arrayUnits 1 a b c d e f g h) = false := rfl
+
+-- Concrete replay checks the publication of each value and the read order.
+example : CellReplay.check 2 (units [] slot cell otherSlot otherCell) = true := rfl
+
+example : CellReplay.check 1 (units [] slot cell otherSlot otherCell) = false := rfl
+
+example : CellReplay.check 2 (units [] slot cell otherSlot otherCell).reverse = false := rfl
+
+-- A scalar has no publication worklist.
+example : CellReplay.check 0
+    [{ cell := (`b, ImpureType.uint8, slot, cell),
+       code := byte, calls := [], pointers := [], cells := [] }] = true := rfl
 
 /-- **The hypothesis of `CountedFilledCellRuns` can be met**: the two initializers run from the source
 state of every initial world without statics, and return values. -/

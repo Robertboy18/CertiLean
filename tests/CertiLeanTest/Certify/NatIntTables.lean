@@ -167,6 +167,18 @@ example : ∃ runtime projectionIds primitives inits cellValue,
 #guard_msgs in
 #assert_axioms sbn.certified.refines_initial_cells
 
+/-- Caller placements after the stores preserve the table and the call refinement. -/
+example : ∃ runtime projectionIds primitives inits cellValue,
+    EndToEnd.AfterStores sbn.certified.program runtime projectionIds primitives
+      (CompCert.V318.Concrete.Runtime.nonvoidEntries sbn.certified.declaration.params.toList)
+      [sbn.certified.input] sbn.certified.module_statics sbn.certified.cells inits cellValue
+      sbn.certified.function sbn.certified.declaration sbn.certified.code fun _ _ => True :=
+  ⟨_, _, _, _, _, sbn.certified.refines_initial_cells_reached⟩
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms sbn.certified.refines_initial_cells_reached
+
 /-- The `Int` of `m - n`. -/
 def subNN (m n : Nat) : Int := match (n - m : Nat) with
   | 0 => Int.ofNat (m - n)

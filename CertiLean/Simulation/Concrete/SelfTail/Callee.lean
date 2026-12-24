@@ -36,18 +36,9 @@ open CertiLean.EmitC
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 
-/--
-**The located step of a self tail call of a generated function, at every root frame, invariant,
-list of entry premises and result relation.** Let `callee` be a generated function of the program
-`program` assembled from `certified` (`checkedProgramInput`), emitted in the context of the function
-section `resolved` (`baseContext_eq`). A self tail call `site` of `callee`, the `let` of
-`declaration` before `next`, has a located simulation (`LocatedRecursiveWith`) at the root frame
-`frame`, the invariant `invariant`, the entry premises `entryPremises` and the result relation
-`resultRelation`, followed by any Clight tail, at every root and function continuation, when the
-call restarts at `_start` of the placement of `callee` under `executionContinuation` at that
-frame, those entry premises and that result relation (`restart`, `SelfTailRestartWith`).
--/
-theorem JoinedCallee.selfTailLetWith
+section
+
+variable
     {moduleName : Name} {declarationNames : Array Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
     {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -61,7 +52,12 @@ theorem JoinedCallee.selfTailLetWith
     (checkedProgramInput : program.input = certified.program)
     (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
     {declaration : LetDecl .impure} {next : Code .impure}
-    (site : SelfTailSite callee.directContext declaration next)
+
+include checkedProgramInput baseContext_eq
+
+/-- A self tail call in a generated function, with the name check in assignment order. -/
+theorem JoinedCallee.selfTailLetWithOrdered
+    (site : OrderedTail callee.directContext declaration next)
     (header :
       Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
     {functionContinuation executionContinuation :
@@ -92,13 +88,52 @@ theorem JoinedCallee.selfTailLetWith
       } := by
     rw [callee.context_eq, baseContext_eq]
   exact
-    LocatedRecursiveWith.selfTailLetWith (certified := certified)
+    LocatedRecursiveWith.selfTailLetWithOrdered (certified := certified)
       (functionDeclaration := callee.declaration)
       ⟨checkedProgramInput, directContext_eq, callee.functionNames⟩ header site
       (callee.placement.rebaseContinuation executionContinuation)
       (callee.placement.emittedLabelLayout callee.context_eq callee.functionInfo callee.active
         callee.value callee.functionEmission main).1
       restart
+
+/--
+**The located step of a self tail call of a generated function, at every root frame, invariant,
+list of entry premises and result relation.** Let `callee` be a generated function of the program
+`program` assembled from `certified` (`checkedProgramInput`), emitted in the context of the function
+section `resolved` (`baseContext_eq`). A self tail call `site` of `callee`, the `let` of
+`declaration` before `next`, has a located simulation (`LocatedRecursiveWith`) at the root frame
+`frame`, the invariant `invariant`, the entry premises `entryPremises` and the result relation
+`resultRelation`, followed by any Clight tail, at every root and function continuation, when the
+call restarts at `_start` of the placement of `callee` under `executionContinuation` at that
+frame, those entry premises and that result relation (`restart`, `SelfTailRestartWith`).
+-/
+theorem JoinedCallee.selfTailLetWith
+    (site : SelfTailSite callee.directContext declaration next)
+    (header :
+      Clight1.BoxHeader.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
+    {functionContinuation executionContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {frame : Option RootFrame} {invariant : Option (CertiLean.Runtime.State → Prop)}
+    {rootAllocation : BlockAllocation} {sourceJoins : JoinEnv}
+    {sourceResult : ExecResult (CertiLean.Runtime.model primitives)}
+    {entryPremises :
+      List (BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)}
+    {resultRelation :
+      ExecResult (CertiLean.Runtime.model primitives) →
+        ClightSemantics.State (clightModel program runtime) → Prop}
+    {clightTail : List Clight.Statement} {root : Option LexicalRoot}
+    (restart :
+      SelfTailRestartWith frame primitives projectionIds targetLocals rootAllocation
+        (callee.placement.rebaseContinuation executionContinuation) site.argumentArray
+        declaration.fvarId entryPremises resultRelation) :
+    LocatedRecursiveWith frame invariant program runtime primitives projectionIds
+      callee.directContext callee.lowered functionContinuation executionContinuation targetLocals
+      rootAllocation sourceJoins sourceResult resultRelation (.let declaration next) clightTail
+      root entryPremises :=
+  callee.selfTailLetWithOrdered checkedProgramInput baseContext_eq site.ordered header restart
+
+end
 
 /--
 `invariantPremises invariant`: the entry premises that restate the invariant `invariant` of the

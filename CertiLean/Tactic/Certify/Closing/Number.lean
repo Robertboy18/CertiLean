@@ -13,7 +13,8 @@ The signed conversions and the unsigned conversions with a bound check their
 Clight bodies and helper definitions, at each kind of word on its own. The
 consuming constructor and the trailing-zero counts check their external
 signatures and use the allocation rules of integer arithmetic. The
-two hash functions check their external signatures and touch no memory.
+two hash functions and the target word-size query check their external
+signatures and touch no memory.
 
 `Tactic.Certify.Number.callsRefineAt` is the refinement of all calls at every
 invariant of the calls that build a number. The standalone route takes it at its
@@ -55,6 +56,8 @@ def callee : NumberOp → Clight.Fundef
       (trailing.entry .nat).spec
   | .mixHash w => RuntimeHeaderClight.externalFundef LP64ClightContext.context
       (Contract.MixHash.entry w).spec
+  | .platformBits => RuntimeHeaderClight.externalFundef LP64ClightContext.context
+      Contract.platformBitsEntry.spec
 
 /-- The C arguments are machine words or one Lean object. -/
 def parameters : NumberOp → List Clight.CType
@@ -180,7 +183,7 @@ theorem toInt_of_lookups (kind : Source.ScalarKind) (program : CheckedProgram)
 registry. -/
 def contracts : List Contract.Entry :=
   Contract.IntArith.family.entries ++ (negative.entries ++ (trailing.entries ++
-    (Contract.Number.bigNats ++ Contract.MixHash.entries)))
+    (Contract.Number.bigNats ++ (Contract.MixHash.entries ++ [Contract.platformBitsEntry]))))
 
 /-- Runtime support for the external calls and both conversion headers: `contracts` and the
 registry. -/
@@ -285,8 +288,15 @@ theorem callsRefineAt {program : CheckedProgram} {runtime : Runtime.Interface}
     have run := mixHashRun (good := good) (program := program)
       (projectionIds := projectionIds) (parameterTypes := parameters (.mixHash w))
       (tables.mono fun _ found => List.mem_append_right _ (List.mem_append_right _
-        (List.mem_append_right _ (List.mem_append_right _ found)))) step typed
+        (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ found))))) step typed
     obtain ⟨_, _, rfl, -⟩ := step
+    exact run.fundefCallRunAt _ _
+  | platformBits =>
+    have run := platformBitsRun (good := good) (program := program)
+      (projectionIds := projectionIds) (parameterTypes := parameters .platformBits)
+      (tables.mono fun _ found => List.mem_append_right _ (List.mem_append_right _
+        (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ found))))) step typed
+    obtain ⟨rfl, -⟩ := step
     exact run.fundefCallRunAt _ _
 
 /-- The calls of the number table refine at its own tie over the dispatcher with its contracts:

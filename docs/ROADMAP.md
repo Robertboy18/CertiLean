@@ -41,6 +41,10 @@ and carries the result to the x86-64 assembly model.
 6. **More of Init and Std.** The corpus (declared in `Asm/scripts/corpus.tsv`; `scripts/corpus.py` generates its
    modules and `corpus.md`) is a separate sample. Cover the cold call
    to `lean_obj_once_cold` on the `.night` path and restore its witness.
+7. **A checked entry for Meta’s Lean CompCert.** Use the [optional Meta route](../MetaAsm/README.md)
+   on a closed scalar call. Prove agreement with the exact C entry and supply a checked compilation
+   in [`Entry.closed`](../MetaAsm/CertiLeanMeta/Decision.lean). Check that `certified_decide +complete`
+   produces a proof using only Lean’s standard axioms.
 
 Building the package needs CompCert4Lean from its authors; [Asm/README.md](../Asm/README.md) and
 [Asm/PORTING.md](../Asm/PORTING.md) say how.

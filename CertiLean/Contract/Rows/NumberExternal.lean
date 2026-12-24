@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Contract.MixHash
+import CertiLean.Contract.Platform
 import CertiLean.Simulation.Concrete.Call.Header
 import CertiLean.Contract.Rows.NumberRelease
 import CertiLean.Contract.Rows.Int.ArithRun
@@ -142,5 +143,24 @@ theorem mixHashRun {w : HashWord}
     includes.call (.entry (List.mem_map_of_mem (HashWord.mem_all w)) rfl rfl
       ⟨a, b, Header.argumentValues_of_words? words related, rfl, rfl⟩),
     .refl _, .refl _ _, relation, held, Header.scalarValue_related _ _ _, typed⟩
+
+/-- The LP64 word-size query preserves every world invariant. The representation
+of its unit argument forces the target to receive exactly the boxed zero. -/
+theorem platformBitsRun
+    (includes : ContractLayer.IncludesOf [Contract.platformBitsEntry] runtime ghost)
+    (step : NumberOp.platformBits.Step arguments state finalState result)
+    (typed : resultTyped result) :
+    ExternalCallRunAt good program runtime projectionIds Contract.platformBitsEntry.external
+      parameterTypes resultTyped arguments state finalState result := by
+  obtain ⟨rfl, rfl, rfl⟩ := step
+  intro reserved allocation memory targets relation held _ related _
+  cases related with
+  | cons head tail =>
+    cases tail
+    change EmbeddedValueRelation allocation.embedding (.tagged 0) _ at head
+    cases head.1
+    exact ⟨_, _, memory, allocation,
+      includes.call (.entry List.mem_cons_self rfl rfl (Contract.platformBits_model memory)),
+      .refl _, .refl _ _, relation, held, ⟨.tagged _ (by decide), trivial⟩, typed⟩
 
 end CertiLean.Tactic.Header.NumberExternal

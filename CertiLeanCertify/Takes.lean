@@ -66,4 +66,30 @@ def takenBy (function : Name) : MetaM Takes := do
   if held == .something then return .arrays
   return if ← takesObjects function then .objects (held == .hidden) else .numbers
 
+/-- A later parameter may have a type defined by matching an earlier enum.
+When the ordinary search cannot decide, try every constructor of one such
+parameter. The same search must exclude tasks in every branch, including the
+unchanged prefix of arguments. Unknown branches keep the original claim. -/
+def graphArguments (function : Name) : MetaM Bool := do
+  if (← Assumed.takes [``Task] function) != .something then return true
+  let some info := (← getEnv).find? function | return false
+  attemptOr (withTransparency .all do
+    forallTelescopeReducing info.type fun params result => do
+      for param in params, i in [:params.size] do
+        let .const name levels ← whnf (← inferType param) | continue
+        unless ← isEnumType name do continue
+        let .inductInfo enum ← getConstInfo name | continue
+        let later := params.extract (i + 1) params.size
+        unless ← later.anyM (fun p => do return (← inferType p).containsFVar param.fvarId!) do
+          continue
+        let tail ← mkForallFVars later result
+        return ← enum.ctors.allM fun ctor => do
+          let type ← mkForallFVars (params.extract 0 (i + 1))
+            (tail.replaceFVar param (.const ctor levels))
+          let (found, _) ← (forallTelescopeReducing type fun args _ =>
+            args.anyM fun arg => do Assumed.holds [``Task] (← inferType arg) :
+              StateT Assumed.Search MetaM Bool).run {}
+          return !found
+      return false) fun _ => return false
+
 end CertiLeanCertify

@@ -105,20 +105,19 @@ def RunsAfterAt (scalars : Bool) (codes : Name → Value) (globals : GlobalInfo)
     (AtScalars scalars (AtWorld reserved world state memory) program codes warm) function
     declaration code
 
-/-- **The claim of the counted route at one code map, from a world where the tie holds.** Let the
-state relation, the counts and the tie at `noCode` and some headed ghost with the frame law hold at
-a world with valid reserved blocks (`held`), such as the world after the initializers of the once
-cells (`InitializersRun.called`), and let the tie have the closures of the heap (`closures`). At
-`noCode` the heap of this world has no closure, so the tie holds at every code map
-(`RouteTie.changeCode`). Then `RouteWarmModuleCallRefinesAt` gives `RunsAfterAt` at its code map, at
-the switch `scalars` of the need (`reads`). For every need, table of arities, base runtime, source
-primitives, caller premise, program, module, function and body. -/
-theorem RouteWarmModuleCallRefinesAt.runsAfter {globals : GlobalInfo}
+section
+variable {globals : GlobalInfo}
     {base : MpzGhost → Runtime.Interface} {primitives : CertiLean.Runtime.Primitives}
     {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop} {program : CheckedProgram}
     {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
-    {code : Code .impure} {scalars : Bool} (reads : need.scalars = scalars)
-    (closures : (need.drops || need.closures) = true) (framed : ghost.Framed)
+    {code : Code .impure} {scalars : Bool}
+
+/-- A caller proof can come from the initialized heap before projecting its tie
+to the reader. The reader need not inspect or release any closure itself. -/
+theorem RouteWarmModuleCallRefinesAt.runsAfterWith
+    (reads : need.scalars = scalars)
+    (caller : ClosureCallerReady projectionIds codes allocation state memory reserved)
+    (framed : ghost.Framed)
     (held : TieHeld projectionIds reserved 0
       (RouteTie need noCode (RouteStrings program) ghost.headed entry) allocation state memory)
     (valid : ∀ block, reserved block → memory.validBlock block)
@@ -131,7 +130,7 @@ theorem RouteWarmModuleCallRefinesAt.runsAfter {globals : GlobalInfo}
         ClosureCallerReady projectionIds codes start source target blocks ∧
           ∀ block, blocks block → target.validBlock block := by
     rintro _ _ _ _ ⟨rfl, rfl, rfl, rfl⟩
-    exact ⟨held.caller closures codes, valid⟩
+    exact ⟨caller, valid⟩
   intro _ _ _ _ _ typed bound execution
   refine refines.runFrom ready ?_ ?_ typed bound execution
   · rintro _ _ _ _ ⟨-, rfl, rfl, rfl⟩
@@ -139,6 +138,28 @@ theorem RouteWarmModuleCallRefinesAt.runsAfter {globals : GlobalInfo}
   · cases scalars with
     | false => exact .of_noScalars reads
     | true => exact .completeFrom ready
+
+/-- **The claim of the counted route at one code map, from a world where the tie holds.** Let the
+state relation, the counts and the tie at `noCode` and some headed ghost with the frame law hold at
+a world with valid reserved blocks (`held`), such as the world after the initializers of the once
+cells (`InitializersRun.called`), and let the tie have the closures of the heap (`closures`). At
+`noCode` the heap of this world has no closure, so the tie holds at every code map
+(`RouteTie.changeCode`). Then `RouteWarmModuleCallRefinesAt` gives `RunsAfterAt` at its code map, at
+the switch `scalars` of the need (`reads`). For every need, table of arities, base runtime, source
+primitives, caller premise, program, module, function and body. -/
+theorem RouteWarmModuleCallRefinesAt.runsAfter
+    (reads : need.scalars = scalars)
+    (closures : (need.drops || need.closures) = true) (framed : ghost.Framed)
+    (held : TieHeld projectionIds reserved 0
+      (RouteTie need noCode (RouteStrings program) ghost.headed entry) allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (refines : RouteWarmModuleCallRefinesAt codes globals need base primitives warm program
+      projectionIds P function declaration code) :
+    RunsAfterAt scalars codes globals base primitives warm program projectionIds P function
+      declaration code reserved allocation state memory :=
+  refines.runsAfterWith reads (held.caller closures codes) framed held valid
+
+end
 
 /-- **The start of the initializers.** In the initial world of a module with ground statics the
 statics can be read and no cell is filled yet (`RootsReady`), with the first free address as the

@@ -113,7 +113,14 @@ def orderingCode (value : Ordering) : Nat :=
   | .eq => 1
   | .gt => 2
 
+/-- Overlapping alternatives give the splitter a body of its own. -/
+def lengths (xs ys : List Nat) : Nat :=
+  match xs, ys with
+  | [], rest | rest, [] => rest.length
+  | _ :: _, _ :: _ => 0
+
 run_meta
+  let body := (← Meta.Match.getEquationsFor ``lengths.match_1).splitterName
   let matcher := ``orderingCode.match_1
   let localAlias := (← Meta.Match.getEquationsFor matcher).splitterName
   let importedMatcher := ``Array.compareLex.match_1
@@ -126,6 +133,9 @@ run_meta
     throwError "expected a locally emitted alias of a local matcher"
   unless !env.constants.map₂.contains importedMatcher && Meta.isMatcherCore env importedMatcher do
     throwError "expected an imported matcher"
+  unless (env.find? body).any (fun i => i.value?.any (fun v => !v.isConst)) &&
+      reported env body do
+    throwError "expected a separately compiled splitter with its own body"
   let withoutCode := Compiler.LCNF.impureExt.modifyState env (·.erase localAlias)
   unless reported env localAlias && !reported env matcher && !reported env importedAlias &&
       !reported withoutCode localAlias do

@@ -138,16 +138,16 @@ theorem SpineConstructors.of_treeHolds {heap : CertiLean.Runtime.Heap}
       exact .heap address object (by rw [heap_eq]; exact lookup) objectFields usizeFields
         scalarBytes payload fun _ member _ atIndex => fields payload member atIndex
 
-/-- A spine value stays one over a nonpersistent increment, which changes only the count of the
-object it increments. -/
-theorem SpineConstructors.increment {indices : List Nat} {value tag : CertiLean.Runtime.Value}
-    {count : Nat} {check : Bool} {state later : CertiLean.Runtime.State}
-    (step : CertiLean.Runtime.Increment value count check false state later)
-    (spine : SpineConstructors indices state tag) : SpineConstructors indices later tag := by
+/-- An increment without a persistence mark preserves every object payload. -/
+theorem _root_.CertiLean.Runtime.Increment.samePayloads
+    {value : CertiLean.Runtime.Value} {count : Nat} {check : Bool}
+    {state later : CertiLean.Runtime.State}
+    (step : CertiLean.Runtime.Increment value count check false state later) :
+    ∀ a o, state.heap a = some o → ∃ p, later.heap a = some p ∧ p.payload = o.payload := by
   cases step with
-  | taggedChecked => exact spine
+  | taggedChecked => exact fun _ o h => ⟨o, h, rfl⟩
   | @heap object address _ _ _ lookup =>
-    refine spine.of_payloads fun target found foundLookup => ?_
+    intro target found foundLookup
     by_cases same : target = address
     · subst same
       rw [lookup] at foundLookup
@@ -156,6 +156,14 @@ theorem SpineConstructors.increment {indices : List Nat} {value tag : CertiLean.
     · exact ⟨found, by
         simpa [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert, same]
           using foundLookup, rfl⟩
+
+/-- A spine value stays one over a nonpersistent increment, which changes only the count of the
+object it increments. -/
+theorem SpineConstructors.increment {indices : List Nat} {value tag : CertiLean.Runtime.Value}
+    {count : Nat} {check : Bool} {state later : CertiLean.Runtime.State}
+    (step : CertiLean.Runtime.Increment value count check false state later)
+    (spine : SpineConstructors indices state tag) : SpineConstructors indices later tag :=
+  spine.of_payloads step.samePayloads
 
 /-- **A spine value stays one where the objects it reaches keep their payloads.** On a heap of
 single-threaded or saturated objects every object of the spine of a value that a worklist reaches

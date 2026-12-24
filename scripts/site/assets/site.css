@@ -28,11 +28,13 @@ nav.top { display: flex; gap: 2px; flex-wrap: nowrap; }
 nav.top a { color: var(--muted); text-decoration: none; font-size: 15px; padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
 nav.top a:hover { color: var(--ink); background: var(--panel); }
 nav.top a.here { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
-main { max-width: 780px; margin: 0 auto; padding: 8px 24px 64px; }
-.hero { padding: 44px 0 8px; }
-.hero h1 { font-size: 46px; line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.02em; }
-.hero .sub { font-size: 21px; color: var(--muted); margin: 0 0 14px; line-height: 1.4; }
-.hero .who { font-size: 15px; color: var(--faint); margin: 0 0 22px; }
+main { max-width: 780px; margin: 0 auto; padding: 8px 24px 64px; overflow-wrap: anywhere; }
+.hero { padding: 42px 0 4px; }
+.hero h1 { font-size: 52px; line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.02em; }
+.hero .sub { font-size: 23px; color: var(--accent-strong); margin: 14px 0; font-weight: 550; line-height: 1.4; }
+.byline, .source-note { font-size: 14px; color: var(--muted); }
+.byline { margin-bottom: 10px; }
+.hero .buttons { margin-top: 22px; }
 .page-title { font-size: 36px; line-height: 1.15; margin: 44px 0 6px; letter-spacing: -0.015em; }
 .page-sub { color: var(--muted); font-size: 19px; margin: 0 0 8px; }
 h2 { font-size: 26px; line-height: 1.25; margin: 2.1em 0 0.5em; letter-spacing: -0.01em; }
@@ -122,22 +124,49 @@ table.t td.n { font-variant-numeric: tabular-nums; white-space: nowrap; font-wei
 .tabs #ex-4:checked ~ .panels .p4 { display: block; }
 .tabs #ex-4:checked ~ .labels .l1 { color: var(--muted); font-weight: 400; background: #fff; }
 .tabs #ex-4:checked ~ .labels .l4 { color: var(--accent); font-weight: 650; background: var(--panel); }
-.tabs > input:focus-visible + .labels { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 10px; }
-/* diagrams: colours are attributes; CSS adds only the hover */
-.diagram .stage rect { transition: fill .15s, stroke .15s; }
-.diagram .chk:hover path { stroke-width: 3; }
-.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13.5px; color: var(--muted); margin-top: 10px; }
-.legend span::before { content: ""; display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; margin-right: 7px; }
-.legend .hyp::before { border-top: 2px dashed var(--open); }
-.legend .once::before { border-top-color: var(--once); }
-.legend .grey::before { border-top-color: var(--grey); }
-.legend.boxes span::before { width: 14px; height: 10px; border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 3px; }
-.legend.boxes .prog::before { border-color: var(--open); background: var(--open-soft); }
-.legend.boxes .todo::before { border-color: #c9d1d8; background: #fff; }
-.pipeline:has(.c1:hover) .s0 rect, .pipeline:has(.c1:hover) .s1 rect, .pipeline:has(.c1:hover) .s2 rect, .pipeline:has(.c1:hover) .s3 rect, .pipeline:has(.c1:hover) .s4 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
-.pipeline:has(.c2:hover) .s3 rect, .pipeline:has(.c2:hover) .s4 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
-.pipeline:has(.c3:hover) .s4 rect { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-soft); }
-.pipeline:has(.c4:hover) .s4 rect, .pipeline:has(.c4:hover) .s5 rect { stroke: var(--once); stroke-width: 2.4; fill: var(--once-soft); }
+.tabs #ex-1:focus-visible ~ .labels .l1, .tabs #ex-2:focus-visible ~ .labels .l2,
+.tabs #ex-3:focus-visible ~ .labels .l3, .tabs #ex-4:focus-visible ~ .labels .l4 {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+/* The compiler path, then the questions each theorem answers. */
+.coverage { margin: 1.5em 0 2em; border-block: 1px solid var(--rule); padding: 20px 0;
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 24px; font-size: 15px; }
+.coverage p { margin: 0 0 6px; }
+.score { color: var(--accent-strong); border-right: 1px solid var(--rule); padding-right: 24px; }
+.score strong { display: block; font-size: 32px; line-height: 1.1; letter-spacing: -.03em; }
+.score span { font-weight: 600; }
+.proof-map { padding: 24px; margin: 1.2em 0; background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 14px; text-align: center; font-size: 15px; line-height: 1.5; }
+.flow, .proofs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.flow { grid-template-columns: repeat(3, 1fr); gap: 36px; }
+.flow span, .target, .proofs a { padding: 12px; border: 1px solid #c8d5d0; background: #fff; border-radius: 8px; }
+.flow span { position: relative; font-weight: 600; }
+.flow span + span::before { content: "→"; color: var(--muted); position: absolute; left: -37px; width: 36px;
+  top: 50%; transform: translateY(-50%); font-size: 20px; }
+.join { margin: 14px 0; color: var(--muted); font-size: 14px; }
+.join::after { content: "↓"; display: block; font-size: 21px; line-height: 1; margin-top: 5px; }
+.target { background: var(--accent-strong); border-color: var(--accent-strong); color: white; font-weight: 650; }
+.proofs { margin-top: 12px; }
+.proofs a { color: var(--ink); text-align: left; text-decoration: none; padding: 14px 16px; }
+.proofs strong { display: block; color: var(--accent-strong); margin-bottom: 3px; }
+.proofs a:hover, .proofs a:focus-visible { border-color: var(--accent); }
+.proofs a:hover strong, .proofs a:focus-visible strong { text-decoration: underline; }
+.assembly-paths strong { color: #2c5a84; }
+.modes { margin: 1.4em 0; display: grid; grid-template-columns: auto 1fr; gap: 14px 20px; }
+.modes dd { margin: 0; }
+.modes dt, .levels dt { font-weight: 650; }
+.levels dt { margin-top: 1em; }
+.levels dd { margin: 4px 0 0; }
+@media (max-width: 580px) {
+  .hero .sub { font-size: 20px; }
+  .coverage, .proofs, .flow, .modes { grid-template-columns: 1fr; gap: 10px; }
+  .score { border: 0; display: flex; align-items: baseline; gap: 8px; }
+  .score strong { font-size: 28px; }
+  .proof-map { padding: 15px; }
+  .flow { gap: 26px; }
+  .flow span + span::before { left: 50%; top: -15px; transform: translate(-50%, -50%) rotate(90deg); }
+  .modes dd { margin-bottom: 6px; }
+}
 footer.site { border-top: 1px solid var(--rule); color: var(--faint); font-size: 14px; }
 footer.site .bar { max-width: 1040px; margin: 0 auto; padding: 22px 24px 34px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 footer.site a { color: var(--muted); }
@@ -198,6 +227,22 @@ ul.fns .why code { background: none; padding: 0; }
   nav.top a { padding: 4px 7px; font-size: 14px; }
   #paths { scroll-margin-top: 1rem; }
 }
+@media (max-width: 580px) {
+  header.site .bar { position: relative; gap: 8px; padding: 12px 16px 8px; }
+  nav.top { display: grid; width: 100%; grid-template-columns: repeat(3, 1fr); }
+  nav.top a { font-size: 13px; padding: 5px 0; text-align: center; }
+  /* The brand already links to the overview. Keep the repository beside it. */
+  nav.top a[href="index.html"] { display: none; }
+  nav.top a:last-child { position: absolute; right: 24px; top: 12px; }
+  main { padding-inline: 18px; }
+  .btn { padding-inline: 12px; font-size: 14px; }
+  .page-title { font-size: 29px; margin-top: 25px; }
+  table.t th, table.t td { padding: 6px 5px; }
+  table.t { font-size: 14px; }
+  .scroll table.t { min-width: 600px; overflow-wrap: normal; }
+  .tabs .labels { gap: 3px; }
+  .tabs .labels label { font-size: 13px; padding: 7px 8px; }
+}
 #meta, #functions { scroll-margin-top: 6rem; }
 table.areas td.groups a { white-space: nowrap; }
 table.t td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -209,8 +254,6 @@ section.module h2 { font-size: 19px; margin: 1.4em 0 0.3em; }
 section.module h2 .pbar { margin-left: 10px; width: 110px; }
 section.module h2 .cnt { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 6px; }
 h2 code, h3 code { font-size: 0.85em; }
-.stats.four { grid-template-columns: repeat(4, 1fr); }
-@media (max-width: 720px) { .stats.four { grid-template-columns: repeat(2, 1fr); } }
 h2 .cnt { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 6px; }
 .letters a.here { font-weight: 700; color: var(--ink); text-decoration: none; }
 table.areas td:last-child { font-size: 13px; }

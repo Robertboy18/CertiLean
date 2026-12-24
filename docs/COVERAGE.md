@@ -1,22 +1,23 @@
 # Init and Std coverage
 
 The census starts with a fixed list of 11,717 names. On Lean 4.37.0,
-[254 fall outside the count](https://robertboy18.github.io/CertiLean/never.html).
-Lean emits no separate body for 103 of them and the other 151 are absent from this toolchain.
-That leaves **11,463 eligible names**. Every percentage here uses that denominator.
+[247 fall outside the count](https://robertboy18.github.io/CertiLean/never.html).
+Lean emits no separate body for 103 of them and the other 144 are absent from this toolchain.
+That leaves **11,470 eligible names**. Seven generated pattern matchers
+now appear in their module reports and count toward that total.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 5,282 (46.08%) | 1,371 of these rely on correct runs of closures passed as arguments |
-| Initializers | 56 | The proof requires the initializers of the function’s once cells to terminate |
+| Green | 7,851 (68.45%) | 2,345 of these rely on correct runs of closures passed as arguments |
+| Initializers | 59 | The proof requires the initializers of the function’s once cells to terminate |
 | Assumed | 637 | One or more registered assumptions |
-| Conditional | 3,518 | Other premises remain or the claim is unclassified |
-| Red | 1,960 | No certificate |
-| Missing | 10 | The name is missing from its module’s report |
+| Conditional | 1,796 | Other premises remain or the claim is unclassified |
+| Red | 1,127 | No certificate |
+| Missing | 0 | The name is missing from its module’s report |
 
 The census produced reports for all 693 modules with source files. Three more modules in the list
-have no source file in Lean 4.37.0. Of the green functions, 2,196 list additional memory conditions.
-Across green and assumed, 840 have a level 3 theorem that connects the Lean definition
+have no source file in Lean 4.37.0. Of the green functions, 4,148 list additional memory conditions.
+Across green and assumed, 842 have a level 3 theorem that connects the Lean definition
 to the Clight result. Level 3 overlaps the rows above.
 
 ## Reading a verdict
@@ -83,6 +84,36 @@ formatting definitions with no kernel equations. The [JSON examples](../contrib/
 explain what equations would be needed. The remaining controls include many range
 expressions. They give no estimate of success across all Lean libraries.
 
+### How the decision proof works
+
+Use `certified_decide +verbose` to see which proof succeeded, or why a step failed.
+The trace option is `set_option trace.CertiLean.decide true`. When you need a
+certificate about the emitted C, set `(share := 0)` on the default tactic.
+
+The compiler proof has two routes. Both end at Clight. The
+[assembly packages](../README.md#optional-assembly-packages) need separate evidence.
+
+- **Checked execution.** The tactic turns fixed-width literals in the goal
+  into arguments of a decision function. It proves that the emitted function
+  computes the Lean function on every input. The kernel then checks one run
+  on the original literals from the entry memory.
+  [`Replay.of_checkRounds`](../CertiLean/Contract/Replay.lean) gives the
+  proposition when the result is true.
+- **The decision itself.** Without suitable literals, a total correctness
+  certificate for that function or a successful replay, the tactic can
+  certify `decide p` directly. One certificate relates the result to
+  `decide p`, another to the Boolean result. Uniqueness gives the proof.
+
+The two routes can reuse one recording. When both the root and a separate
+callee allocate closures, the tactic tries replay first. Before compilation,
+[checked simplification](../CertiLean/Tactic/Decide/Fusion.lean) may turn a
+list length into a range size. Lean proves that the decisions agree. The C
+proof covers the simplified program. The assembly entry keeps the original root.
+
+In `+fast`, the tactic works entirely in Lean and can try rewriting first for
+container observations. A zero share in this mode limits it to rewriting and
+kernel reduction. The two modes can succeed on different goals.
+
 The [tactic](../CertiLean/Tactic/Decide.lean) disables closed-term extraction for the Boolean root.
 It can recompile imported bodies and constants from stored mono declarations. It checks signatures.
 A recompiled declaration (a function, a constant, or a closed term of either) is a static value
@@ -114,6 +145,8 @@ concerns the recompiled bodies in this file, with no comparison to another modul
   to eight layers deep. The checker can [mark](../CertiLean/EndToEnd/ReplayMark.lean)
   freshly allocated constructors, including shared fields, before publishing the result.
 
+### Search limits
+
 A checked run has 4,096 outer replay rounds by default. Each round checks one
 transition together with up to three steps for returning to the caller and entering
 the next statement. [The expansion proof](../CertiLean/Contract/Replay.lean)
@@ -122,6 +155,12 @@ bounds the underlying run by four transitions per round. Conversely,
 checker succeeds with the same number of rounds and the same result.
 Nested runtime applications and worklists have a separate budget, also 4,096 by default.
 Direct users of `Replay.check` count individual Clight transitions.
+
+The initial evaluation share is capped at 100 percent. With `maxHeartbeats 0` the
+first try still uses Lean’s default heartbeat limit. A failed run and the next
+compiler attempt can each use a full budget, with another budget for a retry of
+the last passes. If the initial evaluation hit its limit, the tactic can retry
+with the full budget. The same heartbeat budget can take different amounts of time and memory.
 
 `certified_decide (share := n)` gives the first kernel decision `n` percent of `maxHeartbeats`
 (10 by default), and `(share := 0)` skips it, so that a proof is from certified C code.

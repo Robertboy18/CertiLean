@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Closure.Result
-import CertiLean.EndToEnd.Closing.Closure.RootsReached
+import CertiLean.EndToEnd.Closing.Closure.ReachedPaths
 import CertiLean.Contract.Concrete.Closure.Restart
 import CertiLean.Simulation.Concrete.Closure.ReturnLoop
 
@@ -112,12 +112,36 @@ private theorem keptNone {ps : List (Param .impure)} {vs : List CertiLean.Runtim
   | nil => cases vs <;> simp_all [keptArguments]
   | cons p ps ih => cases vs <;> simp_all [keptArguments]
 
-/-- Discharge the wrapper's source return condition using an accumulator
-path. The scalar initializer supplies the first constructor tag, so no
-assumption on the result of the loop appears in the final claim. For every
-closure application relation that keeps readiness and frame shapes, with no
-condition on the counts of the applications or of the loop's calls. -/
-theorem CaseWrapperRefines.accumulator
+/-- A branch on an accumulator result, with a choice of path invariant. -/
+def AccumulatorPaths (wide : Bool) (init : ForwardScalars) (program : CheckedProgram)
+    (runtime : Concrete.Runtime.Interface) (ids : ProjectionHeaderClight.Identifiers)
+    (globals : GlobalInfo) (frame : List FVarId) (input member : Closing.Input)
+    (args : Array (Arg .impure)) (code : Name → Value) (spines : List (FVarId × List Nat))
+    (room : Nat)
+    (applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
+      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) : Prop :=
+  let prim := (Source.Model.prims.withApplyClosure applyClosure).closeCallsAt globals
+    [member.declaration]
+  ∀ arguments state entryState result bodyState (forwarded : List CertiLean.Runtime.Value),
+    ParametersTyped input.declaration.params.toList arguments →
+    bindParams (CertiLean.Runtime.model prim) input.declaration.params.toList arguments
+      (Source.Model.enter state) = some entryState →
+    Source.Readback.evalArgs? (CertiLean.Runtime.model prim) (init.frame entryState) args.toList =
+      some forwarded →
+    CertiLean.Runtime.ArgumentsReady
+      (forwarded ++ frame.filterMap (init.frame entryState).read) state true →
+    CountsFit room state →
+    ParameterPaths wide spines state member.declaration.params.toList forwarded →
+    Exec (CertiLean.Runtime.model prim) .empty entryState input.code (.returned result bodyState) →
+    ClightCallRunAt (WithCounts 0 fun allocation source memory =>
+        EmbeddedClosureHeapRelation allocation.embedding code source.heap memory)
+      program runtime ids input.function (GeneratedValueType · input.declaration.type)
+      (nonvoidEntries input.declaration.params.toList arguments) state
+      (Source.Model.leave state bodyState) result
+
+/-- The return invariant uses the scalar initialized by the caller.
+The loop's simulation uses the selected invariant on its inputs. -/
+theorem CasePathWrapper.accumulator {wide : Bool}
     {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
     {ids : ProjectionHeaderClight.Identifiers} {globals : GlobalInfo} {code : Name → Value}
     {frame : List FVarId} {input member : Closing.Input}
@@ -127,7 +151,7 @@ theorem CaseWrapperRefines.accumulator
       CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     {d : LetDecl .impure} {info : CtorInfo} {fields : Array (Arg .impure)}
     {value : d.value = .ctor info fields} {scalar : info.isScalar = true}
-    (wrapper : CaseWrapperRefines (.step d info fields value scalar .done) program runtime ids
+    (wrapper : CasePathWrapper wide (.step d info fields value scalar .done) program runtime ids
       globals frame input member args code keep (fun _ => false) (fun _ => false) spines
       room true applyClosure)
     (ready : member.LineCalleeReady)
@@ -141,14 +165,14 @@ theorem CaseWrapperRefines.accumulator
       member.declaration.params.toList args.toList = true)
     (path : ReturnLoop.Path ⟨member.declaration, acc⟩
       (member.declaration.params.toList.map Param.fvarId) [] acc member.code) :
-    AccumulatorWrapperRefines (.step d info fields value scalar .done) program runtime ids globals
+    AccumulatorPaths wide (.step d info fields value scalar .done) program runtime ids globals
       frame input member args code spines room applyClosure := by
   intro arguments state entry result final vs typed bound order joint fits spined exec
   let initial := entry.write d.fvarId (.tagged info.cidx)
   let prim := (Source.Model.prims.withApplyClosure applyClosure).withPartialApply globals
   let loop : ReturnLoop := ⟨member.declaration, acc⟩
   have noneKept := keptNone (arity.trans (Source.Readback.evalArgs?_sound order).length_eq.symm)
-  have pre : ClosureEntryPre member.declaration.params.toList keep (fun _ => false)
+  have pre : PathPre wide member.declaration.params.toList keep (fun _ => false)
       (fun _ => false) spines room true vs state := by
     refine ⟨⟨joint.1.sub ?_, joint.2⟩, fits, ?_, ?_, spined⟩
     · intro val
@@ -181,6 +205,40 @@ theorem CaseWrapperRefines.accumulator
     · exact absurd (Source.Model.Prim.mem_primNames primitive) ready.notExtern
     · rfl
   exact ⟨by rw [reads]; exact owned, root.objectTag⟩
+
+/-- Discharge the wrapper's source return condition using an accumulator
+path. The scalar initializer supplies the first constructor tag, so no
+assumption on the result of the loop appears in the final claim. For every
+closure application relation that keeps readiness and frame shapes, with no
+condition on the counts of the applications or of the loop's calls. -/
+theorem CaseWrapperRefines.accumulator
+    {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {ids : ProjectionHeaderClight.Identifiers} {globals : GlobalInfo} {code : Name → Value}
+    {frame : List FVarId} {input member : Closing.Input}
+    {args : Array (Arg .impure)} {keep : Param .impure → Bool}
+    {spines : List (FVarId × List Nat)} {room : Nat}
+    {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
+      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    {d : LetDecl .impure} {info : CtorInfo} {fields : Array (Arg .impure)}
+    {value : d.value = .ctor info fields} {scalar : info.isScalar = true}
+    (wrapper : CaseWrapperRefines (.step d info fields value scalar .done) program runtime ids
+      globals frame input member args code keep (fun _ => false) (fun _ => false) spines
+      room true applyClosure)
+    (ready : member.LineCalleeReady)
+    (applications : CountedApplicationsRefine runtime ids code applyClosure 0)
+    (keeps : CertiLean.Runtime.ApplicationsKeepReady applyClosure)
+    (shapes : ApplicationsKeepFrameShapes applyClosure)
+    (acc : FVarId)
+    (arity : member.declaration.params.toList.length = args.toList.length)
+    (fit : info.cidx < UInt32.size)
+    (passed : spinesPassed [(acc, [])] [(d.fvarId, [])] [d.fvarId]
+      member.declaration.params.toList args.toList = true)
+    (path : ReturnLoop.Path ⟨member.declaration, acc⟩
+      (member.declaration.params.toList.map Param.fvarId) [] acc member.code) :
+    AccumulatorWrapperRefines (.step d info fields value scalar .done) program runtime ids globals
+      frame input member args code spines room applyClosure :=
+  CasePathWrapper.accumulator (wide := false) wrapper ready applications keeps shapes
+    acc arity fit passed path
 
 /-- On a reached heap the roots include the caller's frame, under the premise `pre` on the
 caller's state, the arguments and the forwarded values. -/
@@ -240,6 +298,41 @@ theorem AccumulatorWrapperRefines.roots
   exact ClosureReachedRun.of_callRun
     (refines arguments state boundState result body vs typed bound evaluated
       ready (reached.countsFit fits) spined exec)
+    allocation memory params reached
+
+/-- The reached roots supply the field paths of all forwarded arguments.
+The caller's retained roots remain part of the same heap. -/
+def AccumulatorRuns (init : ForwardScalars) (program : CheckedProgram)
+    (runtime : Concrete.Runtime.Interface) (ids : ProjectionHeaderClight.Identifiers)
+    (globals : GlobalInfo) (frame : List FVarId) (input member : Closing.Input)
+    (args : Array (Arg .impure)) (code : Name → Value)
+    (applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
+      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) : Prop :=
+  AccumulatorWrapperRootsUnder init program runtime ids globals frame input member args code
+    applyClosure (fun _ _ _ => True)
+
+/-- Every forwarded value in an accumulator call is a reached root.
+The return-loop proof checks the initial accumulator separately. -/
+theorem AccumulatorPaths.roots
+    {init : ForwardScalars} {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
+    {ids : ProjectionHeaderClight.Identifiers} {globals : GlobalInfo} {frame : List FVarId}
+    {input member : Closing.Input} {args : Array (Arg .impure)} {code : Name → Value}
+    {spines : List (FVarId × List Nat)} {room : Nat}
+    {applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
+      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
+    (refines : AccumulatorPaths true init program runtime ids globals frame input member
+      args code spines room applyClosure)
+    (fits : 1 + room < 2 ^ 31) :
+    AccumulatorRuns init program runtime ids globals frame input member
+      args code applyClosure := by
+  intro arguments state start result body vs typed bound order _ exec _ _ roots
+  have paths : ParameterPaths true spines state member.declaration.params.toList vs := by
+    intro p v z is _
+    exact roots.blocks (List.mem_append_left _ (List.of_mem_zip z).2)
+  intro allocation memory params reached
+  exact ClosureReachedRun.of_callRun
+    (refines arguments state start result body vs typed bound order
+      roots.argumentsReady (reached.countsFit fits) paths exec)
     allocation memory params reached
 
 end CertiLean.EndToEnd

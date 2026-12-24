@@ -174,7 +174,7 @@ abbrev signedInt : (kind : Source.ScalarKind) → kind.Word → Int
   | .uint64, w => w.toInt64.toInt
   | .usize, w => w.toInt64.toInt
 
-/-- Operations on one number, possibly followed by an erased proof, or on two hashes. -/
+/-- Numeric runtime operations, including conversions, hashes and the target word size. -/
 inductive NumberOp
   /-- `Int.trailingZeros`. -/
   | trailingZeros
@@ -188,6 +188,8 @@ inductive NumberOp
   | ofNatLT (w : BoundedWord)
   /-- `mixHash` and `mixHash32`. -/
   | mixHash (w : HashWord)
+  /-- `lean_system_platform_nbits` on the LP64 target. -/
+  | platformBits
   deriving DecidableEq
 
 namespace NumberOp
@@ -196,12 +198,12 @@ namespace NumberOp
 def all : List NumberOp :=
   [.trailingZeros, .natTrailingZeros, .toInt .uint8, .toInt .uint16, .toInt .uint32,
     .toInt .uint64, .toInt .usize, .negSucc] ++ BoundedWord.all.map .ofNatLT ++
-      HashWord.all.map .mixHash
+      HashWord.all.map .mixHash ++ [.platformBits]
 
 /-- Every operation has one of the listed cases. -/
 theorem mem_all (op : NumberOp) : op ∈ all := by
   cases op with
-  | trailingZeros | natTrailingZeros | negSucc => simp [all]
+  | trailingZeros | natTrailingZeros | negSucc | platformBits => simp [all]
   | toInt kind => cases kind <;> simp [all]
   | ofNatLT w => simp [all, BoundedWord.mem_all]
   | mixHash w => simp [all, HashWord.mem_all]
@@ -218,6 +220,7 @@ def name : NumberOp → Name
   | .negSucc => ``Int.negSucc
   | .ofNatLT w => w.name
   | .mixHash w => w.name
+  | .platformBits => ``System.Platform.getNumBits
 
 /-- The symbols emitted by Lean 4.37. -/
 def symbol : NumberOp → String
@@ -231,6 +234,7 @@ def symbol : NumberOp → String
   | .negSucc => "lean_int_neg_succ_of_nat"
   | .ofNatLT w => w.symbol
   | .mixHash w => w.symbol
+  | .platformBits => "lean_system_platform_nbits"
 
 /-- Only the conversions with a bound omit a proof at their C call. -/
 def dropped : NumberOp → List Bool
@@ -278,6 +282,8 @@ def Step : NumberOp → List Value → State → State → Value → Prop
       ∃ bound : w.Bound n, s' = s ∧ r = .scalar (w.kind.scalar (w.value n bound))
   | .mixHash w, vs, s, s', r =>
     ∃ a b, vs = [w.scalar a, w.scalar b] ∧ s' = s ∧ r = w.scalar (w.mix a b)
+  | .platformBits, vs, s, s', r =>
+    vs = [.tagged 0] ∧ s' = s ∧ r = .tagged (RuntimeLimits.lean64.wordBytes * 8)
 
 /-- Reading a local variable is unaffected by the allocation of a number. -/
 theorem Step.reads {op : NumberOp} {vs : List Value} {s s' : State} {r : Value}
@@ -297,6 +303,9 @@ theorem Step.reads {op : NumberOp} {vs : List Value} {s s' : State} {r : Value}
     exact fun _ => rfl
   | mixHash w =>
     obtain ⟨_, _, -, rfl, -⟩ := step
+    exact fun _ => rfl
+  | platformBits =>
+    obtain ⟨-, rfl, -⟩ := step
     exact fun _ => rfl
 
 /-- The arguments and heap determine both the returned number and the final state. -/
@@ -333,6 +342,8 @@ theorem Step.unique {op : NumberOp} {vs : List Value} {s s₁ s₂ : State} {r�
     obtain ⟨a, b, rfl, rfl, rfl⟩ := left
     obtain ⟨c, d, same, rfl, rfl⟩ := right
     cases w <;> cases same <;> exact ⟨rfl, rfl⟩
+  | platformBits =>
+    exact ⟨left.2.1.trans right.2.1.symm, left.2.2.trans right.2.2.symm⟩
 
 /-- The number steps as a standard extern table. -/
 def table : CallTable NumberOp := ⟨name, symbol, dropped, Step, name_inj⟩

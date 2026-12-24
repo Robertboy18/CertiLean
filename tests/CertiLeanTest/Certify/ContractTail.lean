@@ -235,4 +235,14 @@ example := (countEq.certified.refines :
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }
     _ _ _ _ _ false true)
 
+/-- Read `curr` into `prev` before overwriting `curr` with the next element.
+The emitter makes these assignments in order without a temporary. -/
+def penultimate (prev curr : Nat) : List Nat → Nat
+  | [] => prev
+  | x :: xs => penultimate curr x xs
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean penultimate
+
 end CertiLeanTest.Certify.ContractTail

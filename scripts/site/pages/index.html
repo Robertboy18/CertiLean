@@ -1,44 +1,28 @@
-
 <section class="hero">
+<p class="byline">Robert Joseph George · Caltech</p>
 <h1>CertiLean</h1>
-<p class="sub">Proofs about the code Lean's compiler actually produces, checked by Lean's kernel.</p>
-<p class="who">Robert Joseph George · Caltech</p>
-<div class="buttons"><a class="btn primary" href="https://github.com/Robertboy18/CertiLean">Code on GitHub</a><a class="btn" href="how.html">How it works</a><a class="btn" href="assembly.html">Down to assembly</a><a class="btn" href="compare.html">Comparison</a></div>
+<p class="sub">If I prove a function correct in Lean, what do I know about the code that runs?</p>
+<p>CertiLean checks the C that Lean’s own compiler emits, one function at a time. Lean’s kernel checks the proof. For supported calls we can follow that proof from the Lean definition to <a href="assembly.html">x86-64 assembly</a>.</p>
+<div class="buttons"><a class="btn primary" href="start.html">Try it in Lean</a><a class="btn" href="names-A.html">Look up a function</a></div>
 </section>
-<figure class="fig" id="figure-1"><div class="scroll"><svg class="diagram pipeline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 732 236" role="img" aria-label="Lean's compiler stages, with CertiLean's four results around them"><defs><marker id="ah-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#9aa5b1"/></marker></defs><g class="stage s0"><rect x="0.0" y="60" width="106" height="62" rx="11" fill="#f7f9fa" stroke="#c9d1d8" stroke-width="1.4"/><text x="53.0" y="88.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1d2730" text-anchor="middle">Lean</text><text x="53.0" y="106.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59646f" text-anchor="middle">definition</text></g><g class="stage s1"><rect x="125.2" y="60" width="106" height="62" rx="11" fill="#f7f9fa" stroke="#c9d1d8" stroke-width="1.4"/><text x="178.2" y="88.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1d2730" text-anchor="middle">Expr</text><text x="178.2" y="106.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59646f" text-anchor="middle">kernel term</text></g><line x1="108.0" y1="91.0" x2="121.2" y2="91.0" stroke="#9aa5b1" stroke-width="1.6" marker-end="url(#ah-grey)"/><g class="stage s2"><rect x="250.4" y="60" width="106" height="62" rx="11" fill="#f7f9fa" stroke="#c9d1d8" stroke-width="1.4"/><text x="303.4" y="88.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1d2730" text-anchor="middle">LCNF</text><text x="303.4" y="106.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59646f" text-anchor="middle">optimized</text></g><line x1="233.2" y1="91.0" x2="246.4" y2="91.0" stroke="#9aa5b1" stroke-width="1.6" marker-end="url(#ah-grey)"/><g class="stage s3"><rect x="375.6" y="60" width="106" height="62" rx="11" fill="#f7f9fa" stroke="#c9d1d8" stroke-width="1.4"/><text x="428.6" y="88.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1d2730" text-anchor="middle">impure LCNF</text><text x="428.6" y="106.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59646f" text-anchor="middle">boxing, RC</text></g><line x1="358.4" y1="91.0" x2="371.6" y2="91.0" stroke="#9aa5b1" stroke-width="1.6" marker-end="url(#ah-grey)"/><g class="stage s4"><rect x="500.8" y="60" width="106" height="62" rx="11" fill="#f7f9fa" stroke="#c9d1d8" stroke-width="1.4"/><text x="553.8" y="88.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1d2730" text-anchor="middle">C</text><text x="553.8" y="106.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59646f" text-anchor="middle">EmitC output</text></g><line x1="483.6" y1="91.0" x2="496.8" y2="91.0" stroke="#9aa5b1" stroke-width="1.6" marker-end="url(#ah-grey)"/><g class="stage s5"><rect x="626.0" y="60" width="106" height="62" rx="11" fill="#f7f9fa" stroke="#c9d1d8" stroke-width="1.4"/><text x="679.0" y="88.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1d2730" text-anchor="middle">assembly</text><text x="679.0" y="106.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59646f" text-anchor="middle">x86-64</text></g><line x1="608.8" y1="91.0" x2="622.0" y2="91.0" stroke="#9aa5b1" stroke-width="1.6" marker-end="url(#ah-grey)"/><g class="chk c1"><path d="M53.0 128 V192 H550.8 V128" fill="none" stroke="#2f6f5e" stroke-width="2"/><circle cx="210.1" cy="212.5" r="9" fill="#2f6f5e"/><text x="210.1" y="216.5" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">1</text><text x="225.1" y="217.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#2f6f5e" text-anchor="start">C computes the definition</text></g><g class="chk c2"><path d="M431.6 128 V150 H550.8 V128" fill="none" stroke="#2f6f5e" stroke-width="2"/><circle cx="409.9" cy="170.5" r="9" fill="#2f6f5e"/><text x="409.9" y="174.5" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">2</text><text x="424.9" y="175.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#2f6f5e" text-anchor="start">Clight matches it</text></g><g class="chk c3"><path d="M512.8 54 V36 H594.8 V54" fill="none" stroke="#2f6f5e" stroke-width="2"/><circle cx="483.3" cy="20.5" r="9" fill="#2f6f5e"/><text x="483.3" y="24.5" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">3</text><text x="498.3" y="25.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#2f6f5e" text-anchor="start">same text as Lean&#x27;s</text></g><g class="chk c4"><path d="M556.8 128 V192 H679.0 V128" fill="none" stroke="#3a6ea5" stroke-width="2"/><circle cx="582" cy="212.5" r="9" fill="#3a6ea5"/><text x="582" y="216.5" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">4</text><text x="597" y="217.0" font-family="CL Sans, Noto Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#3a6ea5" text-anchor="start">CompCert</text></g></svg></div><div class="legend"><span>proved per function at the stated level</span><span class="once">CompCert with a checked entry</span><span class="grey">Lean's compiler, not verified</span></div><figcaption><strong>Figure 1.</strong> Hover over a proof to see which stages it covers. We check that the two emitters print the same C, read it as Clight, and relate it to impure LCNF (level 1) or to the Lean definition (level 3). The last arrow needs <a href="assembly.html">a matching CompCert entry and a checked compilation</a>.</figcaption></figure>
-<p>If I prove a theorem about a Lean function and then compile it, what do I know about the code that actually runs? <a href="https://github.com/digama0/lean4lean">Lean4Lean</a> is working on the kernel side of trust. I think the compiler side matters just as much.</p>
-<p>So I’m keeping Lean’s compiler and checking what it produces, one function at a time. The first proof says the C does what Lean’s last intermediate program does. For some functions we can go further and prove that the C computes the Lean definition itself.</p>
-<p>And yes, we can take some of these proofs <a href="assembly.html">down to x86-64 assembly</a>. For instance, <a href="{{blob:Asm/CertiLeanAsm/Witness/Computes.lean}}"><code>identity 7</code></a> compiles to a program that terminates with <code>7</code> and an empty trace. Both the translation and the call have to check.</p>
-<h2>One array or every array?</h2>
-<p>Here’s a question Lean can settle for a particular array. Are all three entries different?</p>
-<div class="code"><pre><code>example : #[0, 1, 2].allDiff = true := by
-  certified_decide</code></pre></div>
-<p>That proof checks. Now ask a different question. Does the C that Lean emits for <code>Array.allDiff</code> agree with the compiler’s intermediate code for every allowed input?</p>
-<div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Array.Basic</code></pre></div>
-<p>Look up <a href="{{name:Array.allDiff}}"><code>Array.allDiff</code></a> in the report. The census lists it as {{block:array-result}}. A successful run on one input can’t tell us what happens on every other path.</p>
-<details class="more"><summary>Try three more closed decisions</summary>
-<div class="code"><pre><code>example : #[0, 1].map (· + 1) = #[1, 2] := by
-  certified_decide
 
-example : Array.zipWith (· + ·) #[0, 1, 2] #[3, 4, 5] = #[3, 5, 7] := by
-  certified_decide
+<section class="coverage" aria-label="Init and Std census">
+<div class="score"><strong>{{pct:green/names}}</strong><span>green</span></div>
+<div><p><strong>{{num:green}} of {{num:names}}</strong> eligible functions in <code>Init</code> and <code>Std</code> are green. Another {{num:assumed}} have proofs under registered assumptions.</p>
+<a href="progress.html">Explore the census</a> · <a href="how.html#verdicts">What counts as green?</a></div>
+</section>
 
-set_option maxHeartbeats 500000 in
-example : ((2 ^ 63 - 1 : Int64)...(2 ^ 63)).toList = [] := by
-  certified_decide</code></pre></div>
-<p>The last example needs the larger checking budget shown above. That one is easy to misread. As an <code>Int64</code>, 2<sup>63</sup> wraps to the smallest signed value. The range starts at the largest value, so it’s empty.</p></details>
-{{block:decide}}
-<h2>A small example</h2>
-<p>Here's one from our test suite. <code>certilean addOne</code> records the impure LCNF that Lean's compiler produced, prints its C with an emitter the kernel can evaluate, checks that this text is exactly what Lean's own emitter prints, lowers it to a Clight program, and then adds theorems about that program under <code>addOne.certified</code>. Click through the stages:</p>
-<div class="tabs"><input type="radio" name="ex" id="ex-1" checked><input type="radio" name="ex" id="ex-2"><input type="radio" name="ex" id="ex-3"><input type="radio" name="ex" id="ex-4"><div class="labels"><label for="ex-1" class="l1">Lean</label><label for="ex-2" class="l2">Impure LCNF</label><label for="ex-3" class="l3">C</label><label for="ex-4" class="l4">Theorem</label></div><div class="panels"><div class="panel p1"><div class="code"><pre><code><span class="cm">/-- `x + 1`, a call of `lean_uint32_add`, whose body the C file takes from `lean.h`. -/</span>
+<h2 id="example">Follow one function through the compiler</h2>
+<p>Take <code>addOne</code>. What happens at the largest unsigned input? The sum wraps to zero. The theorem covers that input and every other <code>UInt32</code>. Select a tab to see each step.</p>
+<div class="tabs"><input type="radio" name="ex" id="ex-1" checked><input type="radio" name="ex" id="ex-2"><input type="radio" name="ex" id="ex-3"><input type="radio" name="ex" id="ex-4"><div class="labels"><label for="ex-1" class="l1">Lean</label><label for="ex-2" class="l2">LCNF</label><label for="ex-3" class="l3">C</label><label for="ex-4" class="l4">Theorem</label></div><div class="panels"><div class="panel p1"><div class="code"><pre><code><span class="kw">import</span> CertiLean
+
 <span class="kw">def</span> addOne (x : UInt32) : UInt32 := x + <span class="nu">1</span>
 
-<span class="cm">/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/</span>
-#guard_msgs (drop warning, all) <span class="kw">in</span>
-certilean addOne</code></pre></div><p class="say">From the test suite, <code>tests/CertiLeanTest/Certify/Calls.lean</code>. One command does all of it.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
+certilean addOne</code></pre></div>
+<p class="say">The <a href="{{blob:tests/CertiLeanTest/Certify/Calls.lean}}">source example</a> also checks the axioms of the generated theorems.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
   <span class="kw">let</span> _x.1 := <span class="nu">1</span>;
   <span class="kw">let</span> _x.2 := UInt32.add x _x.1;
-  <span class="kw">return</span> _x.2</code></pre></div><p class="say">What Lean 4.37.0’s compiler keeps for <code>addOne</code> after its last pass, as <code>set_option trace.Compiler.saveImpure true</code> prints it.</p></div><div class="panel p3"><div class="code"><pre><code><span class="kw">LEAN_EXPORT</span> <span class="kw">uint32_t</span> l_addOne(<span class="kw">uint32_t</span> v_x_1_){
+  <span class="kw">return</span> _x.2</code></pre></div><p class="say">Impure LCNF is the last intermediate form before C. Here it makes the call to <code>UInt32.add</code> explicit.</p></div><div class="panel p3"><div class="code"><pre><code><span class="kw">LEAN_EXPORT</span> <span class="kw">uint32_t</span> l_addOne(<span class="kw">uint32_t</span> v_x_1_){
 _start:
 {
 <span class="kw">uint32_t</span> v___x_2_; <span class="kw">uint32_t</span> v___x_3_;
@@ -46,7 +30,7 @@ v___x_2_ = <span class="nu">1</span>;
 v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <span class="kw">return</span> v___x_3_;
 }
-}</code></pre></div><p class="say">The C that Lean 4.37.0 emits for <code>addOne</code>. You can get it with <code>lean -c</code>.</p></div><div class="panel p4"><div class="code"><pre><code><span class="kw">example</span> (runtime : CompCert.V318.Concrete.Runtime.Interface) :
+}</code></pre></div><p class="say">Lean emits a call to <code>lean_uint32_add</code>. Its implementation lives in <code>lean.h</code>.</p></div><div class="panel p4"><div class="code"><pre><code><span class="kw">example</span> (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect
       (clightSystem addOne.certified.program runtime addOne.certified.function)
       (clightCallInputs addOne.certified.program runtime <span class="kw">fun</span> a : UInt32 =&gt;
@@ -54,12 +38,48 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
       (clightOutputs addOne.certified.program runtime
         (<span class="kw">fun</span> b =&gt; scalarValue (.uint32 b)) uint32Value_injective)
       (<span class="kw">fun</span> a =&gt; addOne a) :=
-  addOne.certified.total runtime</code></pre></div><p class="say">Every run of the Clight call terminates, and its result is the word of <code>addOne a</code>, for every runtime interface.</p></div></div></div>
-<p>Nothing particularly exciting about <code>x + 1</code>, of course. The nice part is that we're proving this about the C text Lean really emits, and for every runtime interface, so it doesn't depend on what the external C functions do.</p>
-{{block:readme-decide}}
-<h2>How much of the census checks?</h2>
-<p>The census of commit {{block:census}} ({{block:date}}) checks the {{num:names}} eligible names in Init and Std on Lean {{block:lean}}. We <a href="never.html">exclude {{num:never}} other names</a>. <strong>{{pct:green/names}} are green</strong>. <a href="progress.html">See every name, by module</a>.</p>
-{{block:stats}}
-<h2>Read more</h2>
-<div class="cards"><a class="card" href="how.html"><div class="t">How it works</div><div class="d">What <code>certilean</code> does, the three claim levels, and what we trust.</div></a><a class="card" href="assembly.html"><div class="t">Down to assembly</div><div class="d">How the two CompCert packages connect a checked call to x86-64.</div></a><a class="card" href="compare.html"><div class="t">Comparison</div><div class="d">Verified compilers vs. a verified checker: CertiRocq, LeanExe and CertiLean.</div></a><a class="card" href="progress.html"><div class="t">Progress</div><div class="d">The Init and Std census by module, with reasons for each verdict.</div></a><a class="card" href="roadmap.html"><div class="t">Roadmap</div><div class="d">What's left, with good first tasks.</div></a><a class="card" href="start.html"><div class="t">Get started</div><div class="d">Build it, run <code>lake exe certify</code> on your own module, and the licenses.</div></a></div>
+  addOne.certified.total runtime</code></pre></div><p class="say">For every represented input, the call terminates and returns the value of <code>addOne</code> under the stated runtime model.</p></div></div></div>
 
+<h2 id="proofs">Where the proofs connect</h2>
+<p>Lean already has a compiler. I want to keep using it and check the code it produces. That lets us ask two questions about the same output.</p>
+<figure class="proof-map" id="figure-1">
+<div class="flow" aria-label="Lean compiler">
+<span>Lean definition</span><span>Impure LCNF</span><span>Emitted C</span>
+</div>
+<p class="join">Compare both emitters’ C text, then lower it to Clight</p>
+<div class="target">Checked Clight program</div>
+<div class="proofs">
+<a href="how.html#three-claim-levels"><strong>Level 1 · Compiler output</strong>Does the C follow Lean’s last intermediate program?</a>
+<a href="how.html#three-claim-levels"><strong>Level 3 · Lean definition</strong>Does the call terminate and return the value of the original function?</a>
+</div>
+<p class="join">For a supported entry, prove agreement and check compilation</p>
+<div class="proofs assembly-paths">
+<a href="assembly.html#compcert4lean"><strong>CompCert4Lean</strong>Translate Clight and prove that each step matches.</a>
+<a href="assembly.html#meta"><strong>Meta’s Lean CompCert</strong>Supply a matching C entry and compilation certificate.</a>
+</div>
+<figcaption>Both routes target x86-64 assembly. <a href="assembly.html">See the working proofs and the evidence each route needs.</a></figcaption>
+</figure>
+
+<h2 id="what-does-certified_decide-prove">Prove a closed decision</h2>
+<p>Are all the elements of this particular array different?</p>
+<div class="code"><pre><code><span class="kw">import</span> CertiLean
+
+<span class="kw">example</span> : #[0, 1, 2].allDiff = true := <span class="kw">by</span>
+  certified_decide</code></pre></div>
+<p>Both modes give Lean a proof of the proposition. Neither adds an axiom for the answer.</p>
+<dl class="modes">
+<dt><code>certified_decide</code></dt><dd>Start here. Try kernel evaluation first. If needed, certify the compiled decision and prove that it returns <code>true</code>.</dd>
+<dt><code>certified_decide +fast</code></dt><dd>Stay in Lean. Try direct evaluation, symbolic evaluation and rewriting.</dd>
+</dl>
+{{block:decide}}
+<p><a href="{{blob:README.md}}#how-often-can-certified_decide-replace-native_decide">Compare results on Lean and public libraries</a> · <a href="{{blob:docs/COVERAGE.md}}#decision-procedures">Inspect the compiler proof</a></p>
+
+<h2 id="census">Check a whole function</h2>
+<p>Proving a fact about that one array leaves a bigger question. What can we prove about <a href="{{name:Array.allDiff}}"><code>Array.allDiff</code></a> on every allowed input? The current verdict is <strong>{{block:array-result}}</strong>. Run the checker to see the exact claims and remaining obligations.</p>
+<div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Array.Basic</code></pre></div>
+<p>Of the green functions, {{num:given}} require callbacks supplied by the caller to run correctly. We count {{num:initializers}} more functions separately because their proofs still require the initializers of cached constants to finish.</p>
+<p class="source-note">Lean {{block:lean}} · Census {{block:census}} · {{block:date}} · <a href="never.html">Excluded names and reasons</a></p>
+<div class="cards">
+<a class="card" href="how.html"><div class="t">Read a certificate</div><div class="d">See the theorem levels, memory conditions and trust assumptions.</div></a>
+<a class="card" href="roadmap.html"><div class="t">Contribute a proof</div><div class="d">Find an open problem and the check that would settle it.</div></a>
+</div>

@@ -70,5 +70,8 @@ theorem generatedValueType {op : NumberOp} {arguments state finalState result} {
     obtain ⟨_, _, -, -, rfl⟩ := step
     obtain rfl : type = .const w.kind.typeName [] := typed
     exact w.kind.generatedValueType _
+  | platformBits =>
+    obtain ⟨-, -, rfl⟩ := step
+    exact .tagged _ _ typed
 
 end CertiLean.Source.Model.NumberOp

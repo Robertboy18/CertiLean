@@ -36,6 +36,16 @@ info: "#[] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplication
 #guard_msgs in
 #eval claimText ``Std.DTreeMap.Internal.Impl.Const.getEntryGED.certified.refines
 
+/--
+info: "#[] | runtime CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.extend The forwarded arguments and retained caller values must be roots of a heap reached by closure and constructor placements. | assumptions #[]"
+-/
+#guard_msgs in
+#eval claimText ``Std.DTreeMap.Internal.Impl.Const.getEntryGED.certified.refines_counted_paths
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms Std.DTreeMap.Internal.Impl.Const.getEntryGED.certified.refines_counted_paths
+
 /-- `getEntryGED.certified.refines_reached_assumed` gives `refines_reached` again. -/
 example : type_of% @Std.DTreeMap.Internal.Impl.Const.getEntryGED.certified.refines_reached := by
   intro call code

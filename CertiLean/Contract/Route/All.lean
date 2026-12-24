@@ -145,9 +145,12 @@ theorem RouteBodyReady.mono
   | «return» fvarId => exact .return fvarId
   | unreachable type => exact .unreachable type
   | tail allowed site => exact .tail allowed site
+  | orderedTail allowed site header => exact .orderedTail allowed site header
   | filled ctor header includes setters little shape reference chain _ next =>
       exact .filled ctor header includes setters little shape reference chain
         (next (fun d rest h => cover d rest (.after rfl (chain.letIn h))))
+  | boxedCall call header notTail params result value _ next =>
+      exact .boxedCall call header notTail params result value (next (cover.next rfl))
   | @letStep env d rest k ready restNotTail notTail value small _ next =>
       have later := next (cover.next rfl)
       by_cases simple : RouteWitness.smallCheck d.value = true

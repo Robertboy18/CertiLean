@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Closure.Forward
-import CertiLean.EndToEnd.Closing.Closure.RootsReached
+import CertiLean.EndToEnd.Closing.Closure.ReachedPaths
 import CertiLean.EndToEnd.Closing.SpineLayout
 
 /-! # Forwarding calls from owned roots
@@ -115,5 +115,35 @@ theorem ClosureWrapperRefines.roots
   apply refines arguments state entry result body forwarded typed bound _ pre ran
   simp only [forwardedArguments, bound]
   exact evaluated
+
+/-- The original wrapper claim at all reached heaps under its existing
+ownership policy. No condition on forwarded values. -/
+def ForwardedRuns (init : ForwardScalars) (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
+    (ids : ProjectionHeaderClight.Identifiers) (globals : GlobalInfo)
+    (input member : Closing.Input) (args : Array (Arg .impure)) (code : Name → Value)
+    (keep : Param .impure → Bool) (closures : Bool)
+    (applyClosure : CertiLean.Runtime.Value → List CertiLean.Runtime.Value →
+      CertiLean.Runtime.State → CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop) : Prop :=
+  ClosureWrapperRootsUnder init program runtime ids globals input member args code keep closures
+    applyClosure (fun _ _ _ => True)
+
+/-- Supply all forwarded field paths from the reached roots. -/
+theorem PathWrapper.roots {init : ForwardScalars}
+    (refines : PathWrapper true init program runtime ids globals input member args code
+      keep (fun _ => false) (fun _ => false) spines room closures applyClosure)
+    (fits : 1 + room < 2 ^ 31) (arity : args.size = member.declaration.params.size)
+    (ok : pathsKept keep spines member.declaration.params.toList = true) :
+    ForwardedRuns init program runtime ids globals input member args code keep closures applyClosure := by
+  intro arguments state entry result body forwarded typed bound evaluated _ ran _ _ roots
+  have sizes : forwarded.length = member.declaration.params.toList.length := by
+    rw [(Source.Readback.evalArgs?_sound evaluated).length_eq]
+    simpa using arity
+  have empty := unselected sizes
+  intro allocation memory values reached
+  exact ClosureReachedRun.of_callRun
+    (refines arguments state entry result body forwarded typed bound evaluated
+      ⟨roots.argumentsReady, reached.countsFit fits, by simp [empty],
+        by simp [empty, CertiLean.Runtime.SharedValues], roots.paths ok⟩ ran)
+    allocation memory values reached
 
 end CertiLean.EndToEnd

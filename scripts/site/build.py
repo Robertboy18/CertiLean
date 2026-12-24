@@ -23,7 +23,7 @@ import sys
 import figures
 import graph
 from layout import HERE, REPO, Site, esc
-from markdown import Renderer, slug
+from markdown import Renderer
 from model import (CATEGORIES, COLUMNS, COLUMN_TITLES, DEC19_LABELS, LONG, NEVER, NO_LEVEL3, SHORT, Census, area,
                    decide_facts, fmt, lean_version, premise_name, read_rows, source_facts)
 
@@ -142,58 +142,36 @@ class Build:
 
     # Pieces.
 
+    def green_conditions(self):
+        """A callback condition and a memory condition can apply to the same function."""
+        n = self.site.num
+        return (f"<p>Of the green functions, {n('given')} require callbacks supplied by the caller to run correctly "
+                f"and {n('memory')} have extra memory conditions. A function can appear in both groups.</p>")
+
     def stats(self):
         n = self.site.num
-        tiles = (("", "names", "eligible names in the census"),
-                 ("", "green", "green"),
-                 ("", "initializers", LONG["initializers"]),
-                 ("", "assumed", "green under stated assumptions"),
-                 ("", "memory", "green entries that list additional memory premises"),
-                 ("open", "conditional", "conditional: certified under premises that are left"),
-                 ("left", "red", "red: not certified yet"),
-                 ("", "unmeasured", "not measured"))
-
-        def label_html(key, label):
-            if key == "green":
-                return f"green (calls to closures passed as arguments must run correctly for {n('given')} of these)"
-            return esc(label)
-
-        return ('<div class="stats four">' + "".join(
-            f'<div class="stat {cls}"><div class="n">{n(key)}</div><div class="l">{label_html(key, label)}</div></div>'
-            for cls, key, label in tiles) + "</div>")
+        tiles = (("", "green", "Green"),
+                 ("open", "assumed", "Under registered assumptions"),
+                 ("open", "initializers", "Awaiting initializer proofs"),
+                 ("open", "conditional", "Other conditions remain"),
+                 ("left", "red", "No certificate"),
+                 ("", "unmeasured", "Missing from reports"))
+        return ('<div class="stats">' + "".join(
+            f'<div class="stat {cls}"><div class="n">{n(key)}</div><div class="l">{label}</div></div>'
+            for cls, key, label in tiles) + "</div>" + self.green_conditions())
 
     def decide_block(self):
         d, n = self.decide, self.site.num
         source = "audit/decide/README.md" if d["source"].startswith("audit/") else "docs/COVERAGE.md"
-        files = ", ".join(f"<code>{esc(f)}</code>" for f in d["open_files"])
-        text = (f"<p>We tried <code>certified_decide</code> on {n('decide:goals')} closed goals from "
-                f"{n('decide:files')} of Lean's own test files. <strong>{n('decide:proved')} are proved.</strong> ")
+        text = (f"<p>On Lean’s own tests, <code>certified_decide</code> proved "
+                f"<strong>{n('decide:proved')} of {n('decide:goals')} eligible goals</strong> "
+                f"across {n('decide:files')} files. ")
         if d["decide:open"]:
-            plural = "s" if len(d["open_files"]) > 1 else ""
-            text += f"The other {n('decide:open')}, from the test file{plural} {files}, are not. "
+            text += f"{n('decide:open')} eligible goals remain open. "
         if d.get("decide:never"):
-            reasons = " ".join(re.sub(r"^IMPOSSIBLE to verify in stock Lean:\s*", "", r) for r in d["reasons"])
-            reasons = re.sub(r", so no proof in stock Lean [\d.]+ determines its result\.", ".", reasons)
-            text += (f"The benchmark excludes {n('decide:never')} other goals. "
-                     f"{Renderer(self.site, source).inline(reasons)} ")
-        return text + f'<a href="{self.blob(source)}">See the inputs and how they ran</a>.</p>'
-
-    def readme_section(self, heading):
-        """The section of the README under `heading`, up to the next heading of its level."""
-        text = (self.repo / "README.md").read_text()
-        start = text.index(f"## {heading}\n")
-        end = text.find("\n## ", start + 3)
-        anchors = {f"#{slug(h)}": "assembly.html" for h in ("Down to assembly",)}
-        return self.render("README.md", text=text[start:end if end >= 0 else None], skip_title=False,
-                           anchors=anchors)[1]
-
-    def complete_syntax(self):
-        """The entry point of the README's table that checks the assembly result too."""
-        text = (self.repo / "README.md").read_text()
-        found = re.findall(r"^\| \[?`(certified_decide [^`]*complete[^`]*)`", text, re.M)
-        if len(found) != 1:
-            raise ValueError(f"README.md: expected one complete entry point in the table, found {found}")
-        return found[0]
+            text += (f"The benchmark counts {n('decide:never')} more goals separately because "
+                     "Lean does not expose the equations they need. ")
+        return text + f'<a href="{self.blob(source)}">Inspect the benchmark</a>.</p>'
 
     def counts_row(self, prefix, head, extra=""):
         cells = "".join(f'<td class="num">{self.site.num(prefix + c)}</td>' for c, _ in COLUMNS)
@@ -225,10 +203,9 @@ class Build:
     # Pages.
 
     def index(self):
-        blocks = {"stats": self.stats(), "decide": self.decide_block(), "date": esc(day(self.census_date)),
+        blocks = {"decide": self.decide_block(), "date": esc(day(self.census_date)),
                   "census": self.census_link(), "lean": esc(self.lean),
-                  "array-result": esc(self.label(self.names["Array.allDiff"].now)),
-                  "readme-decide": self.readme_section("What does `certified_decide` prove?")}
+                  "array-result": esc(self.label(self.names["Array.allDiff"].now))}
         body = self.fill((HERE / "pages/index.html").read_text(), blocks)
         self.add("index.html", "CertiLean", body)
 
@@ -237,7 +214,7 @@ class Build:
 
     def template(self, name, title, wide=False, extra=None):
         blocks = {"stats": self.stats(), "date": esc(day(self.census_date)), "census": self.census_link(),
-                  "lean": esc(self.lean), "complete": esc(self.complete_syntax()), **(extra or {})}
+                  "lean": esc(self.lean), **(extra or {})}
         self.add(name, title, self.fill((HERE / "pages" / name).read_text(), blocks), wide)
 
     def roadmap(self):
@@ -256,24 +233,23 @@ class Build:
             raise ValueError("figures: " + "; ".join(problems))
         title, html = self.render("docs/COMPARISON.md", images=images)
         body = (f'<h1 class="page-title">{esc(title or "Comparison")}</h1>\n'
-                f'<p class="page-sub">Verified compilers and a verified checker: CertiRocq, LeanExe and '
-                f'CertiLean.</p>\n{html}')
+                f'<p class="page-sub">Where CertiRocq, LeanExe and CertiLean start and end their proofs.</p>\n{html}')
         self.add("compare.html", "Comparison", body)
 
     def progress(self, out):
-        c, n, f = self.census, self.site.num, self.site.facts
-        parts = [f'<h1 class="page-title">Progress</h1>',
-                 f'<p class="page-sub">Results for the Init and Std census on Lean {esc(self.lean)}.'
-                 f"</p>",
-                 f"<p>The census of commit {self.census_link()} ({esc(day(self.census_date))}) checks the "
-                 f"{n('names')} eligible names in {n('modules')} modules. <strong>{self.site.pct('green', 'names')} "
-                 f"are green</strong>.</p>",
-                 self.stats(), '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
-                 "<h2 id=\"categories\">What the categories mean</h2>", self.categories_table(),
-                 f"<p>Look a name up in the <a href=\"names-A.html\">index of names</a>, or follow an area below to "
-                 f"its groups of modules. <a href=\"never.html\">{n('never')} excluded names</a> "
-                 f"are listed with the reasons. They contribute to no percentage. See also <a href=\"changes.html\">the changes since December 19</a> by name. "
-                 f'<a href="census.tsv">The census as a table</a> has a row per name.</p>']
+        n = self.site.num
+        parts = ['<h1 class="page-title">Init and Std coverage</h1>',
+                 f'<p class="page-sub">Lean {esc(self.lean)} · {self.census_link()} · {esc(day(self.census_date))}</p>',
+                 f"<p><strong>{n('green')} of {n('names')} eligible functions are green "
+                 f"({self.site.pct('green', 'names')}).</strong> We count each function once, "
+                 f"even when the checker proves several theorems about it.</p>",
+                 '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
+                 '<p><a href="names-A.html">Find a function</a> · <a href="#areas">Browse by area</a> · '
+                 '<a href="#graph">See dependencies</a> · <a href="census.tsv">Download the census</a></p>',
+                 '<h2 id="categories">Reading the results</h2>', self.categories_table(), self.green_conditions(),
+                 f"<p>The list spans {n('modules')} modules, with {n('unmeasured')} eligible names unmeasured. "
+                 f"The <a href=\"never.html\">{n('never')} exclusions</a> each have a reason and do not enter "
+                 "the percentages.</p>"]
         parts += self.assumptions_section()
         parts += self.level3_section()
         parts += self.changes_section()
@@ -285,7 +261,7 @@ class Build:
 
     def assumptions_section(self):
         c, n = self.census, self.site.num
-        out = ['<h2 id="assumptions">Green under stated assumptions</h2>']
+        out = ['<h2 id="assumptions">Which assumptions remain?</h2>']
         if not c.assumptions:
             out.append("<p>No result rests on a registered assumption.</p>")
             return out
@@ -293,19 +269,18 @@ class Build:
                    "from green names. A name can rest on several assumptions.</p>")
         rows = "".join(f"<tr><td><code>{esc(a)}</code></td><td class=\"num\">{n(f'assumption:{a}')}</td>"
                        f"<td class=\"num\">{n(f'assumption:{a}:other')}</td></tr>" for a in c.assumptions)
-        out.append('<table class="t"><thead><tr><th>Assumption</th><th>Green under it</th>'
-                   f"<th>Other names that state it</th></tr></thead><tbody>{rows}</tbody></table>")
+        out.append('<div class="scroll"><table class="t"><thead><tr><th>Assumption</th><th>Green under it</th>'
+                   f"<th>Other names that state it</th></tr></thead><tbody>{rows}</tbody></table></div>")
         return out
 
     def level3_section(self):
         n = self.site.num
         kinds = ", ".join(f"{n(f'nolevel3:{k}')} {k}" for k in NO_LEVEL3)
-        return ['<h2 id="level3">Level 3</h2>',
-                f"<p>For {n('level3')} green or assumed names, certify proves level 3 as well: the C computes the Lean "
-                f'definition (<a href="how.html#three-claim-levels">the claim levels</a>). {n("nolevel3")} green or assumed '
-                f"names lack a source equation that certify can use for level 3. "
-                f"These include {kinds} definitions (<a href=\"never.html#level3\">the list</a>).</p>",
-                f"<p>{n('memory')} of the green entries list additional memory premises.</p>"]
+        return ['<h2 id="level3">Which proofs reach the Lean definition?</h2>',
+                f"<p>For {n('level3')} functions in the green and assumed categories, the checker also proves "
+                f'that the C computes the Lean definition (<a href="how.html#three-claim-levels">level 3</a>). '
+                f'In those categories, <a href="never.html#level3">{n("nolevel3")} functions</a> lack a usable '
+                f"source equation. These include {kinds} definitions.</p>"]
 
     def changes_section(self):
         c, n = self.census, self.site.num
@@ -321,7 +296,7 @@ class Build:
             out.append(f"<p>{n('regressions')} names that were green on December 19 are not green now:</p>"
                        f'<ul class="fns">{items}</ul>')
         else:
-            out.append(f"<p>No name that was green on December 19 lost it ({n('regressions')} regressions).</p>")
+            out.append(f"<p>Every function that was green on December 19 stayed green ({n('regressions')} regressions).</p>")
         rows = "".join(f"<tr><td>{esc(DEC19_LABELS[old].format(lean=self.lean))}</td>"
                        f"<td>{esc(DEC19_LABELS.get(now, now).format(lean=self.lean))}</td>"
                        f'<td class="num">{n(f"t:{old}:{now}")}</td></tr>'
@@ -338,20 +313,19 @@ class Build:
             rows.append(self.counts_row(f"a:{a}:", f"<code>{esc(a)}</code>", f"<td>{groups}</td>"))
         head = self.counts_head("Area", "<th>Groups</th>")
         return ['<h2 id="areas">By area</h2>',
-                f"<p>An area is the first two components of a module's name. Its groups of modules have a page "
-                f"each, with every name.</p>",
+                "<p>Select a group to see its modules and the verdict for each function.</p>",
                 f'<div class="scroll"><table class="t areas">{head}<tbody>{"".join(rows)}</tbody></table></div>']
 
     def graph_section(self, out):
         svg, tsv, arrows, rest = graph.svg(self.census)
         (out / "graph.tsv").write_text(tsv)
         loose = ", ".join(f'<a href="{self.group_page(g)}">{esc(g)}</a>' for g in rest)
-        return ['<h2 id="graph">What waits on what</h2>',
-                f"<p>A group points to the (at most two) groups that its red and conditional names call most. "
-                f"Each group sits above the groups it waits on, so the work at the bottom helps the most. "
-                f'Follow a group to its page. <a href="graph.tsv">The arrows as a table</a>.</p>',
+        return ['<h2 id="graph">Which modules depend on each other?</h2>',
+                "<p>An arrow points from callers to callees. For each group we show up to two other groups "
+                "that its red and conditional functions call most often. Follow the arrows to find shared "
+                'dependencies. Select a group for details or <a href="graph.tsv">download the call counts</a>.</p>',
                 f'<figure class="fig wide"><div class="graphwrap">{svg}</div></figure>',
-                f"<p>Groups that wait on no other group, and that no group waits on: {loose}.</p>" if rest else ""]
+                f"<p>Groups without a displayed connection include {loose}.</p>" if rest else ""]
 
     def classes_section(self):
         c, n = self.census, self.site.num
@@ -361,13 +335,13 @@ class Build:
         rows = "".join(f"<tr><td><code>{esc(b)}</code></td><td class=\"num\">{n(f'class:{b}:only')}</td>"
                        f"<td class=\"num\">{n(f'class:{b}:listed')}</td><td>{self.classes['classes'][b]}</td></tr>"
                        for b in c.classes)
-        return ['<h2 id="red">What keeps names red</h2>',
-                f"<p>For each red name, certify lists the classes of the nodes that its search has no case for "
-                f'(<a href="{self.blob(self.classes["source"])}"><code>{esc(self.classes["source"])}</code></a>). '
-                f"{n('red:oneclass')} red names have one class only; {n('red:noclass')} have none, and stop for "
-                f"another reason that their group page gives.</p>",
-                '<table class="t"><thead><tr><th>Class</th><th>Only class</th><th>Listed</th><th>What it is'
-                f"</th></tr></thead><tbody>{rows}</tbody></table>"]
+        return ['<h2 id="red">What blocks a certificate?</h2>',
+                f"<p>{n('red:oneclass')} red functions list a single "
+                f'<a href="{self.blob(self.classes["source"])}">class of blocker</a>. '
+                f"One function can appear in several rows of the Listed column. For {n('red:noclass')} functions, "
+                "the group page gives a reason outside these classes.</p>",
+                '<div class="scroll"><table class="t"><thead><tr><th>Class</th><th>Only class</th><th>Listed</th><th>What it is'
+                f"</th></tr></thead><tbody>{rows}</tbody></table></div>"]
 
     def premises_section(self):
         c, n = self.census, self.site.num
@@ -375,9 +349,9 @@ class Build:
                        for p in c.premises)
         unclassified = (f" {n('unclassified')} conditional names have an unclassified claim and no premise."
                         if self.site.facts["unclassified"] else "")
-        return ['<h2 id="conditional">What conditional names wait on</h2>',
-                f"<p>A conditional name is certified under premises that are left. {n('premised')} conditional "
-                f"names list their premises; a name can list several.{unclassified}</p>",
+        return ['<h2 id="conditional">Which premises still need proofs?</h2>',
+                f"<p>{n('premised')} conditional functions list at least one premise. "
+                f"A function can appear in several rows.{unclassified}</p>",
                 '<table class="t"><thead><tr><th>Premise</th><th>Conditional names</th></tr></thead>'
                 f"<tbody>{rows}</tbody></table>"]
 
@@ -421,16 +395,14 @@ class Build:
                      f"{esc(area(g))}</a></p>",
                      f'<h1 class="page-title">{esc(g)}</h1>',
                      f'<div class="overall">{self.site.bar(prefix, big=True)}'
-                     f'<p class="overall-n">{self.site.pct(prefix + "green", prefix + "names")} green, of '
-                     f"{self.site.num(prefix + 'names')} names in {self.site.num(prefix + 'modules')} "
-                     f"module{'s' if len(modules) > 1 else ''}.</p>{self.site.legend()}</div>",
-                     f"<p>Each module lists its red names first, with the classes certify reports for them, then the "
-                     "conditional ones, those waiting on initializers, those under assumptions, green names and finally "
-                     f"those not measured. Census of {esc(day(self.census_date))}"
-                     f".</p>",
-                     f'<table class="t">{self.counts_head("Module")}<tbody>'
+                     f'<p class="overall-n">{self.site.pct(prefix + "green", prefix + "names")} green · '
+                     f"{self.site.num(prefix + 'names')} names · {self.site.num(prefix + 'modules')} "
+                     f"module{'s' if len(modules) > 1 else ''} · {esc(day(self.census_date))}</p>{self.site.legend()}</div>",
+                     "<p>Select a module to see its functions. Red results come first, with the blockers "
+                     'reported by <code>certify</code>. <a href="progress.html#categories">Read the verdicts</a>.</p>',
+                     f'<div class="scroll"><table class="t">{self.counts_head("Module")}<tbody>'
                      + "".join(self.counts_row(f"m:{m}:", f'<a href="#module-{esc(m)}"><code>{esc(m)}</code></a>')
-                               for m in modules) + "</tbody></table>"]
+                               for m in modules) + "</tbody></table></div>"]
             for m in modules:
                 rows = sorted(c.by_module[m], key=lambda r: (ORDER.index(r.now), r.name))
                 parts.append(f'<section class="module" id="module-{esc(m)}"><h2><code>{esc(m)}</code>'

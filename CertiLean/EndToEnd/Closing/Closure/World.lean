@@ -377,4 +377,24 @@ abbrev HeaderWorld (need : RouteConfig) (program : CheckedProgram) (externs : Bo
   World need (externBase externs (routeBase program)) program
     Program.GeneratedMainInlineHeader.identifiers.projection
 
+/-- Specialize a module proof at the code pointers resolved from its own program. The
+fallback is arbitrary for names without a resolved symbol. Complete placements supply
+the scalar fields, so only the original warm tables are needed at those memories. -/
+theorem RouteWarmModuleCallRefinesAt.programRuns
+    {program : CheckedProgram} {context : Direct.Context} {globals : GlobalInfo}
+    {need : RouteConfig} {base : MpzGhost → Runtime.Interface}
+    {primitives : CertiLean.Runtime.Primitives}
+    {warm : (Block → Prop) → BlockAllocation → Memory.State → Prop}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
+    (refines : ∀ codes, CodePointers program context codes →
+      RouteWarmModuleCallRefinesAt codes globals need base primitives warm program projectionIds P
+        function declaration code) (other : Name → Value) :
+    CountedStaticReachedRunsAt (codePointerMap program context other) program
+      (fun entry heap => contractArrayRuntimeOver (base (MpzGhost.withMalloc entry heap).headed)
+        (MpzGhost.withMalloc entry heap).headed)
+      projectionIds (primitives.closeCallsAt globals P) (nonvoidEntries declaration.params.toList)
+      (AtComplete program (codePointerMap program context other) warm) function declaration code :=
+  (refines _ (codePointers_codePointerMap program context other)).reachedRuns .complete
+
 end CertiLean.EndToEnd

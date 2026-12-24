@@ -314,7 +314,10 @@ def checkMembers (f ns : Name) (phase : String) (e : Evaluation) (members : List
     let claims : TermElabM (List Name × Unit) := do
       withOptions (maxRecDepth.set · recordingRecDepth) action
       return (((← names.get).extract added.size).toList, ())
-    match ← Assumed.audited claims with
+    -- The principal certificate has already passed its audit. Charge each
+    -- additional proof and its audit to the step recorded below. A shared
+    -- limit, including that of a publication retry, still bounds all steps.
+    match ← withFreshHeartbeats (Assumed.audited claims) with
     | .ok (_, used) =>
       axioms := axioms ++ used.filter (!axioms.contains ·)
       -- The hooks pushed the checks of the theorems; the rest is the elaboration and the audit.

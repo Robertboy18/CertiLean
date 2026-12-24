@@ -101,4 +101,26 @@ example := (findProof.certified.refines :
     { drops := true, closures := true, tags := true, scalars := false, arrays := false }
     _ _ _ _ _ _ _ _ _ _ _ _)
 
+/-- Keep a separate ordinary call before the application of the closure. -/
+@[noinline] def applyAt {α : Sort u} (f : α → Nat) (a : α) := f a
+
+/-- The proof is erased at the call site, but the generic callee takes an object.
+The caller has to run `lean_box(0)` before calling `applyAt._redArg`. -/
+def atProof (f : True → Nat) := applyAt f True.intro
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean atProof
+
+example := (atProof.certified.refines :
+  EndToEnd.HeaderRouteClosuresModuleCallRefines
+    { drops := false, closures := true, tags := false, scalars := false, arrays := false }
+    _ _ _ _ _ _ _ _ _ _ _ _)
+
+/-- An external call cannot use the ordinary call setup rule. -/
+example (info : EmitC.Direct.FunctionInfo) (name : String)
+    (mode : info.callMode = .standardExtern name) :
+    CompCert.V318.Concrete.Runtime.RouteWitness.ordinary info [.erased] = false := by
+  simp [CompCert.V318.Concrete.Runtime.RouteWitness.ordinary, mode]
+
 end CertiLean.Tactic.ErasedApplyTests

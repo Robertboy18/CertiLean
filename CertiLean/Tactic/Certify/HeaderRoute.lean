@@ -5,6 +5,8 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Decision
+import CertiLean.Tactic.Certify.Built.Inline
+import CertiLean.Tactic.Certify.Counted.InitialClaim
 import CertiLean.Contract.Rows.Claim
 import CertiLean.Contract.Rows.Inline.Row
 
@@ -228,12 +230,28 @@ def inlineRoute (f : Name) (found : Header.Inline.Found) : DecisionM (Option Cer
         {tieSentence (← getEnv) found.statement} From the row `{row.row}`. \
         Trusted: {row.trusted}."
   let cost ← StepCost.since mark "refines" [refines] kernel
+  let mut names := [refines]
+  let mut kernels := #[("refines", kernel.heartbeats)]
+  let mut costs := #[cost]
+  if certified.callerHeaps.get (← getOptions) &&
+      found.statement.isAppOfArity ``Header.Inline.Refines 3 &&
+      (found.statement.getArg! 1).isConstOf ``Header.Inline.Objects then
+    let graph := f ++ `certified.refines_graph
+    let start ← Mark.now
+    let checked ← inPhase "K (kernel)" do
+      let proof ← mkAppM ``Header.Inline.Refines.graph #[mkConst refines]
+      addTheorem graph (← inferType proof) proof
+        s!"The inline call of `{row.symbol}` on each caller graph of objects. The construction \
+          supplies writable arrays, strings, thunk values and counts. Trusted: {row.trusted}."
+    names := graph :: names
+    kernels := kernels.push ("graph", checked.heartbeats)
+    costs := costs.push (← StepCost.since start "graph" [graph] checked)
   return some {
     fragment := headerFragment, refines, kind := .refines, returns? := none, total? := none,
     totalReason? := some s!"the claim relates the C function to the source step of {f}, \
       not to a Lean definition"
-    axioms := ← auditedAxioms [refines]
-    kernelHeartbeats := #[("refines", kernel.heartbeats)], costs := #[cost] }
+    axioms := ← auditedAxioms names
+    kernelHeartbeats := kernels, costs }
 
 /-- H: the header route for `f` (module docstring): `none` when `f` has no C function or also has
 `@[implemented_by]`; a rejection in R naming the missing row when `f` has no row; at a header row

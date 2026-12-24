@@ -33,6 +33,18 @@ class JoinShards(unittest.TestCase):
         self.assertEqual(result["certified"], 3)
         self.assertNotIn("shard", result)
 
+    def test_world_scope(self):
+        for field in ("localWorld", "closureWorld"):
+            with self.subTest(field=field):
+                a, b = shard(1, "a"), shard(2, "b")
+                b["functions"][0][field] = {"claim": "b.world"}
+                with self.assertRaisesRegex(ValueError, "trust summary"):
+                    shards.join("M", [a, b])
+                scope = ("Trusted call lists cover ordinary entries only. "
+                         "Additional closure world calls are excluded.")
+                b["trusted"]["callScope"] = scope
+                self.assertEqual(shards.join("M", [a, b])["trusted"]["callScope"], scope)
+
     def test_axiom_order(self):
         first, second = shard(1, "a", "c"), shard(2, "b")
         first["functions"][1]["axioms"] = ["Quot.sound"]

@@ -52,27 +52,8 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
   {code : Name → Value}
 
-/--
-**The counted call of a self tail callee certified by the closure cases, to the closure blocks
-(claim level (1)).** Under the premises of `ClosureCasesReadyOn.startRunsAtExits` (the body of
-the self tail callee `f` certified by `ClosureCasesReadyOn … paps applies [] true spines` on the
-owned locals of the parameters that `keep` selects and no borrowed, tagged or shared local), every
-terminating run of the body under the closed calls of the module `[f.callee.declaration]` over
-`base`, entered with arguments of the parameter types bound in the frame
-`Source.Model.enter state`, from a state whose counts are in their range (`fitsEntry`), where the
-kept arguments are `ArgumentsReady` with closures (`entry`) and the arguments have the spines of
-`spines` (`spined`), to `result` in `bodyState`, is a `CountedClightCallRunAbove` of
-`f.callee.lowered.function` from headroom 0 to headroom 0 at the closure heap relation at `code`,
-from the caller worlds of every `above`, from `state` to `Source.Model.leave state bodyState` with
-`result`.
-
-It is `CountedClightCallRunAboveTo.of_closureCountedRecursiveAt` of
-`ClosureCasesReadyOn.closureCountedRecursiveAt` under the closed calls, whose returns are
-`ClosureCountedRecursiveWith.returnAt` and whose self tail calls restart by
-`SelfTailCallee.restartAt_of_callsPre` with the runs of `ClosureCasesReadyOn.startRunsAtExits`.
-For every program.
--/
-theorem closureCountedCallRunTailsExits (exits : Bool)
+/-- Run the initial iteration with the same path invariant as its restarts. -/
+theorem tailPathCalls {wide : Bool} (exits : Bool)
     (checkedProgramInput : program.input = certified.program)
     (applications : CountedApplicationsRefine runtime projectionIds code primitives.applyClosure 0)
     (resultsObjects :
@@ -89,6 +70,7 @@ theorem closureCountedCallRunTailsExits (exits : Bool)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
           code g = .pointer block Offset.zero)
     (keep : Param .impure → Bool) {applies : Bool} {spines : List (FVarId × List Nat)}
+    (safe : wide = true → narrowSwitches spines f.callee.code = true)
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions f.callee
         paps applies [] true spines (fun _ => none)
@@ -104,7 +86,7 @@ theorem closureCountedCallRunTailsExits (exits : Bool)
     (entry :
       CertiLean.Runtime.ArgumentsReady
         (keptArguments keep f.callee.declaration.params.toList arguments) state true)
-    (spined : ParametersSpines spines state f.callee.declaration.params.toList arguments)
+    (spined : ParameterPaths wide spines state f.callee.declaration.params.toList arguments)
     (fitsEntry : CountsFit 0 state)
     (typed : ParametersTyped f.callee.declaration.params.toList arguments)
     (bound :
@@ -123,8 +105,8 @@ theorem closureCountedCallRunTailsExits (exits : Bool)
       (GeneratedValueType · f.callee.declaration.type) 0 0
       (nonvoidEntries f.callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result := by
-  have knot := startRunsAtExits exits checkedProgramInput applications resultsObjects f
-    baseContext_eq codePointers keep ready primitiveCalls
+  have knot := startPathRuns exits checkedProgramInput applications resultsObjects f
+    baseContext_eq codePointers keep safe ready primitiveCalls
   have boundAt :
       bindParams
           (Runtime.model
@@ -142,7 +124,8 @@ theorem closureCountedCallRunTailsExits (exits : Bool)
         call := Source.closedCall (rt := Runtime.model primitives) [f.callee.declaration] base
           Source.Model.enter Source.Model.leave })
     (fun entryLocals allocated rootAllocation reserved rootMemory =>
-      ClosureCasesReadyOn.closureCountedRecursiveExits
+      ClosureCasesReadyOn.pathExits (wide := wide)
+        (safe := fun h => ⟨safe h, rfl⟩)
         (R := Source.closedCall (rt := Runtime.model primitives) [f.callee.declaration] base
           Source.Model.enter Source.Model.leave)
         checkedProgramInput resultsObjects baseContext_eq codePointers ready
@@ -177,7 +160,7 @@ theorem closureCountedCallRunTailsExits (exits : Bool)
             (pre := fun _ arguments state =>
               CertiLean.Runtime.ArgumentsReady
                   (keptArguments keep f.callee.declaration.params.toList arguments) state true ∧
-                ParametersSpines spines state f.callee.declaration.params.toList arguments)
+                ParameterPaths wide spines state f.callee.declaration.params.toList arguments)
             (fun name arguments state finalState result call holds =>
               knot name arguments state finalState result call reserved rootMemory holds.1
                 holds.2)
@@ -201,7 +184,7 @@ theorem closureCountedCallRunTailsExits (exits : Bool)
                           (inst := (instBEqOfDecidableEq : BEq CertiLean.Runtime.Value))
                           evaluated moved value),
                     siteFact.1.1.2.1, siteFact.1.1.2.2.1, siteFact.1.1.2.2.2.1⟩,
-                ParametersSpines.of_spinesPassed siteFact.2.2.2.2.2 evaluated passed⟩)))
+                ParameterPaths.of_spinesPassed siteFact.2.2.2.2.2 evaluated passed⟩)))
     boundAt
     (SourceStateTyped.of_bindParams f.callee.parameterTypes typed
       (SourceStateTyped.enter f.callee.directContext state) boundAt)
@@ -210,32 +193,56 @@ theorem closureCountedCallRunTailsExits (exits : Bool)
         fitsEntry.of_heap_eq (CertiLean.Runtime.State.heap_next_of_bindParams bound).1⟩,
       (fun _ member => nomatch member), (fun _ member => nomatch member),
       (fun _ _ member => nomatch member), KindedBounded.nil,
-      LiveSpines.of_enter f.parameterNamesNodup spined bound⟩
+      LivePaths.of_enter f.parameterNamesNodup spined bound⟩
     execution
 
-/-- Specialize the loop simulation to the original return rules. -/
-theorem closureCountedCallRunTails
-    (checkedProgramInput : program.input = certified.program)
+section
+
+variable (exits : Bool) (checkedProgramInput : program.input = certified.program)
     (applications : CountedApplicationsRefine runtime projectionIds code primitives.applyClosure 0)
     (resultsObjects :
       ∀ {closureValue : Runtime.Value} {values : List Runtime.Value}
         {state finalState : Runtime.State} {result : Runtime.Value},
         primitives.applyClosure closureValue values state finalState result → result.IsObject)
     (f : SelfTailCallee program runtime)
-    (baseContext_eq : f.callee.baseContext = resolved.context runtimeBoundary)
-    {paps : List Name}
+    (baseContext_eq : f.callee.baseContext = resolved.context runtimeBoundary) {paps : List Name}
     (codePointers :
       ∀ {g : Name}, g ∈ paps → ∀ {info : Direct.FunctionInfo}
         (source :
           PartialApplicationSourceFunction f.callee.directContext LP64ClightContext.context g info)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
-          code g = .pointer block Offset.zero)
-    (keep : Param .impure → Bool) {applies : Bool} {spines : List (FVarId × List Nat)}
+          code g = .pointer block Offset.zero) (keep : Param .impure → Bool) {applies : Bool}
+    {spines : List (FVarId × List Nat)}
+
+include checkedProgramInput applications resultsObjects f baseContext_eq paps codePointers keep
+    applies spines
+
+/--
+**The counted call of a self tail callee certified by the closure cases, to the closure blocks
+(claim level (1)).** Under the premises of `ClosureCasesReadyOn.startRunsAtExits` (the body of
+the self tail callee `f` certified by `ClosureCasesReadyOn … paps applies [] true spines` on the
+owned locals of the parameters that `keep` selects and no borrowed, tagged or shared local), every
+terminating run of the body under the closed calls of the module `[f.callee.declaration]` over
+`base`, entered with arguments of the parameter types bound in the frame
+`Source.Model.enter state`, from a state whose counts are in their range (`fitsEntry`), where the
+kept arguments are `ArgumentsReady` with closures (`entry`) and the arguments have the spines of
+`spines` (`spined`), to `result` in `bodyState`, is a `CountedClightCallRunAbove` of
+`f.callee.lowered.function` from headroom 0 to headroom 0 at the closure heap relation at `code`,
+from the caller worlds of every `above`, from `state` to `Source.Model.leave state bodyState` with
+`result`.
+
+It is `CountedClightCallRunAboveTo.of_closureCountedRecursiveAt` of
+`ClosureCasesReadyOn.closureCountedRecursiveAt` under the closed calls, whose returns are
+`ClosureCountedRecursiveWith.returnAt` and whose self tail calls restart by
+`SelfTailCallee.restartAt_of_callsPre` with the runs of `ClosureCasesReadyOn.startRunsAtExits`.
+For every program.
+-/
+theorem closureCountedCallRunTailsExits
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions f.callee
         paps applies [] true spines (fun _ => none)
         ((f.callee.declaration.params.toList.filter keep).map Param.fvarId) [] [] []
-        f.callee.code)
+        f.callee.code (fun _ _ _ _ => True) exits)
     {base : Source.CallRel (Runtime.model primitives)}
     (primitiveCalls :
       ∀ arguments state finalState result,
@@ -265,8 +272,20 @@ theorem closureCountedCallRunTails
       (GeneratedValueType · f.callee.declaration.type) 0 0
       (nonvoidEntries f.callee.declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result :=
-  closureCountedCallRunTailsExits false checkedProgramInput applications resultsObjects f baseContext_eq
-    codePointers keep ready primitiveCalls above entry spined fitsEntry typed bound execution
+  tailPathCalls (wide := false) exits checkedProgramInput applications resultsObjects f
+    baseContext_eq codePointers keep (fun h => nomatch h) ready primitiveCalls above entry
+    spined fitsEntry typed bound execution
+
+/-- Specialize the loop simulation to the original return rules. -/
+theorem closureCountedCallRunTails :
+    type_of% (closureCountedCallRunTailsExits (applies := applies) (spines := spines)
+        (functions := functions) (P := P) false checkedProgramInput applications resultsObjects f
+        baseContext_eq codePointers keep) :=
+  closureCountedCallRunTailsExits (applies := applies) (spines := spines)
+    (functions := functions) (P := P) false checkedProgramInput applications resultsObjects f
+    baseContext_eq codePointers keep
+
+end
 
 end ClosureCasesReadyOn
 

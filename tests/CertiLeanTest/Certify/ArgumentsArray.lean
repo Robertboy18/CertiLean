@@ -39,6 +39,19 @@ def countStrings (xs : Array String) : Nat := xs.size
 
 certilean countStrings
 
+/-- The string and its enclosing array are placed from their source data. -/
+theorem pairGraph (text : String) (fit : stringDataOffset + (text.utf8ByteSize + 1) < UInt64.size)
+    (pointers : Name → Value) : ArgumentGraph pointers (pairState text) := by
+  refine .array (.string .empty text fit) (by unfold Source.Model.CapacityFits; decide)
+    (by decide) ?_
+  intro v mem
+  obtain rfl := List.mem_singleton.mp mem
+  exact Nat.zero_lt_one
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms pairGraph countStrings.certified.refines_array_image
+
 /-- **The claim of `countStrings` under the assumption.** Certify states it although
 `countStrings.certified.refines_reached` exists, since the memories of that claim hold no array and
 `countStrings` takes one (`Tactic.Certify.Assumed.source`). -/

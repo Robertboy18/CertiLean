@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Simulation.Concrete.Closure.SpineEntry
+import CertiLean.Simulation.Concrete.Closure.PathLive
 
 /-!
 # Spine values of the live locals of a closure body
@@ -83,15 +83,14 @@ theorem LiveSpines.mono {spines : List (FVarId × List Nat)}
     (live : ∀ x, x ∈ owned' ∨ x ∈ borrowed' → x ∈ owned ∨ x ∈ borrowed)
     (holds : LiveSpines spines owned borrowed source) :
     LiveSpines spines owned' borrowed' source :=
-  fun x indices member isLive => holds x indices member (live x isLive)
+  LivePaths.mono (wide := false) live holds
 
 /-- `LiveSpines` holds at every state with the same heap and the same values of the locals. -/
 theorem LiveSpines.of_reads {spines : List (FVarId × List Nat)}
     {owned borrowed : List FVarId} {state later : CertiLean.Runtime.State}
     (heap_eq : later.heap = state.heap) (same : ∀ x, later.read x = state.read x)
     (holds : LiveSpines spines owned borrowed state) : LiveSpines spines owned borrowed later :=
-  fun x indices member live value read =>
-    (holds x indices member live value ((same x).symm.trans read)).of_heap_eq heap_eq
+  LivePaths.of_reads (wide := false) heap_eq same holds
 
 /-- A spine value stays one in a state that keeps every constructor object of the heap as it was,
 such as the state after the decrement of a shared local (`SharedValues.decrement`). -/
@@ -128,10 +127,8 @@ theorem LiveSpines.write {spines : List (FVarId × List Nat)}
     {value : CertiLean.Runtime.Value}
     (outside : ∀ x indices, (x, indices) ∈ spines → x.name ≠ fvarId.name)
     (holds : LiveSpines spines owned borrowed state) :
-    LiveSpines spines owned borrowed (state.write fvarId value) := by
-  intro x indices member live written read
-  rw [CertiLean.Runtime.State.read_write_of_name_ne _ _ _ _ (outside x indices member)] at read
-  exact (holds x indices member live written read).of_heap_eq (by rfl)
+    LiveSpines spines owned borrowed (state.write fvarId value) :=
+  LivePaths.write (wide := false) outside holds
 
 /-- **The projection of a recursive field.** The write of the object field that a projection reads
 at `index` from the value of a live local `objectId`, to a new borrowed local `fvarId` that has in
@@ -145,27 +142,8 @@ theorem LiveSpines.projection {spines : List (FVarId × List Nat)}
     (projection : CertiLean.Runtime.ObjectProjection index value state later result)
     (passes :
       ∀ indices, (fvarId, indices) ∈ spines → (objectId, indices) ∈ spines ∧ index ∈ indices) :
-    LiveSpines spines owned (fvarId :: borrowed) (later.write fvarId result) := by
-  have spine : ∀ indices, (fvarId, indices) ∈ spines → SpineConstructors indices state result :=
-    fun indices member =>
-      (holds objectId indices (passes indices member).1 source value read).projection
-        (passes indices member).2 projection
-  cases projection
-  intro x indices member live written found
-  rw [CertiLean.Runtime.State.read_write] at found
-  by_cases same : x.name = fvarId.name
-  · obtain rfl : x = fvarId := congrArg FVarId.mk same
-    rw [ite_eq_left rfl] at found
-    rw [← Option.some.inj found]
-    exact (spine indices member).of_heap_eq (by rfl)
-  · rw [ite_eq_right same] at found
-    have stillLive : x ∈ owned ∨ x ∈ borrowed := by
-      rcases live with inOwned | inBorrowed
-      · exact .inl inOwned
-      · rcases List.mem_cons.mp inBorrowed with equal | inRest
-        · exact absurd (congrArg FVarId.name equal) same
-        · exact .inr inRest
-    exact (holds x indices member stillLive written found).of_heap_eq (by rfl)
+    LiveSpines spines owned (fvarId :: borrowed) (later.write fvarId result) :=
+  LivePaths.projection (wide := false) holds source read projection passes
 
 /-- A nonpersistent increment of a live local keeps `LiveSpines` at the new owned copies. -/
 theorem LiveSpines.increment {spines : List (FVarId × List Nat)}
@@ -174,18 +152,8 @@ theorem LiveSpines.increment {spines : List (FVarId × List Nat)}
     (source : objectId ∈ owned ∨ objectId ∈ borrowed)
     (step : CertiLean.Runtime.Increment value count check false state later)
     (holds : LiveSpines spines owned borrowed state) :
-    LiveSpines spines (List.replicate count objectId ++ owned) borrowed later := by
-  intro x indices member live tag read
-  have stillLive : x ∈ owned ∨ x ∈ borrowed := by
-    rcases live with inOwned | inBorrowed
-    · rcases List.mem_append.mp inOwned with copy | inOwned
-      · rw [List.eq_of_mem_replicate copy]
-        exact source
-      · exact .inl inOwned
-    · exact .inr inBorrowed
-  exact (holds x indices member stillLive tag
-    ((CertiLean.Runtime.Increment.preserves_read _ _ _ _ _ _ step x).symm.trans
-      read)).increment step
+    LiveSpines spines (List.replicate count objectId ++ owned) borrowed later :=
+  LivePaths.increment (wide := false) source step holds
 
 /-- **The release of an owned local.** A synchronous release of the value of an owned local
 `objectId` of `OwnedLocalsReady` locals keeps `LiveSpines` at the other owned locals
@@ -197,15 +165,8 @@ theorem LiveSpines.release {spines : List (FVarId × List Nat)} {closures : Bool
     (member : objectId ∈ owned) (read : state.read objectId = some value)
     (release : CertiLean.Runtime.SynchronousRelease [value] state rest later)
     (holds : LiveSpines spines owned borrowed state) :
-    LiveSpines spines (owned.erase objectId) [] later := by
-  intro x indices inSpines live tag laterRead
-  have other : x ∈ owned.erase objectId := by
-    rcases live with inOwned | inBorrowed
-    · exact inOwned
-    · nomatch inBorrowed
-  have otherRead := (release.preserves_read x).symm.trans laterRead
-  exact SpineConstructors.release ready member read release other otherRead
-    (holds x indices inSpines (.inl (List.mem_of_mem_erase other)) tag otherRead)
+    LiveSpines spines (owned.erase objectId) [] later :=
+  LivePaths.release (wide := false) ready member read release holds
 
 /-- **A closure application.** Under `ApplicationsKeepFrameShapes`, an application of the owned
 closure `closure` to the values of the consumed owned locals `consumed` and erased values, which
@@ -229,19 +190,8 @@ theorem LiveSpines.applyClosure_erased {spines : List (FVarId × List Nat)}
     (kept : ∀ fvarId, finalState.read fvarId = state.read fvarId)
     (fresh : ∀ x indices, (x, indices) ∈ spines → x.name ≠ resultId.name)
     (holds : LiveSpines spines owned borrowed state) :
-    LiveSpines spines (resultId :: rest) [] (finalState.write resultId result) := by
-  intro x indices inSpines live tag written
-  have other : x ∈ rest := by
-    rcases live with inOwned | inBorrowed
-    · rcases List.mem_cons.mp inOwned with equal | inRest
-      · exact absurd (congrArg FVarId.name equal) (fresh x indices inSpines)
-      · exact inRest
-    · nomatch inBorrowed
-  rw [CertiLean.Runtime.State.read_write_of_name_ne _ _ _ _ (fresh x indices inSpines),
-    kept] at written
-  have inOwned : x ∈ owned := perm.mem_iff.mpr (by simp [other])
-  exact SpineConstructors.applyClosure_erased keeps ready perm read reads erased apply other
-    written (holds x indices inSpines (.inl inOwned) tag written)
+    LiveSpines spines (resultId :: rest) [] (finalState.write resultId result) :=
+  LivePaths.applyClosure_erased (wide := false) keeps ready perm read reads erased apply kept fresh holds
 
 /-- **The arguments of a call.** When every argument paired with a parameter that has positions
 `indices` in `spines'` is a live local with `indices` in `spines` (`passed`), the values of the
@@ -255,11 +205,8 @@ theorem ParametersSpines.of_liveSpines {primitives : CertiLean.Runtime.Primitive
     (passed : ∀ parameter argument, (parameter, argument) ∈ parameters.zip arguments →
       ∀ indices, (parameter.fvarId, indices) ∈ spines' →
         ∃ x, argument = .fvar x ∧ (x, indices) ∈ spines ∧ (x ∈ owned ∨ x ∈ borrowed)) :
-    ParametersSpines spines' state parameters values := by
-  intro parameter value zipped indices member
-  obtain ⟨argument, argumentZipped, evaluation⟩ := evaluated.exists_arg_of_mem_zip zipped
-  obtain ⟨x, rfl, inSpines, live⟩ := passed parameter argument argumentZipped indices member
-  exact holds x indices inSpines live value evaluation.fvar_read
+    ParametersSpines spines' state parameters values :=
+  ParameterPaths.of_livePaths (wide := false) holds evaluated passed
 
 /-- `spinesPassed spines' spines live parameters arguments`: every argument paired with a parameter
 that has positions `indices` in `spines'` is a local of `live` with `indices` in `spines`. It checks
@@ -301,6 +248,22 @@ theorem spinesPassed_sound {spines' spines : List (FVarId × List Nat)} {live : 
         | type _ impure => cases impure
       · exact spinesPassed_sound checked.2 parameter argument member indices inSpines
 
+/-- **The arguments of a call, by the check.** In a state with `LivePaths wide spines owned borrowed`,
+the values of arguments that pass `spinesPassed spines' spines (owned ++ borrowed)` have
+`ParameterPaths wide spines'` (`ParameterPaths.of_livePaths`, `spinesPassed_sound`). -/
+theorem ParameterPaths.of_spinesPassed {wide : Bool} {primitives : CertiLean.Runtime.Primitives}
+    {spines spines' : List (FVarId × List Nat)} {owned borrowed : List FVarId}
+    {state : CertiLean.Runtime.State} {parameters : List (Param .impure)}
+    {arguments : List (Arg .impure)} {values : List CertiLean.Runtime.Value}
+    (holds : LivePaths wide spines owned borrowed state)
+    (evaluated : EvalArgs (CertiLean.Runtime.model primitives) state arguments values)
+    (checked : spinesPassed spines' spines (owned ++ borrowed) parameters arguments = true) :
+    ParameterPaths wide spines' state parameters values :=
+  .of_livePaths holds evaluated fun parameter argument zipped indices member =>
+    let ⟨x, same, inSpines, live⟩ :=
+      spinesPassed_sound checked parameter argument zipped indices member
+    ⟨x, same, inSpines, List.mem_append.mp live⟩
+
 /-- **The arguments of a call, by the check.** In a state with `LiveSpines spines owned borrowed`,
 the values of arguments that pass `spinesPassed spines' spines (owned ++ borrowed)` have
 `ParametersSpines spines'` (`ParametersSpines.of_liveSpines`, `spinesPassed_sound`). -/
@@ -312,10 +275,7 @@ theorem ParametersSpines.of_spinesPassed {primitives : CertiLean.Runtime.Primiti
     (evaluated : EvalArgs (CertiLean.Runtime.model primitives) state arguments values)
     (checked : spinesPassed spines' spines (owned ++ borrowed) parameters arguments = true) :
     ParametersSpines spines' state parameters values :=
-  .of_liveSpines holds evaluated fun parameter argument zipped indices member =>
-    let ⟨x, same, inSpines, live⟩ :=
-      spinesPassed_sound checked parameter argument zipped indices member
-    ⟨x, same, inSpines, List.mem_append.mp live⟩
+  ParameterPaths.of_spinesPassed (wide := false) holds evaluated checked
 
 /-- `spinesProjected spines fvarId objectId index`: every list of positions that `fvarId` has in
 `spines` is one that `objectId` also has there and contains `index`. It checks the premise `passes`
@@ -406,7 +366,6 @@ theorem LiveSpines.of_enter {primitives : CertiLean.Runtime.Primitives}
     (bound : bindParams (CertiLean.Runtime.model primitives) parameters arguments
       (Source.Model.enter state) = some entryState) :
     LiveSpines spines owned borrowed entryState :=
-  .of_localsSpines (LocalsSpines.of_bindParams (start := Source.Model.enter state) nodup
-    (fun _ _ _ _ => rfl) spined rfl bound)
+  LivePaths.of_enter (wide := false) nodup spined bound
 
 end CertiLean.CompCert.V318.Concrete.Runtime

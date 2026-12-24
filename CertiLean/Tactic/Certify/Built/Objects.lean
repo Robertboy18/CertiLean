@@ -457,6 +457,24 @@ theorem recount (held : HeapHeld need code strings reserved allocation state mem
       unfold Memory.State.validBlock at valid ⊢
       rwa [Memory.State.nextBlock_store store]
 
+/-- The exact store that changes the count, for transporting extra payload properties. -/
+theorem exists_countStore (held : HeapHeld need code strings reserved allocation state memory)
+    {address : SourceAddress} {object : CertiLean.Runtime.HeapObject}
+    (found : state.heap address = some object) {before : Nat}
+    (single : object.header.references = .singleThreaded before) {count : Nat}
+    (positive : 0 < count) (bound : count < 2 ^ 31) :
+    ∃ laterMemory, memory.store .int32 (allocation.embedding address) 0
+        (.int (Int32.ofNat count).toUInt32) = some laterMemory ∧
+      HeapHeld need code strings reserved allocation
+        (state.replaceObject address (object.withReferences (.singleThreaded count)))
+        laterMemory := by
+  obtain ⟨laterMemory, store⟩ := memory.store_exists_of_validAccess .int32
+    (allocation.embedding address) 0 (.int (Int32.ofNat count).toUInt32)
+    ((held.objects address object found).counts.2.2 (by rw [single]; exact nofun))
+  exact ⟨laterMemory, store,
+    held.recount found (.inr ⟨before, count, single, rfl⟩)
+      ⟨positive, Int32.toInt_ofNat_of_lt (by omega)⟩ (show count + 0 < 2 ^ 31 from bound) store⟩
+
 /-- **From every held heap a later one gives an object any count of one thread**, when the object
 has such a count: the store of `lean_inc_ref_n` and of `lean_dec_ref`. No other block changes. -/
 theorem exists_count (held : HeapHeld need code strings reserved allocation state memory)
@@ -469,12 +487,8 @@ theorem exists_count (held : HeapHeld need code strings reserved allocation stat
       HeapHeld need code strings reserved allocation
         (state.replaceObject address (object.withReferences (.singleThreaded count)))
         laterMemory := by
-  obtain ⟨laterMemory, store⟩ := memory.store_exists_of_validAccess .int32
-    (allocation.embedding address) 0 (.int (Int32.ofNat count).toUInt32)
-    ((held.objects address object found).counts.2.2 (by rw [single]; exact nofun))
-  exact ⟨laterMemory, fun _ different => Memory.State.store_agreesAt_of_ne different store,
-    held.recount found (.inr ⟨before, count, single, rfl⟩)
-      ⟨positive, Int32.toInt_ofNat_of_lt (by omega)⟩ (show count + 0 < 2 ^ 31 from bound) store⟩
+  obtain ⟨laterMemory, store, after⟩ := held.exists_countStore found single positive bound
+  exact ⟨laterMemory, fun _ different => Memory.State.store_agreesAt_of_ne different store, after⟩
 
 end HeapHeld
 

@@ -36,6 +36,11 @@ def trusted(parts, rows):
     }
     if rejected:
         base["rejectedBindings"] = rejected
+    # Match the scope of CertiLeanCertify.run even when only one shard
+    # contains a separate proof for the closure world.
+    if any("localWorld" in r or "closureWorld" in r for r in rows):
+        base["callScope"] = ("Trusted call lists cover ordinary entries only. "
+                             "Additional closure world calls are excluded.")
     for key in ("natCompareBodies", "ofNatBodies", "onceBodies"):
         values = union(rows, key, () if key == "onceBodies" else externs)
         if values:

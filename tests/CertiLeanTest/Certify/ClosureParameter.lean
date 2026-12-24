@@ -354,7 +354,12 @@ def applyByte (f : Nat → UInt8) (a : Nat) : UInt8 := f a
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
+set_option certified.callerHeaps true in
 certilean applyByte
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms applyByte.certified.refines_placed
 
 /-- A closure application whose `UInt16` result is unboxed after it. -/
 def applyHalf (f : Nat → UInt16) (a : Nat) : UInt16 := f a

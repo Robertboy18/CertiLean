@@ -77,30 +77,9 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {primitives : Runtime.Primitives} {functions : Name → Option Clight.Function}
   {code : Name → Value}
 
-/--
-**The runs of the closed calls of a self tail callee certified by the closure cases, at every
-`exits`.** Let `program` be assembled from `certified` (`checkedProgramInput`), the closure
-applications of `primitives` refine the external call of `lean_apply_n` at `code` and headroom 0
-(`applications`) and return objects (`resultsObjects`), and `f` a self tail callee emitted in the
-context of the function section (`baseContext_eq`), at which `code` maps every function of `paps`
-to the block of its emitted C function (`codePointers`), whose body is certified by
-`ClosureCasesReadyOn … paps applies [] true spines … exits` on the owned locals of the parameters
-that `keep` selects, no borrowed local and no tagged or shared local, and whose name no primitive
-call of `base` answers (`primitiveCalls`). Then every closed call of the module
-`[f.callee.declaration]` over `base` (`Source.closedCall`), from a state where the arguments of the
-parameters that `keep` selects are `ArgumentsReady` with closures and the arguments have the spines
-of `spines` (`ParametersSpines`), is in `f.StartRunsAt` at every root frame of the declaration's
-type, with the entry premise of the counts at headroom 0 (`CountsReady 0`) and the closure blocks
-of `code`.
-
-A restart enters the body again from the counts at the jump (`CountsReady 0`), which give the
-counts of the entry in their range (`CountsFit.of_countsReady`). It is
-`SelfTailCallee.startRunsAt_of_restricted` at the calls themselves, whose body is
-`ClosureCasesReadyOn.closureCountedRecursiveExits` at the result relation `ResultRelationAt` of the
-counts and the closure blocks, with its returns by `ClosureCountedRecursiveWith.returnAt` and its
-self tail calls by `SelfTailCallee.restartAt_of_callsPre`. For every program.
--/
-theorem startRunsAtExits (exits : Bool)
+/-- Every restart preserves the tracked arguments. With checked switches
+the loop requires only the projected blocks of the initial frame. -/
+theorem startPathRuns {wide : Bool} (exits : Bool)
     (checkedProgramInput : program.input = certified.program)
     (applications : CountedApplicationsRefine runtime projectionIds code primitives.applyClosure 0)
     (resultsObjects :
@@ -117,6 +96,7 @@ theorem startRunsAtExits (exits : Bool)
         block, (clightModel program runtime).findSymbol source.identifier = some block →
           code g = .pointer block Offset.zero)
     (keep : Param .impure → Bool) {applies : Bool} {spines : List (FVarId × List Nat)}
+    (safe : wide = true → narrowSwitches spines f.callee.code = true)
     (ready :
       ClosureCasesReadyOn certified program runtime projectionIds P primitives functions f.callee
         paps applies [] true spines (fun _ => none)
@@ -132,7 +112,7 @@ theorem startRunsAtExits (exits : Bool)
         ∀ (reserved : Block → Prop) (rootMemory : Memory.State),
           CertiLean.Runtime.ArgumentsReady
               (keptArguments keep f.callee.declaration.params.toList arguments) state true →
-            ParametersSpines spines state f.callee.declaration.params.toList arguments →
+            ParameterPaths wide spines state f.callee.declaration.params.toList arguments →
             f.StartRunsAt [f.callee.declaration] ⟨fun _ _ => none, fun _ => none⟩
               (some ⟨reserved, rootMemory, f.callee.declaration.type⟩)
               (WithCounts 0 fun allocation state memory =>
@@ -147,17 +127,17 @@ theorem startRunsAtExits (exits : Bool)
     (pre := fun _ arguments state =>
       CertiLean.Runtime.ArgumentsReady
           (keptArguments keep f.callee.declaration.params.toList arguments) state true ∧
-        ParametersSpines spines state f.callee.declaration.params.toList arguments)
+        ParameterPaths wide spines state f.callee.declaration.params.toList arguments)
     (invariant := fun source =>
       CertiLean.Runtime.OwnedLocalsReady
           ((f.callee.declaration.params.toList.filter keep).map Param.fvarId) [] source true ∧
-        LiveSpines spines ((f.callee.declaration.params.toList.filter keep).map Param.fvarId) []
+        LivePaths wide spines ((f.callee.declaration.params.toList.filter keep).map Param.fvarId) []
           source)
     (restricted := fun R => R) (fun _ _ _ _ _ _ _ _ _ _ execution => execution)
     (fun _ _ _ _ _ held bound =>
       ⟨CertiLean.Runtime.OwnedLocalsReady.of_bindParamsKept keep f.parameterNamesNodup bound
           (held.1.of_heap_eq rfl rfl),
-        LiveSpines.of_enter f.parameterNamesNodup held.2 bound⟩)
+        LivePaths.of_enter f.parameterNamesNodup held.2 bound⟩)
     (relation := fun R continuation targetLocals rootAllocation =>
       ResultRelationAt
         (WithCounts 0 fun allocation state memory =>
@@ -171,7 +151,8 @@ theorem startRunsAtExits (exits : Bool)
   apply LocatedRecursiveWith.of_invariantPremises
   refine (LocatedRecursiveWith.invariant_iff_premise (by simp [invariantPremises])).mpr ?_
   refine LocatedRecursiveWith.of_entryPremises_imp ?_
-    ((ClosureCasesReadyOn.closureCountedRecursiveExits (R := R)
+    ((ClosureCasesReadyOn.pathExits (wide := wide)
+        (safe := fun h => ⟨safe h, rfl⟩) (R := R)
         checkedProgramInput resultsObjects baseContext_eq codePointers ready
         f.callee.returnTypesReady (closures := true)
         (fun _ => rfl) allocated (extra := []) applications
@@ -201,7 +182,7 @@ theorem startRunsAtExits (exits : Bool)
             (pre := fun _ arguments state =>
               CertiLean.Runtime.ArgumentsReady
                   (keptArguments keep f.callee.declaration.params.toList arguments) state true ∧
-                ParametersSpines spines state f.callee.declaration.params.toList arguments)
+                ParameterPaths wide spines state f.callee.declaration.params.toList arguments)
             runs
             (fun _ _ _ _ _ _ _ _ _ _ =>
               Simulation.Concrete.Heap.ParametersShaped.unclaimed _ _ _ fun _ _ => rfl)
@@ -219,7 +200,7 @@ theorem startRunsAtExits (exits : Bool)
                           (inst := (instBEqOfDecidableEq : BEq CertiLean.Runtime.Value))
                           evaluated moved value),
                     siteFact.1.1.2.1, siteFact.1.1.2.2.1, siteFact.1.1.2.2.2.1⟩,
-                ParametersSpines.of_spinesPassed siteFact.2.2.2.2.2 evaluated passed⟩))))
+                ParameterPaths.of_spinesPassed siteFact.2.2.2.2.2 evaluated passed⟩))))
   intro allocation sourceState targetMemory held premise member
   have first := held _ List.mem_cons_self
   have second := held _ (List.mem_cons_of_mem _ List.mem_cons_self)
@@ -231,6 +212,75 @@ theorem startRunsAtExits (exits : Bool)
       second.2⟩
   · exact first.2
   · exact absurd member List.not_mem_nil
+
+section
+
+variable (exits : Bool) (checkedProgramInput : program.input = certified.program)
+    (applications : CountedApplicationsRefine runtime projectionIds code primitives.applyClosure 0)
+    (resultsObjects :
+      ∀ {closureValue : Runtime.Value} {values : List Runtime.Value}
+        {state finalState : Runtime.State} {result : Runtime.Value},
+        primitives.applyClosure closureValue values state finalState result → result.IsObject)
+    (f : SelfTailCallee program runtime)
+    (baseContext_eq : f.callee.baseContext = resolved.context runtimeBoundary) {paps : List Name}
+    (codePointers :
+      ∀ {g : Name}, g ∈ paps → ∀ {info : Direct.FunctionInfo}
+        (source :
+          PartialApplicationSourceFunction f.callee.directContext LP64ClightContext.context g info)
+        block, (clightModel program runtime).findSymbol source.identifier = some block →
+          code g = .pointer block Offset.zero) (keep : Param .impure → Bool) {applies : Bool}
+    {spines : List (FVarId × List Nat)}
+
+include checkedProgramInput applications resultsObjects f baseContext_eq paps codePointers keep
+    applies spines
+
+/--
+**The runs of the closed calls of a self tail callee certified by the closure cases, at every
+`exits`.** Let `program` be assembled from `certified` (`checkedProgramInput`), the closure
+applications of `primitives` refine the external call of `lean_apply_n` at `code` and headroom 0
+(`applications`) and return objects (`resultsObjects`), and `f` a self tail callee emitted in the
+context of the function section (`baseContext_eq`), at which `code` maps every function of `paps`
+to the block of its emitted C function (`codePointers`), whose body is certified by
+`ClosureCasesReadyOn … paps applies [] true spines … exits` on the owned locals of the parameters
+that `keep` selects, no borrowed local and no tagged or shared local, and whose name no primitive
+call of `base` answers (`primitiveCalls`). Then every closed call of the module
+`[f.callee.declaration]` over `base` (`Source.closedCall`), from a state where the arguments of the
+parameters that `keep` selects are `ArgumentsReady` with closures and the arguments have the spines
+of `spines` (`ParametersSpines`), is in `f.StartRunsAt` at every root frame of the declaration's
+type, with the entry premise of the counts at headroom 0 (`CountsReady 0`) and the closure blocks
+of `code`.
+
+A restart enters the body again from the counts at the jump (`CountsReady 0`), which give the
+counts of the entry in their range (`CountsFit.of_countsReady`). It is
+`SelfTailCallee.startRunsAt_of_restricted` at the calls themselves, whose body is
+`ClosureCasesReadyOn.closureCountedRecursiveExits` at the result relation `ResultRelationAt` of the
+counts and the closure blocks, with its returns by `ClosureCountedRecursiveWith.returnAt` and its
+self tail calls by `SelfTailCallee.restartAt_of_callsPre`. For every program.
+-/
+theorem startRunsAtExits
+    (ready :
+      ClosureCasesReadyOn certified program runtime projectionIds P primitives functions f.callee
+        paps applies [] true spines (fun _ => none)
+        ((f.callee.declaration.params.toList.filter keep).map Param.fvarId) [] [] []
+        f.callee.code (fun _ _ _ _ => True) exits)
+    {base : Source.CallRel (Runtime.model primitives)}
+    (primitiveCalls :
+      ∀ arguments state finalState result,
+        ¬ base f.callee.declaration.name arguments state finalState result) :
+    ∀ name arguments state finalState result,
+      Source.closedCall (rt := Runtime.model primitives) [f.callee.declaration] base
+          Source.Model.enter Source.Model.leave name arguments state finalState result →
+        ∀ (reserved : Block → Prop) (rootMemory : Memory.State),
+          CertiLean.Runtime.ArgumentsReady
+              (keptArguments keep f.callee.declaration.params.toList arguments) state true →
+            ParametersSpines spines state f.callee.declaration.params.toList arguments →
+            f.StartRunsAt [f.callee.declaration] ⟨fun _ _ => none, fun _ => none⟩
+              (some ⟨reserved, rootMemory, f.callee.declaration.type⟩)
+              (WithCounts 0 fun allocation state memory =>
+                EmbeddedClosureHeapRelation allocation.embedding code state.heap memory)
+              primitives projectionIds name arguments state finalState result :=
+  startPathRuns (wide := false) exits checkedProgramInput applications resultsObjects f
+    baseContext_eq codePointers keep (fun h => nomatch h) ready primitiveCalls
 
 /--
 **The runs of the closed calls of a self tail callee certified by the closure cases.**
@@ -252,46 +302,15 @@ the closure blocks in the final world.
 
 It is `startRunsAtExits` at `exits := false`. For every program.
 -/
-theorem startRunsAt
-    (checkedProgramInput : program.input = certified.program)
-    (applications : CountedApplicationsRefine runtime projectionIds code primitives.applyClosure 0)
-    (resultsObjects :
-      ∀ {closureValue : Runtime.Value} {values : List Runtime.Value}
-        {state finalState : Runtime.State} {result : Runtime.Value},
-        primitives.applyClosure closureValue values state finalState result → result.IsObject)
-    (f : SelfTailCallee program runtime)
-    (baseContext_eq : f.callee.baseContext = resolved.context runtimeBoundary)
-    {paps : List Name}
-    (codePointers :
-      ∀ {g : Name}, g ∈ paps → ∀ {info : Direct.FunctionInfo}
-        (source :
-          PartialApplicationSourceFunction f.callee.directContext LP64ClightContext.context g info)
-        block, (clightModel program runtime).findSymbol source.identifier = some block →
-          code g = .pointer block Offset.zero)
-    (keep : Param .impure → Bool) {applies : Bool} {spines : List (FVarId × List Nat)}
-    (ready :
-      ClosureCasesReadyOn certified program runtime projectionIds P primitives functions f.callee
-        paps applies [] true spines (fun _ => none)
-        ((f.callee.declaration.params.toList.filter keep).map Param.fvarId) [] [] []
-        f.callee.code)
-    {base : Source.CallRel (Runtime.model primitives)}
-    (primitiveCalls :
-      ∀ arguments state finalState result,
-        ¬ base f.callee.declaration.name arguments state finalState result) :
-    ∀ name arguments state finalState result,
-      Source.closedCall (rt := Runtime.model primitives) [f.callee.declaration] base
-          Source.Model.enter Source.Model.leave name arguments state finalState result →
-        ∀ (reserved : Block → Prop) (rootMemory : Memory.State),
-          CertiLean.Runtime.ArgumentsReady
-              (keptArguments keep f.callee.declaration.params.toList arguments) state true →
-            ParametersSpines spines state f.callee.declaration.params.toList arguments →
-            f.StartRunsAt [f.callee.declaration] ⟨fun _ _ => none, fun _ => none⟩
-              (some ⟨reserved, rootMemory, f.callee.declaration.type⟩)
-              (WithCounts 0 fun allocation state memory =>
-                EmbeddedClosureHeapRelation allocation.embedding code state.heap memory)
-              primitives projectionIds name arguments state finalState result :=
-  startRunsAtExits false checkedProgramInput applications resultsObjects f baseContext_eq
-    codePointers keep ready primitiveCalls
+theorem startRunsAt :
+    type_of% (startRunsAtExits (applies := applies) (spines := spines)
+        (functions := functions) (P := P) false checkedProgramInput applications resultsObjects f
+        baseContext_eq codePointers keep) :=
+  startRunsAtExits (applies := applies) (spines := spines)
+    (functions := functions) (P := P) false checkedProgramInput applications resultsObjects f
+    baseContext_eq codePointers keep
+
+end
 
 end ClosureCasesReadyOn
 

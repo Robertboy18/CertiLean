@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Rows.IntBuilderFresh
+import CertiLean.EndToEnd.Closing.Counted.AfterStores
 import CertiLean.Tactic.Certify.Arithmetic.TotalRoute
 import CertiLean.EndToEnd.Contract.TablesCellInitial
 import CertiLean.Tactic.Certify.DropsInitialClaim
@@ -313,7 +314,7 @@ memory is that of the initial world with the statics, so the premise that they a
 def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List Once.Read)
     (statics : Array (Name × String)) (strings : List (Name × String)) (inputE : Expr) :
     TermElabM (Array (Name × Nat)) := do
-  let ns := context.f ++ `certified
+  let ns := context.recordE.constName!.getPrefix
   let reachedName := ns ++ `refines_reached
   let cellsName := ns ++ `refines_initial_cells
   if reads.isEmpty && statics.isEmpty then return #[]
@@ -346,7 +347,13 @@ def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List O
       (countedDoc ns context.f reachedName (ns ++ `cells))
     return (beats, cells)
   let some (beats, cells) ← bounded context.f attempt | return #[]
-  let costs := #[(cellsName, beats)]
+  let later := cellsName.appendAfter "_reached"
+  let cost ← bounded context.f (do
+    let proof ← mkAppM ``CountedClosedCellRuns.afterStores #[mkConst cellsName]
+    hooks.addTheorem later (← inferType proof) proof
+      s!"After the cell stores of `{cellsName}`, the tables remain warm and the call refines \
+        from every memory reached by placing closures and constructors and writing scalar fields.")
+  let costs := #[(cellsName, beats)] ++ cost.toArray.map (later, ·)
   -- Object-only builders admit a direct call from the memory after the cell stores.
   -- Reuse the checked cell typing and representation proofs without repeating initialization.
   let name := ns ++ `refines

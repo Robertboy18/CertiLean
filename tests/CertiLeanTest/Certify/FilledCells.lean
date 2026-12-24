@@ -18,7 +18,7 @@ hypothesis: certify evaluates the body of every initializer.
 
 * `insert` reads a cell in both arms of a `cases` on an object, one of them with a reset. The initializer
   of the cell reads a second one and calls a function of the module. Only the counted route takes it.
-  The function has a `cases`, which the evaluation does not take, so its claim has the hypothesis;
+  The evaluation takes a branch on a published list and reads its head;
 * `ofVar` builds an object from two cells, one of them an object around the value of a third one.
   The once route certifies it for the callers whose cells are warm, and the claim is added beside that
   one (`Tactic.Certify.withFilledCells`). Its initializers call `Int.ofNat` and build an object, so the
@@ -53,7 +53,13 @@ certilean insert
 example := fun value typed =>
   (insert.certified.refines value typed : HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 example := (insert.certified.refines_initial_cells :
-  CountedFilledCellRuns _ _ _ _ _ _ _ insert.certified.once_units _ _ _ _ _ _ _ _)
+  EvaluatedStaticRuns _ _ _ _ insert.certified.initializer_plan _ _ insert.certified.once_units
+    _ _ _ _ (AfterCells.tables _ _ _ _ _ _ _ _ _ _ false false false))
+
+/-- The same refinement without the evaluation conjunct, to exercise the report of
+the remaining hypothesis separately from the generated, unconditional claim. -/
+theorem beforeReplay : type_of% insert.certified.refines_initial_cells.1 :=
+  insert.certified.refines_initial_cells.1
 
 /-- Linear sums. -/
 inductive Sum where
@@ -94,18 +100,20 @@ run_meta
 /-! ## Reports -/
 
 -- The report reads the claim from the filled cells, since the principal claims of both functions have a
--- premise on the caller. It states no premise, and for `insert` the cells in the field of its own.
+-- premise on the caller. Both claims now have source runs.
 run_meta
   let env ← getEnv
   let initial (f : Name) := f ++ `certified ++ `refines_initial_cells
-  for (f, cells) in [(``insert, 2), (``ofVar, 0)] do
+  for f in [``insert, ``ofVar] do
     let added ← certificates f
     let selected := CertiLeanCertify.claimTheorem env (f ++ `certified ++ `refines) (some added)
     let claim := CertiLeanCertify.reportedTheorem env selected added
     unless claim == initial f do throwError "{f}: the report reads {claim}"
     unless (CertiLeanCertify.claimReport env claim).1 == some #[] do throwError "{f}: premises"
     let run := CertiLeanCertify.initializersRun env claim
-    unless run.size == cells && run.all f.isPrefixOf do throwError "{f}: initializers {run}"
+    unless run.isEmpty do throwError "{f}: initializers {run}"
+  unless CertiLeanCertify.initializersRun env ``beforeReplay ==
+      #[``insert ++ `_closed_2, ``insert ++ `_closed_3] do throwError "wrong initializer order"
   -- Without the claim among the added names, the report states the claim of the once route.
   let refines := ``ofVar.certified.refines
   unless CertiLeanCertify.reportedTheorem env refines #[] == refines &&
@@ -121,15 +129,15 @@ run_meta
 /--
 info:   refines claim: CertiLeanTest.Certify.FilledCells.ofVar.certified.refines
     refines premise: OnceStatics.Warm caller
-  initialCells claim: CertiLeanTest.Certify.FilledCells.insert.certified.refines_initial_cells
+  initialCells claim: CertiLeanTest.Certify.FilledCells.beforeReplay
     initialCells initializers run: the claim is for the terminating source runs of the initializers of CertiLeanTest.Certify.FilledCells.insert._closed_2, CertiLeanTest.Certify.FilledCells.insert._closed_3, which certify does not show to terminate
 -/
 #guard_msgs in
 run_meta
   let env ← getEnv
   let claims := [("refines", ``ofVar.certified.refines),
-    ("initialCells", ``insert.certified.refines_initial_cells),
-    ("evaluatedCells", ``ofVar.certified.refines_initial_cells)]
+    ("initialCells", ``beforeReplay),
+    ("evaluatedCells", ``insert.certified.refines_initial_cells)]
   let entry : CertiLeanCertify.Entry := {
     name := ``ofVar, externs := #[], others := #[]
     verdict := .certified {
@@ -140,7 +148,7 @@ run_meta
   let rows ← ofExcept ((entry.json false).getObjValAs? (Array Json) "listedClaims")
   let runs := rows.map fun row =>
     ((row.getObjValAs? String "role").toOption, (row.getObjValAs? (Array String) "initializersRun").toOption)
-  let cells := (CertiLeanCertify.initializersRun env ``insert.certified.refines_initial_cells).map toString
+  let cells := (CertiLeanCertify.initializersRun env ``beforeReplay).map toString
   unless cells.size == 2 && runs ==
       #[(some "refines", none), (some "initialCells", some cells), (some "evaluatedCells", none)] do
     throwError "the rows: {runs}"

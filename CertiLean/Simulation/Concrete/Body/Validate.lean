@@ -569,17 +569,9 @@ section ByteComparisons
 
 attribute [local instance high] EmitC.Utf8.Name.bytesBEq
 
-/-- The check of a `let` of a call of the target `index` of the call table, followed by `next`, in
-the function `caller` under the emitter context `directContext`: the
-value is the full application of the target's name, and the `let` is not a self tail call (the
-callee may be the current function); the target's identifier is
-not a parameter or variable of the caller; the arguments are variables with the parameter types
-of the target's function and of every declaration of `P` with that name; the `let`'s type emits
-to a Surface C type translating to the function's return type; and the emitter's function table
-calls the name as an ordinary global (`CallTarget.checkOrdinary`) or as a standard extern
-(`CallTarget.checkExtern`). The names are compared by the UTF-8 bytes of their components
-(`EmitC.Utf8.Name.bytesBEq`). -/
-def BodyModule.checkCallAt
+/-- The shared call check. The client must justify the argument setup accepted by
+`accept` separately, for the call mode found in the emitter's function table. -/
+def BodyModule.checkCallUsing (accept : Direct.FunctionInfo → List (Arg .impure) → Bool)
     (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
     (module : BodyModule program functions) (P : List (Decl .impure))
     (directContext : Direct.Context) (caller : Clight.Function) (index : Nat)
@@ -604,7 +596,7 @@ def BodyModule.checkCallAt
                         clightTypeBEq returnType target.function.returnType &&
                         CallParameterTypes.checkModule directContext P name
                           arguments.toList &&
-                        arguments.toList.all isVariableArgument &&
+                        accept info arguments.toList &&
                         match info.callMode with
                         | .ordinary => target.checkOrdinary P name declaration.type info
                         | .standardExtern cName =>
@@ -616,6 +608,24 @@ def BodyModule.checkCallAt
           | none => false
       | none => false
   | _ => false
+
+/-- The check of a `let` of a call of the target `index` of the call table, followed by `next`, in
+the function `caller` under the emitter context `directContext`: the
+value is the full application of the target's name, and the `let` is not a self tail call (the
+callee may be the current function); the target's identifier is
+not a parameter or variable of the caller; the arguments are variables with the parameter types
+of the target's function and of every declaration of `P` with that name; the `let`'s type emits
+to a Surface C type translating to the function's return type; and the emitter's function table
+calls the name as an ordinary global (`CallTarget.checkOrdinary`) or as a standard extern
+(`CallTarget.checkExtern`). The names are compared by the UTF-8 bytes of their components
+(`EmitC.Utf8.Name.bytesBEq`). -/
+def BodyModule.checkCallAt
+    (profile : BodyProfile program runtime projectionIds runtimeHeader primitives)
+    (module : BodyModule program functions) (P : List (Decl .impure))
+    (directContext : Direct.Context) (caller : Clight.Function) (index : Nat)
+    (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
+  module.checkCallUsing (fun _ args => args.all isVariableArgument) profile P directContext
+    caller index declaration next
 
 /-- `BodyModule.checkCallAt` in the generated function of `callee`, under its emitter context. -/
 def BodyModule.checkCall
@@ -1335,36 +1345,33 @@ theorem BodyProfile.checkSetters_sound
       valueShape (fun both => by rw [both] at reference; cases reference) nextReady
   · cases checked
 
-/-- **The facts of a checked call.** A `let` of a call that passes `BodyModule.checkCallAt` in the
-function `caller` under the emitter context `directContext` is a
-call of a module declaration (`CallLet`) with variable arguments of the parameter types and the
-result type of the declarations of `P` with its name, or a call of a modeled extern
-(`ExternCallLet`) with variable arguments of those parameter types, extern steps of the
-primitives and the result type of the extern: every `motive` that follows from both holds. -/
-theorem BodyModule.checkCallAt_elim
+/-- A checked call has the selected target, argument and result types, and passes
+the client's setup test on the very function information used by the emitter. -/
+theorem BodyModule.checkCallUsing_elim
+    {accept : Direct.FunctionInfo → List (Arg .impure) → Bool}
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
     {module : BodyModule program functions} {index : Nat}
     {directContext : Direct.Context} {caller : Clight.Function}
     {declaration : LetDecl .impure} {next : Code .impure} {motive : Prop}
-    (checked : module.checkCallAt profile P directContext caller index declaration next = true)
+    (checked : module.checkCallUsing accept profile P directContext caller index declaration next = true)
     (ordinary :
       ∀ call : CallLet program directContext caller functions declaration,
         CallParameterTypes.checkModule directContext P call.name call.arguments.toList =
             true →
-          (∀ argument ∈ call.arguments.toList, argument ≠ .erased) →
+          accept call.info call.arguments.toList = true →
           CallResultType.checkModule P call.name declaration.type = true → motive)
     (extern :
       ∀ call :
           ExternCallLet program directContext caller functions declaration,
         CallParameterTypes.checkModule directContext P call.name call.arguments.toList =
             true →
-          (∀ argument ∈ call.arguments.toList, argument ≠ .erased) →
+          accept call.info call.arguments.toList = true →
           (∀ arguments state finalState result,
             primitives.call call.name arguments state finalState result →
               Source.Model.Prim call.name arguments state finalState result) →
           CallResultType.checkExtern P call.name declaration.type = true → motive) :
     motive := by
-  unfold BodyModule.checkCallAt at checked
+  unfold BodyModule.checkCallUsing at checked
   rw [EmitC.Utf8.Name.bytesBEq_eq] at checked
   split at checked
   · rename_i name arguments valueShape
@@ -1380,11 +1387,6 @@ theorem BodyModule.checkCallAt_elim
             obtain ⟨⟨⟨⟨⟨⟨⟨named, _⟩, absent⟩, argumentTypes⟩, returnTypes⟩,
               parameterTypes⟩, variables⟩, modeChecked⟩ := checked
             have named : target.name = name := beq_iff_eq.mp named
-            have variables : ∀ argument ∈ arguments.toList, argument ≠ .erased := by
-              intro argument member erased
-              have isVariable := List.all_eq_true.mp variables argument member
-              rw [erased] at isVariable
-              cases isVariable
             have resultEmission : Direct.ofImpureType declaration.type = .ok resultSurfaceType := by
               unfold Direct.ofImpureType
               rw [emitted]
@@ -1495,6 +1497,45 @@ theorem BodyModule.checkCallAt_elim
     · cases checked
   · cases checked
 
+/-- **The facts of a checked call.** A `let` of a call that passes `BodyModule.checkCallAt` in the
+function `caller` under the emitter context `directContext` is a
+call of a module declaration (`CallLet`) with variable arguments of the parameter types and the
+result type of the declarations of `P` with its name, or a call of a modeled extern
+(`ExternCallLet`) with variable arguments of those parameter types, extern steps of the
+primitives and the result type of the extern: every `motive` that follows from both holds. -/
+theorem BodyModule.checkCallAt_elim
+    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
+    {module : BodyModule program functions} {index : Nat}
+    {directContext : Direct.Context} {caller : Clight.Function}
+    {declaration : LetDecl .impure} {next : Code .impure} {motive : Prop}
+    (checked : module.checkCallAt profile P directContext caller index declaration next = true)
+    (ordinary :
+      ∀ call : CallLet program directContext caller functions declaration,
+        CallParameterTypes.checkModule directContext P call.name call.arguments.toList =
+            true →
+          (∀ argument ∈ call.arguments.toList, argument ≠ .erased) →
+          CallResultType.checkModule P call.name declaration.type = true → motive)
+    (extern :
+      ∀ call :
+          ExternCallLet program directContext caller functions declaration,
+        CallParameterTypes.checkModule directContext P call.name call.arguments.toList =
+            true →
+          (∀ argument ∈ call.arguments.toList, argument ≠ .erased) →
+          (∀ arguments state finalState result,
+            primitives.call call.name arguments state finalState result →
+              Source.Model.Prim call.name arguments state finalState result) →
+          CallResultType.checkExtern P call.name declaration.type = true → motive) :
+    motive := by
+  have vars {args : List (Arg .impure)} (h : args.all isVariableArgument = true) :
+      ∀ a ∈ args, a ≠ .erased := by
+    intro a member eq
+    subst a
+    exact Bool.false_ne_true (List.all_eq_true.mp h _ member)
+  exact BodyModule.checkCallUsing_elim
+    (accept := fun _ args => args.all isVariableArgument) checked
+    (fun call types h => ordinary call types (vars h))
+    (fun call types h => extern call types (vars h))
+
 /-- `BodyModule.checkCallAt_elim` in the generated function of `callee`. -/
 theorem BodyModule.checkCall_elim
     {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
@@ -1527,7 +1568,7 @@ theorem BodyModule.checkCall_isTailCall_eq_false
     {declaration : LetDecl .impure} {next : Code .impure}
     (checked : module.checkCall profile P callee index declaration next = true) :
     Direct.isTailCall callee.directContext (.let declaration next) = false := by
-  unfold BodyModule.checkCall BodyModule.checkCallAt at checked
+  unfold BodyModule.checkCall BodyModule.checkCallAt BodyModule.checkCallUsing at checked
   split at checked
   · split at checked
     · split at checked

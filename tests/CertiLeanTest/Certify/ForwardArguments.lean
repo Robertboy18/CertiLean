@@ -63,6 +63,16 @@ info: "List.all.certified.refines_reached_assumed | (some #[]) | #[] | #[CertiLe
 #guard_msgs in
 #assert_axioms List.all.certified.refines_reached_assumed
 
+/--
+info: "List.all.certified.refines_counted_paths | (some #[]) | #[] | #[]"
+-/
+#guard_msgs in
+#eval assumedText ``List.all.certified.refines_counted_paths
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms List.all.certified.refines_counted_paths
+
 /-- The claims of the certified function whose refinement theorem is `refines` that the report
 lists beside the one it reads, `claimTheorem`, with the premises of each (`listedRoles`,
 `listedPremises`): of the principal claim, the claim the report reads and the claim from argument

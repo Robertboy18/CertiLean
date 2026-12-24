@@ -31,4 +31,21 @@ run_cmd do
 
 #assert_axioms runFirst.certified.callee.CertiLeanTest.Certify.SharedWorld.runSecond.refines_world
 
+-- A previously checked program suffices, including the boxed function and
+-- excluding the scalar signature. Its ordinary certificate remains available.
+run_cmd do
+  let first := ``runFirst
+  let names ← liftTermElabM <| RouteWorld.localClaims first (first ++ `localWorld)
+    (first ++ `certified.refines)
+  unless names.contains ``runSecond && names.contains (Compiler.LCNF.mkBoxedName ``testZero) &&
+      !names.contains ``testZero do
+    throwError "unexpected local closure domain {names}"
+  let info ← getConstInfo (first ++ `localWorld.program_runs)
+  unless info.type.getForallBody.isAppOf ``CertiLean.EndToEnd.CountedStaticReachedRunsAt &&
+      info.type.getUsedConstants.contains ``CertiLean.CompCert.V318.Concrete.Runtime.codePointerMap &&
+      !info.type.getUsedConstants.contains ``CertiLean.EndToEnd.RouteForeignClosuresAt do
+    throwError "unexpected local run claim"
+
+#assert_axioms runFirst.localWorld.refines_world runFirst.localWorld.program_runs
+
 end CertiLeanTest.Certify.SharedWorld

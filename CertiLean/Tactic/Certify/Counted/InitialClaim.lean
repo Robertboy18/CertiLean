@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Counted.Initial
 import CertiLean.EndToEnd.Closing.Counted.Trees
+import CertiLean.EndToEnd.Closing.Counted.Placement
 import CertiLean.Tactic.Certify.Module
 
 /-!
@@ -35,10 +36,19 @@ route:
   `refines_reached` holds there with the memory invariant derived under that restriction of the
   construction histories; from any other memory the claim is `refines`. At object signatures
   (`treeParameters`), `refines_trees` constructs the caller memory and arguments for every
-  forest of buildable trees.
+  forest of buildable trees. With `certified.callerHeaps` (enabled in the CLI),
+  `refines_placed` also permits caller allocations of
+  opaque objects with count stores among the constructors and closures.
 -/
 
-namespace CertiLean.Tactic.Certify.Counted
+namespace CertiLean.Tactic.Certify
+
+register_option certified.callerHeaps : Bool := {
+  defValue := false
+  descr := "also construct caller heaps for counted entries, as in the certify CLI"
+}
+
+namespace Counted
 
 open Lean Meta Elab
 open Lean.Compiler.LCNF
@@ -137,7 +147,22 @@ def addClaims (hooks : Module.Hooks) (refinesName : Name) (scalar : Bool) (input
       `Closing.Input.emptyInitialWorld`). From any other memory the claim is `{refinesName}`, \
       under `CountsReady 0` at the entry."
   let claims := #[(refinesName, counted), (initialName, initial), (reachedName, reached)]
-  return claims ++ (← addTrees hooks reachedName foundE ``CountedReachedRuns.treeRuns)
+  let claims := claims ++ (← addTrees hooks reachedName foundE ``CountedReachedRuns.treeRuns)
+  unless certified.callerHeaps.get (← getOptions) do return claims
+  -- The reached corollary supplies the exact source model and constant runtime
+  -- of each entry head. Apply the placement lemma to the original counted proof.
+  let #[program, runtimeMap, ids, prims, _, fn, decl, body, _] := reachedType.getAppArgs
+    | throwError "counted: unexpected reached claim {reachedType}"
+  let .lam _ _ (.lam _ _ runtime _) _ := runtimeMap
+    | throwError "counted: expected a constant runtime map"
+  let name := ns ++ `refines_placed
+  let value := mkAppN (mkConst ``PlacedRuns.of_counted)
+    #[program, runtime, ids, prims, fn, decl, body, mkConst refinesName]
+  let cost ← hooks.addTheorem name (← inferType value) value
+    s!"The counted claim `{refinesName}` from every `CountedPlacement`, including fresh \
+      blocks of opaque objects initialized by count stores between constructor and closure \
+      placements. At other memories `{refinesName}` requires `CountsReady 0`."
+  return claims.push (name, cost)
 
 /-- The name of the counted claim among the theorems `theorems` of the counted route for the
 function whose refinement theorem is `refinesName`: `counted` beside it when the route added that
@@ -146,4 +171,6 @@ def countedName (refinesName : Name) (theorems : Array (Name × Nat)) : Name :=
   let counted := refinesName.getPrefix ++ `counted
   if theorems.any (·.1 == counted) then counted else refinesName
 
-end CertiLean.Tactic.Certify.Counted
+end Counted
+
+end CertiLean.Tactic.Certify

@@ -1,26 +1,31 @@
-
 <h1 class="page-title">Get started</h1>
-<p class="page-sub">Build the library, check its axioms, and run the checker on a module of your own.</p>
-<h2>Building and checking</h2>
-<p>The toolchain is the one in <a href="{{blob:lean-toolchain}}"><code>lean-toolchain</code></a> (Lean 4.37.0), which elan picks up.</p>
-<div class="code"><div class="pre-label">bash</div><pre><code># the library
-lake build
-# the regression tests (CertiLeanTest)
-lake test
-# the axiom audit: only propext, Classical.choice and Quot.sound
-lake env lean audit/Axioms.lean
-# a verdict and the theorems for each function of &lt;Module&gt;
-lake exe certify &lt;Module&gt;
-# try a module from Lean itself
-lake exe certify --json --blockers Init.Data.Nat.Basic</code></pre></div>
-<p>Run these from the repository root. The checker looks in the working directory, then <code>tests/</code>, then the pinned Lean toolchain’s <code>src/lean/</code>.</p>
-<p><code>lake exe certify --json &lt;Module&gt;</code> prints the report as JSON. With <code>--strict</code> it exits with 1 when a function isn't certified or the trust policy names anything beyond the three axioms. The library is <code>import CertiLean</code>, and the assembly package is <code>import CertiLeanAsm</code>.</p>
-<h2>Contributing</h2>
-<p>The <a href="roadmap.html">roadmap</a> lists the open work, each item with a check that says it's done, and good first tasks. <a href="{{blob:CONTRIBUTING.md}}"><code>CONTRIBUTING.md</code></a> has the rules for people and <a href="{{blob:AGENTS.md}}"><code>AGENTS.md</code></a> the same rules for coding agents, which are very welcome here.</p>
-<h2>The assembly package</h2>
-<p>The assembly package builds on its own, against this library and a copy of CompCert4Lean (<a href="{{blob:Asm/README.md}}"><code>Asm/README.md</code></a>). CompCert4Lean isn't part of the repository: get it from <a href="https://github.com/fanlong/compcert4lean">its authors</a>, and <a href="{{blob:Asm/PORTING.md}}"><code>Asm/PORTING.md</code></a> gives the porting instructions recorded with that release.</p>
-<h2>AI usage</h2>
-<p>CertiLean was built with heavy use of LLM coding agents, directed by me. Every proof of the library and of the assembly package is checked by Lean's kernel, with no axioms beyond <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. A few tests declare axioms or skip the kernel's check on purpose, to test that certify catches them. What the kernel doesn't check is listed in <a href="{{blob:docs/TRUST.md}}">docs/TRUST.md</a>.</p>
+<p class="page-sub">Build CertiLean, prove a first theorem and inspect a real module.</p>
+<h2>Build the library</h2>
+<p>With Git and <a href="https://github.com/leanprover/elan">elan</a> installed, run the commands below. The <a href="{{blob:lean-toolchain}}">toolchain file</a> selects Lean {{block:lean}}. Tests and assembly packages are separate builds.</p>
+<div class="code"><pre><code>git clone https://github.com/Robertboy18/CertiLean.git
+cd CertiLean
+lake build</code></pre></div>
+<h2>Check a function</h2>
+<p>Save this as <code>First.lean</code> in the repository root.</p>
+<div class="code"><pre><code>import CertiLean
+
+def addOne (x : UInt32) : UInt32 := x + 1
+
+certilean addOne
+#print axioms addOne.certified.total</code></pre></div>
+<div class="code"><pre><code>lake env lean First.lean</code></pre></div>
+<p>The command generates a theorem for all inputs. <a href="index.html#example">Compare the Lean, intermediate code, C and theorem.</a></p>
+<h2>Check a module</h2>
+<div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Nat.Basic</code></pre></div>
+<p>Replace <code>Init.Data.Nat.Basic</code> with your module. The report gives each function’s theorems or its remaining blockers. The checker searches the working directory, <code>tests/</code> and the pinned toolchain’s Lean sources. Use <code>--strict</code> to fail when a function lacks a certificate or the trust policy allows further axioms.</p>
+<h2>Run the tests and axiom audit</h2>
+<div class="code"><pre><code>lake test
+lake env lean audit/Axioms.lean</code></pre></div>
+<p>For assembly, follow the separate instructions for <a href="{{blob:Asm/README.md}}">CompCert4Lean</a> or <a href="{{blob:MetaAsm/README.md}}">Meta’s Lean CompCert</a>. The <a href="assembly.html">assembly guide</a> explains which evidence each route takes.</p>
+<h2>Contribute a proof</h2>
+<p>Choose an open problem on the <a href="roadmap.html">roadmap</a> or find a blocker shared by several functions in the <a href="progress.html">census</a>. <a href="{{blob:CONTRIBUTING.md}}">CONTRIBUTING.md</a> and <a href="{{blob:AGENTS.md}}">AGENTS.md</a> describe how to check a change.</p>
+<h2>How I built CertiLean</h2>
+<p>I used coding agents extensively. Lean checks the generated proofs. Our audit permits <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The <a href="{{blob:docs/TRUST.md}}">trust inventory</a> lists the modeling assumptions and the extra trust required for native execution.</p>
 <h2>License</h2>
 <p>The library and the assembly package are Apache-2.0, copyright Robert Joseph George. The twelve files under <code>CertiLean/CompCert/V318</code> that transcribe CompCert's dual-licensed definitions are LGPL-3.0-or-later. Two files of the package adapt CompCert4Lean code under CompCert's INRIA Non-Commercial License Agreement, so they are under that agreement too: <code>Asm/CertiLeanAsm/ClightAsm.lean</code> (a proof of <code>Driver/Compiler.lean</code>) and <code>Asm/CertiLeanAsm/Entry/Switch.lean</code> (the switch compilation of <code>Prototype/RuntimeHelpers.lean</code>), for educational, research or evaluation use only.</p>
 <p>Building the assembly package needs CompCert4Lean, whose LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for its compiler passes, so that build is also for educational, research or evaluation use only. <a href="{{blob:NOTICE}}">NOTICE</a> lists the files under each license and credits CompCert, CompCert4Lean and Lean.</p>

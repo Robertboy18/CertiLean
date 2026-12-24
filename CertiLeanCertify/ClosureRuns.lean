@@ -168,7 +168,9 @@ in its last argument, a statement about the module of its function (`EndToEnd.Af
 definition is unfolded; its other arguments are about the whole program. -/
 def closureRuns? (type : Expr) : MetaM (Option ClosureRuns) := do
   forallTelescope (← unfoldedClaim type) fun binders conclusion => do
-    let after := conclusion.isAppOf ``CertiLean.EndToEnd.FilledCellRuns ||
+    -- Every assignment and static-plan variant keeps the same continuation last.
+    let after := conclusion.isApp && conclusion.appArg!.isAppOf ``CertiLean.EndToEnd.AfterCells.closures ||
+      conclusion.isAppOf ``CertiLean.EndToEnd.FilledCellRuns ||
       conclusion.isAppOf ``CertiLean.EndToEnd.EvaluatedCellRuns
     let conclusion := if after then conclusion.appArg! else conclusion
     let stated := (← if after then unfoldDefinition? conclusion else pure none).getD conclusion

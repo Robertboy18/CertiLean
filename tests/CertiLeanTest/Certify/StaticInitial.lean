@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLean.Tactic.Certify.Route.World
 import CertiLeanCertify.ClosureRuns
 import CertiLeanCertify.Report
 
@@ -93,7 +94,12 @@ certilean adders
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
+set_option certified.callerHeaps true in
 certilean applied
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms applied.certified.refines_graph
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
@@ -206,6 +212,10 @@ open CertiLeanCertify in
 run_meta
   let env ← getEnv
   let premises (claim : Name) := (claimReport env claim).1
+  -- The graph supplies the static label and the argument layout. A call through
+  -- a closure supplied by the caller still needs the certificate for its body.
+  unless premises ``applied.certified.refines_graph == some #[nestedClosuresPremise] do
+    throwError "expected exactly the incoming closure premise on the graph claim"
   for (f, calls, held) in [(``kinds, #[], false), (``adders, #[], true),
       (``applied, #[nestedClosuresPremise], true)] do
     let ns := f ++ `certified
@@ -261,5 +271,20 @@ run_meta
   unless theorems == #[``adders.certified.refines, statics].map toString &&
       (entry.line.splitOn s!", {statics} ").length == 2 do
     throwError "{theorems}\n{entry.line}"
+
+-- A checked plan supplies placement for the same world. The ordinary claim
+-- remains open to callbacks outside this world and keeps its premise.
+run_cmd Elab.Command.liftTermElabM do
+  let ns := ``applied ++ `localWorld
+  discard <| RouteWorld.localClaims ``applied ns ``applied.certified.refines
+  RouteWorld.staticClaim ns ``applied.certified.refines_initial_statics
+  let env ← getEnv
+  let premises := fun n => (CertiLeanCertify.claimReport env n).1
+  unless premises (ns ++ `program_runs) == some #["StaticValues.PlacedAt caller"] &&
+      premises (ns ++ `static_runs) == some #[] &&
+      premises ``applied.certified.refines_initial_statics == some #[CertiLeanCertify.nestedClosuresPremise] do
+    throwError "unexpected static world premises"
+
+#assert_axioms applied.localWorld.static_runs
 
 end CertiLeanTest.Certify.StaticInitial

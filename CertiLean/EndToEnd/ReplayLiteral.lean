@@ -7,6 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.ReplayArray
 import CertiLean.EndToEnd.ReplayNat
 import CertiLean.EndToEnd.ReplayName
+import CertiLean.Contract.Platform
 import CertiLean.Contract.String.DecEq
 import CertiLean.Contract.String.Byte
 import CertiLean.Contract.String.Memcmp
@@ -563,20 +564,14 @@ theorem Leaf.unique {m b m' m''} (h : Leaf m b m') (h' : Leaf m b m'') : m' = m'
 model fixes the target, independently of the host running the checker. The unit
 argument is boxed zero. This call leaves memory unchanged. -/
 private def platformBits : Operation where
-  rule vs m v m' := vs = [.long (taggedWord 0)] ∧
-    v = .long (taggedWord (RuntimeLimits.lean64.wordBytes * 8)) ∧ m' = m
+  rule := PlatformBits
   unique := by
     rintro _ _ _ _ _ _ ⟨_, rfl, rfl⟩ ⟨_, rfl, rfl⟩
     exact ⟨rfl, rfl⟩
   check _ vs m := do
     if unit : vs = [.long (taggedWord 0)] then
-      return ⟨(.long (taggedWord (RuntimeLimits.lean64.wordBytes * 8)), m), unit, rfl, rfl⟩
+      return ⟨platformBitsModel RuntimeLimits.lean64.wordBytes m, unit, rfl, rfl⟩
     else none
-
-private def platformBitsExternal :=
-  let obj := RuntimeHeaderClight.objectPointerType LP64ClightContext.context
-  ToClight.externalFunction LP64ClightContext.context "lean_system_platform_nbits"
-    (ToClight.externalSignature [obj] obj Clight.defaultCallingConvention)
 
 private def nonNumericOperation (ef : Clight.ExternalFunction) : Option Operation :=
   if ef = LiteralCallExecution.stringExternal LP64ClightContext.context then some stringAlloc
@@ -609,7 +604,7 @@ private def nonNumericOperation (ef : Clight.ExternalFunction) : Option Operatio
     some (stringPair (stringCmp orderingCode true))
   else if ef = stringCharExternal "lean_string_push" then some stringPush
   else if ef = stringCharExternal "lean_string_posof" then some positionOf
-  else if ef = platformBitsExternal then some platformBits
+  else if ef = platformBitsEntry.external then some platformBits
   else wideBoxOperation ef <|> arrayOperation ef
 
 private def operation (ef : Clight.ExternalFunction) : Option Operation :=

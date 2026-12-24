@@ -338,7 +338,7 @@ theorem BodyModule.checkCallAt_notTail {runtimeHeader : Program.HeaderBoundary}
     {index : Nat} {declaration : LetDecl .impure} {next : Code .impure}
     (checked : module.checkCallAt profile P directContext caller index declaration next = true) :
     Direct.isTailCall directContext (.let declaration next) = false := by
-  unfold BodyModule.checkCallAt at checked
+  unfold BodyModule.checkCallAt BodyModule.checkCallUsing at checked
   split at checked
   · split at checked
     · split at checked

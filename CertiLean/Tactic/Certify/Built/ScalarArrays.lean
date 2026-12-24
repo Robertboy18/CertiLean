@@ -93,16 +93,14 @@ open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 
-/-- **The block of a scalar array.** From every memory, `malloc` of the size of the array, the
-stores of `lean_alloc_sarray` (the count 1, the header with the tag 248 and the size of an element,
-the size and the capacity) and a store of each byte give a memory that keeps every older block. The
-new block has these contents, its count can be written, and it has the header that a release
-reads. -/
-theorem exists_scalarArrayBlock (memory : Memory.State) {elementBytes size capacity : Nat}
+/-- The scalar block also gives byte writers its capacity, allocation prefix and permissions when the element width is one. -/
+theorem exists_scalarArrayStorage (memory : Memory.State) {elementBytes size capacity : Nat}
     {bytes : List UInt8} (element : elementBytes < 128)
     (room : bytes.length ≤ elementBytes * capacity)
     (fits : 24 + elementBytes * capacity < 2 ^ 64) :
-    ∃ laterMemory, ObjectAllocationMemory memory laterMemory ∧
+    ∃ laterMemory, (elementBytes = 1 → ByteSpace laterMemory memory.nextBlock capacity ∧
+        ByteOwner laterMemory memory.nextBlock capacity) ∧
+      ObjectAllocationMemory memory laterMemory ∧
       DecRef.CountAt laterMemory memory.nextBlock Offset.zero 1 ∧
       laterMemory.validAccess .int32 memory.nextBlock 0 .writable = true ∧
       SpecialHeader .scalarArray laterMemory memory.nextBlock ∧
@@ -193,8 +191,22 @@ theorem exists_scalarArrayBlock (memory : Memory.State) {elementBytes size capac
       (Memory.State.nextBlock_malloc malloc)
   have headerRead : last.load .int32 memory.nextBlock 4 = some (.int header) :=
     half (index := 1) rfl (by decide)
-  refine ⟨last, ⟨?_, ?_, frontier⟩, half (index := 0) rfl (by decide), ?_, ⟨?_, ?_, ?_⟩,
+  refine ⟨last, ?_, ⟨?_, ?_, frontier⟩, half (index := 0) rfl (by decide), ?_, ⟨?_, ?_, ?_⟩,
     full (index := 0) rfl (by decide), fun index byte found => ?_⟩
+  · rintro rfl
+    rw [Nat.one_mul] at fits word freeable
+    refine ⟨⟨⟨0, headerRead⟩, full (index := 1) rfl (by decide), fits⟩,
+      word, freeable, ?_⟩
+    have write : last.rangePermission .current memory.nextBlock (-8)
+        (Int.ofNat (24 + 1 * capacity)) .writable = true :=
+      kept (fun later => later.rangePermission .current memory.nextBlock (-8) _ .writable = true)
+        (fun _ _ _ _ _ holds store => (Memory.State.rangePermission_store store ..).trans holds)
+        ((Memory.State.rangePermission_store malloc ..).trans
+          (memory.allocate_rangePermission (-8) _ .writable))
+    rw [Nat.one_mul] at write
+    exact last.rangePermission_of_subrange _ _ _ _ 0 _ _ write
+      (Int.le_trans (by decide : (-8 : Int) ≤ 0) (Int.natCast_nonneg _)) (by decide)
+      (Int.le_refl _) (Int.natCast_nonneg _)
   · exact kept (fun later => memory.PreservesExistingBlocks later)
       (fun _ _ _ _ _ holds store => holds.store fresh store)
       (Memory.State.malloc_preservesExistingBlocks malloc)
@@ -239,18 +251,38 @@ theorem exists_scalarArrayBlock (memory : Memory.State) {elementBytes size capac
     simp only [Memory.encode, Memory.injectBytes, Memory.bytesOfNat_uint8, List.map_cons,
       List.map_nil, Memory.decode_byte]
 
+/-- **The block of a scalar array.** From every memory, `malloc` of the size of the array, the
+stores of `lean_alloc_sarray` (the count 1, the header with the tag 248 and the size of an element,
+the size and the capacity) and a store of each byte give a memory that keeps every older block. The
+new block has these contents, its count can be written, and it has the header that a release
+reads. -/
+theorem exists_scalarArrayBlock (memory : Memory.State) {elementBytes size capacity : Nat}
+    {bytes : List UInt8} (element : elementBytes < 128)
+    (room : bytes.length ≤ elementBytes * capacity)
+    (fits : 24 + elementBytes * capacity < 2 ^ 64) :
+    ∃ laterMemory, ObjectAllocationMemory memory laterMemory ∧
+      DecRef.CountAt laterMemory memory.nextBlock Offset.zero 1 ∧
+      laterMemory.validAccess .int32 memory.nextBlock 0 .writable = true ∧
+      SpecialHeader .scalarArray laterMemory memory.nextBlock ∧
+      laterMemory.load .int64 memory.nextBlock 8 = some (.long (UInt64.ofNat size)) ∧
+      ∀ index byte, bytes[index]? = some byte →
+        laterMemory.load .int8Unsigned memory.nextBlock (Int.ofNat (24 + index)) =
+          some (.int byte.toUInt32) := by
+  obtain ⟨m, _, rest⟩ := exists_scalarArrayStorage memory (size := size) element room fits
+  exact ⟨m, rest⟩
+
 open CertiLean.Source.Model (ScalarKind)
 
-/-- **From every held heap a later one has one more scalar array**, with elements of `elementBytes`
-bytes, any bytes and any capacity whose size fits in 64 bits: the object of
-`lean_alloc_sarray` after the stores of its elements. Every older block is kept. -/
-theorem HeapHeld.exists_scalarArrayWithContents {need : RouteNeeds} {strings : Prop} {code : Lean.Name → Value}
+/-- Place a scalar array, retaining the storage evidence needed for a later byte write. -/
+theorem HeapHeld.exists_scalarArrayStorage {need : RouteNeeds} {strings : Prop} {code : Lean.Name → Value}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory : Memory.State} (held : HeapHeld need code strings reserved allocation state memory)
     {elementBytes size capacity : Nat} {bytes : List UInt8} (element : elementBytes < 128)
     (length : bytes.length = elementBytes * size) (room : size ≤ capacity)
     (fits : 24 + elementBytes * capacity < 2 ^ 64) :
-    ∃ laterMemory, memory.PreservesExistingBlocks laterMemory ∧
+    ∃ laterMemory, (elementBytes = 1 → ByteSpace laterMemory memory.nextBlock capacity ∧
+        ByteOwner laterMemory memory.nextBlock capacity) ∧
+      memory.PreservesExistingBlocks laterMemory ∧
       HeapHeld need code strings reserved allocation.extend
         (state.allocate ⟨⟨.singleThreaded 1, 248, elementBytes⟩,
           .scalarArray elementBytes size capacity bytes⟩).1 laterMemory ∧
@@ -260,9 +292,9 @@ theorem HeapHeld.exists_scalarArrayWithContents {need : RouteNeeds} {strings : P
           some (.int byte.toUInt32) := by
   have inside : bytes.length ≤ elementBytes * capacity :=
     length ▸ Nat.mul_le_mul_left elementBytes room
-  obtain ⟨laterMemory, allocated, count, writable, header, sized, read⟩ :=
-    exists_scalarArrayBlock memory (size := size) element inside fits
-  refine ⟨laterMemory, allocated.1, ?_, sized, read⟩
+  obtain ⟨laterMemory, storage, allocated, count, writable, header, sized, read⟩ :=
+    Runtime.exists_scalarArrayStorage memory (size := size) element inside fits
+  refine ⟨laterMemory, storage, allocated.1, ?_, sized, read⟩
   exact (held.place (object := ⟨⟨.singleThreaded 1, 248, elementBytes⟩,
       .scalarArray elementBytes size capacity bytes⟩) ⟨Nat.one_pos, rfl, .inl rfl, element, room, length⟩
     (fun _ _ _ => nofun) allocated
@@ -296,6 +328,26 @@ theorem HeapHeld.exists_scalarArrayWithContents {need : RouteNeeds} {strings : P
           exact sized
         · intro i x found
           exact Memory.State.floatElements read i x found }).2
+
+/-- **From every held heap a later one has one more scalar array**, with elements of `elementBytes`
+bytes, any bytes and any capacity whose size fits in 64 bits: the object of
+`lean_alloc_sarray` after the stores of its elements. Every older block is kept. -/
+theorem HeapHeld.exists_scalarArrayWithContents {need : RouteNeeds} {strings : Prop} {code : Lean.Name → Value}
+    {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+    {memory : Memory.State} (held : HeapHeld need code strings reserved allocation state memory)
+    {elementBytes size capacity : Nat} {bytes : List UInt8} (element : elementBytes < 128)
+    (length : bytes.length = elementBytes * size) (room : size ≤ capacity)
+    (fits : 24 + elementBytes * capacity < 2 ^ 64) :
+    ∃ laterMemory, memory.PreservesExistingBlocks laterMemory ∧
+      HeapHeld need code strings reserved allocation.extend
+        (state.allocate ⟨⟨.singleThreaded 1, 248, elementBytes⟩,
+          .scalarArray elementBytes size capacity bytes⟩).1 laterMemory ∧
+      laterMemory.load .int64 memory.nextBlock 8 = some (.long (UInt64.ofNat size)) ∧
+      ∀ index byte, bytes[index]? = some byte →
+        laterMemory.load .int8Unsigned memory.nextBlock (Int.ofNat (24 + index)) =
+          some (.int byte.toUInt32) := by
+  obtain ⟨m, _, rest⟩ := held.exists_scalarArrayStorage element length room fits
+  exact ⟨m, rest⟩
 
 /-- **From every held heap a later one has one more scalar array**, with elements of `elementBytes`
 bytes, any bytes and any capacity whose size fits in 64 bits: the object of

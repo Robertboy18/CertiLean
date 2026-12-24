@@ -21,8 +21,8 @@ function takes. `stated` prints the lines of the plain report for these claims.
 * `nanoseconds` takes a pair and reads a once cell. The principal claim of its decision is from the
   filled cells of an initial memory, which holds no pair of a caller. The report puts the claim at
   any memory first and lists that one as `start`.
-* `labelled` is on the ground route, whose claim is only from the start of the program. No other
-  claim exists, so the premise says it. `greeting` takes a borrowed number, which is no object: it
+* `labelled` keeps its claim at startup and gains one after the caller allocates the array.
+  Only the startup claim has the premise. `greeting` takes a borrowed number, which is no object: it
   keeps its claim from the start without a premise.
 * `firstOf` takes a value of a type variable. It keeps its claim at the reached memories, with the
   domain `reachedValues`. `applyAt` takes a function value and a number, and has both domains.
@@ -217,6 +217,23 @@ info: first refines, read refines
 #guard_msgs in
 #eval stated ``labelled
 
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms labelled.certified.refines labelled.certified.refines_caller
+
+/--
+info: first refines_caller, read refines_caller
+  scope: EndToEnd.dispatcher after caller allocations extending the initialized world, with all o...
+  general claim: CertiLeanTest.Certify.ReportedClaim.labelled.certified.refines
+    general scope: EndToEnd.dispatcher at the initial memory
+  built claim: CertiLeanTest.Certify.ReportedClaim.labelled.certified.refines_built
+    built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
+    built premise: StaticValues.PlacedAt caller
+    built scope: generated-main data runtime with the assumed big-number, Nat arithmetic, Int ari...
+-/
+#guard_msgs in
+#eval stated ``labelled `refines_caller
+
 /-- The nanoseconds of a time in seconds and nanoseconds. -/
 def nanoseconds (time : Int × Int) : Int := time.1 * 1000000000 + time.2
 
@@ -224,19 +241,19 @@ def nanoseconds (time : Int × Int) : Int := time.1 * 1000000000 + time.2
 #guard_msgs (drop warning, all) in
 certilean nanoseconds
 
+-- The stores supply the warm cells. Keep both general claims with their premises.
 /--
-info: first refines, read refines_reached
-  premise: OnceStatics.Warm caller
+info: first refines_initial_cells, read refines_initial_cells_reached
   domain: reachedNumbers: a Nat that the function takes is below 2^63 and an Int from -2^31 to 2^...
   scope: generated-main data runtime with the assumed big-number contracts and the Int arithmetic...
-  reached: ClosureStaticReached
-  other memories: CountsReady entry
-  refines claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines
-    refines premise: OnceStatics.Warm caller
-    refines premise: CountsReady entry
-    refines premise: countedBigArguments caller arguments
-  start claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines_initial_cells
-    start scope: generated-main data runtime with the assumed big-number contracts and the Int ar...
+  general claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines
+    general premise: OnceStatics.Warm caller
+    general premise: CountsReady entry
+    general premise: countedBigArguments caller arguments
+    general scope: generated-main data runtime with the assumed big-number contracts and the Int ...
+  generalReached claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines_reached
+    generalReached premise: OnceStatics.Warm caller
+    generalReached scope: generated-main data runtime with the assumed big-number contracts and t...
   built claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines_built
     built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
     built premise: OnceStatics.Warm caller
@@ -244,5 +261,15 @@ info: first refines, read refines_reached
 -/
 #guard_msgs in
 #eval stated ``nanoseconds `refines_initial_cells
+
+/-- An enum selects between two kinds of graph objects. -/
+def objects (b : Bool) (_ : match b with | true => Array Nat | false => String) : Unit := ()
+
+/-- One branch needs a task, which the graph construction cannot supply. -/
+def withTask (b : Bool) (_ : match b with | true => String | false => Task Nat) : Unit := ()
+
+run_meta do
+  unless ← graphArguments ``objects do throwError "expected both branches to admit graphs"
+  if ← graphArguments ``withTask then throwError "a task escaped the graph argument check"
 
 end CertiLeanTest.Certify.ReportedClaim

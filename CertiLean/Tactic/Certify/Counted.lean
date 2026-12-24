@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EndToEnd.Closing.Counted.ClosurePlacement
 import CertiLean.Tactic.Certify.AppliedModule
 import CertiLean.Tactic.Certify.Counted.Docs
 
@@ -1149,8 +1150,21 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         function in `clightModel` of {programText} and the runtime \
         {runtimeText} of {programText} at the \
         code map `code`, whose result has the generated type of the declaration's result type."
-    return { increments, premise := premiseText,
-             theorems := theorems.push (context.refinesName, refines) }
+    let claims := theorems.push (context.refinesName, refines)
+    unless certified.callerHeaps.get (← getOptions) &&
+        conclusion.isAppOfArity ``ModuleEntryClosureCountedReachedRefines 10 do
+      return { increments, premise := premiseText, theorems := claims }
+    -- Keep the entire telescope of the original module, including its call relation
+    -- and code map. Only the construction of the caller memory changes.
+    let binders := fixed ++ keeps?.toArray ++ applyPremises ++ pointers
+    let placed := mkAppN (mkConst ``ModuleEntryClosureCountedReachedRefines.placed)
+      (conclusion.getAppArgs.push (mkAppN (mkConst context.refinesName) binders))
+    let value ← mkLambdaFVars binders placed
+    let name := context.refinesName.appendAfter "_placed"
+    let cost ← hooks.addTheorem name (← inferType value) value
+      s!"The closure claim `{context.refinesName}` from counted placements, including fresh \
+        opaque blocks. Callees and code pointers have the original obligations."
+    return { increments, premise := premiseText, theorems := claims.push (name, cost) }
 
 /-- The impure body `code` after its leading partial applications. -/
 def afterPaps : Code .impure → Code .impure
