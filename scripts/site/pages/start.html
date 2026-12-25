@@ -1,5 +1,5 @@
 <h1 class="page-title">Get started</h1>
-<p class="page-sub">Build CertiLean, prove a first theorem and inspect a real module.</p>
+<p class="page-sub">Let’s check the C for a small Lean function.</p>
 <h2>Build the library</h2>
 <p>With Git and <a href="https://github.com/leanprover/elan">elan</a> installed, run the commands below. The <a href="{{blob:lean-toolchain}}">toolchain file</a> selects Lean {{block:lean}}. Tests and assembly packages are separate builds.</p>
 <div class="code"><pre><code>git clone https://github.com/Robertboy18/CertiLean.git
@@ -11,19 +11,22 @@ lake build</code></pre></div>
 
 def addOne (x : UInt32) : UInt32 := x + 1
 
+example : addOne 4294967295 = 0 := by decide
+
 certilean addOne
+#check addOne.certified.total
 #print axioms addOne.certified.total</code></pre></div>
 <div class="code"><pre><code>lake env lean First.lean</code></pre></div>
-<p>The command generates a theorem for all inputs. <a href="index.html#example">Compare the Lean, intermediate code, C and theorem.</a></p>
+<p>The <code>example</code> proves wraparound at one input in Lean. Look for <code>TotalCorrect</code> in the output of <code>#check</code>. That theorem covers the compiled call in Clight for every <code>UInt32</code>. The last line lists the axioms the proof depends on. <a href="index.html#example">Compare the Lean, intermediate code, C and theorem.</a></p>
 <h2>Check a module</h2>
-<div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Nat.Basic</code></pre></div>
-<p>Replace <code>Init.Data.Nat.Basic</code> with your module. The report gives each function’s theorems or its remaining blockers. The checker searches the working directory, <code>tests/</code> and the pinned toolchain’s Lean sources. Use <code>--strict</code> to fail when a function lacks a certificate or the trust policy allows further axioms.</p>
+<div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Array.Basic</code></pre></div>
+<p>Find <a href="{{name:Array.allDiff}}"><code>Array.allDiff</code></a> in the report and look at <code>premises</code>. Then try replacing <code>Init.Data.Array.Basic</code> with your own module. The report gives each function’s theorems or its remaining blockers. The checker searches the working directory, <code>tests/</code> and the pinned toolchain’s Lean sources. Use <code>--strict</code> to fail when a function lacks a certificate or the trust policy allows further axioms.</p>
 <h2>Run the tests and axiom audit</h2>
 <div class="code"><pre><code>lake test
 lake env lean audit/Axioms.lean</code></pre></div>
 <p>For assembly, follow the separate instructions for <a href="{{blob:Asm/README.md}}">CompCert4Lean</a> or <a href="{{blob:MetaAsm/README.md}}">Meta’s Lean CompCert</a>. The <a href="assembly.html">assembly guide</a> explains which evidence each route takes.</p>
 <h2>Contribute a proof</h2>
-<p>Choose an open problem on the <a href="roadmap.html">roadmap</a> or find a blocker shared by several functions in the <a href="progress.html">census</a>. <a href="{{blob:CONTRIBUTING.md}}">CONTRIBUTING.md</a> and <a href="{{blob:AGENTS.md}}">AGENTS.md</a> describe how to check a change.</p>
+<p>If you find a function we can’t handle, I’d love to see a small example in a GitHub issue. If you’d like to work on a proof, pick an open problem on the <a href="roadmap.html">roadmap</a> or find a blocker shared by several functions in the <a href="progress.html">census</a>. <a href="{{blob:CONTRIBUTING.md}}">CONTRIBUTING.md</a> and <a href="{{blob:AGENTS.md}}">AGENTS.md</a> describe how to check a change.</p>
 <h2>How I built CertiLean</h2>
 <p>I used coding agents extensively. Lean checks the generated proofs. Our audit permits <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The <a href="{{blob:docs/TRUST.md}}">trust inventory</a> lists the modeling assumptions and the extra trust required for native execution.</p>
 <h2>License</h2>

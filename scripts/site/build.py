@@ -220,7 +220,7 @@ class Build:
     def roadmap(self):
         title, html = self.render("docs/ROADMAP.md")
         body = (f'<h1 class="page-title">{esc(title or "Roadmap")}</h1>\n'
-                f'<p class="page-sub">What\'s left, and where to start.</p>\n<div class="roadmap">{html}</div>')
+                f'<p class="page-sub">What would it take to verify Lean’s compiler for every program in a supported language?</p>\n<div class="roadmap">{html}</div>')
         self.add("roadmap.html", "Roadmap", body)
 
     def compare(self):
@@ -233,7 +233,7 @@ class Build:
             raise ValueError("figures: " + "; ".join(problems))
         title, html = self.render("docs/COMPARISON.md", images=images)
         body = (f'<h1 class="page-title">{esc(title or "Comparison")}</h1>\n'
-                f'<p class="page-sub">Where CertiRocq, LeanExe and CertiLean start and end their proofs.</p>\n{html}')
+                f'<p class="page-sub">Which compiler passes does each proof cover? Follow the arrows from source to target in each diagram.</p>\n{html}')
         self.add("compare.html", "Comparison", body)
 
     def progress(self, out):
@@ -241,13 +241,14 @@ class Build:
         parts = ['<h1 class="page-title">Init and Std coverage</h1>',
                  f'<p class="page-sub">Lean {esc(self.lean)} · {self.census_link()} · {esc(day(self.census_date))}</p>',
                  f"<p><strong>{n('green')} of {n('names')} eligible functions are green "
-                 f"({self.site.pct('green', 'names')}).</strong> We count each function once, "
+                 f"({self.site.pct('green', 'names')}).</strong> Of the green and assumed results, "
+                 f"<a href='#level3'>{n('level3')} reach the Lean definition</a>. We count each function once, "
                  f"even when the checker proves several theorems about it.</p>",
                  '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
                  '<p><a href="names-A.html">Find a function</a> · <a href="#areas">Browse by area</a> · '
                  '<a href="#graph">See dependencies</a> · <a href="census.tsv">Download the census</a></p>',
                  '<h2 id="categories">Reading the results</h2>', self.categories_table(), self.green_conditions(),
-                 f"<p>The list spans {n('modules')} modules, with {n('unmeasured')} eligible names unmeasured. "
+                 f"<p>The census spans {n('modules')} modules. The reports omit {n('unmeasured')} eligible names. "
                  f"The <a href=\"never.html\">{n('never')} exclusions</a> each have a reason and do not enter "
                  "the percentages.</p>"]
         parts += self.assumptions_section()
