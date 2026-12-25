@@ -1,7 +1,7 @@
 {
  "census": "39cf94151c35be0f71e78e97f35c570cc5a0fbea",
  "date": "2026-12-24",
- "commit": "d6bb191f758519336a8f8fdd49dd85a6384b68fb",
+ "commit": "ce276fd0419f6b88dfb9a8e73516d015d609cc0c",
  "lean": "4.37.0",
  "decide": "audit/decide/results.json"
 }
