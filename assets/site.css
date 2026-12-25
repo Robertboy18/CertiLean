@@ -267,3 +267,20 @@ table.areas td:last-child { font-size: 13px; }
   .history li { grid-template-columns: 3.5em 1fr; }
   .history li div { padding-left: 14px; }
 }
+
+.pipeline { margin: 1.6em 0; }
+.pipeline figcaption { text-align: left; margin-bottom: 1em; }
+.pipeline .stages { display: grid; grid-template-columns: repeat(4,1fr); text-align: center; font-weight: 600; font-size: 15px; }
+.pipeline .stages span { padding: 6px 0; background: var(--panel); }
+.pipeline [aria-hidden="true"]:not(.stages) { position: relative; height: 3px; background: currentColor; margin-block: 18px 12px; }
+.pipeline .span-ir { margin-left: 37.5%; width: 25%; color: var(--once); }
+.pipeline .span-source { margin-left: 12.5%; width: 50%; color: var(--accent); }
+.pipeline .span-asm { margin-left: 12.5%; width: 75%; color: #844a94; }
+.pipeline [class^="span-"]::before, .pipeline [class^="span-"]::after { content: ""; position: absolute; top: 50%; }
+.pipeline [class^="span-"]::before { width: 9px; height: 9px; border-radius: 50%; background: currentColor; transform: translate(-50%,-50%); }
+.pipeline [class^="span-"]::after { right: 0; border: 6px solid transparent; border-right: none; border-left: 10px solid currentColor; transform: translate(2px,-50%); }
+.pipeline p { margin: 0; font-size: 16px; }
+.pipeline .span-ir + p strong { color: #305e8c; }
+.pipeline .span-source + p strong { color: var(--accent-strong); }
+.pipeline .span-asm + p strong { color: #723c80; }
+@media (max-width: 540px) { .pipeline .stages { font-size: 13px; } }

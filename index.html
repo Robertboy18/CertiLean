@@ -29,7 +29,7 @@
 <span class="kw">def</span> addOne (x : UInt32) : UInt32 := x + <span class="nu">1</span>
 
 certilean addOne</code></pre></div>
-<p class="say"><code>certilean addOne</code> generates a theorem about the compiled function. See the <a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/tests/CertiLeanTest/Certify/Calls.lean">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
+<p class="say"><code>certilean addOne</code> generates a theorem about the compiled function. See the <a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/tests/CertiLeanTest/Certify/Calls.lean">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
   <span class="kw">let</span> _x.1 := <span class="nu">1</span>;
   <span class="kw">let</span> _x.2 := UInt32.add x _x.1;
   <span class="kw">return</span> _x.2</code></pre></div><p class="say">Impure LCNF is the last intermediate form before C. Here it makes the call to <code>UInt32.add</code> explicit.</p></div><div class="panel p3"><div class="code"><pre><code><span class="kw">LEAN_EXPORT</span> <span class="kw">uint32_t</span> l_addOne(<span class="kw">uint32_t</span> v_x_1_){
@@ -50,14 +50,22 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
       (<span class="kw">fun</span> a =&gt; addOne a) :=
   addOne.certified.total runtime</code></pre></div><p class="say">The Clight call terminates and returns the word for <code>addOne a</code> for every <code>UInt32</code>. That includes the wraparound case.</p></div></div></div>
 
-<p>The theorem in the last tab covers every <code>UInt32</code>. That’s what makes the result useful. Any property you prove about <code>addOne</code>’s return value now applies to the corresponding result in our model of the C code.</p>
+<h2 id="proofs">Which part of the compiler did we check?</h2>
+<p>Imagine a buggy optimization changed <code>x + 1</code> to <code>x + 2</code>. The C could agree perfectly with the optimized program and still give the wrong answer. So where does the proof start?</p>
 
-<h2 id="proofs">What exactly did we verify?</h2>
-<p>By the time Lean emits C, the compiler has already optimized the program and inserted reference counting operations. We can start a proof at that intermediate program, called <em>impure LCNF</em>, or go back to the original definition.</p>
-<p>For <code>addOne</code> we get the stronger result. Lean checks a proof that the call in Clight, our model of C, terminates and returns the value of the original function. For many other functions the proof starts at impure LCNF, so the earlier optimizations remain outside its scope.</p>
+<figure class="pipeline">
+<figcaption>Each line spans the part covered by one kind of proof. C refers to the Clight model of the emitted code.</figcaption>
+<div class="stages" aria-hidden="true"><span>Lean source</span><span>Compiler IR</span><span>C</span><span>Assembly</span></div>
+<div class="span-ir" aria-hidden="true"></div>
+<p><strong>Compiler IR → C</strong> checks that C can follow an execution of Lean’s final intermediate representation, called impure LCNF. The optimizer has already run, so this proof could miss the bug.</p>
+<div class="span-source" aria-hidden="true"></div>
+<p><strong>Lean source → C</strong> rules out that bug. For <code>addOne</code>, the <a href="#example">theorem above</a> says the Clight call terminates and returns the Lean result for every <code>UInt32</code>.</p>
+<div class="span-asm" aria-hidden="true"></div>
+<p><strong>Lean source → assembly</strong> goes further for selected calls. For <a href="assembly.html"><code>identity 7</code></a>, the only behavior in the x86-64 model is to terminate with an empty trace and return <code>7</code>. Assembling and linking the binary are still outside that proof.</p>
+</figure>
 
 <section id="census" aria-label="Coverage">
-<p>Of the <a href="progress.html"><data value="11470" data-k="names">11,470</data> eligible functions in Init and Std</a>, <strong><data value="842" data-k="level3">842</data></strong> have a proof that reaches the Lean definition. For selected calls we can also prove what the resulting <a href="assembly.html">x86-64 assembly</a> returns.</p>
+<p>Of the <a href="progress.html"><data value="11470" data-k="names">11,470</data> eligible functions in Init and Std</a>, <strong><data value="842" data-k="level3">842</data></strong> have a Lean source → C proof. The green count includes other <a href="how.html#proof-scope">kinds of certificates</a>. Assembly proofs are tracked separately.</p>
 <details class="more"><summary>Full breakdown by proof conditions</summary>
 <div class="stats"><div class="stat "><div class="n"><data value="9841" data-k="green">9,841</data></div><div class="l">Green</div></div><div class="stat open"><div class="n"><data value="115" data-k="assumed">115</data></div><div class="l">Under registered assumptions</div></div><div class="stat open"><div class="n"><data value="45" data-k="initializers">45</data></div><div class="l">Awaiting initializer proofs</div></div><div class="stat open"><div class="n"><data value="496" data-k="conditional">496</data></div><div class="l">Other conditions remain</div></div><div class="stat left"><div class="n"><data value="973" data-k="red">973</data></div><div class="l">No certificate</div></div><div class="stat "><div class="n"><data value="0" data-k="unmeasured">0</data></div><div class="l">Missing from reports</div></div></div><p>Of the green functions, <data value="3120" data-k="given">3,120</data> require callbacks supplied by the caller to run correctly and <data value="4992" data-k="memory">4,992</data> have extra memory conditions. A function can appear in both groups.</p>
 <p><a href="how.html#verdicts">How to interpret the results</a></p>
@@ -75,13 +83,13 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 
 <h2 id="applications">Why this matters for Lean programs</h2>
 <p>Imagine an agent rewrites a numerical routine to reuse a buffer. You’ve already proved an error bound for the original algorithm. To keep that bound, you’d like to prove the rewrite gives the same result, then check that compilation preserves it. That second proof has to account for what happens when two references point to the same buffer, as well as how the machine rounds each operation.</p>
-<p id="what-does-certified_decide-prove">Compilation also matters inside Lean. With <code>native_decide</code>, a proof can depend on the result of a compiled computation. For some goals, <a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/README.md#what-does-certified_decide-prove"><code>certified_decide</code></a> can instead give the kernel a proof of why that computation returns <code>true</code>.</p>
+<p id="what-does-certified_decide-prove">Compilation also matters inside Lean. With <code>native_decide</code>, a proof can depend on the result of a compiled computation. For some goals, <a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/README.md#what-does-certified_decide-prove"><code>certified_decide</code></a> can instead give the kernel a proof of why that computation returns <code>true</code>.</p>
 <p>Today we check individual compilations. The <a href="roadmap.html">long-term goal</a> is a theorem about Lean’s production compiler that applies to every program in a specified language, including the ones nobody has written yet.</p>
 
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Commit <a href="https://github.com/Robertboy18/CertiLean/commit/ce276fd0419f6b88dfb9a8e73516d015d609cc0c"><code>ce276fd0419f</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/NOTICE">NOTICE</a></span></div></footer>
+Commit <a href="https://github.com/Robertboy18/CertiLean/commit/0ab3646577975c0eb271de136bce49da7e37e696"><code>0ab364657797</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

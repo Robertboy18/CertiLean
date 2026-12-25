@@ -26,30 +26,31 @@
 <li><strong>Give the C a precise meaning.</strong> CertiLean lowers the supported C to Clight, the subset of C used here to reason about execution.</li>
 <li><strong>Prove the claim.</strong> Lean checks the generated theorem. You can inspect its inputs, conclusions and assumptions, or ask <code>certify</code> which step still needs a proof.</li>
 </ol>
-<h2 id="three-claim-levels">What does a certificate prove?</h2>
+<h2 id="proof-scope"><span id="three-claim-levels"></span>What does a certificate prove?</h2>
+<p>Look at the theorem name and the inputs it covers. A single function can have several theorems.</p>
 <dl class="levels">
-<dt>Level 1 · Compiler output</dt>
-<dd>If the intermediate program runs, the Clight program can follow it and produce a related result and memory state. This compares the last stages of compilation.</dd>
-<dt>Level 2 · A source specification</dt>
-<dd>Every source execution that returns meets the specification. Termination is a separate question.</dd>
-<dt>Level 3 · The Lean definition</dt>
-<dd>From each represented input, the Clight call terminates and returns the value of the Lean function. For example, <a href="index.html#example"><code>addOne</code></a> has this theorem for every <code>UInt32</code>.</dd>
+<dt>Compiler IR → C · <code>refines</code></dt>
+<dd>For each execution of the stored impure LCNF body, Clight can follow it and reach a related result and memory state. If the IR has no execution on an input, this statement gives no guarantee there.</dd>
+<dt>Lean source → C · <code>total</code></dt>
+<dd>Every Clight execution from a represented input terminates and returns the value of the Lean definition. <a href="index.html#example"><code>addOne</code></a> has this theorem for every <code>UInt32</code>.</dd>
+<dt>Lean source → assembly · <code>CertiLean.computes</code></dt>
+<dd>For a supported call, combine a proof of its return value with the <a href="assembly.html">entry, translation and compilation checks</a>. The resulting theorem describes every behavior of the <code>x86-64</code> assembly model for that call.</dd>
 </dl>
-<p>Read the <a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/CertiLean/Source/Claim.lean">formal definitions</a> or follow a supported call <a href="assembly.html">down to assembly</a>.</p>
+<p><strong>Source-only partial correctness</strong> says that any source execution that returns meets its specification. It leaves termination open and makes no claim about C. The <a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/CertiLean/Source/Claim.lean">formal definitions</a> also distinguish a proof that <em>some</em> run returns the right answer from a guarantee about <em>every</em> run.</p>
 <h2 id="census">How to read the census</h2>
-<p id="verdicts">For a green result, check two things. Did the proof start at the Lean definition or at impure LCNF? And what does the caller have to guarantee about memory and callbacks? Green means the checker proved the claim in the report, which can be a level 1 claim.</p>
+<p id="verdicts">For a green result, check two things. Did the proof start at the Lean definition or at impure LCNF? And what does the caller have to guarantee about memory and callbacks? Green means the checker proved the claim in the report, which may cover only compiler IR → C.</p>
 <div class="stats"><div class="stat "><div class="n"><data value="9841" data-k="green">9,841</data></div><div class="l">Green</div></div><div class="stat open"><div class="n"><data value="115" data-k="assumed">115</data></div><div class="l">Under registered assumptions</div></div><div class="stat open"><div class="n"><data value="45" data-k="initializers">45</data></div><div class="l">Awaiting initializer proofs</div></div><div class="stat open"><div class="n"><data value="496" data-k="conditional">496</data></div><div class="l">Other conditions remain</div></div><div class="stat left"><div class="n"><data value="973" data-k="red">973</data></div><div class="l">No certificate</div></div><div class="stat "><div class="n"><data value="0" data-k="unmeasured">0</data></div><div class="l">Missing from reports</div></div></div><p>Of the green functions, <data value="3120" data-k="given">3,120</data> require callbacks supplied by the caller to run correctly and <data value="4992" data-k="memory">4,992</data> have extra memory conditions. A function can appear in both groups.</p>
-<p>For a call like <code>xs.map f</code>, the proof about the loop can rely on <code>f</code> working correctly. <a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/CertiLean/EndToEnd/Closing/Closure/World.lean"><code>World.closuresRun</code></a> proves this for callbacks from a certified set of functions. The open step is to show that every callback the program can receive belongs to that set.</p>
+<p>For a call like <code>xs.map f</code>, the proof about the loop can rely on <code>f</code> working correctly. <a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/CertiLean/EndToEnd/Closing/Closure/World.lean"><code>World.closuresRun</code></a> proves this for callbacks from a certified set of functions. The open step is to show that every callback the program can receive belongs to that set.</p>
 <p>There’s a similar issue with cached constants. Imagine multiplying by a constant that Lean computes once and saves. A proof that starts with the value already in memory tells us what happens on the second call. For the first call we also need to know that initialization finishes and stores the right value.</p>
-<p><a href="progress.html">Browse results for Lean 4.37.0</a> · <a href="never.html">Check exclusions</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/docs/COVERAGE.md">Reproduce the counts</a></p>
+<p><a href="progress.html">Browse results for Lean 4.37.0</a> · <a href="never.html">Check exclusions</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/docs/COVERAGE.md">Reproduce the counts</a></p>
 <h2>What do we trust?</h2>
 <p>Lean’s kernel checks the proofs. The standard axiom audit permits <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The optional <a href="assembly.html#native"><code>+native</code> mode</a> also trusts one observed exit status.</p>
-<p>To apply these theorems to a build, we rely on the recorded compiler output, the text comparison, the lowering to Clight and our models of impure LCNF, Clight and the Lean runtime. We also rely on the stated contracts for external functions. The <a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/docs/TRUST.md">trust inventory</a> explains each dependency.</p>
+<p>To apply these theorems to a build, we rely on the recorded compiler output, the text comparison, the lowering to Clight and our models of impure LCNF, Clight and the Lean runtime. We also rely on the stated contracts for external functions. The <a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/docs/TRUST.md">trust inventory</a> explains each dependency.</p>
 
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Commit <a href="https://github.com/Robertboy18/CertiLean/commit/ce276fd0419f6b88dfb9a8e73516d015d609cc0c"><code>ce276fd0419f</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/ce276fd0419f6b88dfb9a8e73516d015d609cc0c/NOTICE">NOTICE</a></span></div></footer>
+Commit <a href="https://github.com/Robertboy18/CertiLean/commit/0ab3646577975c0eb271de136bce49da7e37e696"><code>0ab364657797</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/0ab3646577975c0eb271de136bce49da7e37e696/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
