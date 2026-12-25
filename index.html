@@ -17,25 +17,26 @@
 <section class="hero">
 <p class="byline">Robert Joseph George · Caltech</p>
 <h1>CertiLean</h1>
-<p class="sub">If I prove a function correct in Lean, what do I know about the code that runs?</p>
-<p>CertiLean checks the C that Lean’s own compiler emits, one function at a time. Lean’s kernel checks the proof. For supported calls we can follow that proof from the Lean definition to <a href="assembly.html">x86-64 assembly</a>.</p>
+<p class="sub">I proved my function correct in Lean. What happens when I compile it?</p>
+<p>I wanted to know how much of that proof I could carry over to the code I actually run. With CertiLean, we check the C that Lean’s own compiler emits, one function at a time. For some calls we can follow the proof all the way to <a href="assembly.html">x86-64 assembly</a>.</p>
 <div class="buttons"><a class="btn primary" href="start.html">Try it in Lean</a><a class="btn" href="names-A.html">Look up a function</a></div>
 </section>
 
 <section class="coverage" aria-label="Init and Std census">
 <div class="score"><strong><data value="85.80" data-k="green/names">85.80%</data></strong><span>green</span></div>
-<div><p><strong><data value="9841" data-k="green">9,841</data> of <data value="11470" data-k="names">11,470</data></strong> eligible functions in <code>Init</code> and <code>Std</code> are green. Of those, <data value="3120" data-k="given">3,120</data> rely on callbacks supplied by the caller to run correctly.</p>
+<div><p><strong><data value="9841" data-k="green">9,841</data> of <data value="11470" data-k="names">11,470</data></strong> eligible functions in <code>Init</code> and <code>Std</code> are green. A green proof can start at the compiler’s last intermediate program. <strong><data value="842" data-k="level3">842</data> functions</strong> have a proof that goes back to the Lean definition itself.</p>
+<p>Among the green results, <data value="3120" data-k="given">3,120</data> rely on callbacks working correctly and <data value="4992" data-k="memory">4,992</data> have memory conditions. These groups overlap.</p>
 <a href="progress.html">Explore the census</a> · <a href="how.html#verdicts">What counts as green?</a></div>
 </section>
 
-<h2 id="example">Follow one function through the compiler</h2>
-<p>Take <code>addOne</code>. What happens at the largest unsigned input? The sum wraps to zero. The theorem covers that input and every other <code>UInt32</code>. Select a tab to see each step.</p>
+<h2 id="example">What does <code>x + 1</code> compile to?</h2>
+<p>Let’s make <code>x</code> the largest <code>UInt32</code>, <code>4294967295</code>. In Lean, adding one gives us zero. Now open the <strong>C</strong> tab. Where did the <code>+</code> go?</p>
 <div class="tabs"><input type="radio" name="ex" id="ex-1" checked><input type="radio" name="ex" id="ex-2"><input type="radio" name="ex" id="ex-3"><input type="radio" name="ex" id="ex-4"><div class="labels"><label for="ex-1" class="l1">Lean</label><label for="ex-2" class="l2">LCNF</label><label for="ex-3" class="l3">C</label><label for="ex-4" class="l4">Theorem</label></div><div class="panels"><div class="panel p1"><div class="code"><pre><code><span class="kw">import</span> CertiLean
 
 <span class="kw">def</span> addOne (x : UInt32) : UInt32 := x + <span class="nu">1</span>
 
 certilean addOne</code></pre></div>
-<p class="say">The <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/tests/CertiLeanTest/Certify/Calls.lean">source example</a> also checks the axioms of the generated theorems.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
+<p class="say">The last line asks CertiLean to prove something about the compiled function. You can see the <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/tests/CertiLeanTest/Certify/Calls.lean">full example in the tests</a>.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
   <span class="kw">let</span> _x.1 := <span class="nu">1</span>;
   <span class="kw">let</span> _x.2 := UInt32.add x _x.1;
   <span class="kw">return</span> _x.2</code></pre></div><p class="say">Impure LCNF is the last intermediate form before C. Here it makes the call to <code>UInt32.add</code> explicit.</p></div><div class="panel p3"><div class="code"><pre><code><span class="kw">LEAN_EXPORT</span> <span class="kw">uint32_t</span> l_addOne(<span class="kw">uint32_t</span> v_x_1_){
@@ -46,7 +47,7 @@ v___x_2_ = <span class="nu">1</span>;
 v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <span class="kw">return</span> v___x_3_;
 }
-}</code></pre></div><p class="say">Lean emits a call to <code>lean_uint32_add</code>. Its implementation lives in <code>lean.h</code>.</p></div><div class="panel p4"><div class="code"><pre><code><span class="kw">example</span> (runtime : CompCert.V318.Concrete.Runtime.Interface) :
+}</code></pre></div><p class="say">There it is! Lean calls <code>lean_uint32_add</code>, a helper defined in <code>lean.h</code>. The proof has to account for what that helper does, including wraparound.</p></div><div class="panel p4"><div class="code"><pre><code><span class="kw">example</span> (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect
       (clightSystem addOne.certified.program runtime addOne.certified.function)
       (clightCallInputs addOne.certified.program runtime <span class="kw">fun</span> a : UInt32 =&gt;
@@ -54,10 +55,10 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
       (clightOutputs addOne.certified.program runtime
         (<span class="kw">fun</span> b =&gt; scalarValue (.uint32 b)) uint32Value_injective)
       (<span class="kw">fun</span> a =&gt; addOne a) :=
-  addOne.certified.total runtime</code></pre></div><p class="say">For every represented input, the call terminates and returns the value of <code>addOne</code> under the stated runtime model.</p></div></div></div>
+  addOne.certified.total runtime</code></pre></div><p class="say">Read the last two lines together. The Clight call terminates and returns the word for <code>addOne a</code> for every <code>UInt32</code>. That includes our largest input. :)</p></div></div></div>
 
-<h2 id="proofs">Where the proofs connect</h2>
-<p>Lean already has a compiler. I want to keep using it and check the code it produces. That lets us ask two questions about the same output.</p>
+<h2 id="proofs">How far back does the proof go?</h2>
+<p>By the time Lean emits C, it has already optimized the program and inserted reference counting operations. We can compare the C with that intermediate program, or go further and compare it with the definition you wrote. Here’s where those two proofs start.</p>
 <figure class="proof-map" id="figure-1">
 <div class="flow" aria-label="Lean compiler">
 <span>Lean definition</span><span>Impure LCNF</span><span>Emitted C</span>
@@ -76,25 +77,25 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <figcaption>Both routes target x86-64 assembly. <a href="assembly.html">See the working proofs and the evidence each route needs.</a></figcaption>
 </figure>
 
-<h2 id="what-does-certified_decide-prove">Prove a closed decision</h2>
-<p>Are all the elements of this particular array different?</p>
+<h2 id="what-does-certified_decide-prove">What if I just want Lean to prove something?</h2>
+<p>Say I’m in the middle of a proof and need to show that the entries of this array are all different. I’d usually reach for <code>native_decide</code>. Here’s another way to do it.</p>
 <div class="code"><pre><code><span class="kw">import</span> CertiLean
 
 <span class="kw">example</span> : #[0, 1, 2].allDiff = true := <span class="kw">by</span>
   certified_decide</code></pre></div>
-<p>Both modes give Lean a proof of the proposition. Neither adds an axiom for the answer.</p>
+<p>With <code>native_decide</code>, Lean trusts the result of a compiled run. Both modes below give the kernel a proof it can check without adding an axiom for the answer.</p>
 <dl class="modes">
-<dt><code>certified_decide</code></dt><dd>Start here. Try kernel evaluation first. If needed, certify the compiled decision and prove that it returns <code>true</code>.</dd>
-<dt><code>certified_decide +fast</code></dt><dd>Stay in Lean. Try direct evaluation, symbolic evaluation and rewriting.</dd>
+<dt><code>certified_decide</code></dt><dd>Tries kernel evaluation first. If needed, it can certify the compiled decision and prove that it returns <code>true</code>.</dd>
+<dt><code>certified_decide +fast</code></dt><dd>Works entirely in Lean using direct evaluation, symbolic evaluation and rewriting.</dd>
 </dl>
 <p>On Lean’s own tests, <code>certified_decide</code> proved <strong><data value="116" data-k="decide:proved">116</data> of <data value="116" data-k="decide:goals">116</data> eligible goals</strong> across <data value="6" data-k="decide:files">6</data> files. The benchmark counts <data value="8" data-k="decide:never">8</data> more goals separately because Lean does not expose the equations they need. <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/audit/decide/README.md">Inspect the benchmark</a>.</p>
 <p><a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/audit/comparator/README.md">Try the replacements in Comparator</a>. All six checkers accepted 122 proofs in each mode. Explore a balanced tree, a recursive Ackermann call or a byte array fold.</p>
 <p><a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/README.md#how-often-can-certified_decide-replace-native_decide">Compare results on Lean and public libraries</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/docs/COVERAGE.md#decision-procedures">Inspect the compiler proof</a></p>
 
-<h2 id="census">Check a whole function</h2>
-<p>Proving a fact about that one array leaves a bigger question. What can we prove about <a href="progress-Init.Data.Array.html#Array.allDiff"><code>Array.allDiff</code></a> on every allowed input? The current verdict is <strong>green</strong>. Run the checker to see the exact claims and remaining obligations.</p>
+<h2 id="census">And what about <code>Array.allDiff</code> itself?</h2>
+<p>We just proved a fact about three numbers. Now change the question. What do we know about the implementation of <a href="progress-Init.Data.Array.html#Array.allDiff"><code>Array.allDiff</code></a> on every allowed input? The current verdict is <strong>green</strong>. Try the command below and look for the assumptions about the equality test passed to the loop and the memory it runs in.</p>
 <div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Array.Basic</code></pre></div>
-<p>We count <data value="115" data-k="assumed">115</data> functions separately because their proofs use registered assumptions. Another <data value="45" data-k="initializers">45</data> need a proof that the initializers of cached constants finish.</p>
+<p>Across <code>Init</code> and <code>Std</code>, we list <data value="115" data-k="assumed">115</data> functions separately because their proofs need registered assumptions. For another <data value="45" data-k="initializers">45</data>, we still need to prove that cached constants finish initializing.</p>
 <p class="source-note">Lean 4.37.0 · Census <a href="https://github.com/Robertboy18/CertiLean/commit/39cf94151c35be0f71e78e97f35c570cc5a0fbea"><code>39cf941</code></a> · December 24, 2026 · <a href="never.html">Excluded names and reasons</a></p>
 <div class="cards">
 <a class="card" href="how.html"><div class="t">Read a certificate</div><div class="d">See the theorem levels, memory conditions and trust assumptions.</div></a>
