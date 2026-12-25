@@ -27,7 +27,7 @@ the Lean definition.
 
 For supported closed runs, [CompCert4Lean](https://arxiv.org/abs/2611.21084) by
 Cong Wang, Zhiyang Chen, Fan Long and Martin Rinard takes the result to an x86-64
-assembly model. Each [assembly witness](../README.md#down-to-assembly) needs
+assembly model. Each [assembly witness](../README.md#lean-source--assembly) needs
 the entry, translation and compilation checks.
 
 [Meta’s Lean CompCert](https://github.com/facebookresearch/lean-compcert) is

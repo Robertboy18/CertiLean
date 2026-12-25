@@ -13,7 +13,7 @@ largest `UInt32` gives zero. Lean compiles that addition into a call to
 **CertiLean checks the C emitted by Lean’s own compiler, one function at a time.**
 For some functions we can prove that the compiled call in our C model terminates
 and returns the Lean result on every represented input. For selected calls the
-proof extends to [x86-64 assembly](#down-to-assembly).
+proof extends to [x86-64 assembly](#lean-source--assembly).
 
 [Website](https://robertboy18.github.io/CertiLean/) · [Try it](#a-small-example) · [Look up a function](https://robertboy18.github.io/CertiLean/names-A.html) · [Coverage](#how-far-does-it-get-on-init-and-std) · [Open problems](docs/ROADMAP.md)
 
@@ -234,7 +234,7 @@ Even for true goals, the checker can run out of time or need equations Lean
 does not expose, as with `Lean.Json.Parser.anyCore`.
 
 [Inspect the compiler proof and tune the search](docs/COVERAGE.md#how-the-decision-proof-works)
-or [follow a supported entry to assembly](#down-to-assembly).
+or [follow a supported entry to assembly](#lean-source--assembly).
 
 [Try the replacements in Comparator](audit/comparator/README.md). On Lean 4.37.0,
 all six checkers accepted **122 proofs in each mode** against independently proved
