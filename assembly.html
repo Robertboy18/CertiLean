@@ -16,7 +16,7 @@
 <main>
 <h1 class="page-title">Down to assembly</h1>
 <p class="page-sub">What does a Lean proof tell us about an x86-64 program?</p>
-<p>Take <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/Asm/CertiLeanAsm/Witness/Computes.lean"><code>identity 7</code></a>. Its assembly theorem says that the program terminates, produces no observable events and returns <code>7</code>. The proof checks the compilation of this call all the way to an x86-64 assembly program.</p>
+<p>Take <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/Asm/CertiLeanAsm/Witness/Computes.lean"><code>identity 7</code></a>. Its assembly theorem says that the program terminates, produces no observable events and returns <code>7</code>. The proof checks the compilation of this call all the way to an x86-64 assembly program.</p>
 <h2 id="functions">Two routes to x86-64</h2>
 <p>Both packages build separately from the main library. CertiLean models Clight from CompCert <code>3.18</code>. Both Lean ports of CompCert use <code>3.17</code>. Each route needs a proof connecting the program it receives to the CertiLean call.</p>
 <figure class="proof-map" id="figure-2">
@@ -31,7 +31,7 @@
 </figure>
 <h2 id="compcert4lean">The working bridge through CompCert4Lean</h2>
 <p>For a supported function, <code>CertiLean.computes</code> starts with a proof of the value returned by the Clight call. It checks the entry point, the initial state, translation into <a href="https://github.com/fanlong/compcert4lean">CompCert4Lean</a> and successful compilation. The conclusion describes every behavior of the resulting assembly program.</p>
-<p>Why can we cross the version boundary? <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/Asm/CertiLeanAsm/Lockstep.lean"><code>Lockstep.lockstep</code></a> proves that, for each checked program with a successful translation in the closed model, every step of our Clight execution has a matching step in the port. A failed translation leaves the assembly proof open.</p>
+<p>Why can we cross the version boundary? <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/Asm/CertiLeanAsm/Lockstep.lean"><code>Lockstep.lockstep</code></a> proves that, for each checked program with a successful translation in the closed model, every step of our Clight execution has a matching step in the port. A failed translation leaves the assembly proof open.</p>
 <details class="more"><summary>Read the theorem for a UInt32 result</summary>
 <div class="code"><div class="pre-label">Asm/CertiLeanAsm/Computes.lean (implicit arguments left out)</div><pre><code><span class="kw">theorem</span> CertiLean.computes_uint32 {f : α → UInt32} {enc : α → List Scalar}
     (returns : ∀ a, Returns input.program input.function (enc a) (.uint32 (f a)))
@@ -48,27 +48,27 @@
     (xi : ExternalCalls) (b : program_behavior) :
     program_behaves (Asm.semantics cfg xi tp) b ↔
       b = Terminates E0 (Translate.int32 (f a))</code></pre></div>
-<p>The hypothesis <code>returns</code> ties the call to <code>f</code>. The last line says that the only possible behavior is termination with an empty trace and the value <code>f a</code>. <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/Asm/CertiLeanAsm/Computes.lean">Read the full statement and proof</a>.</p>
+<p>The hypothesis <code>returns</code> ties the call to <code>f</code>. The last line says that the only possible behavior is termination with an empty trace and the value <code>f a</code>. <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/Asm/CertiLeanAsm/Computes.lean">Read the full statement and proof</a>.</p>
 </details>
 <h3>What works today?</h3>
-<p>The <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/Asm/README.md">assembly package</a> contains <data value="32" data-k="src:worked_examples">32</data> worked examples. On Lean 4.37.0, the source tree also contains <data value="246" data-k="src:witness_targets">246</data> distinct witness targets from <code>Init</code> and <code>Std</code>. This counts targets in source. The <a href="progress.html">function census</a> measures the C proofs separately.</p>
+<p>The <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/Asm/README.md">assembly package</a> contains <data value="32" data-k="src:worked_examples">32</data> worked examples. On Lean 4.37.0, the source tree also contains <data value="246" data-k="src:witness_targets">246</data> distinct witness targets from <code>Init</code> and <code>Std</code>. This counts targets in source. The <a href="progress.html">function census</a> measures the C proofs separately.</p>
 <h3>How do you check a result larger than 32 bits?</h3>
-<p>Take <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/Asm/CertiLeanAsm/Witness/ComputesCalls.lean"><code>addLong 2000000000</code></a>. Adding three billion gives five billion. That answer won’t fit in the 32-bit integer returned by the assembly entry.</p>
-<p><a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/Asm/CertiLeanAsm/Wide.lean"><code>wide_witness</code></a> checks two compiled entries that make the same call. One returns the low half of the word and the other returns the high half. Lean proves that the halves recover the full result.</p>
+<p>Take <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/Asm/CertiLeanAsm/Witness/ComputesCalls.lean"><code>addLong 2000000000</code></a>. Adding three billion gives five billion. That answer won’t fit in the 32-bit integer returned by the assembly entry.</p>
+<p><a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/Asm/CertiLeanAsm/Wide.lean"><code>wide_witness</code></a> checks two compiled entries that make the same call. One returns the low half of the word and the other returns the high half. Lean proves that the halves recover the full result.</p>
 <div class="code"><pre><code>705032704 + 1 × 2^32 = 5000000000</code></pre></div>
 <p>This works for supported <code>UInt64</code>, <code>USize</code> and tagged <code>Nat</code> results. The <a href="roadmap.html">roadmap</a> covers a single execution, heap objects and calls into the runtime.</p>
-<p>The <a href="https://github.com/Robertboy18/CertiLean/tree/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/Asm/CertiLeanAsm/FrontEnd">emitted C route</a> starts further back, at the text. It checks reader coverage and agreement at RTL and relies on the stated C reader and elaborator.</p>
+<p>The <a href="https://github.com/Robertboy18/CertiLean/tree/39cf94151c35be0f71e78e97f35c570cc5a0fbea/Asm/CertiLeanAsm/FrontEnd">emitted C route</a> starts further back, at the text. It checks reader coverage and agreement at RTL and relies on the stated C reader and elaborator.</p>
 <h3 id="native">When a proof uses a real execution</h3>
 <p><code>certified_decide +native</code> uses CompCert4Lean and runs the executable once. It takes that observed exit status as an additional axiom. The ordinary <a href="index.html#what-does-certified_decide-prove">decision tactic</a> needs no such observation.</p>
 <h2 id="meta">Optional route through Meta’s Lean CompCert</h2>
-<p><a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/MetaAsm/CertiLeanMeta/Decision.lean"><code>Entry.computes</code></a> works with <a href="https://github.com/facebookresearch/lean-compcert">Meta’s port</a>. Supply a matching C entry, a proof that its behavior agrees with the CertiLean call, a runtime model satisfying the compiler’s conditions and evidence that compilation succeeds.</p>
+<p><a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/MetaAsm/CertiLeanMeta/Decision.lean"><code>Entry.computes</code></a> works with <a href="https://github.com/facebookresearch/lean-compcert">Meta’s port</a>. Supply a matching C entry, a proof that its behavior agrees with the CertiLean call, a runtime model satisfying the compiler’s conditions and evidence that compilation succeeds.</p>
 <p>For a closed decision, <code>certified_decide +complete</code> pairs the proposition with the proof that the assembly returns <code>1</code>. It requires a <code>MetaAsm.Entry</code> for the exact generated input. The repository currently ships no such instance. Generating this evidence is the next step.</p>
-<p><a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/Asm/README.md">Build Asm</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/Asm/PORTING.md">CompCert4Lean setup</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/MetaAsm/README.md">Build MetaAsm</a></p>
+<p><a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/Asm/README.md">Build Asm</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/Asm/PORTING.md">CompCert4Lean setup</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/MetaAsm/README.md">Build MetaAsm</a></p>
 
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Commit <a href="https://github.com/Robertboy18/CertiLean/commit/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c"><code>cba531ef5a67</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean">Code</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/NOTICE">NOTICE</a></span></div></footer>
+Commit <a href="https://github.com/Robertboy18/CertiLean/commit/39cf94151c35be0f71e78e97f35c570cc5a0fbea"><code>39cf94151c35</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean">Code</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

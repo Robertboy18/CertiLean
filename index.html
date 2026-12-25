@@ -23,8 +23,8 @@
 </section>
 
 <section class="coverage" aria-label="Init and Std census">
-<div class="score"><strong><data value="75.03" data-k="green/names">75.03%</data></strong><span>green</span></div>
-<div><p><strong><data value="8606" data-k="green">8,606</data> of <data value="11470" data-k="names">11,470</data></strong> eligible functions in <code>Init</code> and <code>Std</code> are green. Another <data value="637" data-k="assumed">637</data> have proofs under registered assumptions.</p>
+<div class="score"><strong><data value="85.80" data-k="green/names">85.80%</data></strong><span>green</span></div>
+<div><p><strong><data value="9841" data-k="green">9,841</data> of <data value="11470" data-k="names">11,470</data></strong> eligible functions in <code>Init</code> and <code>Std</code> are green. Of those, <data value="3120" data-k="given">3,120</data> rely on callbacks supplied by the caller to run correctly.</p>
 <a href="progress.html">Explore the census</a> · <a href="how.html#verdicts">What counts as green?</a></div>
 </section>
 
@@ -35,7 +35,7 @@
 <span class="kw">def</span> addOne (x : UInt32) : UInt32 := x + <span class="nu">1</span>
 
 certilean addOne</code></pre></div>
-<p class="say">The <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/tests/CertiLeanTest/Certify/Calls.lean">source example</a> also checks the axioms of the generated theorems.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
+<p class="say">The <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/tests/CertiLeanTest/Certify/Calls.lean">source example</a> also checks the axioms of the generated theorems.</p></div><div class="panel p2"><div class="code"><pre><code><span class="kw">def</span> addOne x : UInt32 :=
   <span class="kw">let</span> _x.1 := <span class="nu">1</span>;
   <span class="kw">let</span> _x.2 := UInt32.add x _x.1;
   <span class="kw">return</span> _x.2</code></pre></div><p class="say">Impure LCNF is the last intermediate form before C. Here it makes the call to <code>UInt32.add</code> explicit.</p></div><div class="panel p3"><div class="code"><pre><code><span class="kw">LEAN_EXPORT</span> <span class="kw">uint32_t</span> l_addOne(<span class="kw">uint32_t</span> v_x_1_){
@@ -87,15 +87,15 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <dt><code>certified_decide</code></dt><dd>Start here. Try kernel evaluation first. If needed, certify the compiled decision and prove that it returns <code>true</code>.</dd>
 <dt><code>certified_decide +fast</code></dt><dd>Stay in Lean. Try direct evaluation, symbolic evaluation and rewriting.</dd>
 </dl>
-<p>On Lean’s own tests, <code>certified_decide</code> proved <strong><data value="116" data-k="decide:proved">116</data> of <data value="116" data-k="decide:goals">116</data> eligible goals</strong> across <data value="6" data-k="decide:files">6</data> files. The benchmark counts <data value="8" data-k="decide:never">8</data> more goals separately because Lean does not expose the equations they need. <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/audit/decide/README.md">Inspect the benchmark</a>.</p>
-<p><a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/audit/comparator/README.md">Try the replacements in Comparator</a>. All six checkers accepted 122 proofs in each mode. Explore a balanced tree, a recursive Ackermann call or a byte array fold.</p>
-<p><a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/README.md#how-often-can-certified_decide-replace-native_decide">Compare results on Lean and public libraries</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/docs/COVERAGE.md#decision-procedures">Inspect the compiler proof</a></p>
+<p>On Lean’s own tests, <code>certified_decide</code> proved <strong><data value="116" data-k="decide:proved">116</data> of <data value="116" data-k="decide:goals">116</data> eligible goals</strong> across <data value="6" data-k="decide:files">6</data> files. The benchmark counts <data value="8" data-k="decide:never">8</data> more goals separately because Lean does not expose the equations they need. <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/audit/decide/README.md">Inspect the benchmark</a>.</p>
+<p><a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/audit/comparator/README.md">Try the replacements in Comparator</a>. All six checkers accepted 122 proofs in each mode. Explore a balanced tree, a recursive Ackermann call or a byte array fold.</p>
+<p><a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/README.md#how-often-can-certified_decide-replace-native_decide">Compare results on Lean and public libraries</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/docs/COVERAGE.md#decision-procedures">Inspect the compiler proof</a></p>
 
 <h2 id="census">Check a whole function</h2>
 <p>Proving a fact about that one array leaves a bigger question. What can we prove about <a href="progress-Init.Data.Array.html#Array.allDiff"><code>Array.allDiff</code></a> on every allowed input? The current verdict is <strong>green</strong>. Run the checker to see the exact claims and remaining obligations.</p>
 <div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Array.Basic</code></pre></div>
-<p>Of the green functions, <data value="2676" data-k="given">2,676</data> require callbacks supplied by the caller to run correctly. We count <data value="29" data-k="initializers">29</data> more functions separately because their proofs still require the initializers of cached constants to finish.</p>
-<p class="source-note">Lean 4.37.0 · Census <a href="https://github.com/Robertboy18/CertiLean/commit/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c"><code>cba531e</code></a> · December 24, 2026 · <a href="never.html">Excluded names and reasons</a></p>
+<p>We count <data value="115" data-k="assumed">115</data> functions separately because their proofs use registered assumptions. Another <data value="45" data-k="initializers">45</data> need a proof that the initializers of cached constants finish.</p>
+<p class="source-note">Lean 4.37.0 · Census <a href="https://github.com/Robertboy18/CertiLean/commit/39cf94151c35be0f71e78e97f35c570cc5a0fbea"><code>39cf941</code></a> · December 24, 2026 · <a href="never.html">Excluded names and reasons</a></p>
 <div class="cards">
 <a class="card" href="how.html"><div class="t">Read a certificate</div><div class="d">See the theorem levels, memory conditions and trust assumptions.</div></a>
 <a class="card" href="roadmap.html"><div class="t">Contribute a proof</div><div class="d">Find an open problem and the check that would settle it.</div></a>
@@ -103,8 +103,8 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Commit <a href="https://github.com/Robertboy18/CertiLean/commit/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c"><code>cba531ef5a67</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean">Code</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/cba531ef5a67d6bbf77b836b1ca81bb8e00e541c/NOTICE">NOTICE</a></span></div></footer>
+Commit <a href="https://github.com/Robertboy18/CertiLean/commit/39cf94151c35be0f71e78e97f35c570cc5a0fbea"><code>39cf94151c35</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean">Code</a> · <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/39cf94151c35be0f71e78e97f35c570cc5a0fbea/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>
