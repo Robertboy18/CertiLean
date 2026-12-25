@@ -843,6 +843,26 @@ info: "#[ParametersRepresent entry] | runtime CertiLean.EndToEnd.Closing.Input.h
 #guard_msgs in
 #eval claimText ``bothOkAtNullary
 
+/- A universally quantified precondition can be instantiated with `True`.
+Keep a fixed predicate, or a predicate that also occurs in the program, out of this rule. -/
+open Lean.Meta in
+run_meta do
+  let name := ``CertiLean.CompCert.V318.Concrete.Runtime.ModuleCallUnder
+  let env ← getEnv
+  forallTelescope (← getConstInfo name).type fun xs _ => do
+    let claim (args : Array Expr) := mkAppN (mkConst name) args
+    let some form := claimForm? env (← mkForallFVars xs (claim xs))
+      | throwError "the unrestricted call was not recognized"
+    unless form.premises.isEmpty do throwError "unexpected argument condition"
+    let pre := xs.back!
+    let ty ← inferType pre
+    let fixed ← forallTelescope ty fun args _ => mkLambdaFVars args (mkConst ``False)
+    if (claimForm? env (← mkForallFVars xs.pop (claim (xs.pop.push fixed)))).isSome then
+      throwError "a fixed precondition was discarded"
+    let program := mkApp (mkLambda `p .default ty xs[0]!) pre
+    if (claimForm? env (← mkForallFVars xs (claim (xs.set! 0 program)))).isSome then
+      throwError "the program depends on the precondition"
+
 /-! The premises that the report leaves out at an empty context or table (`ParametersShaped
 entry`, `ParametersClaimed entry`, `StaticValues.PlacedAt caller`, `OnceStatics.Warm caller`) and at
 the flag `counted := false` (`CountsReady caller`) are read at a fixed argument of the head of the

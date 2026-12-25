@@ -201,6 +201,11 @@ def ReachedMemories.layout (more : Array String := #[]) : ReachedMemories :=
   ⟨"InitialLayout", #["ArgumentsReady entry", "CountsFit entry", "CountsReady entry",
     "EmbeddedClosureHeapRelation caller"] ++ more⟩
 
+/-- Kept roots are built by the source history, and the target count words
+and closure blocks are built by the placement. -/
+def ReachedMemories.ownedPlaced : ReachedMemories :=
+  ⟨"CountedPlacement with OwnedLayout", ReachedMemories.layout.others⟩
+
 /-- The memories of the closure claims whose second part runs from every reached memory
 (`closureReachedScope`, `closureReachedFitScope`, `closureUnkeptScope`,
 `closureContractsReachedScope`): `ClosureEntryReached`, with `CountsReady entry`,

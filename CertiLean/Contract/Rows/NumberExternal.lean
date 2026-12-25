@@ -163,4 +163,26 @@ theorem platformBitsRun
       includes.call (.entry List.mem_cons_self rfl rfl (Contract.platformBits_model memory)),
       .refl _, .refl _ _, relation, held, ⟨.tagged _ (by decide), trivial⟩, typed⟩
 
+/-- A platform query refines its byte result in every world. The tagged unit
+argument forces the same boxed zero at the C boundary. -/
+theorem platformFlagRun {q : Source.Model.PlatformFlag}
+    (includes : ContractLayer.IncludesOf (Source.Model.PlatformFlag.all.map Contract.Flag.entry)
+      runtime ghost)
+    (step : (NumberOp.platformFlag q).Step arguments state finalState result)
+    (typed : resultTyped result) :
+    ExternalCallRunAt good program runtime projectionIds (Contract.Flag.entry q).external
+      parameterTypes resultTyped arguments state finalState result := by
+  obtain ⟨rfl, rfl, rfl⟩ := step
+  intro reserved allocation memory targets relation held _ related _
+  cases related with
+  | cons head tail =>
+    cases tail
+    change EmbeddedValueRelation allocation.embedding (.tagged 0) _ at head
+    cases head.1
+    have call := Contract.Flag.model_call q memory
+    exact ⟨_, _, memory, allocation,
+      includes.call (.entry (List.mem_map_of_mem q.mem_all) rfl rfl call),
+      .refl _, .refl _ _, relation, held, call.2.1.symm ▸
+        Header.scalarValue_related allocation .uint8 q.value.toUInt8, typed⟩
+
 end CertiLean.Tactic.Header.NumberExternal

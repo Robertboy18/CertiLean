@@ -145,9 +145,9 @@ private def checkSurfaceOccurrenceIn
           resultEmission argumentEmission allItems items
           (fun item' member => sub item' (List.mem_cons_of_mem _ member)))
   | .functionDeclaration declaration :: items, sub =>
-      if notDefined :
-          definitionNames.contains declaration.name = false then
-        if name_eq : declaration.name = info.cName then
+      -- Only a matching prototype needs a scan for a shadowing definition.
+      if name_eq : declaration.name = info.cName then
+        if notDefined : definitionNames.contains declaration.name = false then
           if result_eq : declaration.result = result then
             if arguments_eq :
                 declaration.parameters.map

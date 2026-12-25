@@ -90,4 +90,22 @@ run_elab do
   let name := ``first?.certified.refines_header
   logInfo m!"{claimPremises env name} {claimAssumptions env [name]}"
 
+/-- The source default arm does not bound the tag of the argument. -/
+def detectsIdent : Lean.Syntax → Bool
+  | .ident .. => true
+  | _ => false
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean detectsIdent
+
+open CertiLean.EndToEnd.EntrySwitch CertiLean.CompCert.V318.Concrete.Runtime in
+
+/-- Every typed caller is still covered by the layout-independent proof. -/
+example : type_of% @detectsIdent.certified.typed_assumed :=
+  TypedModuleCallRefines.assumed
+    (ShapedCallRefines.typed detectsIdent.certified.types detectsIdent.certified.types_covers
+      (TagRuns.shaped detectsIdent.certified.refines_tag
+        (shapes := detectsIdent.certified.shapes) rfl))
+
 end CertiLeanTest.Certify.Conditional

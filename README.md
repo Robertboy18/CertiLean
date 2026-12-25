@@ -213,15 +213,17 @@ The Lean 4.37.0 [census](docs/COVERAGE.md) counts **11,470 eligible names**.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 8,606 (75.03%) | 2,676 of these rely on correct runs of closures passed as arguments |
-| Initializers | 29 | The proof requires the initializers of the function’s once cells to terminate |
-| Assumed | 637 | One or more registered assumptions |
-| Conditional | 1,141 | Other premises remain or the claim is unclassified |
-| Red | 1,057 | No certificate |
+| Green | 9,841 (85.80%) | 3,120 of these rely on correct runs of closures passed as arguments |
+| Initializers | 45 | The proof requires the initializers of the function’s once cells to terminate |
+| Assumed | 115 | One or more registered assumptions |
+| Conditional | 496 | Other premises remain or the claim is unclassified |
+| Red | 973 | No certificate |
 | Missing | 0 | The name is missing from its module’s report |
 
-The verdict describes a function within its stated scope. A proof about assembly needs
-the separate checks below.
+For a call like `xs.map f`, the proof about the loop can rely on `f` working correctly.
+[`World.closuresRun`](CertiLean/EndToEnd/Closing/Closure/World.lean) proves this for
+callbacks from a certified set. Showing that every callback a caller can supply belongs
+to that set is still open. A proof about assembly needs the separate checks below.
 
 ## Down to assembly
 

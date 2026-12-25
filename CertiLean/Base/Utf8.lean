@@ -204,15 +204,29 @@ theorem contains_map_bytes (strings : List String) (s : String) :
   · intro member
     exact ⟨s, member, rfl⟩
 
+/-- Header names often share a long prefix. Compare the lengths once per pair
+before walking the bytes. The kernel shares each length across the table. -/
+noncomputable def hasBytes (names : List (List UInt8)) (key : List UInt8) : Bool :=
+  names.any fun name => name.length == key.length && equalBytes key name
+
+/-- List membership with the same byte comparison as `contains_map_bytes`. -/
+@[inline] def containsBytes : List (List UInt8) → List UInt8 → Bool :=
+  @List.contains _ (@List.instBEq _ instBEqOfDecidableEq)
+
+/-- The length test preserves membership. Compiled code keeps the usual lookup. -/
+@[csimp] theorem hasBytes_eq : hasBytes = containsBytes := by
+  funext names key
+  apply Bool.eq_iff_iff.mpr
+  simp [hasBytes, containsBytes, equalBytes_iff]
+
 /-- The entries of `table` whose key, the byte list of `keys` at the same position, `declared` contains and
-`defined` does not (by `List.instBEq` of `instBEqOfDecidableEq`, as in `contains_map_bytes`): a selection from a
-table by byte lists, where `keys` can be the pre-encoded bytes of the keys of the table (`utf8_bytes_of%`), so that
+`defined` does not (by `hasBytes`): a selection from a table by byte lists, where
+`keys` can be the pre-encoded bytes of the keys of the table (`utf8_bytes_of%`), so that
 only the bytes of `declared` and `defined` are encoded when it is evaluated. -/
 def selectByBytes {α : Type} (keys : List (List UInt8)) (table : List α)
     (declared defined : List (List UInt8)) : List α :=
   ((keys.zip table).filter fun pair =>
-    @List.contains _ (@List.instBEq _ instBEqOfDecidableEq) declared pair.1 &&
-      !@List.contains _ (@List.instBEq _ instBEqOfDecidableEq) defined pair.1).map (·.2)
+    hasBytes declared pair.1 && !hasBytes defined pair.1).map (·.2)
 
 /-- `selectByBytes` at the bytes of the keys of `table` and of the strings `declared` and `defined` is the filter of
 `table` by the strings (`contains_map_bytes`). -/
@@ -222,7 +236,8 @@ theorem selectByBytes_map {α : Type} (key : α → String) (table : List α) (d
   induction table with
   | nil => rfl
   | cons head tail ih =>
-    simp only [selectByBytes, List.map_cons, List.zip_cons_cons, List.filter_cons, contains_map_bytes] at ih ⊢
+    simp only [selectByBytes, List.map_cons, List.zip_cons_cons, List.filter_cons, hasBytes_eq, containsBytes,
+      contains_map_bytes] at ih ⊢
     split <;> simp only [List.map_cons, ih]
 
 end

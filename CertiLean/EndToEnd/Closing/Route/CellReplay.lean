@@ -6,8 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.Route.CellCopy
 import CertiLean.EndToEnd.Closing.Route.CellControl
 import CertiLean.EndToEnd.Closing.FilledCells
-import CertiLean.EndToEnd.Closing.Route.CellScalar
-import CertiLean.EndToEnd.Closing.Route.CellText
+import CertiLean.EndToEnd.Closing.Route.CellConversion
 
 /-! # Concrete source replay for cached values
 
@@ -60,11 +59,12 @@ def externalCall (f : Name) (vs : List Value) (s : State) : Option (State × Val
   match table f vs s with
   | some answer => some answer
   | none => match vs with
-    | [.scalar c] => scalarCall f c s
+    | [arg] => unaryCall f arg s
     | [.heap a, .heap b] =>
       if f = ``String.append ∨ f = ``String.Internal.append then appendText s a b else none
     | [_, .heap a, v] => if f = ``Array.push then copyPush s a v else none
     | [.heap a, .scalar (.uint8 b)] => if f = ``ByteArray.push then copyByte s a b else none
+    | [.heap a, .scalar (.uint32 c)] => if f = ``String.push then pushText s a c else none
     | _ => none
 
 /-- Both lookups are steps of the same table layer. -/
@@ -75,7 +75,7 @@ theorem externalCall_sound {p : Primitives} {f : Name} {vs : List Value} {s t : 
   · cases h
     exact table_sound (by assumption)
   · split at h
-    · exact scalarCall_sound h
+    · exact unaryCall_sound h
     · split at h <;> try contradiction
       exact appendText_sound (by assumption) h
     · split at h <;> try contradiction
@@ -84,6 +84,9 @@ theorem externalCall_sound {p : Primitives} {f : Name} {vs : List Value} {s t : 
     · split at h <;> try contradiction
       subst f
       exact copyByte_sound h
+    · split at h <;> try contradiction
+      subst f
+      exact pushText_sound h
     · contradiction
 
 /-- A nullary read of a persistent value or an existing modeled primitive. -/

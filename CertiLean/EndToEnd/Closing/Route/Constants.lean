@@ -114,26 +114,38 @@ theorem ConstantSlots.keepCells {program : Clight.ProgramInput} {later : BlockAl
     frame.agrees state ⟨stateReserved, fun unit h same =>
     (apart unit h cell member).2 (injective _ _ _ same stateSymbol)⟩⟩
 
-/-- In every program, a sequence of source runs of direct initializers gives calls, stores and
-marks after the cells in the prefix. Every earlier result stays placed and every other reserved block is unchanged. -/
-theorem InitializersRun.assignments (framed : ghost.Framed) {program : CheckedProgram}
-    {runtime : Runtime.Interface} {declarations : List (Decl .impure)}
+/-- Direct calls at one code map. Each initializer sees every pointer published
+before it and the same prefix of once cells. -/
+def AssignmentStages (need : RouteConfig) (codes : Name → Value) (strings : Prop)
+    (ghost : MpzGhost) (entry start : BlockAllocation) (program : CheckedProgram)
+    (runtime : Runtime.Interface) (ids : ProjectionHeaderClight.Identifiers)
+    (inits : List (Name × Clight.Ident)) (members : List Closing.Input)
+    (filled : List (Name × Expr × Clight.Ident × Clight.Ident)) (value : Name → SourceValue) :
+    List (Name × Clight.Ident) → List CellUnit → CertiLean.Runtime.State → CertiLean.Runtime.State → Prop
+  | _, [], s, t => s = t
+  | pointers, u :: rest, s, t =>
+      ∃ mid,
+        CellStages need codes strings ghost entry start program runtime ids inits members
+          pointers value filled [u] s mid ∧
+        AssignmentStages need codes strings ghost entry start program runtime ids inits
+          members filled value (pointers ++ [u.pointer]) rest mid t
+
+/-- Execute the direct calls, placing each result while preserving other reserved blocks. -/
+theorem AssignmentStages.run (framed : ghost.Framed) {program : CheckedProgram}
+    {runtime : Runtime.Interface} {codes : Name → Value}
     {inits : List (Name × Clight.Ident)} {members : List Closing.Input}
     {pointers : List (Name × Clight.Ident)} {units : List CellUnit}
     {value : Name → SourceValue} {start : BlockAllocation} {final : CertiLean.Runtime.State}
-    (all : need.MarksAll) (runs : InitializersRun value units state final)
     {filled : List (Name × Expr × Clight.Ident × Clight.Ident)}
-    (ready : AssignmentsReady (WithCounts 0 (RouteTie need noCode strings ghost.headed entry)) program
-      runtime projectionIds declarations inits members filled pointers units)
-    (globals : ∀ identifier block, (Global.ofProgram program.input).findSymbol identifier =
-      some block → block.toNat < start.targetNext.toNat)
+    (runs : AssignmentStages need codes strings ghost entry start program runtime projectionIds
+      inits members filled value pointers units state final)
     (distinct : ((pointers ++ units.map CellUnit.pointer).map Prod.snd).Nodup)
     (types : ∀ unit ∈ units, ∀ member ∈ members, ∀ info,
       Direct.requireFunction member.directContext unit.cell.1 = .ok info →
         info.signature.type = unit.cell.2.1)
     (extension : start.Extends allocation)
     (old : ∀ address, address < start.sourceNext → state.Persistent (.heap address))
-    (held : TieHeld projectionIds reserved 0 (RouteTie need noCode strings ghost.headed entry)
+    (held : TieHeld projectionIds reserved 0 (RouteTie need codes strings ghost.headed entry)
       allocation state memory)
     (valid : ∀ block, reserved block → memory.validBlock block)
     (placed : ∀ member ∈ members, (StaticValues.mk pointers value).PlacedAt member.directContext
@@ -146,7 +158,7 @@ theorem InitializersRun.assignments (framed : ghost.Framed) {program : CheckedPr
     (slots : ConstantSlots program.input reserved units value memory) :
     ∃ later last, allocation.Extends later ∧
       ConstantsCalled program runtime inits value (units.map CellUnit.pointer) memory last ∧
-      TieHeld projectionIds reserved 0 (RouteTie need noCode strings ghost.headed entry) later final
+      TieHeld projectionIds reserved 0 (RouteTie need codes strings ghost.headed entry) later final
         last ∧
       (∀ block, reserved block → last.validBlock block) ∧
       (∀ member ∈ members, (StaticValues.mk (pointers ++ units.map CellUnit.pointer) value).PlacedAt
@@ -154,24 +166,28 @@ theorem InitializersRun.assignments (framed : ghost.Framed) {program : CheckedPr
       (∀ address, address < start.sourceNext → final.Persistent (.heap address)) ∧
       memory.PreservesReservedBlocks (fun block => reserved block ∧ ∀ unit ∈ units,
         (Global.ofProgram program.input).findSymbol unit.pointer.2 ≠ some block) last := by
-  induction runs generalizing pointers allocation memory with
+  induction units generalizing state pointers allocation memory with
   | nil =>
+      have eq : state = final := runs
+      subst final
       refine ⟨allocation, memory, .refl _, .nil, held, valid, ?_, old, .refl _ _⟩
       simpa using placed
-  | @cons unit later state lastState marked _ source mark _ ih =>
-      obtain ⟨first, ready⟩ := ready
+  | cons unit later ih =>
+      obtain ⟨marked, first, ready⟩ := runs
+      obtain ⟨returned, marked', mark, invoke, lastEq⟩ := first
+      have eq : marked' = marked := lastEq
+      subst marked'
       have injective := (Global.ofProgram_symbolsDistinct program.input).injective
       have tables : Closing.TablesWarm members program.input pointers filled value reserved allocation
           memory := ⟨placed, warm.warm⟩
       obtain ⟨init, function, target, middle, world, traces, named, defined, returns, grown, kept,
-        initial, related, resultTyped, stays⟩ :=
-        first.run (start := start) source old held valid tables typed
+        initial, related, resultTyped, canMark, stays⟩ :=
+        invoke extension old held valid tables typed
       obtain ⟨slot, symbol, inside, writable⟩ := slots unit List.mem_cons_self resultTyped
       obtain ⟨last, after, stores, load, outside⟩ :=
         RouteTie.assignConstant framed (value := value unit.cell.1) initial
           inside (((kept.agrees slot inside).validAccess _ _ _).symm.trans writable) related
-          (RouteTie.markReady initial all (extension.trans grown) stays globals _)
-          mark
+          canMark mark
       have frame := (kept.mono fun block (h : reserved block ∧ block ≠ slot) => h.1).trans outside
       have away : ∀ pointer ∈ pointers ++ later.map CellUnit.pointer, ∀ block,
           (Global.ofProgram program.input).findSymbol pointer.2 = some block → block ≠ slot := by
@@ -222,6 +238,58 @@ theorem InitializersRun.assignments (framed : ghost.Framed) {program : CheckedPr
         (frame.mono fun block h => ⟨h.1, fun eq => h.2 unit List.mem_cons_self (eq ▸ symbol)⟩).trans
           (finalKept.mono fun _ h => ⟨h.1, fun other mem =>
             h.2 other (List.mem_cons_of_mem _ mem)⟩)⟩
+
+/-- In every program, a sequence of source runs of direct initializers gives calls, stores and
+marks after the cells in the prefix. Every earlier result stays placed and every other reserved block is unchanged. -/
+theorem InitializersRun.assignments (framed : ghost.Framed) {program : CheckedProgram}
+    {runtime : Runtime.Interface} {declarations : List (Decl .impure)}
+    {inits : List (Name × Clight.Ident)} {members : List Closing.Input}
+    {pointers : List (Name × Clight.Ident)} {units : List CellUnit}
+    {value : Name → SourceValue} {start : BlockAllocation} {final : CertiLean.Runtime.State}
+    (all : need.MarksAll) (runs : InitializersRun value units state final)
+    {filled : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (ready : AssignmentsReady (WithCounts 0 (RouteTie need noCode strings ghost.headed entry)) program
+      runtime projectionIds declarations inits members filled pointers units)
+    (globals : ∀ identifier block, (Global.ofProgram program.input).findSymbol identifier =
+      some block → block.toNat < start.targetNext.toNat)
+    (distinct : ((pointers ++ units.map CellUnit.pointer).map Prod.snd).Nodup)
+    (types : ∀ unit ∈ units, ∀ member ∈ members, ∀ info,
+      Direct.requireFunction member.directContext unit.cell.1 = .ok info →
+        info.signature.type = unit.cell.2.1)
+    (extension : start.Extends allocation)
+    (old : ∀ address, address < start.sourceNext → state.Persistent (.heap address))
+    (held : TieHeld projectionIds reserved 0 (RouteTie need noCode strings ghost.headed entry)
+      allocation state memory)
+    (valid : ∀ block, reserved block → memory.validBlock block)
+    (placed : ∀ member ∈ members, (StaticValues.mk pointers value).PlacedAt member.directContext
+      program.input reserved allocation memory)
+    (warm : (cellTable filled value).ColdOrWarm program.input (fun n => some (value n))
+      reserved allocation memory)
+    (typed : ∀ cell ∈ filled, GeneratedValueType (value cell.1) cell.2.1)
+    (apart : ∀ unit ∈ units, ∀ cell ∈ filled,
+      unit.pointer.2 ≠ cell.2.2.1 ∧ unit.pointer.2 ≠ cell.2.2.2)
+    (slots : ConstantSlots program.input reserved units value memory) :
+    ∃ later last, allocation.Extends later ∧
+      ConstantsCalled program runtime inits value (units.map CellUnit.pointer) memory last ∧
+      TieHeld projectionIds reserved 0 (RouteTie need noCode strings ghost.headed entry) later final
+        last ∧
+      (∀ block, reserved block → last.validBlock block) ∧
+      (∀ member ∈ members, (StaticValues.mk (pointers ++ units.map CellUnit.pointer) value).PlacedAt
+        member.directContext program.input reserved later last) ∧
+      (∀ address, address < start.sourceNext → final.Persistent (.heap address)) ∧
+      memory.PreservesReservedBlocks (fun block => reserved block ∧ ∀ unit ∈ units,
+        (Global.ofProgram program.input).findSymbol unit.pointer.2 ≠ some block) last := by
+  have stages : AssignmentStages need noCode strings ghost entry start program runtime projectionIds
+      inits members filled value pointers units state final := by
+    clear distinct types extension old held valid placed warm typed apart slots
+    induction runs generalizing pointers with
+    | nil => exact rfl
+    | @cons unit later s returned marked _ source mark _ ih =>
+      obtain ⟨first, rest⟩ := ready
+      have one : InitializersRun value [unit] s marked := .cons source mark .nil
+      exact ⟨marked, one.stages all (declarations := declarations) ⟨first, trivial⟩ globals,
+        ih rest⟩
+  exact stages.run framed distinct types extension old held valid placed warm typed apart slots
 
 /-- In every program, a sequence of source runs of direct initializers gives calls, stores and
 marks in memory. Every earlier result stays placed and every other reserved block is unchanged. -/

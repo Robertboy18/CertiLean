@@ -13,6 +13,7 @@ import CertiLean.Tactic.Certify.Counted.Images
 import CertiLean.Tactic.Certify.Counted.Source
 import CertiLean.Tactic.Certify.Selected
 import CertiLean.Tactic.Certify.Counted.Route
+import CertiLean.Tactic.Certify.Covered.Keep
 import CertiLean.Tactic.Certify.RetainedHelper
 import CertiLean.Base.Heartbeats.Basic
 import CertiLean.Tactic.Certify.OwnAccount
@@ -170,8 +171,15 @@ def certifyRecordedCostingWithMembers (spent : IO.Ref (Nat × Array StepCost)) (
     -- covered route for object `cases` or after owned reads after the other routes, with the first
     -- rejection; then the run-check route for a body of object `cases`, with the rejection before it.
     let first := again (firstWith true) contractSeen (casesLast.set false *> firstWith false)
-    again (again first casesLast (run true false)) runCasesSeen
+    let certified ← again (again first casesLast (run true false)) runCasesSeen
       (casesLast.set false *> run true true)
+    unless certified.fragment == "ground" && closeResidual?.isNone && (← casesLast.get) do
+      return certified
+    let charged ← spent.get
+    spent.set before
+    let result ← keepCoveredRead entry (certileanNamespace env f) certified (run true false)
+    spent.set charged
+    return result
   unless memberRoots.isEmpty do
     let certified ← decision false
     return ← inPhase "C (retained helpers)" <| withOptions (maxRecDepth.set · recordingRecDepth)
@@ -287,14 +295,16 @@ C function from the arguments of the parameters that are not void, and the claim
 that release owned objects of any kind `ReleasedModuleCallRefines` and
 `HeaderReleasedModuleCallRefines`, and the claims of the counted route
 `HeaderRouteModuleCallRefines`, `HeaderRouteTablesModuleCallRefines`,
-`HeaderRouteBuiltModuleCallRefines` and `HeaderRouteClosuresModuleCallRefines`. For claims
+`HeaderRouteBuiltModuleCallRefines`, `HeaderRouteClosuresModuleCallRefines`, `HeaderSuffixRefines`
+and `HeaderSuffixClosuresRefines`. For claims
 after initialization, `afterCellsEntry?` checks the continuation separately.
 Claims that relate the argument values of the C function to the arguments of all of the
 parameters are vacuous at a void parameter. The emitter omits that parameter
 (`emitDefinitionParameters`), so no argument values can meet the premise.
 -/
 def nonvoidClaims : List Name :=
-  [``HeaderRouteModuleCallRefines, ``HeaderRouteTablesModuleCallRefines,
+  [``HeaderSuffixRefines, ``HeaderSuffixClosuresRefines,
+    ``HeaderRouteModuleCallRefines, ``HeaderRouteTablesModuleCallRefines,
     ``HeaderRouteBuiltModuleCallRefines, ``HeaderRouteClosuresModuleCallRefines,
     ``ReleasedModuleCallRefines, ``HeaderReleasedModuleCallRefines,
     ``ModuleCallRefinesAt, ``ModuleCallRefines, ``CallRefines, ``EntryCountedRefines,
@@ -339,10 +349,10 @@ def nonvoidClaims : List Name :=
 def initializedClaimHeads (evaluated : Bool) : List Name :=
   if evaluated then
     [``CountedEvaluatedCellRuns, ``EvaluatedCellRuns, ``EvaluatedConstantRuns,
-     ``EvaluatedStaticRuns, ``EvaluatedStaticConstantRuns, ``EvaluatedOrderedRuns]
+     ``EvaluatedStaticRuns, ``EvaluatedStaticConstantRuns, ``EvaluatedOrderedRuns, ``DecimalRuns]
   else
     [``CountedFilledCellRuns, ``FilledCellRuns, ``StaticFilledRuns, ``FilledConstantRuns,
-     ``StaticConstantRuns, ``OrderedRuns]
+     ``StaticConstantRuns, ``OrderedRuns, ``DecimalStarts]
 
 /-- Recover the call after initialization. The two counted forms fix the continuation
 to `AfterCells.tables`. For the others the predicate alone says nothing about the call,
@@ -354,7 +364,7 @@ def afterCellsEntry? (head : Name) (arguments : Array Expr) : Option (Name × Ar
     return (head, arguments)
   let after := (← arguments.back?).consumeMData
   let form ← after.getAppFn.constName?
-  if head == ``BuilderRuns then
+  if head == ``BuilderRuns || head == ``OrderedBuilderRuns then
     guard ([``ReaderAtCodes.plain, ``ReaderAtCodes.applications].contains form)
   else
     guard ((initializedClaimHeads false).contains head || (initializedClaimHeads true).contains head)
@@ -585,8 +595,12 @@ private def addCountedClaims (entry : Before Term.SavedState) (f : Name) (record
     let checked ← if decided.env.contains (ns ++ `refines_assumed) then
         arrayImage? (ns ++ `refines_assumed) (ns ++ `refines_array_image)
       else if let some proof ← headerReplay? ns then pure (some proof)
+      else if let some proof ← numberReplay? ns then pure (some proof)
       else if decided.env.contains (ns ++ `refines_reached) then
-        countedPaths? certified.refines (ns ++ `refines_counted_paths)
+        let paths ← countedPaths? certified.refines (ns ++ `refines_counted_paths)
+        if paths.isSome then pure paths
+        else if let some proof ← laterSpines? ns then pure (some proof)
+        else selectedSwitch? (ns ++ `refines) (ns ++ `refines_selected)
       else if let some proof ← layoutPaths? certified.refines (ns ++ `refines_layout_paths) then
         pure (some proof)
       else selectedSwitch? (ns ++ `refines) (ns ++ `refines_selected)
@@ -600,8 +614,10 @@ private def addCountedClaims (entry : Before Term.SavedState) (f : Name) (record
   let (axioms, kernel, size) := claim?.getD (#[], {}, 0)
   let env ← getEnv
   let stepName := if env.contains (ns ++ `refines_array_image) then "argument graph and additional claims"
+    else if env.contains (ns ++ `refines_numbers) then "reached arithmetic calls and additional claims"
     else if env.contains (ns ++ `refines_layout_paths) then "layout paths and additional claims"
-    else if env.contains (ns ++ `refines_selected) then "entry switch and additional claims"
+    else if env.contains (ns ++ `refines_selected) || env.contains (ns ++ `refines_tag) then
+      "entry switch and additional claims"
     else if env.contains (ns ++ `refines_counted) || env.contains (ns ++ `refines_counted_paths) ||
       [`refines_built, `refines_trees].any (fun suffix =>
         env.contains (ns ++ suffix) && !decided.env.contains (ns ++ suffix)) then
@@ -848,7 +864,8 @@ def certificateSuffixes : List Name :=
     `returnsValue, `module_statics, `cells, `tables_statics, `tables_cells, `refines_cold,
     `body_ready_cold, `initializer_plan, `initializer_runs,
     `direct_units, `once_members, `once_statics, `once_units, `once_inits] ++
-      countedNames ++ [`refines_array_image, `refines_array_steps, `refines_forwarded, `refines_header] ++
+      countedNames ++ [`refines_array_image, `refines_array_steps, `refines_forwarded,
+        `refines_header, `refines_numbers, `refines_tag, `refines_tags, `refines_later, `refines_fields] ++
       Assumed.sources.map (·.appendAfter "_assumed")
 
 /-- The components below `f.certified` under which the certification of `f` puts the constants of a

@@ -125,6 +125,11 @@ certilean range
 example := (range.certified.refines :
   CertiLean.EndToEnd.DeepSetsNatArithModuleCallRefines _ _ _ _ _ _)
 
+/-- The field-tracking module also supplies the original reached claim. -/
+example : type_of% @range.certified.refines_reached_assumed :=
+  CertiLean.EndToEnd.CountedReachedRuns.mono range.certified.refines_numbers
+    (fun _ _ _ => trivial)
+
 /-- `List.range'TR` word for word. -/
 def range'TR (s n : Nat) (step : Nat := 1) : List Nat := go n (s + step * n) [] where
   go : Nat → Nat → List Nat → List Nat
@@ -231,6 +236,12 @@ certilean gcdSum
 
 example := (gcdSum.certified.refines :
   CertiLean.EndToEnd.Closing.Input.CountedDropsNatCallModuleCallRefines _ _ _ _ _)
+
+/-- Recover the exact registered statement using only release facts
+from the original reached heap, even across calls of the Nat table. -/
+example : type_of% @gcdSum.certified.refines_reached_assumed :=
+  CertiLean.EndToEnd.CountedReachedRuns.mono gcdSum.certified.refines_numbers
+    (fun _ _ _ => trivial)
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in

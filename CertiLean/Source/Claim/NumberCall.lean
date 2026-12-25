@@ -174,7 +174,43 @@ abbrev signedInt : (kind : Source.ScalarKind) → kind.Word → Int
   | .uint64, w => w.toInt64.toInt
   | .usize, w => w.toInt64.toInt
 
-/-- Numeric runtime operations, including conversions, hashes and the target word size. -/
+/-- The four platform queries with one boxed unit argument and a byte result. -/
+inductive PlatformFlag
+  | windows | osx | linux | emscripten
+  deriving DecidableEq
+
+namespace PlatformFlag
+
+/-- The keys of the platform contract family. -/
+def all : List PlatformFlag := [.windows, .osx, .linux, .emscripten]
+
+/-- Every target query has a row. -/
+theorem mem_all (q : PlatformFlag) : q ∈ all := by cases q <;> decide
+
+/-- The opaque operations from `Init.System.Platform`. -/
+def name : PlatformFlag → Name
+  | .windows => ``System.Platform.getIsWindows
+  | .osx => ``System.Platform.getIsOSX
+  | .linux => ``System.Platform.getIsLinux
+  | .emscripten => ``System.Platform.getIsEmscripten
+
+/-- The corresponding functions in Lean's `runtime/platform.cpp`. -/
+def symbol : PlatformFlag → String
+  | .windows => "lean_system_platform_windows"
+  | .osx => "lean_system_platform_osx"
+  | .linux => "lean_system_platform_linux"
+  | .emscripten => "lean_system_platform_emscripten"
+
+/-- Leave the target flag symbolic. The proof works for either answer. -/
+def value : PlatformFlag → Bool
+  | .windows => System.Platform.getIsWindows ()
+  | .osx => System.Platform.getIsOSX ()
+  | .linux => System.Platform.getIsLinux ()
+  | .emscripten => System.Platform.getIsEmscripten ()
+
+end PlatformFlag
+
+/-- Numeric runtime operations, including conversions, hashes and target queries. -/
 inductive NumberOp
   /-- `Int.trailingZeros`. -/
   | trailingZeros
@@ -190,6 +226,8 @@ inductive NumberOp
   | mixHash (w : HashWord)
   /-- `lean_system_platform_nbits` on the LP64 target. -/
   | platformBits
+  /-- A platform flag, returned as an unboxed byte. -/
+  | platformFlag (q : PlatformFlag)
   deriving DecidableEq
 
 namespace NumberOp
@@ -198,7 +236,7 @@ namespace NumberOp
 def all : List NumberOp :=
   [.trailingZeros, .natTrailingZeros, .toInt .uint8, .toInt .uint16, .toInt .uint32,
     .toInt .uint64, .toInt .usize, .negSucc] ++ BoundedWord.all.map .ofNatLT ++
-      HashWord.all.map .mixHash ++ [.platformBits]
+      HashWord.all.map .mixHash ++ [.platformBits] ++ PlatformFlag.all.map .platformFlag
 
 /-- Every operation has one of the listed cases. -/
 theorem mem_all (op : NumberOp) : op ∈ all := by
@@ -207,6 +245,7 @@ theorem mem_all (op : NumberOp) : op ∈ all := by
   | toInt kind => cases kind <;> simp [all]
   | ofNatLT w => simp [all, BoundedWord.mem_all]
   | mixHash w => simp [all, HashWord.mem_all]
+  | platformFlag q => simp [all, PlatformFlag.mem_all]
 
 /-- The Lean extern, including the conversions that take a proof. -/
 def name : NumberOp → Name
@@ -221,6 +260,7 @@ def name : NumberOp → Name
   | .ofNatLT w => w.name
   | .mixHash w => w.name
   | .platformBits => ``System.Platform.getNumBits
+  | .platformFlag q => q.name
 
 /-- The symbols emitted by Lean 4.37. -/
 def symbol : NumberOp → String
@@ -235,6 +275,7 @@ def symbol : NumberOp → String
   | .ofNatLT w => w.symbol
   | .mixHash w => w.symbol
   | .platformBits => "lean_system_platform_nbits"
+  | .platformFlag q => q.symbol
 
 /-- Only the conversions with a bound omit a proof at their C call. -/
 def dropped : NumberOp → List Bool
@@ -284,6 +325,8 @@ def Step : NumberOp → List Value → State → State → Value → Prop
     ∃ a b, vs = [w.scalar a, w.scalar b] ∧ s' = s ∧ r = w.scalar (w.mix a b)
   | .platformBits, vs, s, s', r =>
     vs = [.tagged 0] ∧ s' = s ∧ r = .tagged (RuntimeLimits.lean64.wordBytes * 8)
+  | .platformFlag q, vs, s, s', r =>
+    vs = [.tagged 0] ∧ s' = s ∧ r = .scalar (.uint8 q.value.toUInt8)
 
 /-- Reading a local variable is unaffected by the allocation of a number. -/
 theorem Step.reads {op : NumberOp} {vs : List Value} {s s' : State} {r : Value}
@@ -304,7 +347,7 @@ theorem Step.reads {op : NumberOp} {vs : List Value} {s s' : State} {r : Value}
   | mixHash w =>
     obtain ⟨_, _, -, rfl, -⟩ := step
     exact fun _ => rfl
-  | platformBits =>
+  | platformBits | platformFlag =>
     obtain ⟨-, rfl, -⟩ := step
     exact fun _ => rfl
 
@@ -342,7 +385,7 @@ theorem Step.unique {op : NumberOp} {vs : List Value} {s s₁ s₂ : State} {r�
     obtain ⟨a, b, rfl, rfl, rfl⟩ := left
     obtain ⟨c, d, same, rfl, rfl⟩ := right
     cases w <;> cases same <;> exact ⟨rfl, rfl⟩
-  | platformBits =>
+  | platformBits | platformFlag =>
     exact ⟨left.2.1.trans right.2.1.symm, left.2.2.trans right.2.2.symm⟩
 
 /-- The number steps as a standard extern table. -/

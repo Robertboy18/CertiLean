@@ -573,6 +573,17 @@ private def platformBits : Operation where
       return ⟨platformBitsModel RuntimeLimits.lean64.wordBytes m, unit, rfl, rfl⟩
     else none
 
+/-- Replay a target query only on boxed unit, preserving the symbolic platform flag. -/
+private def platformFlag (q : Source.Model.PlatformFlag) : Operation where
+  rule := Flag.Call q
+  unique := by
+    rintro _ _ _ _ _ _ ⟨_, rfl, rfl⟩ ⟨_, rfl, rfl⟩
+    exact ⟨rfl, rfl⟩
+  check _ vs m := do
+    if unit : vs = [.long (taggedWord 0)] then
+      return ⟨Flag.model q.value m, unit ▸ Flag.model_call q m⟩
+    else none
+
 private def nonNumericOperation (ef : Clight.ExternalFunction) : Option Operation :=
   if ef = LiteralCallExecution.stringExternal LP64ClightContext.context then some stringAlloc
   else if ef = stringUtf8ByteSizeEntry.external then some (measure String.utf8ByteSize)
@@ -605,7 +616,9 @@ private def nonNumericOperation (ef : Clight.ExternalFunction) : Option Operatio
   else if ef = stringCharExternal "lean_string_push" then some stringPush
   else if ef = stringCharExternal "lean_string_posof" then some positionOf
   else if ef = platformBitsEntry.external then some platformBits
-  else wideBoxOperation ef <|> arrayOperation ef
+  else wideBoxOperation ef <|> arrayOperation ef <|>
+    (Source.Model.PlatformFlag.all.find? fun q => decide (ef = (Flag.entry q).external)).map
+      platformFlag
 
 private def operation (ef : Clight.ExternalFunction) : Option Operation :=
   nonNumericOperation ef <|> numericOperation ef

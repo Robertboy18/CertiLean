@@ -159,6 +159,9 @@ def table (f : Name) (vs : List Value) (s : State) : Option (State × Value) :=
       some (s.allocate (Model.ByteWriteOp.buffer c []))
     else if f = ``System.Platform.getNumBits ∧ c = 0 then
       some (s, .tagged (RuntimeLimits.lean64.wordBytes * 8))
+    else if c = 0 then
+      (Model.PlatformFlag.all.find? (·.name == f)).map fun q =>
+        (s, .scalar (.uint8 q.value.toUInt8))
     else none
   | [_, .tagged n, .tagged k] =>
     if f = ``Array.replicate ∧ 24 + 8 * n < 2 ^ 64 then
@@ -252,11 +255,19 @@ theorem table_sound {p : Primitives} {f : Name} {vs : List Value} {s t : State} 
       obtain ⟨rfl, small⟩ := ok
       cases h
       exact .inr ⟨.fixed .writes, Model.ByteWriteOp.empty, rfl, c, small, rfl, rfl, rfl⟩
-    · split at h <;> try contradiction
-      rename_i ok
-      obtain ⟨rfl, rfl⟩ := ok
-      cases h
-      exact .inr ⟨.fixed .numbers, Model.NumberOp.platformBits, rfl, rfl, rfl, rfl⟩
+    · split at h
+      · rename_i ok
+        obtain ⟨rfl, rfl⟩ := ok
+        cases h
+        exact .inr ⟨.fixed .numbers, Model.NumberOp.platformBits, rfl, rfl, rfl, rfl⟩
+      · split at h <;> try contradiction
+        subst c
+        obtain ⟨q, found, same⟩ := Option.map_eq_some_iff.mp h
+        have selected := List.find?_some found
+        have named : q.name = f := eq_of_beq selected
+        subst f
+        cases same
+        exact .inr ⟨.fixed .numbers, Model.NumberOp.platformFlag q, rfl, rfl, rfl, rfl⟩
   · rename_i a n k
     split at h <;> try contradiction
     rename_i ok

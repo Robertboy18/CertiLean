@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.Closure.World
 import CertiLean.EndToEnd.Closing.FilledClosures
 import CertiLean.EndToEnd.Body.Search
+import CertiLean.Tactic.Certify.Route.SuffixClaim
 
 /-!
 # The runs of closures that a claim assumes
@@ -55,6 +56,7 @@ def closureRunForms : List (Name × RunsCovered) := [
 
 /-- The predicates of claims that state one of these forms in their definition. -/
 def closureRunClaims : List Name := [
+  ``CertiLean.EndToEnd.HeaderSuffixClosuresRefines,
   ``CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines,
   ``CertiLean.EndToEnd.RouteClosuresModuleCallRefines,
   ``CertiLean.EndToEnd.RouteFunction.Refines]

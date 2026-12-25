@@ -23,6 +23,7 @@
 <h2 id="census">How to read the census</h2>
 <p id="verdicts">Green means the checker proved the reported claim within its stated scope. Always read the claim level and its memory and callback conditions. A green result can be a level 1 proof.</p>
 {{block:stats}}
+<p>For a call like <code>xs.map f</code>, the proof about the loop can rely on <code>f</code> working correctly. <a href="{{blob:CertiLean/EndToEnd/Closing/Closure/World.lean}}"><code>World.closuresRun</code></a> proves this for callbacks from a certified set of functions. The open step is to show that every callback the program can receive belongs to that set.</p>
 <p>Consider a function that multiplies by a cached constant. We can prove the multiplication correct given the value in memory. Proving that the initializer finishes and stores the right value removes that condition. Until then we list the outstanding work separately.</p>
 <p><a href="progress.html">Browse results for Lean {{block:lean}}</a> · <a href="never.html">Check exclusions</a> · <a href="{{blob:docs/COVERAGE.md}}">Reproduce the counts</a></p>
 <h2>What do we trust?</h2>

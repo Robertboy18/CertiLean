@@ -34,6 +34,11 @@ point, a local outside of it, or a local after an `isShared` test.
 * `declsInPlace P`: the check of a module, and `declsInPlace_of_declsGuarded`: a module without a
   `del` passes it when it passes the setter check.
 
+`declsInPlaceWith true` and `InPlaceAtWith true` additionally track constructor payloads revealed by
+scalar and machine-word projections. Only a successful source evaluation supplies such a fact.
+The original policy remains available at `false`, including `InPlaceAt.plainLet`, which can skip a
+scalar read even without an evaluation.
+
 All results hold for every code, state and primitives.
 -/
 
@@ -203,80 +208,113 @@ def constructorsAfter (constructors : List FVarId) (declaration : LetDecl .impur
         (· != declaration.fvarId)
   | _ => constructors.filter (· != declaration.fvarId)
 
+/-- A successful scalar or machine-word projection also identifies its object as a constructor.
+With `fieldReads` off, only object projections and allocations contribute facts, as in
+`constructorsAfter`. In both modes the write must kill any fact about the destination. -/
+def constructorsAfterWith (fieldReads : Bool) (constructors : List FVarId)
+    (declaration : LetDecl .impure) : List FVarId :=
+  if fieldReads then
+    match declaration.value with
+    | .sproj _ _ object | .uproj _ object =>
+        constructorsAfter
+          (if constructors.contains object then constructors else object :: constructors)
+          declaration
+    | _ => constructorsAfter constructors declaration
+  else constructorsAfter constructors declaration
+
 mutual
-/-- `deletesLive contracts guards constructors code`: at every `del x` of `code`, `x` has a
+/-- `deletesLiveWith fieldReads contracts guards constructors code`: at every `del x` of `code`, `x` has a
 `counted` fact and names a constructor, by the facts at its point, which start as `guards` and
 `constructors`. `contracts` are the contracts of the join points in scope. A `let` gives
-`guardsAfter` and `constructorsAfter`; the arms of a `cases` have the facts of the setter check
+`guardsAfter` and `constructorsAfterWith`; the arms of a `cases` have the facts of the setter check
 (`SetGuard.arm`); a join point name must be new, its body passes at the facts of its contract, and
 every jump to it establishes the contract (`DeleteContract.ready`). -/
-def deletesLive (contracts : List DeleteContract) (guards : List SetGuard)
+def deletesLiveWith (fieldReads : Bool) (contracts : List DeleteContract) (guards : List SetGuard)
     (constructors : List FVarId) : Code .impure → Bool
   | .let declaration next =>
-      deletesLive contracts (guardsAfter guards declaration)
-        (constructorsAfter constructors declaration) next
+      deletesLiveWith fieldReads contracts (guardsAfter guards declaration)
+        (constructorsAfterWith fieldReads constructors declaration) next
   | .fun _ _ _ => true
   | .jp declaration next =>
-      deletesLiveFunDecl contracts guards constructors declaration &&
-        deletesLive (DeleteContract.inScope contracts guards constructors declaration :: contracts)
+      deletesLiveFunDeclWith fieldReads contracts guards constructors declaration &&
+        deletesLiveWith fieldReads
+          (DeleteContract.inScope contracts guards constructors declaration :: contracts)
           guards constructors next
   | .jmp target arguments =>
       match contracts.find? (·.name == target) with
       | some contract => contract.ready guards constructors arguments.toList
       | none => false
-  | .cases cases => deletesLiveCases contracts guards constructors cases
+  | .cases cases => deletesLiveCasesWith fieldReads contracts guards constructors cases
   | .return _ => true
   | .unreach _ => true
-  | .oset _ _ _ next _ => deletesLive contracts guards constructors next
-  | .uset _ _ _ next _ => deletesLive contracts guards constructors next
-  | .sset _ _ _ _ _ next _ => deletesLive contracts guards constructors next
-  | .setTag _ _ next _ => deletesLive contracts guards constructors next
-  | .inc _ _ _ _ next _ => deletesLive contracts guards constructors next
-  | .dec _ _ _ _ _ next _ => deletesLive contracts guards constructors next
+  | .oset _ _ _ next _ => deletesLiveWith fieldReads contracts guards constructors next
+  | .uset _ _ _ next _ => deletesLiveWith fieldReads contracts guards constructors next
+  | .sset _ _ _ _ _ next _ => deletesLiveWith fieldReads contracts guards constructors next
+  | .setTag _ _ next _ => deletesLiveWith fieldReads contracts guards constructors next
+  | .inc _ _ _ _ next _ => deletesLiveWith fieldReads contracts guards constructors next
+  | .dec _ _ _ _ _ next _ => deletesLiveWith fieldReads contracts guards constructors next
   | .del object next _ =>
       guards.any (·.isCounted object) && constructors.contains object &&
-        deletesLive contracts guards constructors next
+        deletesLiveWith fieldReads contracts guards constructors next
   termination_by structural code => code
-/-- The body of a join point with a new name passes `deletesLive` at the facts of its contract. -/
-def deletesLiveFunDecl (contracts : List DeleteContract) (guards : List SetGuard)
+/-- The body of a join point with a new name passes `deletesLiveWith` at the facts of its contract. -/
+def deletesLiveFunDeclWith (fieldReads : Bool) (contracts : List DeleteContract) (guards : List SetGuard)
     (constructors : List FVarId) : FunDecl .impure → Bool
   | .mk fvarId binderName params type body =>
       let contract := DeleteContract.inScope contracts guards constructors
         (.mk fvarId binderName params type body)
       !contracts.any (·.name == fvarId) &&
-        deletesLive contracts contract.entryGuards contract.entryConstructors body
+        deletesLiveWith fieldReads contracts contract.entryGuards contract.entryConstructors body
   termination_by structural declaration => declaration
 /-- Every alternative of a `cases` passes at the facts of its arm. -/
-def deletesLiveCases (contracts : List DeleteContract) (guards : List SetGuard)
+def deletesLiveCasesWith (fieldReads : Bool) (contracts : List DeleteContract) (guards : List SetGuard)
     (constructors : List FVarId) : Cases .impure → Bool
   | .mk _ _ discriminant alternatives =>
-      deletesLiveAlts contracts guards constructors discriminant alternatives
+      deletesLiveAltsWith fieldReads contracts guards constructors discriminant alternatives
   termination_by structural cases => cases
-/-- `deletesLiveAlt` of every alternative in an array. -/
-def deletesLiveAlts (contracts : List DeleteContract) (guards : List SetGuard)
+/-- `deletesLiveAltWith` of every alternative in an array. -/
+def deletesLiveAltsWith (fieldReads : Bool) (contracts : List DeleteContract) (guards : List SetGuard)
     (constructors : List FVarId) (discriminant : FVarId) : Array (Alt .impure) → Bool
-  | ⟨alternatives⟩ => deletesLiveAltList contracts guards constructors discriminant alternatives
+  | ⟨alternatives⟩ => deletesLiveAltListWith fieldReads contracts guards constructors discriminant alternatives
   termination_by structural alternatives => alternatives
-/-- `deletesLiveAlt` of every alternative in a list. -/
-def deletesLiveAltList (contracts : List DeleteContract) (guards : List SetGuard)
+/-- `deletesLiveAltWith` of every alternative in a list. -/
+def deletesLiveAltListWith (fieldReads : Bool) (contracts : List DeleteContract) (guards : List SetGuard)
     (constructors : List FVarId) (discriminant : FVarId) : List (Alt .impure) → Bool
   | [] => true
   | alternative :: alternatives =>
-      deletesLiveAlt contracts guards constructors discriminant alternative &&
-        deletesLiveAltList contracts guards constructors discriminant alternatives
+      deletesLiveAltWith fieldReads contracts guards constructors discriminant alternative &&
+        deletesLiveAltListWith fieldReads contracts guards constructors discriminant alternatives
   termination_by structural alternatives => alternatives
-/-- The code of an alternative passes `deletesLive` at the facts of its arm. -/
-def deletesLiveAlt (contracts : List DeleteContract) (guards : List SetGuard)
+/-- The code of an alternative passes `deletesLiveWith` at the facts of its arm. -/
+def deletesLiveAltWith (fieldReads : Bool) (contracts : List DeleteContract) (guards : List SetGuard)
     (constructors : List FVarId) (discriminant : FVarId) : Alt .impure → Bool
-  | .alt _ _ code _ => deletesLive contracts guards constructors code
+  | .alt _ _ code _ => deletesLiveWith fieldReads contracts guards constructors code
   | .ctorAlt info code _ =>
-      deletesLive contracts
+      deletesLiveWith fieldReads contracts
         (if info.cidx == 0 then
           guards ++ (guards.filterMap (SetGuard.objectOf? discriminant)).map .counted
         else guards) constructors code
-  | .default code => deletesLive contracts guards constructors code
+  | .default code => deletesLiveWith fieldReads contracts guards constructors code
   termination_by structural alternative => alternative
 end
+
+/-- `deletesLiveWith` with the original projection policy. -/
+abbrev deletesLive := deletesLiveWith false
+
+/-- `deletesLiveFunDeclWith` with the original projection policy. -/
+abbrev deletesLiveFunDecl := deletesLiveFunDeclWith false
+
+/-- `deletesLiveCasesWith` with the original projection policy. -/
+abbrev deletesLiveCases := deletesLiveCasesWith false
+
+/-- `deletesLiveAltsWith` with the original projection policy. -/
+abbrev deletesLiveAlts := deletesLiveAltsWith false
+
+/-- `deletesLiveAltListWith` with the original projection policy. -/
+abbrev deletesLiveAltList := deletesLiveAltListWith false
+
+/-- `deletesLiveAltWith` with the original projection policy. -/
+abbrev deletesLiveAlt := deletesLiveAltWith false
 
 /-- A counted local that names constructors is live for a deletion. -/
 theorem State.CountedAt.deleteLive {state : State} {fvarId : FVarId}
@@ -371,6 +409,54 @@ theorem constructorsAfter_hold {primitives : Primitives} (keeps : primitives.Kee
       · exact all fvarId member
   · obtain ⟨member, different⟩ := List.mem_filter.mp member
     exact kept fvarId (all fvarId member) (by simpa using different)
+
+
+/-- The additional facts in the field-sensitive check come from the constructor payload in
+the source projection step. No tag or result type alone is evidence for the payload. -/
+theorem constructorsAfterWith_hold {fieldReads : Bool} {primitives : Primitives}
+    (keeps : primitives.KeepsInPlace)
+    {constructors : List FVarId} {state evaluated : State} {declaration : LetDecl .impure}
+    {value : Value} (bounded : state.HeapBelowNext)
+    (all : ∀ fvarId ∈ constructors, state.ConstructorAt fvarId)
+    (evaluation :
+      EvalLet (model primitives) state declaration.type declaration.value evaluated value) :
+    ∀ fvarId ∈ constructorsAfterWith fieldReads constructors declaration,
+      ((model primitives).write evaluated declaration.fvarId value).ConstructorAt fvarId := by
+  have fromRead {object : FVarId} {address : Address} {entry : HeapObject}
+      (read : state.read object = some (.heap address))
+      (lookup : state.heap address = some entry) (payload : entry.IsConstructor) :
+      state.ConstructorAt object := by
+    intro other readOther
+    rw [read] at readOther
+    cases readOther
+    refine ⟨bounded _ _ lookup, fun found actual => ?_⟩
+    obtain rfl := Option.some.inj (lookup.symm.trans actual)
+    exact payload
+  have add (object : FVarId) (known : state.ConstructorAt object) :
+      ∀ fvarId ∈ (if constructors.contains object then constructors else object :: constructors),
+        state.ConstructorAt fvarId := by
+    split
+    · exact all
+    · simpa only [List.forall_mem_cons] using And.intro known all
+  unfold constructorsAfterWith
+  split
+  · split
+    · rename_i _ _ object projected
+      refine constructorsAfter_hold keeps bounded (add object ?_) evaluation
+      rw [projected] at evaluation
+      obtain ⟨_, read, projection⟩ := (EvalLet.scalarProjection_iff ..).mp evaluation
+      cases projection with
+      | constructor lookup payload =>
+          exact fromRead read lookup ⟨_, _, _, payload⟩
+    · rename_i _ object projected
+      refine constructorsAfter_hold keeps bounded (add object ?_) evaluation
+      rw [projected] at evaluation
+      obtain ⟨_, read, projection⟩ := (EvalLet.usizeProjection_iff ..).mp evaluation
+      cases projection with
+      | constructor lookup payload =>
+          exact fromRead read lookup ⟨_, _, _, payload⟩
+    · exact constructorsAfter_hold keeps bounded all evaluation
+  · exact constructorsAfter_hold keeps bounded all evaluation
 
 /-- The `counted` and `flag` facts after a `let`, in the form of the transports of the counted
 steps. -/
@@ -519,20 +605,30 @@ theorem DeleteContract.ready_hold {primitives : Primitives} {guards outer : List
         later.ConstructorAt fvarId :=
   DeleteContract.inScope_hold (rest := []) all named ready evaluated bound
 
-/-- The code of every alternative of a checked list passes `deletesLive` at the facts of its
+/-- The code of every alternative of a checked list passes `deletesLiveWith` at the facts of its
 arm. -/
+theorem deletesLiveAltListWith_mem {fieldReads : Bool} {contracts : List DeleteContract} {guards : List SetGuard}
+    {constructors : List FVarId} {discriminant : FVarId} {alternative : Alt .impure} :
+    ∀ {alternatives : List (Alt .impure)},
+      deletesLiveAltListWith fieldReads contracts guards constructors discriminant alternatives = true →
+        alternative ∈ alternatives →
+          deletesLiveWith fieldReads contracts (SetGuard.arm guards discriminant alternative) constructors
+            alternative.getCode = true
+  | head :: tail, checked, member => by
+      rw [deletesLiveAltListWith, Bool.and_eq_true] at checked
+      rcases List.mem_cons.mp member with rfl | later
+      · cases alternative <;> exact checked.1
+      · exact deletesLiveAltListWith_mem checked.2 later
+
+@[inherit_doc deletesLiveAltListWith_mem]
 theorem deletesLiveAltList_mem {contracts : List DeleteContract} {guards : List SetGuard}
     {constructors : List FVarId} {discriminant : FVarId} {alternative : Alt .impure} :
     ∀ {alternatives : List (Alt .impure)},
       deletesLiveAltList contracts guards constructors discriminant alternatives = true →
         alternative ∈ alternatives →
           deletesLive contracts (SetGuard.arm guards discriminant alternative) constructors
-            alternative.getCode = true
-  | head :: tail, checked, member => by
-      rw [deletesLiveAltList, Bool.and_eq_true] at checked
-      rcases List.mem_cons.mp member with rfl | later
-      · cases alternative <;> exact checked.1
-      · exact deletesLiveAltList_mem checked.2 later
+            alternative.getCode = true :=
+  @deletesLiveAltListWith_mem false contracts guards constructors discriminant alternative
 
 /-! ### The invariant of a run -/
 
@@ -547,6 +643,7 @@ def ContractsReady {Contract : Type} (name : Contract → FVarId)
       (∃ declaration, joins (name contract) = some declaration ∧ fits rest contract declaration) ∧
         ContractsReady name fits joins rest
 
+variable {fieldReads : Bool}
 variable {Contract : Type} {name : Contract → FVarId}
   {fits : List Contract → Contract → FunDecl .impure → Prop} {joins : JoinEnv}
 
@@ -578,6 +675,28 @@ theorem ContractsReady.insert {declaration : FunDecl .impure} :
       rw [JoinEnv.insert, ← EmitC.Utf8.FVarId.bytesBEq_eq, fresh.1]
       exact lookup
 
+/-- `DeleteContract.PassesWith rest contract declaration`: `contract` is the contract of the join point
+`declaration` at some facts, and the body of `declaration` passes `deletesLiveWith` at the facts of the
+contract with the contracts `rest`. -/
+def DeleteContract.PassesWith (fieldReads : Bool) (rest : List DeleteContract) (contract : DeleteContract)
+    (declaration : FunDecl .impure) : Prop :=
+  ∃ guards constructors, contract = .inScope rest guards constructors declaration ∧
+    deletesLiveWith fieldReads rest contract.entryGuards contract.entryConstructors declaration.value = true
+
+/-- `DeletesAtWith fieldReads joins state code`: the objects of `state` are below its heap frontier, and `code`
+passes `deletesLiveWith` at facts that hold at `state`, with contracts that `joins` makes ready. -/
+def DeletesAtWith (fieldReads : Bool) (joins : JoinEnv) (state : State) (code : Code .impure) : Prop :=
+  state.HeapBelowNext ∧ ∃ contracts guards constructors,
+    ContractsReady DeleteContract.name (DeleteContract.PassesWith fieldReads) joins contracts ∧
+      deletesLiveWith fieldReads contracts guards constructors code = true ∧
+        SetGuard.All guards state ∧ ∀ fvarId ∈ constructors, state.ConstructorAt fvarId
+
+/-- `InPlaceAtWith fieldReads joins state code`: at `state` the setters of `code` act on counted objects
+(`GuardedAt`, calls included) and its deletions on counted constructors (`DeletesAtWith`), as the two
+checks see it. -/
+def InPlaceAtWith (fieldReads : Bool) (joins : JoinEnv) (state : State) (code : Code .impure) : Prop :=
+  GuardedAt true joins state code ∧ DeletesAtWith fieldReads joins state code
+
 /-- `DeleteContract.Passes rest contract declaration`: `contract` is the contract of the join point
 `declaration` at some facts, and the body of `declaration` passes `deletesLive` at the facts of the
 contract with the contracts `rest`. -/
@@ -604,17 +723,17 @@ variable {primitives : Primitives} {state later evaluated : State} {code next : 
   {object value : Value}
 
 /-- The invariant after a `let`. -/
-theorem InPlaceAt.letStep {declaration : LetDecl .impure}
-    (held : InPlaceAt joins state (.let declaration next)) (keeps : primitives.KeepsInPlace)
+theorem InPlaceAtWith.letStep {declaration : LetDecl .impure}
+    (held : InPlaceAtWith fieldReads joins state (.let declaration next)) (keeps : primitives.KeepsInPlace)
     (evaluation :
       EvalLet (model primitives) state declaration.type declaration.value evaluated value) :
-    InPlaceAt joins ((model primitives).write evaluated declaration.fvarId value) next := by
+    InPlaceAtWith fieldReads joins ((model primitives).write evaluated declaration.fvarId value) next := by
   obtain ⟨guarded, bounded, contracts, guards, constructors, ready, checked, all, named⟩ := held
-  rw [deletesLive] at checked
+  rw [deletesLiveWith] at checked
   exact ⟨guarded.letStep keeps.counted evaluation,
     (State.keepsConstructors_law.evalLet keeps.constructors evaluation bounded).1,
     contracts, _, _, ready, checked, guardsAfter_hold keeps.counted all evaluation,
-    constructorsAfter_hold keeps bounded named evaluation⟩
+    constructorsAfterWith_hold keeps bounded named evaluation⟩
 
 /-- At a `let` whose value is no `isShared`, no constructor and no object projection (`plain`), the
 invariant passes to every state after the `let`, which only drops the facts that name its variable,
@@ -669,26 +788,28 @@ theorem InPlaceAt.plainLet {declaration : LetDecl .impure} (keeps : primitives.K
       constructorsAfter_hold keeps bounded named evaluation⟩
     · rw [setters] at checked ⊢
       rwa [SetGuard.afterLet, SetGuard.afterLet, twice]
-    · rw [deletesLive, facts, objects] at otherChecked ⊢
+    · rw [deletesLive, deletesLiveWith,
+        show constructorsAfterWith false = constructorsAfter from rfl, facts, objects] at otherChecked ⊢
       rwa [facts, objects, SetGuard.afterLet, SetGuard.afterLet, twice, twice]
   · rintro state ⟨⟨contracts, guards, ready, checked, all⟩, bounded, others, otherGuards,
       constructors, othersReady, otherChecked, otherAll, named⟩
-    rw [deletesLive, facts, objects] at otherChecked
+    rw [deletesLive, deletesLiveWith,
+        show constructorsAfterWith false = constructorsAfter from rfl, facts, objects] at otherChecked
     exact ⟨⟨contracts, _, ready, setters contracts guards ▸ checked,
         fun guard member => all guard (List.mem_filter.mp member).1⟩, bounded, others, _, _,
       othersReady, otherChecked, fun guard member => otherAll guard (List.mem_filter.mp member).1,
       fun fvarId member => named fvarId (List.mem_filter.mp member).1⟩
 
 /-- The invariant after the definition of a join point. -/
-theorem InPlaceAt.joinPoint {declaration : FunDecl .impure}
-    (held : InPlaceAt joins state (.jp declaration next)) :
-    InPlaceAt (joins.insert declaration) state next := by
+theorem InPlaceAtWith.joinPoint {declaration : FunDecl .impure}
+    (held : InPlaceAtWith fieldReads joins state (.jp declaration next)) :
+    InPlaceAtWith fieldReads (joins.insert declaration) state next := by
   obtain ⟨guarded, bounded, contracts, guards, constructors, ready, checked, all, named⟩ := held
-  rw [deletesLive, Bool.and_eq_true] at checked
+  rw [deletesLiveWith, Bool.and_eq_true] at checked
   obtain ⟨body, rest⟩ := checked
   cases declaration with
   | mk fvarId binderName params type value =>
-  rw [deletesLiveFunDecl, Bool.and_eq_true, Bool.not_eq_true'] at body
+  rw [deletesLiveFunDeclWith, Bool.and_eq_true, Bool.not_eq_true'] at body
   refine ⟨guarded.joinPoint, bounded,
     .inScope contracts guards constructors (.mk fvarId binderName params type value) :: contracts,
     guards, constructors, ⟨⟨_, ?_, guards, constructors, rfl, body.2⟩, ready.insert body.1⟩, rest, all,
@@ -696,15 +817,15 @@ theorem InPlaceAt.joinPoint {declaration : FunDecl .impure}
   simp [JoinEnv.insert, DeleteContract.inScope]
 
 /-- The invariant at the start of the body of the join point of a jump. -/
-theorem InPlaceAt.jump {target : FVarId} {arguments : Array (Arg .impure)}
+theorem InPlaceAtWith.jump {target : FVarId} {arguments : Array (Arg .impure)}
     {declaration : FunDecl .impure} {values : List Value}
-    (held : InPlaceAt joins state (.jmp target arguments))
+    (held : InPlaceAtWith fieldReads joins state (.jmp target arguments))
     (join : joins target = some declaration)
     (evaluated : EvalArgs (model primitives) state arguments.toList values)
     (bound : bindParams (model primitives) declaration.params.toList values state = some later) :
-    InPlaceAt joins later declaration.value := by
+    InPlaceAtWith fieldReads joins later declaration.value := by
   obtain ⟨guarded, bounded, contracts, guards, constructors, ready, checked, all, named⟩ := held
-  rw [deletesLive] at checked
+  rw [deletesLiveWith] at checked
   split at checked
   · rename_i contract found
     obtain ⟨rest, _, lookup, ⟨outer, outerConstructors, rfl, body⟩, restReady⟩ := ready.find found
@@ -717,26 +838,26 @@ theorem InPlaceAt.jump {target : FVarId} {arguments : Array (Arg .impure)}
 
 /-- The invariant of one arm of a `cases` at a state where the arm is selected
 (`SetGuard.All.arm`). -/
-theorem InPlaceAt.arm {typeName : Name} {resultType : Expr} {discriminant : FVarId}
+theorem InPlaceAtWith.arm {typeName : Name} {resultType : Expr} {discriminant : FVarId}
     {alternatives : List (Alt .impure)} {alternative : Alt .impure}
-    (held : InPlaceAt joins state (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)))
+    (held : InPlaceAtWith fieldReads joins state (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)))
     (member : alternative ∈ alternatives)
     (selected :
       ∀ info code, alternative = .ctorAlt info code →
         ∃ value, state.read discriminant = some value ∧
           Value.caseTag? value state = some info.cidx) :
-    InPlaceAt joins state alternative.getCode := by
+    InPlaceAtWith fieldReads joins state alternative.getCode := by
   obtain ⟨guarded, bounded, contracts, guards, constructors, ready, checked, all, named⟩ := held
-  rw [deletesLive, deletesLiveCases, deletesLiveAlts] at checked
+  rw [deletesLiveWith, deletesLiveCasesWith, deletesLiveAltsWith] at checked
   exact ⟨guarded.arm member selected, bounded, contracts, _, constructors, ready,
-    deletesLiveAltList_mem checked member, all.arm selected, named⟩
+    deletesLiveAltListWith_mem checked member, all.arm selected, named⟩
 
 /-- The invariant of the arm that a `cases` selects. -/
-theorem InPlaceAt.cases {cases : Cases .impure} {discriminant : Value} {tag : Nat}
-    (held : InPlaceAt joins state (.cases cases))
+theorem InPlaceAtWith.cases {cases : Cases .impure} {discriminant : Value} {tag : Nat}
+    (held : InPlaceAtWith fieldReads joins state (.cases cases))
     (read : state.read cases.discr = some discriminant)
     (tagged : Value.caseTag? discriminant state = some tag)
-    (selection : selectAlt? tag cases.alts.toList = some next) : InPlaceAt joins state next := by
+    (selection : selectAlt? tag cases.alts.toList = some next) : InPlaceAtWith fieldReads joins state next := by
   obtain ⟨_, _, _, ⟨alternatives⟩⟩ := cases
   obtain ⟨alternative, member, rfl, index⟩ :=
     Source.Ownership.Invariant.selectAlt?_alt selection
@@ -745,82 +866,181 @@ theorem InPlaceAt.cases {cases : Cases .impure} {discriminant : Value} {tag : Na
 
 /-- A step that the deletion check passes through: the invariant after it, when it keeps the counted
 objects counted and the constructors constructors. -/
-private theorem DeletesAt.step (held : DeletesAt joins state code)
+private theorem DeletesAtWith.step (held : DeletesAtWith fieldReads joins state code)
     (passes : ∀ contracts guards constructors,
-      deletesLive contracts guards constructors code = true →
-        deletesLive contracts guards constructors next = true)
+      deletesLiveWith fieldReads contracts guards constructors code = true →
+        deletesLiveWith fieldReads contracts guards constructors next = true)
     (counted : state.KeepsCounted later) (keeps : state.KeepsConstructors later) :
-    DeletesAt joins later next :=
+    DeletesAtWith fieldReads joins later next :=
   have ⟨bounded, contracts, guards, constructors, ready, checked, all, named⟩ := held
   ⟨(keeps bounded).1, contracts, guards, constructors, ready, passes _ _ _ checked,
     all.keep counted, fun fvarId member => (named fvarId member).keep bounded counted.1 keeps⟩
 
 /-- The invariant after an `oset`. -/
-theorem InPlaceAt.objectSet {fvarId : FVarId} {index : Nat} {argument : Arg .impure}
-    (held : InPlaceAt joins state (.oset fvarId index argument next))
-    (set : ObjectSet object index value state later) : InPlaceAt joins later next :=
-  ⟨(held.1.objectSet set).2, held.2.step (fun _ _ _ checked => by rwa [deletesLive] at checked)
+theorem InPlaceAtWith.objectSet {fvarId : FVarId} {index : Nat} {argument : Arg .impure}
+    (held : InPlaceAtWith fieldReads joins state (.oset fvarId index argument next))
+    (set : ObjectSet object index value state later) : InPlaceAtWith fieldReads joins later next :=
+  ⟨(held.1.objectSet set).2, held.2.step (fun _ _ _ checked => by rwa [deletesLiveWith] at checked)
     (ObjectSet.keepsCounted set) (State.keepsConstructors_law.objectSet set)⟩
 
 /-- The invariant after a `uset`. -/
-theorem InPlaceAt.usizeSet {fvarId valueId : FVarId} {index : Nat}
-    (held : InPlaceAt joins state (.uset fvarId index valueId next))
-    (set : USizeSet object index value state later) : InPlaceAt joins later next :=
-  ⟨(held.1.usizeSet set).2, held.2.step (fun _ _ _ checked => by rwa [deletesLive] at checked)
+theorem InPlaceAtWith.usizeSet {fvarId valueId : FVarId} {index : Nat}
+    (held : InPlaceAtWith fieldReads joins state (.uset fvarId index valueId next))
+    (set : USizeSet object index value state later) : InPlaceAtWith fieldReads joins later next :=
+  ⟨(held.1.usizeSet set).2, held.2.step (fun _ _ _ checked => by rwa [deletesLiveWith] at checked)
     (USizeSet.keepsCounted set) (State.keepsConstructors_law.usizeSet set)⟩
 
 /-- The invariant after an `sset`. -/
+theorem InPlaceAtWith.scalarSet {byteOrder : ByteOrder} {fvarId valueId : FVarId}
+    {index offset : Nat} {type : Expr}
+    (held : InPlaceAtWith fieldReads joins state (.sset fvarId index offset valueId type next))
+    (set : ScalarSet byteOrder object index offset value type state later) :
+    InPlaceAtWith fieldReads joins later next :=
+  ⟨(held.1.scalarSet set).2, held.2.step (fun _ _ _ checked => by rwa [deletesLiveWith] at checked)
+    (ScalarSet.keepsCounted set) (State.keepsConstructors_law.scalarSet set)⟩
+
+/-- The invariant after a `setTag`. -/
+theorem InPlaceAtWith.setTag {fvarId : FVarId} {tag : Nat}
+    (held : InPlaceAtWith fieldReads joins state (.setTag fvarId tag next))
+    (set : SetTag object tag state later) : InPlaceAtWith fieldReads joins later next :=
+  ⟨(held.1.setTag set).2, held.2.step (fun _ _ _ checked => by rwa [deletesLiveWith] at checked)
+    (SetTag.keepsCounted set) (State.keepsConstructors_law.setTag set)⟩
+
+/-- The invariant after an increment. -/
+theorem InPlaceAtWith.increment {fvarId : FVarId} {count : Nat} {check persistent : Bool}
+    (held : InPlaceAtWith fieldReads joins state (.inc fvarId count check persistent next))
+    (step : Increment value count check persistent state later) : InPlaceAtWith fieldReads joins later next :=
+  ⟨held.1.increment step, held.2.step (fun _ _ _ checked => by rwa [deletesLiveWith] at checked)
+    (Increment.keepsCounted step) (Increment.keeps State.keepsConstructors_law.refl
+      State.keepsConstructors_law.references step)⟩
+
+/-- The invariant after a decrement. -/
+theorem InPlaceAtWith.decrement {fvarId : FVarId} {count steps : Nat}
+    {check checked persistent frozen : Bool} {objects fields : Option Nat}
+    (held : InPlaceAtWith fieldReads joins state (.dec fvarId count check persistent objects next))
+    (keeps : primitives.KeepsInPlace)
+    (step : primitives.decrement value steps checked frozen fields state later) :
+    InPlaceAtWith fieldReads joins later next :=
+  ⟨held.1.decrement keeps.counted step,
+    held.2.step (fun _ _ _ checked => by rwa [deletesLiveWith] at checked)
+      (keeps.counted.decrement step) (keeps.constructors.decrement step)⟩
+
+/-- The invariant after a deletion. -/
+theorem InPlaceAtWith.delete {fvarId : FVarId} (held : InPlaceAtWith fieldReads joins state (.del fvarId next))
+    (keeps : primitives.KeepsInPlace) (step : primitives.delete value state later) :
+    InPlaceAtWith fieldReads joins later next :=
+  ⟨held.1.delete keeps.counted step,
+    held.2.step (fun _ _ _ checked => by
+        rw [deletesLiveWith, Bool.and_eq_true] at checked
+        exact checked.2)
+      (keeps.counted.delete step) (keeps.constructors.delete step)⟩
+
+/-- **A deletion acts on a live constructor**: every object that `x` names at a `del x` under the
+invariant is counted and a constructor. -/
+theorem InPlaceAtWith.live {fvarId : FVarId} (held : InPlaceAtWith fieldReads joins state (.del fvarId next)) :
+    DeleteLive fvarId state := by
+  obtain ⟨_, _, _, _, _, _, checked, all, named⟩ := held
+  rw [deletesLiveWith, Bool.and_eq_true, Bool.and_eq_true] at checked
+  exact (all.counted checked.1.1).deleteLive (named fvarId (List.contains_iff_mem.mp checked.1.2))
+
+/-! ### The original projection policy -/
+
+@[inherit_doc InPlaceAtWith.letStep]
+theorem InPlaceAt.letStep {declaration : LetDecl .impure}
+    (held : InPlaceAt joins state (.let declaration next)) (keeps : primitives.KeepsInPlace)
+    (evaluation :
+      EvalLet (model primitives) state declaration.type declaration.value evaluated value) :
+    InPlaceAt joins ((model primitives).write evaluated declaration.fvarId value) next :=
+  InPlaceAtWith.letStep (fieldReads := false) held keeps evaluation
+
+@[inherit_doc InPlaceAtWith.joinPoint]
+theorem InPlaceAt.joinPoint {declaration : FunDecl .impure}
+    (held : InPlaceAt joins state (.jp declaration next)) :
+    InPlaceAt (joins.insert declaration) state next :=
+  InPlaceAtWith.joinPoint (fieldReads := false) held
+
+@[inherit_doc InPlaceAtWith.jump]
+theorem InPlaceAt.jump {target : FVarId} {arguments : Array (Arg .impure)}
+    {declaration : FunDecl .impure} {values : List Value}
+    (held : InPlaceAt joins state (.jmp target arguments))
+    (join : joins target = some declaration)
+    (evaluated : EvalArgs (model primitives) state arguments.toList values)
+    (bound : bindParams (model primitives) declaration.params.toList values state = some later) :
+    InPlaceAt joins later declaration.value :=
+  InPlaceAtWith.jump (fieldReads := false) held join evaluated bound
+
+@[inherit_doc InPlaceAtWith.arm]
+theorem InPlaceAt.arm {typeName : Name} {resultType : Expr} {discriminant : FVarId}
+    {alternatives : List (Alt .impure)} {alternative : Alt .impure}
+    (held : InPlaceAt joins state (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)))
+    (member : alternative ∈ alternatives)
+    (selected :
+      ∀ info code, alternative = .ctorAlt info code →
+        ∃ value, state.read discriminant = some value ∧
+          Value.caseTag? value state = some info.cidx) :
+    InPlaceAt joins state alternative.getCode :=
+  InPlaceAtWith.arm (fieldReads := false) held member selected
+
+@[inherit_doc InPlaceAtWith.cases]
+theorem InPlaceAt.cases {cases : Cases .impure} {discriminant : Value} {tag : Nat}
+    (held : InPlaceAt joins state (.cases cases))
+    (read : state.read cases.discr = some discriminant)
+    (tagged : Value.caseTag? discriminant state = some tag)
+    (selection : selectAlt? tag cases.alts.toList = some next) : InPlaceAt joins state next :=
+  InPlaceAtWith.cases (fieldReads := false) held read tagged selection
+
+@[inherit_doc InPlaceAtWith.objectSet]
+theorem InPlaceAt.objectSet {fvarId : FVarId} {index : Nat} {argument : Arg .impure}
+    (held : InPlaceAt joins state (.oset fvarId index argument next))
+    (set : ObjectSet object index value state later) : InPlaceAt joins later next :=
+  InPlaceAtWith.objectSet (fieldReads := false) held set
+
+@[inherit_doc InPlaceAtWith.usizeSet]
+theorem InPlaceAt.usizeSet {fvarId valueId : FVarId} {index : Nat}
+    (held : InPlaceAt joins state (.uset fvarId index valueId next))
+    (set : USizeSet object index value state later) : InPlaceAt joins later next :=
+  InPlaceAtWith.usizeSet (fieldReads := false) held set
+
+@[inherit_doc InPlaceAtWith.scalarSet]
 theorem InPlaceAt.scalarSet {byteOrder : ByteOrder} {fvarId valueId : FVarId}
     {index offset : Nat} {type : Expr}
     (held : InPlaceAt joins state (.sset fvarId index offset valueId type next))
     (set : ScalarSet byteOrder object index offset value type state later) :
     InPlaceAt joins later next :=
-  ⟨(held.1.scalarSet set).2, held.2.step (fun _ _ _ checked => by rwa [deletesLive] at checked)
-    (ScalarSet.keepsCounted set) (State.keepsConstructors_law.scalarSet set)⟩
+  InPlaceAtWith.scalarSet (fieldReads := false) held set
 
-/-- The invariant after a `setTag`. -/
+@[inherit_doc InPlaceAtWith.setTag]
 theorem InPlaceAt.setTag {fvarId : FVarId} {tag : Nat}
     (held : InPlaceAt joins state (.setTag fvarId tag next))
     (set : SetTag object tag state later) : InPlaceAt joins later next :=
-  ⟨(held.1.setTag set).2, held.2.step (fun _ _ _ checked => by rwa [deletesLive] at checked)
-    (SetTag.keepsCounted set) (State.keepsConstructors_law.setTag set)⟩
+  InPlaceAtWith.setTag (fieldReads := false) held set
 
-/-- The invariant after an increment. -/
+@[inherit_doc InPlaceAtWith.increment]
 theorem InPlaceAt.increment {fvarId : FVarId} {count : Nat} {check persistent : Bool}
     (held : InPlaceAt joins state (.inc fvarId count check persistent next))
     (step : Increment value count check persistent state later) : InPlaceAt joins later next :=
-  ⟨held.1.increment step, held.2.step (fun _ _ _ checked => by rwa [deletesLive] at checked)
-    (Increment.keepsCounted step) (Increment.keeps State.keepsConstructors_law.refl
-      State.keepsConstructors_law.references step)⟩
+  InPlaceAtWith.increment (fieldReads := false) held step
 
-/-- The invariant after a decrement. -/
+@[inherit_doc InPlaceAtWith.decrement]
 theorem InPlaceAt.decrement {fvarId : FVarId} {count steps : Nat}
     {check checked persistent frozen : Bool} {objects fields : Option Nat}
     (held : InPlaceAt joins state (.dec fvarId count check persistent objects next))
     (keeps : primitives.KeepsInPlace)
     (step : primitives.decrement value steps checked frozen fields state later) :
     InPlaceAt joins later next :=
-  ⟨held.1.decrement keeps.counted step,
-    held.2.step (fun _ _ _ checked => by rwa [deletesLive] at checked)
-      (keeps.counted.decrement step) (keeps.constructors.decrement step)⟩
+  InPlaceAtWith.decrement (fieldReads := false) held keeps step
 
-/-- The invariant after a deletion. -/
+@[inherit_doc InPlaceAtWith.delete]
 theorem InPlaceAt.delete {fvarId : FVarId} (held : InPlaceAt joins state (.del fvarId next))
     (keeps : primitives.KeepsInPlace) (step : primitives.delete value state later) :
     InPlaceAt joins later next :=
-  ⟨held.1.delete keeps.counted step,
-    held.2.step (fun _ _ _ checked => by
-        rw [deletesLive, Bool.and_eq_true] at checked
-        exact checked.2)
-      (keeps.counted.delete step) (keeps.constructors.delete step)⟩
+  InPlaceAtWith.delete (fieldReads := false) held keeps step
 
-/-- **A deletion acts on a live constructor**: every object that `x` names at a `del x` under the
-invariant is counted and a constructor. -/
+@[inherit_doc InPlaceAtWith.live]
 theorem InPlaceAt.live {fvarId : FVarId} (held : InPlaceAt joins state (.del fvarId next)) :
-    DeleteLive fvarId state := by
-  obtain ⟨_, _, _, _, _, _, checked, all, named⟩ := held
-  rw [deletesLive, Bool.and_eq_true, Bool.and_eq_true] at checked
-  exact (all.counted checked.1.1).deleteLive (named fvarId (List.contains_iff_mem.mp checked.1.2))
+    DeleteLive fvarId state :=
+  InPlaceAtWith.live (fieldReads := false) held
+
 
 /-! ### The check of a module -/
 
@@ -842,13 +1062,13 @@ theorem deletesLive_of_setsGuarded {calls : Bool} :
   | _, _, _, _, _, .let declaration next, checked, free, names, nothing => by
       rw [setsGuarded] at checked
       rw [deletedIds] at free
-      rw [deletesLive]
+      rw [deletesLive, deletesLiveWith]
       split at checked <;> exact deletesLive_of_setsGuarded next checked free names nothing
-  | _, _, _, _, _, .fun .., _, _, _, _ => by simp only [deletesLive]
+  | _, _, _, _, _, .fun .., _, _, _, _ => by simp only [deletesLive, deletesLiveWith]
   | _, _, guards, empty, constructors, .jp declaration next, checked, free, names, nothing => by
       rw [setsGuarded, Bool.and_eq_true] at checked
       rw [deletedIds, List.append_eq_nil_iff] at free
-      rw [deletesLive, Bool.and_eq_true]
+      rw [deletesLive, deletesLiveWith, Bool.and_eq_true]
       refine ⟨deletesLiveFunDecl_of_setsGuarded declaration checked.1 free.1 names nothing,
         deletesLive_of_setsGuarded next checked.2 free.2 ?_ fun contract member => ?_⟩
       · rw [List.map_cons, List.map_cons, names]
@@ -863,7 +1083,7 @@ theorem deletesLive_of_setsGuarded {calls : Bool} :
         · exact nothing contract member
   | contracts, _, _, empty, _, .jmp target arguments, checked, _, names, nothing => by
       rw [setsGuarded] at checked
-      rw [deletesLive]
+      rw [deletesLive, deletesLiveWith]
       split
       · rename_i contract found
         have ⟨deleted, guards, constructors⟩ := nothing contract (List.mem_of_find?_eq_some found)
@@ -881,23 +1101,23 @@ theorem deletesLive_of_setsGuarded {calls : Bool} :
   | _, _, _, _, _, .cases ⟨_, _, _, alternatives⟩, checked, free, names, nothing => by
       rw [setsGuarded, setsGuardedCases] at checked
       rw [deletedIds, deletedIdsCases] at free
-      rw [deletesLive, deletesLiveCases]
+      rw [deletesLive, deletesLiveWith, deletesLiveCasesWith]
       exact deletesLiveAlts_of_setsGuarded alternatives checked free names nothing
-  | _, _, _, _, _, .return _, _, _, _, _ => by rw [deletesLive]
-  | _, _, _, _, _, .unreach _, _, _, _, _ => by rw [deletesLive]
+  | _, _, _, _, _, .return _, _, _, _, _ => by rw [deletesLive, deletesLiveWith]
+  | _, _, _, _, _, .unreach _, _, _, _, _ => by rw [deletesLive, deletesLiveWith]
   | _, _, _, _, _, .oset _ _ _ next _, checked, free, names, nothing
   | _, _, _, _, _, .uset _ _ _ next _, checked, free, names, nothing
   | _, _, _, _, _, .sset _ _ _ _ _ next _, checked, free, names, nothing
   | _, _, _, _, _, .setTag _ _ next _, checked, free, names, nothing => by
       rw [setsGuarded, Bool.and_eq_true] at checked
       rw [deletedIds] at free
-      rw [deletesLive]
+      rw [deletesLive, deletesLiveWith]
       exact deletesLive_of_setsGuarded next checked.2 free names nothing
   | _, _, _, _, _, .inc _ _ _ _ next _, checked, free, names, nothing
   | _, _, _, _, _, .dec _ _ _ _ _ next _, checked, free, names, nothing => by
       rw [setsGuarded] at checked
       rw [deletedIds] at free
-      rw [deletesLive]
+      rw [deletesLive, deletesLiveWith]
       exact deletesLive_of_setsGuarded next checked free names nothing
   | _, _, _, _, _, .del _ _ _, _, free, _, _ => by simp [deletedIds] at free
   termination_by structural _ _ _ _ _ code => code
@@ -914,7 +1134,7 @@ theorem deletesLiveFunDecl_of_setsGuarded {calls : Bool} :
   | contracts, _, _, empty, _, .mk fvarId _ _ _ body, checked, free, names, nothing => by
       rw [setsGuardedFunDecl, Bool.and_eq_true] at checked
       rw [deletedIdsFunDecl] at free
-      rw [deletesLiveFunDecl, Bool.and_eq_true]
+      rw [deletesLiveFunDecl, deletesLiveFunDeclWith, Bool.and_eq_true]
       have same : empty.any (·.name == fvarId) = contracts.any (·.name == fvarId) := by
         have mapped := congrArg (·.any (· == fvarId)) names
         simpa only [List.any_map, Function.comp_def] using mapped
@@ -933,7 +1153,7 @@ theorem deletesLiveAlts_of_setsGuarded {calls : Bool} :
   | _, _, _, _, _, _, ⟨alternatives⟩, checked, free, names, nothing => by
       rw [setsGuardedAlts] at checked
       rw [deletedIdsAlts] at free
-      rw [deletesLiveAlts]
+      rw [deletesLiveAlts, deletesLiveAltsWith]
       exact deletesLiveAltList_of_setsGuarded alternatives checked free names nothing
   termination_by structural _ _ _ _ _ _ alternatives => alternatives
 
@@ -946,13 +1166,13 @@ theorem deletesLiveAltList_of_setsGuarded {calls : Bool} :
         deletedIdsAltList alternatives = [] → empty.map (·.name) = contracts.map (·.name) →
           (∀ contract ∈ empty, contract.IsEmpty) →
             deletesLiveAltList empty guards constructors discriminant alternatives = true
-  | _, _, _, _, _, _, [], _, _, _, _ => by rw [deletesLiveAltList]
+  | _, _, _, _, _, _, [], _, _, _, _ => by rw [deletesLiveAltList, deletesLiveAltListWith]
   | _, _, _, _, _, _, .alt _ _ code _ :: alternatives, checked, free, names, nothing
   | _, _, _, _, _, _, .ctorAlt _ code _ :: alternatives, checked, free, names, nothing
   | _, _, _, _, _, _, .default code :: alternatives, checked, free, names, nothing => by
       simp only [setsGuardedAltList, setsGuardedAlt, Bool.and_eq_true] at checked
       simp only [deletedIdsAltList, deletedIdsAlt, List.append_eq_nil_iff] at free
-      simp only [deletesLiveAltList, deletesLiveAlt, Bool.and_eq_true]
+      simp only [deletesLiveAltList, deletesLiveAltListWith, deletesLiveAltWith, Bool.and_eq_true]
       exact ⟨deletesLive_of_setsGuarded code checked.1 free.1 names nothing,
         deletesLiveAltList_of_setsGuarded alternatives checked.2 free.2 names nothing⟩
   termination_by structural _ _ _ _ _ _ alternatives => alternatives
@@ -966,6 +1186,23 @@ def declsInPlace (P : List (Decl .impure)) : Bool :=
   declsGuarded true P && P.all fun d => match d.value with
     | .code body => deletesLive [] [] [] body
     | _ => true
+
+/-- The module check with optional constructor facts from scalar and machine-word reads. -/
+def declsInPlaceWith (fieldReads : Bool) (P : List (Decl .impure)) : Bool :=
+  declsGuarded true P && P.all fun d => match d.value with
+    | .code body => deletesLiveWith fieldReads [] [] [] body
+    | _ => true
+
+/-- **The invariant at the entry of a body**: every body of a module that passes `declsInPlace`
+satisfies it at every state whose objects are below the heap frontier. -/
+theorem InPlaceAtWith.entry {P : List (Decl .impure)} (checked : declsInPlaceWith fieldReads P = true)
+    {d : Decl .impure} (member : d ∈ P) {body : Code .impure} (value : d.value = .code body)
+    {state : State} (bounded : state.HeapBelowNext) : InPlaceAtWith fieldReads .empty state body := by
+  rw [declsInPlaceWith, Bool.and_eq_true] at checked
+  have passed := List.all_eq_true.mp checked.2 d member
+  rw [value] at passed
+  exact ⟨⟨[], [], trivial, setsGuarded_of_declsGuarded checked.1 d member body value, nofun⟩,
+    bounded, [], [], [], trivial, passed, nofun, nofun⟩
 
 /-- **The invariant at the entry of a body**: every body of a module that passes `declsInPlace`
 satisfies it at every state whose objects are below the heap frontier. -/

@@ -73,7 +73,7 @@ def filledClaimHeads : List Name := initializedClaimHeads false
 
 /-- The predicates of these claims with the initializers evaluated, so without that hypothesis. -/
 def evaluatedClaimHeads : List Name :=
-  ``CertiLean.EndToEnd.BuilderRuns :: initializedClaimHeads true
+  ``CertiLean.EndToEnd.OrderedBuilderRuns :: ``CertiLean.EndToEnd.BuilderRuns :: initializedClaimHeads true
 
 /-- The constants and once cells whose initializers run by the hypothesis of the theorem `claim`, in the order of
 these runs, when it is a claim with that hypothesis (`filledClaimHeads`,
@@ -159,7 +159,12 @@ def besideClaims (certified refines principal : Name) (generated : Array Name) :
     (if cells == refines then [] else [("initialCells", cells)]) ++
     [("placed", certified ++ `refines_placed),
      ("initialStatics", certified ++ `refines_initial_statics),
+     ("refines_fields", certified ++ `refines_fields),
+     ("refines_tags", certified ++ `refines_tags),
+     ("refines_tag", certified ++ `refines_tag),
+     ("refines_numbers", certified ++ `refines_numbers),
      ("refines_header", certified ++ `refines_header),
+     ("refines_later", certified ++ `refines_later),
      ("refines_forwarded", certified ++ `refines_forwarded),
      ("refines_array_steps", certified ++ `refines_array_steps),
      ("refines_array_image", certified ++ `refines_array_image),
@@ -276,48 +281,62 @@ def reportedClaim (function refines : Name) (generated : Array Name) : MetaM Rep
   let placed := certified ++ `refines_placed
   let selected := if arrays && principal == general && generated.contains placed &&
       (env.find? placed).any (fun info => info.type.isAppOfArity ``PlacedRuns 7 ||
-        info.type.getForallBody.isAppOfArity ``ClosurePlacedRuns 8) then placed
+        info.type.getForallBody.isAppOfArity ``ClosurePlacedRuns 8 ||
+        info.type.getForallBody.isAppOfArity ``OwnedPlacedRuns 15) then placed
     else claimTheorem env principal (some generated) arrays
   let original := if arrays then selected else reportedTheorem env selected generated
-  let domainsAt (scope : String) (memories? : Option ReachedMemories) :
+  -- The established name of the initialized graph domain is HeapGraph.
+  -- Distinguish its proof from the inline claim over ordinary graphs.
+  let extendedAt (claim : Name) (memories? : Option ReachedMemories) :=
+    memories?.any fun memory =>
+      memory.predicate == "HeapGraph.Extended" ||
+      (memory.predicate == "HeapGraph" && (env.find? claim).any fun info =>
+        let body := info.type.consumeMData.getForallBody.consumeMData
+        body.getAppFn.constName?.any (initializedGraph · body.getAppArgs))
+  let domainsAt (claim : Name) (scope : String) (memories? : Option ReachedMemories) :
       MetaM (Array ArgumentDomain) := do
     let bounded := !arrays && (memories?.isSome || fromStart scope)
     -- HeapGraph.number allocates the big-number object at every integer.
-    let numbers := bounded && !memories?.any (·.predicate == "HeapGraph") &&
+    let extended := extendedAt claim memories?
+    let numbers := bounded && !extended && !memories?.any (·.predicate == "HeapGraph") &&
       (← Assumed.takes Assumed.numberTypes function) == .something
     return (if numbers then #[.reachedNumbers] else #[]) ++
-      if bounded && takes matches .objects true then #[.reachedValues] else #[]
+      if bounded && !extended && takes matches .objects true then #[.reachedValues] else #[]
   -- Keep ties and incomparable claims beside the original. Dropping caller premises must
   -- not silently restrict which arguments a caller may supply.
   let mut reported := original
   let mut report := claimReportWithReached env original takes
   -- A reader can return a cached closure while accepting arbitrary caller objects.
   -- Keep that general claim primary if the new proof would restrict those objects.
-  if original != selected && (env.find? original).any (·.type.isAppOf ``CertiLean.EndToEnd.BuilderRuns) then
+  if original != selected && (env.find? original).any (fun info =>
+      info.type.isAppOf ``CertiLean.EndToEnd.BuilderRuns ||
+      info.type.isAppOf ``CertiLean.EndToEnd.OrderedBuilderRuns) then
     let prior := claimReportWithReached env selected takes
-    let domains ← domainsAt prior.1.2 prior.2
-    unless (← domainsAt report.1.2 report.2).all domains.contains do
+    let domains ← domainsAt selected prior.1.2 prior.2
+    unless (← domainsAt original report.1.2 report.2).all domains.contains do
       reported := selected
       report := prior
   for suffix in countedNames do
     if arrays && suffix == `refines_counted_paths then continue
     let candidate := certified ++ suffix
     unless generated.contains candidate do continue
-    -- Graphs also realize plain constructor arguments and numbers. Keep the
-    -- earlier domains for hidden values, and exclude unresolved task searches.
-    if suffix == `refines_graph then
-      unless takes != .objects true && (← graphArguments function) do continue
     let some form := (env.find? candidate).bind (claimFormOf? env candidate ·.type) | continue
     unless form.covers takes do continue
     let some before := report.1.1 | continue
     let next := claimReportWithReached env candidate takes
     let some after := next.1.1 | continue
     unless after.size < before.size && after.all before.contains do continue
-    unless (← domainsAt next.1.2 next.2).isEmpty do continue
+    if suffix == `refines_graph then
+      -- Only the strengthened placement proof supplies opaque objects.
+      if extendedAt candidate form.reached? then
+        unless ← extendedGraphArguments function do continue
+      else
+        unless takes != .objects true && (← graphArguments function) do continue
+    unless (← domainsAt candidate next.1.2 next.2).isEmpty do continue
     reported := candidate
     report := next
   let ((premises?, scope), memories?) := report
-  let domains ← domainsAt scope memories?
+  let domains ← domainsAt reported scope memories?
   let beside? := if selected != principal then some selected
     else (reachedNames principal).find? generated.contains
   return { principal, reported, beside?, premises?, scope, memories?, domains
@@ -358,7 +377,11 @@ def retryConditional (function : Name) : TryCounted := fun before verdict => do
   let claim ← reportedClaim function original
     (added.filter fun name => name != function ++ `certified.refines_initial_cells_reached &&
       name != function ++ `certified.refines_initial_closures_reached)
-  return claim.memories? == some .placed || claim.memories? == some .closurePlaced ||
+  -- A ground proof can discharge its own premises while the independently
+  -- checked read proof still has callers for the counted route to cover.
+  let read := verdict.fragment == "ground" && added.contains (startup.appendAfter "_reached")
+  return read || claim.memories? == some .ownedPlaced ||
+    claim.memories? == some .placed || claim.memories? == some .closurePlaced ||
     claim.premises?.any (!·.isEmpty) ||
     (added.contains claim.reported && (reachedSource? env claim.reported).isSome)
 

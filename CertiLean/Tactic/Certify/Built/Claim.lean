@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EndToEnd.Closing.Route.ReplayFrom
 import CertiLean.Tactic.Certify.Built.Stored
 import CertiLean.Tactic.Certify.Built.Statics
 import CertiLean.Tactic.Certify.Built.Writes
@@ -21,7 +22,9 @@ private def onGraph (input : Expr) (start? : Option StaticInitial.Applied)
   if let some start := start? then
     let some mapProof := mapProof? | throwError "missing program code map"
     let coded ← mkAppM ``StaticPlan.Named.codesAt #[start.named, mapProof]
-    let rule := ``BuiltRuns.staticGraphs
+    let rule := if claim.isAppOfArity ``RouteWarmModuleCallRefinesAt 13 then
+        ``RouteWarmModuleCallRefinesAt.staticGraphs
+      else ``BuiltRuns.staticGraphs
     let args := [(`coded, coded), (`runs, proof)] ++ start.arguments
     return ← mkAppOptM rule ((← StaticInitial.argumentNames rule).map (List.lookup · args))
   let found := mkApp (mkConst ``Closing.Input.emptyInitialWorld) input
@@ -46,16 +49,18 @@ def addGraph (hooks : Module.Hooks) (ns : Name) (input : Expr)
   let start? ← if statics.isEmpty then pure none else
     some <$> StaticInitial.applied ns input statics
   -- Byte writers need the full route configuration, including the storage tie.
+  let binders := start?.map (·.binders) |>.getD #[]
   let built ← if (← getEnv).contains (ns ++ `refines_built) then
-      pure (mkAppN (mkConst (ns ++ `refines_built)) (start?.map (·.binders) |>.getD #[]))
+      pure (mkAppN (mkConst (ns ++ `refines_built)) binders)
     else
-      let runs := mkConst (ns ++ `refines)
+      let runs := mkAppN (mkConst (ns ++ `refines)) binders
       match (← inferType runs).getAppFn.constName? with
       | some ``HeaderRouteModuleCallRefines =>
         mkAppM ``RouteModuleCallRefinesOver.warm #[runs]
       | some ``HeaderRouteClosuresModuleCallRefines =>
         mkAppM ``RouteClosuresModuleCallRefines.forGraphs #[runs]
-      | some ``HeaderRouteBuiltModuleCallRefines => pure runs
+      | some ``HeaderRouteBuiltModuleCallRefines
+      | some ``HeaderRouteTablesModuleCallRefines => pure runs
       | _ => throwError "expected a counted module claim"
   let value ← forallBoundedTelescope (← inferType built) (some 1) fun codes tail => do
     let other := codes[0]!
@@ -130,14 +135,16 @@ def addCellGraph (hooks : Module.Hooks) (ns f : Name) : TermElabM Unit := do
   let reader := mkConst (if env.contains reader then reader else ns ++ `refines_built)
   -- A builder may have installed closures at the program pointers. Preserve the
   -- map for those closures even when the reader is itself independent of it.
-  if initial.type.isAppOf ``BuilderRuns then
+  let ordered := initial.type.isAppOf ``OrderedBuilderRuns
+  if ordered || initial.type.isAppOf ``BuilderRuns then
     let more := initial.type.getArg! 15
     let proof ← forallBoundedTelescope (← inferType reader) (some 3) fun xs _ => do
       let other := xs[2]!
       let codes := mkApp3 (mkConst ``codePointerMap) (initial.type.getArg! 1)
         (initial.type.getArg! 9) other
       let step ← cellReader reader (more.getArg! 0) other (some codes)
-      let proof ← mkAppM ``BuilderRuns.onGraph #[mkConst initial.name, other, step]
+      let rule := if ordered then ``OrderedBuilderRuns.onGraph else ``BuilderRuns.onGraph
+      let proof ← mkAppM rule #[mkConst initial.name, other, step]
       mkLambdaFVars #[other] (← instantiateMVars proof)
     discard <| hooks.addTheorem (ns ++ `refines_graph) (← inferType proof) proof
       "Caller graphs extend the initialized heap at the code pointers used by its closures."
@@ -146,7 +153,8 @@ def addCellGraph (hooks : Module.Hooks) (ns f : Name) : TermElabM Unit := do
   unless env.contains start.constName! do return
   let evaluation := initial.value
   let some rule := evaluation.getAppFn.constName? | return
-  unless [``FilledCellRuns.evaluated, ``FilledCellRuns.replay, ``StaticFilledRuns.replay,
+  unless [``FilledCellRuns.evaluated, ``FilledCellRuns.replay, ``FilledCellRuns.replayFrom,
+      ``StaticFilledRuns.replay,
       ``FilledConstantRuns.replay, ``StaticConstantRuns.replay, ``OrderedRuns.replay].contains rule do
     return
   let type ← inferType start

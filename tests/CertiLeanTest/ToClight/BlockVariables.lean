@@ -44,6 +44,26 @@ open CertiLean.EmitC CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete
 
+/-- Indexed lookup gives the same first result under collisions and shadowing. -/
+example {α : Type} (key : α → Nat) (depth n : Nat) (xs : List α) :
+    ToClight.lookupNumber key depth n xs = xs.find? (fun x => n == key x) :=
+  ToClight.lookupNumber_eq key depth n xs
+
+/-- A fresh scope needs no information about the key. -/
+example (n : Nat) : ToClight.lookupNumber id 4 n [] = none := rfl
+
+/-- Equal bucket positions leave the first entry for each complete key. -/
+example : ToClight.lookupNumber Prod.fst 5 1 [(65522, 3), (1, 2), (1, 4)] =
+    some (1, 2) := rfl
+
+/-- A collision alone does not make an identifier present. -/
+example : ToClight.lookupNumber id 5 1 [65522] = none := rfl
+
+/-- A trailing zero is part of the name. -/
+example : ToClight.byteNumber [97] ≠ ToClight.byteNumber [97, 0] := by
+  rw [Ne, ToClight.byteNumber_inj]
+  decide
+
 /-- Whether `definition` lowers in the LP64 context to a function whose parameters and variables
 have distinct names and whose `arity` parameters have integer types. -/
 def entryReady (definition : Surface.FunctionDefinition) (arity : Nat) : Bool :=

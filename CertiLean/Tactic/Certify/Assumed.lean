@@ -57,6 +57,31 @@ namespace CertiLean.Tactic.Certify.Assumed
 
 open Lean Meta Elab Term
 
+/-- For one CLI verdict, remember the shared prefix of the checked program.
+Replaying from here keeps large body proofs out of the second kernel check.
+No snapshot survives the verdict or gets exported to another module. -/
+private initialize checkpoint : EnvExtension (Option (Name × Environment)) ←
+  registerEnvExtension (pure none) (asyncMode := .local)
+
+/-- Record the environment before adding the argument corollary of the selected entry. -/
+def mark (ns : Name) : CoreM Unit := do
+  let env ← getEnv
+  if let some (target, _) := checkpoint.getState env then
+    if ns == target then modifyEnv (checkpoint.setState · (some (ns, env)))
+
+/-- Pass the last shared prefix to the strengthening step, or the starting
+environment when the claim was imported from a separate attempt. -/
+def withPrefix {α β : Type} (ns : Name) (generate : TermElabM α)
+    (finish : Environment → α → TermElabM β) : TermElabM β := do
+  let start ← getEnv
+  modifyEnv (checkpoint.setState · (some (ns, start)))
+  try
+    let result ← generate
+    let base := ((checkpoint.getState (← getEnv)).map Prod.snd).getD start
+    finish base result
+  finally
+    modifyEnv (checkpoint.setState · (checkpoint.getState start))
+
 register_option certified.assumedHeartbeats : Nat := {
   defValue := 0
   descr := "a limit, in thousands of heartbeats, of each claim under the assumption on the \
@@ -186,6 +211,7 @@ def add? (name selected : Name) :
     let array := (arrayHead? info.type).isSome
     let proof ← if array then atConstantArrays (mkConst selected) else pure (mkConst selected)
     let value ← mkAppM corollary #[proof]
+    mark name.getPrefix
     let cost ← addTheorem name (← instantiateMVars (← inferType value)) value <|
       if array then
         s!"The run of `{selected}` from the objects that the arguments reach, by `{corollary}`, \
@@ -246,8 +272,12 @@ that is a type is searched as a field, since a constructor can have a field of i
 What a value of a type variable or a function value holds is not in its type: the search passes over
 it and notes it (`Search.hidden`). The answer is `true` when the search cannot tell: at an opaque
 type, at a type that depends on a value and does not reduce, and after `visitLimit` types. So `false`
-means that no value of the type holds one, but for what is noted. -/
-partial def holds (kinds : List Name) (type : Expr) : StateT Search MetaM Bool := do
+means that no value of the type holds one, but for what is noted.
+
+Only a graph with layouts for opaque objects can treat an unknown payload as
+hidden. Keep that choice fixed through recursion, outside the visited set. -/
+private def visit (opaqueGraphs : Bool) (kinds : List Name)
+    (descend : Expr → StateT Search MetaM Bool) (type : Expr) : StateT Search MetaM Bool := do
   let type ← instantiateMVars type
   if ← isErasedType type then return false
   let type ← whnf type
@@ -255,17 +285,30 @@ partial def holds (kinds : List Name) (type : Expr) : StateT Search MetaM Bool :
   | .forallE .. | .fvar _ =>
       modify ({ · with hidden := true })
       return false
+  | .proj ``Subtype 0 package =>
+      -- A projection from a packaged type can hide any payload. Only the
+      -- extended graph supplies layouts for tasks, promises and externals.
+      unless opaqueGraphs do return true
+      let some ref := package.getAppFn.constName? | return true
+      let some (.opaqueInfo info) := (← getEnv).find? ref | return true
+      unless info.type.getForallBody.isConstOf ``NonemptyType &&
+          info.type.getForallArity == package.getAppNumArgs do return true
+      for arg in package.getAppArgs do
+        unless ← isType arg do return true
+        if ← descend arg then return true
+      modify ({ · with hidden := true })
+      return false
   | .const name levels =>
       if kinds.contains name then return true
       -- Unboxed parameters occupy no heap block, even when their Lean constructors have fields.
       if DropsInitialClaim.scalarTypes.contains name then return false
-      if name == ``Quot then return ← holds kinds type.getAppArgs[0]!
+      if name == ``Quot then return ← descend type.getAppArgs[0]!
       let some (.inductInfo info) := (← getEnv).find? name | return true
       let arguments := type.getAppArgs
       let parameters := arguments.extract 0 info.numParams
       for index in arguments.extract info.numParams do
         if ← isType index then
-          if ← holds kinds index then return true
+          if ← descend index then return true
         else if ← isTypeFormer index then return true
       let visited := mkAppN type.getAppFn parameters
       if (← get).visited.contains visited then return false
@@ -274,21 +317,41 @@ partial def holds (kinds : List Name) (type : Expr) : StateT Search MetaM Bool :
       info.ctors.anyM fun ctor => do
         let fields ← instantiateForall (← inferType (.const ctor levels)) parameters
         forallTelescopeReducing fields fun fields _ =>
-          fields.anyM fun field => do holds kinds (← inferType field)
+          fields.anyM fun field => do descend (← inferType field)
   | _ => return true
+
+/-- The ordinary search treats every opaque package as unresolved. -/
+partial def holds (kinds : List Name) (type : Expr) : StateT Search MetaM Bool :=
+  visit false kinds (holds kinds) type
+
+/-- Extended graphs place opaque objects. Check the visible types of
+the fields and package indices for tasks, including at nested types. -/
+partial def graphTask (type : Expr) : StateT Search MetaM Bool :=
+  visit true [``Task] graphTask type
 
 /-- What the arguments of the function `function` can hold of the types `kinds`, each itself or in a
 field (`holds`). Types are unfolded as the compiler does, irreducible ones too. The answer is
 `something` when the type of the function cannot be read or a limit stops the search, so that no
-claim is reported as one about such arguments for want of an answer. -/
-def takes (kinds : List Name) (function : Name) : MetaM Holds := do
+claim is reported as one about such arguments for want of an answer.
+Only for extended graphs, a packaged type with opaque contents is hidden,
+since all the opaque runtime kinds can occur in these graphs. -/
+private def searchArguments (check : Expr → StateT Search MetaM Bool)
+    (function : Name) : MetaM Holds := do
   let some info := (← getEnv).find? function | return .something
   let found : MetaM Holds := withTransparency .all do
     let (shown, search) ← (forallTelescopeReducing info.type fun parameters _ =>
-      parameters.anyM fun parameter => do holds kinds (← inferType parameter) :
+      parameters.anyM fun parameter => do check (← inferType parameter) :
         StateT Search MetaM Bool).run {}
     return if shown then .something else if search.hidden then .hidden else .nothing
   attemptOr found fun _ => return .something
+
+/-- Search all argument types for any of the specified object kinds. -/
+def takes (kinds : List Name) (function : Name) : MetaM Holds :=
+  searchArguments (holds kinds) function
+
+/-- Search the arguments of an extended heap graph for visible tasks. -/
+def graphTasks (function : Name) : MetaM Holds :=
+  searchArguments graphTask function
 
 /-- Whether the function `function` takes a string, an array, a thunk, a task or a mutable
 reference, itself or in a field of an argument, or the search cannot tell (`takes unreachedTypes`):

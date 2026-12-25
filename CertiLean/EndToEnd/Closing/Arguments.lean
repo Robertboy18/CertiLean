@@ -516,6 +516,39 @@ open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
 
+/-- A call with all its parameters, under an arbitrary condition on the source
+state and arguments. The representation claim below chooses one such condition. -/
+def ModuleCallUnder
+    (program : CheckedProgram)
+    (runtime : Runtime.Interface)
+    (projectionIds : ProjectionHeaderClight.Identifiers)
+    (primitives : Runtime.Primitives)
+    (P : List (Decl .impure))
+    (function : Clight.Function)
+    (declaration : Decl .impure)
+    (code : Code .impure) (pre : Runtime.State → List Runtime.Value → Prop) : Prop :=
+  ∀ (arguments : List Runtime.Value) (state entryState bodyState : Runtime.State)
+    (result : Runtime.Value),
+    ParametersTyped declaration.params.toList arguments →
+    pre state arguments →
+    bindParams (Runtime.model (primitives.closeCalls P)) declaration.params.toList
+        arguments (Source.Model.enter state) = some entryState →
+    Exec (Runtime.model (primitives.closeCalls P)) JoinEnv.empty entryState code
+        (.returned result bodyState) →
+    ClightCallRun program runtime projectionIds function (GeneratedValueType · declaration.type)
+      arguments state (Source.Model.leave state bodyState) result
+
+/-- With no erased parameters, every call of the selected body already supplies
+the arguments of the Clight call. No information from the precondition is needed. -/
+theorem ModuleCallUnder.of_selected {program : CheckedProgram} {runtime : Runtime.Interface}
+    {ids : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
+    {function : Clight.Function} {d : Decl .impure} {code : Code .impure}
+    (runs : EndToEnd.ModuleCallRefinesAt program runtime ids P function d code)
+    (check : d.params.toList.all (fun p => !p.type.isVoid) = true)
+    (pre : Runtime.State → List Runtime.Value → Prop) :
+    ModuleCallUnder program runtime ids Source.Model.prims P function d code pre :=
+  fun args s entry last result typed _ => runs.allArguments check args s entry result last typed
+
 /--
 `ArgumentsModuleCallRefines program runtime projectionIds primitives table types P function
 declaration code`: `TypedModuleCallRefines` and `TableTypedModuleCallRefines` with the assumption
@@ -539,16 +572,8 @@ def ArgumentsModuleCallRefines
     (function : Clight.Function)
     (declaration : Decl .impure)
     (code : Code .impure) : Prop :=
-  ∀ (arguments : List Runtime.Value) (state entryState bodyState : Runtime.State)
-    (result : Runtime.Value),
-    ParametersTyped declaration.params.toList arguments →
-    ArgumentsRepresent table types state arguments →
-    bindParams (Runtime.model (primitives.closeCalls P)) declaration.params.toList
-        arguments (Source.Model.enter state) = some entryState →
-    Exec (Runtime.model (primitives.closeCalls P)) JoinEnv.empty entryState code
-        (.returned result bodyState) →
-    ClightCallRun program runtime projectionIds function (GeneratedValueType · declaration.type)
-      arguments state (Source.Model.leave state bodyState) result
+  ModuleCallUnder program runtime projectionIds primitives P function declaration code
+    (ArgumentsRepresent table types)
 
 /-- **The typed claim is the claim under the assumption** at the table
 `TypeTable.ofContext types` and the argument types `ArgumentType.ofContext types 0` of the

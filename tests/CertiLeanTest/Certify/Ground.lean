@@ -227,6 +227,29 @@ theorem greet_runs :
       greet.certified.function greet.certified.declaration greet.certified.code :=
   greet.certified.refines
 
+/-- Pair a caller argument with a closed constructor object. -/
+def tagResult (n : Nat) : Nat × Option Nat × Bool := (n, none, false)
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean tagResult
+
+-- Check that the ground proof stays at its own name and the covered read
+-- is checked from reached memories with the inline-closure header.
+run_meta do
+  let ground := (← Lean.getConstInfo ``tagResult.certified.refines).type
+  unless ground.isAppOf ``EndToEnd.GroundConstructorInitialRuns do
+    throwError "missing constructor startup claim for tagResult"
+  let reached := (← Lean.getConstInfo ``tagResult.certified.refines_reached).type
+  unless (reached.find? (·.isConstOf
+      ``CertiLean.CompCert.V318.Concrete.Runtime.ReadCallReached)).isSome do
+    throwError "missing reached read claim for tagResult"
+
+/-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms tagResult.certified.refines tagResult.certified.again.read.refines
+  tagResult.certified.refines_reached
+
 /--
 A function whose results are constructor statics, which its body reads from the pointer globals of
 its closed terms `pickPair._closed_0` and `pickPair._closed_1`. `certilean` certifies it on

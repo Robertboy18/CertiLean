@@ -21,6 +21,18 @@ open CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete.Runtime
 
+/-- Comparison and conversion targets of the lowered program. Counted modules
+in one recording always request the same conversions, even when their bodies
+call different arithmetic operations. The separate `Int.ofNat` slice depends
+on the bodies and is checked for each module. -/
+structure ProgramSelection where
+  wordNodes : List Calls.OfBitVecNode
+  nodes : List Calls.ContractNode
+  ofNatNodes : List Calls.OfNatNode
+  ofIntNodes : List Calls.OfIntNode
+  selectionE : Expr
+  slicedE : Expr
+
 /-- The function map of the module with its call targets and its tables. -/
 structure Table where
   /-- The members of the callee route. -/
@@ -64,8 +76,11 @@ structure Table where
   /-- The names of the targets other than the members. -/
   otherNames : Array (Option Name)
 
-/-- The table of the module for `plan`. -/
-def table (request : Request) (plan : Plan) : TermElabM Table := do
+/-- Build the module's tables. Initializers may reuse the reader's selection
+and slice proofs over the same program. The kernel checks every reference to
+the reader's program against this module's program. -/
+def tableWithSelection (request : Request) (plan : Plan) (shared : Option ProgramSelection) :
+    TermElabM (Table × ProgramSelection) := do
   let { hooks, context, header, headers, linksE, .. } := request
   let { ns, inputE, programE, members, membersE, namesNodupE, callsNatToInt, natAbs, natArith,
         natArithNodes, natSelectedE, intArith, intArithNodes, arithSelectedE, natCalls, absExternal, tails,
@@ -111,8 +126,13 @@ def table (request : Request) (plan : Plan) : TermElabM Table := do
       Calls.natToIntNode? context.evaluation inputE programE namesNodupE header
     else pure none
   let (wordNodes, nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE) ←
-    selectionWithWords true context.evaluation inputE programE namesNodupE header
-      (natArith || intArith) natToInt?
+    match shared with
+    | none =>
+      selectionWithWords true context.evaluation inputE programE namesNodupE header
+        (natArith || intArith) natToInt?
+    | some s => do
+      let (selected, sliced) ← Calls.natToIntSelection programE natToInt?
+      pure (s.wordNodes, s.nodes, s.ofNatNodes, s.ofIntNodes, s.selectionE, s.slicedE, selected, sliced)
   -- The conversion and every counted caller share one checked header.
   let mixed? := if natCalls && natArith && !intArith && !natAbs then wordNodes.head? else none
   -- With the calls of `Int.natAbs` at `dropsTables` (`natAbsTables`):
@@ -222,8 +242,14 @@ def table (request : Request) (plan : Plan) : TermElabM Table := do
     (natAbsNode?.toList.flatMap fun _ => Calls.natAbsNames.map some).toArray
   -- The names of the targets other than the members'.
   let otherNames := targetNames.extract (if tails then 0 else members.size) targetNames.size
-  return { calleeMembers, entryReadyOf, calleeBodyOf, noPointers, staticsName, staticsE, cellsE, noModE,
-           mixed?, selectionE, slicedE, intSelectedE, intSlicedE, natAbsNode?, natAbsTables, functionsE,
-           otherTargets, targets, targetNames, otherNames }
+  let result : Table := {
+    calleeMembers, entryReadyOf, calleeBodyOf, noPointers, staticsName, staticsE, cellsE, noModE,
+    mixed?, selectionE, slicedE, intSelectedE, intSlicedE, natAbsNode?, natAbsTables, functionsE,
+    otherTargets, targets, targetNames, otherNames }
+  return (result, ⟨wordNodes, nodes, ofNatNodes, ofIntNodes, selectionE, slicedE⟩)
+
+/-- The table of the module for `plan`. -/
+def table (request : Request) (plan : Plan) : TermElabM Table := do
+  return (← tableWithSelection request plan none).1
 
 end CertiLean.Tactic.Certify.ContractModule

@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Closing.Counted.ClosurePlacement
+import CertiLean.EndToEnd.Closing.Counted.OwnedPlacement
 import CertiLean.Tactic.Certify.AppliedModule
 import CertiLean.Tactic.Certify.Counted.Docs
 
@@ -1151,19 +1152,32 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         {runtimeText} of {programText} at the \
         code map `code`, whose result has the generated type of the declaration's result type."
     let claims := theorems.push (context.refinesName, refines)
-    unless certified.callerHeaps.get (← getOptions) &&
-        conclusion.isAppOfArity ``ModuleEntryClosureCountedReachedRefines 10 do
+    unless certified.callerHeaps.get (← getOptions) do
       return { increments, premise := premiseText, theorems := claims }
     -- Keep the entire telescope of the original module, including its call relation
     -- and code map. Only the construction of the caller memory changes.
     let binders := fixed ++ keeps?.toArray ++ applyPremises ++ pointers
-    let placed := mkAppN (mkConst ``ModuleEntryClosureCountedReachedRefines.placed)
-      (conclusion.getAppArgs.push (mkAppN (mkConst context.refinesName) binders))
+    let runs := mkAppN (mkConst context.refinesName) binders
+    let arguments := conclusion.getAppArgs
+    let placed ← if conclusion.isAppOfArity ``ModuleEntryClosureCountedReachedRefines 10 then
+        pure (mkAppN (mkConst ``ModuleEntryClosureCountedReachedRefines.placed)
+          (arguments.push runs))
+      else if conclusion.isAppOfArity ``ModuleEntryClosureOwnedRootsRefines 15 ||
+          conclusion.isAppOfArity ``ModuleEntryClosureOwnedUnkeptRefines 15 then do
+        let some fits := roomFits? arguments[12]? |
+          return { increments, premise := premiseText, theorems := claims }
+        let initial := if conclusion.isAppOf ``ModuleEntryClosureOwnedRootsRefines then
+            mkProj ``And 0 (mkProj ``And 0 runs)
+          else mkProj ``And 0 runs
+        pure (mkAppN (mkConst ``ModuleEntryClosureOwnedRefinesAt.placed)
+          (arguments ++ #[mkProj ``And 1 initial, fits]))
+      else return { increments, premise := premiseText, theorems := claims }
     let value ← mkLambdaFVars binders placed
     let name := context.refinesName.appendAfter "_placed"
     let cost ← hooks.addTheorem name (← inferType value) value
       s!"The closure claim `{context.refinesName}` from counted placements, including fresh \
-        opaque blocks. Callees and code pointers have the original obligations."
+        opaque blocks. Owned roots follow the source construction in `OwnedLayout` when required. \
+        Callees and code pointers have the original obligations."
     return { increments, premise := premiseText, theorems := claims.push (name, cost) }
 
 /-- The impure body `code` after its leading partial applications. -/

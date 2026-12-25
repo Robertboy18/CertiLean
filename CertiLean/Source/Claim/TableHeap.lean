@@ -309,7 +309,7 @@ theorem _root_.CertiLean.Source.Model.RuntimeTable.tableStep {kind : RuntimeTabl
       | mixHash =>
           obtain ⟨_, _, -, rfl, -⟩ := step
           exact .refl _
-      | platformBits =>
+      | platformBits | platformFlag =>
           obtain ⟨-, rfl, -⟩ := step
           exact .refl _
   | ip =>

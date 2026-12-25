@@ -24,10 +24,10 @@ private def bodyProof (env : Environment) : Expr → Option Expr
     proof.getAppArgs[i+2]?
   | _ => none
 
-/-- Inline each member's witness and check it with the ordinary data
-profile. Dropping the two ghost parameters is possible only if no
-reference to them survives the change of runtime. -/
-private def dataChecks (env : Environment) (runtime callees : Expr) : MetaM Expr := do
+/-- Inline each member's witness under the data profile of the original
+runtime. Comparison calls keep both world parameters. Other calls
+may discard them only when the checks no longer refer to them. -/
+private def dataChecks (env : Environment) (runtime callees : Expr) (contracts : Bool) : MetaM Expr := do
   let checks := callees.getLambdaBody.replace fun e => do
     let some n@(.str _ "body_ready") := e.getAppFn.constName? | none
     guard (e.getAppNumArgs == 2)
@@ -35,11 +35,22 @@ private def dataChecks (env : Environment) (runtime callees : Expr) : MetaM Expr
     let check ← if v.isLambda then some v else bodyProof env v
     guard (check.getLambdaBody.isAppOf ``RouteWitness.check_sound)
     return check.getLambdaBody
+  let word (ghost : Expr) : Option Expr := do
+    guard (ghost.isAppOfArity ``MpzGhost.headed 1)
+    guard (ghost.appArg!.isAppOfArity ``MpzGhost.withMalloc 2)
+    return mkAppN (mkConst ``MpzGhost.withWord) ghost.appArg!.getAppArgs
   let checks := checks.replace fun e => do
-    if e.isAppOfArity ``contractArrayRuntimeOver 2 then return runtime
+    if e.isAppOfArity ``contractArrayRuntimeOver 2 then
+      if contracts then return mkApp runtime (← word e.appArg!)
+      return runtime
     guard (e.isAppOfArity ``RouteProfile.header 7)
     let b := e.getAppArgs
+    if contracts then
+      return mkApp5 (mkConst ``Closing.Input.comparisonProfile) b[0]! b[1]! b[2]! (← word b[3]!) b[4]!
     return mkApp4 (mkConst ``Closing.Input.dataProfile) b[0]! b[1]! b[2]! b[4]!
+  if contracts then
+    let .lam x t (.lam y u _ j) i := callees | throwError "expected two world binders"
+    return .lam x t (.lam y u checks j) i
   if checks.hasLooseBVars then throwError "member check depends on the entry world"
   return checks
 
@@ -59,14 +70,22 @@ def headerReplay (env : Environment) (original proof : Expr) : MetaM Expr := do
   let yes ← mkEqRefl (mkConst ``Bool.true)
   let no ← mkEqRefl (mkConst ``Bool.false)
   let program := mkApp (mkConst ``Closing.Input.program) input
-  let runtime := mkApp3 (mkConst ``DataRuntime) (mkConst ``dispatcherBase) program a[4]!
-  let checks ← dataChecks env runtime a[18]!
-  -- Preserve the module, entry checks, function map and declaration lookup.
-  -- The kernel checks that no primitive is mapped and no scalar tie is needed.
-  let body := mkAppN (mkConst ``Closing.Input.headerCalls)
+  let data := mkApp3 (mkConst ``DataRuntime) (mkConst ``dispatcherBase) program a[4]!
+  let contracts := x[1]!.getLambdaBody.isAppOf ``ContractLayer.extend
+  let runtime := if contracts then mkApp (mkConst ``ContractLayer.extend) data else data
+  let checks ← dataChecks env runtime a[18]! contracts
+  let (prim, calls, transport) ← if contracts then do
+      let (``Closing.Input.CalleeEntryReady.routeFunctions, b) := a[16]!.getAppFnArgs
+        | throwError "expected a comparison map"
+      unless b.size == 25 do throwError "unexpected comparison map"
+      let prim := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.comparisons)
+        (b.extract 0 5 ++ #[b[9]!, b[10]!, b[12]!, a[5]!, a[10]!])
+      pure (prim, ``Closing.Input.headerCallsOn, ``Closing.Input.onComparisons)
+    else pure (yes, ``Closing.Input.headerCalls, ``Closing.Input.onHeader)
+  let body := mkAppN (mkConst calls)
     (#[input, a[1]!, runtime, a[4]!, a[5]!, a[8]!] ++ a.extract 10 16 ++
-      #[yes, a[17]!, checks] ++ a.extract 19 25 ++ #[no])
-  let header ← mkAppM ``Closing.Input.onHeader #[input, yes, body]
+      #[prim, a[17]!, checks] ++ a.extract 19 25 ++ #[no])
+  let header ← mkAppM transport #[input, yes, body]
   let y := (← inferType header).getAppArgs
   let q := y[3]!.getAppArgs[0]!
   let sub := mkApp3 (mkConst ``Submodule.subset) p q (← mkEqRefl p)

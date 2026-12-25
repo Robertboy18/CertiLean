@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Axioms
+import CertiLean.Tactic.Certify.AuditBatch
 import CertiLean.Tactic.Certify.CheckedDecl
 import CertiLean.Tactic.Certify.Diagnostics
 import CertiLean.Contract.Rows.Table
@@ -366,6 +367,15 @@ def reject {α : Type} (phase reason : String) : DecisionM α :=
 /-- The axioms of the certificates `names`, each once, after rejecting in A any outside the
 standard three. -/
 def auditedAxioms (names : List Name) : DecisionM (Array Name) := do
+  -- The verdict needs the union of all dependencies. Each initializer
+  -- refers back to the same recording, so walk the DAG once. On an error
+  -- use the independent per-name audit for the exact diagnostic.
+  if names.length > 1 then
+    let env ← getEnv
+    let kernel := env.checked.get
+    if names.all fun n => (kernel.find? n).isSome then
+      let used := Axioms.together env names
+      if used.all Axioms.defaultAllowed.contains then return used
   let (found, used) ← inPhase "A (audit)" (Axioms.audit names.toArray Axioms.defaultAllowed)
   unless found.isEmpty do
     reject "A (audit)" s!"axioms outside {Axioms.defaultAllowed}: \

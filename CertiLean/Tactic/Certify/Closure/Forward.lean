@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Verdict
+import CertiLean.Tactic.Certify.Assumed
 import CertiLean.Tactic.Certify.Closure.Result
 import CertiLean.EndToEnd.Closing.ForwardArguments
 import CertiLean.EndToEnd.Closing.ForwardingSite
@@ -245,6 +246,7 @@ private def addAssumedClaim (hooks : Module.Hooks) (f ns rule : Name)
   if (← claim? tableValue).isNone then return
   let some (tableName, _) ← ContractShaped.addTable? hooks f ns typeNames | return
   let some value ← claim? (mkConst tableName) | return
+  Assumed.mark ns
   discard <| hooks.addTheorem (ns ++ `refines_reached_assumed) (← inferType value) value
     s!"The claim `{ns ++ `refines_reached}` under the assumption that the arguments represent Lean \
       values of the parameter types (`Simulation.Concrete.Heap.ArgumentsRepresent`, a stated \

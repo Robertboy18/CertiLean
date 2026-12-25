@@ -181,7 +181,8 @@ theorem lower_local_declaration_run
     simp only [findLocal?, different, ↓reduceIte]
     exact hsource
   simp only [lowerStatement, hstorage, Bool.false_eq_true, ↓reduceIte, hdeclarationType,
-    resolveIdentifier, hidentifier, addDeclaredLocal, addLocal, fresh, lowerInitializer,
+    resolveIdentifier, hidentifier, addDeclaredLocal, addLocal, indexedLocal?_eq, fresh,
+    lowerInitializer,
     Bind.bind, Pure.pure, Except.bind, Except.pure, StateT.bind, StateT.lift, StateT.run, liftM,
     MonadLiftT.monadLift, MonadLift.monadLift, StateT.pure, getThe, MonadState.get,
     MonadStateOf.get, StateT.get, modify, MonadState.modifyGet, MonadStateOf.modifyGet,

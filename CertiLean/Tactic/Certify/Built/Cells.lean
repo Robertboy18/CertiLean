@@ -1,6 +1,7 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+import CertiLean.EndToEnd.Closing.Route.OrderedBuilder
 import CertiLean.Tactic.Certify.Built.Graph
 import CertiLean.Tactic.Certify.Held.Reader
 
@@ -138,6 +139,25 @@ theorem BuilderRuns.onGraph {items : List Surface.ExternalItem} {plan : StaticPl
   obtain ⟨within, memory, start, value, state, world, filled, initial, same, replay,
     called, ready, warm, scalar, typed, held, valid, _⟩ := runs other
   exact ⟨within, memory, start, value, state, world, filled, initial, same, replay, called, ready,
+    warm, scalar, typed, held, valid, step ⟨typed, TieHeld.heapHeld held valid,
+      warm.subset within.1 within.2.1 within.2.2⟩⟩
+
+/-- Extend the final heap of a mixed initializer order with caller graphs. Both
+the code pointers and the values placed by direct and once stores are preserved. -/
+theorem OrderedBuilderRuns.onGraph {items : List Surface.ExternalItem} {plan : StaticPlan}
+    {names : List (Name × String)} {all : List Closing.Input} {units : List CellUnit}
+    {inits : List (Name × Clight.Ident)} {order : InitializerOrder} {scalars : Bool}
+    {before : ReaderAtCodes} {after : AfterCells}
+    (runs : OrderedBuilderRuns base program items ids plan names all units inits context order
+      members pointers cells scalars more before)
+    (other : Name → Value)
+    (step : (AfterCells.atCodes more (codePointerMap program context other) program members
+      pointers cells).Implies after) :
+    OrderedBuilderRun base program items ids plan names all units inits (codePointerMap program context other)
+      order members pointers cells scalars more after := by
+  obtain ⟨sequence, within, memory, start, value, state, world, filled, fuel, initial, same, replay,
+    called, ready, warm, scalar, typed, held, valid, _⟩ := runs other
+  exact ⟨sequence, within, memory, start, value, state, world, filled, fuel, initial, same, replay, called, ready,
     warm, scalar, typed, held, valid, step ⟨typed, TieHeld.heapHeld held valid,
       warm.subset within.1 within.2.1 within.2.2⟩⟩
 

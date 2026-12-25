@@ -6,7 +6,7 @@ import CertiLean.Simulation.Concrete.Body.ArrayCheck
 /-!
 # The LCNF result types of number calls
 
-The conversions with a bound and the hash functions return a word. Each other operation
+The bounded conversions, hashes and platform flags return a word. Each other operation
 returns a tagged value or a pointer to a fresh MPZ object.
 -/
 
@@ -41,6 +41,7 @@ open CertiLean.EmitC.Simulation
 def resultScalar : NumberOp → Option Name
   | .ofNatLT w => some w.kind.typeName
   | .mixHash w => some w.kind.typeName
+  | .platformFlag _ => some ``UInt8
   | _ => none
 
 /-- A built integer has the object representation expected by the caller. -/
@@ -73,5 +74,9 @@ theorem generatedValueType {op : NumberOp} {arguments state finalState result} {
   | platformBits =>
     obtain ⟨-, -, rfl⟩ := step
     exact .tagged _ _ typed
+  | platformFlag =>
+    obtain ⟨-, -, rfl⟩ := step
+    obtain rfl : type = .const ``UInt8 [] := typed
+    exact .scalar _
 
 end CertiLean.Source.Model.NumberOp

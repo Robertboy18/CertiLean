@@ -40,6 +40,7 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
 
+variable {fieldReads : Bool}
 variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {resolved : Resolve.FunctionSection} {runtimeBoundary : Resolve.RuntimeBoundary}
   {runtimeHeader : Program.HeaderBoundary} {main : Clight.Ident}
@@ -78,7 +79,7 @@ of `P` over `calls` with the partial applications at the arities `globals` (`clo
 from the arguments of the parameters that are not void. There is no premise on the arguments but
 their types, and none on `globals`: a body may partially apply functions that `P` does not
 declare. -/
-theorem RouteBodyReady.moduleCallRunOn
+theorem RouteBodyReady.moduleCallRunOnWith
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop} {codes : Name → Value}
     {drops tags scalars closures : Bool} (keeps : KeepsRouteStep scalars projectionIds codes good)
     (released :
@@ -132,7 +133,7 @@ theorem RouteBodyReady.moduleCallRunOn
       ∀ d ∈ P, joins d = true →
         d ∈ resolved.internalized.declarations.toList ∧
           d.params.size ≤ (resolved.context runtimeBoundary).closureMaxArgs)
-    (inPlace : CertiLean.Runtime.declsInPlace P = true)
+    (inPlace : CertiLean.Runtime.declsInPlaceWith fieldReads P = true)
     (notExtern : ∀ d ∈ P, d.name ∉ Source.primNames)
     (undeclared :
       ∀ d ∈ P, (∀ entry ∈ pointers, d.name ≠ entry.1) ∧ ∀ entry ∈ cells, d.name ≠ entry.1)
@@ -227,7 +228,7 @@ theorem RouteBodyReady.moduleCallRunOn
             bindParams (CertiLean.Runtime.model
                 { primitives.withPartialApply globals with call := R })
               params arguments (Source.Model.enter state) = some entryState →
-            CertiLean.Runtime.InPlaceAt JoinEnv.empty entryState body :=
+            CertiLean.Runtime.InPlaceAtWith fieldReads JoinEnv.empty entryState body :=
     fun found _ value _ _ _ _ bounded bound =>
       have heap := CertiLean.Runtime.State.heap_next_of_bindParams bound
       .entry inPlace found value
@@ -390,7 +391,7 @@ theorem RouteBodyReady.moduleCallRunOn
         ∀ block, reserved block → rootMemory.validBlock block)
       (frameType := fun g => g.declaration.type)
       (pre := fun _ _ _ => True)
-      (invariant := fun g state => CertiLean.Runtime.InPlaceAt JoinEnv.empty state g.code)
+      (invariant := fun g state => CertiLean.Runtime.InPlaceAtWith fieldReads JoinEnv.empty state g.code)
       (Q := fun g => Runs g.declaration.name)
       (restricted := fun R => R)
       (fun _ _ _ _ _ _ _ _ _ _ _ _ execution => execution)
@@ -423,7 +424,7 @@ theorem RouteBodyReady.moduleCallRunOn
           ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
               g.lowered.function targetLocals →
             LocatedRecursiveWith (some ⟨reserved, rootMemory, g.declaration.type⟩)
-              (some fun state => CertiLean.Runtime.InPlaceAt JoinEnv.empty state g.code)
+              (some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads JoinEnv.empty state g.code)
               program runtime
               { primitives.withPartialApply globals with call := R }
               projectionIds g.directContext g.lowered continuation continuation
@@ -437,7 +438,7 @@ theorem RouteBodyReady.moduleCallRunOn
                 g.code⟩) [WithCounts 0 good] := by
       intro reserved rootMemory continuation targetLocals rootAllocation clightTail result
         bodyState rootedAt allocated
-      exact RouteBodyReady.recursive
+      exact RouteBodyReady.recursiveWith
         (run reserved rootMemory targetLocals rootAllocation rootedAt.1 rootedAt.2) keeps
         (inPlaceOf R closedR) released bigHeaders others scalarHeap
         (fun on => closureNodes on g (inModule g gMember) baseContext_eq reserved rootMemory
@@ -477,7 +478,7 @@ theorem RouteBodyReady.moduleCallRunOn
       (pre := WithCounts 0 good) (post := WithCounts 0 good) (premise := WithCounts 0 good)
       (premises := [WithCounts 0 good]) (warm := warm)
       (invariant := some fun state =>
-        CertiLean.Runtime.InPlaceAt JoinEnv.empty state g.code)
+        CertiLean.Runtime.InPlaceAtWith fieldReads JoinEnv.empty state g.code)
       (fun reserved _ rootMemory _ valid callerWarm entryLocals allocated rootAllocation extension
           clightTail _ =>
         located reserved rootMemory .stop entryLocals rootAllocation clightTail _ _
@@ -516,5 +517,11 @@ theorem RouteBodyReady.moduleCallRunOn
     (Source.exec_mono closedAt execution))
   obtain ⟨g, gMember, rfl⟩ := covered declaration member
   exact (ran.1 g gMember rfl trivial).1 _ member rfl typed function mapped
+
+open scoped CertiLean.Runtime.InPlaceAt
+
+@[inherit_doc RouteBodyReady.moduleCallRunOnWith]
+theorem RouteBodyReady.moduleCallRunOn : in_place_type% RouteBodyReady.moduleCallRunOnWith :=
+  @RouteBodyReady.moduleCallRunOnWith false
 
 end CertiLean.CompCert.V318.Concrete.Runtime

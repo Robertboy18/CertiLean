@@ -381,6 +381,51 @@ def StaticConstantRuns (base : MpzGhost → Runtime.Interface) (program : Checke
 
 /-- Reserve the direct slots and the flags and slots of the once cells outside
 the static heap. The same world supports every dependency order of these stores. -/
+theorem Closing.Input.constantStartAt (need : RouteConfig) {codes : Name → Value}
+    (projectionIds : ProjectionHeaderClight.Identifiers) {input : Closing.Input}
+    {plan : StaticPlan} {names : List (Name × String)} {constants cells : List CellUnit}
+    (sound : plan.Sound input.programCertificate.surfaceUnit.items)
+    (coded : plan.CodesAt (Global.ofProgram input.program.input) codes)
+    (reads : plan.readsCheck input.programCertificate.surfaceUnit.items names = true)
+    (apartChecked : plan.apartCheck input.programCertificate.surfaceUnit.items names
+      ((constants ++ cells).map (·.cell)) = true) :
+    let statics := plan.statics input.programCertificate.surfaceUnit.items names
+    let reserved := constantReserved input.program.input statics.pointers statics.address constants cells
+    ∃ memory allocation,
+      plan.Start input.program.input input.programCertificate.surfaceUnit.items codes
+        reserved allocation plan.state memory ∧
+      (∀ source, source < allocation.sourceNext → plan.state.Persistent (.heap source)) ∧
+      TieHeld projectionIds reserved 0 (RouteTie need codes (RouteStrings input.program)
+        (MpzGhost.withMalloc allocation plan.state.heap).headed allocation) allocation plan.state memory ∧
+      (∀ block, reserved block → memory.validBlock block) ∧
+      statics.Placed input.program.input reserved allocation memory := by
+  let statics := plan.statics input.programCertificate.surfaceUnit.items names
+  let reserved := constantReserved input.program.input statics.pointers statics.address constants cells
+  obtain ⟨memory, initialized, allocation, world⟩ := input.staticWorld sound
+  have world := world codes coded
+  obtain ⟨placed, pointerBlocks⟩ := input.staticWorld_placed initialized world reads
+  have globals : ∀ id block, (Global.ofProgram input.program.input).findSymbol id = some block →
+      memory.validBlock block := fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
+        input.programCertificate.definitionNamesNodup initialized symbol
+  have outside : ∀ block, reserved block → memory.validBlock block ∧
+      ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block := by
+    rintro block ((pointer | ⟨entry, member, symbol⟩) | ⟨unit, member, symbol⟩)
+    · exact pointerBlocks block pointer
+    · refine ⟨symbol.elim (globals _ _) (globals _ _),
+        world.notCellAt sound apartChecked ⟨entry, ?_, symbol⟩⟩
+      rw [List.map_append, List.map_append]
+      exact List.mem_append_right _ member
+    · exact ⟨globals _ _ symbol, world.notCellAt sound apartChecked
+        ⟨(unit.cell.1, unit.cell.2.2),
+          List.mem_map_of_mem (List.mem_map_of_mem (List.mem_append_left _ member)), .inl symbol⟩⟩
+  have caller := world.closureCallerReady (ids := projectionIds) (reserved := reserved)
+    fun source below inside => (outside _ inside).2 source below rfl
+  exact ⟨memory, allocation, ⟨initialized, world, outside, rfl⟩,
+    (fun _ below => world.persistent below),
+    ⟨caller.1, caller.2.1, world.writerTie (input := input) initialized _ _ _⟩,
+    (fun block inside => (outside block inside).1), placed.mono fun _ inside => .inl (.inl inside)⟩
+
+/-- A plan without closures starts the same stores at the empty code map. -/
 theorem Closing.Input.constantStart (need : RouteConfig)
     (projectionIds : ProjectionHeaderClight.Identifiers) {input : Closing.Input}
     {plan : StaticPlan} {names : List (Name × String)} {constants cells : List CellUnit}
@@ -398,32 +443,9 @@ theorem Closing.Input.constantStart (need : RouteConfig)
       TieHeld projectionIds reserved 0 (RouteTie need noCode (RouteStrings input.program)
         (MpzGhost.withMalloc allocation plan.state.heap).headed allocation) allocation plan.state memory ∧
       (∀ block, reserved block → memory.validBlock block) ∧
-      statics.Placed input.program.input reserved allocation memory := by
-  let statics := plan.statics input.programCertificate.surfaceUnit.items names
-  let reserved := constantReserved input.program.input statics.pointers statics.address constants cells
-  obtain ⟨memory, initialized, allocation, world⟩ := input.staticWorld sound
-  have world := world noCode (plan.codesAt_of_closureFree free _ _)
-  obtain ⟨placed, pointerBlocks⟩ := input.staticWorld_placed initialized world reads
-  have globals : ∀ id block, (Global.ofProgram input.program.input).findSymbol id = some block →
-      memory.validBlock block := fun _ _ symbol => Global.initialMemory_findSymbol_validBlock
-        input.programCertificate.definitionNamesNodup initialized symbol
-  have outside : ∀ block, reserved block → memory.validBlock block ∧
-      ∀ source, source < allocation.sourceNext → allocation.embedding source ≠ block := by
-    rintro block ((pointer | ⟨entry, member, symbol⟩) | ⟨unit, member, symbol⟩)
-    · exact pointerBlocks block pointer
-    · refine ⟨symbol.elim (globals _ _) (globals _ _),
-        world.notCell sound apartChecked ⟨entry, ?_, symbol⟩⟩
-      rw [List.map_append, List.map_append]
-      exact List.mem_append_right _ member
-    · exact ⟨globals _ _ symbol, world.notCell sound apartChecked
-        ⟨(unit.cell.1, unit.cell.2.2),
-          List.mem_map_of_mem (List.mem_map_of_mem (List.mem_append_left _ member)), .inl symbol⟩⟩
-  have caller := world.closureCallerReady (ids := projectionIds) (reserved := reserved)
-    fun source below inside => (outside _ inside).2 source below rfl
-  exact ⟨memory, allocation, ⟨initialized, world, outside, rfl⟩,
-    (fun _ below => world.persistent below),
-    ⟨caller.1, caller.2.1, world.writerTie (input := input) initialized _ _ _⟩,
-    (fun block inside => (outside block inside).1), placed.mono fun _ inside => .inl (.inl inside)⟩
+      statics.Placed input.program.input reserved allocation memory :=
+  input.constantStartAt need projectionIds sound (plan.codesAt_of_closureFree free _ _)
+    reads apartChecked
 
 /-- A checked closure-free plan supplies the initial world for both kinds of initializer. -/
 theorem AfterCells.FromTie.staticConstantRuns {after : AfterCells} {need : RouteConfig}

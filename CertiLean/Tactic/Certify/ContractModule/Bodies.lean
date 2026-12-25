@@ -192,8 +192,9 @@ def certifyBodies (request : Request) (plan : Plan) (table : Table) (shapedOnce 
     -- calls of the table only with them: the search yields their `arrayCall` nodes only then. With
     -- drops the node checks take the decrements of `BodyModule.validateAtWith` (`drops`).
     let mut heartbeats? : Option Nat := none
-    -- At absolute values and Nat table calls, first try the whole witness using the
-    -- predicted Nat operations. A failed validation retries with per-node checks.
+    -- With an absolute value or a mixed decrement, first try the whole witness using the
+    -- predicted Nat operations. Without prediction an unchecked search stops at the
+    -- first table call, before validation can retry with per-node checks.
     for checkNodes in (if array || (natCalls && !absExternal && mixed?.isNone) || objectTags then [true]
         else [false, true]) do
       let (type, value, witness) ←
@@ -213,7 +214,7 @@ def certifyBodies (request : Request) (plan : Plan) (table : Table) (shapedOnce 
             member.ready programM runtimeE
           let searchContext : Body.SearchContext :=
             { profile := profileE, module := moduleE, P := declarationsE, callee := calleeE, targetNames,
-              checkNodes, onceNames, counted, drops, predictNat := absExternal }
+              checkNodes, onceNames, counted, drops, predictNat := natCalls }
           let (witness, holes) ← (Body.search searchContext codeM).run #[]
           -- With self calls in tail position the holes are those self calls
           -- (`BodyProfile.checkSelfTails`); in a module of several definitions a hole that is not

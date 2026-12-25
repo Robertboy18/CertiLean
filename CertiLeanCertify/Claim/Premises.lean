@@ -211,6 +211,9 @@ def scalarsPremise : String :=
 /-- The caller has initialized the table of cached values that this claim reads. -/
 def warmPremise : String := "OnceStatics.Warm caller"
 
+/-- The pointer globals of the static table already hold their values. -/
+def placedAtPremise : String := "StaticValues.PlacedAt caller"
+
 /-- The premises that the caller premise `premise` of `EndToEnd.WarmCallRefines` or
 `Closing.WarmModuleCallRefinesAt` states (a function of the reserved blocks, the allocation and
 the memory of the caller world), one for each conjunct of its body, under its binders (`∀ member ∈
@@ -238,7 +241,7 @@ def warmPremises (env : Environment) : Nat → Expr → Array String
                 ``CertiLean.CompCert.V318.Concrete.Runtime.StaticValues &&
               conjunct.getAppArgs[2]?.any (emptyTable env
               [(``CertiLean.CompCert.V318.Concrete.Runtime.StaticValues.mk, 2)]) then #[]
-          else #["StaticValues.PlacedAt caller"]
+          else #[placedAtPremise]
       | some ``CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.Warm =>
           if binderTypeIs env ``CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.Warm 1
                 ``CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics &&

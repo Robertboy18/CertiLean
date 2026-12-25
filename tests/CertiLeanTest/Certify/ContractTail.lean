@@ -81,6 +81,13 @@ example := (eqList.certified.refines : CertiLean.EndToEnd.HeaderContractShapedCa
 example :=
   (eqList.certified.typed : CertiLean.EndToEnd.HeaderContractTypedCallRefines _ _ _ _ _ _)
 
+open CertiLean.EndToEnd CertiLean.Simulation.Concrete.Heap in
+/-- The old type table supplies all the recursive field conditions. -/
+example : type_of% @eqList.certified.typed_reached_assumed :=
+  CountedReachedRuns.mono eqList.certified.refines_fields fun _ _ represent =>
+    EntrySwitch.TreeFields.original (ParametersOfTypes.shaped eqList.certified.types_covers
+      (ArgumentsRepresent.ofTypes_iff.mpr represent))
+
 /-- Whether a value is at most an optional bound: no self call, a `cases` on an `Option` and a call
 of `Nat.decLe` in its arm. -/
 def boundOk : Option Nat → Nat → Bool
@@ -96,6 +103,10 @@ example :=
 
 example :=
   (boundOk.certified.typed : CertiLean.EndToEnd.HeaderContractTypedCallRefines _ _ _ _ _ _)
+
+/-- No tag check is needed on the Nat argument. -/
+example : type_of% @boundOk.certified.typed_reached_assumed :=
+  CertiLean.EndToEnd.CountedReachedRuns.mono boundOk.certified.refines_header (fun _ _ _ => trivial)
 
 /-- Whether the successor of a value is at most an optional bound: the arm adds `1` by `Nat.add`
 before the comparison. -/

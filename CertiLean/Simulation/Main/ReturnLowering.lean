@@ -577,7 +577,7 @@ theorem ExitCodeExpressionLoweringData.ofLowering
   lowering_cases lowering [exitCodeSurfaceExpression, Direct.runtimeCall,
       Direct.runtimeFunction, EntryPointClight.ioResultValue,
       EntryPointClight.resultValue, EntryPointClight.localExpr,
-      ToClight.lowerExpr, ToClight.lowerExprList, ToClight.getLocal,
+      ToClight.lowerExpr, ToClight.lowerExprList, ToClight.getLocal, ToClight.indexedLocal?_eq,
       ToClight.resolveIdentifier, resultLookup, GeneratedMain.objectPointer_ne_void,
       objectPointerTypeLowering, uint32TypeLowering]
     with unboxFunctionIdentifier unboxFunctionType getValueFunctionIdentifier

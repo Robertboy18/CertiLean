@@ -229,6 +229,17 @@ theorem deleted_rejected (stored : Name → Option Runtime.Value) (value : Name 
     Closing.Pack.runWith? false (fun _ _ _ => none) P stored [] value (Source.Model.enter state)
       deleted = none := rfl
 
+-- A four-byte scalar fits after growing the initially empty string.
+example :
+    let (s, text) := CertiLean.Runtime.State.empty.allocate
+      (CertiLean.Source.Model.stringObject "" 1)
+    (CellReplay.externalCall ``String.push [text, .scalar (.uint32 0x1F642)] s).isSome = true :=
+  rfl
+
+-- Replacing an invalid word by the fallback character would certify a different call.
+example (s : CertiLean.Runtime.State) (a : CertiLean.Runtime.Address) :
+    CellReplay.pushText s a 0xD800 = none := rfl
+
 /-- info: #assert_axioms: checked 13, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms numZero_source negEarlier_source byte_source forwarded_source wrapped_source

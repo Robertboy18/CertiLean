@@ -37,6 +37,30 @@ theorem TablesDefined.restrict {need : RouteConfig} {program : CheckedProgram}
     TablesDefined next program omitNames :=
   ⟨checked.nodup, checked.arrays, checked.nats, checked.exacts, checked.runtimeCalls, missing⟩
 
+/-- A changed set of enabled operations may require a different absence
+check. The program has already passed it for all previously missing names.
+Check the function index only for symbols outside that list. -/
+theorem TablesDefined.recheck {need : RouteConfig} {program : CheckedProgram}
+    {excluded : List Lean.Name} (checked : TablesDefined need program excluded)
+    (next : RouteConfig) (omitNames : List Lean.Name)
+    (fresh : indexedAny ((next.missing omitNames).filter fun symbol =>
+      !(need.missing excluded).contains symbol) program = false) :
+    TablesDefined next program omitNames := by
+  apply checked.restrict next omitNames
+  apply Bool.eq_false_iff.mpr
+  intro hit
+  obtain ⟨entry, defined, matched⟩ := List.any_eq_true.mp hit
+  obtain ⟨kind, found⟩ := Bool.and_eq_true_iff.mp matched
+  obtain ⟨symbol, listed, same⟩ := List.any_eq_true.mp found
+  by_cases old : symbol ∈ need.missing excluded
+  · exact Bool.false_ne_true (checked.missing.symm.trans (List.any_eq_true.mpr
+      ⟨entry, defined, Bool.and_eq_true_iff.mpr
+        ⟨kind, List.any_eq_true.mpr ⟨symbol, old, same⟩⟩⟩))
+  · exact Bool.false_ne_true ((definesAny_of_indexed fresh).symm.trans (List.any_eq_true.mpr
+      ⟨entry, defined, Bool.and_eq_true_iff.mpr
+        ⟨kind, List.any_eq_true.mpr ⟨symbol, List.mem_filter.mpr
+          ⟨listed, by simp [old]⟩, same⟩⟩⟩))
+
 end CertiLean.CompCert.V318.Concrete.Runtime
 
 namespace CertiLean.Tactic.Certify.CountedRoute

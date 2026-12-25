@@ -115,6 +115,15 @@ example (s : CertiLean.Runtime.State) :
 example (s : CertiLean.Runtime.State) :
     CellReplay.table ``System.Platform.getNumBits [.tagged 1] s = none := rfl
 
+-- The four target flags stay symbolic. A non-unit argument never selects one.
+example (q : CertiLean.Source.Model.PlatformFlag) (s : CertiLean.Runtime.State) :
+    CellReplay.table q.name [.tagged 0] s = some (s, .scalar (.uint8 q.value.toUInt8)) := by
+  cases q <;> rfl
+
+example (q : CertiLean.Source.Model.PlatformFlag) (s : CertiLean.Runtime.State) :
+    CellReplay.table q.name [.tagged 1] s = none := by
+  cases q <;> rfl
+
 -- Word cardinalities use an exponent equal to the word width.
 example (s : CertiLean.Runtime.State) :
     CellReplay.table ``Nat.pow [.tagged 2, .tagged 64] s =

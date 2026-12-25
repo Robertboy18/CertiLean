@@ -5,12 +5,12 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Contract.Counted.Run
 import CertiLean.Contract.Route.Boxes
+import CertiLean.Contract.Route.ProjectionType
 import CertiLean.Contract.Route.Steps
 import CertiLean.Simulation.Concrete.Cases.SwitchJoins
 import CertiLean.Simulation.Concrete.Data.ScalarProjLet
 import CertiLean.Simulation.Concrete.Data.UnboxObject
 import CertiLean.Simulation.Concrete.Heap.Delete
-import CertiLean.Simulation.Concrete.Heap.DeleteGuard
 import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
 import CertiLean.Simulation.Concrete.Heap.SetTag
 
@@ -43,7 +43,7 @@ theorems are the counted steps of the library at these premises (`countedSetTagR
 `ScalarSetters.countedScalarSetRecursiveStore`, `.countedUSizeSetRecursiveStore`,
 `countedDeleteRecursiveWith`, `LocatedRecursiveWith.scalarSwitchJoinsSelected`,
 `countedBoxLetRecursiveWith`, where `KeepsRouteStep.boxCall` carries the tie). The four reads
-are `LocatedRecursiveWith.letCall`, the step of every `let` that runs as a call; the two field
+are `LocatedRecursiveWith.letCallTo`, the step of every `let` that runs as a call; the two field
 reads and `unboxObject` also need the scalar areas of the constructor objects from the tie
 (`ScalarHeapReady`, the part `scalars` of the tie of the route).
 
@@ -62,7 +62,11 @@ open CertiLean.EmitC
 open CertiLean.EmitC.RuntimeRefinement
 open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
-open CertiLean.Runtime (GuardedAt InPlaceAt setsGuarded)
+section ProjectionFacts
+
+variable {fieldReads : Bool}
+
+open CertiLean.Runtime (GuardedAt InPlaceAtWith setsGuarded)
 
 variable
   {moduleName : Name}
@@ -107,7 +111,7 @@ set_option quotPrecheck false in
 execution continuation `k` and before the Clight statements `tail`. -/
 local notation "UnderTie " tie:arg "at " k:max " before " tail:max code:max =>
   LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
-    (some fun state => InPlaceAt sourceJoins state code) program runtime primitives
+    (some fun state => InPlaceAtWith fieldReads sourceJoins state code) program runtime primitives
     projectionIds directContext lowered functionContinuation k targetLocals rootAllocation
     sourceJoins sourceResult resultRelation code tail root [WithCounts headroom tie]
 
@@ -120,14 +124,14 @@ local notation "Simulates" "at " k:max " before " tail:max code:max =>
 /-- A persistent decrement `dec x n c true k`: the emitter prints nothing for it, and the source
 step keeps the state when the decrements of `primitives` are the concrete ones (`refinement`).
 Nothing is asked of the tie. -/
-theorem persistentDec
+theorem persistentDecWith
     (refinement : CertiLean.Runtime.DecrementRefinement primitives)
     {objectId : FVarId} {count : Nat} {check : Bool} {objects : Option Nat}
     (nextRecursive : Simulates at executionContinuation before clightTail next) :
     Simulates at executionContinuation before clightTail
       (.dec objectId count check true objects next) :=
   LocatedEntryRelation.persistentDecRecursiveWith refinement
-    (nextRecursive.mono_holds fun state (checked : InPlaceAt sourceJoins state _) =>
+    (nextRecursive.mono_holds fun state (checked : InPlaceAtWith fieldReads sourceJoins state _) =>
       checked.decrement (primitives := Source.Model.prims) Source.Model.prims_keepsInPlace
         (.persistent (.tagged 0) count check objects state))
 
@@ -144,7 +148,7 @@ include environment includes keeps
 
 /-- A tag update `setTag x i`, the call `lean_ctor_set_tag(x, i)`. The setter check makes the object
 of `x` counted, and the readiness of the node bounds `i`. -/
-theorem setTag
+theorem setTagWith
     (header :
       SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
     {objectId : FVarId} {tag : Nat}
@@ -153,8 +157,8 @@ theorem setTag
   LocatedRecursiveWith.withCounts_of_counted (otherType := default)
     (LocatedEntryRelation.countedSetTagRecursive includes environment header
       (fact := InvariantHolds
-        (some fun state => InPlaceAt sourceJoins state (.setTag objectId tag next)))
-      (fun checked _ step => InPlaceAt.setTag checked step)
+        (some fun state => InPlaceAtWith fieldReads sourceJoins state (.setTag objectId tag next)))
+      (fun checked _ step => InPlaceAtWith.setTag checked step)
       (fun checked => GuardedAt.counted checked.1 fun _ _ checked => by
         simpa [setsGuarded] using checked)
       (fun _ _ _ _ _ _ held relation step _ _ assignment =>
@@ -166,7 +170,7 @@ omit keeps in
 header (an external `lean_ctor_set_*` or its body), at little-endian primitives. The byte offset
 `8 * n + k` fits an `unsigned int` (`fit`), and the address of the field is a multiple of the
 alignment of its type (`aligned`). The setter check makes the object of `x` counted. -/
-theorem scalarSetTo
+theorem scalarSetToWith
     (setters : ScalarSetters program runtimeHeader)
     (littleEndian : primitives.byteOrder = .little)
     {objectId valueId : FVarId} {wordIndex offset : Nat} {type : Expr}
@@ -181,13 +185,14 @@ theorem scalarSetTo
   LocatedRecursiveWith.withCounts_of_counted (otherType := default)
     (setters.countedScalarSetRecursiveStoreTo includes environment littleEndian fit aligned
       (fact := InvariantHolds (some fun state =>
-        InPlaceAt sourceJoins state (.sset objectId wordIndex offset valueId type next)))
-      (fun checked step => InPlaceAt.scalarSet checked step)
+        InPlaceAtWith fieldReads sourceJoins state (.sset objectId wordIndex offset valueId type next)))
+      (fun checked step => InPlaceAtWith.scalarSet checked step)
       (fun checked => GuardedAt.counted checked.1 fun _ _ checked => by
         simpa [setsGuarded] using checked)
       step (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
 
-theorem scalarSet
+/-- A scalar store with the same heap relation before and after the assignment. -/
+theorem scalarSetWith
     (setters : ScalarSetters program runtimeHeader)
     (littleEndian : primitives.byteOrder = .little)
     {objectId valueId : FVarId} {wordIndex offset : Nat} {type : Expr}
@@ -197,12 +202,13 @@ theorem scalarSet
     (nextRecursive : Simulates at executionContinuation before clightTail next) :
     Simulates at executionContinuation before clightTail
       (.sset objectId wordIndex offset valueId type next) :=
-  scalarSetTo environment includes setters littleEndian fit aligned (fun _ => keeps.scalarStore) nextRecursive
+  scalarSetToWith environment includes setters littleEndian fit aligned (fun _ => keeps.scalarStore)
+    nextRecursive
 
 omit keeps in
 /-- A store of a `size_t` field, `uset x[i] := y`, along the setter routes `setters` of the header.
 The index fits an `unsigned int` (`fit`). The setter check makes the object of `x` counted. -/
-theorem usizeSetTo
+theorem usizeSetToWith
     (setters : ScalarSetters program runtimeHeader)
     {objectId valueId : FVarId} {index : Nat}
     (fit : index < UInt32.size)
@@ -213,22 +219,24 @@ theorem usizeSetTo
   LocatedRecursiveWith.withCounts_of_counted (otherType := default)
     (setters.countedUSizeSetRecursiveStoreTo includes environment fit
       (fact := InvariantHolds (some fun state =>
-        InPlaceAt sourceJoins state (.uset objectId index valueId next)))
-      (fun checked step => InPlaceAt.usizeSet checked step)
+        InPlaceAtWith fieldReads sourceJoins state (.uset objectId index valueId next)))
+      (fun checked step => InPlaceAtWith.usizeSet checked step)
       (fun checked => GuardedAt.counted checked.1 fun _ _ checked => by
         simpa [setsGuarded] using checked)
       step (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
 
-theorem usizeSet
+/-- A machine-word store with the same heap relation before and after the assignment. -/
+theorem usizeSetWith
     (setters : ScalarSetters program runtimeHeader)
     {objectId valueId : FVarId} {index : Nat}
     (fit : index < UInt32.size)
     (nextRecursive : Simulates at executionContinuation before clightTail next) :
     Simulates at executionContinuation before clightTail (.uset objectId index valueId next) :=
-  usizeSetTo environment includes setters fit (fun _ => keeps.scalarStore) nextRecursive
+  usizeSetToWith environment includes setters fit (fun _ => keeps.scalarStore)
+    nextRecursive
 
 /-- Consecutive stores on one fresh constructor reestablish the original tie. -/
-theorem fill {x : FVarId} {info : CtorInfo} {m : ScalarMask} {code : Code .impure}
+theorem fillWith {x : FVarId} {info : CtorInfo} {m : ScalarMask} {code : Code .impure}
     (setters : ScalarSetters program runtimeHeader)
     (little : primitives.byteOrder = .little)
     (chain : FillChain x info next m code)
@@ -240,11 +248,11 @@ theorem fill {x : FVarId} {info : CtorInfo} {m : ScalarMask} {code : Code .impur
     intro valid avoids below locals lowering temps allocation memory state located both
     exact nextRecursive valid avoids below locals located ⟨both.1, both.2.close keeps all⟩
   | scalar fit aligned _ ih =>
-    exact scalarSetTo environment includes setters little fit aligned Filling.setter ih
-  | usize fit _ ih => exact usizeSetTo environment includes setters fit Filling.setter ih
+    exact scalarSetToWith environment includes setters little fit aligned Filling.setter ih
+  | usize fit _ ih => exact usizeSetToWith environment includes setters fit Filling.setter ih
 
 /-- Allocate a reference constructor, execute its setters, then resume the ordinary simulation. -/
-theorem filled {declaration : LetDecl .impure} {info : CtorInfo} {args : Array (Arg .impure)}
+theorem filledWith {declaration : LetDecl .impure} {info : CtorInfo} {args : Array (Arg .impure)}
     {code : Code .impure}
     (ctor : ConstructorRuntimeLayer.Includes runtime program projectionIds)
     (header : Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
@@ -257,15 +265,15 @@ theorem filled {declaration : LetDecl .impure} {info : CtorInfo} {args : Array (
     (room : 1 + headroom < 2 ^ 31)
     (nextRecursive : Simulates at executionContinuation before clightTail next) :
     Simulates at executionContinuation before clightTail (.let declaration code) := by
-  have child := fill environment includes keeps setters little chain nextRecursive
+  have child := fillWith environment includes keeps setters little chain nextRecursive
   refine LocatedRecursiveWith.withCounts_of_counted (otherType := default)
     (LocatedEntryRelation.countedReferenceConstructorLetRecursiveScalarTo
       (certified := certified) (functionDeclaration := functionDeclaration) ctor
       environment.checkedProgramInput environment.directContext_eq environment.functionNames
       header shape reference room
-      (fact := InvariantHolds (some fun s => InPlaceAt sourceJoins s (.let declaration code)))
-      (nextFact := InvariantHolds (some fun s => InPlaceAt sourceJoins s code))
-      (fun held _ ev => InPlaceAt.letStep held place ev) ?_
+      (fact := InvariantHolds (some fun s => InPlaceAtWith fieldReads sourceJoins s (.let declaration code)))
+      (nextFact := InvariantHolds (some fun s => InPlaceAtWith fieldReads sourceJoins s code))
+      (fun held _ ev => InPlaceAtWith.letStep held place ev) ?_
       (LocatedRecursiveWith.counted_of_withCounts child))
   intro a b mem out s t fields v alloc ext frames rel reads _ held
   obtain ⟨_, relation⟩ := rel
@@ -277,8 +285,8 @@ end Stores
 
 /-- A deletion `del x`, the call `lean_del_object(x)`, which frees the block of the object of `x`
 without a read of its fields and does nothing at a tagged scalar. The deletion check makes every
-object that `x` names a counted constructor (`InPlaceAt.live`). -/
-theorem delete
+object that `x` names a counted constructor (`InPlaceAtWith.live`). -/
+theorem deleteWith
     (includes : RefCountRuntimeLayer.Includes runtime)
     (refinement : CertiLean.Runtime.DecrementRefinement primitives)
     (programInput : program.input = certified.program)
@@ -296,16 +304,16 @@ theorem delete
     (LocatedEntryRelation.countedDeleteRecursiveWith includes refinement programInput header
       functionNames
       (fact := InvariantHolds
-        (some fun state => InPlaceAt sourceJoins state (.del objectId next)))
-      (fun checked => InPlaceAt.live checked)
-      (fun checked _ step => InPlaceAt.delete (primitives := Source.Model.prims) checked
+        (some fun state => InPlaceAtWith fieldReads sourceJoins state (.del objectId next)))
+      (fun checked => InPlaceAtWith.live checked)
+      (fun checked _ step => InPlaceAtWith.delete (primitives := Source.Model.prims) checked
         Source.Model.prims_keepsInPlace step)
       keeps.erase keeps.free (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
 
 /-- A `cases` on a `uint8_t` local that the emitter lowers to a C `switch`, before any Clight tail,
 with arms that may declare join points. The checks pass to the arm that the byte selects, and the
 dispatch changes neither the source state nor the memory. -/
-theorem scalarSwitch
+theorem scalarSwitchWith
     {typeName : Name} {resultType discriminantType : Expr} {discriminant : FVarId}
     {alternatives : List (Alt .impure)}
     (lookup : directContext.localType discriminant = some discriminantType)
@@ -320,15 +328,15 @@ theorem scalarSwitch
       (.cases (.mk typeName resultType discriminant ⟨alternatives⟩)) :=
   LocatedRecursiveWith.scalarSwitchJoinsSelected
     (armInvariant := fun alternative =>
-      some fun state => InPlaceAt sourceJoins state alternative.getCode)
+      some fun state => InPlaceAtWith fieldReads sourceJoins state alternative.getCode)
     lookup uint8 route
-    (fun _ _ _ _ checked read selection => InPlaceAt.cases checked read rfl selection)
+    (fun _ _ _ _ checked read selection => InPlaceAtWith.cases checked read rfl selection)
     fun alternative member armTail armContinuation same _ =>
       armsRecursive alternative member armTail armContinuation same
 
 /-- A box `let y := box x` of a value of any of the seven boxed types, the call of the helper of the
 type, at little-endian primitives. A new object starts at the count `1` (`room`). -/
-theorem box
+theorem boxWith
     (environment :
       ErasedLetProgramEnvironment certified program runtime functionDeclaration directContext
         lowered.function)
@@ -350,9 +358,9 @@ theorem box
     (LocatedEntryRelation.countedBoxLetRecursiveWith (certified := certified) includes header
       environment.checkedProgramInput environment.functionNames boxing littleEndian valueShape
       (fact := InvariantHolds
-        (some fun state => InPlaceAt sourceJoins state (.let declaration next)))
-      (nextFact := InvariantHolds (some fun state => InPlaceAt sourceJoins state next))
-      room (fun checked evaluation => InPlaceAt.letStep checked keepsInPlace evaluation)
+        (some fun state => InPlaceAtWith fieldReads sourceJoins state (.let declaration next)))
+      (nextFact := InvariantHolds (some fun state => InPlaceAtWith fieldReads sourceJoins state next))
+      room (fun checked evaluation => InPlaceAtWith.letStep checked keepsInPlace evaluation)
       (fun _ execution held =>
         keeps.letAssign execution.targetExecution.runtimeOutcome.finalRelation.runtime
           execution.targetExecution.finalRelation.runtime rfl (BlockAllocation.Extends.refl _)
@@ -390,7 +398,7 @@ include projectionIds_eq certificate functionNames keepsInPlace keeps
 
 /-- A read `let y := unbox x` of a boxed `UInt8`, `UInt16` or `UInt32` (`scalar`), the call
 `lean_unbox(x)` or `lean_unbox_uint32(x)`. -/
-theorem unbox
+theorem unboxWith
     (boxing : CertiLean.Runtime.BoxingRefinement primitives)
     {declaration : LetDecl .impure} {valueId : FVarId}
     {surface : Surface.CType} {destinationType : Clight.CType}
@@ -399,19 +407,18 @@ theorem unbox
     (nextRecursive : Simulates at executionContinuation before clightTail next) :
     Simulates at executionContinuation before clightTail (.let declaration next) := by
   subst projectionIds_eq
-  obtain ⟨preserves, passes⟩ := InPlaceAt.plainLet (joins := sourceJoins) (next := next)
-    keepsInPlace (declaration := declaration) (by simp [valueShape])
-  exact LocatedRecursiveWith.letCall List.mem_cons_self (withCounts_keepsLetAssign keeps) preserves
+  exact LocatedRecursiveWith.letCallTo List.mem_cons_self (withCounts_keepsLetAssign keeps)
+    (fun _ _ _ checked evaluation => InPlaceAtWith.letStep checked keepsInPlace evaluation)
     (fun located _ => LocatedEntryRelation.unboxLetSimulation certificate functionNames boxing
       scalar valueShape rfl located)
-    (nextRecursive.mono_holds passes)
+    nextRecursive
 
 /-- A read `let y := unbox x` of a boxed `UInt64`, `USize`, `Float` or `Float32` (`object`: the box
 is no tagged word), the call `lean_unbox_<type>(x)`, at little-endian primitives. The program
 declares the four functions (`members`) and the runtime includes their contracts (`includes`). The
 box is a constructor object that holds the number in its scalar area, and the tie gives these areas
 (`scalarHeap`). -/
-theorem unboxObject
+theorem unboxObjectWith
     (members : UnboxMembers program) {ghost : MpzGhost}
     (includes : ContractLayer.IncludesOf Contract.objectUnboxEntries runtime ghost)
     (boxing : CertiLean.Runtime.BoxingRefinement primitives)
@@ -427,12 +434,11 @@ theorem unboxObject
     (nextRecursive : Simulates at executionContinuation before clightTail next) :
     Simulates at executionContinuation before clightTail (.let declaration next) := by
   subst projectionIds_eq
-  obtain ⟨preserves, passes⟩ := InPlaceAt.plainLet (joins := sourceJoins) (next := next)
-    keepsInPlace (declaration := declaration) (by simp [valueShape])
-  exact LocatedRecursiveWith.letCall List.mem_cons_self (withCounts_keepsLetAssign keeps) preserves
+  exact LocatedRecursiveWith.letCallTo List.mem_cons_self (withCounts_keepsLetAssign keeps)
+    (fun _ _ _ checked evaluation => InPlaceAtWith.letStep checked keepsInPlace evaluation)
     (fun located held => LocatedEntryRelation.objectUnboxLetSimulation certificate members includes
       functionNames boxing littleEndian object valueShape typed located (scalarHeap held.2))
-    (nextRecursive.mono_holds passes)
+    nextRecursive
 
 section Fields
 
@@ -450,7 +456,7 @@ include composites_eq getters compatibility scalarHeap
 `lean_ctor_get_<T>(x, 8 * n + k)`, at little-endian primitives. The byte offset fits an
 `unsigned int` (`fit`), and `k` is a multiple of the width of the field (`aligned`). The tie gives
 the scalar areas of the constructor objects (`scalarHeap`). -/
-theorem scalarProjection
+theorem scalarProjectionWith
     (littleEndian : primitives.byteOrder = .little)
     {declaration : LetDecl .impure} {wordIndex offset : Nat} {objectId : FVarId}
     {fieldType : Correspondence.ScalarFieldType}
@@ -461,18 +467,17 @@ theorem scalarProjection
     (nextRecursive : Simulates at executionContinuation before clightTail next) :
     Simulates at executionContinuation before clightTail (.let declaration next) := by
   subst projectionIds_eq
-  obtain ⟨preserves, passes⟩ := InPlaceAt.plainLet (joins := sourceJoins) (next := next)
-    keepsInPlace (declaration := declaration) (by simp [valueShape])
-  exact LocatedRecursiveWith.letCall List.mem_cons_self (withCounts_keepsLetAssign keeps) preserves
+  exact LocatedRecursiveWith.letCallTo List.mem_cons_self (withCounts_keepsLetAssign keeps)
+    (fun _ _ _ checked evaluation => InPlaceAtWith.letStep checked keepsInPlace evaluation)
     (fun located held => LocatedEntryRelation.scalarProjectionLetSimulation certificate
       composites_eq getters functionNames compatibility valueShape typed aligned fit littleEndian
       located (scalarHeap held.2))
-    (nextRecursive.mono_holds passes)
+    nextRecursive
 
 /-- A read of a `size_t` field, `let y := uproj[i] x`, the call `lean_ctor_get_usize(x, i)`. The
 index is below `2 ^ 31` (`bound`). The tie gives the scalar areas of the constructor objects
 (`scalarHeap`). -/
-theorem usizeProjection
+theorem usizeProjectionWith
     {declaration : LetDecl .impure} {index : Nat} {objectId : FVarId}
     (valueShape : declaration.value = .uproj index objectId)
     (typed : Correspondence.SupportedType.usize.expr = declaration.type)
@@ -480,16 +485,81 @@ theorem usizeProjection
     (nextRecursive : Simulates at executionContinuation before clightTail next) :
     Simulates at executionContinuation before clightTail (.let declaration next) := by
   subst projectionIds_eq
-  obtain ⟨preserves, passes⟩ := InPlaceAt.plainLet (joins := sourceJoins) (next := next)
-    keepsInPlace (declaration := declaration) (by simp [valueShape])
-  exact LocatedRecursiveWith.letCall List.mem_cons_self (withCounts_keepsLetAssign keeps) preserves
+  exact LocatedRecursiveWith.letCallTo List.mem_cons_self (withCounts_keepsLetAssign keeps)
+    (fun _ _ _ checked evaluation => InPlaceAtWith.letStep checked keepsInPlace evaluation)
     (fun located held => LocatedEntryRelation.usizeProjectionLetSimulation certificate
       composites_eq getters functionNames compatibility valueShape typed bound located
       (scalarHeap held.2))
-    (nextRecursive.mono_holds passes)
+    nextRecursive
 
 end Fields
 
 end Reads
+
+end ProjectionFacts
+
+/-! ### Steps with the original projection policy -/
+
+open scoped CertiLean.Runtime.InPlaceAt
+
+@[inherit_doc persistentDecWith]
+theorem persistentDec : in_place_type% persistentDecWith :=
+  @persistentDecWith false
+
+@[inherit_doc setTagWith]
+theorem setTag : in_place_type% setTagWith :=
+  @setTagWith false
+
+@[inherit_doc scalarSetToWith]
+theorem scalarSetTo : in_place_type% scalarSetToWith :=
+  @scalarSetToWith false
+
+@[inherit_doc scalarSetWith]
+theorem scalarSet : in_place_type% scalarSetWith :=
+  @scalarSetWith false
+
+@[inherit_doc usizeSetToWith]
+theorem usizeSetTo : in_place_type% usizeSetToWith :=
+  @usizeSetToWith false
+
+@[inherit_doc usizeSetWith]
+theorem usizeSet : in_place_type% usizeSetWith :=
+  @usizeSetWith false
+
+@[inherit_doc fillWith]
+theorem fill : in_place_type% fillWith :=
+  @fillWith false
+
+@[inherit_doc filledWith]
+theorem filled : in_place_type% filledWith :=
+  @filledWith false
+
+@[inherit_doc deleteWith]
+theorem delete : in_place_type% deleteWith :=
+  @deleteWith false
+
+@[inherit_doc scalarSwitchWith]
+theorem scalarSwitch : in_place_type% scalarSwitchWith :=
+  @scalarSwitchWith false
+
+@[inherit_doc boxWith]
+theorem box : in_place_type% boxWith :=
+  @boxWith false
+
+@[inherit_doc unboxWith]
+theorem unbox : in_place_type% unboxWith :=
+  @unboxWith false
+
+@[inherit_doc unboxObjectWith]
+theorem unboxObject : in_place_type% unboxObjectWith :=
+  @unboxObjectWith false
+
+@[inherit_doc scalarProjectionWith]
+theorem scalarProjection : in_place_type% scalarProjectionWith :=
+  @scalarProjectionWith false
+
+@[inherit_doc usizeProjectionWith]
+theorem usizeProjection : in_place_type% usizeProjectionWith :=
+  @usizeProjectionWith false
 
 end CertiLean.CompCert.V318.Concrete.Runtime.RouteStep

@@ -637,7 +637,57 @@ def pickApply (f g : Nat → Nat) (b : Bool) (a : Nat) : Nat := if b then f a el
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
+set_option certified.callerHeaps true in
 certilean pickApply
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms pickApply.certified.refines_placed
+
+section
+open CertiLean.EndToEnd CertiLean.CompCert.V318.Concrete.Runtime
+
+/-- Release and headroom are derived for every owned construction. -/
+example {s : CertiLean.Runtime.State} {vs : List SourceValue} {closures : Bool} {room : Nat}
+    (built : OwnedLayout closures room s vs) (small : 1 + room < 2 ^ 31) :
+    CertiLean.Runtime.ArgumentsReady vs s closures ∧ CountsFit room s :=
+  built.ready small
+
+/-- The count of a saturated string can be placed and the string held at two roots. -/
+example {s : CertiLean.Runtime.State} {vs : List SourceValue} {closures : Bool} {room : Nat}
+    {program code w m} (built : OwnedLayout closures room s vs)
+    (placed : CountedPlacement program code w s m) (text : String) :
+    let obj := { CertiLean.Runtime.HeapObject.initialString text with header.references := .stuck }
+    OwnedLayout closures room (s.allocate obj).1 (.heap s.next :: .heap s.next :: vs) ∧
+      ∃ final, CountedPlacement program code w.extend (s.allocate obj).1 final := by
+  intro obj
+  have object : OpaqueObject obj (-2147483648) := by
+    refine ⟨⟨trivial, ?_⟩, (fun _ _ _ h => nomatch h), (fun _ _ _ h => nomatch h), ?_⟩
+    · exact (CertiLean.Runtime.HeapObject.initialString_valid
+        (limits := CertiLean.RuntimeLimits.lean64) text).2
+    · rfl
+  exact ⟨built.push (extra := [.heap s.next, .heap s.next]) object (.inl rfl)
+    (by simp [obj]), placed.exists_push object 8 (by decide)⟩
+
+/-- A single-threaded opaque object cannot be put on the release list. -/
+example {s : CertiLean.Runtime.State} {vs : List SourceValue} {closures : Bool} {room : Nat}
+    {obj rc n} (small : 1 + room < 2 ^ 31) (opaqueObj : OpaqueObject obj rc)
+    (single : obj.header.references = .singleThreaded n) :
+    ¬ OwnedLayout closures room (s.allocate obj).1 (.heap s.next :: vs) := by
+  intro built
+  obtain ⟨o, lookup, safe⟩ := (built.ready small).1.1 s.next (.root List.mem_cons_self)
+  rw [CertiLean.Runtime.State.allocate_lookup] at lookup
+  cases lookup
+  rw [single] at safe
+  rcases safe with h | h | ⟨_, _, cascade, _⟩
+  · cases h
+  · cases h
+  rcases cascade with ⟨_, _, _, h⟩ | ⟨_, _, _, _, h, _⟩ | ⟨h, _⟩ | ⟨h, _⟩ | ⟨_, h, _⟩
+  · exact opaqueObj.other _ _ _ h
+  · exact opaqueObj.data _ _ _ h
+  all_goals cases h
+
+end
 
 -- The arms of `pickApply` release the closure that they do not apply, an owned parameter that no
 -- argument shares, so its claim is `ModuleEntryClosureOwnedRootsRefines` at `closures := true`:

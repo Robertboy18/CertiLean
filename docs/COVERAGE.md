@@ -8,15 +8,15 @@ now appear in their module reports and count toward that total.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 8,606 (75.03%) | 2,676 of these rely on correct runs of closures passed as arguments |
-| Initializers | 29 | The proof requires the initializers of the function’s once cells to terminate |
-| Assumed | 637 | One or more registered assumptions |
-| Conditional | 1,141 | Other premises remain or the claim is unclassified |
-| Red | 1,057 | No certificate |
+| Green | 9,841 (85.80%) | 3,120 of these rely on correct runs of closures passed as arguments |
+| Initializers | 45 | The proof requires the initializers of the function’s once cells to terminate |
+| Assumed | 115 | One or more registered assumptions |
+| Conditional | 496 | Other premises remain or the claim is unclassified |
+| Red | 973 | No certificate |
 | Missing | 0 | The name is missing from its module’s report |
 
 The census produced reports for all 693 modules with source files. Three more modules in the list
-have no source file in Lean 4.37.0. Of the green functions, 4,404 list additional memory conditions.
+have no source file in Lean 4.37.0. Of the green functions, 4,992 list additional memory conditions.
 Across green and assumed, 842 have a level 3 theorem that connects the Lean definition
 to the Clight result. Level 3 overlaps the rows above.
 
@@ -38,6 +38,9 @@ A second theorem adds no row to the census.
   about an arbitrary heap.
 - `closuresRun` distinguishes closures passed by the caller from closures built
   in the module. A hypothesis about calls of the latter keeps a result conditional.
+  When `localWorld` is present, its theorem covers callbacks from the listed
+  [certified functions](../CertiLean/EndToEnd/Closing/Closure/World.lean).
+  The general claim still has to account for callbacks from outside that set.
 - `initializersRun` names once cells whose source initializers must terminate.
   A filled-cell result describes the call after initialization. It says nothing
   about the lock used on first access.

@@ -133,4 +133,28 @@ theorem appendText_sound {p : Primitives} {f : Lean.Name} {s t : State} {a b : A
   · exact .inr ⟨.fixed .stringWrites, StringWriteOp.append, rfl, run⟩
   · exact .inr ⟨.fixed .stringWrites, StringWriteOp.internalAppend, rfl, run⟩
 
+/-- Append one valid Unicode scalar. A non-character word cannot stand for
+the fallback value returned by `Char.ofNat`. -/
+def pushText (s : State) (a : Address) (w : UInt32) : Option (State × Value) := do
+  let c := Char.ofNat w.toNat
+  if w = c.val then
+    let (o, text, cap) ← readText s a
+    writeText s a o text cap .push (text.push c)
+  else none
+
+/-- The character and the old string are exactly the operands of the
+source write. Both copying and reusing the buffer follow `writeText_sound`. -/
+theorem pushText_sound {p : Primitives} {s t : State} {a : Address} {w : UInt32} {v : Value}
+    (h : pushText s a w = some (t, v)) :
+    p.withTables.call ``String.push [.heap a, .scalar (.uint32 w)] s t v := by
+  unfold pushText at h
+  dsimp only at h
+  split at h <;> try contradiction
+  rename_i valid
+  obtain ⟨⟨o, text, cap⟩, seen, wrote⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨read, data, tag, other⟩ := readText_sound seen
+  refine .inr ⟨.fixed .stringWrites, StringWriteOp.push, rfl, ?_⟩
+  exact ⟨a, o, text, cap, _, rfl, read, data, tag, other, Char.ofNat w.toNat,
+    congrArg (fun x => [Value.scalar (.uint32 x)]) valid, writeText_sound read wrote⟩
+
 end CertiLean.EndToEnd.CellReplay

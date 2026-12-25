@@ -789,6 +789,610 @@ theorem FillChain.returns {x info next mask code ctx ty}
   | done => exact ready
   | scalar _ _ _ ih | usize _ _ ih => apply ih; cases ready; assumption
 
+/-! A checked change of the memory premise before a terminal group of calls. -/
+
+namespace RouteSuffix
+
+/-- Switch before the first full application. A suffix may use only the external calls
+that the second run justifies. -/
+def enters : LetValue .impure → Bool
+  | .fap .. => true
+  | _ => false
+
+/-- Calls of closures require the entry tie. A switch with a live join point could
+jump back to a decrement or another node that requires that tie. -/
+def accepts (late under : Bool) : LetValue .impure → Bool
+  | .fap .. => late || !under
+  | .pap .. => false
+  | .fvar .. => !late
+  | _ => true
+
+mutual
+
+/-- No partial applications. All decrements and applications of a closure precede the
+first full application on each path. A join point's body is checked under its defining
+environment. The continuation may jump to it but cannot change its tie in doing so. -/
+def check (late under : Bool) : Code .impure → Bool
+  | .let d next => accepts late under d.value && check (late || enters d.value) under next
+  | .dec _ _ _ _ _ next => !late && check late under next
+  | .jp (.mk _ _ _ _ body) next => check late under body && check late true next
+  | .inc _ _ _ _ next | .oset _ _ _ next | .uset _ _ _ next
+  | .sset _ _ _ _ _ next | .setTag _ _ next | .del _ next => check late under next
+  | .cases (.mk _ _ _ ⟨arms⟩) => checkList late under arms
+  | _ => true
+
+/-- Check all case arms with the same incoming tie. -/
+def checkList (late under : Bool) : List (Alt .impure) → Bool
+  | [] => true
+  | arm :: rest => checkArm late under arm && checkList late under rest
+
+/-- Check an alternative's code. -/
+def checkArm (late under : Bool) : Alt .impure → Bool
+  | .alt _ _ code _ | .ctorAlt _ code _ | .default code => check late under code
+
+end
+
+variable {split late under : Bool} {d : LetDecl .impure} {next : Code .impure}
+
+/-- A uniform run needs no cut. With a cut the check determines which run is available. -/
+def Safe (split late under : Bool) (code : Code .impure) : Prop :=
+  split = true → check late under code = true
+
+private theorem andOf {a b : Bool} (h : (a && b) = true) : a = true ∧ b = true := by
+  simpa only [Bool.and_eq_true] using h
+
+/-- Each arm inherits the check independently of the other arms. -/
+theorem Safe.arm {arms : List (Alt .impure)} {name ty discr}
+    (safe : Safe split late under (.cases (.mk name ty discr ⟨arms⟩))) {arm : Alt .impure}
+    (member : arm ∈ arms) : Safe split late under arm.getCode := by
+  intro on
+  have checked : checkList late under arms = true := safe on
+  clear safe
+  induction arms with
+  | nil => exact nomatch member
+  | cons a arms ih =>
+    obtain ⟨first, rest⟩ := andOf checked
+    rcases List.mem_cons.mp member with rfl | member
+    · cases arm <;> exact first
+    · exact ih member rest
+
+/-- Non-call lets keep the phase unchanged. -/
+theorem Safe.letNext (safe : Safe split late under (.let d next))
+    (same : enters d.value = false) : Safe split late under next := by
+  intro on
+  have after := (andOf (safe on)).2
+  simpa only [same, Bool.or_false] using after
+
+/-- The field stores of a constructor cannot change the phase. -/
+theorem Safe.filled {x info mask code} (chain : FillChain x info next mask code)
+    (safe : Safe split late under code) : Safe split late under next := by
+  induction chain with
+  | done => exact safe
+  | scalar _ _ _ ih | usize _ _ ih => exact ih safe
+
+/-- Only a full application can read the list of excluded externs. -/
+theorem checkValue {v : LetValue .impure} {before excluded checked}
+    (noncall : enters v = false) (value : ContractLine.checkValue excluded checked v = true) :
+    ContractLine.checkValue before checked v = true := by
+  cases v <;> first | exact value | contradiction | skip
+  case lit v => cases v <;> exact value
+
+/-- A simulation valid from the weaker tie is valid from the stronger one. -/
+theorem weaken
+    {reserved rootMemory returnType invariant program runtime primitives projectionIds directContext
+      lowered functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation code clightTail root}
+    {strong weak : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (forget : ∀ ⦃a s m⦄, strong a s m → weak a s m)
+    (run : LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) invariant program runtime
+      primitives projectionIds directContext lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation code clightTail root
+      [WithCounts 0 weak]) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) invariant program runtime
+      primitives projectionIds directContext lowered functionContinuation executionContinuation
+      targetLocals rootAllocation sourceJoins sourceResult resultRelation code clightTail root
+      [WithCounts 0 strong] := by
+  intro valid avoids below unreserved _ _ _ _ _ located
+  refine withEntryPremises_iff.mpr fun held =>
+    withEntryPremises_iff.mp (run valid avoids below unreserved located) ?_
+  intro premise found
+  rcases List.mem_singleton.mp found with rfl
+  have tied := held _ List.mem_cons_self
+  exact ⟨tied.1, forget tied.2⟩
+
+/-- Before the switch, a call either has the current contract or starts the suffix
+under an empty join environment. Only the latter forgets the release premise. -/
+theorem Safe.step {before excluded checked}
+    (uniform : split = false → before = excluded)
+    (safe : Safe split late under (.let d next))
+    (value : ContractLine.checkValue excluded checked d.value = true) :
+    (ContractLine.checkValue (if late then excluded else before) checked d.value = true ∧
+      Safe split late under next) ∨
+    (late = false ∧ split = true ∧ under = false ∧ Safe split true under next) := by
+  cases on : split with
+  | false =>
+    exact .inl ⟨by simp [uniform on, value], nofun⟩
+  | true =>
+    obtain ⟨allowed, after⟩ := andOf (safe on)
+    cases late with
+    | true => exact .inl ⟨value, fun _ => after⟩
+    | false =>
+      cases call : enters d.value with
+      | false => exact .inl ⟨checkValue call value, on ▸ safe.letNext call⟩
+      | true =>
+        have top : under = false := by
+          cases eq : d.value <;> rw [eq] at call allowed <;> try contradiction
+          simpa [accepts] using allowed
+        exact .inr ⟨rfl, rfl, top, fun _ => by simpa only [call, Bool.false_or] using after⟩
+
+/-- A node excluded in the suffix still has the entry tie. -/
+theorem Safe.early (active : late = true → split = true)
+    (safe : Safe split late under (.let d next))
+    (shape : ∀ flag, accepts true flag d.value = false) : late = false := by
+  cases late with
+  | false => rfl
+  | true => exact absurd ((andOf (safe (active rfl))).1.symm.trans (shape under)) (by decide)
+
+/-- Every decrement has the release facts, including a known-size decrement. -/
+theorem Safe.dec {x n c p k} (active : late = true → split = true)
+    (safe : Safe split late under (.dec x n c p k next)) :
+    late = false ∧ Safe split late under next := by
+  refine ⟨?_, fun on => (andOf (safe on)).2⟩
+  cases late with
+  | false => rfl
+  | true => exact absurd (andOf (safe (active rfl))).1 Bool.false_ne_true
+
+/-- Check the join body at its definition and protect its incoming jumps. -/
+theorem Safe.join {decl : FunDecl .impure} (safe : Safe split late under (.jp decl next)) :
+    Safe split late under decl.value ∧ Safe split late true next := by
+  cases decl
+  exact ⟨fun on => (andOf (safe on)).1, fun on => (andOf (safe on)).2⟩
+
+end RouteSuffix
+
+/-- **Counted simulation with distinct entry and result ties.** In a split run a full
+application can discard the release part of the tie. The body passes `RouteSuffix.check`
+so a switch cannot jump back to a join requiring the earlier tie. Every closure call and
+every decrement uses the original tie. Each run supplies its own checked table exclusions.
+A path returning without a switch uses `forget` at the return. The ordinary simulation
+below specializes both ties to the same predicate and needs no extra syntax check. -/
+theorem RouteBodyReady.recursivePhased {fieldReads : Bool}
+    {moduleName : Name}
+    {declarationNames : Array Name}
+    {output : String}
+    {resolved : Resolve.FunctionSection}
+    {runtimeBoundary : Resolve.RuntimeBoundary}
+    {runtimeHeader : Program.HeaderBoundary}
+    {main : Clight.Ident}
+    {certified :
+      Program.Certificate moduleName declarationNames output resolved
+        runtimeBoundary LP64ClightContext.context runtimeHeader main}
+    {program : CheckedProgram}
+    {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {P : List (Decl .impure)}
+    {primitives : CertiLean.Runtime.Primitives}
+    {functions : Name → Option Clight.Function}
+    {callee : JoinedCallee program runtime}
+    {R : Source.CallRel (CertiLean.Runtime.model primitives)}
+    {ties : Bool → BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {within : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {pointers : List (Name × Clight.Ident)}
+    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {tails joins drops tags scalars closures : Bool}
+    {excluded : List Name}
+    {checked : List (Decl .impure)}
+    {reserved : Block → Prop}
+    {rootMemory : Memory.State}
+    {returnType : Expr}
+    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
+    {rootAllocation : BlockAllocation}
+    {staticValue cellValue : Name → SourceValue}
+    {split : Bool} {before : List Name}
+    (uniform : split = false → before = excluded)
+    (forget : ∀ ⦃a s m⦄, ties false a s m → ties true a s m)
+    (run : ∀ late : Bool,
+      CountedRun certified program runtime projectionIds P primitives functions callee R (ties late)
+        (fun _ _ _ => True) within pointers cells checked reserved rootMemory returnType
+        targetLocals rootAllocation staticValue cellValue (if late then excluded else before))
+    {codes : Name → Value}
+    (keeps : ∀ late : Bool, KeepsRouteStep scalars projectionIds codes (ties late))
+    (keepsInPlace : CertiLean.Runtime.Primitives.KeepsInPlace { primitives with call := R })
+    (released :
+      drops = true → ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+        {memory : Memory.State}, ties false allocation state memory →
+          ReleasedTie allocation state memory)
+    (bigHeaders :
+      drops = true → ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+        {memory : Memory.State}, ties false allocation state memory →
+          MpzHeaders allocation state memory)
+    (others : ∀ late : Bool,
+      tags = true → ∀ {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
+        {memory : Memory.State}, ties late allocation state memory →
+          OtherHeaders allocation.embedding state.heap memory)
+    (scalarHeap : ∀ late : Bool,
+      scalars = true → ∀ ⦃allocation : BlockAllocation⦄ ⦃state : CertiLean.Runtime.State⦄
+        ⦃memory : Memory.State⦄, ties late allocation state memory →
+          ScalarHeapReady allocation state memory)
+    (closureNodes :
+      closures = true →
+        ClosureNodes program runtime projectionIds callee.directContext codes
+          primitives.applyClosure 0 (ties false) within)
+    (allocated :
+      tags = true →
+        ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
+          callee.lowered.function targetLocals)
+    {functionContinuation callContinuation :
+      ClightSemantics.Continuation (clightModel program runtime)}
+    {root : Option LexicalRoot}
+    (structural :
+      joins = true →
+        JumpStructuralEnvironment program runtime projectionIds callee.directContext
+          callee.lowered functionContinuation root)
+    (restarts : ∀ late : Bool,
+      tails = true →
+        ∀ (continuation : ClightSemantics.Continuation (clightModel program runtime))
+          (argumentArray : Array (Arg .impure)) (resultId : FVarId),
+          SelfTailRestartWith (some ⟨reserved, rootMemory, returnType⟩)
+            { primitives with call := R } projectionIds targetLocals rootAllocation
+            (callee.placement.rebaseContinuation continuation) argumentArray resultId
+            [WithCounts 0 (ties late)]
+            (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
+              (ResultRelationAt (WithCounts 0 (ties true)) program runtime
+                { primitives with call := R } projectionIds continuation.callContinuation
+                targetLocals rootAllocation)))
+    {result : CertiLean.Runtime.Value} {bodyState : CertiLean.Runtime.State}
+    {env : JoinEnv} {code : Code .impure}
+    (ready :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags scalars closures excluded checked env code)
+    {late under : Bool}
+    (active : late = true → split = true)
+    (scope : under = false → env = JoinEnv.empty)
+    (safe : RouteSuffix.Safe split late under code)
+    (returnsReady : ReturnTypeReadiness.CodeReady callee.directContext returnType code)
+    {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
+    (same : executionContinuation.callContinuation = callContinuation)
+    (bodies :
+      JoinBodies program runtime { primitives with call := R } projectionIds
+        callee.directContext callee.lowered functionContinuation callContinuation targetLocals
+        rootAllocation reserved rootMemory
+        (fun sourceJoins declaration =>
+          [CountsReady 0,
+            fun _ state _ =>
+              CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state declaration.value,
+            ties late])
+        (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
+          (ResultRelationAt (WithCounts 0 (ties true)) program runtime { primitives with call := R }
+            projectionIds callContinuation targetLocals rootAllocation))
+        (.returned result bodyState) env root)
+    {sourceJoins : JoinEnv} (grows : JoinEnv.Extends sourceJoins env)
+    {clightTail : List Clight.Statement} :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
+      (some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state code) program runtime
+      { primitives with call := R } projectionIds callee.directContext callee.lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      (.returned result bodyState)
+      (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
+        (ResultRelationAt (WithCounts 0 (ties true)) program runtime { primitives with call := R }
+          projectionIds callContinuation targetLocals rootAllocation))
+      code clightTail root [WithCounts 0 (ties late)] := by
+  have environment :
+      ErasedLetProgramEnvironment certified program runtime callee.declaration
+        callee.directContext callee.lowered.function :=
+    ⟨(run false).programInput, (run false).directContext_eq, callee.functionNames⟩
+  induction ready generalizing late under executionContinuation sourceJoins clightTail with
+  | «return» fvarId =>
+      subst same
+      have finish : ∀ ⦃a s m⦄, ties late a s m → ties true a s m := by
+        cases late
+        · exact forget
+        · exact fun _ _ _ held => held
+      refine RouteSuffix.weaken finish ?_
+      exact LocatedRecursiveWith.returnLocal_at (fvarId := fvarId)
+        (fun _ _ _ _ relation freedEquation tied =>
+          (run true).keeps.freeListCounts tied relation
+            (fun _ member => localBlock_of_mem_blocksOfLocals member) freedEquation)
+        returnsReady.returned
+  | unreachable type =>
+      exact LocatedRecursiveWith.intro_entryPremise fun _ _ _ _ _ _ _ execution =>
+        nomatch (Exec.unreachable_iff _ _ _ _ _).mp execution
+  | tail allowed site =>
+      subst same
+      rcases site with ⟨⟨site⟩, ⟨header⟩⟩ | ⟨⟨site⟩⟩
+      · exact callee.selfTailLetWith (run late).programInput (run late).baseContext_eq site header
+          (restarts late allowed _ _ _)
+      · exact callee.selfTailBufferedLetWith site (restarts late allowed _ _ _)
+  | orderedTail allowed site header =>
+      subst same
+      exact callee.selfTailLetWithOrdered (run late).programInput (run late).baseContext_eq site header
+        (restarts late allowed _ _ _)
+  | filled ctor header includes setters little shape reference chain _ nextRecursive =>
+      refine RouteStep.filledWith (primitives := { primitives with call := R })
+        environment includes (keeps late) ctor header setters little shape reference chain keepsInPlace
+        (by decide) (nextRecursive active scope (RouteSuffix.Safe.filled chain
+          (safe.letNext (by rw [shape]; rfl))) ?_ same bodies grows)
+      exact chain.returns returnsReady.letDecl_next
+  | letStep node restNotTail notTail value small _ nextRecursive =>
+      rcases safe.step uniform value with ⟨localValue, safeNext⟩ | ⟨rfl, on, top, safeNext⟩
+      · refine (run late).letStep node restNotTail notTail localValue ?_
+          (fun _ _ shape => (keeps late).keepsConstructor fun on => small on shape)
+          (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
+        exact ⟨fun _ _ _ guarded evaluation =>
+          CertiLean.Runtime.InPlaceAtWith.letStep guarded keepsInPlace evaluation,
+            fun _ _ _ _ _ _ _ => trivial⟩
+      · obtain rfl := scope top
+        refine RouteSuffix.weaken forget ((run true).letStep node restNotTail notTail value ?_
+          (fun _ _ shape => (keeps true).keepsConstructor fun on => small on shape)
+          (nextRecursive (fun _ => on) scope safeNext returnsReady.letDecl_next same
+            JoinBodies.empty grows))
+        exact ⟨fun _ _ _ guarded evaluation =>
+          CertiLean.Runtime.InPlaceAtWith.letStep guarded keepsInPlace evaluation,
+            fun _ _ _ _ _ _ _ => trivial⟩
+  | boxedCall call header notTail params result value _ nextRecursive =>
+      rcases safe.step uniform value with ⟨_, safeNext⟩ | ⟨rfl, on, top, safeNext⟩
+      · refine (run late).callStep call notTail params result (.inr ⟨header⟩) ?_
+          (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
+        exact ⟨fun _ _ _ guarded evaluation =>
+          CertiLean.Runtime.InPlaceAtWith.letStep guarded keepsInPlace evaluation,
+            fun _ _ _ _ _ _ _ => trivial⟩
+      · obtain rfl := scope top
+        refine RouteSuffix.weaken forget ((run true).callStep call notTail params result
+          (.inr ⟨header⟩) ?_ (nextRecursive (fun _ => on) scope safeNext
+            returnsReady.letDecl_next same JoinBodies.empty grows))
+        exact ⟨fun _ _ _ guarded evaluation =>
+          CertiLean.Runtime.InPlaceAtWith.letStep guarded keepsInPlace evaluation,
+            fun _ _ _ _ _ _ _ => trivial⟩
+  | persistentInc _ nextRecursive =>
+      exact LocatedRecursiveWith.persistentInc_entryPremise
+        ((nextRecursive active scope safe returnsReady.increment_next same bodies grows).mono_holds
+          fun state (guarded : CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state _) =>
+            guarded.increment (.persistent (.tagged 0) _ _ state))
+  | inc node _ nextRecursive =>
+      refine (run late).incStep node ?_
+        (nextRecursive active scope safe returnsReady.increment_next same bodies grows)
+      exact fun _ _ _ guarded _ step => CertiLean.Runtime.InPlaceAtWith.increment guarded step
+  | dec allowed node _ nextRecursive =>
+      obtain ⟨rfl, safeNext⟩ := safe.dec active
+      refine (run false).decStep node
+        (CountedDropFrees.of_released (keeps false).decrement (keeps false).release (released allowed)
+          (bigHeaders allowed) ?_ _)
+        (fun _ => fun held => (released allowed held).2.1)
+        (nextRecursive active scope safeNext returnsReady.decrement_next same bodies grows)
+      exact fun guarded step => CertiLean.Runtime.InPlaceAtWith.decrement
+        (primitives := Source.Model.prims) guarded Source.Model.prims_keepsInPlace step
+  | decKnown allowed includes header decrementRefinement fit _ nextRecursive =>
+      obtain ⟨rfl, safeNext⟩ := safe.dec active
+      have directTarget : callee.directContext.target = Surface.TargetModel.lp64 := by
+        rw [callee.context_eq, (run false).baseContext_eq]
+        exact certified.clight.source.envelope.functionSection.directTarget_eq
+      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+        (LocatedEntryRelation.countedDecKnownCallFreeingRecursiveWith (certified := certified)
+          (primitives := { primitives with call := R }) (closures := true) (bigs := true)
+          (scalars := true) (extra := ties false)
+          (fact := InvariantHolds
+            (some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state _))
+          (nextFact := InvariantHolds
+            (some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state _))
+          includes ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ (run false).programInput
+          header directTarget callee.functionNames fit
+          (fun _ held _ => (released allowed held).1.kinds _)
+          (fun guarded _ step => CertiLean.Runtime.InPlaceAtWith.decrement
+            (primitives := Source.Model.prims) guarded Source.Model.prims_keepsInPlace step)
+          (keeps false).decrement (keeps false).release (keeps false).erase (keeps false).free
+          (keeps false).preserveTarget
+          (fun _ => fun held => (released allowed held).2.2)
+          (fun _ => fun held => bigHeaders allowed held)
+          (fun _ => fun held => (released allowed held).2.1)
+          (LocatedRecursiveWith.counted_of_withCounts
+            (nextRecursive active scope safeNext returnsReady.decrement_next same bodies grows)))
+  | @isShared _ declaration _ _ objectId node shared _ nextRecursive =>
+      have safeNext := safe.letNext (by rw [shared]; rfl)
+      obtain ⟨ids, rfl, ⟨exclusive⟩, objectLayout, declarationType⟩ := node.isShared_inv shared
+      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+        (LocatedEntryRelation.countedIsSharedLetRecursiveWith (certified := certified)
+          (primitives := { primitives with call := R }) (extra := ties late)
+          (fact := InvariantHolds
+            (some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state _))
+          (nextFact := InvariantHolds
+            (some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state _))
+          (run late).programInput exclusive objectLayout (run late).namesNodup callee.functionNames shared
+          declarationType
+          (fun guarded read step => CertiLean.Runtime.InPlaceAtWith.letStep
+            (primitives := { primitives with call := R }) guarded keepsInPlace
+            (by rw [shared]; exact .isShared read step))
+          (keeps late).letAssign
+          (LocatedRecursiveWith.counted_of_withCounts
+            (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)))
+  | box includes header boxing littleEndian valueShape _ nextRecursive =>
+      have safeNext := safe.letNext (by rw [valueShape]; rfl)
+      exact RouteStep.boxWith (primitives := { primitives with call := R })
+        environment includes header ⟨boxing.box, boxing.unbox⟩ littleEndian keepsInPlace
+        (keeps late) (by decide) valueShape
+        (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
+  | unbox projectionIds_eq certificate boxing scalar valueShape _ nextRecursive =>
+      have safeNext := safe.letNext (by rw [valueShape]; rfl)
+      exact RouteStep.unboxWith (primitives := { primitives with call := R })
+        projectionIds_eq certificate callee.functionNames keepsInPlace
+        (keeps late) ⟨boxing.box, boxing.unbox⟩ scalar valueShape
+        (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
+  | unboxObject allowed ids cert members includes boxing little object shape typed _ nextRecursive =>
+      have safeNext := safe.letNext (by rw [shape]; rfl)
+      -- The read preserves the tie, so the continuation may read the same box again.
+      exact RouteStep.unboxObjectWith (primitives := { primitives with call := R })
+        ids cert callee.functionNames keepsInPlace (keeps late) members includes
+        ⟨boxing.box, boxing.unbox⟩ little (scalarHeap late allowed) object shape typed
+        (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
+  | scalarProjection allowed projectionIds_eq certificate composites_eq getters littleEndian
+      valueShape typed aligned fit _ nextRecursive =>
+      have safeNext := safe.letNext (by rw [valueShape]; rfl)
+      exact RouteStep.scalarProjectionWith (primitives := { primitives with call := R })
+        projectionIds_eq certificate callee.functionNames keepsInPlace (keeps late) composites_eq getters
+        (run late).compatibility (scalarHeap late allowed) littleEndian valueShape typed aligned fit
+        (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
+  | usizeProjection allowed projectionIds_eq certificate composites_eq getters valueShape typed
+      bound _ nextRecursive =>
+      have safeNext := safe.letNext (by rw [valueShape]; rfl)
+      exact RouteStep.usizeProjectionWith (primitives := { primitives with call := R })
+        projectionIds_eq certificate callee.functionNames keepsInPlace (keeps late) composites_eq getters
+        (run late).compatibility (scalarHeap late allowed) valueShape typed bound
+        (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
+  | pap allowed node valueShape _ nextRecursive =>
+      obtain rfl := safe.early active (fun _ => by rw [valueShape]; rfl)
+      have safeNext := safe.letNext (by rw [valueShape]; rfl)
+      obtain ⟨_, ⟨setting⟩, ⟨source⟩, arityFit, partialApply, objectResult, boxSetting⟩ :=
+        node.pap_inv (run false).programInput (run false).compatibility valueShape
+      exact RouteStep.papWith (primitives := { primitives with call := R })
+        (closureNodes allowed) keepsInPlace (keeps false) setting source arityFit partialApply valueShape
+        objectResult boxSetting (by decide)
+        (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
+  | apply allowed header valueShape size_eq objectType bounded argumentTypes erasedBox _
+      nextRecursive =>
+      obtain rfl := safe.early active (fun _ => by rw [valueShape]; rfl)
+      have safeNext := safe.letNext (by rw [valueShape]; rfl)
+      exact RouteStep.applyWith (primitives := { primitives with call := R })
+        (closureNodes allowed) keepsInPlace (keeps false) (run false).programInput (run false).compatibility
+        (run false).withinEntry header valueShape size_eq objectType bounded argumentTypes erasedBox
+        (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
+  | @objectSet _ objectId index value _ next node _ nextRecursive =>
+      have nextCounted := LocatedRecursiveWith.counted_of_withCounts (otherType := default)
+        (nextRecursive active scope safe (by cases returnsReady; assumption) same bodies grows
+          (clightTail := clightTail))
+      cases node with
+      | objectSet _ includes header =>
+          cases value with
+          | type _ impure => exact nomatch impure
+          | erased =>
+              exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+                (LocatedEntryRelation.countedErasedObjectSetRecursive (certified := certified)
+                  (primitives := { primitives with call := R }) (extra := ties late)
+                  (fact := InvariantHolds (some fun state =>
+                    CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state
+                      (.oset objectId index .erased next)))
+                  includes environment header
+                  (fun guarded _ step => CertiLean.Runtime.InPlaceAtWith.objectSet guarded step)
+                  (fun guarded =>
+                    CertiLean.Runtime.GuardedAt.counted guarded.1 fun _ _ checked => by
+                      simpa [CertiLean.Runtime.setsGuarded] using checked)
+                  (keeps late).preserveTarget
+                  (fun _ _ _ _ _ _ _ _ held relation step _ _ _ assignment =>
+                    (keeps late).objectSet relation.runtime step assignment held)
+                  nextCounted)
+          | fvar valueId =>
+              exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+                (LocatedEntryRelation.countedObjectSetRecursive (certified := certified)
+                  (primitives := { primitives with call := R }) (extra := ties late)
+                  (fact := InvariantHolds (some fun state =>
+                    CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state
+                      (.oset objectId index (.fvar valueId) next)))
+                  includes environment header
+                  (fun guarded _ _ step => CertiLean.Runtime.InPlaceAtWith.objectSet guarded step)
+                  (fun guarded =>
+                    CertiLean.Runtime.GuardedAt.counted guarded.1 fun _ _ checked => by
+                      simpa [CertiLean.Runtime.setsGuarded] using checked)
+                  (fun _ _ _ _ _ _ _ _ held relation step _ _ _ assignment =>
+                    (keeps late).objectSet relation.runtime step assignment held)
+                  nextCounted)
+  | persistentDec refinement _ nextRecursive =>
+      obtain ⟨rfl, safeNext⟩ := safe.dec active
+      exact RouteStep.persistentDecWith (primitives := { primitives with call := R })
+        ⟨refinement.decrement, refinement.delete⟩
+        (nextRecursive active scope safeNext returnsReady.decrement_next same bodies grows)
+  | setTag includes header _ nextRecursive =>
+      exact RouteStep.setTagWith (primitives := { primitives with call := R })
+        environment includes (keeps late) header
+        (nextRecursive active scope safe (by cases returnsReady; assumption) same bodies grows)
+  | scalarSet includes setters littleEndian fit aligned _ nextRecursive =>
+      exact RouteStep.scalarSetWith (primitives := { primitives with call := R })
+        environment includes (keeps late) setters
+        littleEndian fit aligned
+        (nextRecursive active scope safe (by cases returnsReady; assumption) same bodies grows)
+  | usizeSet includes setters fit _ nextRecursive =>
+      exact RouteStep.usizeSetWith (primitives := { primitives with call := R })
+        environment includes (keeps late) setters fit
+        (nextRecursive active scope safe (by cases returnsReady; assumption) same bodies grows)
+  | delete includes header refinement _ nextRecursive =>
+      exact RouteStep.deleteWith (primitives := { primitives with call := R })
+        includes ⟨refinement.decrement, refinement.delete⟩ (run late).programInput callee.functionNames
+        header (keeps late)
+        (nextRecursive active scope safe (by cases returnsReady; assumption) same bodies grows)
+  | jp allowed fresh _ _ bodyRecursive nextRecursive =>
+      exact LocatedRecursiveWith.joinPoint
+        ((nextRecursive active (under := true) nofun safe.join.2 returnsReady.joinPoint_next same
+            (bodies.insert fresh fun _ bodySame _ _ _ _ _ _ bodyGrows =>
+              LocatedRecursiveWith.counted_of_withCounts (otherType := default)
+                (bodyRecursive active scope safe.join.1 returnsReady.joinPoint_body
+                  bodySame bodies bodyGrows))
+            (grows.insert _)).mono_holds
+          fun state (guarded : CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state _) =>
+            guarded.joinPoint)
+  | @jmp _ target declaration arguments allowed header declared =>
+      have found : sourceJoins target = some declaration := grows declared
+      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+        (JumpStructuralEnvironment.countedJumpRecursiveWith environment header
+          (structural allowed)
+          (fact := InvariantHolds (some fun state =>
+            CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state (.jmp target arguments)))
+          (bodyFact := fun state =>
+            CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state declaration.value)
+          (fun other _ _ _ guarded evaluated bound => by
+            obtain rfl := Option.some.inj (other.symm.trans found)
+            exact CertiLean.Runtime.InPlaceAtWith.jump guarded found evaluated bound)
+          (keeps late).jump
+          (fun other _ bodySame _ _ _ _ bodyLowering => by
+            obtain rfl := Option.some.inj (other.symm.trans found)
+            exact bodies declared (bodySame.trans same) bodyLowering grows))
+  | scalarIf discriminantType route _ armsRecursive =>
+      exact LocatedRecursiveWith.scalarIfJoinsSelected
+        (armInvariant := fun alternative =>
+          some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state alternative.getCode)
+        (run late).compatibility discriminantType route
+        (fun _ _ _ _ guarded read selection =>
+          CertiLean.Runtime.InPlaceAtWith.cases guarded read rfl selection)
+        (fun alternative member _ _ _ _ _ =>
+          armsRecursive alternative member active scope (safe.arm member) (returnsReady.alternative member)
+            ((ClightSemantics.Continuation.callContinuation_afterSourceSeq _ _).trans same) bodies
+            grows)
+  | scalarSwitch lookup uint8 route _ armsRecursive =>
+      exact RouteStep.scalarSwitchWith (primitives := { primitives with call := R })
+        lookup uint8 route fun alternative member _ _ armSame =>
+        armsRecursive alternative member active scope (safe.arm member)
+          (returnsReady.alternative member) (armSame.trans same) bodies grows
+  | @objectCases _ typeName resultType discriminant alternatives discriminantType allowed layer
+      lookup objectType bounded _ armsRecursive =>
+      subst same
+      obtain ⟨includes, ids, slice, identifier, leanObjectType⟩ := layer
+      obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
+        ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
+      subst runtime_eq
+      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
+        (LocatedRecursiveWith.of_run
+          (LocatedEntryRelation.countedObjectTagJoinsRecursive
+            (primitives := { primitives with call := R })
+            slice identifier leanObjectType (run late).compatibility
+            (callee.functionNames.objectTagLocalAbsent (allocated allowed)
+              (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
+            lookup objectType
+            (ObjectTagCalleeRuns.of_others (premise := ties late) slice
+              (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))
+              (fun _ _ _ held => others late allowed held)
+              fun _ _ held read =>
+                ObjectHeaderDiscriminant.of_cases (primitives := { primitives with call := R })
+                  lookup objectType bounded held.2.1 held.2.2 read)
+            (fun alternative member _ _ _ _ _ _ armSame _ =>
+              (LocatedRecursiveWith.counted_of_withCounts (otherType := default)
+                (armsRecursive alternative member active scope (safe.arm member)
+                  (returnsReady.alternative member) armSame bodies grows)).of_fact_imp fun _ held =>
+                    CertiLean.Runtime.InPlaceAtWith.arm held.1.1 member fun _ _ equal => by
+                      subst equal
+                      obtain ⟨value, read, tagged⟩ := held.2
+                      exact ⟨value, read, CertiLean.Runtime.Value.caseTag?_of_readTag? tagged⟩)
+            (by
+              intro premise listed
+              rcases List.mem_singleton.mp listed with rfl
+              exact (keeps late).preserveTarget)))
+
+
 /--
 **Every body of the counted route has the counted simulation to a return, for all programs.** Let
 `run` give the steps of the single nodes of the body of `callee` at the calls `R` (`CountedRun`) and
@@ -813,7 +1417,7 @@ rest only when its flag is set:
 
 An `unreach` has no run to a returned value. Nothing is asked of the counts or the locals.
 -/
-theorem RouteBodyReady.recursive
+theorem RouteBodyReady.recursiveWith {fieldReads : Bool}
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -909,7 +1513,7 @@ theorem RouteBodyReady.recursive
         (fun sourceJoins declaration =>
           [CountsReady 0,
             fun _ state _ =>
-              CertiLean.Runtime.InPlaceAt sourceJoins state declaration.value,
+              CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state declaration.value,
             good])
         (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
           (ResultRelationAt (WithCounts 0 good) program runtime { primitives with call := R }
@@ -918,288 +1522,25 @@ theorem RouteBodyReady.recursive
     {sourceJoins : JoinEnv} (grows : JoinEnv.Extends sourceJoins env)
     {clightTail : List Clight.Statement} :
     LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
-      (some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state code) program runtime
+      (some fun state => CertiLean.Runtime.InPlaceAtWith fieldReads sourceJoins state code) program runtime
       { primitives with call := R } projectionIds callee.directContext callee.lowered
       functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
       (.returned result bodyState)
       (RootFrame.resultRelation (some ⟨reserved, rootMemory, returnType⟩)
         (ResultRelationAt (WithCounts 0 good) program runtime { primitives with call := R }
           projectionIds callContinuation targetLocals rootAllocation))
-      code clightTail root [WithCounts 0 good] := by
-  have environment :
-      ErasedLetProgramEnvironment certified program runtime callee.declaration
-        callee.directContext callee.lowered.function :=
-    ⟨run.programInput, run.directContext_eq, callee.functionNames⟩
-  induction ready generalizing executionContinuation sourceJoins clightTail with
-  | «return» fvarId =>
-      subst same
-      exact LocatedRecursiveWith.returnLocal_at (fvarId := fvarId)
-        (fun _ _ _ _ relation freedEquation tied =>
-          run.keeps.freeListCounts tied relation
-            (fun _ member => localBlock_of_mem_blocksOfLocals member) freedEquation)
-        returnsReady.returned
-  | unreachable type =>
-      exact LocatedRecursiveWith.intro_entryPremise fun _ _ _ _ _ _ _ execution =>
-        nomatch (Exec.unreachable_iff _ _ _ _ _).mp execution
-  | tail allowed site =>
-      subst same
-      rcases site with ⟨⟨site⟩, ⟨header⟩⟩ | ⟨⟨site⟩⟩
-      · exact callee.selfTailLetWith run.programInput run.baseContext_eq site header
-          (restarts allowed _ _ _)
-      · exact callee.selfTailBufferedLetWith site (restarts allowed _ _ _)
-  | orderedTail allowed site header =>
-      subst same
-      exact callee.selfTailLetWithOrdered run.programInput run.baseContext_eq site header
-        (restarts allowed _ _ _)
-  | filled ctor header includes setters little shape reference chain _ nextRecursive =>
-      refine RouteStep.filled (primitives := { primitives with call := R })
-        environment includes keeps ctor header setters little shape reference chain keepsInPlace
-        (by decide) (nextRecursive ?_ same bodies grows)
-      exact chain.returns returnsReady.letDecl_next
-  | letStep node restNotTail notTail value small _ nextRecursive =>
-      refine run.letStep node restNotTail notTail value ?_
-        (fun _ _ shape => keeps.keepsConstructor fun on => small on shape)
-        (nextRecursive returnsReady.letDecl_next same bodies grows)
-      exact ⟨fun _ _ _ guarded evaluation =>
-        CertiLean.Runtime.InPlaceAt.letStep guarded keepsInPlace evaluation,
-          fun _ _ _ _ _ _ _ => trivial⟩
-  | boxedCall call header notTail params result _ _ nextRecursive =>
-      refine run.callStep call notTail params result (.inr ⟨header⟩) ?_
-        (nextRecursive returnsReady.letDecl_next same bodies grows)
-      exact ⟨fun _ _ _ guarded evaluation =>
-        CertiLean.Runtime.InPlaceAt.letStep guarded keepsInPlace evaluation,
-          fun _ _ _ _ _ _ _ => trivial⟩
-  | persistentInc _ nextRecursive =>
-      exact LocatedRecursiveWith.persistentInc_entryPremise
-        ((nextRecursive returnsReady.increment_next same bodies grows).mono_holds
-          fun state (guarded : CertiLean.Runtime.InPlaceAt sourceJoins state _) =>
-            guarded.increment (.persistent (.tagged 0) _ _ state))
-  | inc node _ nextRecursive =>
-      refine run.incStep node ?_ (nextRecursive returnsReady.increment_next same bodies grows)
-      exact fun _ _ _ guarded _ step => CertiLean.Runtime.InPlaceAt.increment guarded step
-  | dec allowed node _ nextRecursive =>
-      refine run.decStep node
-        (CountedDropFrees.of_released keeps.decrement keeps.release (released allowed)
-          (bigHeaders allowed) ?_ _)
-        (fun _ => fun held => (released allowed held).2.1)
-        (nextRecursive returnsReady.decrement_next same bodies grows)
-      exact fun guarded step => CertiLean.Runtime.InPlaceAt.decrement
-        (primitives := Source.Model.prims) guarded Source.Model.prims_keepsInPlace step
-  | decKnown allowed includes header decrementRefinement fit _ nextRecursive =>
-      have directTarget : callee.directContext.target = Surface.TargetModel.lp64 := by
-        rw [callee.context_eq, run.baseContext_eq]
-        exact certified.clight.source.envelope.functionSection.directTarget_eq
-      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
-        (LocatedEntryRelation.countedDecKnownCallFreeingRecursiveWith (certified := certified)
-          (primitives := { primitives with call := R }) (closures := true) (bigs := true)
-          (scalars := true) (extra := good)
-          (fact := InvariantHolds
-            (some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state _))
-          (nextFact := InvariantHolds
-            (some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state _))
-          includes ⟨decrementRefinement.decrement, decrementRefinement.delete⟩ run.programInput
-          header directTarget callee.functionNames fit
-          (fun _ held _ => (released allowed held).1.kinds _)
-          (fun guarded _ step => CertiLean.Runtime.InPlaceAt.decrement
-            (primitives := Source.Model.prims) guarded Source.Model.prims_keepsInPlace step)
-          keeps.decrement keeps.release keeps.erase keeps.free keeps.preserveTarget
-          (fun _ => fun held => (released allowed held).2.2)
-          (fun _ => fun held => bigHeaders allowed held)
-          (fun _ => fun held => (released allowed held).2.1)
-          (LocatedRecursiveWith.counted_of_withCounts
-            (nextRecursive returnsReady.decrement_next same bodies grows)))
-  | @isShared _ declaration _ _ objectId node shared _ nextRecursive =>
-      obtain ⟨ids, rfl, ⟨exclusive⟩, objectLayout, declarationType⟩ := node.isShared_inv shared
-      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
-        (LocatedEntryRelation.countedIsSharedLetRecursiveWith (certified := certified)
-          (primitives := { primitives with call := R }) (extra := good)
-          (fact := InvariantHolds
-            (some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state _))
-          (nextFact := InvariantHolds
-            (some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state _))
-          run.programInput exclusive objectLayout run.namesNodup callee.functionNames shared
-          declarationType
-          (fun guarded read step => CertiLean.Runtime.InPlaceAt.letStep
-            (primitives := { primitives with call := R }) guarded keepsInPlace
-            (by rw [shared]; exact .isShared read step))
-          keeps.letAssign
-          (LocatedRecursiveWith.counted_of_withCounts
-            (nextRecursive returnsReady.letDecl_next same bodies grows)))
-  | box includes header boxing littleEndian valueShape _ nextRecursive =>
-      exact RouteStep.box (primitives := { primitives with call := R })
-        environment includes header ⟨boxing.box, boxing.unbox⟩ littleEndian keepsInPlace
-        keeps (by decide) valueShape
-        (nextRecursive returnsReady.letDecl_next same bodies grows)
-  | unbox projectionIds_eq certificate boxing scalar valueShape _ nextRecursive =>
-      exact RouteStep.unbox (primitives := { primitives with call := R })
-        projectionIds_eq certificate callee.functionNames keepsInPlace
-        keeps ⟨boxing.box, boxing.unbox⟩ scalar valueShape
-        (nextRecursive returnsReady.letDecl_next same bodies grows)
-  | unboxObject allowed ids cert members includes boxing little object shape typed _ nextRecursive =>
-      -- The read preserves the tie, so the continuation may read the same box again.
-      exact RouteStep.unboxObject (primitives := { primitives with call := R })
-        ids cert callee.functionNames keepsInPlace keeps members includes
-        ⟨boxing.box, boxing.unbox⟩ little (scalarHeap allowed) object shape typed
-        (nextRecursive returnsReady.letDecl_next same bodies grows)
-  | scalarProjection allowed projectionIds_eq certificate composites_eq getters littleEndian
-      valueShape typed aligned fit _ nextRecursive =>
-      exact RouteStep.scalarProjection (primitives := { primitives with call := R })
-        projectionIds_eq certificate callee.functionNames keepsInPlace keeps composites_eq getters
-        run.compatibility (scalarHeap allowed) littleEndian valueShape typed aligned fit
-        (nextRecursive returnsReady.letDecl_next same bodies grows)
-  | usizeProjection allowed projectionIds_eq certificate composites_eq getters valueShape typed
-      bound _ nextRecursive =>
-      exact RouteStep.usizeProjection (primitives := { primitives with call := R })
-        projectionIds_eq certificate callee.functionNames keepsInPlace keeps composites_eq getters
-        run.compatibility (scalarHeap allowed) valueShape typed bound
-        (nextRecursive returnsReady.letDecl_next same bodies grows)
-  | pap allowed node valueShape _ nextRecursive =>
-      obtain ⟨_, ⟨setting⟩, ⟨source⟩, arityFit, partialApply, objectResult, boxSetting⟩ :=
-        node.pap_inv run.programInput run.compatibility valueShape
-      exact RouteStep.pap (primitives := { primitives with call := R })
-        (closureNodes allowed) keepsInPlace keeps setting source arityFit partialApply valueShape
-        objectResult boxSetting (by decide)
-        (nextRecursive returnsReady.letDecl_next same bodies grows)
-  | apply allowed header valueShape size_eq objectType bounded argumentTypes erasedBox _
-      nextRecursive =>
-      exact RouteStep.apply (primitives := { primitives with call := R })
-        (closureNodes allowed) keepsInPlace keeps run.programInput run.compatibility
-        run.withinEntry header valueShape size_eq objectType bounded argumentTypes erasedBox
-        (nextRecursive returnsReady.letDecl_next same bodies grows)
-  | @objectSet _ objectId index value _ next node _ nextRecursive =>
-      have nextCounted := LocatedRecursiveWith.counted_of_withCounts (otherType := default)
-        (nextRecursive (by cases returnsReady; assumption) same bodies grows
-          (clightTail := clightTail))
-      cases node with
-      | objectSet _ includes header =>
-          cases value with
-          | type _ impure => exact nomatch impure
-          | erased =>
-              exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
-                (LocatedEntryRelation.countedErasedObjectSetRecursive (certified := certified)
-                  (primitives := { primitives with call := R }) (extra := good)
-                  (fact := InvariantHolds (some fun state =>
-                    CertiLean.Runtime.InPlaceAt sourceJoins state
-                      (.oset objectId index .erased next)))
-                  includes environment header
-                  (fun guarded _ step => CertiLean.Runtime.InPlaceAt.objectSet guarded step)
-                  (fun guarded =>
-                    CertiLean.Runtime.GuardedAt.counted guarded.1 fun _ _ checked => by
-                      simpa [CertiLean.Runtime.setsGuarded] using checked)
-                  keeps.preserveTarget
-                  (fun _ _ _ _ _ _ _ _ held relation step _ _ _ assignment =>
-                    keeps.objectSet relation.runtime step assignment held)
-                  nextCounted)
-          | fvar valueId =>
-              exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
-                (LocatedEntryRelation.countedObjectSetRecursive (certified := certified)
-                  (primitives := { primitives with call := R }) (extra := good)
-                  (fact := InvariantHolds (some fun state =>
-                    CertiLean.Runtime.InPlaceAt sourceJoins state
-                      (.oset objectId index (.fvar valueId) next)))
-                  includes environment header
-                  (fun guarded _ _ step => CertiLean.Runtime.InPlaceAt.objectSet guarded step)
-                  (fun guarded =>
-                    CertiLean.Runtime.GuardedAt.counted guarded.1 fun _ _ checked => by
-                      simpa [CertiLean.Runtime.setsGuarded] using checked)
-                  (fun _ _ _ _ _ _ _ _ held relation step _ _ _ assignment =>
-                    keeps.objectSet relation.runtime step assignment held)
-                  nextCounted)
-  | persistentDec refinement _ nextRecursive =>
-      exact RouteStep.persistentDec (primitives := { primitives with call := R })
-        ⟨refinement.decrement, refinement.delete⟩
-        (nextRecursive returnsReady.decrement_next same bodies grows)
-  | setTag includes header _ nextRecursive =>
-      exact RouteStep.setTag (primitives := { primitives with call := R })
-        environment includes keeps header
-        (nextRecursive (by cases returnsReady; assumption) same bodies grows)
-  | scalarSet includes setters littleEndian fit aligned _ nextRecursive =>
-      exact RouteStep.scalarSet (primitives := { primitives with call := R })
-        environment includes keeps setters
-        littleEndian fit aligned
-        (nextRecursive (by cases returnsReady; assumption) same bodies grows)
-  | usizeSet includes setters fit _ nextRecursive =>
-      exact RouteStep.usizeSet (primitives := { primitives with call := R })
-        environment includes keeps setters fit
-        (nextRecursive (by cases returnsReady; assumption) same bodies grows)
-  | delete includes header refinement _ nextRecursive =>
-      exact RouteStep.delete (primitives := { primitives with call := R })
-        includes ⟨refinement.decrement, refinement.delete⟩ run.programInput callee.functionNames
-        header keeps
-        (nextRecursive (by cases returnsReady; assumption) same bodies grows)
-  | jp allowed fresh _ _ bodyRecursive nextRecursive =>
-      exact LocatedRecursiveWith.joinPoint
-        ((nextRecursive returnsReady.joinPoint_next same
-            (bodies.insert fresh fun _ bodySame _ _ _ _ _ _ bodyGrows =>
-              LocatedRecursiveWith.counted_of_withCounts (otherType := default)
-                (bodyRecursive returnsReady.joinPoint_body bodySame bodies bodyGrows))
-            (grows.insert _)).mono_holds
-          fun state (guarded : CertiLean.Runtime.InPlaceAt sourceJoins state _) =>
-            guarded.joinPoint)
-  | @jmp _ target declaration arguments allowed header declared =>
-      have found : sourceJoins target = some declaration := grows declared
-      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
-        (JumpStructuralEnvironment.countedJumpRecursiveWith environment header
-          (structural allowed)
-          (fact := InvariantHolds (some fun state =>
-            CertiLean.Runtime.InPlaceAt sourceJoins state (.jmp target arguments)))
-          (bodyFact := fun state =>
-            CertiLean.Runtime.InPlaceAt sourceJoins state declaration.value)
-          (fun other _ _ _ guarded evaluated bound => by
-            obtain rfl := Option.some.inj (other.symm.trans found)
-            exact CertiLean.Runtime.InPlaceAt.jump guarded found evaluated bound)
-          keeps.jump
-          (fun other _ bodySame _ _ _ _ bodyLowering => by
-            obtain rfl := Option.some.inj (other.symm.trans found)
-            exact bodies declared (bodySame.trans same) bodyLowering grows))
-  | scalarIf discriminantType route _ armsRecursive =>
-      exact LocatedRecursiveWith.scalarIfJoinsSelected
-        (armInvariant := fun alternative =>
-          some fun state => CertiLean.Runtime.InPlaceAt sourceJoins state alternative.getCode)
-        run.compatibility discriminantType route
-        (fun _ _ _ _ guarded read selection =>
-          CertiLean.Runtime.InPlaceAt.cases guarded read rfl selection)
-        (fun alternative member _ _ _ _ _ =>
-          armsRecursive alternative member (returnsReady.alternative member)
-            ((ClightSemantics.Continuation.callContinuation_afterSourceSeq _ _).trans same) bodies
-            grows)
-  | scalarSwitch lookup uint8 route _ armsRecursive =>
-      exact RouteStep.scalarSwitch (primitives := { primitives with call := R })
-        lookup uint8 route fun alternative member _ _ armSame =>
-        armsRecursive alternative member (returnsReady.alternative member) (armSame.trans same)
-          bodies grows
-  | @objectCases _ typeName resultType discriminant alternatives discriminantType allowed layer
-      lookup objectType bounded _ armsRecursive =>
-      subst same
-      obtain ⟨includes, ids, slice, identifier, leanObjectType⟩ := layer
-      obtain ⟨base, runtime_eq⟩ : ∃ base, runtime = IsScalarRuntimeLayer.extend base :=
-        ⟨runtime, (IsScalarRuntimeLayer.extend_eq_of_includes includes).symm⟩
-      subst runtime_eq
-      exact LocatedRecursiveWith.withCounts_of_counted (otherType := default)
-        (LocatedRecursiveWith.of_run
-          (LocatedEntryRelation.countedObjectTagJoinsRecursive
-            (primitives := { primitives with call := R })
-            slice identifier leanObjectType run.compatibility
-            (callee.functionNames.objectTagLocalAbsent (allocated allowed)
-              (GeneratedMain.InlineHeaderClight.objectTagIdentifiers ids) identifier)
-            lookup objectType
-            (ObjectTagCalleeRuns.of_others (premise := good) slice
-              (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))
-              (fun _ _ _ held => others allowed held)
-              fun _ _ held read =>
-                ObjectHeaderDiscriminant.of_cases (primitives := { primitives with call := R })
-                  lookup objectType bounded held.2.1 held.2.2 read)
-            (fun alternative member _ _ _ _ _ _ armSame _ =>
-              (LocatedRecursiveWith.counted_of_withCounts (otherType := default)
-                (armsRecursive alternative member (returnsReady.alternative member) armSame bodies
-                  grows)).of_fact_imp fun _ held =>
-                    CertiLean.Runtime.InPlaceAt.arm held.1.1 member fun _ _ equal => by
-                      subst equal
-                      obtain ⟨value, read, tagged⟩ := held.2
-                      exact ⟨value, read, CertiLean.Runtime.Value.caseTag?_of_readTag? tagged⟩)
-            (by
-              intro premise listed
-              rcases List.mem_singleton.mp listed with rfl
-              exact keeps.preserveTarget)))
+      code clightTail root [WithCounts 0 good] :=
+  RouteBodyReady.recursivePhased (fieldReads := fieldReads) (split := false)
+    (staticValue := staticValue) (cellValue := cellValue)
+    (ties := fun _ => good) (before := excluded) (late := false) (under := true)
+    (fun _ => rfl) (fun _ _ _ held => held) (fun late => by cases late <;> exact run)
+    (fun _ => keeps) keepsInPlace released bigHeaders (fun _ => others) (fun _ => scalarHeap) closureNodes allocated
+    structural (fun _ => restarts) ready nofun nofun nofun returnsReady same bodies grows
+
+open scoped CertiLean.Runtime.InPlaceAt
+
+@[inherit_doc RouteBodyReady.recursiveWith]
+theorem RouteBodyReady.recursive : in_place_type% RouteBodyReady.recursiveWith :=
+  @RouteBodyReady.recursiveWith false
 
 end CertiLean.CompCert.V318.Concrete.Runtime

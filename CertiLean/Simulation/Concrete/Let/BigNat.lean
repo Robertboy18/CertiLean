@@ -78,13 +78,17 @@ structure CstrToNatOutcome
       resultValue = .pointer initialMemory.nextBlock Offset.zero ∧
       ObjectAllocationMemory initialMemory finalMemory)
 
+/-- When only the external-call rule is needed, any fresh object suffices. -/
+private theorem anyFreshBlock (memory : Memory.State) :
+    ∃ m, ObjectAllocationMemory memory m ∧ True := by
+  obtain ⟨m, transition⟩ := ObjectAllocationMemory.exists_transition memory
+  exact ⟨m, transition, trivial⟩
+
 namespace CstrToNatOutcome
 
-/--
-Execute `lean_cstr_to_nat` from an exact generated decimal argument and a
-world-related source state.
--/
-theorem execute
+section
+
+variable
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -104,11 +108,19 @@ theorem execute
       LiteralStringArgumentMemory initialMemory pointerValue (toString value))
     (evaluation :
       Runtime.LiteralEvaluation RuntimeLimits.lean64 (.nat value)
-        sourceState evaluatedState sourceValue) :
-    Nonempty
-      (CstrToNatOutcome base program projectionIds locals allocation
+        sourceState evaluatedState sourceValue)
+
+include relation argumentMemory evaluation
+
+/-- Execute a decimal conversion with a chosen allocation. The large branch retains the
+additional facts established at that block, such as its count and MPZ header. -/
+theorem executeWith {post : Memory.State → Prop}
+    (freshBlock : ∃ m, ObjectAllocationMemory initialMemory m ∧ post m) :
+    ∃ outcome : CstrToNatOutcome base program projectionIds locals allocation
         sourceState evaluatedState initialMemory pointerValue value
-        sourceValue) := by
+        sourceValue,
+      Runtime.smallNatBound RuntimeLimits.lean64 ≤ value →
+        post outcome.finalMemory := by
   cases evaluation with
   | natImmediate small =>
       exact ⟨{
@@ -126,10 +138,9 @@ theorem execute
           allocated := trivial
         }
         branch := Or.inl ⟨small, rfl, rfl, rfl⟩
-      }⟩
+      }, fun large => False.elim (Nat.not_le.mpr small large)⟩
   | natMPZ large =>
-      obtain ⟨finalMemory, transition⟩ :=
-        ObjectAllocationMemory.exists_transition initialMemory
+      obtain ⟨finalMemory, transition, kept⟩ := freshBlock
       have paired :=
         relation.allocateMPZ value transition
       exact ⟨{
@@ -143,7 +154,23 @@ theorem execute
         finalRelation := paired.1
         valueRelated := paired.2
         branch := Or.inr ⟨large, rfl, rfl, transition⟩
-      }⟩
+      }, fun _ => kept⟩
+
+/--
+Execute `lean_cstr_to_nat` from an exact generated decimal argument and a
+world-related source state.
+-/
+theorem execute :
+    Nonempty
+      (CstrToNatOutcome base program projectionIds locals allocation
+        sourceState evaluatedState initialMemory pointerValue value
+        sourceValue) := by
+  obtain ⟨outcome, _⟩ := executeWith
+    relation argumentMemory evaluation
+    (post := fun _ => True) (anyFreshBlock initialMemory)
+  exact ⟨outcome⟩
+
+end
 
 end CstrToNatOutcome
 
@@ -167,11 +194,9 @@ open CertiLean.EmitC
 
 namespace CstrToNatOutcome
 
-/--
-Execute `lean_cstr_to_nat` from the exact generated Clight argument and the
-complete program memory that contains its registered decimal string.
--/
-theorem executeGeneratedArgument
+section
+
+variable
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -205,16 +230,39 @@ theorem executeGeneratedArgument
         program.input.definitions)
     (evaluation :
       Runtime.LiteralEvaluation RuntimeLimits.lean64 (.nat value)
-        sourceState evaluatedState sourceValue) :
-    Nonempty
-      (CstrToNatOutcome base program projectionIds locals allocation
+        sourceState evaluatedState sourceValue)
+
+include relation argument baseline namesNodup member evaluation
+
+/-- Read the registered decimal bytes and keep the allocation postcondition. -/
+theorem executeGeneratedArgumentWith {post : Memory.State → Prop}
+    (freshBlock : ∃ m, ObjectAllocationMemory initialMemory m ∧ post m) :
+    ∃ outcome : CstrToNatOutcome base program projectionIds locals allocation
         sourceState evaluatedState initialMemory argument.pointerValue value
-        sourceValue) :=
-  execute relation
+        sourceValue,
+      Runtime.smallNatBound RuntimeLimits.lean64 ≤ value →
+        post outcome.finalMemory :=
+  executeWith relation
     (literalStringArgumentMemory_of_address
         program (CstrToNatRuntimeLayer.extend base) LP64ClightContext.context
         baseline namesNodup member argument.localAbsent argument.pointer)
-    evaluation
+    evaluation freshBlock
+
+/--
+Execute `lean_cstr_to_nat` from the exact generated Clight argument and the
+complete program memory that contains its registered decimal string.
+-/
+theorem executeGeneratedArgument :
+    Nonempty
+      (CstrToNatOutcome base program projectionIds locals allocation
+        sourceState evaluatedState initialMemory argument.pointerValue value
+        sourceValue) := by
+  obtain ⟨outcome, _⟩ := executeGeneratedArgumentWith
+    relation argument baseline namesNodup member evaluation
+    (post := fun _ => True) (anyFreshBlock initialMemory)
+  exact ⟨outcome⟩
+
+end
 
 end CstrToNatOutcome
 
@@ -309,12 +357,9 @@ structure CstrToNatAssignmentExecution
 
 namespace CstrToNatAssignmentExecution
 
-/--
-The exact generated call and local assignment preserve both the world-indexed
-source relation and the initialized complete-program memory below the local
-frame.
--/
-theorem execute
+section
+
+variable
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {runtimeHeader : Program.HeaderBoundary}
@@ -383,14 +428,23 @@ theorem execute
       locals destination.generatedLocal.binding.identifier =
         some
           (destinationBlock,
-            destination.generatedLocal.binding.type)) :
-    Nonempty
-      (CstrToNatAssignmentExecution base program header projectionIds
+            destination.generatedLocal.binding.type))
+
+include relation frame target argument namesNodup member evaluation destinationKind
+  destinationType destinationBlock destinationLookup
+
+/-- Lift the chosen allocation through the call and the store into the generated local.
+The postcondition concerns the memory immediately after the call. -/
+theorem executeWith {post : Memory.State → Prop}
+    (freshBlock : ∃ m, ObjectAllocationMemory initialMemory m ∧ post m) :
+    ∃ outcome : CstrToNatAssignmentExecution base program header projectionIds
         caller locals temps allocation sourceState evaluatedState
-        initialMemory destination value registration fresh sourceValue) := by
-  obtain ⟨runtimeOutcome⟩ :=
-    CstrToNatOutcome.executeGeneratedArgument relation argument
-      frame.toProgramMemoryBaseline namesNodup member evaluation
+        initialMemory destination value registration fresh sourceValue,
+      Runtime.smallNatBound RuntimeLimits.lean64 ≤ value →
+        post outcome.runtimeOutcome.finalMemory := by
+  obtain ⟨runtimeOutcome, kept⟩ :=
+    CstrToNatOutcome.executeGeneratedArgumentWith relation argument
+      frame.toProgramMemoryBaseline namesNodup member evaluation freshBlock
   have sourceValueObject : Runtime.Value.IsObject sourceValue := by
     cases evaluation <;> trivial
   have findFunction :
@@ -460,7 +514,25 @@ theorem execute
     finalRelation := assignment.finalRelation
     valueRelated := runtimeOutcome.valueRelated
     finalFrame := assignment.finalFrame
-  }⟩
+  }, kept⟩
+
+/--
+The exact generated call and local assignment preserve both the world-indexed
+source relation and the initialized complete-program memory below the local
+frame.
+-/
+theorem execute :
+    Nonempty
+      (CstrToNatAssignmentExecution base program header projectionIds
+        caller locals temps allocation sourceState evaluatedState
+        initialMemory destination value registration fresh sourceValue) := by
+  obtain ⟨outcome, _⟩ := executeWith
+    relation frame target argument namesNodup member evaluation
+    destinationKind destinationType destinationBlock destinationLookup
+    (post := fun _ => True) (anyFreshBlock initialMemory)
+  exact ⟨outcome⟩
+
+end
 
 end CstrToNatAssignmentExecution
 
@@ -618,11 +690,9 @@ def toObjectLiteral
 
 end CstrNaturalLetExecution
 
-/--
-Assemble the cstr-natural edge from its checked lowering and
-complete-program runtime evidence.
--/
-theorem cstrNaturalLetExecution
+section
+
+variable
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {primitives : Runtime.Primitives}
@@ -695,12 +765,20 @@ theorem cstrNaturalLetExecution
       locals destination.generatedLocal.binding.identifier =
         some
           (destinationBlock,
-            destination.generatedLocal.binding.type)) :
-    Nonempty
-      (CstrNaturalLetExecution base program primitives header
+            destination.generatedLocal.binding.type))
+
+include lowering valueShape valueStep literalRefinement objectType relation frame target
+  argument namesNodup member destinationBlock destinationLookup
+
+/-- Keep the decimal allocation witness beside the source literal evaluation. -/
+theorem cstrNaturalLetExecutionWith {post : Memory.State → Prop}
+    (freshBlock : ∃ m, ObjectAllocationMemory initialMemory m ∧ post m) :
+    ∃ outcome : CstrNaturalLetExecution base program primitives header
         projectionIds caller locals temps allocation sourceState
         evaluatedState sourceValue initialMemory destination value
-        registration fresh) := by
+        registration fresh,
+      Runtime.smallNatBound RuntimeLimits.lean64 ≤ value →
+        post outcome.targetExecution.runtimeOutcome.finalMemory := by
   have literalStep :
       EvalLet (Runtime.model primitives) sourceState declaration.type
         (.lit (.nat value)) evaluatedState sourceValue := by
@@ -709,10 +787,10 @@ theorem cstrNaturalLetExecution
     concreteLiteralEvaluation literalRefinement literalStep
   have destinationType :=
     letObjectDestinationType destination objectType
-  obtain ⟨targetExecution⟩ :=
-    CstrToNatAssignmentExecution.execute relation frame target argument
+  obtain ⟨targetExecution, kept⟩ :=
+    CstrToNatAssignmentExecution.executeWith relation frame target argument
       namesNodup member concrete destination.generatedLocal.kind
-      destinationType destinationBlock destinationLookup
+      destinationType destinationBlock destinationLookup freshBlock
   exact ⟨{
     lowering := lowering
     sourceEvaluation := valueStep
@@ -721,7 +799,26 @@ theorem cstrNaturalLetExecution
     initialRelation := relation
     initialFrame := frame
     targetExecution := targetExecution
-  }⟩
+  }, kept⟩
+
+/--
+Assemble the cstr-natural edge from its checked lowering and
+complete-program runtime evidence.
+-/
+theorem cstrNaturalLetExecution :
+    Nonempty
+      (CstrNaturalLetExecution base program primitives header
+        projectionIds caller locals temps allocation sourceState
+        evaluatedState sourceValue initialMemory destination value
+        registration fresh) := by
+  obtain ⟨outcome, _⟩ := cstrNaturalLetExecutionWith
+    lowering valueShape valueStep literalRefinement objectType relation
+    frame target argument namesNodup member destinationBlock
+    destinationLookup
+    (post := fun _ => True) (anyFreshBlock initialMemory)
+  exact ⟨outcome⟩
+
+end
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -812,11 +909,9 @@ structure CstrNaturalLetEdge
 
 namespace CstrNaturalLetEdge
 
-/--
-Construct the complete cstr-natural edge from an exact framed located entry,
-the complete-program string boundary, and the resolved concrete runtime call.
--/
-theorem ofDecimalLocatedEntry
+section
+
+variable
     {base : Runtime.Interface}
     {program : CheckedProgram}
     {primitives : Runtime.Primitives}
@@ -879,13 +974,22 @@ theorem ofDecimalLocatedEntry
         targetLocals targetTemps initialMemory LP64ClightContext.context
         header)
     (namesNodup :
-      (program.input.definitions.map Prod.fst).Nodup) :
-    Nonempty
-      (CstrNaturalLetEdge base program primitives header
+      (program.input.definitions.map Prod.fst).Nodup)
+
+include located range valueShape valueStep literalRefinement objectType notTail
+  compatibility stringGlobal stringAddress target namesNodup
+
+/-- The let edge retains the chosen heap transition, including any facts needed
+to restart the counted simulation after the assignment. -/
+theorem ofDecimalLocatedEntryWith {post : Memory.State → Prop}
+    (freshBlock : ∃ m, ObjectAllocationMemory initialMemory m ∧ post m) :
+    ∃ outcome : CstrNaturalLetEdge base program primitives header
         projectionIds directContext function functionStringTable
         functionContinuation loweringState targetLocals
         targetTemps allocation initialMemory sourceJoins sourceState declaration
-        next value clightTail) := by
+        next value clightTail,
+      Runtime.smallNatBound RuntimeLimits.lean64 ≤ value →
+        post outcome.execution.targetExecution.runtimeOutcome.finalMemory := by
   rcases located.located.entry.leadingLetLocal notTail with ⟨destination⟩
   obtain ⟨destinationBlock, destinationLookup⟩ :=
     located.located.letTargetLookup destination
@@ -922,11 +1026,11 @@ theorem ofDecimalLocatedEntry
         ((Concrete.Laws.pointerMemory program _).pointerCasted _ _ stringBlock _ initialMemory) with
     ⟨argument⟩
   rcases
-      cstrNaturalLetExecution lowering valueShape valueStep
+      cstrNaturalLetExecutionWith lowering valueShape valueStep
         literalRefinement objectType located.located.entry.invariant.state
         located.frame target argument namesNodup programStringMember
-        destinationBlock destinationLookup with
-    ⟨execution⟩
+        destinationBlock destinationLookup freshBlock with
+    ⟨execution, kept⟩
   exact ⟨{
     destination
     registration
@@ -937,7 +1041,26 @@ theorem ofDecimalLocatedEntry
     sourceValue
     execution
     child := located.afterObjectLiteralLet notTail execution.toObjectLiteral
-  }⟩
+  }, kept⟩
+
+/--
+Construct the complete cstr-natural edge from an exact framed located entry,
+the complete-program string boundary, and the resolved concrete runtime call.
+-/
+theorem ofDecimalLocatedEntry :
+    Nonempty
+      (CstrNaturalLetEdge base program primitives header
+        projectionIds directContext function functionStringTable
+        functionContinuation loweringState targetLocals
+        targetTemps allocation initialMemory sourceJoins sourceState declaration
+        next value clightTail) := by
+  obtain ⟨outcome, _⟩ := ofDecimalLocatedEntryWith
+    located range valueShape valueStep literalRefinement objectType
+    notTail compatibility stringGlobal stringAddress target namesNodup
+    (post := fun _ => True) (anyFreshBlock initialMemory)
+  exact ⟨outcome⟩
+
+end
 
 end CstrNaturalLetEdge
 

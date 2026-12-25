@@ -802,6 +802,94 @@ variable
       ExecResult (Runtime.model primitives) →
         ClightSemantics.State (clightModel program runtime) → Prop}
 
+/-- A call and assignment may establish a new invariant for the remaining code. In particular,
+a successful projection can reveal a constructor even when the invariant before the call did
+not require one. The simulation uses the source evaluation supplied by the call step. -/
+theorem letCallTo {after : Runtime.State → Prop}
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {declaration : LetDecl .impure}
+    {next : Code .impure}
+    {clightTail : List Clight.Statement}
+    {root : Option LexicalRoot}
+    {ready : BlockAllocation → Runtime.State → Memory.State → Prop}
+    {premises : List (BlockAllocation → Runtime.State → Memory.State → Prop)}
+    (readyMember : ready ∈ premises)
+    (keeps : ∀ premise ∈ premises, KeepsLetAssign premise)
+    (preserves :
+      ∀ (state evaluated : Runtime.State) (value : Runtime.Value), invariant state →
+        EvalLet (Runtime.model primitives) state declaration.type declaration.value evaluated value →
+        after ((Runtime.model primitives).write evaluated declaration.fvarId value))
+    (step :
+      ∀ {loweringState : ToClight.State}
+        {targetTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+        {allocation : BlockAllocation} {targetMemory : Memory.State}
+        {sourceState : Runtime.State},
+        LocatedEntryRelation program runtime projectionIds directContext lowered.function
+          lowered.stringTable functionContinuation loweringState targetLocals targetTemps
+          allocation targetMemory sourceJoins sourceState (.let declaration next) clightTail root →
+        ready allocation sourceState targetMemory →
+        SourceStateTyped directContext sourceState →
+        Exec (Runtime.model primitives) sourceJoins sourceState (.let declaration next)
+          sourceResult →
+        (∀ {value : Runtime.Value} {childLowering : ToClight.State}
+          {childTemps : ClightSemantics.TempEnvironment (clightModel program runtime)}
+          {destination :
+            LetLocal directContext LP64ClightContext.context loweringState declaration}
+          (outcome :
+            LetCallOutcome program runtime projectionIds targetLocals allocation sourceState
+              sourceState targetMemory destination value),
+          EvalLet (Runtime.model primitives) sourceState declaration.type declaration.value
+            sourceState value →
+          targetMemory.PreservesExistingBlocks outcome.callMemory →
+          LocatedEntryRelation program runtime projectionIds directContext lowered.function
+            lowered.stringTable functionContinuation childLowering targetLocals childTemps
+            outcome.laterAllocation outcome.finalMemory sourceJoins
+            (sourceState.write declaration.fvarId value) next clightTail root →
+          SourceStateTyped directContext (sourceState.write declaration.fvarId value) →
+          Exec (Runtime.model primitives) sourceJoins (sourceState.write declaration.fvarId value)
+            next sourceResult →
+          Nonempty
+            (RecursiveSimulation.RecursiveBasicBlockSimulation
+              (PinnedResultRelation resultRelation sourceResult) directContext
+              LP64ClightContext.context childLowering (Clight1FunctionEntry program runtime)
+              lowered.function executionContinuation targetLocals childTemps outcome.finalMemory
+              sourceJoins (sourceState.write declaration.fvarId value) next sourceResult
+              clightTail)) →
+        Nonempty
+          (RecursiveSimulation.RecursiveBasicBlockSimulation
+            (PinnedResultRelation resultRelation sourceResult) directContext
+            LP64ClightContext.context loweringState (Clight1FunctionEntry program runtime)
+            lowered.function executionContinuation targetLocals targetTemps targetMemory
+            sourceJoins sourceState (.let declaration next) sourceResult clightTail))
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some after) program
+        runtime primitives projectionIds directContext lowered functionContinuation
+        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+        next clightTail root (entryPremises := premises)) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant) program
+      runtime primitives projectionIds directContext lowered functionContinuation
+      executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
+      (.let declaration next) clightTail root (entryPremises := premises) := by
+  intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located
+  refine withEntryPremises_iff.mpr fun held => ?_
+  intro sourceTyped sourceInvariant rootExtension rootFrame sourceExecution
+  have frame : RootFrame.Premises (some ⟨reserved, rootMemory, returnType⟩) targetLocals
+      rootAllocation := ⟨reservedValid, rootAvoids, rootBelow, localsUnreserved⟩
+  exact
+    step located (held _ readyMember) sourceTyped sourceExecution
+      fun outcome valueStep preservation childLocated childTyped nextExecution =>
+        withEntryPremises_iff.mp
+          (nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated)
+          (fun premise member =>
+            keeps premise member outcome.initialRelation.runtime outcome.finalRelation.runtime
+              rfl outcome.allocationExtension preservation outcome.destinationLookup
+              outcome.assignment (held premise member))
+          childTyped (preserves _ _ _ sourceInvariant valueStep)
+          (rootExtension.trans outcome.allocationExtension)
+          ((RootFrame.Preserves.existing frame rootFrame preservation).assignLocation frame
+            outcome.destinationLookup outcome.assignment)
+          nextExecution
+
 /--
 A `let` run as a call and an assignment into its destination local extends a recursive simulation
 `LocatedRecursiveWith` of its continuation code `next` at the root frame of `reserved`, `rootMemory`
@@ -874,26 +962,8 @@ theorem letCall
     LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) (some invariant) program
       runtime primitives projectionIds directContext lowered functionContinuation
       executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-      (.let declaration next) clightTail root (entryPremises := premises) := by
-  intro reservedValid rootAvoids rootBelow localsUnreserved _ _ _ _ _ located
-  refine withEntryPremises_iff.mpr fun held => ?_
-  intro sourceTyped sourceInvariant rootExtension rootFrame sourceExecution
-  have frame : RootFrame.Premises (some ⟨reserved, rootMemory, returnType⟩) targetLocals
-      rootAllocation := ⟨reservedValid, rootAvoids, rootBelow, localsUnreserved⟩
-  exact
-    step located (held _ readyMember) sourceTyped sourceExecution
-      fun outcome valueStep preservation childLocated childTyped nextExecution =>
-        withEntryPremises_iff.mp
-          (nextRecursive reservedValid rootAvoids rootBelow localsUnreserved childLocated)
-          (fun premise member =>
-            keeps premise member outcome.initialRelation.runtime outcome.finalRelation.runtime
-              rfl outcome.allocationExtension preservation outcome.destinationLookup
-              outcome.assignment (held premise member))
-          childTyped (preserves _ _ _ sourceInvariant valueStep)
-          (rootExtension.trans outcome.allocationExtension)
-          ((RootFrame.Preserves.existing frame rootFrame preservation).assignLocation frame
-            outcome.destinationLookup outcome.assignment)
-          nextExecution
+      (.let declaration next) clightTail root (entryPremises := premises) :=
+  letCallTo readyMember keeps preserves step nextRecursive
 
 /--
 A `let y := sproj[n, k] x` at a scalar field type `fieldType` (`typed`), with `k` a multiple of the

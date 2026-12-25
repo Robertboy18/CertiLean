@@ -1066,6 +1066,95 @@ variable
     {arguments : List Runtime.Value} {state entryState bodyState : Runtime.State}
     {result : Runtime.Value}
 
+/-- Simulate a generated call when the entry invariant depends on the actual
+locals allocated by the C function prologue. In particular, the initial string
+globals stay readable when the body writes its own result local. -/
+theorem GeneratedCallee.returningAtEntry
+    {atEntry : ClightSemantics.LocalEnvironment (clightModel program runtime) →
+      BlockAllocation → Runtime.State → Memory.State → Prop}
+    {reserved : Block → Prop} {allocation : BlockAllocation} {memory : Memory.State}
+    {argumentValues : List Value}
+    (recursive :
+      ∀ (entryLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)),
+        ClightSemantics.FunctionEntry1LocalAllocation (clightModel program runtime)
+            callee.lowered.function entryLocals →
+        ∀ (rootAllocation : BlockAllocation), allocation.Extends rootAllocation →
+          callee.BodyRecursiveAt projectionIds primitives (atEntry entryLocals) fact resultRelation result
+            bodyState entryLocals rootAllocation reserved memory)
+    (returned :
+      ∀ entryLocals rootAllocation target,
+        resultRelation entryLocals rootAllocation (.returned result bodyState) target →
+          ∃ resultValue finalMemory finalAllocation,
+            target = .returning resultValue .stop finalMemory ∧
+              rootAllocation.Extends finalAllocation ∧
+              AllocationStateRelation projectionIds (LocalBlock entryLocals) finalAllocation
+                bodyState finalMemory ∧
+              final finalAllocation finalMemory ∧
+              finalAllocation.ValueRelation result resultValue)
+    (bound :
+      bindParams (Runtime.model primitives) callee.declaration.params.toList arguments
+        (Source.Model.enter state) = some entryState)
+    (typed : SourceStateTyped callee.directContext entryState)
+    (entryFact : fact entryState)
+    (execution :
+      Exec (Runtime.model primitives) JoinEnv.empty entryState callee.code
+        (.returned result bodyState))
+    (relation : AllocationStateRelation projectionIds reserved allocation state memory)
+    (entryReady :
+      ∀ entryLocals entryTemps entryAllocation entryMemory,
+        ClightSemantics.FunctionEntry1 (clightModel program runtime) (allocator program runtime)
+          callee.lowered.function argumentValues memory entryLocals entryTemps entryMemory →
+        allocation.Extends entryAllocation → memory.PreservesExistingBlocks entryMemory →
+          atEntry entryLocals entryAllocation entryState entryMemory)
+    (reservedValid : ∀ block, reserved block → memory.validBlock block)
+    (related : allocation.ArgumentsRelation
+        (nonvoidEntries callee.declaration.params.toList arguments) argumentValues)
+    (casted :
+      ArgumentsCasted program runtime memory (callee.lowered.function.parameters.map Prod.snd)
+        argumentValues) :
+    ∃ resultValue finalMemory finalAllocation traces,
+      ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+        (.calling (.internal callee.lowered.function) argumentValues .stop memory) traces
+        (.returning resultValue .stop finalMemory) ∧
+      allocation.Extends finalAllocation ∧
+      memory.PreservesReservedBlocks reserved finalMemory ∧
+      AllocationStateRelation projectionIds reserved finalAllocation
+        (Source.Model.leave state bodyState) finalMemory ∧
+      final finalAllocation finalMemory ∧
+      finalAllocation.ValueRelation result resultValue ∧
+      GeneratedValueType result callee.declaration.type := by
+  obtain ⟨entryLocals, entryTemps, entryMemory, entryAllocation, entry, preservation, fresh,
+      entryExtension, ⟨root⟩⟩ :=
+    callee.locatedRoot bound relation related casted
+  obtain ⟨certificate⟩ :=
+    root.body_of_located callee.joinPoints fun located =>
+      recursive entryLocals ⟨allocator program runtime, _, _, entryTemps, entryMemory, entry⟩
+        entryAllocation entryExtension reservedValid
+        (relation.avoidsReserved_of_extends reservedValid entryExtension)
+        (by
+          rw [relation.targetNext_eq]
+          exact BlockEmbedding.Extends.targetBound entryExtension)
+        (fun lookup isReserved =>
+          Nat.lt_irrefl _
+            (Nat.lt_of_lt_of_le (reservedValid _ isReserved) (fresh ⟨_, _, lookup⟩)))
+        located (entryReady _ _ _ _ entry entryExtension preservation) entryFact typed
+        (BlockAllocation.Extends.refl _) (preservation.preservesReservedBlocks reservedValid)
+        execution
+  obtain ⟨traces, steps⟩ := certificate.internalExecution callee.outerEmpty entry
+  obtain ⟨resultRelated, frame, resultTyped⟩ := certificate.resultRelated
+  obtain ⟨resultValue, finalMemory, finalAllocation, target_eq, extension, finalRelation, holds,
+      valueRelated⟩ := returned _ _ _ resultRelated
+  rw [target_eq] at steps
+  have callerExtension : allocation.Extends finalAllocation := entryExtension.trans extension
+  exact
+    ⟨resultValue, finalMemory, finalAllocation, _, steps, callerExtension,
+      frame _ _ _ target_eq,
+      AllocationStateRelation.leave
+        { finalRelation with
+          avoidsReserved := relation.avoidsReserved_of_extends reservedValid callerExtension }
+        state,
+      holds, valueRelated, resultTyped _ _ rfl⟩
+
 include program runtime projectionIds callee primitives ready fact resultRelation final arguments
     state entryState bodyState result
 
@@ -1132,38 +1221,9 @@ theorem GeneratedCallee.returning_of_bodyRecursiveAt
         (Source.Model.leave state bodyState) finalMemory ∧
       final finalAllocation finalMemory ∧
       finalAllocation.ValueRelation result resultValue ∧
-      GeneratedValueType result callee.declaration.type := by
-  obtain ⟨entryLocals, entryTemps, entryMemory, entryAllocation, entry, preservation, fresh,
-      entryExtension, ⟨root⟩⟩ :=
-    callee.locatedRoot bound relation related casted
-  obtain ⟨certificate⟩ :=
-    root.body_of_located callee.joinPoints fun located =>
-      recursive entryLocals ⟨allocator program runtime, _, _, entryTemps, entryMemory, entry⟩
-        entryAllocation entryExtension reservedValid
-        (relation.avoidsReserved_of_extends reservedValid entryExtension)
-        (by
-          rw [relation.targetNext_eq]
-          exact BlockEmbedding.Extends.targetBound entryExtension)
-        (fun lookup isReserved =>
-          Nat.lt_irrefl _
-            (Nat.lt_of_lt_of_le (reservedValid _ isReserved) (fresh ⟨_, _, lookup⟩)))
-        located (entryReady _ _ entryExtension preservation) entryFact typed
-        (BlockAllocation.Extends.refl _) (preservation.preservesReservedBlocks reservedValid)
-        execution
-  obtain ⟨traces, steps⟩ := certificate.internalExecution callee.outerEmpty entry
-  obtain ⟨resultRelated, frame, resultTyped⟩ := certificate.resultRelated
-  obtain ⟨resultValue, finalMemory, finalAllocation, target_eq, extension, finalRelation, holds,
-      valueRelated⟩ := returned _ _ _ resultRelated
-  rw [target_eq] at steps
-  have callerExtension : allocation.Extends finalAllocation := entryExtension.trans extension
-  exact
-    ⟨resultValue, finalMemory, finalAllocation, _, steps, callerExtension,
-      frame _ _ _ target_eq,
-      AllocationStateRelation.leave
-        { finalRelation with
-          avoidsReserved := relation.avoidsReserved_of_extends reservedValid callerExtension }
-        state,
-      holds, valueRelated, resultTyped _ _ rfl⟩
+      GeneratedValueType result callee.declaration.type :=
+  callee.returningAtEntry (atEntry := fun _ => ready) recursive returned bound typed entryFact
+    execution relation (fun _ _ w m _ => entryReady w m) reservedValid related casted
 
 /--
 **The call of a generated function with continuation `stop`, from its body simulation.**

@@ -112,10 +112,10 @@ theorem FilledConstantRuns.builtMemory
 
 /-- After a mixture of direct and once initializers, the reader may use the held heap
 and the exact subset of the two tables that its own certificate requires. -/
-theorem OrderedRuns.builtMemory {order : InitializerOrder}
-    (runs : OrderedRuns base program projectionIds items plan names members units order
+theorem StartupRuns.builtMemory {calls : StartupCalls} {order : InitializerOrder}
+    (runs : StartupRuns calls base program projectionIds items plan names members units order
       inits ownMembers ownPointers cells (AfterCells.held need program cells)) :
-    OrderedRuns base program projectionIds items plan names members units order
+    StartupRuns calls base program projectionIds items plan names members units order
       inits ownMembers ownPointers cells
         (AfterCells.builtMemory need program ownMembers ownPointers cells) := by
   obtain ⟨sequence, within, m, w, start, run⟩ := runs
@@ -124,6 +124,15 @@ theorem OrderedRuns.builtMemory {order : InitializerOrder}
   intro value state statics execution
   obtain ⟨world, last, called, ready, warm, held⟩ := run value state statics execution
   exact ⟨world, last, called, ready, warm, AfterCells.held.project within warm held⟩
+
+/-- The ordinary initializer chain supplies a built memory at the same calls. -/
+theorem OrderedRuns.builtMemory {order : InitializerOrder}
+    (runs : OrderedRuns base program projectionIds items plan names members units order
+      inits ownMembers ownPointers cells (AfterCells.held need program cells)) :
+    OrderedRuns base program projectionIds items plan names members units order
+      inits ownMembers ownPointers cells
+        (AfterCells.builtMemory need program ownMembers ownPointers cells) :=
+  StartupRuns.builtMemory (calls := InitializerOrder.Called) runs
 
 /-- The reader's held memory after direct assignments and once cells from a static plan. -/
 theorem StaticConstantRuns.builtMemory

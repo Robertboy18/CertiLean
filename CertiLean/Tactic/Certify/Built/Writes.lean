@@ -4,7 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Tactic.Certify.Built.Graph
+import CertiLean.Tactic.Certify.Built.Statics
+import CertiLean.EndToEnd.Closing.Static.ByteArea
 
 namespace CertiLean.EndToEnd
 
@@ -17,6 +18,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.CompCert.V318.Concrete.Runtime.Contract
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
+open CertiLean.EmitC.ToClight
 
 variable {codes : Name → Value} {globals : GlobalInfo} {need : RouteConfig}
   {base : MpzGhost → Runtime.Interface} {primitives : CertiLean.Runtime.Primitives}
@@ -27,6 +29,38 @@ variable {codes : Name → Value} {globals : GlobalInfo} {need : RouteConfig}
   {context : Direct.Context} {members : List Closing.Input}
   {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
+
+/-- The graph construction keeps the storage of every existing byte buffer
+and provides storage for all the buffers of the caller. The reserved blocks
+keep the program tables at the common entry to every call. -/
+theorem RouteWarmModuleCallRefinesAt.onGraphs
+    {reserved : Block → Prop} {start : CertiLean.Runtime.State}
+    {first : BlockAllocation} {initial : Memory.State}
+    (runs : RouteWarmModuleCallRefinesAt codes globals need base primitives warm program
+      projectionIds P function declaration code)
+    (held : HeapHeld .all codes True reserved first start initial)
+    (bytes : ByteStorage first start initial)
+    (later : ∀ a mem, first.Extends a → Memory.State.PreservesReservedBlocks reserved initial mem →
+      warm reserved a mem) :
+    GraphCalls .all True codes reserved start program
+      (fun entry entryHeap =>
+        contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
+          (MpzGhost.withMalloc entry entryHeap).headed)
+      (primitives.closeCallsAt globals P) function declaration code := by
+  intro state graph
+  obtain ⟨allocation, memory, ext, kept, h, preserve⟩ := graph.realize held
+  have storage := preserve bytes
+  refine ⟨allocation, memory, h, ?_⟩
+  intro args entry result final typed bound exec targets related casts caller locals temps k tmp
+  have ready := (h.of_all (need := need.toRouteNeeds) (strings := RouteStrings program)).tieHeld
+    projectionIds
+  obtain ⟨v, m', w', traces, steps, stepExt, frame, after, _, value, resultType⟩ :=
+    runs allocation state.heap args state entry result final typed bound exec _ _ _ targets
+      caller locals temps k tmp ready.relation
+      ⟨ready.counts, { ready.tied with
+        byteSpace := fun _ => storage.1
+        byteOwner := fun _ => storage.2 }⟩ h.reservedValid (later _ _ ext kept) related casts
+  exact ⟨v, m', w', traces, steps, stepExt, frame, after.withIds _, value, resultType⟩
 
 /-- At each source graph the byte storage proof completes the tie for a writer.
 The same construction handles calls with and without incoming closures. -/
@@ -46,32 +80,55 @@ theorem RouteWarmModuleCallRefinesAt.graphRuns
   have started : StaticStart program (fun _ => False) first
       (GroundStatics.initialSourceOf first.sourceNext objects) initial :=
     ⟨[], [], [], address, objects, init, world, fun _ => False.elim, rfl⟩
-  refine ⟨initial, address, first, objects, init, world, ?_⟩
-  intro state graph
-  obtain ⟨allocation, memory, _, _, h, preserve⟩ := graph.realize started.heapHeld
-  have storage : ByteStorage allocation state memory := by
-    apply preserve
-    have absent : ∀ source obj,
-        (GroundStatics.initialSourceOf first.sourceNext objects).heap source = some obj → False := by
-      intro source obj lookup
-      simp only [GroundStatics.initialSourceOf] at lookup
-      split at lookup
-      · next below =>
-        obtain ⟨_, member, _⟩ := world.2.2.2.2.2.2 source below
-        cases member
-      · cases lookup
-    exact ⟨fun _ _ lookup => (absent _ _ lookup).elim, fun _ _ lookup => (absent _ _ lookup).elim⟩
-  refine ⟨allocation, memory, h, ?_⟩
-  intro args entry result final typed bound exec targets related casts caller locals temps k tmp
-  have ready := (h.of_all (need := need.toRouteNeeds) (strings := RouteStrings program)).tieHeld
-    projectionIds
-  obtain ⟨v, m', w', traces, steps, ext, frame, after, _, value, resultType⟩ :=
-    runs allocation state.heap args state entry result final typed bound exec _ _ _ targets
-      caller locals temps k tmp ready.relation
-      ⟨ready.counts, { ready.tied with
-        byteSpace := fun _ => storage.1
-        byteOwner := fun _ => storage.2 }⟩ h.reservedValid (empty _ _) related casts
-  exact ⟨v, m', w', traces, steps, ext, frame, after.withIds _, value, resultType⟩
+  refine ⟨initial, address, first, objects, init, world,
+    runs.onGraphs started.heapHeld ?_ (fun _ _ _ _ => empty _ _)⟩
+  have absent : ∀ source obj,
+      (GroundStatics.initialSourceOf first.sourceNext objects).heap source = some obj → False := by
+    intro source obj lookup
+    simp only [GroundStatics.initialSourceOf] at lookup
+    split at lookup
+    · next below =>
+      obtain ⟨_, member, _⟩ := world.2.2.2.2.2.2 source below
+      cases member
+    · cases lookup
+  exact ⟨fun _ _ lookup => (absent _ _ lookup).elim, fun _ _ lookup => (absent _ _ lookup).elim⟩
+
+/-- Establish byte storage from readback of the initial program, including
+the packed width and the capacity of each persistent static byte array. -/
+theorem RouteWarmModuleCallRefinesAt.staticGraphs
+    {input : Closing.Input} {plan : StaticPlan} {names : List (Name × String)}
+    (table : pointers = names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2))
+    (values : value = plan.value input.programCertificate.surfaceUnit.items names)
+    (sound : plan.Sound input.programCertificate.surfaceUnit.items)
+    (coded : plan.CodesAt (Global.ofProgram input.program.input) codes)
+    (reads : plan.readsCheck input.programCertificate.surfaceUnit.items names = true)
+    (objects : Closing.Input.tableObjectsCheck members pointers = true)
+    (runs : RouteWarmModuleCallRefinesAt codes globals need base primitives
+      (Closing.TablesWarm members input.program.input pointers [] value)
+      input.program projectionIds P function declaration code) :
+    StaticGraphRuns codes input plan names
+      (fun entry entryHeap =>
+        contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
+          (MpzGhost.withMalloc entry entryHeap).headed)
+      (primitives.closeCallsAt globals P) function declaration code := by
+  subst pointers value
+  obtain ⟨memory, init, allocation, worlds⟩ := input.staticWorld sound
+  have world := worlds codes coded
+  obtain ⟨placed, outside⟩ := input.staticWorld_placed init world reads
+  have tie := world.writerTie (input := input) init ⟨.all, true⟩ True
+    (MpzGhost.withMalloc allocation plan.state.heap).headed
+  refine ⟨⟨memory, allocation, init, world, placed⟩,
+    runs.onGraphs ?_ ⟨tie.byteSpace rfl, tie.byteOwner rfl⟩ ?_⟩
+  · exact TieHeld.heapHeld (projectionIds := dispatcherIds)
+      ⟨world.relation fun source below inside => (outside _ inside).2 source below rfl,
+        world.countsReady 0, world.routeTie .all True
+          (MpzGhost.withMalloc allocation plan.state.heap).headed⟩
+      fun block inside => (outside block inside).1
+  · intro a m ext kept
+    have placed' := GroundStatics.placed_iff.mp placed
+    refine Closing.tablesWarm_transport _ _ _ _ _ _ _ _ _ _ ?_ ext kept
+    exact ⟨fun member h => placed'.placedAt (Closing.Input.of_tableObjectsCheck objects member h),
+      nofun⟩
 
 /-- Fix the program's table invariant before quantifying over calls of foreign closures. -/
 theorem RouteClosuresModuleCallRefines.forGraphs {built : List Name}

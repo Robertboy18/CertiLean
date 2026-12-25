@@ -619,7 +619,8 @@ theorem SetupArgumentsLowering.ofLowering
       Direct.runtimeFunction, EntryPointClight.argcValue,
       EntryPointClight.argvValue, EntryPointClight.localExpr,
       ToClight.lowerStatement, ToClight.lowerLValue, ToClight.lowerExpr,
-      ToClight.lowerExprList, ToClight.getLocal, ToClight.resolveIdentifier,
+      ToClight.lowerExprList, ToClight.getLocal, ToClight.indexedLocal?_eq,
+      ToClight.resolveIdentifier,
       argcLookup, argvLookup, argumentVector_ne_void, resultTypeLowering]
     with functionIdentifier functionType ⟨resultTemporary, freshState⟩
   obtain rfl :=
@@ -859,7 +860,7 @@ theorem InitializeModuleLowering.ofLowering
       EntryPointClight.moduleInitializationFunction,
       EntryPointClight.resultValue, EntryPointClight.localExpr,
       ToClight.lowerStatement, ToClight.lowerLValue, ToClight.lowerExpr,
-      ToClight.getLocal, ToClight.resolveIdentifier, resultLookup,
+      ToClight.getLocal, ToClight.indexedLocal?_eq, ToClight.resolveIdentifier, resultLookup,
       objectPointer_ne_void, resultTypeLowering]
     with functionIdentifier functionType ⟨arguments, argumentState⟩
       ⟨resultTemporary, freshState⟩

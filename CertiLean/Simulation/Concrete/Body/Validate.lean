@@ -669,6 +669,7 @@ def checkCases (callee : JoinedCallee program runtime) (discriminant : FVarId)
       | false => isConstType ``UInt8 type
   | none => false
 
+attribute [local instance high] identifierEq in
 /-- `localAbsent identifier? function`: the identifier `identifier?` exists and is not a
 parameter or an automatic variable of `function`. -/
 def localAbsent (identifier? : Option Clight.Ident) (function : Clight.Function) : Bool :=
@@ -720,7 +721,7 @@ def BodyProfile.checkPap
 
 section ByteComparisons
 
-attribute [local instance high] EmitC.Utf8.Name.bytesBEq
+attribute [local instance high] EmitC.Utf8.Name.bytesBEq identifierEq
 
 /-- The check of a `let` of a ground read in a body of `callee`: the value is a closed constant
 `fap g #[]` at an object type; `g` is not the current function; the emitter's function table has
@@ -1727,6 +1728,7 @@ theorem not_mem_of_localAbsent {identifier? : Option Clight.Ident} {function : C
     identifier ∉ (function.parameters ++ function.variables).map Prod.fst := by
   subst identifier_eq
   unfold localAbsent at checked
+  rw [identifierEq_eq] at checked
   exact of_decide_eq_true checked
 
 /-- `papSourceCheck` is sound: an emitted C function `info` of `functionName` that passes the check,

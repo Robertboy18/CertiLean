@@ -148,6 +148,16 @@ private def programClaim (claim name : Name) (arity : Nat) : MetaM Unit := do
       discard <| addTheorem name (← inferType value) value
         s!"The claim `{claim}` at complete placements, with pointers from the program."
 
+/-- A supplemental claim can share a whole checked proof with its second
+recording. Read the body at that name for the constructor arguments, but
+only for a single theorem reference with exactly the same statement. -/
+private def claimBody? (info : ConstantInfo) : MetaM (Option (Name × Expr)) := do
+  let some body := info.value? (allowOpaque := true) | return none
+  if let .const proof [] := body then
+    if let some (.thmInfo shared) := (← getEnv).find? proof then
+      if shared.type == info.type then return some (proof, shared.value)
+  return some (info.name, body)
+
 /-- Adds `members_refine`, `world` and `refines_world` under `ns` from the
 certificate `refines` of a module that applies closures, and the claims at the reached
 memories. It throws when `f` has no such certificate or `lean_apply_n` may call no function of the
@@ -157,7 +167,7 @@ claims by member. With `specialize`, instantiate
 private def claimsFrom (f ns refines : Name) (specialize : Bool) (localOnly := false) :
     MetaM (List Name × List (Name × Name)) := do
   let some info := (← getEnv).find? refines | throwError "certilean_world: {f} has no certificate"
-  let some value := info.value? (allowOpaque := true)
+  let some (_, value) ← claimBody? info
     | throwError "certilean_world: {refines} has no proof term"
   lambdaTelescope value fun binders proof => do
     let claim ← Meta.instantiateForall info.type binders
@@ -236,7 +246,7 @@ private def claimsFrom (f ns refines : Name) (specialize : Bool) (localOnly := f
     -- The claims at the reached memories, by the premises of those of `f`.
     for suffix in ["_reached", "_reached_complete"] do
       let some info := (← getEnv).find? (refines.appendAfter suffix) | continue
-      let some value := info.value? (allowOpaque := true) | continue
+      let some (_, value) ← claimBody? info | continue
       let proof := value.beta binders
       unless proof.isAppOf reachedTheorem do continue
       let premiseE ← argumentAt proof `premise
@@ -289,8 +299,8 @@ def callerClaim (ns source : Name) (graph : Bool) : Term.TermElabM Unit := do
   let arity := world.getNumHeadLambdas
   forallBoundedTelescope info.type (some (if graph then 0 else arity)) fun outer _ => do
     let args ← if graph && arity != 0 then do
-        let some proof := info.value? (allowOpaque := true) | throwError "missing graph proof"
-        let some held := proof.find? (·.isAppOfArity (source.getPrefix ++ `refines_built) arity)
+        let some (origin, proof) ← claimBody? info | throwError "missing graph proof"
+        let some held := proof.find? (·.isAppOfArity (origin.getPrefix ++ `refines_built) arity)
           | throwError "missing table values"
         pure held.getAppArgs
       else pure outer
@@ -353,7 +363,7 @@ def sharedCaller (ns claim : Name) : Term.TermElabM (String × Name) := do
 /-- Instantiate any member of the world at a checked static plan. Reuse the proof arguments of
 the ordinary static claim and check them against this same program and its resolved map. -/
 private def staticMember (member name statics : Name) : Term.TermElabM Unit := do
-  let some proof := (← getConstInfo statics).value? (allowOpaque := true)
+  let some (_, proof) ← claimBody? (← getConstInfo statics)
     | throwError "no proof for {statics}"
   unless proof.isAppOf ``HeaderRouteClosuresModuleCallRefines.staticRuns do
     throwError "expected a static claim for a module applying closures"

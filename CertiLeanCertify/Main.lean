@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLeanCertify.Preparation
+import CertiLeanCertify.Claim.Generalize
 
 /-!
 # `lake exe certify`
@@ -51,10 +52,10 @@ of the module system, by the passes after `saveMono`, reading the closed terms o
 module's IR does) into certify's own compilation of the module and into the module's environment,
 and rejects when the two link different functions; the provenance checks of the record phase
 (`Provenance.rejection?`, `moduleDifference?`) then range over the declarations of the module alone.
-A conditional once reader also gets a second decision when a forwarder or the leaf of a
-publication chain has a missing imported helper, or when its publication order reads constants of
-other modules. When there are several imports, link just
-the helper requested by this proof. Keep the link if it proves publication or supplies an
+A conditional reader also gets a second decision when a publication needs an imported helper
+or a constant of another module. An initializer can read an import even when the reader has
+no publication order. In that case try the imports for the initializer proof alone. If a
+publication asks for one helper, link just that helper. Keep a publication proof or an
 evaluated initializer proof that removes the caller premises and retains the argument coverage
 and public claims of the local certificate (`betterLinkedCells`). This last check also
 applies when the counted pass first proves a conditional reader after the earlier
@@ -563,8 +564,11 @@ def generateVerdict (context : Context) (moduleEnv : Environment) (provenance : 
     closeWithModuleProof (name ++ `certified ++ `residual) proof
       (copyProofDependencies moduleEnv controlledEnv copied name proof)
   let run (close? : Option (MVarId → Term.TermElabM Bool)) :=
-    context.run env (certifyRecorded code evaluated counts option close? noTotal? stage
-      (retryConditional name)).run
+    context.run env <| Assumed.withPrefix (name ++ `certified)
+      (certifyRecorded code evaluated counts option close? noTotal? stage
+        (retryConditional name)).run fun base result => do
+      let .ok checked := result | return result
+      return .ok (← generalizeClaims base (name ++ `certified) checked)
   let (certified, env) ← match stage, close? with
     | .passes _, _ => run close?
     | _, none => run none
@@ -926,6 +930,15 @@ private def LinkedPass.limit? (link : LinkedPass) (context : Context) (env : Env
     IO.eprintln s!"certify: {name} keeps its first verdict: the publication budget is spent"
   return none
 
+/-- A local reader can need an import through an initializer, even when
+the publication search stops before visiting the read. Use the premises of
+the actual theorem to decide whether to try the linked proof. -/
+private def needsInitialization (env : Environment) (name theoremName : Name) : Bool := Id.run do
+  if env.contains (name ++ `certified.refines_initial_cells) then return false
+  let some info := env.find? theoremName | return false
+  let some form := claimFormOf? env theoremName info.type | return false
+  return form.premises.contains warmPremise || form.premises.contains placedAtPremise
+
 /-- The verdict of `name` with the last passes (`certifyRecordedWithMembers`) after its whole old
 verdict: `old seen`, the decision of `name` at `.old seen` with every fallback of the caller after
 it (the rerun with the module's proof of the residual in `generateVerdict`, and for a function of
@@ -966,10 +979,7 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
     let some link := linking? | return none
     let some before := certifying | return none
     let marks := (← linkedSeen.get).filter fun mark => mark.1 == .counted && mark.holds
-    if marks.isEmpty || original.contains (name ++ `certified.refines_initial_cells) then return none
-    let some info := original.find? c.refines | return none
-    let some form := claimFormOf? original c.refines info.type | return none
-    unless form.premises.contains warmPremise do return none
+    if marks.isEmpty || !needsInitialization original name c.refines then return none
     let some (size, limit) ← link.limit? context moduleEnv name link.context.maxHeartbeats timings
       | return none
     let localCopies ← copied.get
@@ -1370,10 +1380,14 @@ def run (arguments : Arguments) : IO UInt32 := do
       -- A publication chain may also reference unrelated imports. Retry when its
       -- missing helper or the constants it reads are available. A linked
       -- initializer proof can establish the read even without publication.
-      let publication := match verdict with
+      let requested := match verdict with
         | .rejected _ => false
         | .certified c => c.publicationHelper?.any (others.contains ·) ||
             c.publicationImports.any (others.contains ·)
+      let publication := requested || match verdict, env with
+        | .certified c, some localEnv =>
+          c.total?.isNone && !others.isEmpty && needsInitialization localEnv name c.refines
+        | _, _ => false
       let allowance? ← if publication then
           link.limit? context moduleEnv name (retryLimit step) arguments.timings
         else pure none
@@ -1392,9 +1406,9 @@ def run (arguments : Arguments) : IO UInt32 := do
       let (size, heartbeats) := allowance?.getD (0, step)
       let acceptLink (c : Certified) := match verdict with
         | .rejected _ => true
-        | .certified _ => c.refines == ns ++ `refines_published_static ||
+        | .certified _ => requested && (c.refines == ns ++ `refines_published_static ||
             c.refines == ns ++ `refines_published_tagged || c.refines == ns ++ `refines_published_array ||
-            c.refines == ns ++ `refines_published_chain
+            c.refines == ns ++ `refines_published_chain)
       let linkedRef ← IO.mkRef (#[] : Array Name)
       if !tryLink then pure (verdict, env, #[]) else do
           let copiedAfter ← copied.get
@@ -2060,7 +2074,7 @@ def run (arguments : Arguments) : IO UInt32 := do
       | _, _ => false
     let groundedPlaced := grounded.filter (·.premises.contains "GroundStatics.Placed caller")
     let groundedValues := grounded.filter (·.premises.contains "StaticValues.Placed caller")
-    let groundedValuesAt := grounded.filter (·.premises.contains "StaticValues.PlacedAt caller")
+    let groundedValuesAt := grounded.filter (·.premises.contains placedAtPremise)
     let groundedOther := grounded.filter fun entry =>
       ![groundedRuns, groundedStrings, groundedCases, groundedConstructors, groundedNested,
         groundedInitial, groundedCallers, groundedPlaced, groundedValues, groundedValuesAt].any
@@ -2175,7 +2189,7 @@ def run (arguments : Arguments) : IO UInt32 := do
       entry.premises.contains warmPremise &&
         !entry.premises.contains "CountsReady entry" &&
         !entry.premises.contains "StaticValues.Placed caller" &&
-        !entry.premises.contains "StaticValues.PlacedAt caller" &&
+        !entry.premises.contains placedAtPremise &&
         !contractWarm.any (·.name == entry.name)
     -- The once route at a body with nonpersistent increments: under the premises
     -- `StaticValues.PlacedAt caller`, `OnceStatics.Warm caller` and `CountsReady entry`
@@ -2191,7 +2205,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         entry.premises.contains "StaticValues.Placed caller"
     let onceStaticAt := entries.filter fun entry =>
       entry.premises.contains warmPremise &&
-        entry.premises.contains "StaticValues.PlacedAt caller" &&
+        entry.premises.contains placedAtPremise &&
         !entry.premises.contains "CountsReady entry"
     unless onceWarm.isEmpty do
       IO.println s!"certified at level 1 under the premise that the once cells read are warm \

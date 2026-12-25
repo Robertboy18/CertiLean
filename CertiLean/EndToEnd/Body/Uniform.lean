@@ -221,6 +221,7 @@ theorem BodyModule.checkGroundRead_congr (module : BodyModule program functions)
     (function : callee₁.lowered.function = callee₂.lowered.function)
     (declaration : LetDecl .impure) :
     module.checkGroundRead callee₁ declaration = module.checkGroundRead callee₂ declaration := by
+  letI := identifierEq
   simp only [BodyModule.checkGroundRead, directContext, function]
 
 /-- `BodyModule.checkStaticRead` takes the same value at callees with the same emitter context

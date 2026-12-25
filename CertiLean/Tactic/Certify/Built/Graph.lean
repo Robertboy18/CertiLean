@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Built.Bytes
+import CertiLean.Tactic.Certify.Built.Opaque
 
 /-!
 # Constructing the target heap of a source graph
@@ -167,6 +168,96 @@ theorem HeapGraph.realize (graph : HeapGraph codes start s)
       exact h.avoidsReserved _ (h.sourceNext_eq ▸ h.wellFormed.heapBelowNext _ _ found)
         (eq ▸ inside)
 
+/-- A caller may interleave ordinary graph construction with opaque object
+placements. Each promise refers to a task already in the heap.
+Only the counts admitted for these kinds by the release invariant occur.
+Ordinary nodes can refer back to any of the new objects. -/
+inductive HeapGraph.Extended (codes : Name → Value) (start : CertiLean.Runtime.State) :
+    CertiLean.Runtime.State → Prop
+  | empty : Extended codes start start
+  | ordinary {s t} (prior : Extended codes start s) (more : HeapGraph codes s t) :
+      Extended codes start t
+  | finished {s rc v} (prior : Extended codes start s) (value : GraphValue s v)
+      (stop : DropStopped rc) :
+      Extended codes start (s.allocate (opaqueObject rc .task (.task (.finished v)))).1
+  | pending {s rc} (t : CertiLean.Runtime.TaskState) (prior : Extended codes start s)
+      (valid : t.Valid) (unfinished : ∀ v, t ≠ .finished v)
+      (closure : ∀ v, taskClosure t = some v → GraphValue s v)
+      (dependency : ∀ a v, t = .waiting a v → ∃ h d, s.heap a = some ⟨h, .task d⟩)
+      (deleted : t = .deactivated → rc = .uncounted) (stop : DropStopped rc) :
+      Extended codes start (s.allocate (opaqueObject rc .task (.task t))).1
+  | promise {s rc a header t} (prior : Extended codes start s)
+      (found : s.heap a = some ⟨header, .task t⟩) (stop : DropStopped rc) :
+      Extended codes start (s.allocate (opaqueObject rc .promise (.promise a))).1
+  | external {s rc} (prior : Extended codes start s) (cls data : Nat) (stop : DropStopped rc) :
+      Extended codes start (s.allocate (opaqueObject rc .external (.external cls data))).1
+
+/-- The enlarged caller domain includes every previous graph unchanged. -/
+theorem HeapGraph.extended (graph : HeapGraph codes start s) :
+    HeapGraph.Extended codes start s := .ordinary .empty graph
+
+/-- Place the ordinary chunks and opaque blocks in order. A later chunk
+can use all earlier edges. Allocations preserve the reserved globals and
+the byte storage permissions needed by writers. -/
+theorem HeapGraph.Extended.realize (graph : HeapGraph.Extended codes start s)
+    (held : HeapHeld layout codes strings reserved w start m) :
+    ∃ later memory, w.Extends later ∧ Memory.State.PreservesReservedBlocks reserved m memory ∧
+      HeapHeld layout codes strings reserved later s memory ∧
+      (ByteStorage w start m → ByteStorage later s memory) := by
+  have step {a st mem p kind words rc} (ext : w.Extends a)
+      (kept : Memory.State.PreservesReservedBlocks reserved m mem)
+      (h : HeapHeld layout codes strings reserved a st mem)
+      (bytes : ByteStorage w start m → ByteStorage a st mem)
+      (fields : OpaqueFields a p kind words) (stop : DropStopped rc) :
+      ∃ later memory, w.Extends later ∧ Memory.State.PreservesReservedBlocks reserved m memory ∧
+        HeapHeld layout codes strings reserved later
+          (st.allocate (opaqueObject rc kind p)).1 memory ∧
+        (ByteStorage w start m →
+          ByteStorage later (st.allocate (opaqueObject rc kind p)).1 memory) := by
+    obtain ⟨_, keep, after, _⟩ := h.exists_opaque fields stop
+    refine ⟨_, _, ext.trans a.extend_extends,
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
+        (bytes b).allocate h after a.extend_extends keep ?_⟩
+    cases fields <;> exact fun _ _ _ => nofun
+  induction graph with
+  | empty => exact ⟨_, _, .refl _, .refl _ _, held, id⟩
+  | ordinary _ more ih =>
+    obtain ⟨_, _, ext, kept, h, bytes⟩ := ih
+    obtain ⟨_, _, ext', kept', h', bytes'⟩ := more.realize h
+    exact ⟨_, _, ext.trans ext', kept.trans kept', h', bytes' ∘ bytes⟩
+  | finished _ value stop ih =>
+    obtain ⟨_, _, ext, kept, h, bytes⟩ := ih
+    obtain ⟨obj, _, related⟩ := value.word h
+    exact step ext kept h bytes (.finished obj related) stop
+  | pending t _ valid unfinished closure _ _ stop ih =>
+    obtain ⟨a, mem, ext, kept, h, bytes⟩ := ih
+    obtain ⟨word, canonical, _⟩ : ∃ word,
+        Memory.decode .int64 (Memory.encode .int64 word) = word ∧
+        match taskClosure t with
+        | none => word = .long 0
+        | some v => a.ValueRelation v word := by
+      cases eq : taskClosure t with
+      | none => exact ⟨.long 0, rfl, rfl⟩
+      | some v =>
+        obtain ⟨obj, _, related⟩ := (closure v eq).word h
+        exact ⟨_, OnceStatics.decode_encode_int64_of_object related.representation obj, related⟩
+    obtain ⟨withImp, keep, _, _⟩ := exists_taskImp mem word canonical
+      (match t with | .deactivated => true | _ => false)
+    obtain ⟨bound, placed⟩ := h.other keep.frontierMonotone fun address obj found =>
+      keep.agrees _ (h.objects address obj found).valid
+    obtain ⟨_, keep', after, _⟩ := placed.exists_opaque
+      (.pending valid unfinished mem.nextBlock) stop
+    have extension := (a.weakenTarget_extends _ bound).trans (BlockAllocation.extend_extends _)
+    have preserve := keep.trans keep'
+    exact ⟨_, _, ext.trans extension, kept.trans (preserve.preservesReservedBlocks h.reservedValid),
+      after, fun b => (bytes b).allocate h after extension preserve (fun _ _ _ => nofun)⟩
+  | promise _ found stop ih =>
+    obtain ⟨_, _, ext, kept, h, bytes⟩ := ih
+    exact step ext kept h bytes (.promise (h.pointer found)) stop
+  | external _ cls data stop ih =>
+    obtain ⟨_, _, ext, kept, h, bytes⟩ := ih
+    exact step ext kept h bytes (.external cls data) stop
+
 /-- For each graph over a given source state, construct a target heap and prove
 every typed, terminating call in that heap returns to its caller, keeping the reserved blocks. -/
 def GraphCalls (layout : RouteNeeds) (strings : Prop) (codes : Name → Value)
@@ -175,7 +266,7 @@ def GraphCalls (layout : RouteNeeds) (strings : Prop) (codes : Name → Value)
     (runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface)
     (prims : CertiLean.Runtime.Primitives) (fn : Clight.Function) (decl : Decl .impure)
     (body : Code .impure) : Prop :=
-  ∀ state, HeapGraph codes start state →
+  ∀ state, HeapGraph.Extended codes start state →
     ∃ allocation memory, HeapHeld layout codes strings reserved allocation state memory ∧
     ∀ args entry result final,
       ParametersTyped decl.params.toList args →

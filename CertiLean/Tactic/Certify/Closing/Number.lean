@@ -58,6 +58,8 @@ def callee : NumberOp → Clight.Fundef
       (Contract.MixHash.entry w).spec
   | .platformBits => RuntimeHeaderClight.externalFundef LP64ClightContext.context
       Contract.platformBitsEntry.spec
+  | .platformFlag q => RuntimeHeaderClight.externalFundef LP64ClightContext.context
+      (Contract.Flag.entry q).spec
 
 /-- The C arguments are machine words or one Lean object. -/
 def parameters : NumberOp → List Clight.CType
@@ -183,7 +185,8 @@ theorem toInt_of_lookups (kind : Source.ScalarKind) (program : CheckedProgram)
 registry. -/
 def contracts : List Contract.Entry :=
   Contract.IntArith.family.entries ++ (negative.entries ++ (trailing.entries ++
-    (Contract.Number.bigNats ++ (Contract.MixHash.entries ++ [Contract.platformBitsEntry]))))
+    (Contract.Number.bigNats ++ (Contract.MixHash.entries ++ (Contract.platformBitsEntry ::
+      Source.Model.PlatformFlag.all.map Contract.Flag.entry)))))
 
 /-- Runtime support for the external calls and both conversion headers: `contracts` and the
 registry. -/
@@ -295,7 +298,16 @@ theorem callsRefineAt {program : CheckedProgram} {runtime : Runtime.Interface}
     have run := platformBitsRun (good := good) (program := program)
       (projectionIds := projectionIds) (parameterTypes := parameters .platformBits)
       (tables.mono fun _ found => List.mem_append_right _ (List.mem_append_right _
-        (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ found))))) step typed
+        (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
+          (by cases List.mem_singleton.mp found; exact List.mem_cons_self)))))) step typed
+    obtain ⟨rfl, -⟩ := step
+    exact run.fundefCallRunAt _ _
+  | platformFlag q =>
+    have run := platformFlagRun (good := good) (program := program)
+      (projectionIds := projectionIds) (parameterTypes := parameters (.platformFlag q))
+      (tables.mono fun _ found => List.mem_append_right _ (List.mem_append_right _
+        (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
+          (List.mem_cons_of_mem _ found)))))) step typed
     obtain ⟨rfl, -⟩ := step
     exact run.fundefCallRunAt _ _
 

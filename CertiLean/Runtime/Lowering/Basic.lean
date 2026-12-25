@@ -5,6 +5,8 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.TypeEq
+import CertiLean.CompCert.V318.PositiveNumber
+import CertiLean.Runtime.Lowering.Index
 import CertiLean.EmitC.Surface
 import CertiLean.Base.LoweringCases
 
@@ -514,9 +516,31 @@ theorem findLocal?_sourceName_eq
         assumption
       · exact inductionHypothesis resolved
 
+/-- Indexed local lookup during kernel reduction. Compiled code scans the
+local list directly. -/
+noncomputable def indexedLocal? (name : String) (bindings : List LocalBinding) :
+    Option LocalBinding :=
+  lookupNumber (fun b => byteNumber (Utf8.bytes b.sourceName)) 4
+    (byteNumber (Utf8.bytes name)) bindings
+
+/-- The first binding with this name is unchanged, even in the presence of
+shadowing and collisions in the index. -/
+@[csimp, simp] theorem indexedLocal?_eq : indexedLocal? = findLocal? := by
+  funext name bindings
+  unfold indexedLocal?
+  rw [lookupNumber_eq]
+  induction bindings with
+  | nil => rfl
+  | cons b bs ih =>
+    rw [List.find?_cons, findLocal?]
+    by_cases eq : b.sourceName = name
+    · simp [eq]
+    have ne := mt (byteNumber_inj.trans Utf8.bytes_inj).mp (Ne.symm eq)
+    simp [eq, beq_eq_false_iff_ne.mpr ne, ih]
+
 /-- The current local binding for `name`, failing with `missingLocal` if there is none. -/
 def getLocal (name : String) : LowerM LocalBinding := do
-  let some binding := findLocal? name (← get).locals
+  let some binding := indexedLocal? name (← get).locals
     | throw (.missingLocal name)
   pure binding
 
@@ -533,9 +557,35 @@ def State.SourceIdentifiersAgree
 
 /-- Push `binding` onto the local stack, failing with `duplicateLocal` if its source name is already bound. -/
 def addLocal (binding : LocalBinding) : LowerM Unit := do
-  if (findLocal? binding.sourceName (← get).locals).isSome then
+  if (indexedLocal? binding.sourceName (← get).locals).isSome then
     throw (.duplicateLocal binding.sourceName)
   modify fun state => { state with locals := binding :: state.locals }
+
+/-- The original test for a variable at the same identifier and type. -/
+def listedVariable (entry : Clight.Ident × Clight.CType)
+    (variables : List (Clight.Ident × Clight.CType)) : Bool :=
+  variables.any fun listed =>
+    listed.1.toNat == entry.1.toNat && Source.Claim.typeBeq listed.2 entry.2
+
+/-- Use the index to rule out a duplicate. When a name is present we
+still check the type, including all declarations of that name. -/
+noncomputable def indexedVariable (entry : Clight.Ident × Clight.CType)
+    (variables : List (Clight.Ident × Clight.CType)) : Bool :=
+  (lookupNumber (fun v => v.1.number) 5 entry.1.number variables).isSome &&
+    listedVariable entry variables
+
+/-- The index never discards a matching variable. -/
+@[csimp] theorem indexedVariable_eq : indexedVariable = listedVariable := by
+  funext entry variables
+  unfold indexedVariable
+  rw [lookupNumber_eq, List.isSome_find?, Clight.Positive.number_eq_toNat]
+  cases found : listedVariable entry variables with
+  | false => simp
+  | true =>
+    obtain ⟨v, mem, hit⟩ := List.any_eq_true.mp found
+    simp only [Bool.and_eq_true, beq_iff_eq] at hit
+    rw [Bool.and_true]
+    exact List.any_eq_true.mpr ⟨v, mem, beq_iff_eq.mpr hit.1.symm⟩
 
 /--
 The automatic-variable list `variables` with `entry` added in front, unless `variables` already
@@ -543,15 +593,14 @@ has an entry of the same identifier and type. Two declarations of one source nam
 lifetimes (`addLocal` rejects a declaration of a bound name), so they share one Clight variable.
 The names stay distinct only when `variables` has distinct names and every declaration of an
 identifier has the same type: an identifier declared again at another type is added as a second
-entry with the same name. Identifiers are compared by their numbers `Clight.Positive.toNat` (two
-numbers compare in one step), not by `==` on `Clight.Positive`, which compares two names bit by bit
-at each of the `n ^ 2 / 2` pairs of a function with `n` variables. The compiled code runs
+entry with the same name. The kernel uses a numeric index to rule out a match before
+checking the list for an entry of that identifier and type (`indexedVariable_eq`).
+The compiled code runs
 `addVariableByBits` (`addVariable_eq_addVariableByBits`).
 -/
 def addVariable (entry : Clight.Ident × Clight.CType)
     (variables : List (Clight.Ident × Clight.CType)) : List (Clight.Ident × Clight.CType) :=
-  if variables.any fun listed =>
-      listed.1.toNat == entry.1.toNat && Source.Claim.typeBeq listed.2 entry.2 then
+  if indexedVariable entry variables then
     variables
   else
     entry :: variables
@@ -562,6 +611,7 @@ theorem mem_addVariable {entry listed : Clight.Ident × Clight.CType}
     {variables : List (Clight.Ident × Clight.CType)} :
     listed ∈ addVariable entry variables ↔ listed = entry ∨ listed ∈ variables := by
   unfold addVariable
+  rw [indexedVariable_eq, listedVariable]
   split
   · rename_i shared
     obtain ⟨found, member, same⟩ := List.any_eq_true.mp shared
@@ -581,6 +631,7 @@ theorem addVariable_of_not_mem {entry : Clight.Ident × Clight.CType}
     {variables : List (Clight.Ident × Clight.CType)} (fresh : entry ∉ variables) :
     addVariable entry variables = entry :: variables := by
   unfold addVariable
+  rw [indexedVariable_eq, listedVariable]
   split
   · rename_i shared
     obtain ⟨found, member, same⟩ := List.any_eq_true.mp shared
@@ -618,7 +669,7 @@ def addVariableByBits (entry : Clight.Ident × Clight.CType)
     · have different : listed.1.toNat ≠ entry.1.toNat :=
         fun numbers => equal (Clight.Positive.toNat_injective numbers)
       simp [equal, different]
-  simp only [addVariable, addVariableByBits, same]
+  simp only [addVariable, indexedVariable_eq, listedVariable, addVariableByBits, same]
 
 /-- Add `binding` as a local and record it in the automatic-variable list (`addVariable`) or the
 temporary list, according to its kind. -/

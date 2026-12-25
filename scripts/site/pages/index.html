@@ -8,7 +8,7 @@
 
 <section class="coverage" aria-label="Init and Std census">
 <div class="score"><strong>{{pct:green/names}}</strong><span>green</span></div>
-<div><p><strong>{{num:green}} of {{num:names}}</strong> eligible functions in <code>Init</code> and <code>Std</code> are green. Another {{num:assumed}} have proofs under registered assumptions.</p>
+<div><p><strong>{{num:green}} of {{num:names}}</strong> eligible functions in <code>Init</code> and <code>Std</code> are green. Of those, {{num:given}} rely on callbacks supplied by the caller to run correctly.</p>
 <a href="progress.html">Explore the census</a> · <a href="how.html#verdicts">What counts as green?</a></div>
 </section>
 
@@ -78,7 +78,7 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <h2 id="census">Check a whole function</h2>
 <p>Proving a fact about that one array leaves a bigger question. What can we prove about <a href="{{name:Array.allDiff}}"><code>Array.allDiff</code></a> on every allowed input? The current verdict is <strong>{{block:array-result}}</strong>. Run the checker to see the exact claims and remaining obligations.</p>
 <div class="code"><pre><code>lake exe certify --json --blockers Init.Data.Array.Basic</code></pre></div>
-<p>Of the green functions, {{num:given}} require callbacks supplied by the caller to run correctly. We count {{num:initializers}} more functions separately because their proofs still require the initializers of cached constants to finish.</p>
+<p>We count {{num:assumed}} functions separately because their proofs use registered assumptions. Another {{num:initializers}} need a proof that the initializers of cached constants finish.</p>
 <p class="source-note">Lean {{block:lean}} · Census {{block:census}} · {{block:date}} · <a href="never.html">Excluded names and reasons</a></p>
 <div class="cards">
 <a class="card" href="how.html"><div class="t">Read a certificate</div><div class="d">See the theorem levels, memory conditions and trust assumptions.</div></a>

@@ -147,6 +147,7 @@ theorem name_outside (kind : RuntimeTable) (op : kind.Op) :
     | toInt kind => cases kind <;> decide +kernel
     | ofNatLT w => rcases w with (_ | _ | _ | _ | _) | _ | _ <;> decide +kernel
     | mixHash w => cases w <;> decide +kernel
+    | platformFlag q => cases q <;> decide +kernel
     | _ => decide +kernel
   | ip =>
     change IPOp at op

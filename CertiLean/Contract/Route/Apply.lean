@@ -5,9 +5,9 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Contract.CodePointers
 import CertiLean.Contract.Counted.Run
+import CertiLean.Contract.Route.ProjectionType
 import CertiLean.Contract.Route.Steps
 import CertiLean.Simulation.Concrete.Closure.ApplyNode
-import CertiLean.Simulation.Concrete.Heap.DeleteGuard
 
 /-!
 # The steps of the counted route at the nodes that build and apply closures
@@ -156,7 +156,11 @@ theorem CalleeBodyReadyWith.pap_inv
 
 namespace RouteStep
 
-open CertiLean.Runtime (InPlaceAt)
+section ProjectionFacts
+
+variable {fieldReads : Bool}
+
+open CertiLean.Runtime (InPlaceAtWith)
 
 variable
   {moduleName : Name}
@@ -205,7 +209,7 @@ set_option quotPrecheck false in
 the Clight statements `clightTail`. -/
 local notation "Simulates " code:max =>
   LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
-    (some fun state => InPlaceAt sourceJoins state code) program runtime primitives
+    (some fun state => InPlaceAtWith fieldReads sourceJoins state code) program runtime primitives
     projectionIds callee.directContext callee.lowered functionContinuation executionContinuation
     targetLocals rootAllocation sourceJoins sourceResult resultRelation code clightTail root
     [WithCounts headroom good]
@@ -216,7 +220,7 @@ include nodes keepsInPlace keeps
 call `lean_closure_set` for each argument, after `lean_box(0)` for an erased one (`boxSetting`). The
 new closure is related to its block at the code map of the tie, and starts at the count `1`
 (`room`). -/
-theorem pap
+theorem papWith
     (setting :
       PapLetSetting certified program runtime callee.directContext callee.lowered.function)
     {functionName : Name} {info : Direct.FunctionInfo} {arguments : Array (Arg .impure)}
@@ -244,9 +248,9 @@ theorem pap
     (LocatedEntryRelation.countedPapLetRecursiveWith (certified := certified) setting papCallee
       partialApply valueShape objectResult boxSetting room
       (fact := InvariantHolds
-        (some fun state => InPlaceAt sourceJoins state (.let declaration next)))
-      (nextFact := InvariantHolds (some fun state => InPlaceAt sourceJoins state next))
-      (fun checked evaluation => InPlaceAt.letStep checked keepsInPlace evaluation)
+        (some fun state => InPlaceAtWith fieldReads sourceJoins state (.let declaration next)))
+      (nextFact := InvariantHolds (some fun state => InPlaceAtWith fieldReads sourceJoins state next))
+      (fun checked evaluation => InPlaceAtWith.letStep checked keepsInPlace evaluation)
       (fun relation run held =>
         KeepsClosureAllocation.papLet papCallee keeps.closure run relation (nodes.closureHeap held)
           held)
@@ -256,7 +260,7 @@ theorem pap
 `lean_apply_n(g, x₁, …, xₙ)`, with `lean_box(0)` for an erased argument (`erasedBox`). The call runs
 as the source application of the primitives (`nodes`), which may run any function of the program.
 The premise `within` holds at every memory that a body in the root frame reaches (`rooted`). -/
-theorem apply
+theorem applyWith
     (programInput : program.input = certified.program)
     (compatibility :
       NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
@@ -291,10 +295,24 @@ theorem apply
       keeps.preserveTarget keeps.letAssign (List.forall_mem_singleton.mpr rooted) header valueShape
       size_eq objectType bounded argumentTypes erasedBox
       (fact := InvariantHolds
-        (some fun state => InPlaceAt sourceJoins state (.let declaration next)))
-      (nextFact := InvariantHolds (some fun state => InPlaceAt sourceJoins state next))
-      (fun checked _ evaluation => InPlaceAt.letStep checked keepsInPlace evaluation)
+        (some fun state => InPlaceAtWith fieldReads sourceJoins state (.let declaration next)))
+      (nextFact := InvariantHolds (some fun state => InPlaceAtWith fieldReads sourceJoins state next))
+      (fun checked _ evaluation => InPlaceAtWith.letStep checked keepsInPlace evaluation)
       (LocatedRecursiveWith.counted_of_withCounts nextRecursive))
+
+end ProjectionFacts
+
+/-! ### Steps with the original projection policy -/
+
+open scoped CertiLean.Runtime.InPlaceAt
+
+@[inherit_doc papWith]
+theorem pap : in_place_type% papWith :=
+  @papWith false
+
+@[inherit_doc applyWith]
+theorem apply : in_place_type% applyWith :=
+  @applyWith false
 
 end RouteStep
 

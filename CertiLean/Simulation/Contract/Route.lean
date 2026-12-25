@@ -103,6 +103,7 @@ theorem CallResultType.externType?_runtimeOp (kind : Source.Model.RuntimeTable) 
     | toInt kind => cases kind <;> decide +kernel
     | ofNatLT w => rcases w with (_ | _ | _ | _ | _) | _ | _ <;> decide +kernel
     | mixHash w => cases w <;> decide +kernel
+    | platformFlag q => cases q <;> decide +kernel
     | _ => decide +kernel
   | ip =>
     change Source.Model.IPOp at op

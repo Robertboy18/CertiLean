@@ -414,6 +414,11 @@ those functions apart, in the assumed class. Each assumption covers a whole clas
 removes it from every claim at once. Fixpoint equations of `partial` definitions, the purity of pointer equality and
 the determinism of concurrent code are never assumed.
 
+When a call works for every argument predicate, `certify` proves that stronger statement and checks
+its specialization at the original type. Choosing the predicate that is always true removes the
+argument representation requirement. The heap and callback hypotheses stay in place. Some theorem
+names still end in `_assumed` for compatibility. The report reads assumptions from their types.
+
 The assumption on the arguments of a call, `ArgumentsRepresent` (the arguments represent Lean values of the parameter
 types, [`EndToEnd/Closing/Arguments.lean`](../CertiLean/EndToEnd/Closing/Arguments.lean)), holds of compiled Lean 4.37
 code because a type-correct caller can only pass values of the parameter types in the representation of `lean.h` (a
@@ -952,6 +957,10 @@ using a layer still depends on the runtime meeting that specification.
     takes boxed unit, returns boxed 64 on LP64, and leaves memory unchanged.
     The operational proof fixes the target pointer width. Lean's opaque
     `System.Platform.getNumBits` remains platform dependent.
+  - *Platform flags* ([Platform](../CertiLean/Contract/Platform.lean)).
+    We trust that the [four platform queries](https://github.com/leanprover/lean4/blob/v4.37.0/src/runtime/platform.cpp#L19-L48)
+    take boxed unit and leave memory unchanged. The runtime and the corresponding opaque
+    Lean queries must agree on the target. The proof covers both byte results for each flag.
   - *Numbers* ([Number](../CertiLean/Contract/Number.lean),
     [NatCall](../CertiLean/Contract/Nat/Call.lean)): `lean_nat_trailing_zeros` and `lean_int_trailing_zeros`
     (`object.cpp:1736-1745`), whose count must be below 2^64, the range of the `size_t` that they return through;

@@ -7,8 +7,10 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Closing.FilledClosures
 import CertiLean.EndToEnd.Closing.Route.BuilderRuns
 import CertiLean.EndToEnd.Closing.Route.Callee
+import CertiLean.EndToEnd.Closing.Route.CellIndex
 import CertiLean.EndToEnd.Closing.Route.RunConstants
 import CertiLean.EndToEnd.Closing.Route.RunStatic
+import CertiLean.EndToEnd.Closing.Route.Platform
 import CertiLean.EndToEnd.Closing.Route.Names
 import CertiLean.Tactic.Certify.Built.Claim
 import CertiLean.Tactic.Certify.Closure.Forward
@@ -16,7 +18,9 @@ import CertiLean.Tactic.Certify.Contract.Cells
 import CertiLean.Tactic.Certify.ContractModule.Table
 import CertiLean.Tactic.Certify.Counted.Externs
 import CertiLean.Tactic.Certify.Held.Reader
+import CertiLean.Tactic.Certify.Route.SuffixClaim
 import CertiLean.Tactic.Certify.Route.Closures
+import CertiLean.Tactic.Certify.Route.Decimal
 import CertiLean.Tactic.Certify.Static.Initial
 
 /-!
@@ -464,6 +468,28 @@ def wideConstructor? (declaration : Decl .impure) : Option String := do
     scalar bytes beside reads of scalar fields, in {declaration.name}: \
     {codeText (localNames declaration code) node}"
 
+/-- The ordinary configuration has priority. Only a single body without statics,
+ordinary calls, partial applications or a decrement after a full application can
+use the second configuration. The kernel rechecks both sets of table contracts. -/
+private def splitTables? (evaluation : Evaluation) (need : RouteConfig)
+    (reads : Reads) (bodies : List (Code .impure)) : Option (List Name × List Name) := do
+  let [code] := bodies | none
+  guard (reads.isEmpty && need.drops && takesTables bodies)
+  guard ((undefinedReason? evaluation need).isSome)
+  guard ((undefinedReason? evaluation need (excludedFamilies evaluation need bodies)).isSome)
+  guard (RouteSuffix.check false false code)
+  guard (!anyNode (fun
+    | .let d _ => match d.value with
+      | .fap name _ => !CertiLean.Runtime.Primitives.tableNames.contains name
+      | _ => false
+    | _ => false) code)
+  let after := { need with drops := false }
+  let before := excludedFamilies evaluation need []
+  let excluded := excludedFamilies evaluation after bodies
+  guard ((undefinedReason? evaluation need before).isNone &&
+    (undefinedReason? evaluation after excluded).isNone)
+  return (before, excluded)
+
 /-- The module of `f` and of the requested members `roots` in `evaluation` when the route may take
 it, as the indices of its definitions with that of `f` first (`membersOf`): every requested member
 is one of them, every member with a join point has at most 16 parameters
@@ -503,7 +529,8 @@ def candidate (f : Name) (recording : Recording) (evaluation : Evaluation)
   let need := needsOf evaluation (bodiesOf declarations)
   if takesTables (bodiesOf declarations) && (undefinedReason? evaluation need).isSome then
     let excluded := excludedFamilies evaluation need (bodiesOf declarations)
-    if let some reason := undefinedReason? evaluation need excluded then throw reason
+    if let some reason := undefinedReason? evaluation need excluded then
+      unless (splitTables? evaluation need reads (bodiesOf declarations)).isSome do throw reason
   if callsObjectTag (bodiesOf declarations) && !definesSymbol evaluation ["lean_obj_tag_nat"] then
     throw "the translation unit does not define lean_obj_tag_nat"
   for declaration in declarations do
@@ -520,7 +547,8 @@ def candidate (f : Name) (recording : Recording) (evaluation : Evaluation)
         {codeText names node}"
     if need.scalars then
       if let some reason := wideConstructor? declaration then throw reason
-  unless CertiLean.Runtime.declsInPlace declarations do
+  unless CertiLean.Runtime.declsInPlace declarations ||
+      (!need.closures && CertiLean.Runtime.declsInPlaceWith true declarations) do
     throw "a member stores a scalar field of an object, or deletes an object, that the checks of the \
       module do not find exclusive"
   return members
@@ -533,11 +561,36 @@ structure InitializerRead where
   typeName : Name
   direct : Bool
 
+/-- A decimal cell reads only the registered bytes. It can run before all the
+other cells, while the memory is still the one produced by global initialization. -/
+private def decimalCell (evaluation : Evaluation) (members : List Nat) : Bool :=
+  match declarationsOf evaluation members with
+  | [d] => match d.value with
+    | .code body => d.params.isEmpty && decimalBody body
+    | _ => false
+  | _ => false
+
 /-- The module and dependencies of one initializer. -/
 structure CellModule where
   read : InitializerRead
   members : List Nat
   reads : Reads
+
+deriving instance ToExpr for Source.Model.PlatformFlag
+
+/-- Locate an opaque flag in an initializer. A hit only selects a proof rule.
+The kernel still checks both paths through the whole chain of reads. -/
+private def platform? (evaluation : Evaluation) (cells : Array CellModule) :
+    Option Source.Model.PlatformFlag :=
+  cells.findSome? fun cell => (declarationsOf evaluation cell.members).findSome? fun d => do
+    let .code code := d.value | none
+    let .let decl _ ← firstNode? (fun
+      | .let decl _ => match decl.value with
+        | .fap f _ => Source.Model.PlatformFlag.all.any (·.name == f)
+        | _ => false
+      | _ => false) code | none
+    let .fap f _ := decl.value | none
+    Source.Model.PlatformFlag.all.find? (·.name == f)
 
 /-- The modules `seen` with those of the initializers of `read` and of the cells that it reads in
 turn, each after the cells that it reads; an error with the reason when the route does not take one
@@ -548,7 +601,11 @@ partial def visitCell (recording : Recording) (evaluation : Evaluation) (seen : 
   if seen.any (·.read.name == read.name) then return seen
   let members ← match candidate read.name recording evaluation with
     | .ok members => pure members
-    | .error reason => throw s!"the initializer of {read.name}: {reason}"
+    | .error reason => do
+      let some i := evaluation.definitions.findIdx? (·.declaration.name == read.name)
+        | throw reason
+      unless decimalCell evaluation [i] do throw s!"the initializer of {read.name}: {reason}"
+      pure [i]
   let reads := readsOf recording evaluation members
   let seen ← reads.cells.foldlM (visitCell recording evaluation) seen
   return seen.push ⟨⟨read.name, read.cName, read.initName, read.typeName, false⟩, members, reads⟩
@@ -652,11 +709,14 @@ must be held initially or covered by a checked static plan. -/
 def fillable (recording : Recording) (evaluation : Evaluation) (members : List Nat) (reads : Reads)
     (moduleIndex : Name → Nat := fun _ => 0) :
     Except String (Array CellModule × Bool) := do
-  let cells ← initializationOrder recording evaluation reads moduleIndex
+  let order ← initializationOrder recording evaluation reads moduleIndex
+  let (first, later) := order.partition fun c => !c.read.direct && decimalCell evaluation c.members
+  if first.size > 1 then throw "a second decimal initializer needs preservation of its string global"
+  let cells := first ++ later
   let modules := (members :: cells.toList.map (·.members)).map (declarationsOf evaluation)
   let needs := modules.map fun declarations => needsOf evaluation (bodiesOf declarations)
   if needs.tail.any (·.closures) then
-    if cells.any (·.read.direct) ||
+    if !first.isEmpty || cells.any (·.read.direct) ||
         modules.tail.any (fun ds => closureUse (bodiesOf ds) == .applies) then
       throw "an initializer builds or applies a closure"
   let scalars := needs.any (·.scalars)
@@ -790,11 +850,23 @@ private def addInitializerFacts (hooks : Module.Hooks) (name : Name)
   addTogether hooks (name ++ `all) checks
   for (n, facts) in parts do projectFacts hooks n facts
 
+/-- Quote the targets and once cells for a joint body check just once. The
+members of the recording have definitionally equal programs, which the kernel
+checks at each use of this module in a member's proof. -/
+private def bodyModuleE (table : ContractModule.Table) (reads : Reads) (input : Expr) :
+    MetaM Expr := do
+  let programM := mkApp (mkConst ``Closing.Input.program) input
+  let targetsM ← mkListLit (mkApp2 (mkConst ``CallTarget) programM table.functionsE)
+    (table.targets programM)
+  return mkApp5 (mkConst ``BodyModule.mk) programM table.functionsE targetsM table.staticsE
+    (← mkListLit (mkApp (mkConst ``OnceTarget) programM)
+      (← reads.cells.mapM fun read => Once.targetE input read))
+
 /-- Prepare the closed body proof in its local world context. A single check adds the
 theorem here. For a joint check, return the statement and proof to the caller instead. -/
 private def withBodyReady {α : Type} (add : Name → Expr → Expr → String → TermElabM α)
     (plan : ContractModule.Plan) (table : ContractModule.Table)
-    (reads : Reads) (needE excludedE : Expr) (externs smallTags : Bool) (use : ClosureUse)
+    (reads : Reads) (moduleE needE excludedE : Expr) (externs smallTags : Bool) (use : ClosureUse)
     (member : Module.Member) (declaration : Decl .impure) (code : Code .impure) :
     TermElabM α := do
   let names := localNames declaration code
@@ -805,11 +877,6 @@ private def withBodyReady {α : Type} (add : Name → Expr → Expr → String �
   let programM := mkApp (mkConst ``Closing.Input.program) member.input
   let certificateM := mkApp (mkConst ``Closing.Input.programCertificate) member.input
   let declarationM := mkApp (mkConst ``Closing.Input.declaration) member.input
-  let targetsM ← mkListLit (mkApp2 (mkConst ``CallTarget) programM table.functionsE)
-    (table.targets programM)
-  let moduleE := mkApp5 (mkConst ``BodyModule.mk) programM table.functionsE targetsM table.staticsE
-    (← mkListLit (mkApp (mkConst ``OnceTarget) programM)
-      (← reads.cells.mapM fun read => Once.targetE member.input read))
   let joinsE := mkApp (mkConst ``EndToEnd.joinsOf) declarationM
   let tailsE := mkConst ``Bool.true
   let declarationType := mkApp (mkConst ``Decl) (mkConst ``Purity.impure)
@@ -847,26 +914,32 @@ private def withBodyReady {α : Type} (add : Name → Expr → Expr → String �
       let scalarsE := switch ``RouteNeeds.scalars
       let closuresE := toExpr use.any
       let funDeclType := mkApp (mkConst ``FunDecl) (mkConst ``Purity.impure)
-      let checkOf (witnessE envE codeE : Expr) : MetaM Expr := mkAppM ``RouteWitness.check
-        #[profileE, moduleE, plan.declarationsE, calleeE, tailsE, joinsE, dropsE, tagsE, scalarsE,
-          closuresE, excludedE, checkedE, witnessE, envE, codeE]
-      let check ← checkOf (← witnessExpr witness) (← mkListLit funDeclType []) codeE
+      let args := #[programM, runtimeE, idsE, plan.primitivesE, table.functionsE, profileE,
+        moduleE, plan.declarationsE, calleeE, tailsE, joinsE, dropsE, tagsE, scalarsE, closuresE,
+        excludedE, checkedE]
+      let checkOf (witnessE envE codeE : Expr) :=
+        mkAppN (mkConst ``RouteWitness.check) (#[profileArguments[3]!] ++ args ++ #[witnessE, envE, codeE])
+      let witnessE ← witnessExpr witness
+      let envE ← mkListLit funDeclType []
       let type ← mkAppM ``RouteBodyReady
         #[certificateM, programM, runtimeE, idsE, plan.declarationsE, plan.primitivesE,
           table.functionsE, calleeE, table.staticsE, table.cellsE, tailsE, joinsE, dropsE, tagsE,
           scalarsE, closuresE, excludedE, checkedE, mkConst ``JoinEnv.empty, codeE]
-      let goal ← mkFreshExprMVar type
-      Body.applyWith goal.mvarId! ``RouteWitness.check_sound
-        #[← mkExpectedTypeHint RunCheck.trueRefl (← mkEq check (mkConst ``Bool.true))]
+      -- The first eight arguments of RouteBodyReady describe the program
+      -- certificate. Supply them directly to check_sound instead of unifying
+      -- every projection of the same call table again for each member.
+      let certificate := type.getAppArgs.extract 0 8
+      let proof := mkAppN (mkConst ``RouteWitness.check_sound)
+        (certificate ++ args ++ #[witnessE, envE, codeE, RunCheck.trueRefl])
       let type ← mkForallFVars worlds type
-      let value ← mkLambdaFVars worlds (← instantiateMVars goal)
+      let value ← mkLambdaFVars worlds proof
       -- The kernel reduces the check when it checks the proof. Only repeat it for diagnostics.
       let action := add member.bodyReady type value
         s!"The body of `{member.name}` passes the check of the counted route at every entry world and \
           entry heap{depths} (`RouteWitness.check`, evaluated by the kernel): each node is one that \
           the route simulates (`RouteBodyReady`)."
       attemptOr (limits := false) action fun error => do
-        if ← Body.kernelTrue check then throw error
+        if ← Body.kernelTrue (checkOf witnessE envE codeE) then throw error
         let quoted (code : Code .impure) : MetaM Expr := do
           match Quote.quoteCode code with
           | .ok codeE => return codeE
@@ -875,7 +948,7 @@ private def withBodyReady {α : Type} (add : Name → Expr → Expr → String �
             MetaM Bool := do
           let envE ← mkListLit funDeclType
             (← env.mapM fun declaration => return (← quoted (.jp declaration code)).getAppArgs[1]!)
-          Body.kernelTrue (← checkOf (← witnessExpr single) envE (← quoted code))
+          Body.kernelTrue (checkOf (← witnessExpr single) envE (← quoted code))
         let nodes ← rejectedNodes accepts witness [] code
         throwError "the check of the counted route rejects in the body of {member.name}: \
           {"; ".intercalate (nodes.map (codeText names))}"
@@ -892,7 +965,8 @@ def addBodyReady (hooks : Module.Hooks) (plan : ContractModule.Plan) (table : Co
     (member : Module.Member) (declaration : Decl .impure) (code : Code .impure) :
     TermElabM Unit := do
   withBodyReady (fun n t v d => discard <| hooks.addTheorem n t v d)
-    plan table reads needE excludedE externs smallTags use member declaration code
+    plan table reads (← bodyModuleE table reads member.input) needE excludedE externs smallTags use
+    member declaration code
 
 /-- The premise `callees` of `routeTablesModuleCallRefinesOver`,
 `routeBuiltModuleCallRefines` and
@@ -964,6 +1038,8 @@ these tables and the values (the declarations, the function, the declaration and
 runtime and the projection identifiers of the claim, and what the claim says of closures. -/
 structure ModuleClaim where
   ns : Name
+  /-- Slice proofs shared by every initializer in the recording. -/
+  selection : ContractModule.ProgramSelection
   first : Module.Member
   inputs : List Expr
   membersE : Expr
@@ -995,7 +1071,7 @@ def codesText : String := "at every code map with the pointers of the program (`
 
 /-- Prepare member inputs and independent entry checks for one module. -/
 private def prepareEntries (hooks : Module.Hooks) (context : Module.Context)
-    (recording : Recording) (ns : Name) (inputE : Expr) :
+    (ns : Name) (inputE : Expr) (previous? : Option Module.Member := none) :
     TermElabM (Array Module.Member × Array Fact) := do
   let { f, evaluation, .. } := context
   let some index := context.members.head? | throwError "no definition of {f}"
@@ -1003,32 +1079,90 @@ private def prepareEntries (hooks : Module.Hooks) (context : Module.Context)
   let mut members : Array Module.Member := #[]
   let mut entries := #[]
   let sameRecord ← mkEqRefl context.recordE
-  -- The trie has a fixed cost on small tables. At 128 local names its
-  -- measured kernel cost is already about a fifth lower than the list test.
-  let locals := recording.internalized.locals
-  let check := if locals.letDecls.length + locals.params.length + locals.funDecls.length ≥ 128
-    then ``Closing.Input.of_indexedChecks else ``Closing.Input.of_routeChecksWith
   for j in context.members do
     let some definition := evaluation.definitions[j]? | throwError "no definition {j}"
     let name := definition.declaration.name
     let memberNs := if j == index then ns else ns ++ `callee ++ name
     let input ← if j == index then pure inputE else addInput hooks context memberNs name j
     let ready := memberNs ++ `ready
-    entries := entries.push (ready, mkApp (mkConst ``Closing.Input.RouteCalleeReady) input,
-      (mkAppN (mkConst check)
-        #[input, inputE, sameRecord, context.evaluationBits, context.evaluationBitsEq, RunCheck.trueRefl]),
+    let proof := match previous? with
+      | some previous =>
+        mkAppN (mkConst ``Closing.Input.of_checkedRecording) #[input, previous.input,
+          sameRecord, context.evaluationBits, context.evaluationBitsEq, previous.ready, RunCheck.trueRefl]
+      | none =>
+        mkAppN (mkConst ``Closing.Input.of_indexedChecks)
+          #[input, inputE, sameRecord, context.evaluationBits, context.evaluationBitsEq, RunCheck.trueRefl]
+    entries := entries.push (ready, mkApp (mkConst ``Closing.Input.RouteCalleeReady) input, proof,
       s!"The body of `{name}` passes the entry checks of a callee of the counted route \
         (`Closing.Input.routeChecksWith`).")
     members := members.push
       { name, input, ready := mkConst ready, bodyReady := memberNs ++ `body_ready }
   return (members, entries)
 
+/-- Check an isolated body whose direct calls are all in a suffix without decrements.
+The earlier table certificate has no uses of an excluded family. Both certificates
+share the definition checks, with a fresh absence check under the second tie. -/
+private def certifySuffix (hooks : Module.Hooks) (context : Module.Context)
+    (ns : Name) (inputE : Expr) (need : RouteConfig) (smallTags : Bool)
+    (before excluded : List Name) : TermElabM Unit := do
+  let (members, entries) ← prepareEntries hooks context ns inputE
+  let #[member] := members | throwError "a split proof requires one body"
+  let [decl] := declarationsOf context.evaluation context.members
+    | throwError "no single declaration for the split proof"
+  let .code code := decl.value | throwError "no body for the split proof"
+  addTogether hooks (ns ++ `entries_ready) entries
+  let witness ← match witness ((Reads.mk #[] []).node? fun _ => none) decl.name
+      (localNames decl code) code with
+    | .ok found => pure found
+    | .error reason => throwError "{decl.name}: {reason}"
+  let program := mkConst (ns ++ `program)
+  let needE := needsExpr need
+  let afterE := needsExpr { need with drops := false }
+  let beforeE ← mkListLit (mkConst ``Name) (before.map toExpr)
+  let excludedE ← mkListLit (mkConst ``Name) (excluded.map toExpr)
+  let nodup ← mkAppOptM ``EmitC.Program.Certificate.definitionNamesNodup
+    #[none, none, none, none, none, none, none, none,
+      mkApp (mkConst ``Closing.Input.programCertificate) inputE]
+  let early ← tablesDefined context.evaluation needE inputE program nodup beforeE
+  let late := mkAppN (mkConst ``TablesDefined.restrict)
+    #[needE, program, beforeE, early, afterE, excludedE, falseE]
+  let args := #[inputE, member.ready, needE, toExpr smallTags, beforeE, excludedE,
+    ← witnessExpr witness]
+  let checked ← withWorlds (if need.closures then .applies else .none) fun worlds => do
+    let depth := if need.closures then mkApp (mkConst ``Nat.succ) worlds[0]! else mkNatLit 0
+    let check ← mkLambdaFVars (worlds.extract (worlds.size - 2) worlds.size) RunCheck.trueRefl
+    let proof := mkAppN (mkConst ``Suffix.Checked.mk)
+      (args ++ #[depth, RunCheck.trueRefl, early, late, RunCheck.trueRefl, RunCheck.trueRefl,
+        RunCheck.trueRefl, RunCheck.trueRefl, check])
+    mkLambdaFVars (worlds.extract 0 (worlds.size - 2)) proof
+  discard <| hooks.addTheorem member.bodyReady (← inferType checked) checked
+    s!"The kernel checks both table contracts and the control flow of `{decl.name}` \
+      (`RouteSuffix.check`, `RouteWitness.check`)."
+  let proof := if need.closures then
+      mkAppN (mkConst ``Suffix.Checked.closures) (args.push (mkConst member.bodyReady))
+    else mkAppN (mkConst ``Suffix.Checked.header) (args ++ #[mkConst member.bodyReady, falseE])
+  let callbacks := if need.closures then
+      " and the calls of closures satisfy RouteForeignClosuresAt at their depth" else ""
+  discard <| hooks.addTheorem (ns ++ `refines) (← inferType proof) proof
+    s!"The emitted function refines `{decl.name}` when the caller satisfies the counted tie{callbacks}. \
+      The tie at return omits the release switch. Full applications use the standard tables."
+  unless need.scalars do
+    let claim := ns ++ `refines
+    let rule := if need.closures then ``HeaderSuffixClosuresRefines.reachedRuns
+      else ``HeaderSuffixRefines.reachedRuns
+    let result ← mkAppOptM rule (#[some needE, none, none, none, none, none] ++
+      (if need.closures then #[none] else #[]) ++ #[some falseE, some (mkConst claim)])
+    let reached := claim.appendAfter "_reached"
+    discard <| hooks.addTheorem reached (← instantiateMVars (← inferType result)) result
+      s!"The claim for `{decl.name}` from reached memories. The entry tie follows from the \
+        construction of the memory{callbacks}."
+
 /-- The body checks precede the module theorem, so several modules may share the reductions
 of their common program. Keep the individual checks for failure diagnostics. -/
 private structure PendingModule where
   bodies : Array Fact
   individually : TermElabM Unit
-  finish : TermElabM ModuleClaim
+  finish : TermElabM (ModuleClaim × Fact)
 
 /-- Check the independent bodies together, retaining the diagnostic of each rejected node. -/
 private def checkBodies (hooks : Module.Hooks) (name : Name) (pending : Array PendingModule) :
@@ -1047,7 +1181,8 @@ tables of standard externs when `externs` holds and with a `cases` that reads on
 that builds closures and applies none `HeaderRouteBuiltModuleCallRefines`, and for one that
 applies closures `HeaderRouteClosuresModuleCallRefines`, both at every value of the once cells when
 `tables` holds. It throws at the first node that the route does not take. -/
-private def prepareModule (shared : Option Name) (members : Array Module.Member)
+private def prepareModule (shared : Option (Name × ContractModule.ProgramSelection))
+    (members : Array Module.Member)
     (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
     (ns : Name) (inputE : Expr) (need : RouteConfig) (tables externs smallTags : Bool) :
     TermElabM PendingModule := do
@@ -1097,7 +1232,7 @@ private def prepareModule (shared : Option Name) (members : Array Module.Member)
     absExternal := callsNatAbs bodies
     callsNatToInt := bodies.any (anyNode fun node => (Calls.natToIntCallee? node).isSome)
     statics := reads.statics, reads := reads.cells, tables }
-  let table ← ContractModule.table request plan
+  let (table, selection) ← ContractModule.tableWithSelection request plan (shared.map Prod.snd)
   let needE := needsExpr need
   let excluded := if externs && (undefinedReason? evaluation need).isSome then
     excludedFamilies evaluation need bodies else []
@@ -1107,17 +1242,22 @@ private def prepareModule (shared : Option Name) (members : Array Module.Member)
   let individually : TermElabM Unit := do
     for (member, declaration, code) in jobs do
       addBodyReady hooks plan table reads needE excludedE externs smallTags use member declaration code
-  let facts ← if shared.isNone && members.size == 1 then pure [] else
+  let facts ← if shared.isNone && members.size == 1 then pure [] else do
+    let moduleE ← bodyModuleE table reads first.input
     jobs.mapM fun (member, declaration, code) =>
-    withBodyReady (fun n t v d => pure (n, t, v, d))
-      plan table reads needE excludedE externs smallTags use member declaration code
+      withBodyReady (fun n t v d => pure (n, t, v, d))
+        plan table reads moduleE needE excludedE externs smallTags use member declaration code
   return ⟨facts.toArray, individually, (do
   -- The arguments of the claim theorem.
   let claimTheorem := match use with
     | .builds => ``Closing.Input.routeBuiltModuleCallRefines
     | .applies => ``Closing.Input.routeClosuresModuleCallRefines
-    | .none => if tables then ``Closing.Input.routeTablesModuleCallRefinesOver
-      else ``Closing.Input.routeModuleCallRefinesOver
+    | .none =>
+      if CertiLean.Runtime.declsInPlace declarations then
+        if tables then ``Closing.Input.routeTablesModuleCallRefinesOver
+        else ``Closing.Input.routeModuleCallRefinesOver
+      else if tables then ``Closing.Input.routeTablesModuleCallRefinesOverFields
+      else ``Closing.Input.routeModuleCallRefinesOverFields
   let claimType ← inferType (mkConst claimTheorem)
   let entryOf (member : Module.Member) : Expr :=
     mkApp2 (mkConst ``Closing.Input.RouteCalleeReady.toCalleeEntryReady) member.input member.ready
@@ -1151,11 +1291,11 @@ private def prepareModule (shared : Option Name) (members : Array Module.Member)
       -- checked definitions, rechecking exclusions when the switches differ.
       let env ← getEnv
       let checked? : Option Expr := do
-        let info ← env.find? (← shared)
+        let info ← env.find? (← shared).1
         let_expr ExternsReady switches program _ _ omitNames := info.type | none
         let known := mkAppN (mkConst ``ExternsReady.defined) (info.type.getAppArgs.push (mkConst info.name))
         if switches == needE && omitNames == excludedE then return known
-        return mkAppN (mkConst ``TablesDefined.restrict)
+        return mkAppN (mkConst ``TablesDefined.recheck)
           #[switches, program, omitNames, known, needE, excludedE, falseE]
       let defined ← match checked? with
         | some proof => pure proof
@@ -1250,7 +1390,6 @@ private def prepareModule (shared : Option Name) (members : Array Module.Member)
     arithmetic of `lean.h`{if externs then " and of the tables of standard externs" else ""}\
     {if smallTags then smallTagsText else ""}"
   let switches := #[externsE, smallTagsE]
-  let mut closures : Array Expr := #[]
   -- For every map `values` of the closed terms to source values and every proof `typed` of their
   -- types.
   let atValues (body : Expr → Expr → MetaM (Expr × Expr)) : MetaM (Expr × Expr) := do
@@ -1259,7 +1398,7 @@ private def prepareModule (shared : Option Name) (members : Array Module.Member)
     withLocalDeclD `typed typedType fun typed => do
       let (type, proof) ← body values typed
       return (← mkForallFVars #[values, typed] type, ← mkLambdaFVars #[values, typed] proof)
-  if use.any then
+  let (closures, fact) ← if use.any then do
     let applies := use == .applies
     -- The claim and its proof, at a map of values and a proof of their types.
     let claim := if applies then ``HeaderRouteClosuresModuleCallRefines
@@ -1279,7 +1418,7 @@ private def prepareModule (shared : Option Name) (members : Array Module.Member)
         (← ContractModule.binderAt claimType (arguments.push values))
       claimOf values (← Module.forallMem typed.bindingDomain! typed [])
     let stated := type.getForallBody.getAppArgs
-    closures := #[stated[2]!, globalsE] ++ (if applies then #[stated[8]!] else #[])
+    let closures := #[stated[2]!, globalsE] ++ (if applies then #[stated[8]!] else #[])
     let foreignText := if built.isEmpty then "every closure" else
       s!"every closure of a function other than {built} (these are partially applied here, and the \
         calls of their closures are runs of their bodies)"
@@ -1294,38 +1433,39 @@ private def prepareModule (shared : Option Name) (members : Array Module.Member)
         the closure misses (`MatchedApplyClosure`): the claim says nothing about a run with fewer \
         or more"
       else s!"where a body builds closures and none applies one: {codesText}{othersText}"
-    discard <| hooks.addTheorem refines type proof s!"{summary}, {closuresText} \
-      (`EndToEnd.{claim.getString!}`)."
-  else if tables then
+    pure (closures, (refines, type, proof, s!"{summary}, {closuresText} \
+      (`EndToEnd.{claim.getString!}`)."))
+  else if tables then do
     let (type, proof) ← atValues fun values typed =>
       return (mkAppN (mkConst ``HeaderRouteTablesModuleCallRefines)
           (#[needE, programE, membersE, table.staticsE, table.cellsE, values] ++ claimArguments ++
             switches),
         mkAppN (mkConst claimTheorem) (arguments ++ #[values, typed] ++ memberArguments))
-    discard <| hooks.addTheorem refines type proof
+    pure (#[], (refines, type, proof,
       s!"{summary}, over the values `value` of its closed terms, from the callers whose memory has \
         the ground statics placed and the once cells filled with these values \
-        (`EndToEnd.HeaderRouteTablesModuleCallRefines`)."
+        (`EndToEnd.HeaderRouteTablesModuleCallRefines`)."))
   else
     let type := mkAppN (mkConst ``HeaderRouteModuleCallRefines)
       (#[needE, programE] ++ claimArguments ++ switches)
-    discard <| hooks.addTheorem refines type
-      (mkAppN (mkConst claimTheorem) (arguments ++ memberArguments))
-      s!"{summary} (`EndToEnd.HeaderRouteModuleCallRefines`)."
-  return { ns, first, inputs, membersE, staticsE := table.staticsE, cellsE := table.cellsE,
-           claim := claimArguments, baseE, idsE, externsE, smallTagsE, memE := mem,
-           isCodeE := value, use, closures })⟩
+    pure (#[], (refines, type, mkAppN (mkConst claimTheorem) (arguments ++ memberArguments),
+      s!"{summary} (`EndToEnd.HeaderRouteModuleCallRefines`)."))
+  return ({ ns, selection, first, inputs, membersE, staticsE := table.staticsE, cellsE := table.cellsE,
+            claim := claimArguments, baseE, idsE, externsE, smallTagsE, memE := mem,
+            isCodeE := value, use, closures }, fact))⟩
 
 /-- Check a module on its own, including its table definitions. Initializers
 can then reuse the checked definitions from this module. -/
 def certifyModule (hooks : Module.Hooks) (context : Module.Context) (recording : Recording)
     (ns : Name) (inputE : Expr) (need : RouteConfig) (tables externs smallTags : Bool) :
     TermElabM ModuleClaim := do
-  let (members, entries) ← prepareEntries hooks context recording ns inputE
+  let (members, entries) ← prepareEntries hooks context ns inputE
   addTogether hooks (ns ++ `entries_ready) entries
   let pending ← prepareModule none members hooks context recording ns inputE need tables externs smallTags
   checkBodies hooks (ns ++ `bodies_ready) #[pending]
-  pending.finish
+  let (claim, n, t, proof, doc) ← pending.finish
+  discard <| hooks.addTheorem n t proof doc
+  return claim
 
 /-- The number of nodes of `code`, in join bodies and arms too, which bounds the walk of
 `delFreeCheck`. -/
@@ -1439,13 +1579,30 @@ def addBuilt (hooks : Module.Hooks) (refines : Name) (tables : Bool) : TermElabM
       parts of an object are asked and which layouts are left out."
 
 /-- A closure in a ground object requires the actual code pointers even when
-the initializer only reads it. Direct constants have a different publication protocol. -/
+the initializer only reads it. Direct constants require the ordered publication protocol. -/
 private def staticCodes (evaluation : Evaluation) (recording : Recording)
     (reads : Reads) (cells : Array CellModule) : Bool :=
-  !cells.any (·.read.direct) && (cells.any (fun c => !c.reads.statics.isEmpty) ||
+  (cells.any (fun c => !c.reads.statics.isEmpty) ||
     !reads.statics.isEmpty) &&
     (StaticInitial.plan evaluation recording (groundOf reads cells)).toOption.any
       (fun plan => !plan.functions.isEmpty)
+
+/-- Check the slots against the actual lowered definitions and prove both
+distinctness conditions. A short table is cheaper to check directly. -/
+private def checkCellTable (rule : Expr) (before : Array Expr) (after : Array Expr)
+    (size : Nat) : MetaM (Array Expr) := do
+  let defined ← if size < 8 then pure RunCheck.trueRefl else do
+    let some (_, check, _) := (← ContractModule.binderAt rule before).eq?
+      | throwError "expected a cell definition check"
+    let_expr OnceStatics.cellsDefinedCheck definitions cells chunk := check
+      | throwError "unexpected cell check{indentExpr check}"
+    pure <| mkApp4 (mkConst ``OnceStatics.of_indexedCells) definitions cells chunk RunCheck.trueRefl
+  let args := before.push defined ++ after
+  let args := args.push (← mkDecideProof (← ContractModule.binderAt rule args))
+  let needed ← ContractModule.binderAt rule args
+  if size < 8 then return args.push (← mkDecideProof needed)
+  let_expr List.Nodup _ ids := needed | throwError "expected distinct identifiers"
+  return args.push (mkApp2 (mkConst ``OnceStatics.distinctIdentifiers) ids RunCheck.trueRefl)
 
 /-- Prove `ns.refines_initial_cells` from the reader and each initializer.
 The reader may use fewer components of the invariant than its initializers.
@@ -1467,6 +1624,7 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
   -- Entry checks must exist before the body checks refer to them.
   let mut prepared := #[]
   let mut entriesToCheck := #[]
+  let mut decimal? : Option (Name × Expr) := none
   for cell in cells do
     let c := cell.read.name
     let scope := ns ++ `initAt ++ c ++ `certified
@@ -1474,7 +1632,10 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
     let cellContext := { context with f := c, members := cell.members }
     let cellInputE ← addInput hooks context scope c index
     addAliases hooks scope c cellInputE
-    let (members, checks) ← prepareEntries hooks cellContext recording scope cellInputE
+    if !cell.read.direct && decimalCell evaluation cell.members then
+      decimal? := some (scope, cellInputE)
+      continue
+    let (members, checks) ← prepareEntries hooks cellContext scope cellInputE (some main.first)
     prepared := prepared.push (cellContext, scope, cellInputE, members)
     entriesToCheck := entriesToCheck.push (scope ++ `entries_ready, checks)
   -- Shared checks belong to the reader, like its other initializer proofs.
@@ -1482,13 +1643,16 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
   let first := (prepared[0]?.map (·.2.1)).getD main.ns
   let pending ← prepared.mapM fun (cellContext, scope, cellInputE, members) => do
     let shared := (if !reuse || scope == first then main.ns else first) ++ `externs_ready
-    let module ← prepareModule (some shared) members hooks cellContext recording scope cellInputE need true
-      externs (takesDefaults (declarationsOf evaluation cellContext.members))
+    let module ← prepareModule (some (shared, main.selection)) members hooks cellContext recording
+      scope cellInputE need true externs (takesDefaults (declarationsOf evaluation cellContext.members))
     return module
   let bodies := prepared.zipWith (fun row m => (row.2.1 ++ `bodies_ready, m.bodies)) pending
   attemptOr (limits := false) (addInitializerFacts hooks (ns ++ `init.bodies) bodies)
     fun _ => pending.forM (·.individually)
-  let claims ← pending.mapM (·.finish)
+  -- Each initializer has its own externs proof. Check its final refinement
+  -- jointly with the other refinements over the very same program.
+  let (claims, refinements) := (← pending.mapM (·.finish)).unzip
+  addTogether hooks (ns ++ `init.refinements) refinements
   -- An additional reader has its own header under `again`, but callers of
   -- its public theorem also use the initializer tables by name. Define each
   -- table there directly unless the first reader already owns that name.
@@ -1504,7 +1668,8 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
   let ground := groundOf reads cells
   let direct := cells.filter (·.read.direct)
   let count := direct.size
-  let mixed := direct.any fun c => !c.reads.cells.isEmpty
+  let decimal := decimal?.isSome
+  let mixed := decimal || direct.any fun c => !c.reads.cells.isEmpty
   let statics := ground ++ direct.map fun cell => (cell.read.name, cell.read.cName)
   let inputs := claims.foldl (init := main.inputs) fun inputs claim => inputs ++ claim.inputs
   let membersE ← addTable `once_members (← mkListLit inputType inputs)
@@ -1519,10 +1684,20 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
     let state := if read.direct then slot else Once.identifierE (read.cName ++ "_once")
     mkAppM ``Prod.mk #[toExpr read.name, ← mkAppM ``Prod.mk #[typeE read,
       ← mkAppM ``Prod.mk #[slot, state]]]
-  let units := (entries.zip claims.toList).map fun (entry, claim) =>
+  let entriesOfModules := if decimal then entries.drop 1 else entries
+  let units := (entriesOfModules.zip claims.toList).map fun (entry, claim) =>
     mkAppN (mkConst ``CellUnit.mk)
       #[entry, claim.claim[3]!, claim.claim[0]!, claim.staticsE, claim.cellsE, claim.externsE,
         claim.smallTagsE]
+  let units ← if let some (_, input) := decimal? then do
+      let declaration := mkApp (mkConst ``Closing.Input.declaration) input
+      let first := mkAppN (mkConst ``CellUnit.mk)
+        #[entries[0]!, mkApp (mkConst ``Closing.Input.code) input,
+          ← mkListLit (← inferType declaration) [declaration],
+          ← mkListLit (mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Name)
+            (mkConst ``Clight.Ident)) [], ← mkListLit Once.cellType [], toExpr false, toExpr false]
+      pure (first :: units)
+    else pure units
   let paired := cellReads.zip units
   let constantsE ← if count == 0 then mkListLit unitType [] else
     addTable `direct_units (← mkListLit unitType ((paired.filter (·.1.direct)).map Prod.snd))
@@ -1533,6 +1708,7 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
       each after the initializers of the cells that it reads: the closed term with its slot and its \
       cell, its body, its module and the closed terms that they read."
   let builders := claims.any (·.use == .builds) || staticCodes evaluation recording reads cells
+  if builders && decimal then throwError "decimal startup needs a closure-free initial heap"
   let program := mkConst (ns ++ `program)
   -- A closure reader states its claim at the module context. The other
   -- readers can use the context at the entry declaration.
@@ -1592,17 +1768,39 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
   let mut offset := main.inputs.length
   let mut ready : Array Name := #[]
   let mut withins : Array Expr := #[]
-  for ((cell, claim), i) in (cells.zip claims).zipIdx do
+  for (cell, i) in cells.zipIdx do
     let c := cell.read.name
     let initE := Once.identifierE cell.read.initName
     let init := EmitC.LP64ClightContext.sourceIdentifier cell.read.initName
     let some index := evaluation.lowered.definitions.findIdx? (·.1 == init)
       | throwError "no function {cell.read.initName}"
-    let (ownDeclarationsE, functionE, declarationE) :=
-      (claim.claim[0]!, claim.claim[1]!, claim.claim[2]!)
+    let initial? := if i == 0 then decimal? else none
+    let claim? := claims[i - decimal.toNat]?
+    let functionE ← match initial?, claim? with
+      | some (_, input), _ => pure (mkApp (mkConst ``Closing.Input.function) input)
+      | _, some claim => pure claim.claim[1]!
+      | _, _ => throwError "no initializer for {c}"
     let definitionE := mkApp4 (mkConst ``Prod.mk [.zero, .zero]) identifierType
       (mkConst ``Clight.GlobDef) initE (mkApp (mkConst ``Clight.GlobDef.function)
         (mkApp (mkConst ``Clight.Fundef.internal) functionE))
+    let listedE := rfl (optional pairType) (some' pairType (pairE c initE))
+    let definedE := rfl (optional globType) (some' globType definitionE)
+    if let some (scope, input) := initial? then
+      let unit := units[i]!
+      let same ← mkAppM ``And.intro #[rfl (mkConst ``Name) (toExpr c),
+        ← mkAppM ``And.intro #[rfl (mkConst ``Lean.Expr) (typeE cell.read),
+          ← mkAppM ``And.intro #[← mkEqRefl (mkApp (mkConst ``CellUnit.code) unit),
+            ← mkEqRefl (mkApp (mkConst ``CellUnit.calls) unit)]]]
+      let step := mkAppN (mkConst ``DecimalStart.checked)
+        #[input, initsE, unit, initE, mkRawNatLit index, listedE, definedE, trueE, parametersE, same, trueE]
+      let proof := mkApp step (← mkDecideProof (← ContractModule.binderAt (← inferType step) #[]))
+      let name := scope ++ `cell_ready
+      discard <| hooks.addTheorem name (← inferType proof) proof
+        s!"The initializer of `{c}` reads its decimal string from the initialized globals."
+      ready := ready.push name
+      continue
+    let some claim := claim? | throwError "no initializer for {c}"
+    let (ownDeclarationsE, declarationE) := (claim.claim[0]!, claim.claim[2]!)
     let earlier := if mixed then (cellReads.take i).countP (·.direct) else min count i
     let available ← if count == 0 then pure staticsE else
       Statics.staticsExpr (statics.extract 0 (ground.size + earlier))
@@ -1616,8 +1814,6 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
     let fuel := (bodiesOf (declarationsOf evaluation cell.members)).foldl (init := 1)
       fun count body => count + nodeCount body
     let within ← withinE claim cell.reads offset available filledE
-    let listedE := rfl (optional pairType) (some' pairType (pairE c initE))
-    let definedE := rfl (optional globType) (some' globType definitionE)
     let proof ← if builders then atCodes fun other => do
       let codes := mkApp3 (mkConst ``codePointerMap) program contextE other
       let ref := mkConst (claim.ns ++ `refines)
@@ -1650,8 +1846,10 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
     ready.foldrM (init := mkConst ``True.intro) fun name later =>
       mkAppM ``And.intro #[mkApp (mkConst name) other, later]
   else atEntry fun entry entryHeap => do
-    let chain (names : Array Name) := names.foldrM (init := mkConst ``True.intro) fun name later =>
-      mkAppM ``And.intro #[mkApp2 (mkConst name) entry entryHeap, later]
+    let chain (names : Array Name) := names.foldrM (init := mkConst ``True.intro) fun name later => do
+      let step := if decimal && some name == ready[0]? then mkConst name else
+        mkApp2 (mkConst name) entry entryHeap
+      mkAppM ``And.intro #[step, later]
     if mixed || count == 0 then chain ready else
       mkAppM ``And.intro #[← chain (ready.extract 0 count), ← chain (ready.extract count ready.size)]
   let items := (evaluation.fileUnit Config.lp64InlineClosure).items
@@ -1690,7 +1888,7 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
   -- Marking a list visits each cons and its head, then the final nil.
   -- Even a 128-element table therefore needs more than 256 visits.
   let walkFuel := mkRawNatLit 512
-  let allUnits ← if mixed then mkListLit unitType units
+  let allUnits ← if mixed || (builders && count != 0) then mkListLit unitType units
     else if count == 0 then pure unitsE else mkAppM ``List.append #[constantsE, unitsE]
   let makePlan : TermElabM (Expr × Expr) := do
     let .ok plan := StaticInitial.plan evaluation recording ground
@@ -1702,6 +1900,10 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
       #[itemsE, toExpr plan.positions, toExpr plan.splits, toExpr plan.functions])
   let allCellsE := mkApp4 (mkConst ``List.map [.zero, .zero]) unitType Once.cellType
     (mkConst ``CellUnit.cell) unitsE
+  let order := paired.foldr (init := mkConst ``InitializerOrder.done) fun (read, unit) rest =>
+    mkApp2 (mkConst (if read.direct then ``InitializerOrder.assign else ``InitializerOrder.fill))
+      unit rest
+  let tableE := rfl (mkApp (mkConst ``List [0]) pairType) staticsE
   if builders then
     let (itemsE, plan) ← makePlan
     let planE ← addTable `initializer_plan plan
@@ -1723,17 +1925,33 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
         mkAppN (mkConst ``ReaderAtCodes.Ready.atFilled)
           (#[atCodes, reader, program, contextE, main.idsE, main.cellsE, readyReader, scalarsE] ++ storage)
       else readyReader
-    let rule := mkConst ``BuilderRuns.checked
-    let mut args := #[needE, main.baseE, inputE, main.idsE, planE, namesE, sound, contextE, named, trueE,
-      membersE, trueE, unitsE, trueE, trueE]
-    for _ in [0:2] do
-      args := args.push (← mkDecideProof (← ContractModule.binderAt (← inferType rule) args))
+    let rule := mkConst (if count == 0 then ``BuilderRuns.checked else ``OrderedBuilderRuns.checked)
+    let mut args := #[needE, main.baseE, inputE, main.idsE, planE, namesE, sound, contextE, named, trueE]
+    if count == 0 then
+      args := args ++ #[membersE, trueE, unitsE]
+    else
+      args := args ++ #[staticsE, tableE, membersE, trueE, allUnits, order, ← mkEqRefl allUnits,
+        trueE, trueE]
+    args ← checkCellTable (← inferType rule) args (if count == 0 then #[trueE] else #[]) once.length
+    let replay := if count == 0 then #[aritiesE, readyE, trueE] else #[readyE, walkFuel]
+    let available ← if count == 0 then pure staticsE else Statics.staticsExpr statics
     let proof := mkAppN rule (args ++ #[mkApp (mkConst ``RouteNeeds.filled_marksAll) scalarsE,
-      initsE, declarationsE, aritiesE, readyE, trueE, main.membersE, main.staticsE, main.cellsE,
-      ← withinE main reads 0 staticsE allCellsE, scalarsE, same, atCodes, checked])
-    discard <| hooks.addTheorem (ns ++ `refines_initial_cells) (← inferType proof) proof
-      "The once initializers publish their results at the program code pointers before the reader runs."
-    return pure ()
+      initsE, declarationsE] ++ replay ++ #[main.membersE, main.staticsE, main.cellsE,
+      ← withinE main reads 0 available allCellsE, scalarsE, same, atCodes, checked])
+    let save (complete : Expr) : TermElabM Unit := do
+      discard <| hooks.addTheorem (ns ++ `refines_initial_cells) (← inferType complete) complete
+        "The initializers publish their results at the program code pointers before the reader runs."
+    if count == 0 then
+      save proof
+      return pure ()
+    -- As for ordinary ordered runs, check the C certificates first, then the source
+    -- execution. The final claim is available only after successful replay.
+    let name := ns ++ `initializer_runs
+    discard <| hooks.addTheorem name (← inferType proof) proof
+      "Given the successful source replay, the initializer calls and stores establish the reader."
+    return do
+      discard <| ContractCells.bounded context.f (scale := 2) do
+        save (mkApp (mkConst name) trueE)
   -- A plan fixes the addresses and objects of ground statics. Where it is optional,
   -- keep the ordinary ground route unless it enables a checked source run.
   let plan? ← if required then some <$> makePlan
@@ -1744,7 +1962,9 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
           #[planE, itemsE, namesE, walkFuel, allUnits]) do return none
       return some (itemsE, planE)
   let usePlan := plan?.isSome
-  let (theoremName, project) := if mixed then
+  let (theoremName, project) := if decimal then
+      (``AfterCells.FromTie.decimalStarts, ``StartupRuns.builtMemory)
+    else if mixed then
       (``AfterCells.FromTie.orderedRuns, ``OrderedRuns.builtMemory)
     else match usePlan, count == 0 with
     | true, true => (``AfterCells.FromTie.staticFilledRuns, ``StaticFilledRuns.builtMemory)
@@ -1752,7 +1972,6 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
     | false, true => (``AfterCells.FromTie.filledCellRuns, ``FilledCellRuns.builtMemory)
     | false, false => (``AfterCells.FromTie.filledConstantRuns, ``FilledConstantRuns.builtMemory)
   let theoremType ← inferType (mkConst theoremName)
-  let tableE := rfl (mkApp (mkConst ``List [0]) pairType) staticsE
   let mut arguments := #[afterE, needE, main.baseE, inputE, main.idsE]
   if let some (itemsE, plan) := plan? then
     let planE ← addTable `initializer_plan plan
@@ -1760,23 +1979,18 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
     let sound := mkAppN (mkConst ``StaticPlan.sound_of_check)
       #[planE, itemsE, ← mkEqRefl (mkApp (mkConst ``EmitC.ToClight.shapeTable) itemsE), trueE]
     arguments := arguments ++ #[planE, namesE, sound, trueE, trueE]
-    if count != 0 then arguments := arguments ++ #[staticsE, tableE]
+    if mixed || count != 0 then arguments := arguments ++ #[staticsE, tableE]
   else
     arguments := arguments ++ #[staticsE, namesE, tableE, trueE, toExpr strings, trueE]
   arguments := arguments ++ #[membersE, trueE]
   if mixed then
-    let order := paired.foldr (init := mkConst ``InitializerOrder.done) fun (read, unit) rest =>
-      mkApp2 (mkConst (if read.direct then ``InitializerOrder.assign else ``InitializerOrder.fill))
-        unit rest
-    arguments := arguments ++ #[allUnits, order, ← mkEqRefl allUnits, trueE, trueE, trueE]
-  else if count == 0 then arguments := arguments ++ #[unitsE, trueE, trueE]
-  else
-    arguments := arguments ++ #[constantsE, unitsE, trueE, trueE, trueE]
-    unless usePlan do arguments := arguments.push trueE
-  for _ in [0:2] do
-    arguments := arguments.push (← mkDecideProof (← ContractModule.binderAt theoremType arguments))
+    arguments := arguments ++ #[allUnits, order, ← mkEqRefl allUnits, trueE, trueE]
+  else if count == 0 then arguments := arguments.push unitsE
+  else arguments := arguments ++ #[constantsE, unitsE, trueE, trueE]
+  let apart := if !mixed && (count == 0 || !usePlan) then #[trueE] else #[]
+  arguments ← checkCellTable theoremType arguments apart once.length
   arguments := arguments ++ #[mkApp (mkConst ``RouteNeeds.filled_marksAll) scalarsE, initsE]
-  if usePlan && count == 0 then arguments := arguments.push declarationsE
+  if usePlan && count == 0 && !mixed then arguments := arguments.push declarationsE
   let allStaticsE ← if count == 0 then pure staticsE else Statics.staticsExpr statics
   arguments := arguments ++ #[readyE, main.membersE, main.staticsE, main.cellsE,
     ← withinE main reads 0 allStaticsE allCellsE, runsE]
@@ -1834,9 +2048,19 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
     return do
       let saved ← ContractCells.bounded context.f (scale := 2) do
         let proof? ← if usePlan then do
-            let rule := if mixed then ``OrderedRuns.replay
+            let rule := if decimal then ``DecimalStarts.replay
+              else if mixed then ``OrderedRuns.replay
               else if count == 0 then ``StaticFilledRuns.replay else ``StaticConstantRuns.replay
-            pure (some (mkApp2 (← mkAppM rule #[filled]) walkFuel trueE))
+            let start := mkApp (← mkAppM rule #[filled]) walkFuel
+            if let some q := platform? evaluation cells then
+              let .forallE _ premise _ _ ← inferType start | throwError "expected replay premise"
+              let some (_, check, _) := premise.eq? | throwError "expected replay check"
+              if check.isAppOfArity ``CellReplay.fromPlan 5 then
+                let proof := mkAppN (mkConst ``CellReplay.fromPlan_of_both)
+                  (#[toExpr q] ++ check.getAppArgs ++ #[trueE, trueE])
+                pure (some (mkApp start proof))
+              else pure (some (mkApp start trueE))
+            else pure (some (mkApp start trueE))
           else replay? ``FilledConstantRuns.replay
         let some proof := proof? | return false
         save proof s!"The {order} run in the source."
@@ -1855,8 +2079,23 @@ private def prepareFilled (hooks : Module.Hooks) (context : Module.Context) (rec
         some <$> mkAppM ``FilledCellRuns.evaluated arguments)
       fun e => do
         trace[CertiLean.kernel] "no evaluation of the once cells of {context.f}: {e.toMessageData}"
-        unless ← Body.kernelTrue (mkApp2 (mkConst ``CellReplay.check) walkFuel unitsE) do return none
-        replay? ``FilledCellRuns.replay
+        if !ground.isEmpty then
+          -- Some initializers inspect earlier results, while only the reader uses
+          -- ground statics. Replay once with both the table and state arbitrary.
+          let replay ← mkAppM ``FilledCellRuns.replayFrom #[filled, walkFuel]
+          let goal ← ContractModule.binderAt (← inferType replay) #[]
+          let proof ← forallBoundedTelescope goal (some 2) fun xs _ => mkLambdaFVars xs trueE
+          let name := ns ++ `init.source
+          discard <| hooks.addTheorem name goal proof
+            "The source initializers run from every starting state and table of ground values."
+          return some (mkApp replay (mkConst name))
+        -- A single kernel proof of the run serves both this claim and its
+        -- specialization to caller graphs over the initialized heap.
+        let name := ns ++ `init.source
+        let check := mkApp2 (mkConst ``CellReplay.check) walkFuel unitsE
+        discard <| hooks.addTheorem name (← mkEq check (mkConst ``Bool.true)) trueE
+          "The sequence of source initializers runs from the empty heap."
+        some <$> mkAppM ``FilledCellRuns.replay #[filled, ← mkEqRefl staticsE, walkFuel, mkConst name]
   let proof := evaluated?.getD filled
   let claim ← instantiateMVars (← inferType proof)
   -- Without closures the claim has a name that gives its parts.
@@ -1919,6 +2158,8 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
   let needE := needsExpr need
   let externs := takesTables bodies
   let smallTags := takesDefaults declarations
+  if let some (before, excluded) := splitTables? evaluation need reads bodies then
+    return ← certifySuffix hooks context ns inputE need smallTags before excluded
   let main ← certifyModule hooks context recording ns inputE need tables externs smallTags
   -- The initial memory holds the static objects of the closed terms, of every kind.
   if !reads.statics.isEmpty && reads.cells.isEmpty then
@@ -1930,9 +2171,8 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
   if reads.cells.isEmpty && certified.callerHeaps.get (← getOptions) then
     optional "source graphs" do
       let env ← getEnv
-      if (need.byteWrites && !tables) ||
-          (env.contains (ns ++ `refines_built) &&
-            (!tables || env.contains (ns ++ `refines_initial_statics))) then
+      if (need.byteWrites || env.contains (ns ++ `refines_built)) &&
+          (!tables || env.contains (ns ++ `refines_initial_statics)) then
         addGraph hooks ns inputE reads.statics
   let reachedSummary := s!"The claim `{refines}` holds from every memory reached from the initial \
     memory of the program by emitted closure placements and constructor objects"
@@ -2023,7 +2263,7 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
   if (← getEnv).contains (ns ++ `refines_initial_cells) then
     if certified.callerHeaps.get (← getOptions) && !reads.cells.isEmpty then
       optional "graphs after cell stores" do
-        if (← Assumed.takes [``Task] f) != .something then addStoredGraph hooks ns
+        if (← Assumed.graphTasks f) != .something then addStoredGraph hooks ns
     return
   let env ← getEnv
   let moduleIndex (name : Name) :=
@@ -2039,7 +2279,10 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
   -- limit of a linked retry across both. Only the sequence of claims is deferred.
   let replay ← IO.mkRef (pure () : TermElabM Unit)
   optional "filled cells" do
-    let filled ← ContractCells.bounded f (scale := cells.size + 1) do
+    -- Every store is required for the source replay. A separate reserve for
+    -- that replay is wasted when the stores stop early. Both steps still
+    -- share the original limit, including the limit of a linked retry.
+    let filled ← ContractCells.bounded f (whole := true) do
       -- One base runtime serves the module and all initializers. Each has the bound on the tags
       -- of a `cases` only when a body of its own has a default arm.
       let useTables := externs || cells.any fun cell =>
@@ -2048,7 +2291,8 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
       -- Recheck the reader only if its runtime or storage layout must change.
       -- The kernel checks the projection of the initialized heap.
       let reader ← if externs == useTables && need.scalars == scalars &&
-          full.storesFor need && (need.closures || !staticCodes evaluation recording reads cells) &&
+          full.storesFor need && (need.closures || cells.any (·.read.direct) ||
+            !staticCodes evaluation recording reads cells) &&
           !cells.any (fun c =>
             closureUse (bodiesOf (declarationsOf evaluation c.members)) == .builds) then
           pure main
@@ -2072,8 +2316,8 @@ def certify (hooks : Module.Hooks) (optional : String → TermElabM Unit → Ter
       let some initial := env.find? (ns ++ `refines_initial_cells) | return
       -- Polymorphic arguments may contain arrays. A graph states exactly which
       -- heaps it covers. The report checks its argument domain before selecting it.
-      if (← Assumed.takes [``Task] f) == .something then return
-      if initial.type.isAppOf ``BuilderRuns then
+      if (← Assumed.graphTasks f) == .something then return
+      if initial.type.isAppOf ``BuilderRuns || initial.type.isAppOf ``OrderedBuilderRuns then
         unless (initial.type.getArg! 15).appArg!.isConstOf ``Bool.false do return
         let atInit := ns ++ `initAt ++ f ++ `certified.refines
         let source := if env.contains atInit then atInit else ns ++ `refines
@@ -2119,10 +2363,15 @@ def buildAt (f ns : Name) (recording : Recording) (roots : List Name) : Decision
       fun hooks optional context input => certify hooks optional context recording input
   -- With closed terms, the claim at a memory where they are placed and filled, when it is stated.
   let cells := ns ++ `refines_initial_cells
+  let split := ((← getEnv).find? (ns ++ `refines)).any fun info =>
+    info.type.isAppOf ``HeaderSuffixRefines || info.type.isAppOf ``HeaderSuffixClosuresRefines
   return {
     fragment := "contract", returns? := none,
     refines := if (← getEnv).contains cells then cells else ns ++ `refines,
-    totalReason? := some s!"the counted route states no total; {ns ++ `refines} holds under the \
+    totalReason? := if split then
+      some s!"the counted route states no total; {ns ++ `refines} uses the counted tie at entry \
+        and the contracts of the standard tables, without a release guarantee at return"
+    else some s!"the counted route states no total; {ns ++ `refines} holds under the \
       counts, the contracts of the registry comparisons and of the Nat and the `Int` arithmetic{
         if takesTables (bodiesOf (declarationsOf evaluation members)) then
           ", those of the tables of standard externs" else ""} and \

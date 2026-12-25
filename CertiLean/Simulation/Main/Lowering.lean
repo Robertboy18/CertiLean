@@ -701,7 +701,7 @@ theorem ResultIsOkLoweringData.ofLowering
   lowering_cases lowering [GeneratedMain.resultIsOk, Direct.runtimeCall,
       Direct.runtimeFunction, EntryPointClight.resultValue,
       EntryPointClight.localExpr, ToClight.lowerExpr,
-      ToClight.lowerExprList, ToClight.getLocal,
+      ToClight.lowerExprList, ToClight.getLocal, ToClight.indexedLocal?_eq,
       ToClight.resolveIdentifier, resultLookup, resultTypeLowering]
     with functionIdentifier functionType ⟨resultTemporary, freshState⟩
   obtain rfl :=
@@ -957,7 +957,7 @@ theorem _root_.CertiLean.EmitC.VoidCallLowering.nonempty_of_resultCall
   lowering_cases lowering [Direct.runtimeCall, Direct.runtimeFunction,
       EntryPointClight.resultValue, EntryPointClight.localExpr,
       ToClight.lowerStatement, ToClight.lowerEffect, ToClight.lowerExpr,
-      ToClight.lowerExprList, ToClight.getLocal,
+      ToClight.lowerExprList, ToClight.getLocal, ToClight.indexedLocal?_eq,
       ToClight.resolveIdentifier, resultLookup]
     with functionIdentifier functionType
   obtain rfl :=
@@ -1387,7 +1387,8 @@ theorem RunMainAssignmentLowering.ofLowering
       EntryPointClight.resultValue, EntryPointClight.argcValue,
       EntryPointClight.argvValue, EntryPointClight.localExpr,
       ToClight.lowerStatement, ToClight.lowerLValue, ToClight.lowerExpr,
-      ToClight.lowerExprList, ToClight.getLocal, ToClight.resolveIdentifier,
+      ToClight.lowerExprList, ToClight.getLocal, ToClight.indexedLocal?_eq,
+      ToClight.resolveIdentifier,
       argcLookup, argvLookup, resultLookup, GeneratedMain.objectPointer_ne_void,
       objectPointerTypeLowering, runMainTypeLowering,
       runMainPointerTypeLowering]

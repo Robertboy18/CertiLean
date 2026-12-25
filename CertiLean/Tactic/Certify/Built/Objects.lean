@@ -56,13 +56,10 @@ theorem exists_bytesBlock (memory : Memory.State) (bytes : List UInt8) :
   · simpa [Global.BytesReadback, Memory.injectBytes, Int.ofNat_eq_natCast] using
       Memory.State.loadBytes_storeBytes_same stored
 
-/-- **The block of a thunk or a reference.** From every memory, the block of
-`lean_alloc_small_object` with room for `words`, the header of `lean_set_st_header(o, kind, 0)` and
-a store of each of `words` after the header give a memory that keeps every older block. The new
-block has the count 1, which can be written, the header that a release of the kind reads, and the
-words. -/
-theorem exists_cellBlock (memory : Memory.State) {kind : CertiLean.Runtime.SpecialTag}
-    (cell : kind = .thunk ∨ kind = .ref) {words : List Value}
+/-- Allocate a fixed-size special object and store its pointer-sized fields. These
+kinds never consult a capacity word to compute the size of the block. -/
+theorem exists_specialBlock (memory : Memory.State) {kind : CertiLean.Runtime.SpecialTag}
+    (cell : kind = .thunk ∨ kind = .ref ∨ kind = .task ∨ kind = .promise ∨ kind = .external) {words : List Value}
     (kept : ∀ word ∈ words, Memory.decode .int64 (Memory.encode .int64 word) = word) :
     ∃ laterMemory, ObjectAllocationMemory memory laterMemory ∧
       DecRef.CountAt laterMemory memory.nextBlock Offset.zero 1 ∧
@@ -82,7 +79,7 @@ theorem exists_cellBlock (memory : Memory.State) {kind : CertiLean.Runtime.Speci
           transition.rangePermission_nextBlock (by omega) (Int.le_refl _)
           (by simp only [Offset.ofInt, UInt64.toNat_ofNat', Int.ofNat_eq_natCast]; omega)
           (by simp only [Offset.ofInt, UInt64.toNat_ofNat', Int.ofNat_eq_natCast]; omega)⟩
-      sized := by rcases cell with rfl | rfl <;> trivial }
+      sized := by rcases cell with rfl | rfl | rfl | rfl | rfl <;> trivial }
   refine ⟨storeObjectFields memory.nextBlock 0 words allocated, ⟨?_, ?_, ?_⟩, ?_, ?_, ?_,
     fun index word found => ?_⟩
   · exact preservesExistingBlocks_storeObjectFields fresh 0 words _
@@ -112,7 +109,7 @@ theorem exists_cellBlock (memory : Memory.State) {kind : CertiLean.Runtime.Speci
       simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
         ProjectionHeaderClight.signedIntType, Memory.bitfieldCarrierChunk]
       rw [load (by decide)]
-    rcases cell with rfl | rfl <;>
+    rcases cell with rfl | rfl | rfl | rfl | rfl <;>
       exact (SpecialHeader.iff_of_eq tag (load (by decide))
         fun high => Memory.State.rangePermission_store store ..).mpr held
   · have inside := (List.getElem?_eq_some_iff.mp found).1
@@ -125,6 +122,22 @@ theorem exists_cellBlock (memory : Memory.State) {kind : CertiLean.Runtime.Speci
       (fun later above => by simp only [Memory.chunkSize]; omega)
     rw [Nat.zero_add, kept word (List.mem_of_getElem? found)] at read
     exact read
+
+/-- **The block of a thunk or a reference.** From every memory, the block of
+`lean_alloc_small_object` with room for `words`, the header of `lean_set_st_header(o, kind, 0)` and
+a store of each of `words` after the header give a memory that keeps every older block. The new
+block has the count 1, which can be written, the header that a release of the kind reads, and the
+words. -/
+theorem exists_cellBlock (memory : Memory.State) {kind : CertiLean.Runtime.SpecialTag}
+    (cell : kind = .thunk ∨ kind = .ref) {words : List Value}
+    (kept : ∀ word ∈ words, Memory.decode .int64 (Memory.encode .int64 word) = word) :
+    ∃ laterMemory, ObjectAllocationMemory memory laterMemory ∧
+      DecRef.CountAt laterMemory memory.nextBlock Offset.zero 1 ∧
+      laterMemory.validAccess .int32 memory.nextBlock 0 .writable = true ∧
+      SpecialHeader kind laterMemory memory.nextBlock ∧
+      ∀ index word, words[index]? = some word →
+        laterMemory.load .int64 memory.nextBlock (Int.ofNat (8 + 8 * index)) = some word := by
+  exact exists_specialBlock memory (cell.imp_right Or.inl) kept
 
 namespace HeapHeld
 

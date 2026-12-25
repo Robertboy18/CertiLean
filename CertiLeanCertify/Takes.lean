@@ -66,30 +66,51 @@ def takenBy (function : Name) : MetaM Takes := do
   if held == .something then return .arrays
   return if ← takesObjects function then .objects (held == .hidden) else .numbers
 
-/-- A later parameter may have a type defined by matching an earlier enum.
-When the ordinary search cannot decide, try every constructor of one such
-parameter. The same search must exclude tasks in every branch, including the
-unchanged prefix of arguments. Unknown branches keep the original claim. -/
-def graphArguments (function : Name) : MetaM Bool := do
-  if (← Assumed.takes [``Task] function) != .something then return true
+/-- Split a parameter on every constructor before checking the later
+argument types. For the inline graph use the established enum check.
+For extended graphs also split lists of types, as in a state predicate.
+Check the prefix, fields and suffix together in each branch, rejecting any
+remaining unresolved dependencies, including recursive occurrences. -/
+private def splitGraphArguments (function : Name) (extended : Bool) : MetaM Bool := do
   let some info := (← getEnv).find? function | return false
   attemptOr (withTransparency .all do
     forallTelescopeReducing info.type fun params result => do
       for param in params, i in [:params.size] do
-        let .const name levels ← whnf (← inferType param) | continue
-        unless ← isEnumType name do continue
-        let .inductInfo enum ← getConstInfo name | continue
+        let domain ← whnf (← inferType param)
+        let .const name levels := domain.getAppFn | continue
+        if extended then
+          unless domain.isAppOfArity ``List 1 && domain.appArg!.isSort do continue
+        else
+          unless domain.isConst && (← isEnumType name) do continue
+        let .inductInfo ind ← getConstInfo name | continue
         let later := params.extract (i + 1) params.size
         unless ← later.anyM (fun p => do return (← inferType p).containsFVar param.fvarId!) do
           continue
         let tail ← mkForallFVars later result
-        return ← enum.ctors.allM fun ctor => do
-          let type ← mkForallFVars (params.extract 0 (i + 1))
-            (tail.replaceFVar param (.const ctor levels))
-          let (found, _) ← (forallTelescopeReducing type fun args _ =>
-            args.anyM fun arg => do Assumed.holds [``Task] (← inferType arg) :
-              StateT Assumed.Search MetaM Bool).run {}
-          return !found
+        return ← ind.ctors.allM fun ctor => do
+          let head := mkAppN (.const ctor levels) domain.getAppArgs
+          forallTelescopeReducing (← inferType head) fun fields _ => do
+            let binders := params.extract 0 (i + 1) ++ fields
+            let type ← mkForallFVars binders (tail.replaceFVar param (mkAppN head fields))
+            let check := if extended then Assumed.graphTask else Assumed.holds [``Task]
+            let (found, _) ← (forallTelescopeReducing type fun args _ =>
+              args.anyM fun arg => do check (← inferType arg) :
+                StateT Assumed.Search MetaM Bool).run {}
+            return !found
       return false) fun _ => return false
+
+/-- A plain graph accepts no task or unresolved argument search. A dependent
+enum parameter may reduce a previously unknown argument in every branch. -/
+def graphArguments (function : Name) : MetaM Bool := do
+  if (← Assumed.takes [``Task] function) != .something then return true
+  splitGraphArguments function false
+
+/-- The extra opaque layouts of HeapGraph.Extended allow inputs hidden
+behind a packaged type, including tasks. Still refuse visible Task parameters,
+unresolved dependencies, exceeded search limits and unknown declarations. -/
+def extendedGraphArguments (function : Name) : MetaM Bool := do
+  if (← Assumed.graphTasks function) != .something then return true
+  if ← splitGraphArguments function false then return true
+  splitGraphArguments function true
 
 end CertiLeanCertify
