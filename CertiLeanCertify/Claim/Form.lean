@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLeanCertify.Claim.Binders
 import CertiLeanCertify.Claim.Scopes
 
 /-!
@@ -338,8 +339,8 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   object once read of a closed term whose initializer reads ground statics, with the cell cold or
   warm): the conjuncts of its caller premise (`warmPremises`, `StaticValues.Placed caller`), then
   its binders on the stored value `value c` of the closed term `c` (its IR type `τ`, an object)
-  and on the values of the statics (each a tagged scalar); `EndToEnd.onceColdDispatcher, with the
-  once cell read cold or warm`;
+  and on the values of the statics (each a tagged scalar, under another name than that of the
+  initializer); `EndToEnd.onceColdDispatcher, with the once cell read cold or warm`;
   `WarmCallRefines`: the conjuncts of its caller premise
   (`warmPremises`); `WarmCountedRefines` (a body with nonpersistent increments): these and
   `CountsReady entry`; all `EndToEnd.dispatcher`. `WarmCountedRefinesAt`: those of
@@ -1159,7 +1160,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.EndToEnd.ModuleEntryClosureCountedReachedRefines =>
       arguments[1]?.map fun runtime => ⟨#[], runtimeText runtime ++ closureReachedScope,
         some .closure⟩
-  | `CertiLean.EndToEnd.GroundCallRefines => some ⟨#["GroundStatics.Placed caller"], dispatcher,
+  | `CertiLean.EndToEnd.GroundCallRefines => some ⟨#[placedPremise], dispatcher,
       none⟩
   | `CertiLean.EndToEnd.StaticCallRefines => some ⟨#["StaticValues.Placed caller"], dispatcher,
       none⟩
@@ -1223,7 +1224,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.EndToEnd.OnceCellsCallRefinesWarm =>
       arguments[0]?.map fun premise => ⟨warmPremises env 4 premise ++
           #["typed: GeneratedValueType (value c) τ", "stored: IsObject (value c)",
-            "tagged: each static read holds a tagged scalar"],
+            "tagged: each static read holds a tagged scalar and has another name than the initializer"],
         "EndToEnd.onceColdDispatcher, with the once cell read cold or warm", none⟩
   | `CertiLean.EndToEnd.WarmCallRefines =>
       arguments[2]?.map fun premise => ⟨warmPremises env 4 premise, dispatcher, none⟩
@@ -1566,7 +1567,7 @@ def claimForm? (env : Environment) (type : Expr) : Option ClaimForm :=
   | `CertiLean.EndToEnd.HeaderArrayContractCallRefines =>
       some ⟨arrayPremises, headerContractArrayScope, none⟩
   | `CertiLean.EndToEnd.ArrayGroundCallRefines =>
-      some ⟨arrayPremises.push "GroundStatics.Placed caller", arrayScope, none⟩
+      some ⟨arrayPremises.push placedPremise, arrayScope, none⟩
   | `CertiLean.EndToEnd.ArrayStaticCallRefines =>
       some ⟨arrayPremises.push placedAtPremise, arrayScope, none⟩
   | `CertiLean.EndToEnd.ArrayStaticModuleCallRefines =>
@@ -1614,33 +1615,107 @@ def addedTheorems (before after : Environment) (copied : NameSet := {}) : Array 
     | .thmInfo _ => if before.contains name || copied.contains name then added else added.push name
     | _ => added
 
-/-- The named premises among the leading hypotheses of the statement `type`, which the head of its
+/-- The binders of a claim with the statement `type`, each with its name and its type, that say what it
+assumes: the leading ones, and in a claim from argument trees those before its forest (`treesClaim?`). -/
+def claimBinders (env : Environment) (type : Expr) : Array (Name × Expr) :=
+  let binders := leadingBinders type
+  binders.extract 0 ((treesClaim? env type).getD binders.size)
+
+/-- The premise of a total claim that is over every base of `GeneratedRuntime`. -/
+def excludedPremise : String :=
+  "GeneratedRuntime.ExcludesOn base (the runtime `base` of the claim has no transition for an external function that meets \
+    GeneratedRuntime.Payload; the empty runtime, that of EndToEnd.dispatcher, has none)"
+
+/-- The premise that the report names for the hypothesis `domain`, for the ones that the head of a
 conclusion does not state: `ApplicationsReturnConstructors` (closure applications return
 constructors), `ArgumentClosuresRun` and `RouteForeignClosures` (`foreignClosuresPremise`: the calls
 of the closures that the module does not build itself are runs of C functions),
 `RouteForeignClosuresAt` at each nesting depth up to a bound (`nestedClosuresPremise`: the same for
 the calls of each depth), and `BuiltClosuresRun` (`builtClosuresPremise`: so are those of the
-closures that it builds of functions that it does not certify). -/
-def namedRunPremises (type : Expr) : Array String := Id.run do
-  let mut premises := #[]
-  let mut rest := type.consumeMData
-  while true do
-    let .forallE _ domain body _ := rest | break
-    let domain := domain.consumeMData
-    -- A branch on the object returned by an application needs a constructor
-    -- result. Report the premise only when the checked statement contains it.
-    if domain.isAppOf ``CertiLean.CompCert.V318.Concrete.Runtime.ApplicationsReturnConstructors then
-      premises := premises.push "ApplicationsReturnConstructors"
-    if domain.isAppOf ``CertiLean.EndToEnd.Closing.ArgumentClosuresRun ||
-        domain.isAppOf ``CertiLean.EndToEnd.RouteForeignClosures then
-      premises := premises.push foreignClosuresPremise
-    if domain.getForallBody.consumeMData.isAppOf ``CertiLean.EndToEnd.RouteForeignClosuresAt then
-      let split := domain.getAppArgs[1]?.any (·.isAppOf `CertiLean.EndToEnd.Suffix.base)
-      premises := premises.push (if split then suffixCallbacks else nestedClosuresPremise)
-    if domain.isAppOf ``CertiLean.EndToEnd.Closing.BuiltClosuresRun then
-      premises := premises.push builtClosuresPremise
-    rest := body.consumeMData
-  return premises
+closures that it builds of functions that it does not certify), and of a total claim over every base of
+`GeneratedRuntime` the hypothesis `ExcludesOn` on that base (`excludedPremise`). -/
+def namedRunPremise? (domain : Expr) : Option String :=
+  let domain := domain.consumeMData
+  -- A branch on the object returned by an application needs a constructor
+  -- result. Report the premise only when the checked statement contains it.
+  if domain.isAppOf ``CertiLean.CompCert.V318.Concrete.Runtime.ApplicationsReturnConstructors then
+    some "ApplicationsReturnConstructors"
+  else if domain.isAppOf ``CertiLean.EndToEnd.Closing.ArgumentClosuresRun ||
+      domain.isAppOf ``CertiLean.EndToEnd.RouteForeignClosures then
+    some foreignClosuresPremise
+  else if domain.isAppOf ``CertiLean.EndToEnd.Closing.BuiltClosuresRun then
+    some builtClosuresPremise
+  else if domain.isAppOfArity ``CertiLean.CompCert.V318.Concrete.Runtime.GeneratedRuntime.ExcludesOn 1 &&
+      domain.appArg!.isBVar then
+    some excludedPremise
+  else do
+    let ((form, _), application) ← runHypothesis? domain
+    guard (form == ``CertiLean.EndToEnd.RouteForeignClosuresAt)
+    let split := application.getAppArgs[1]?.any (·.isAppOf ``CertiLean.EndToEnd.Suffix.base)
+    return if split then suffixCallbacks else nestedClosuresPremise
+
+/-- The premises of `namedRunPremise?` among the leading binders of the statement `type` (`leadingBinders`). -/
+def namedRunPremises (type : Expr) : Array String :=
+  (leadingBinders type).filterMap (namedRunPremise? ·.2)
+
+/-- What a binder of a claim says, as the report takes it (`binderKinds`). -/
+inductive BinderKind where
+  /-- A variable of the claim (`isClaimVariable`) or what one ranges over (`rangeOf?`): no hypothesis. -/
+  | variable
+  /-- A hypothesis with a text of its own, among the premises (`namedRunPremise?`), in the field `closuresRun` or in the
+  field `headerRow` (`headerPlatform`). -/
+  | named
+  /-- Any other one. -/
+  | unlisted
+  deriving BEq
+
+/-- The binders of the claim `claim` with the statement `type` (`claimBinders`), each with what it says. A second range for
+one variable is a hypothesis, since the two may exclude each other, unless some value meets all of their kind
+(`RangeKind.joint`). -/
+def binderKinds (env : Environment) (claim : Name) (type : Expr) : Array (Name × Expr × BinderKind) := Id.run do
+  let binders := claimBinders env type
+  let calls := (closureHypotheses (binders.map (·.2))).map (·.1)
+  let reads := staticReads (binders.map (·.2)) (withoutLets type).getForallBody
+  let mut kinds := #[]
+  -- The variables with a range so far, by their positions, each with the kind of its range.
+  let mut ranges : List (Nat × RangeKind) := []
+  let mut rest := withoutLets type
+  for (name, domain) in binders, position in [0:binders.size] do
+    let .forallE _ _ body _ := rest | break
+    rest := body
+    let mut kind := BinderKind.unlisted
+    if isVariable domain then kind := .variable
+    else if calls.contains position || (namedRunPremise? domain).isSome || headerPlatform env claim domain ||
+        reads.contains position then
+      kind := .named
+    else if let some (index, range) := rangeOf? domain then
+      let restricted := position - 1 - index
+      if ranges.all fun (other, before) => other != restricted || range == before && range.joint then
+        ranges := (restricted, range) :: ranges
+        kind := .variable
+    else if isClaimVariable env claim domain body then kind := .variable
+    kinds := kinds.push (name, domain, kind)
+  return kinds
+
+/-- The binders of the claim `claim` with the statement `type` that the report does not account for
+(`CertiLeanCertify.Claim.Binders`), each with its name and its type. -/
+def unlistedBinders (env : Environment) (claim : Name) (type : Expr) : Array (Name × Expr) :=
+  (binderKinds env claim type).filterMap fun (name, domain, kind) =>
+    if kind == .unlisted then some (name, domain) else none
+
+/-- The hypotheses of the claim `claim` with the statement `type`, those with a text of their own and the others, and
+the types of all its binders (`binderKinds`), the outermost first. Each expression is below all the binders, so a variable
+of the claim has the same de Bruijn index in all of them. -/
+def claimHypotheses (env : Environment) (claim : Name) (type : Expr) : Array Expr × Array Expr :=
+  let kinds := binderKinds env claim type
+  let types := kinds.zipIdx.map fun ((_, domain, _), position) => domain.liftLooseBVars 0 (kinds.size - position)
+  ((types.zip kinds).filterMap fun (domain, _, _, kind) => if kind == .variable then none else some domain, types)
+
+/-- The binders of `unlistedBinders`, each as a premise under the name of its head. Two of them can have
+the same text. -/
+def unlistedPremises (env : Environment) (claim : Name) (type : Expr) : Array String :=
+  (unlistedBinders env claim type).map fun (name, domain) =>
+    unlistedPremise ++ (domain.getForallBody.consumeMData.getAppFn.constName?.getD name).toString
 
 /-- `form` with the premises `others` at any other memory than its reached ones, in the runtime scope
 too, whose text ends with them (`countedReachedScopeUnder`, `staticReachedScopeUnder`). -/
@@ -1735,11 +1810,15 @@ def claimReportWithReached (env : Environment) (selected : Name)
   | some info =>
       match (claimFormOf? env selected info.type).map (·.withTaken takes) with
       | some form => ((some (form.premises ++
-          (namedRunPremises info.type).filter (!form.premises.contains ·)),
+          (namedRunPremises info.type ++ unlistedPremises env selected info.type).filter
+            (!form.premises.contains ·)),
           form.scope ++ closureNestingScope info.type),
           form.reached?)
-      | none => match (treesForm? info.type).orElse fun _ => returnsForm? env info.type with
-        | some (premises, scope) => ((some (premises ++ namedRunPremises info.type), scope), none)
+      | none => match (treesForm? env info.type).orElse fun _ =>
+          returnsForm? (isClaimVariable env selected) info.type with
+        | some (premises, scope) =>
+            ((some (premises ++ namedRunPremises info.type ++ unlistedPremises env selected info.type), scope),
+              none)
         | none => ((none, s!"unclassified statement \
             {(info.type.consumeMData.getForallBody.consumeMData.getAppFn.constName?).getD
               Name.anonymous}"), none)

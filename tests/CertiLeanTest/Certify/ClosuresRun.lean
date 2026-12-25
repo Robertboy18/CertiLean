@@ -22,6 +22,8 @@ The examples here have one function for each kind of statement.
   module, and the field lists these functions.
 * The claims of the wrapper `List.all` and of the accumulator wrapper have it too, also the ones
   under the stated assumption on the arguments and from argument trees.
+* These claims also have conditions on the memory after such a call, one hypothesis for each, and the
+  report states all of them (`callConditions`).
 * On the counted route the hypothesis is about the closures of functions that the module does not
   certify and partially apply, once for each nesting depth (`RouteForeignClosuresAt`). `addTwice`
   certifies the function of its closure, so the list is empty. `appendTwice` partially applies a
@@ -55,10 +57,19 @@ def expect (claim : Name) (runs? : Option ClosureRuns) : MetaM Unit := do
   let found? ← closureRuns? (← getConstInfo claim).type
   unless found? == runs? do throwError "{claim}: {repr found?}"
 
+/-- The two conditions on the calls of closures that every claim of the older routes here has, in the words of
+the report. -/
+def callsReturn : Array String :=
+  #["they keep the local variables of the caller", "they return objects"]
+
+/-- The condition that a claim has beside these when its body releases an object after such a call. -/
+def callsKeepReady : String :=
+  "they keep the values of the caller ready to be owned (ApplicationsKeepReady)"
+
 /-- The hypothesis of the older routes, with the functions `built` that the module builds closures
-of. -/
-def everyClosure (built : Array Name := #[]) : ClosureRuns :=
-  { hypotheses := #[``CalleesRun], arguments := true, built? := some built }
+of and the conditions `more` beside `callsReturn`. -/
+def everyClosure (built : Array Name := #[]) (more : Array String := #[]) : ClosureRuns :=
+  { hypotheses := #[``CalleesRun], conditions := callsReturn ++ more, arguments := true, built? := some built }
 
 /-- The hypothesis of the counted route, with the functions `built` that the module builds closures
 of and does not certify. -/
@@ -66,12 +77,15 @@ def foreignClosures (built : Array Name := #[]) : ClosureRuns :=
   { hypotheses := #[``RouteForeignClosuresAt], arguments := true, built? := some built }
 
 run_meta do
-  expect `CertiLean.Tactic.ApplyReleaseTests.applyOneProj.certified.refines everyClosure
+  expect `CertiLean.Tactic.ApplyReleaseTests.applyOneProj.certified.refines
+    (everyClosure (more := #[callsKeepReady]))
   expect `CertiLean.Tactic.PapHeadTests.liftA.certified.refines
     (everyClosure #[`CertiLean.Tactic.PapHeadTests.liftA._redArg._lam_0])
   expect `CertiLean.Tactic.PapHeadTests.optionForM.certified.refines (everyClosure #[``Option.forM])
   for claim in [`refines, `refines_reached, `refines_reached_assumed, `refines_trees] do
-    expect (`List.all.certified ++ claim) everyClosure
+    expect (`List.all.certified ++ claim) (everyClosure (more := #[callsKeepReady,
+      "they keep the objects that they do not reach (ApplicationsKeepUnreached)",
+      "they keep the contents of the objects of the caller (ApplicationsKeepFrameShapes)"]))
   let counted := `CertiLeanTest.Certify.CountedClosures
   for claim in [`refines, `refines_reached] do
     expect (counted ++ `applyAll.certified ++ claim) foreignClosures
@@ -87,8 +101,8 @@ def printed (claim : Name) : MetaM String := do
     ((Json.mkObj (closureRunFields rows)).compress :: (closureRunLines rows).toList)
 
 /--
-info: {"closuresRun":[{"arguments":true,"built":["Option.forM"],"hypotheses":["CalleesRun"],"limit":"without the rules of lean_apply_n, so no call is covered whose function applies a closure itself","reported":true,"role":"refines","theorem":"CertiLean.Tactic.PapHeadTests.optionForM.certified.refines"}]}
-  closures run (refines): every call of a closure that the module does not build and of the closures that it builds of Option.forM is a run of its C function without the rules of lean_apply_n, so no call is covered whose function applies a closure itself (CalleesRun)
+info: {"closuresRun":[{"arguments":true,"built":["Option.forM"],"conditions":["they keep the local variables of the caller","they return objects"],"hypotheses":["CalleesRun"],"limit":"without the rules of lean_apply_n, so no call is covered whose function applies a closure itself","reported":true,"role":"refines","theorem":"CertiLean.Tactic.PapHeadTests.optionForM.certified.refines"}]}
+  closures run (refines): every call of a closure that the module does not build and of the closures that it builds of Option.forM is a run of its C function without the rules of lean_apply_n, so no call is covered whose function applies a closure itself (CalleesRun); the claim also assumes of these calls: they keep the local variables of the caller; they return objects
 -/
 #guard_msgs in
 run_meta logInfo (← printed `CertiLean.Tactic.PapHeadTests.optionForM.certified.refines)

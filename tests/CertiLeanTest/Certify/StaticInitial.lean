@@ -26,7 +26,8 @@ the arguments. certify adds it as `f.certified.refines_initial_statics` beside t
 
 The report reads this claim in place of the one from reached memories, which has the premise that
 the static objects are placed (`CertiLeanCertify.reportedTheorem`), for a function whose arguments
-these memories can hold. The elements of the list that `kinds` takes have arrays and strings, so its
+these memories can hold. For `applied` it goes on to the claim from the initialized graphs, which has
+the same premise and no restriction on the arguments. The elements of the list that `kinds` takes have arrays and strings, so its
 report keeps the claim at any memory (`CertiLeanCertify.reportedClaim`).
 
 They are examples of the claim. The theorems behind it hold for every program and every plan of its
@@ -204,9 +205,10 @@ run_meta
 
 open CertiLeanCertify in
 -- `adders` and `applied` take constructor objects and closures, which the memories built from the
--- statics hold. Their report states the claim from the static objects in place of the one from
--- reached memories, which has the premise that these objects are placed. The premise of `applied`
--- on the calls of closures is in both. `kinds` takes arrays and strings in the elements of its
+-- statics hold. The claim from the static objects takes the place of the one from reached memories,
+-- which has the premise that these objects are placed. The premise of `applied` on the calls of closures
+-- is in both, and in its claim from the initialized graphs, which holds for every number and every
+-- closure of the caller, so the report states that one. `kinds` takes arrays and strings in the elements of its
 -- list, which no such memory holds: its report states the claim at any memory, with the one from
 -- the statics beside it.
 run_meta
@@ -216,8 +218,9 @@ run_meta
   -- a closure supplied by the caller still needs the certificate for its body.
   unless premises ``applied.certified.refines_graph == some #[nestedClosuresPremise] do
     throwError "expected exactly the incoming closure premise on the graph claim"
-  for (f, calls, held) in [(``kinds, #[], false), (``adders, #[], true),
-      (``applied, #[nestedClosuresPremise], true)] do
+  for (f, calls, held, reads) in [(``kinds, #[], false, `refines),
+      (``adders, #[], true, `refines_initial_statics),
+      (``applied, #[nestedClosuresPremise], true, `refines_graph)] do
     let ns := f ++ `certified
     let statics := ns ++ `refines_initial_statics
     let added ← certificates f
@@ -230,7 +233,7 @@ run_meta
     let claim ← reportedClaim f (ns ++ `refines) added
     unless claim.principal == ns ++ `refines && claim.beside? == some reached &&
         claim.others.contains ("initialStatics", statics) &&
-        claim.reported == (if held then statics else ns ++ `refines) &&
+        claim.reported == ns ++ reads &&
         (claim.premises? == some calls) == held do
       throwError "{f}: the report reads {claim.reported} with the premises {claim.premises?}, \
         beside {claim.beside?} and {claim.others}"
@@ -242,11 +245,14 @@ run_meta
     let runs (claim : Name) := do closureRuns? (← getConstInfo claim).type
     unless (← runs statics) == (← runs reached) && (← runs statics).isSome == !calls.isEmpty do
       throwError "{f}: the runs of closures"
-  -- `applied` takes a natural and a list of closures. Reached memories exclude large
-  -- numbers from the caller and arrays hidden in the closures' environments.
+  -- `applied` takes a natural and a list of closures. The memories built from the statics exclude large
+  -- numbers from the caller and arrays hidden in the closures' environments. The graphs exclude neither.
   let claim ← reportedClaim ``applied ``applied.certified.refines (← certificates ``applied)
-  unless claim.domains == #[.reachedNumbers, .reachedValues] do
-    throwError "applied: the domains {claim.domains.map (·.name)}"
+  let statics := ``applied.certified.refines_initial_statics
+  let ((_, scope), memories?) := claimReportWithReached env statics
+  let restricted ← domainsAt ``applied (← takenBy ``applied) statics scope memories?
+  unless claim.domains.isEmpty && restricted == #[.reachedNumbers, .reachedValues] do
+    throwError "applied: the domains {claim.domains.map (·.name)} and {restricted.map (·.name)}"
   -- A function with a once cell has no such claim.
   let claim ← reportedClaim ``insert ``insert.certified.refines (← certificates ``insert)
   unless claim.reported == ``insert.certified.refines_initial_cells do

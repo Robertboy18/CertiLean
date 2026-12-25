@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import Lean
+import CertiLean.EndToEnd.Closing.Counted.Trees
+import CertiLean.EndToEnd.Closing.ForwardLayout
+import CertiLeanCertify.ClosureRuns
 
 /-!
 # The claims from argument trees, as certify reports them
@@ -38,26 +40,39 @@ its layout allocates the object with every scalar and `size_t` field zero (`Argu
 def zeroScalars : String :=
   "every scalar and size_t field of their constructor objects is zero"
 
-/-- The hypotheses of `type` before its conclusion, through its binders, `let`s and the
-alternatives of a `match` (the function that is the last argument of an application whose head
-is not a constant of `stops`), and that conclusion. Bound variables stay loose. -/
-partial def hypotheses (stops : List Name) (type : Expr) : List Expr × Expr :=
-  match type.consumeMData with
-  | .forallE _ domain body _ =>
-      let (rest, conclusion) := hypotheses stops body
-      (domain.consumeMData :: rest, conclusion)
-  | .letE _ _ value body _ => hypotheses stops (body.instantiate1 value)
-  | .lam _ _ body _ => hypotheses stops body
-  | e =>
-      let arguments := e.getAppArgs
-      match e.getAppFn.constName?, arguments.back? with
-      | some head, some last@(.lam ..) => if stops.contains head then ([], e) else hypotheses stops last
-      | _, _ => ([], e)
+/-- The rules that turn a claim from reached memories into the one from argument trees on the forwarding
+route. Every claim whose conclusion is `EndToEnd.ClosureRootsRun` for a forest of trees is made by one of them. -/
+def treeRules : List Name := [
+  ``CertiLean.EndToEnd.ClosureWrapperRootsRefines.onTrees,
+  ``CertiLean.EndToEnd.AccumulatorWrapperRootsRefines.onTrees]
+
+/-- What the theorem with the statement `type` gives for a forest of trees, a template whose arguments are
+its variables before `trees`. -/
+def treesTemplate? (type : Expr) : Option Template := Id.run do
+  let mut holes := 0
+  let mut rest := type.consumeMData
+  while true do
+    let .forallE name _ body _ := rest | return none
+    if name == `trees then return some { holes, pattern := withoutLets rest }
+    holes := holes + 1
+    rest := body.consumeMData
+  return none
+
+/-- The number of leading binders of a claim from argument trees with the statement `type` (`leadingBinders`) that
+come before what one of `treeRules` gives for the forest. The rest of the statement is that and nothing else: its
+hypotheses are the two that `treesForm?` names and the source run that the claim is about. -/
+def treesClaim? (env : Environment) (type : Expr) : Option Nat := do
+  let templates := treeRules.filterMap fun rule => (env.find? rule).bind (treesTemplate? ·.type)
+  let mut rest := withoutLets type
+  for position in [0:(leadingBinders type).size] do
+    if templates.any fun template => (template.arguments? rest).isSome then return position
+    let .forallE _ _ body _ := rest | none
+    rest := body
+  none
 
 /-- The premises and the scope of the claim from argument trees with the statement `type`, none
 for another statement:
-* on the forwarding route (`ClosureWrapperRootsRefines.onTrees`,
-  `AccumulatorWrapperRootsRefines.onTrees`, conclusion `EndToEnd.ClosureRootsRun`), the trees
+* on the forwarding route (`treeRules`, conclusion `EndToEnd.ClosureRootsRun`), the trees
   have the spines that the wrapper forwards (`ArgumentTree.Spine`), and the arguments laid out
   from them the types of the parameters (`ParametersTyped`), in place of `ParametersSpines` of the
   claim from reached memories;
@@ -65,18 +80,12 @@ for another statement:
   builds (`ArgumentTree.Builds`).
 
 The scope of both says that the scalar fields of the trees are zero (`zeroScalars`). -/
-def treesForm? (type : Expr) : Option (Array String × String) :=
-  let run := `CertiLean.EndToEnd.ClosureRootsRun
-  let counted := `CertiLean.EndToEnd.CountedTreeRuns
-  let (premises, conclusion) := hypotheses [run, counted] type
-  let mentions (premise : Expr) (n : Name) := (premise.find? (·.isAppOf n)).isSome
-  if conclusion.isAppOf counted then
+def treesForm? (env : Environment) (type : Expr) : Option (Array String × String) :=
+  if (withoutLets type).getForallBody.consumeMData.isAppOf ``CertiLean.EndToEnd.CountedTreeRuns then
     some (#["one argument tree per parameter", "ArgumentTree.Builds on each tree"],
       s!"the run from the initial world, with the caller memory and the arguments laid out from \
         the trees (EndToEnd.CountedTreeRuns); {zeroScalars}")
-  else if conclusion.isAppOf run &&
-      premises.any (mentions · `CertiLean.Runtime.ArgumentTree.Spine) &&
-      premises.any (·.isAppOf `CertiLean.CompCert.V318.Concrete.Runtime.ParametersTyped) then
+  else if (treesClaim? env type).isSome then
     some (#["ArgumentTree.Spine on the trees at the forwarded spines",
       "ParametersTyped on the arguments laid out from the trees"],
       s!"the run of the wrapper from the arguments laid out from the trees from any memory \

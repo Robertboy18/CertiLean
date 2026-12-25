@@ -463,10 +463,6 @@ def listedRoles (roles : List (String × Name)) (selected : Name) : List (String
   roles.filter fun (role, claim) =>
     claim != selected && !["cold", "initial", "reachedInitial"].contains role
 
-/-- The roles of `listedPremises` and of the rows of `statements?` whose theorems are about the
-definition of the function, not about its code: the return, total and warm-total claims. -/
-def definitionRoles : List String := ["returns", "returnsAtCalls", "returnsValue", "total", "warmTotal"]
-
 /-- The entry of the function `f` with `@[implemented_by]` and no `@[extern]` from the entry
 `replacement` of the end `g` of its chain (`implementationOf`) in the same report. Lean's compiler
 emits no code for `f` (`Lean.Compiler.LCNF.shouldGenerateCode`) and replaces each call of `f` by a

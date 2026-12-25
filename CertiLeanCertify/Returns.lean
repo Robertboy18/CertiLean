@@ -31,28 +31,17 @@ def runtimeText (runtime : Expr) : String :=
     "EndToEnd.dispatcher"
   else s!"runtime {runtime.consumeMData.getAppFn.constName?.getD Name.anonymous}"
 
-/-- Whether the binder type `domain` is a type of data, not a proposition: a sort, a function
-type into such a type, or an application of a constant of `env` whose type ends in a sort that is
-never `Prop`. A binder of any other type may be a hypothesis. -/
-partial def dataType (env : Environment) (domain : Expr) : Bool :=
-  match domain.consumeMData with
-  | .sort _ => true
-  | .forallE _ _ body _ => dataType env body
-  | e => match e.getAppFn.constName?.bind env.find? with
-    | some info => match info.type.getForallBody.consumeMData with
-      | .sort level => level.isNeverZero
-      | _ => false
-    | none => false
-
 /-- The premises and the scope of the scalar return claim with the statement `type`, none for
-another statement: every binder of a claim is a value of a type of data (`dataType`), so the
-claim has no premise, and none when a binder may be a hypothesis; `EndToEnd.Returns` is at every
+another statement or when `accepts` refuses a binder, given its type and what follows it, also of one
+inside a conjunction. The report passes `isClaimVariable`, so a claim with a binder that may be a
+hypothesis, or that has no value and is no argument of the function, is no return claim, and the others have no
+premise. `EndToEnd.Returns` is at every
 runtime interface, `EndToEnd.ReturnsAtCalls` at its runtime interface (`runtimeText`) from every
 call continuation, and a conjunction has the premises of its two sides when they have one
 scope. -/
-partial def returnsForm? (env : Environment) (type : Expr) : Option (Array String × String) :=
+partial def returnsForm? (accepts : Expr → Expr → Bool) (type : Expr) : Option (Array String × String) :=
   match type.consumeMData with
-  | .forallE _ domain body _ => if dataType env domain then returnsForm? env body else none
+  | .forallE _ domain body _ => if accepts domain body then returnsForm? accepts body else none
   | e =>
     let arguments := e.getAppArgs
     match e.getAppFn.constName?, arguments with
@@ -60,8 +49,8 @@ partial def returnsForm? (env : Environment) (type : Expr) : Option (Array Strin
     | some `CertiLean.EndToEnd.ReturnsAtCalls, #[_, runtime, _, _, _] =>
         some (#[], s!"{runtimeText runtime}, from every call continuation")
     | some `And, #[left, right] => do
-        let (premises, scope) ← returnsForm? env left
-        let (others, other) ← returnsForm? env right
+        let (premises, scope) ← returnsForm? accepts left
+        let (others, other) ← returnsForm? accepts right
         if scope == other then some (premises ++ others.filter (!premises.contains ·), scope)
         else none
     | _, _ => none

@@ -7,6 +7,7 @@ import CertiLean.EndToEnd.Closing.Closure.World
 import CertiLean.EndToEnd.Closing.FilledClosures
 import CertiLean.EndToEnd.Body.Search
 import CertiLean.Tactic.Certify.Route.SuffixClaim
+import CertiLeanCertify.Template
 
 /-!
 # The runs of closures that a claim assumes
@@ -65,10 +66,144 @@ def closureRunClaims : List Name := [
 def closureRunForm? (e : Expr) : Option (Name × RunsCovered) :=
   closureRunForms.find? fun (form, _) => e.isAppOf form
 
+/-- `type` with each `let` among its leading binders replaced by its value, so that every reader of a
+statement goes through the same binders. -/
+partial def withoutLets (type : Expr) : Expr :=
+  match type.consumeMData with
+  | .forallE name domain body info => .forallE name domain (withoutLets body) info
+  | .letE _ _ value body _ => withoutLets (body.instantiate1 value)
+  | conclusion => conclusion
+
+/-- The leading binders of `type`, each with its name and its type, the outermost first, through every
+`let` (`withoutLets`). -/
+def leadingBinders (type : Expr) : Array (Name × Expr) := Id.run do
+  let mut binders := #[]
+  let mut rest := withoutLets type
+  while true do
+    let .forallE name domain body _ := rest | break
+    binders := binders.push (name, domain.consumeMData)
+    rest := body
+  return binders
+
+/-- The runs of the hypothesis `∀ entry entryHeap, CalleesRun …` (or `CalleesRunWith …`) of a claim whose runtime has the
+numbers of the entry memory (`Input.headerClosureContractRuntime`), in the runtime of each entry: only the runtime, and
+the further conditions on memory of `CalleesRunWith`, depend on the entry world and the entry heap. -/
+def entryRuns? (domain : Expr) : Option Expr := do
+  let .forallE _ (.const ``CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation _)
+    (.forallE _ (.const ``CertiLean.Runtime.Heap _) body _) _ := domain.consumeMData | none
+  let body := body.consumeMData
+  guard (body.isAppOfArity ``CalleesRun 5 || body.isAppOfArity ``CalleesRunWith 6)
+  guard <| body.getAppArgs.zipIdx.all fun (argument, position) =>
+    position == 1 || position == 5 || !argument.hasLooseBVar 0 && !argument.hasLooseBVar 1
+  return body
+
+/-- The form of `closureRunForms` that the hypothesis `domain` of a claim is, with its application: `domain` itself, or
+one of two quantified forms, `∀ entry entryHeap, CalleesRun …` (`entryRuns?`) and
+`∀ below, below ≤ depth → RouteForeignClosuresAt … (calls below) below` for the variable `depth` of the claim, one form
+for each nesting depth up to that bound, with nothing else that depends on `below`. No other quantified form is one: at
+every runtime, for example, it would ask for more than the report says. -/
+def runHypothesis? (domain : Expr) : Option ((Name × RunsCovered) × Expr) :=
+  let domain := domain.consumeMData
+  match closureRunForm? domain, domain with
+  | some form, _ => some (form, domain)
+  | none, .forallE _ (.const ``CertiLean.CompCert.V318.Concrete.Runtime.BlockAllocation _) _ _ => do
+      let body ← entryRuns? domain
+      return (← closureRunForm? body, body)
+  | none, .forallE _ (.const ``Nat _)
+      (.forallE _ (mkApp4 (.const ``LE.le _) _ (.const ``instLENat _) (.bvar 0) (.bvar (_ + 1))) body _) _ => do
+      let body := body.consumeMData
+      guard (body.isAppOf ``CertiLean.EndToEnd.RouteForeignClosuresAt)
+      let .app (.app rest (.app (.bvar (_ + 2)) (.bvar 1))) (.bvar 1) := body | none
+      guard (!rest.hasLooseBVar 0 && !rest.hasLooseBVar 1)
+      return (← closureRunForm? body, body)
+  | _, _ => none
+
+/-! The other hypotheses on closure calls, as the older closure routes state them beside a form of
+`closureRunForms`. -/
+
+namespace CallCondition
+
+open CertiLean.Runtime (ApplicationsKeepReady)
+
+/-- Every call returns an object. -/
+def ReturnsObject (call : SourceCalls) : Prop :=
+  ∀ {name : Name} {arguments : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
+    {result : CertiLean.Runtime.Value}, call name arguments state finalState result → result.IsObject
+
+/-- Every call keeps the local variables. -/
+def KeepsLocals (call : SourceCalls) : Prop :=
+  ∀ (name : Name) (arguments : List CertiLean.Runtime.Value) (state finalState : CertiLean.Runtime.State)
+    (result : CertiLean.Runtime.Value), call name arguments state finalState result →
+    ∀ fvarId, finalState.read fvarId = state.read fvarId
+
+/-- The applications of the calls keep every worklist ready. -/
+def KeepsReady (call : SourceCalls) : Prop := ApplicationsKeepReady (MatchedApplyClosure call)
+
+/-- The applications of the calls keep every worklist ready, also when big numbers are among their arguments. -/
+def KeepsReadyBig (call : SourceCalls) : Prop :=
+  CertiLean.Runtime.ApplicationsKeepReadyBig (MatchedApplyClosure call)
+
+/-- The applications of the calls keep the objects that they do not reach. -/
+def KeepsUnreached (call : SourceCalls) : Prop := ApplicationsKeepUnreached (MatchedApplyClosure call)
+
+/-- The applications of the calls keep the contents of the objects of the caller. -/
+def KeepsFrameShapes (call : SourceCalls) : Prop := ApplicationsKeepFrameShapes (MatchedApplyClosure call)
+
+end CallCondition
+
+/-- The conditions on closure calls, each with the words of the report, which name its whole content. Each has
+one argument, the calls. -/
+def callConditions : List (Template × String) := [
+  (template% CallCondition.ReturnsObject, "they return objects"),
+  (template% CallCondition.KeepsLocals, "they keep the local variables of the caller"),
+  (template% CallCondition.KeepsReady,
+    "they keep the values of the caller ready to be owned (ApplicationsKeepReady)"),
+  (template% CallCondition.KeepsReadyBig,
+    "they keep the values of the caller ready to be owned, also when big numbers are among their arguments \
+      (ApplicationsKeepReadyBig)"),
+  (template% CallCondition.KeepsUnreached,
+    "they keep the objects that they do not reach (ApplicationsKeepUnreached)"),
+  (template% CallCondition.KeepsFrameShapes,
+    "they keep the contents of the objects of the caller (ApplicationsKeepFrameShapes)")]
+
+/-- The condition of `callConditions` that the hypothesis `domain` is, in the words of the report, when the
+calls are the variable `call` bound outside it, a de Bruijn index at `domain`. No other proposition is one,
+not even one that names nothing but the calls. -/
+def callCondition? (domain : Expr) (call : Nat) : Option String :=
+  callConditions.findSome? fun (template, text) =>
+    if template.instance? domain == some #[.bvar call] then some text else none
+
+/-- What the hypothesis `∀ entry entryHeap, CalleesRun …` (`entryRuns?`) says more than its form, in the words of the
+report. -/
+def everyEntry : String := "they are runs in the runtime of every entry world and entry heap"
+
+/-- The hypotheses on closure calls among the types `binders` of the binders of a statement, by their
+positions: for a form of `closureRunForms` (`runHypothesis?`) the text `everyEntry` when it is for every entry
+and `none` otherwise, and the text of `callCondition?` for a condition on the calls of such a form. -/
+def closureHypotheses (binders : Array Expr) : Array (Nat × Option String) := Id.run do
+  -- The variables that a form names as its calls: relations, as `SourceCalls`.
+  let mut calls : List Nat := []
+  for (domain, position) in binders.zipIdx do
+    if (runHypothesis? domain).isSome then
+      for call in [0:position] do
+        let relation := (binders[call]?).any fun type =>
+          type.isConstOf ``SourceCalls || type.isForall && type.getForallBody.isProp
+        if relation && domain.hasLooseBVar (position - 1 - call) then calls := call :: calls
+  let mut found := #[]
+  for (domain, position) in binders.zipIdx do
+    if (runHypothesis? domain).isSome then
+      found := found.push (position, (entryRuns? domain).map fun _ => everyEntry)
+    else if let some text := calls.findSome? fun call =>
+        if call < position then callCondition? domain (position - 1 - call) else none then
+      found := found.push (position, some text)
+  return found
+
 /-- What the statement of a claim assumes about the runs of the functions of closures. -/
 structure ClosureRuns where
   /-- The forms of the hypothesis in the statement (`closureRunForms`), each once. -/
   hypotheses : Array Name := #[]
+  /-- The other conditions on these calls, in the words of the report (`callCondition?`, `everyEntry`). -/
+  conditions : Array String := #[]
   /-- Whether the hypothesis covers the closures that no body of the module builds: those that come
   from the arguments, and those from the results of other functions, from fields and from closed
   terms. -/
@@ -169,6 +304,7 @@ the statement names (`modulePartialApplications`). A claim from filled once cell
 in its last argument, a statement about the module of its function (`EndToEnd.AfterCells`), whose
 definition is unfolded; its other arguments are about the whole program. -/
 def closureRuns? (type : Expr) : MetaM (Option ClosureRuns) := do
+  let type := withoutLets type
   forallTelescope (← unfoldedClaim type) fun binders conclusion => do
     -- Every assignment and static-plan variant keeps the same continuation last.
     let after := conclusion.isApp && conclusion.appArg!.isAppOf ``CertiLean.EndToEnd.AfterCells.closures ||
@@ -185,7 +321,8 @@ def closureRuns? (type : Expr) : MetaM (Option ClosureRuns) := do
         let elements ← CertiLean.Tactic.Body.listElements list
         return (← elements.mapM CertiLean.Tactic.Body.decodeName).mapM id
       catch _ => return none
-    let mut runs : ClosureRuns := {}
+    let mut runs : ClosureRuns :=
+      { conditions := ((closureHypotheses ((leadingBinders type).map (·.2))).filterMap (·.2)).toList.eraseDups.toArray }
     for hypothesis in hypotheses do
       let some (form, covered) := closureRunForm? hypothesis | continue
       let covered? ← match covered with
@@ -194,7 +331,7 @@ def closureRuns? (type : Expr) : MetaM (Option ClosureRuns) := do
             let certified? ← names? (hypothesis.getArg! argument)
             pure do return (← applied?).filter (!(← certified?).contains ·)
         | .only argument => names? (hypothesis.getArg! argument)
-      runs := {
+      runs := { runs with
         hypotheses := if runs.hypotheses.contains form then runs.hypotheses
           else runs.hypotheses.push form
         arguments := runs.arguments || !(covered matches .only _)
@@ -235,11 +372,12 @@ of `lean_apply_n` (nesting depth 0), where a C function that applies a closure h
 def closureRunLimit : String :=
   "without the rules of lean_apply_n, so no call is covered whose function applies a closure itself"
 
-/-- The row in the JSON field `closuresRun`: the claim, the forms of its hypothesis, whether that
-covers closures that the module does not build, and the functions that the module partially applies
-itself and that it covers, `null` when they are not known, and what the hypothesis leaves out
-(`closureRunLimit`). -/
-def ClosureRunRow.json (row : ClosureRunRow) : Json := Json.mkObj [
+/-- The row in the JSON field `closuresRun`: the claim, the forms of its hypothesis, the other
+conditions on these calls when there are any, whether that covers closures that the module does not build,
+and the functions that the module partially applies itself and that it covers, `null` when they are not
+known, and what the hypothesis leaves out (`closureRunLimit`). -/
+def ClosureRunRow.json (row : ClosureRunRow) : Json := Json.mkObj <|
+  (if row.runs.conditions.isEmpty then [] else [("conditions", toJson row.runs.conditions)]) ++ [
   ("role", toJson row.role), ("theorem", toJson row.claim.toString),
   ("reported", toJson row.reported), ("hypotheses", toJson (row.runs.hypotheses.map formText)),
   ("arguments", toJson row.runs.arguments),
@@ -260,7 +398,9 @@ def ClosureRuns.text (runs : ClosureRuns) : String :=
     | some built => if built.isEmpty then [] else
         [s!"the closures that it builds of {", ".intercalate (built.toList.map toString)}"]
   s!"every call of {" and of ".intercalate sources} is a run of its C function \
-    {closureRunLimit} ({", ".intercalate (runs.hypotheses.toList.map formText)})"
+    {closureRunLimit} ({", ".intercalate (runs.hypotheses.toList.map formText)})" ++
+    if runs.conditions.isEmpty then "" else
+      s!"; the claim also assumes of these calls: {"; ".intercalate runs.conditions.toList}"
 
 /-- The lines of the plain report under a certified function on the hypotheses `rows` of its claims,
 one for each text with the roles of its claims. -/

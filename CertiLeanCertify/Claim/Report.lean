@@ -217,6 +217,28 @@ def ArgumentDomain.text (domain : ArgumentDomain) : String :=
       "a value of a type variable and a function value that the function takes hold no array, string, \
         thunk, task, mutable reference or big number (the memories of the claim hold none of a caller)"
 
+/-- Whether the reached memories `memories?` of `claim` are the initialized source graphs, which hold
+numbers of every size. The established name of that domain is HeapGraph, so the statement
+distinguishes its proof from the inline claim over ordinary graphs (`initializedGraph`). -/
+def extendedMemories (env : Environment) (claim : Name) (memories? : Option ReachedMemories) : Bool :=
+  memories?.any fun memory =>
+    memory.predicate == "HeapGraph.Extended" ||
+    (memory.predicate == "HeapGraph" && (env.find? claim).any fun info =>
+      let body := info.type.consumeMData.getForallBody.consumeMData
+      body.getAppFn.constName?.any (initializedGraph · body.getAppArgs))
+
+/-- What the memories of `claim`, with the runtime scope `scope` and the reached memories
+`memories?`, cannot hold of the arguments of `function`, which takes `takes`. -/
+def domainsAt (function : Name) (takes : Takes) (claim : Name) (scope : String)
+    (memories? : Option ReachedMemories) : MetaM (Array ArgumentDomain) := do
+  let bounded := takes != .arrays && (memories?.isSome || fromStart scope)
+  -- HeapGraph.number allocates the big-number object at every integer.
+  let extended := extendedMemories (← getEnv) claim memories?
+  let numbers := bounded && !extended && !memories?.any (·.predicate == "HeapGraph") &&
+    (← Assumed.takes Assumed.numberTypes function) == .something
+  return (if numbers then #[.reachedNumbers] else #[]) ++
+    if bounded && !extended && takes matches .objects true then #[.reachedValues] else #[]
+
 /-- What the report states of the claim of a certified function (`reportedClaim`). -/
 structure ReportedClaim where
   /-- The claim that the report puts first: the principal claim of the decision, or the claim at any
@@ -249,8 +271,9 @@ the function takes (`takenBy`, `ClaimForm.covers`).
   for the claim put first. For a function that takes an array, a string, a thunk, a task or a
   mutable reference the counted placement claim can cover the argument. Otherwise it is
   the claim at any memory, and the reached claim is listed beside it.
-* An additional counted claim takes precedence if it removes premises, introduces none and
-  covers the arguments without a domain restriction. The earlier claims remain listed.
+* An additional counted claim takes precedence if it introduces no premise, covers the arguments
+  without a domain restriction, and removes a premise or the domain of the claim before it. The
+  earlier claims remain listed.
 * When no claim is left whose memories can hold the arguments, the premise says so
   (`ClaimForm.withTaken`).
 
@@ -285,23 +308,7 @@ def reportedClaim (function refines : Name) (generated : Array Name) : MetaM Rep
         info.type.getForallBody.isAppOfArity ``OwnedPlacedRuns 15) then placed
     else claimTheorem env principal (some generated) arrays
   let original := if arrays then selected else reportedTheorem env selected generated
-  -- The established name of the initialized graph domain is HeapGraph.
-  -- Distinguish its proof from the inline claim over ordinary graphs.
-  let extendedAt (claim : Name) (memories? : Option ReachedMemories) :=
-    memories?.any fun memory =>
-      memory.predicate == "HeapGraph.Extended" ||
-      (memory.predicate == "HeapGraph" && (env.find? claim).any fun info =>
-        let body := info.type.consumeMData.getForallBody.consumeMData
-        body.getAppFn.constName?.any (initializedGraph · body.getAppArgs))
-  let domainsAt (claim : Name) (scope : String) (memories? : Option ReachedMemories) :
-      MetaM (Array ArgumentDomain) := do
-    let bounded := !arrays && (memories?.isSome || fromStart scope)
-    -- HeapGraph.number allocates the big-number object at every integer.
-    let extended := extendedAt claim memories?
-    let numbers := bounded && !extended && !memories?.any (·.predicate == "HeapGraph") &&
-      (← Assumed.takes Assumed.numberTypes function) == .something
-    return (if numbers then #[.reachedNumbers] else #[]) ++
-      if bounded && !extended && takes matches .objects true then #[.reachedValues] else #[]
+  let domainsAt := domainsAt function takes
   -- Keep ties and incomparable claims beside the original. Dropping caller premises must
   -- not silently restrict which arguments a caller may supply.
   let mut reported := original
@@ -325,10 +332,11 @@ def reportedClaim (function refines : Name) (generated : Array Name) : MetaM Rep
     let some before := report.1.1 | continue
     let next := claimReportWithReached env candidate takes
     let some after := next.1.1 | continue
-    unless after.size < before.size && after.all before.contains do continue
+    unless after.all before.contains && (after.size < before.size ||
+        !(← domainsAt reported report.1.2 report.2).isEmpty) do continue
     if suffix == `refines_graph then
       -- Only the strengthened placement proof supplies opaque objects.
-      if extendedAt candidate form.reached? then
+      if extendedMemories env candidate form.reached? then
         unless ← extendedGraphArguments function do continue
       else
         unless takes != .objects true && (← graphArguments function) do continue
@@ -342,28 +350,6 @@ def reportedClaim (function refines : Name) (generated : Array Name) : MetaM Rep
   return { principal, reported, beside?, premises?, scope, memories?, domains
            others := (besideClaims certified refines principal generated).filter
              (some ·.2 != beside?) }
-
-/-- A linked recording can evaluate every initializer while retaining the
-original refinement as its principal claim. Accept the proof that the report
-would actually use. Require the evaluated theorem from this attempt, every
-earlier public claim, no caller premise, and no new argument restriction. -/
-def betterLinkedCells (function first second : Name) (before original : Environment)
-    (firstCopies secondCopies : NameSet) : MetaM Bool := do
-  let env ← getEnv
-  let ns := function ++ `certified
-  let cells := ns ++ `refines_initial_cells
-  let some (.thmInfo info) := env.find? cells | return false
-  let body := info.type.consumeMData.getForallBody.consumeMData
-  unless evaluatedClaimHeads.any body.isAppOf do return false
-  let added := addedTheorems before env secondCopies
-  unless added.contains cells && added.contains second do return false
-  let next ← reportedClaim function second added
-  unless next.reported == cells && next.premises? == some #[] do return false
-  let earlier := addedTheorems before original firstCopies
-  unless earlier.all (fun n => n.getPrefix != ns || added.contains n) do return false
-  let old ← withEnv original (reportedClaim function first earlier)
-  unless old.premises?.any (!·.isEmpty) && next.domains.all old.domains.contains do return false
-  return (claimAssumptions env added.toList).isEmpty
 
 /-- Retry caller premises, placed readers and typed calls with a representation
 assumption. Keep the original claims alongside the independent proofs. -/

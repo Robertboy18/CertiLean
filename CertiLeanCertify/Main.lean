@@ -55,9 +55,10 @@ and rejects when the two link different functions; the provenance checks of the 
 A conditional reader also gets a second decision when a publication needs an imported helper
 or a constant of another module. An initializer can read an import even when the reader has
 no publication order. In that case try the imports for the initializer proof alone. If a
-publication asks for one helper, link just that helper. Keep a publication proof or an
-evaluated initializer proof that removes the caller premises and retains the argument coverage
-and public claims of the local certificate (`betterLinkedCells`). This last check also
+publication asks for one helper, link just that helper. Keep a publication proof, with
+whatever claims its certificate lists. Keep an evaluated initializer proof only when it
+removes premises of the caller and retains the argument coverage and every listed claim of the
+local certificate, none of them with less (`linkedCellsObstacle?`). This check also
 applies when the counted pass first proves a conditional reader after the earlier
 routes failed, and its linked pass can evaluate the missing initializers.
 Each step of the second decision runs under a limit of heartbeats (`--linked-heartbeats <n>`, in
@@ -937,7 +938,7 @@ private def needsInitialization (env : Environment) (name theoremName : Name) : 
   if env.contains (name ++ `certified.refines_initial_cells) then return false
   let some info := env.find? theoremName | return false
   let some form := claimFormOf? env theoremName info.type | return false
-  return form.premises.contains warmPremise || form.premises.contains placedAtPremise
+  return form.premises.any initializedPremises.contains
 
 /-- The verdict of `name` with the last passes (`certifyRecordedWithMembers`) after its whole old
 verdict: `old seen`, the decision of `name` at `.old seen` with every fallback of the caller after
@@ -973,7 +974,9 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
   let mut tried := first.passes
   -- The old linked attempt already established that this counted pass is
   -- applicable. Only spend its allowance on a local reader with unproved
-  -- initialization. Restore both sets of names whenever the local proof wins.
+  -- initialization. Its proof runs the chains of the closed terms, so the
+  -- recording keeps them up to the limit of a linked one. Restore both sets of
+  -- names whenever the local proof wins.
   let closeReader (c : Certified) (original : Environment) :
       IO (Option (Certified × Environment)) := do
     let some link := linking? | return none
@@ -991,10 +994,12 @@ private def decideLast (context : Context) (moduleEnv : Environment) (provenance
       adapted.set (localAdapted.erase name)
       let (.certified candidate, some next) ← decideFunction retry moduleEnv provenance
         certifying copied adapted existing name (some (linkedRef, link.source, none))
-        (.passes (← IO.mkRef marks)) | return none
+        (.passes (← IO.mkRef marks)) Once.maxLinkedDeclarations | return none
       let newCopies ← copied.get
-      unless (← retry.run next (betterLinkedCells name c.refines candidate.refines
-          before original localCopies newCopies)).1 do return none
+      if let some why := (← retry.run next (linkedCellsObstacle? name c candidate
+          before original localCopies newCopies)).1 then
+        if timings then IO.eprintln s!"certify: {name} keeps its local claim: {why}"
+        return none
       return some (candidate, next)
     let found ← try attempt catch error =>
       let some _ ← decisionLimit? error | throw error
@@ -1434,18 +1439,18 @@ def run (arguments : Arguments) : IO UInt32 := do
           -- A reader can keep its original principal theorem and discharge
           -- its last premise via an additional checked initializer theorem.
           -- Include the selection work in the shared retry allowance.
-          let cells ← match verdict, env, second, certifying with
+          let obstacle? ← match verdict, env, second, certifying with
             | .certified first, some original, some (.certified c, some next), some before => do
-              if acceptLink c || !next.contains (ns ++ `refines_initial_cells) then pure false
+              if acceptLink c then pure (some "the retry published it")
               else
                 let secondCopies ← copied.get
                 try
-                  pure (← retry.run next (betterLinkedCells name first.refines c.refines
+                  pure (← retry.run next (linkedCellsObstacle? name first c
                     before original copiedAfter secondCopies)).1
                 catch error =>
-                  let some _ ← decisionLimit? error | throw error
-                  pure false
-            | _, _, _, _ => pure false
+                  let some reason ← decisionLimit? error | throw error
+                  pure (some reason)
+            | _, _, _, _ => pure (some "no certificate to compare")
           -- The limit is checked where the elaboration checks it and after each kernel check, so a
           -- retry can pass its allowance by the work after its last check: the result of a
           -- publication's retry that spent its allowance or more is dropped, as one stopped there.
@@ -1458,7 +1463,7 @@ def run (arguments : Arguments) : IO UInt32 := do
                   ", over: its result is dropped" else ""}"
           let second := if over then none else second
           let accepted := second.filter fun (result, _) => match result with
-            | .certified c => acceptLink c || cells
+            | .certified c => acceptLink c || obstacle?.isNone
             | .rejected _ => false
           if publication then publications.modify (·.add size used accepted.isSome)
           match accepted with
@@ -1466,7 +1471,8 @@ def run (arguments : Arguments) : IO UInt32 := do
           | none =>
               if arguments.timings then
                 if let some (.certified c, _) := second then
-                  IO.eprintln s!"certify: {name} retained local claim after linked retry proved {c.refines}"
+                  IO.eprintln s!"certify: {name} retained local claim after linked retry proved \
+                    {c.refines}: {obstacle?.getD ""}"
                 if let some (.rejected { phase, reason, .. }, _) := second then
                   IO.eprintln s!"certify: {name} with the linked functions of other modules: \
                     {phase}: {reason}"
@@ -1555,10 +1561,7 @@ def run (arguments : Arguments) : IO UInt32 := do
       | .ok _ => none
       | .error reason => some reason
     let headerRow? : Option HeaderRow ← match verdict, certifying with
-      | .certified certified, some env =>
-        if certified.fragment == headerFragment then
-          Prod.fst <$> context.run env (CertiLean.Tactic.Certify.headerRow? name)
-        else pure none
+      | .certified certified, some env => Prod.fst <$> context.run env (certifiedRow? name certified)
       | _, _ => pure none
     -- A claim about an inline body has the body defined and the functions that it calls external.
     let (defined, external, contractTexts) := match headerRow? with
@@ -1604,51 +1607,34 @@ def run (arguments : Arguments) : IO UInt32 := do
           claimOnceInitial? env certified.refines,
           claimReachedInitial? env certified.refines (some added), some (env, claim.reported))
       | _, _, _ => (none, none, #[], true, "", none, none, none, none, none)
-    -- Only report a warm total proved during this certification. A declaration with
-    -- the same suffix in an imported module does not establish this claim.
     let warmTotal? := match verdict, certifying with
-      | .certified certified, some env => Id.run do
-        let theoremName := name ++ `certified.total_warm
-        unless added.contains theoremName do return none
-        let some (.thmInfo info) := env.find? theoremName | return none
-        unless info.type.isAppOfArity ``Scale.WarmTotal 9 do return none
-        return some theoremName
+      | .certified _, some env => claimWarmTotal? env name added
       | _, _ => none
     -- The claims beside the principal one (`besideClaims`).
     let besides := (claim?.map (·.others)).getD []
-    -- The claims that the verdict lists, with their roles in the report.
-    let roles : List (String × Name) := match verdict with
-      | .rejected _ => []
-      | .certified certified =>
-        [(certified.kind.text, certified.refines)] ++
-          reached?.toList.map ("reached", ·) ++
-          (claimFilled? certified.refines added).toList.map ("filled", ·) ++
-          trees?.toList.map ("trees", ·) ++
-          certified.returns?.toList.map ("returns", ·) ++
-          certified.returnsAtCalls?.toList.map ("returnsAtCalls", ·) ++
-          certified.returnsValue?.toList.map ("returnsValue", ·) ++
-          certified.total?.toList.map ("total", ·) ++
-          warmTotal?.toList.map ("warmTotal", ·) ++
-          coldClaim?.toList.map (fun row => ("cold", row.1)) ++
-          initialClaim?.toList.map (fun row => ("initial", row.1)) ++
-          reachedInitial?.toList.map (fun row => ("reachedInitial", row.1)) ++
-          headerRow?.toList.map (fun row => ("headerRow", row.row))
+    -- The claims that the verdict lists, with their roles in the report, those beside the principal
+    -- one included.
+    let roles : List (String × Name) := match verdict, certifying, claim? with
+      | .certified certified, some env, some claim =>
+        certificateRoles env name certified claim added (headerRow?.map (·.row))
+      | _, _, _ => []
+    let headerRow? := headerRow?.map fun row => certifying.elim row (row.ofClaims · roles)
     -- The premises of the claims that the verdict lists whose premises `premises` does not give
     -- (`listedRoles`), and of those beside the principal claim, with the initializers that run by
     -- the hypothesis of a claim from filled cells, and the memories of the claims that no other
     -- line gives.
     let (listed, runs, scopes) := match reported? with
       | some (env, reported) =>
-          let claims := listedRoles (roles ++ besides) reported
+          let claims := listedRoles roles reported
           let unread := listedRoles (reached?.toList.map ("reached", ·) ++ besides) reported
           (listedPremises env claims, listedRuns env claims, listedScopes env unread)
       | none => (#[], #[], #[])
     if let some (env, _) := reported? then
-      domains := domains ++ defaultArmDomains env ((roles ++ besides).map (·.2))
+      domains := domains ++ defaultArmDomains env (roles.map (·.2))
     -- What the listed claims assume about the runs of the functions of closures.
     let closuresRun ← match verdict, certifying with
       | .certified _, some env =>
-        pure (← context.run env (closureRunRows (roles ++ besides) (reported?.map (·.2)))).1
+        pure (← context.run env (closureRunRows roles (reported?.map (·.2)))).1
       | _, _ => pure #[]
     let localWorld? ← if closuresRun.isEmpty then pure none else do
       let some env := certifying | pure none
@@ -1664,11 +1650,7 @@ def run (arguments : Arguments) : IO UInt32 := do
       | .rejected _ => pure none
       | .certified _ =>
         let some env := certifying | throw <| IO.userError s!"{name}: no certifying environment"
-        -- The claim with releases of owned objects of any kind (`ReleasedRoute.beside`), which is
-        -- beside the principal claim when the other claims of its route hold too.
-        let released := ns ++ `released
-        let listed := roles ++ besides ++
-          if added.contains released then [("released", released)] else []
+        let listed := roles ++ (claimReleased? name added).toList.map ("released", ·)
         let (rows, _) ← context.run env <| listed.eraseDups.toArray.mapM fun (role, thm) =>
           liftM (Statement.observe role thm)
         if let some (domain, checked) := localWorld? then
@@ -2072,7 +2054,7 @@ def run (arguments : Arguments) : IO UInt32 := do
       | .certified certified, some env => (env.find? certified.refines).any fun info =>
           info.type.consumeMData.isAppOf ``CertiLean.EndToEnd.GroundCallerRefines
       | _, _ => false
-    let groundedPlaced := grounded.filter (·.premises.contains "GroundStatics.Placed caller")
+    let groundedPlaced := grounded.filter (·.premises.contains placedPremise)
     let groundedValues := grounded.filter (·.premises.contains "StaticValues.Placed caller")
     let groundedValuesAt := grounded.filter (·.premises.contains placedAtPremise)
     let groundedOther := grounded.filter fun entry =>

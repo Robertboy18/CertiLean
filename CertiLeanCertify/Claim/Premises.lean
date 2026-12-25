@@ -214,6 +214,14 @@ def warmPremise : String := "OnceStatics.Warm caller"
 /-- The pointer globals of the static table already hold their values. -/
 def placedAtPremise : String := "StaticValues.PlacedAt caller"
 
+/-- The static objects of a ground declaration are at their blocks. -/
+def placedPremise : String := "GroundStatics.Placed caller"
+
+/-- The premises on constants that the initialization of the program establishes. A claim from
+the initial memory after the initializers have run has none of them. -/
+def initializedPremises : List String :=
+  [warmPremise, placedAtPremise, placedPremise, "StaticValues.Placed caller"]
+
 /-- The premises that the caller premise `premise` of `EndToEnd.WarmCallRefines` or
 `Closing.WarmModuleCallRefinesAt` states (a function of the reserved blocks, the allocation and
 the memory of the caller world), one for each conjunct of its body, under its binders (`∀ member ∈

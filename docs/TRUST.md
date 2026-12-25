@@ -253,6 +253,14 @@ it).
 ## Premises
 
 A premise is part of a theorem's statement. Nothing discharges it for you, and certify lists it.
+A hypothesis that the report has no words for is listed as `another hypothesis of the claim` with the name of its head.
+Left out are variables of types that have values, the arguments of the function in a claim on its result (a proof that the
+function takes is one, when its proposition is about other arguments that the claim leaves free), and hypotheses that only
+say what a variable ranges over, as "the code map gives each function the pointer of its symbol" or "these two
+local names of the C function are different". Each such
+hypothesis is compared with the exact statement that certify makes
+([Binders.lean](../CertiLeanCertify/Claim/Binders.lean)), and a test has a case that meets it. For the values of the
+constants and once cells this rests on the table that certify builds: one row for each name, with its declared type.
 
 - **At the entry.** Some routes state a premise about the state at the call (the report's field `premises`):
   `CountsReady` on the counted route (every object's reference count is in the `m_rc` word of its block),
@@ -346,7 +354,8 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
   claim in the same C file. A last pass takes some modules that this route rejects. It
   lists the runs of the functions that the module partially applies and that this pass cannot certify as
   `BuiltClosuresRun`. The older closure routes state the hypothesis for every closure (`CalleesRun`), and there it is in
-  `closuresRun` only, not in `premises`. These two and the hypothesis of the last pass ask for the runs in the runtime
+  `closuresRun` only, not in `premises`. A claim whose runtime holds the big numbers of the entry memory states it in the
+  runtime of every entry world and entry heap, and then `conditions` in that field says so. These two and the hypothesis of the last pass ask for the runs in the runtime
   without the rules of `lean_apply_n`, where a C function that applies a closure has no run, so they cover only calls that
   apply no closure themselves. For a function that has a claim of an older route, `certilean_world f` in place of
   `certilean f` asks for the claim of the counted route.

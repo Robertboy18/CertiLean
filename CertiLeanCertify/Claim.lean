@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLeanCertify.Claim.Report
+import CertiLeanCertify.Claim.Roles
 
 /-!
 # The claims of certified functions, as certify reports them

@@ -397,7 +397,7 @@ info: "#[] | EndToEnd.onceColdDispatcher, from the initial memory of the program
 #eval claimText ``OnceInitCalls.coldChar.certified.refines_initial_closed
 
 /--
-info: "#[StaticValues.Placed caller, typed: GeneratedValueType (value c) τ, stored: IsObject (value c), tagged: each static read holds a tagged scalar] | EndToEnd.onceColdDispatcher, with the once cell read cold or warm | initial false | assumptions #[]"
+info: "#[StaticValues.Placed caller, typed: GeneratedValueType (value c) τ, stored: IsObject (value c), tagged: each static read holds a tagged scalar and has another name than the initializer] | EndToEnd.onceColdDispatcher, with the once cell read cold or warm | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``OnceInitStatic.pairU.certified.refines_static_closed

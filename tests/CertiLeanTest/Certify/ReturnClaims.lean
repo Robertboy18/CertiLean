@@ -21,8 +21,9 @@ form:
   `EndToEnd.dispatcher` under a binder of a pair of subtypes: no premise, at the dispatcher from
   every call continuation.
 
-A binder that may be a hypothesis (one of type `True` or `Nat.le 0 0`, before the claim) and a
-conjunction of claims at two scopes are not return claims: the report calls them unclassified.
+A binder that may be a hypothesis (one of type `True` or `Nat.le 0 0`, before the claim), one of a type
+that holds a proof (`PLift False`, before the claim and inside a conjunction) and a conjunction of claims at
+two scopes are not return claims: the report calls them unclassified.
 -/
 
 namespace CertiLeanTest.Certify.ReturnClaims
@@ -53,18 +54,21 @@ def report (f claim : Name) : CoreM (Option (Array String) × String) := do
 #guard_msgs in
 #eval report `instDecidableEqNat `returnsAtCalls
 
-/-- The statements of a return claim under a hypothesis (of type `True`, then `Nat.le 0 0`) and of
-the conjunction of two return claims at two scopes, as `returnsForm?` reads them. -/
+/-- The statements of a return claim under a hypothesis (of type `True`, then `Nat.le 0 0`), of the
+conjunction of two return claims at two scopes, and of a return claim under a value of `PLift False`, alone
+and as the second part of a conjunction, as `returnsForm?` reads them. -/
 def negatives : CoreM (List (Option (Array String × String))) := do
-  let env ← getEnv
+  let read := returnsForm? (isClaimVariable (← getEnv) `Bool.beq.certified.returnsValue)
   let statement (name : Name) : CoreM Expr := return (← getConstInfo name).type
   let returns ← statement `Bool.beq.certified.returnsValue
   let atCalls ← statement `instDecidableEqNat.certified.returnsAtCalls
   let le := mkApp2 (mkConst ``Nat.le) (mkNatLit 0) (mkNatLit 0)
-  return [returnsForm? env (.forallE `h (mkConst ``True) returns .default),
-    returnsForm? env (.forallE `h le returns .default), returnsForm? env (mkAnd returns atCalls)]
+  let lifted := .forallE `h (mkApp (mkConst ``PLift [0]) (mkConst ``False)) returns .default
+  return [read (.forallE `h (mkConst ``True) returns .default),
+    read (.forallE `h le returns .default), read (mkAnd returns atCalls), read lifted,
+    read (mkAnd returns lifted)]
 
-/-- info: [none, none, none] -/
+/-- info: [none, none, none, none, none] -/
 #guard_msgs in
 #eval negatives
 

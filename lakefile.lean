@@ -41,7 +41,7 @@ lean_lib CertiLeanCertify where
     .one `CertiLeanCertify.PublicationRetries, .one `CertiLeanCertify.Residual,
     .one `CertiLeanCertify.Returns, .one `CertiLeanCertify.Selection,
     .one `CertiLeanCertify.Statement, .one `CertiLeanCertify.TableClaim, .one `CertiLeanCertify.Takes,
-    .one `CertiLeanCertify.Trees, .one `CertiLeanCertify.TrustPolicy]
+    .one `CertiLeanCertify.Template, .one `CertiLeanCertify.Trees, .one `CertiLeanCertify.TrustPolicy]
 
 /--
 `lake exe certify [--json] [--strict] [--allow-axiom <name>]... <Module>`: elaborate
