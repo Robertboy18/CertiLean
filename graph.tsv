@@ -26,13 +26,13 @@ Init.Data.Slice	Init.Prelude	1
 Init.Data.String	Init.Util	17
 Init.Data.String	Init.Prelude	5
 Init.Data.ToString	Init.Data.String	17
-Init.Data.ToString	Init.Meta	7
+Init.Data.ToString	Init.Meta	6
 Init.Data.UInt	Init.Prelude	5
 Init.Data.UInt	Init.Data.BitVec	2
 Init.Data.Vector	Init.Data	1
 Init.Data.Vector	Init.Meta	1
 Init.GetElem	Init.Prelude	4
-Init.Grind	Init.Prelude	10
+Init.Grind	Init.Prelude	9
 Init.Grind	Init.Meta	3
 Init.Grind.Ring	Init.Prelude	1
 Init.LawfulBEqTactics	Init.Prelude	5
@@ -82,7 +82,6 @@ Std.Internal.UV	Init.Data	4
 Std.Internal.UV	Init.Data.Format	1
 Std.Sat.AIG	Init.Data	2
 Std.Sat.AIG	Init.Prelude	2
-Std.Sat.CNF	Init.Prelude	1
 Std.Sync	Init.System	5
 Std.Sync	Std.Async	2
 Std.Tactic.BVDecide	Init.Data	29
@@ -91,7 +90,7 @@ Std.Tactic.Do	Init.Prelude	5
 Std.Tactic.Do	Init.Meta	3
 Std.Time.Date	Init.Data.Int	3
 Std.Time.DateTime	Std.Time	56
-Std.Time.DateTime	Std.Time.Date	44
+Std.Time.DateTime	Std.Time.Zoned	44
 Std.Time.Format	Std.Time.Zoned	10
 Std.Time.Format	Std.Time.Date	4
 Std.Time.Notation	Init.Data	24
