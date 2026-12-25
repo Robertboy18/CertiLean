@@ -62,7 +62,7 @@ class Site:
         here = name if name in dict(NAV) else ("progress.html" if name != "index.html" else name)
         mark_here = lambda href: ' class="here"' if href == here else ""
         nav = "".join(f'<a href="{href}"{mark_here(href)}>{label}</a>'
-                      for href, label in NAV) + f'<a href="{REPO}">GitHub</a>'
+                      for href, label in NAV)
         full = "CertiLean" if name == "index.html" else f"{title} · CertiLean"
         mark = (HERE / "assets" / "mark.svg").read_text().split(">", 1)[1].rsplit("</svg>", 1)[0]
         return f"""<!doctype html>
@@ -86,7 +86,7 @@ class Site:
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
 Commit <a href="{REPO}/commit/{self.commit}"><code>{self.commit[:12]}</code></a> ·
 <a href="{self.blob("lean-toolchain")}">Lean {esc(self.lean)}</a></span>
-<span><a href="{REPO}">Code</a> · <a href="{self.blob("LICENSE")}">Apache-2.0</a>, with the exceptions in <a href="{self.blob("NOTICE")}">NOTICE</a></span></div></footer>
+<span><a href="{self.blob("LICENSE")}">Apache-2.0</a>, with the exceptions in <a href="{self.blob("NOTICE")}">NOTICE</a></span></div></footer>
 </body>
 </html>
 """

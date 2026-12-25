@@ -44,7 +44,7 @@ NEVER = ("nocode", "gone", "libm")
 # The numbers a page may state in its own words: versions, dates, the claim levels and the examples of the text.
 FIXED = {
     "*": {"1", "2", "3", "19", "2026", "2.0"},
-    "index.html": {"63"},
+    "index.html": {"63", "4", "1998", "2006", "2021", "2024"},
     "how.html": {"3.18"},
     "assembly.html": {"32", "64", "4.35", "4.36"},
     "start.html": {"3.0"},

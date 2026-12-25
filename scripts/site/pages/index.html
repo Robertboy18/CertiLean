@@ -1,17 +1,49 @@
 <section class="hero">
 <p class="byline">Robert Joseph George · Caltech</p>
 <h1>CertiLean</h1>
-<p class="sub">I proved my function correct in Lean. What happens when I compile it?</p>
-<p>I wanted to know how much of that proof I could carry over to the code I actually run. With CertiLean, we check the C that Lean’s own compiler emits, one function at a time. For some calls we can follow the proof all the way to <a href="assembly.html">x86-64 assembly</a>.</p>
+<p class="sub">An AI writes a Lean program and proves it correct. What happens when we compile it?</p>
+<p>Lean’s kernel checks the proof. Lean’s compiler turns the program into C. CertiLean connects the two by checking the C that Lean actually emits, one function at a time. For selected calls we can follow the proof to <a href="assembly.html">x86-64 assembly</a>.</p>
 <div class="buttons"><a class="btn primary" href="start.html">Try it in Lean</a><a class="btn" href="names-A.html">Look up a function</a></div>
 </section>
 
-<section class="coverage" aria-label="Init and Std census">
-<div class="score"><strong>{{pct:green/names}}</strong><span>green</span></div>
-<div><p><strong>{{num:green}} of {{num:names}}</strong> eligible functions in <code>Init</code> and <code>Std</code> are green. A green proof can start at the compiler’s last intermediate program. <strong>{{num:level3}} functions</strong> have a proof that goes back to the Lean definition itself.</p>
-<p>Among the green results, {{num:given}} rely on callbacks working correctly and {{num:memory}} have memory conditions. These groups overlap.</p>
-<a href="progress.html">Explore the census</a> · <a href="how.html#verdicts">What counts as green?</a></div>
-</section>
+<figure class="fork">
+<div class="origin"><code>sort [3, 1, 3]</code><small>One Lean definition</small></div>
+<div class="branches">
+<a href="#kernels"><strong>Check the proof</strong><span>Lean’s kernel</span>Does the definition sort the list and keep every copy?</a>
+<a href="#proofs"><strong>Check the compilation</strong><span>CertiLean · Level 3</span>Does the compiled call return the same list as the definition?</a>
+</div>
+<figcaption>Put both proofs together and the guarantee carries over to the compiled call. Sorting illustrates the goal. <a href="#example">Try a working example with <code>UInt32</code></a>.</figcaption>
+</figure>
+
+<h2 id="kernels">Why does the compiler matter for AI?</h2>
+<p>Suppose a coding agent writes a sort and proves that the output is ordered. Try picking an output below. There’s a surprisingly easy way to pass that test. :)</p>
+<fieldset class="sort-demo">
+<legend>Input <code>[3, 1, 3]</code></legend>
+<input id="loss" type="radio" name="result" checked><label for="loss"><code>[1, 3]</code></label>
+<input id="order" type="radio" name="result"><label for="order"><code>[3, 1, 3]</code></label>
+<input id="both" type="radio" name="result"><label for="both"><code>[1, 3, 3]</code></label>
+<div class="outcomes">
+<p class="loss"><strong>Ordered, but a copy of <code>3</code> disappeared.</strong> The agent could prove the stated theorem and still give us a broken sort.</p>
+<p class="order"><strong>Every copy is there.</strong> The first two elements are out of order, so preserving the elements alone also falls short.</p>
+<p class="both"><strong>Both conditions hold on this input.</strong> The next step is to prove them for every list and show that compilation preserves the result.</p>
+</div>
+</fieldset>
+<p>Once the specification says what we mean, Lean can check the agent’s proof. We can even check the exported proof independently with <a href="https://arxiv.org/abs/2403.14064">Lean4Lean</a> or <a href="https://lean-lang.org/doc/reference/latest/External-Kernels/">Nanoda</a>. Nobody has to reproduce the agent’s search.</p>
+<p>Now imagine shipping that sort in a database. The compiler may reuse storage or turn recursion into a loop. Checking the proof again still tells us about the Lean definition. To say something about the database’s sort, we also need a proof about the code that runs.</p>
+
+<h2 id="history">A little history</h2>
+<ol class="history">
+<li><time>1998</time><div><a href="https://weizmann.esploro.exlibrisgroup.com/esploro/outputs/conferenceProceeding/Translation-validation/993262143603596">Translation validation</a> asks whether a particular compilation preserved the meaning of its input. Pnueli, Siegel and Singerman’s idea lets us keep using an evolving compiler and check each new output.</div></li>
+<li><time>2006</time><div>In his <a href="https://xavierleroy.org/bibrefs/Leroy-compcert-06.html">work on CompCert</a>, Xavier Leroy showed how to prove a compiler back end correct for every program it successfully translates. CertiLean draws on both approaches.</div></li>
+<li><time>2021</time><div>The title of <a href="https://lean-lang.org/papers/lean4.pdf">The Lean 4 Theorem Prover and Programming Language</a> says a lot. The language you use to prove a theorem is also a language you can use to write the application.</div></li>
+<li><time>2024</time><div><a href="https://deepmind.google/blog/ai-solves-imo-problems-at-silver-medal-level/">AlphaProof</a> used Lean to solve Olympiad problems. The same year, Mario Carneiro described <a href="https://arxiv.org/abs/2403.14064">Lean4Lean</a>, an independent typechecker written in Lean. Proof search and proof checking can happen in completely different systems.</div></li>
+<li><strong>Today</strong><div><a href="compare.html">LeanExe</a> compiles a first-order subset of Lean to WebAssembly with correctness proofs. Our goal is to verify the compiler that ships with Lean. We’re starting with the C it emits and working back toward the source.</div></li>
+</ol>
+
+<h2 id="applications">What could we build with this?</h2>
+<p><strong>Software that keeps its guarantees after optimization.</strong> An agent could replace a slow list traversal with a mutable array loop. Prove both implementations meet the same specification, check the new compilation, then benchmark the two.</p>
+<p><strong>Numerical code with an error bound you can use.</strong> Suppose we prove that a floating-point dot product stays within a given tolerance. Carrying that result to a compiled routine would require checking the operations and rounding assumptions all the way down. That’s still open.</p>
+<p><strong>Computations that help prove theorems.</strong> A compiled tactic can already suggest a proof for the kernel to check. The harder case is when the answer from a native run is itself evidence. <a href="#what-does-certified_decide-prove"><code>certified_decide</code></a> can justify some of those answers inside Lean.</p>
 
 <h2 id="example">What does <code>x + 1</code> compile to?</h2>
 <p>Let’s make <code>x</code> the largest <code>UInt32</code>, <code>4294967295</code>. In Lean, adding one gives us zero. Now open the <strong>C</strong> tab. Where did the <code>+</code> go?</p>
@@ -61,8 +93,15 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <figcaption>Both routes target x86-64 assembly. <a href="assembly.html">See the working proofs and the evidence each route needs.</a></figcaption>
 </figure>
 
-<h2 id="what-does-certified_decide-prove">What if I just want Lean to prove something?</h2>
-<p>Say I’m in the middle of a proof and need to show that the entries of this array are all different. I’d usually reach for <code>native_decide</code>. Here’s another way to do it.</p>
+<section class="coverage" aria-label="Init and Std census">
+<div class="score"><strong>{{pct:green/names}}</strong><span>green</span></div>
+<div><p><strong>{{num:green}} of {{num:names}}</strong> eligible functions in <code>Init</code> and <code>Std</code> are green. A green proof can start at the compiler’s last intermediate program. <strong>{{num:level3}} functions</strong> have a proof that goes back to the Lean definition itself.</p>
+<p>Among the green results, {{num:given}} rely on callbacks working correctly and {{num:memory}} have memory conditions. These groups overlap.</p>
+<a href="progress.html">Explore the census</a> · <a href="how.html#verdicts">What counts as green?</a></div>
+</section>
+
+<h2 id="what-does-certified_decide-prove">Can we trust a computed answer?</h2>
+<p>Suppose a proof needs the fact that all the entries in this array are different. Here’s an alternative to <code>native_decide</code>.</p>
 <div class="code"><pre><code><span class="kw">import</span> CertiLean
 
 <span class="kw">example</span> : #[0, 1, 2].allDiff = true := <span class="kw">by</span>
