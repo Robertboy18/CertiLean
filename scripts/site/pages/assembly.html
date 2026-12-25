@@ -1,4 +1,4 @@
-<h1 class="page-title">Down to assembly</h1>
+<h1 class="page-title">Lean source → assembly</h1>
 <p class="page-sub">How much work does it take to prove that the identity function returns <code>7</code>?</p>
 <p>In Lean, <code>rfl</code> settles <code>id 7 = 7</code>. Now look at the compiled call to <a href="{{blob:Asm/CertiLeanAsm/Witness/Computes.lean}}"><code>identity 7</code></a>. We have to show that the entry point calls the right function with the right argument and that compilation succeeds. Only then do we get the result we wanted. In the x86-64 model, the program can only terminate with an empty trace and return <code>7</code>.</p>
 <h2 id="functions">Two routes to x86-64</h2>

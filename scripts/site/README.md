@@ -31,8 +31,8 @@ modules in the census. An empty field means none. The site lists `nocode`, `gone
 | `name` | the name |
 | `dec19` | its category on December 19: `green`, `conditional`, `red`, `noSource`, `missing` or `unreported` |
 | `now` | its category: `green`, `initializers` (certified if the initializers of its once cells terminate), `assumed` (green under stated assumptions), `conditional`, `red`, `nocode` (no code of its own), `gone` (no longer in Lean), `libm` (a function of the C mathematics library, opaque in Lean), `missing` (not in its module's report) or `unreported` |
-| `level3` | `1` when certify proves level 3 |
-| `nolevel3` | `partial`, `opaque` or `unsafe` for a green or assumed name without a usable source equation for level 3 |
+| `level3` | `1` when certify proves Lean source → C correctness |
+| `nolevel3` | `partial`, `opaque` or `unsafe` for a green or assumed name without a usable source equation for Lean source → C |
 | `memory` | `1` for a green name that lists additional memory premises |
 | `assumptions`, `premises` | JSON lists of the stated assumptions and of the premises left |
 | `blockers`, `calls` | JSON lists of the classes that keep a red name red and of the modules its calls go to |

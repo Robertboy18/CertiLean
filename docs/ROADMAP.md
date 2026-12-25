@@ -5,8 +5,8 @@ language, successful compilation should preserve its observable behavior on ever
 valid input. For a total function, that includes termination and the value returned.
 A compiler can reject unsupported programs. The language it covers must be explicit.
 
-CertiLean currently checks individual compilations. A level 1 proof starts at impure
-LCNF, after erasure, optimization and reference counting. A level 3 proof connects
+CertiLean currently checks individual compilations. A compiler IR → C proof starts at impure
+LCNF, after erasure, optimization and reference counting. A Lean source → C proof connects
 the Lean definition to Clight for the inputs and runtime in its statement. We still
 need a general proof from Lean source to impure LCNF, coverage of the runtime operations used by
 the program, and a checked back end for the same entry. The
@@ -26,7 +26,7 @@ and carries the result to the x86-64 assembly model.
    `builtin` and `externalFunction` cases of the step simulation. *Done when* a form of `computes` holds at a
    function whose code allocates a Lean object.
 2. **Object arguments and results.** The assembly proofs cover scalar arguments and results that are scalars,
-   tagged `Nat`s or values of a type with one value. The rest needs level (3) beyond scalars
+   tagged `Nat`s or values of a type with one value. The rest needs Lean source → C proofs beyond scalars
    (Track 2) and a statement of what the assembly's result represents. *Done when* `computes` holds at a
    function with an object argument, a product for example.
 3. **64-bit results.** [`Wide.Reports.read`](../Asm/CertiLeanAsm/Wide.lean) recovers all 64 bits of a
@@ -110,7 +110,7 @@ Check both calls and the intermediate closure release. Require a proof with
 
 - **Heap results.** The [tagged result rule](../CertiLean/Tactic/Certify/Total/NatParam.lean)
   recovers a value from its numeric payload. The [retained input rule](../CertiLean/Tactic/Certify/Retained.lean)
-  handles identities and projections on supported heap images. Extend level 3 to a
+  handles identities and projections on supported heap images. Extend Lean source → C correctness to a
   function that allocates and returns a product. Check both fields and their counts.
 - **Large numbers.** Runtime contracts interpret big integers through `MpzGhost`.
   Prove the representation of a large input and a newly allocated result against
@@ -118,7 +118,7 @@ Check both calls and the intermediate closure release. Require a proof with
 - **Compiler replacements.** Use an equality proof between an `@[implemented_by]`
   definition and its replacement. Reject an unrelated equation.
 - **Mutual types.** Copy a whole mutual inductive block into the certification
-  environment and prove a level 3 result for a function on the block.
+  environment and prove a Lean source → C result for a function on the block.
 - **Large bodies.** [The size check](../CertiLean/Tactic/Certify/Size.lean) limits
   a path to 300 lets. Reduce evaluation cost enough to record
   [`sum300`](../tests/CertiLeanTest/Certify/Size.lean) within the existing resource limits.

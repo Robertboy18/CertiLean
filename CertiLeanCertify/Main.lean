@@ -22,8 +22,8 @@ decides each function of the module: a function is
 *certified* when the kernel checks the theorem `f.certified.refines` generated
 for its current recording (on the call route, the closure route and the header route its
 `Computes` theorem `f.certified.computes`, which is not a refinement of the recorded LCNF body: the
-JSON report gives it the field `"certificate": "computes"`; at a level-(3) header row its
-level-(3) theorem `f.certified.total` alone, with `"certificate": "total"`; `Certified.kind`), and
+JSON report gives it the field `"certificate": "computes"`; at a Lean source → C header row its
+Lean source → C theorem `f.certified.total` alone, with `"certificate": "total"`; `Certified.kind`), and
 *not certified* otherwise, with the phase and
 the reason. When a last pass of the decision (`Verdict.Last`, the counted route among them) gives a
 reason too, the JSON object of the function has the field `lastPasses`: the name, the phase and the
@@ -157,7 +157,7 @@ entry under their own name, not certified, so `--strict` fails on them too. A de
 Lean declares under the anonymous name, as it does for a name that ends in `_hyg`, is not
 certified: the certificates of a function are named after it. A function with `@[implemented_by]`
 and no `@[extern]`, for which Lean's compiler emits no code and runs the code of the end of the
-chain of its target, gets the entry of that end with the level-(1) claims of its refinement and no
+chain of its target, gets the entry of that end with the compiler IR → C claims of its refinement and no
 return, total or warm-total theorem, or the rejection of that end (`replaceImplemented`); when the
 report has no entry of that end, it is not certified (`replacedReason`).
 
@@ -210,7 +210,7 @@ compiler replaces with its implementation, those of the implementation
 The functions certified on the contract route of the validator (the fragment `contract`, whose
 theorem is `EndToEnd.ContractCallRefines`, `EndToEnd.ContractOnceCallRefines` at once reads, or
 `EndToEnd.ContractModuleCallRefines` for a module with members) are listed apart, with their
-claim: level 1 under the contract scope, for the runtime
+claim: compiler IR → C refinement under the contract scope, for the runtime
 `EndToEnd.contractRuntime`, assuming the lean.h externals of
 `Contract.layerRegistry` (`lean_unbox`, `lean_big_size_t_to_int`, `lean_nat_big_eq`,
 `lean_nat_big_lt`, `lean_nat_big_le`, `lean_int_big_eq`, `lean_int_big_lt` and `lean_int_big_le`)
@@ -1742,7 +1742,7 @@ def run (arguments : Arguments) : IO UInt32 := do
       IO.eprintln s!"certify: no closure world for {arguments.module}: {error}"
     if arguments.timings then
       IO.eprintln s!"certify: closure world of {arguments.module} in {(← IO.monoMsNow) - start} ms"
-  -- A function with `@[implemented_by]` gets the level-(1) claims of its target's entry.
+  -- A function with `@[implemented_by]` gets the compiler IR → C claims of its target's entry.
   entries := replaceImplemented moduleEnv entries
   unless selection matches .all do
     let some keep ← (if early then pure (some selected) else selection.resolve (entries.map (·.name)))
@@ -1945,14 +1945,14 @@ def run (arguments : Arguments) : IO UInt32 := do
         program for its once cells (`EmitC.OnceHeaderClight`): \
         {listText onceBodies.toList}; among the trusted external C functions, reached only on \
         their cold path (a once cell not yet filled): {listText coldPathExterns.toList}"
-    -- The contract route: its claim is level 1 under the contract scope, its own sub-column.
+    -- The contract route: its claim is compiler IR → C refinement under the contract scope, its own sub-column.
     let contracted := entries.filter fun entry => match entry.verdict with
       | .certified certified => certified.fragment == "contract"
       | .rejected _ => false
     let contractExterns :=
       CertiLean.CompCert.V318.Concrete.Runtime.Contract.layerRegistry.map (·.spec.name)
     unless contracted.isEmpty do
-      IO.println s!"certified at level 1 under the contract scope (fragment contract; the runtime \
+      IO.println s!"certified compiler IR → C refinement under the contract scope (fragment contract; the runtime \
         `EndToEnd.contractRuntime`, at every entry world and entry heap, from every call world \
         that extends the entry world where the ghost `MpzGhost.withWord` of the entry heap reads \
         each MPZ object of the source heap (`MpzTied`), assuming the lean.h externals \
@@ -2007,7 +2007,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     let (filled, premised) := (entries.filter (·.filledClaim?.isSome)).partition (·.premises.isEmpty)
     let (filledCells, evaluatedCells) := filled.partition (·.filledClaim?.any (!·.2.isEmpty))
     unless filledCells.isEmpty do
-      IO.println s!"certified at level 1 for the terminating source runs of the initializers of the \
+      IO.println s!"certified compiler IR → C refinement for the terminating source runs of the initializers of the \
         once cells read, with no premise on the caller memory or on the arguments \
         (f.certified.refines_initial_cells, EndToEnd.CountedFilledCellRuns, and \
         EndToEnd.FilledCellRuns for a module that builds closures; the line initializers run under \
@@ -2015,7 +2015,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         {listText (filledCells.toList.map (nameText ·.name))}"
     -- The same claim with the initializers evaluated, so without that hypothesis.
     unless evaluatedCells.isEmpty do
-      IO.println s!"certified at level 1 from the once cells that their initializers fill, with no \
+      IO.println s!"certified compiler IR → C refinement from the once cells that their initializers fill, with no \
         premise on the caller memory or on the arguments and with one source run of the initializers \
         from the initial memory of the program (f.certified.refines_initial_cells, \
         EndToEnd.CountedEvaluatedCellRuns, and EndToEnd.EvaluatedCellRuns for a module that builds \
@@ -2023,19 +2023,19 @@ def run (arguments : Arguments) : IO UInt32 := do
         {listText (evaluatedCells.toList.map (nameText ·.name))}"
     -- A module that applies closures keeps the premise of its claim on the closures of other functions.
     unless premised.isEmpty do
-      IO.println s!"certified at level 1 from the once cells that their initializers fill, with no \
+      IO.println s!"certified compiler IR → C refinement from the once cells that their initializers fill, with no \
         premise on the caller memory and under the premises listed under each function \
         (f.certified.refines_initial_cells, EndToEnd.FilledCellRuns and EndToEnd.EvaluatedCellRuns; \
         the line initializers run, when there is one, lists the cells whose initializers run by \
         hypothesis): {listText (premised.toList.map (nameText ·.name))}"
-    -- The ground route: its claim is level 1 at the initial memory of the program with the
+    -- The ground route: its claim is compiler IR → C refinement at the initial memory of the program with the
     -- values of the statics and the run of the body (`GroundStringInitialRuns`,
     -- `claimRunsBody`), with the values (`GroundStringInitialRefines`, `claimTiesStrings`), with
     -- the constructor literals and the run of a cases body (`GroundConstructorInitialRuns`,
     -- `claimRunsCases`), with the constructor objects (`GroundConstructorInitialRefines`,
     -- `claimTiesConstructors`), with the objects of statics whose constructor fields may be the
     -- addresses of other statics (`GroundValueConstructorInitialRuns`, `claimTiesValues`) or
-    -- without them (`GroundInitialRefines`, `claimInitial`), with no premise, or level 1 under the
+    -- without them (`GroundInitialRefines`, `claimInitial`), with no premise, or compiler IR → C refinement under the
     -- premise `GroundStatics.Placed caller` (`GroundCallRefines`), under the premise
     -- `StaticValues.Placed caller` (`StaticCallRefines`) or under the premise
     -- `StaticValues.PlacedAt caller` (`StaticCallRefinesAt`). Each class is read from the head of
@@ -2080,7 +2080,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         groundedInitial, groundedCallers, groundedPlaced, groundedValues, groundedValuesAt].any
           (·.any (·.name == entry.name))
     unless groundedRuns.isEmpty do
-      IO.println s!"certified at level 1 at the initial memory of f.certified.program with the \
+      IO.println s!"certified compiler IR → C refinement at the initial memory of f.certified.program with the \
         values of the statics and the run of the body (fragment ground; the ground statics \
         f.certified.statics are placed in the initial memory, from the source state that holds at \
         the address of each static the ground string object of the String that its declaration \
@@ -2092,7 +2092,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         and returns): \
         {listText (groundedRuns.toList.map (nameText ·.name))}"
     unless groundedStrings.isEmpty do
-      IO.println s!"certified at level 1 at the initial memory of f.certified.program with the \
+      IO.println s!"certified compiler IR → C refinement at the initial memory of f.certified.program with the \
         values of the statics (fragment ground; the ground statics f.certified.statics are placed \
         in the initial memory, from every source state in AllocationStateRelation with the \
         initial world, one of which holds at the address of each static the ground string object \
@@ -2108,7 +2108,7 @@ def run (arguments : Arguments) : IO UInt32 := do
       let routes := match fragments with
         | [fragment] => s!"fragment {fragment}"
         | _ => s!"fragments {listText fragments}"
-      IO.println s!"certified at level 1 at the initial memory of f.certified.program with the \
+      IO.println s!"certified compiler IR → C refinement at the initial memory of f.certified.program with the \
         constructor literals of the statics and the run of the body ({routes}; the ground \
         statics f.certified.statics are placed in the initial memory, from every source state in \
         AllocationStateRelation with the initial world, one of which holds at the address of \
@@ -2122,7 +2122,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         static, which represents its object in the final memory): \
         {listText (groundedCases.toList.map (nameText ·.name))}"
     unless groundedConstructors.isEmpty do
-      IO.println s!"certified at level 1 at the initial memory of f.certified.program with the \
+      IO.println s!"certified compiler IR → C refinement at the initial memory of f.certified.program with the \
         constructor objects of the statics (fragment ground; the ground statics f.certified.statics \
         are placed in the initial memory, from every source state in AllocationStateRelation with \
         the initial world, one of which holds at the address of each static the uncounted \
@@ -2131,7 +2131,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         represents it in the initial memory at the block of that address): \
         {listText (groundedConstructors.toList.map (nameText ·.name))}"
     unless groundedNested.isEmpty do
-      IO.println s!"certified at level 1 at the initial memory of f.certified.program with the \
+      IO.println s!"certified compiler IR → C refinement at the initial memory of f.certified.program with the \
         objects of the statics, whose constructor fields may be the addresses of other statics \
         (fragment ground; the ground statics f.certified.statics are placed in the initial memory, \
         from the source state that holds at the address of each static the ground string object \
@@ -2143,26 +2143,26 @@ def run (arguments : Arguments) : IO UInt32 := do
         the tag of a parameter and returns a static, the function returns the pointer to the block \
         of the address of that static): {listText (groundedNested.toList.map (nameText ·.name))}"
     unless groundedInitial.isEmpty do
-      IO.println s!"certified at level 1 at the initial memory of f.certified.program (fragment \
+      IO.println s!"certified compiler IR → C refinement at the initial memory of f.certified.program (fragment \
         ground; the ground statics f.certified.statics are placed in the initial memory, from \
         every source state in AllocationStateRelation with the initial world, one of which holds \
         an uncounted object at the address of each static): \
         {listText (groundedInitial.toList.map (nameText ·.name))}"
     unless groundedCallers.isEmpty do
-      IO.println s!"certified at level 1 after caller allocations preserving the initialized \
+      IO.println s!"certified compiler IR → C refinement after caller allocations preserving the initialized \
         blocks (fragment ground, with the startup claim in f.certified.refines): \
         {listText (groundedCallers.toList.map (nameText ·.name))}"
     unless groundedPlaced.isEmpty do
-      IO.println s!"certified at level 1 under the premise GroundStatics.Placed caller (fragment \
+      IO.println s!"certified compiler IR → C refinement under the premise GroundStatics.Placed caller (fragment \
         ground; from the caller worlds that place the ground statics f.certified.statics at their \
         reserved blocks): {listText (groundedPlaced.toList.map (nameText ·.name))}"
     unless groundedValues.isEmpty do
-      IO.println s!"certified at level 1 under the premise StaticValues.Placed caller (fragment \
+      IO.println s!"certified compiler IR → C refinement under the premise StaticValues.Placed caller (fragment \
         ground; for every source value of each static of f.certified.statics, a tagged scalar or a \
         heap address, from the caller worlds whose global of each static holds the word related \
         to its value): {listText (groundedValues.toList.map (nameText ·.name))}"
     unless groundedValuesAt.isEmpty do
-      IO.println s!"certified at level 1 under the premise StaticValues.PlacedAt caller (fragment \
+      IO.println s!"certified compiler IR → C refinement under the premise StaticValues.PlacedAt caller (fragment \
         ground; for every source value of each static of f.certified.statics, from the caller worlds \
         whose global of each static holds, at the chunk of its value, a value related to it of the \
         IR type of the signature of its name, a word of a lean_object * global or a C scalar; the \
@@ -2183,7 +2183,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         points to a static object graph that represents a ground value, and every run of its body \
         in the closed source semantics of the recording returns a value that is that ground value \
         in its final heap): {listText (groundConstants.toList.map (nameText ·.name))}"
-    -- The once route: its claim is level 1 under the premise `OnceStatics.Warm caller`
+    -- The once route: its claim is compiler IR → C refinement under the premise `OnceStatics.Warm caller`
     -- (`OnceCallRefines`), that the once cells the body reads are warm.
     let onceWarm := entries.filter fun entry =>
       entry.premises.contains warmPremise &&
@@ -2208,26 +2208,26 @@ def run (arguments : Arguments) : IO UInt32 := do
         entry.premises.contains placedAtPremise &&
         !entry.premises.contains "CountsReady entry"
     unless onceWarm.isEmpty do
-      IO.println s!"certified at level 1 under the premise that the once cells read are warm \
+      IO.println s!"certified compiler IR → C refinement under the premise that the once cells read are warm \
         (OnceStatics.Warm caller; fragment once; from the caller worlds whose once cell of each \
         closed term the body reads through its once read is filled, its state word 1, and whose \
         slot holds the stored value): {listText (onceWarm.toList.map (nameText ·.name))}"
     unless onceCounted.isEmpty do
-      IO.println s!"certified at level 1 under the premises that the once cells read are warm and \
+      IO.println s!"certified compiler IR → C refinement under the premises that the once cells read are warm and \
         the counts are ready (OnceStatics.Warm caller and CountsReady entry; fragment once; from \
         the caller worlds whose once cell of each closed term the body reads through its once read \
         is filled, its state word 1, whose slot holds the stored value, and whose memory holds the \
         count of each object of the source heap at its m_rc field): \
         {listText (onceCounted.toList.map (nameText ·.name))}"
     unless onceStatic.isEmpty do
-      IO.println s!"certified at level 1 under the premises that the statics are placed and the \
+      IO.println s!"certified compiler IR → C refinement under the premises that the statics are placed and the \
         once cells read are warm (StaticValues.Placed caller and OnceStatics.Warm caller; fragment \
         once; from the caller worlds whose global of each static of f.certified.statics holds the \
         word related to its value and whose once cell of each closed term the body reads through \
         its once read is filled, its state word 1, and whose slot holds the stored value): \
         {listText (onceStatic.toList.map (nameText ·.name))}"
     unless onceStaticAt.isEmpty do
-      IO.println s!"certified at level 1 under the premises that the statics are placed at their \
+      IO.println s!"certified compiler IR → C refinement under the premises that the statics are placed at their \
         signatures and the once cells read are warm (StaticValues.PlacedAt caller and \
         OnceStatics.Warm caller; fragment once; from the caller worlds whose global of each static \
         of f.certified.statics holds, at the chunk of its value, a value related to it of the IR type \
@@ -2239,7 +2239,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     let onceCold := entries.filter fun entry =>
       entry.coldClaim?.any (·.2.1 == "OnceColdCallRefines")
     unless onceCold.isEmpty do
-      IO.println s!"also certified at level 1 from a cold or warm once cell under the premises \
+      IO.println s!"also certified compiler IR → C refinement from a cold or warm once cell under the premises \
         of its statement printed under each function: at each read, the value has the IR type of \
         the read, the lowered program defines its initializer and the initializer refines the \
         value (OnceInitRefines; OnceStatics.ColdOrWarm caller; fragment once; \
@@ -2251,7 +2251,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     let objectCold := entries.filter fun entry =>
       entry.coldClaim?.any (·.2.1 == "OnceCellsCallRefines")
     unless objectCold.isEmpty do
-      IO.println s!"also certified at level 1 from a cold or warm once cell under the premises \
+      IO.println s!"also certified compiler IR → C refinement from a cold or warm once cell under the premises \
         of its statement printed under each function: at the object once read lean_obj_once at \
         the head of the body, the value is an object of the IR type of the read, the lowered \
         program defines its initializer and the initializer refines its source run in the \
@@ -2262,7 +2262,7 @@ def run (arguments : Arguments) : IO UInt32 := do
     -- under the premises of its statement (printed under each function), with no caller premise.
     let onceInitial := entries.filter (·.initialClaim?.isSome)
     unless onceInitial.isEmpty do
-      IO.println s!"also certified at level 1 from the initial memory of the program, where the \
+      IO.println s!"also certified compiler IR → C refinement from the initial memory of the program, where the \
         once cells read are cold or warm (with no premise on the caller world), under the \
         premises of its statement printed under each function: at each read, the value has the \
         IR type of the read, the lowered program defines its initializer and the initializer \
@@ -2278,7 +2278,7 @@ def run (arguments : Arguments) : IO UInt32 := do
         | _ => false
       | .rejected _ => false
     unless onceClosed.isEmpty do
-      IO.println s!"certified at level 1 from the initial memory of the program with no premise \
+      IO.println s!"certified compiler IR → C refinement from the initial memory of the program with no premise \
         (fragment once; f.certified.refines_initial_closed: f.certified.refines_initial at the Lean \
         meaning of each closed term read, with its premises discharged by the call route on the \
         initializer of each closed term; at an object once read, f.certified.refines_cold_closed at \
@@ -2296,7 +2296,7 @@ def run (arguments : Arguments) : IO UInt32 := do
           !listed.any (·.name == entry.name)
       | .rejected _ => false
     unless unlistedPremises.isEmpty do
-      IO.println s!"certified at level 1 under the premises of their claims, which the lines under \
+      IO.println s!"certified compiler IR → C refinement under the premises of their claims, which the lines under \
         each function list and no line above classifies: \
         {listText (unlistedPremises.toList.map (nameText ·.name))}"
     let adaptedEntries := entries.filter (·.bridge? == some .adapted)

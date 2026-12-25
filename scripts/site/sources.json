@@ -1,5 +1,5 @@
 {
-  "level3_baseline": ["Asm/README.md", "(\\d+) functions and constants of `Init` and `Std` that CertiLean certified at level 3 in the recorded baseline"],
+  "level3_baseline": ["Asm/README.md", "(\\d+) functions and constants of `Init` and `Std` that CertiLean certified from Lean source to C in the recorded baseline"],
   "baseline_successes": ["Asm/README.md", "Of the (\\d+) baseline successes"],
   "witness_targets": ["Asm/README.md", "retains \\*\\*(\\d+) distinct Init and Std witness targets"],
   "worked_examples": ["README.md", "has (\\d+) worked examples"],

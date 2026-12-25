@@ -17,11 +17,13 @@ Lean definition
   -> CompCert assembly           in Lean (Asm/), with CompCert's compile equation as a premise
 ```
 
-The library's theorems end at the Clight execution. At level (1) their source side is our semantics `Exec` of the
-impure LCNF body that Lean's compiler stored, at level (3) it is the Lean definition itself, and their target side is
-the Clight function in `Concrete.clightModel`. The [assembly package](../Asm/README.md) has two routes to the x86-64 assembly model.
+Both **compiler IR → C** and **Lean source → C** end at the Clight function in
+`Concrete.clightModel`. The first starts from `Exec`, our semantics of the stored impure LCNF body.
+The second compares the Clight result directly with the Lean definition.
+
+**Lean source → assembly** requires additional evidence. The [assembly package](../Asm/README.md) has two routes to the x86-64 assembly model.
 `CertiLean.computes` needs a closed Clight `Returns` proof for every encoded input, available for compatible
-level-(3) claims. `CertiLean.headline` uses the entry check's run of a `main` at fixed arguments
+Lean source → C claims. `CertiLean.headline` uses the entry check's run of a `main` at fixed arguments
 (`EndToEnd.EntryCheck.check_sound`). Both use Clight agreement (H1, `ClightAgrees`) for closed runs of
 checked programs and require successful translation and compilation.
 
@@ -36,25 +38,25 @@ claimed about a function that certify rejects, and its report gives the phase an
 `f.certified` belongs to certify: a source that declares one of its own there, such as `f.certified.once_units`, can
 make certify reject `f`.
 
-The theorems, by claim level (`CertiLean/Source/Claim.lean`):
+The theorems, by proof scope (`CertiLean/Source/Claim.lean`):
 
-- `f.certified.refines`, level (1), `EndToEnd.Refines` and its variants: every execution of the stored impure LCNF body
+- `f.certified.refines`, compiler IR → C, `EndToEnd.Refines` and its variants: every execution of the stored impure LCNF body
   is matched by Clight steps of the lowered function, ending in a related state. It does not mention the Lean
   definition `f`, and it is vacuous on inputs where the body has no execution.
 - `f.certified.computes`, on the call route instead of `refines`: from every memory, some finite run of the call on the
   words of the arguments returns the word of `f a`, in a memory that keeps every existing block
   (`Runtime.Header.Inline.Computes`). It is an existential statement, says nothing about the other runs, and is not
-  counted at level (1).
+  counted as compiler IR → C refinement.
 - `f.certified.returns`, when every way through the body returns a scalar: from every memory and continuation of every
   runtime interface, some run of the call returns the scalar that the body computes (`EndToEnd.Returns`, also an
   existential statement).
-- `f.certified.total`, level (3), `Source.Claim.TotalCorrect`: every run from a represented input terminates, and its
-  result represents `f a`. Level (3) implies level (2) (`TotalCorrect.partialCorrect`). certify states it for
+- `f.certified.total`, Lean source → C, `Source.Claim.TotalCorrect`: every run from a represented input terminates, and its
+  result represents `f a`. Total correctness implies partial correctness (`TotalCorrect.partialCorrect`). certify states it for
   functions whose parameters and result are scalars (`Bool`, `UInt8` to `USize`, `Char`, enumerations and one-field
   structures of these), for small `Nat` results (the scope `tagged Nat < 2^63`), and for a few other shapes, such as
   `lean_box(0)` of a type with one value or a constructor that the module route reads from the final memory.
 
-certify states nothing at level (2), partial correctness against a specification (`Source.Claim.PartialCorrect`).
+`certify` does not emit a standalone proof of partial correctness against a specification (`Source.Claim.PartialCorrect`).
 
 Each theorem holds in a runtime scope, which the report names (the JSON fields `level1Scope` and, for
 `f.certified.total`, `level3Scope`). `Concrete.clightModel` fixes every C operation and leaves only the external calls to
@@ -82,7 +84,7 @@ termination assumption to the theorem.
 
 When the goal has fixed-width integer literals (`UInt8` to `UInt64`, `Int8` to `Int64`), the
 first of them is the [run route](../CertiLean/Tactic/Decide/Run.lean). The
-literals become parameters of a decision function `g`, and `certify` proves level 3 for `g` over
+literals become parameters of a decision function `g`, and `certify` proves Lean source → C correctness for `g` over
 every input. Compiled code proposes a run of the C function of `g` on the literals; nothing
 about that evaluation is trusted. The kernel checks the equation
 `Replay.checkRounds … = some (f, out true)` under `Replay.heap`, the handler of the program's
@@ -225,7 +227,7 @@ The separate assembly bridge needs its own entry,
 compilation and runtime proofs.
 
 The optional `certified_decide +native` ([`CertiLeanAsm.Native`](../Asm/CertiLeanAsm/Native.lean), in the
-assembly package) goes on from the decision function `g` of the run route and its level-3 claim.
+assembly package) goes on from the decision function `g` of the run route and its Lean source → C claim.
 `computes_witness` compiles the C entry that calls `g` on the literals of `p` with CompCert4Lean's
 verified compiler: the kernel checks the compile equation `transf_clight_program … = .OK tp` and the
 theorem `computes`, that at every external-call model the only behavior of the x86-64 program `tp`
@@ -286,7 +288,7 @@ A premise is part of a theorem's statement. Nothing discharges it for you, and c
   between an allocation and the setters after it.
   Other premises include `OnceStatics.Warm` (every listed once cell is already filled), `ParametersShaped` and `HeapBelowNext` on the shaped
   route (the arguments have the shapes that `f.certified.shapes` claims, and the heap's addresses are below its
-  allocation frontier), and `GroundStatics.Placed`. The README counts these functions apart from the ones at level (1)
+  allocation frontier), and `GroundStatics.Placed`. The README counts these functions apart from the compiler IR → C proofs
   with no premise.
 - **Runs of initializers.** A function that reads once cells can have the claim `f.certified.refines_initial_cells` of
   the counted route. certify evaluates the body of each initializer in the source, one after another from the initial
@@ -459,7 +461,7 @@ counted array that holds a counted string and at a forced thunk
 
 ## What holds for one example
 
-- **Level (2)** is stated only at the source model (`Source.Claim`, `Tactic.Readback.CertiLeanEq`), for a few recorded
+- **Partial correctness** is stated only at the source model (`Source.Claim`, `Tactic.Readback.CertiLeanEq`), for a few recorded
   programs, never at Clight.
 - **Hand-written Clight theorems.** A few functions of `EndToEnd.Examples` and of the tests have hand-written
   theorems at Clight besides certify's, for example `identity_totalCorrect` in
@@ -487,7 +489,7 @@ counted array that holds a counted string and at a forced thunk
   run of the emitted `initialize_` function: a constant of another module is compiled into the file and assigned
   there, which takes that module as initialized before this one. It does not establish correctness of whole modules or concurrent
   lock acquisition.
-- Memory safety. The ownership lifts of `Source.Ownership` are conditional, and no level-(3) claim or certify route
+- Memory safety. The ownership lifts of `Source.Ownership` are conditional, and no Lean source → C claim or certify route
   rests on the ownership checker, so the checker is not trusted either.
 - certify's size limit (`Tactic.Certify.Size.maxChain`, a chain of at most 300 `let`s on one path) is a measured
   resource heuristic, not a guarantee that a function under it certifies within a time or memory budget.
@@ -1022,9 +1024,9 @@ using a layer still depends on the runtime meeting that specification.
   check, the list of reported functions, the comparison of the module's declarations with those of the same names in
   the environment that checks the certificates (`originDisagreement`; it also decides whether an `@[extern]` function
   of the module is the one that a header row is about), the statement comparison of the verdict, and the report's
-  trusted-base lines, premise lines and level labels.
+  trusted-base lines, premise lines and proof labels.
   A function `f` with `@[implemented_by g]` and no `@[extern]` is reported with
-  the level-(1) claims of `g` (the end of the chain) and without level (3) (`replaceImplemented`). This trusts that the
+  the compiler IR → C claims of `g` (the end of the chain) and without a Lean source → C proof (`replaceImplemented`). This trusts that the
   C that runs for `f` is `g`'s. In Lean 4.37 it is: the compiler emits no code for `f`
   (`Lean.Compiler.LCNF.shouldGenerateCode`) and replaces each call of `f` by a call of `g` on the same arguments
   (`Lean.Compiler.LCNF.Simp.applyImplementedBy?`). No theorem relates `g` to the definition of `f`.

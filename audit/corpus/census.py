@@ -125,7 +125,7 @@ def summarize(rows, output):
     if len({(row.module, row.name) for row in rows}) != len(rows):
         raise ValueError("Duplicate function in a module")
     print("Functions", len(rows), dict(Counter(row.status for row in rows)))
-    print("Level 3", sum(row.level3 for row in rows))
+    print("Lean source → C", sum(row.level3 for row in rows))
     for status in ("done", "assumed", "premise", "left"):
         subset = [r for r in rows if r.status == status]
         print(status, "by number of distinct labels", sorted(Counter(len(r.labels) for r in subset).items()))

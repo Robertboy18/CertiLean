@@ -43,7 +43,7 @@ RULES = [
     (UNSUPPORTED, r"certify rejects the (?:root|decision function) [^:]+: ([^:\n]+): ([^\n]+)",
      lambda m: f"{m.group(1).strip()}: {m.group(2).strip()}"),
     (UNSUPPORTED, r"certify states no level-3 claim for the root [^:]+: ([^\n]+)",
-     lambda m: f"no level-3 claim: {m.group(1).strip()}"),
+     lambda m: f"no Lean source → C claim: {m.group(1).strip()}"),
     (UNSUPPORTED, r"no Decidable instance", "no Decidable instance"),
     (UNSUPPORTED, r"the proposition has (free variables|metavariables)",
      lambda m: f"the proposition has {m.group(1)}"),
@@ -430,7 +430,7 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
                                      if run(g, m)["outcome"] == "proved")
         w(f"\n{label[m]}: routes of the proofs: "
           + (f"{routes['decide']} Lean's kernel decision, " if routes.get("decide") else "")
-          + f"{routes.get('run', 0)} run route (level-3 claim of the "
+          + f"{routes.get('run', 0)} run route (Lean source → C claim of the "
           f"decision function and a checked run of its C code), {routes.get('kernel', 0)} kernel route "
           "(the kernel evaluates the decision in the certificate of `decide p`)"
           + (f", {routes['other']} other" if routes.get("other") else "") + ".")
@@ -527,7 +527,7 @@ def main(sources, corpus, results, table, sample, args, after=None, native=None,
       "at the 600 s CPU cap. A failure at a limit is classed by its rerun without limits when there is "
       "one: at a limit when that is proved (it gives how far off the limit was) or stopped at the cap, "
       "else the class of its failure. Unsupported construct: certify rejects the decision function or "
-      "states no level-3 claim of it, with its reason. The classes are read from the messages.\n")
+      "states no Lean source → C claim of it, with its reason. The classes are read from the messages.\n")
     w("| class | " + " | ".join(f"{label[m]}: goals, uses, projects" for m in certifieds) + " |")
     w("|---|" + "---|" * len(certifieds))
     classes = collections.Counter(cls for m in certifieds for _, cls, _ in fails[m])

@@ -5,7 +5,7 @@ Each goal is checked in its own file, by `lake env lean`, inside a `systemd-run 
 with a memory cap (16G by default), at most two processes at a time. A goal is proved when Lean
 reports no error and the theorem depends on no axiom other than propext, Classical.choice and
 Quot.sound. The route of a proof is the one that `certified_decide` recorded
-(`CertiLean.Tactic.Decide.lastRoute`): `run` (the level-3 claim of the decision function and a
+(`CertiLean.Tactic.Decide.lastRoute`): `run` (the Lean source → C claim of the decision function and a
 checked run of its C code), `kernel` (the kernel evaluates the decision in the claim of the root),
 `decide` (direct kernel decision) or `symbolic` (symbolic evaluation). The last two routes
 prove the source goal without a claim about C code.

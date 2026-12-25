@@ -399,12 +399,12 @@ def TotalRepresentation.text : TotalRepresentation → String
   | .float32 => "float whose bits read as the Float32"
 
 /-- The scope as the plain report prints it after `f.certified.total`:
-`level 3: <runtime>; <arguments> -> <result>`, with `no argument` for a function without
+`Lean source → C: <runtime>; <arguments> -> <result>`, with `no argument` for a function without
 arguments. -/
 def TotalScope.text (scope : TotalScope) : String :=
   let inputs := if scope.inputs.isEmpty then "no argument" else
     ", ".intercalate (scope.inputs.map TotalRepresentation.text)
-  s!"level 3: {scope.runtime.text}; {inputs} -> {scope.output.text}"
+  s!"Lean source → C: {scope.runtime.text}; {inputs} -> {scope.output.text}"
 
 /-- The scope as the JSON report prints it in the field `level3Scope`: the object with the fields
 `runtime`, `inputs` (one per argument) and `output`, each as `text` prints it. -/

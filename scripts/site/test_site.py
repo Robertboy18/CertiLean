@@ -139,6 +139,14 @@ class Synthetic(unittest.TestCase):
     def test_check(self):
         self.assertEqual(check.Checker(self.site, self.tsv, REPO).run(), [])
 
+    def test_proof_scope_labels(self):
+        for name, html in self.pages.items():
+            self.assertNotRegex(html, r"(?i)\blevel[ -]\(?[123]\b", name)
+        for page in ("index.html", "how.html"):
+            for scope in ("Compiler IR → C", "Lean source → C", "Lean source → assembly"):
+                self.assertIn(scope, self.pages[page])
+        self.assertIn("Lean source → C", self.pages["progress-Init.Data.Array.html"])
+
     def test_green_and_assumed_apart(self):
         for page in ("index.html", "how.html", "progress.html"):
             self.assertEqual(self.fact(page, "green"), "4")

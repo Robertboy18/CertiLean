@@ -6,7 +6,7 @@ description: Use CertiLean to prove that the C code Lean's compiler emits for a 
 # CertiLean for coding agents
 
 CertiLean answers one question per function: **does the C that Lean's compiler emits do what Lean's compiler says it
-does?** Level (1): the C, read as CompCert Clight, matches the function's impure LCNF. Level (3): it computes the Lean
+does?** Compiler IR → C: the C, read as CompCert Clight, matches the function's impure LCNF. Lean source → C: it computes the Lean
 definition itself. The `Asm/` package carries certified programs down to x86-64 assembly through CompCert4Lean.
 Every theorem is checked by Lean's kernel, with only `propext`, `Classical.choice` and `Quot.sound`.
 
@@ -38,7 +38,7 @@ def addOne (x : UInt32) : UInt32 := x + 1
 certilean addOne
 ```
 
-The theorems land under `addOne.certified` (`refines` at level (1), `total` at level (3) when it gets there). For a
+The theorems land under `addOne.certified` (`refines` for compiler IR → C, `total` for Lean source → C when it gets there). For a
 closed decidable goal, `by certified_decide` first lets Lean's kernel evaluate `decide p` and then proves it from the
 certified C of `decide p`; `(share := 0)` skips the kernel's evaluation. For the C code
 it tries Clight replay first when the root and a separate callee both allocate closures.

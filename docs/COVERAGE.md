@@ -17,8 +17,10 @@ now appear in their module reports and count toward that total.
 
 The census produced reports for all 693 modules with source files. Three more modules in the list
 have no source file in Lean 4.37.0. Of the green functions, 4,992 list additional memory conditions.
-Across green and assumed, 842 have a level 3 theorem that connects the Lean definition
-to the Clight result. Level 3 overlaps the rows above.
+The **Lean source → C** count overlaps the table. In this snapshot, all 842 such proofs
+are in the green group. Green alone does not identify the proof’s starting point. For
+example, a **compiler IR → C** proof starts after optimization. **Lean source → assembly**
+requires separate entry and compilation checks and is outside this count.
 
 ## Reading a verdict
 

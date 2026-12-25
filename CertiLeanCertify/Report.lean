@@ -472,7 +472,7 @@ def definitionRoles : List String := ["returns", "returnsAtCalls", "returnsValue
 emits no code for `f` (`Lean.Compiler.LCNF.shouldGenerateCode`) and replaces each call of `f` by a
 call of its target on the same arguments (`Lean.Compiler.LCNF.Simp.applyImplementedBy?`), so the C
 that runs for `f` is `g`'s. A `g` certified by a refinement of its impure LCNF body gives `f` its
-level-(1) claims, with `g` as the implementation (or the implementation of `g`), and the premises,
+compiler IR → C claims, with `g` as the implementation (or the implementation of `g`), and the premises,
 assumptions, callees and blockers of its entry; the return, total and warm-total theorems of
 `g` (`definitionRoles`) are about the definition of `g`, not of `f`, and `f` gets none of them,
 with the reason (`isOpaque` when `f` is an opaque constant, whose value no theorem gives). A `g` not
@@ -538,7 +538,7 @@ def Entry.line (entry : Entry) : String :=
         let certificate := match row.kind with
           | .computes => "computes by the header row"
           | .total =>
-            "total by the level-(3) header row, arguments and result represented by relations,"
+            "Lean source → C total correctness by the header row, arguments and result represented by relations,"
           | .refines => "refines by the row of the inline body"
         s!"; certificate {certificate} {nameText row.row}; trusted: {row.trusted}{premise}"
     | none => ""

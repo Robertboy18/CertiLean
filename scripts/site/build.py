@@ -227,7 +227,7 @@ class Build:
                  f'<p class="page-sub">Lean {esc(self.lean)} · {self.census_link()} · {esc(day(self.census_date))}</p>',
                  f"<p><strong>{n('green')} of {n('names')} eligible functions are green "
                  f"({self.site.pct('green', 'names')}).</strong> Of the green and assumed results, "
-                 f"<a href='#level3'>{n('level3')} reach the Lean definition</a>. We count each function once, "
+                 f"<a href='#level3'>{n('level3')} have Lean source → C proofs</a>. We count each function once, "
                  f"even when the checker proves several theorems about it.</p>",
                  '<div class="overall">', self.site.bar("", big=True), self.site.legend(), "</div>",
                  '<p><a href="names-A.html">Find a function</a> · <a href="#areas">Browse by area</a> · '
@@ -262,9 +262,9 @@ class Build:
     def level3_section(self):
         n = self.site.num
         kinds = ", ".join(f"{n(f'nolevel3:{k}')} {k}" for k in NO_LEVEL3)
-        return ['<h2 id="level3">Which proofs reach the Lean definition?</h2>',
+        return ['<h2 id="level3">Lean source → C correctness</h2>',
                 f"<p>For {n('level3')} functions in the green and assumed categories, the checker also proves "
-                f'that the C computes the Lean definition (<a href="how.html#three-claim-levels">level 3</a>). '
+                f'that the C computes the Lean definition (<a href="how.html#proof-scope">total correctness</a>). '
                 f'In those categories, <a href="never.html#level3">{n("nolevel3")} functions</a> lack a usable '
                 f"source equation. These include {kinds} definitions.</p>"]
 
@@ -359,9 +359,9 @@ class Build:
         if r.now == "green" and r.given == "1":
             said.append("assumes that closures passed in as arguments run correctly")
         if r.level3:
-            said.append("level 3")
+            said.append("Lean source → C")
         if r.nolevel3:
-            said.append(f"no level 3 theorem for {esc(NO_LEVEL3[r.nolevel3])}")
+            said.append(f"no Lean source → C proof for {esc(NO_LEVEL3[r.nolevel3])}")
         if r.memory:
             said.append("memory premises")
         if r.dec19 != r.now:
@@ -489,7 +489,7 @@ class Build:
         (out / "assets").mkdir(parents=True)
         self.index()
         self.template("how.html", "How it works")
-        self.template("assembly.html", "Down to assembly")
+        self.template("assembly.html", "Lean source → assembly")
         self.template("start.html", "Get started")
         self.compare()
         self.roadmap()

@@ -142,8 +142,8 @@ flowchart TD
     C --> M[Compare the two texts]
     R --> M
     M --> P[Lower to Clight]
-    I -. Level 1 .-> P
-    F -. Level 3 .-> P
+    I -. IR refinement .-> P
+    F -. Total correctness .-> P
     P --> E[Check the entry and compilation]
     E --> A[x86-64 assembly model]
 ```
@@ -154,19 +154,26 @@ We then lower the supported C to **Clight**, the subset of C we use to reason ab
 execution. Lean checks the resulting theorems under `f.certified`. If a step fails,
 the checker reports where it got stuck.
 
-## Three claim levels
+## Which part of the compiler did we check?
 
-Start with the theorem name in the report. It tells you where the proof begins.
+Suppose an optimizer accidentally changed `x + 1` into `x + 2` before Lean emitted C.
+The C could match the optimized program perfectly and still give the wrong answer.
+That’s why **where the proof starts** matters.
 
-| Claim | What you learn |
-| --- | --- |
-| 1 · Operational refinement (`refines`) | Whenever the stored impure LCNF body executes, Clight can match it and reach a related state. This leaves earlier compiler passes and termination open. |
-| 2 · Partial correctness | Every source run that returns satisfies the specification. This is a statement about the source model alone. |
-| 3 · Total correctness (`total`) | Every Clight run from a represented input terminates and returns the value of the Lean definition. `addOne` is an example. |
+| Proof | What it establishes | What remains open |
+| --- | --- | --- |
+| **Compiler IR → C** (`refines`) | Clight can match each execution of Lean’s final intermediate representation, impure LCNF, and reach a related state. | Earlier passes, including the hypothetical optimizer bug, and whether the IR runs at all. |
+| **Lean source → C** (`total`) | Every Clight execution from a represented input terminates and returns the value of the Lean definition. The `addOne` proof would rule out that bug. | Compiling and running that C on a machine. |
+| **Lean source → assembly** ([`CertiLean.computes`](Asm/CertiLeanAsm/Computes.lean)) | For a supported call with a return proof, checked entry and successful compilation, the x86-64 model terminates with the encoded Lean result and an empty trace. | Printing, assembling, linking and running a binary. |
 
-A function can have several [claims](CertiLean/Source/Claim.lean). Most level 3
-proofs are for scalar inputs and outputs, including machine integers, `Bool`,
-`Char`, enumerations and single-field structures over these types.
+These are different theorems. A proof about one compilation can connect its endpoints
+without proving each compiler pass correct for every program. Here **C** means the
+Clight model of the emitted code. See [what we trust](#what-is-trusted) for the text
+comparison, lowering and runtime assumptions.
+
+[Partial correctness](CertiLean/Source/Claim.lean) is a separate property. It says
+that a run which returns meets its specification. A proof of that property in
+the source model alone says nothing about the generated C or termination.
 
 ## How far does it get on Init and Std?
 
@@ -182,7 +189,7 @@ On Lean 4.37.0 the [census](docs/COVERAGE.md) counts **11,470 eligible names**.
 | Red | 973 | No certificate |
 | Missing | 0 | The name is missing from its module’s report |
 
-Of the 9,841 green functions, **842 have a level 3 proof** in this snapshot.
+Of the 9,841 green functions, **842 have a Lean source → C proof** in this snapshot.
 That distinction matters. A green result can tell us the C follows the compiler’s
 last intermediate program while leaving open whether that program computes the
 original definition. [4,992 green functions](docs/COVERAGE.md) also have memory
@@ -259,7 +266,9 @@ or formatting functions.
 The Init and Std census below counts individual functions. The [decision procedure results](docs/COVERAGE.md#decision-procedures)
 count whole goals separately.
 
-## Down to assembly
+<a id="down-to-assembly"></a>
+
+## Lean source → assembly
 
 Take [`identity 7`](Asm/CertiLeanAsm/Witness/Computes.lean). We already know what
 `identity` does in Lean. What takes work is proving that the x86-64 program

@@ -34,14 +34,22 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
       (<span class="kw">fun</span> a =&gt; addOne a) :=
   addOne.certified.total runtime</code></pre></div><p class="say">The Clight call terminates and returns the word for <code>addOne a</code> for every <code>UInt32</code>. That includes the wraparound case.</p></div></div></div>
 
-<p>The theorem in the last tab covers every <code>UInt32</code>. That’s what makes the result useful. Any property you prove about <code>addOne</code>’s return value now applies to the corresponding result in our model of the C code.</p>
+<h2 id="proofs">Which part of the compiler did we check?</h2>
+<p>Imagine a buggy optimization changed <code>x + 1</code> to <code>x + 2</code>. The C could agree perfectly with the optimized program and still give the wrong answer. So where does the proof start?</p>
 
-<h2 id="proofs">What exactly did we verify?</h2>
-<p>By the time Lean emits C, the compiler has already optimized the program and inserted reference counting operations. We can start a proof at that intermediate program, called <em>impure LCNF</em>, or go back to the original definition.</p>
-<p>For <code>addOne</code> we get the stronger result. Lean checks a proof that the call in Clight, our model of C, terminates and returns the value of the original function. For many other functions the proof starts at impure LCNF, so the earlier optimizations remain outside its scope.</p>
+<figure class="pipeline">
+<figcaption>Each line spans the part covered by one kind of proof. C refers to the Clight model of the emitted code.</figcaption>
+<div class="stages" aria-hidden="true"><span>Lean source</span><span>Compiler IR</span><span>C</span><span>Assembly</span></div>
+<div class="span-ir" aria-hidden="true"></div>
+<p><strong>Compiler IR → C</strong> checks that C can follow an execution of Lean’s final intermediate representation, called impure LCNF. The optimizer has already run, so this proof could miss the bug.</p>
+<div class="span-source" aria-hidden="true"></div>
+<p><strong>Lean source → C</strong> rules out that bug. For <code>addOne</code>, the <a href="#example">theorem above</a> says the Clight call terminates and returns the Lean result for every <code>UInt32</code>.</p>
+<div class="span-asm" aria-hidden="true"></div>
+<p><strong>Lean source → assembly</strong> goes further for selected calls. For <a href="assembly.html"><code>identity 7</code></a>, the only behavior in the x86-64 model is to terminate with an empty trace and return <code>7</code>. Assembling and linking the binary are still outside that proof.</p>
+</figure>
 
 <section id="census" aria-label="Coverage">
-<p>Of the <a href="progress.html">{{num:names}} eligible functions in Init and Std</a>, <strong>{{num:level3}}</strong> have a proof that reaches the Lean definition. For selected calls we can also prove what the resulting <a href="assembly.html">x86-64 assembly</a> returns.</p>
+<p>Of the <a href="progress.html">{{num:names}} eligible functions in Init and Std</a>, <strong>{{num:level3}}</strong> have a Lean source → C proof. The green count includes other <a href="how.html#proof-scope">kinds of certificates</a>. Assembly proofs are tracked separately.</p>
 <details class="more"><summary>Full breakdown by proof conditions</summary>
 {{block:stats}}
 <p><a href="how.html#verdicts">How to interpret the results</a></p>

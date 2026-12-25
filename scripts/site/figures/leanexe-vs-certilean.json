@@ -1,7 +1,7 @@
 {
  "name": "leanexe-vs-certilean",
  "title": "LeanExe and CertiLean side by side",
- "description": "LeanExe: verified_compile reflects a Lean definition of a first-order subset into a typed source language, with a proof checked per program; a verified compiler, with one theorem for every program, produces a WebAssembly module, which a translator takes to C as their Lean copy of Clight, and CompCert in Rocq to assembly, and direct back ends with Lean machine models to AArch64 and Cortex-M7 machine code. CertiLean: Lean's compiler, not verified, takes an ordinary Lean definition through Expr, LCNF and impure LCNF to C. For each function, CertiLean proves that the C, as Clight, matches the impure LCNF (level 1) and, for some functions, that the C computes the definition (level 3). CompCert4Lean takes the C to x86-64 assembly; clang or gcc builds the native code that lake build runs, not verified.",
+ "description": "LeanExe: verified_compile reflects a Lean definition of a first-order subset into a typed source language, with a proof checked per program; a verified compiler, with one theorem for every program, produces a WebAssembly module, which a translator takes to C as their Lean copy of Clight, and CompCert in Rocq to assembly, and direct back ends with Lean machine models to AArch64 and Cortex-M7 machine code. CertiLean: Lean's compiler, not verified, takes an ordinary Lean definition through Expr, LCNF and impure LCNF to C. For supported functions, CertiLean proves that the C, as Clight, matches the impure LCNF (compiler IR → C) and, for some functions, that the C computes the definition (Lean source → C). CompCert4Lean takes the C to x86-64 assembly; clang or gcc builds the native code that lake build runs, not verified.",
  "panels": [
   {
    "title": "LeanExe",
@@ -181,9 +181,9 @@
      "id": "level3",
      "title": "CertiLean",
      "lines": [
-      "the C computes",
-      "the definition",
-      "(level 3)"
+      "Lean source → C",
+      "returns the",
+      "Lean result"
      ],
      "style": "ours",
      "at": [
@@ -195,9 +195,9 @@
      "id": "level1",
      "title": "CertiLean",
      "lines": [
-      "the C, as Clight,",
-      "matches the",
-      "impure LCNF (level 1)"
+      "Compiler IR → C",
+      "matches",
+      "impure LCNF"
      ],
      "style": "ours",
      "at": [
