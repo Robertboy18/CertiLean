@@ -122,7 +122,7 @@ theorem CalleeEntryReady.intArithModulePrimitivesRefineAt (ready : input.CalleeE
 
 /--
 **The members of a module refine under its closed calls and the contracts, the `Int` arithmetic of
-`lean.h` included (claim level 1 under the contract scope and the contracts of
+`lean.h` included (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.IntArith.family`), at every base runtime.**
 
 `ReadyCallee.closedCallRunAt_mpzTied` at the primitive calls of
@@ -172,7 +172,7 @@ theorem CalleeEntryReady.intArithModuleCallRefinesOver_linked (ready : input.Cal
       notExtern entry entryHeap)
     member value mapped
 
-/-- **`IntArithModuleCallRefines` (claim level 1 under the contract scope and the contracts of
+/-- **`IntArithModuleCallRefines` (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.IntArith.family`).** `intArithModuleCallRefinesOver_linked` at the runtime of the closed
 theorems `dispatcher input.program`, whose `lean_is_scalar` layer is
 `dataRuntimeIncludes_dispatcher`, and `dispatcherIds`, with every declaration of the module

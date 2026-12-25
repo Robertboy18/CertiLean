@@ -22,7 +22,7 @@ of a source object. `LocatedEntryRelation.closureUnboxLetRecursiveWith` is the s
 further entry premises `extra` (`ClosureCountedRecursiveWith`) that survive a block-preserving
 call and a local assignment (`KeepsLetAssign`); `closureUnboxLetRecursive` is its case at
 `extra := []`. The results hold for every program, runtime, primitives and code map and are
-operational refinement statements (claim level (1)).
+operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

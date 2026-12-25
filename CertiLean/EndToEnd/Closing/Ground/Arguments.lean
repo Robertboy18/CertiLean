@@ -179,7 +179,7 @@ theorem Closing.Input.CalleeEntryReady.parametersReady {input : Closing.Input}
 
 /--
 **The call of a function that returns a ground string static, from the initial memory, on
-immediate arguments (claim level 1).**
+immediate arguments (compiler IR → C refinement).**
 
 Under `GroundStringInitialRuns` of a body that reads a ground string static and returns it, for
 parameters of `declaration` that pass the entry check of the callee route for the parameters of
@@ -244,7 +244,7 @@ theorem GroundStringInitialRuns.immediates {program : CheckedProgram}
 
 /--
 **The call of a function whose body cases on a parameter and returns a ground static from the
-selected arm, from a placing world, on immediate arguments (claim level 1).**
+selected arm, from a placing world, on immediate arguments (compiler IR → C refinement).**
 
 For the table `pointers` at the source addresses `address`, placed (`GroundStatics.Placed`) by the
 world `allocation` in `memory` with the pointer blocks of the table reserved, a source state
@@ -322,7 +322,7 @@ theorem GroundCallRefinesFrom.casesImmediates {program : CheckedProgram}
 
 /--
 **The call of a function whose body cases on a parameter and returns a constructor static from
-the selected arm, from the initial memory, on immediate arguments (claim level 1).**
+the selected arm, from the initial memory, on immediate arguments (compiler IR → C refinement).**
 
 Under `GroundConstructorInitialRefines` of a body that, for the tag `tag`, cases on the parameter
 at position `index` and in the arm selected for `tag` reads the static `name` of the entry

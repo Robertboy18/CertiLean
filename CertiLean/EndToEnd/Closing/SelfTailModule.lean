@@ -32,7 +32,7 @@ namespace Closing
 
 /--
 **The members of a module with self tail recursive members refine under its closed calls, in
-every runtime interface (claim level 1).**
+every runtime interface (compiler IR → C refinement).**
 
 Let `members` be inputs of C definitions whose programs and program certificates are those of
 `input` (as for inputs of one evaluation), with pairwise different names (`namesNodup`), `links` a

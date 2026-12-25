@@ -30,7 +30,7 @@ A caller with reference-count instructions around a call, at the source:
 * `callerCode_eraseRC`: the erased caller is `let r := firstExport p; return r`.
 * `callFirstExport_eraseRC_of_closedCall`: every closed call of `callFirstExport`, which calls
   `firstExport`, is a closed call of the erased module with the same result
-  (`CallErasable.eraseRC_of_closedCall`, claim level (1)).
+  (`CallErasable.eraseRC_of_closedCall`, compiler IR → C refinement).
 * `callerCode_exec`, `callFirstExport_closedCall`: from `stringState`, where the pair has count 1,
   `callFirstExport` on the pair is a closed call of `callingModule` with the result `.heap 0`:
   the increment raises the pair to count 2, `firstExport` drops it to 1, and the caller's
@@ -62,7 +62,7 @@ theorem firstExport_erasedCall (primitives : CertiLean.Runtime.Primitives) :
     (counted := firstExportCounted (noCalls primitives)) rfl (module_call primitives).1
 
 /--
-**A counted call and its erased specification (claim level 1).** The call of `firstExport` on the
+**A counted call and its erased specification (compiler IR → C refinement).** The call of `firstExport` on the
 pair from `callerState` keeps the caller's reads, is a counted Clight call of the generated
 function from headroom 15 to 14, and is a closed call of the erased module with the same result.
 -/
@@ -155,7 +155,7 @@ theorem callingModule_callErasable (primitives : CertiLean.Runtime.Primitives) :
 theorem callerCode_eraseRC : Source.eraseRC callerCode = .let callDecl (.return resultId) := by
   simp [callerCode, Source.eraseRC]
 
-/-- **A call with reference-count instructions around it, erased (claim level 1).** For every
+/-- **A call with reference-count instructions around it, erased (compiler IR → C refinement).** For every
 primitive set, every closed call of `callFirstExport` in `callingModule` over the primitives
 without primitive calls with the concrete reference effects, from `state` to `finalState` with
 `result`, is a closed call of `callFirstExport` in the erased module
@@ -278,7 +278,7 @@ theorem callFirstExport_closedCall (primitives : CertiLean.Runtime.Primitives) :
       (.heap 0) :=
   Source.closedCall_body (.head _) rfl rfl (callerCode_exec primitives)
 
-/-- **The call of `callFirstExport`, erased (claim level 1).** For every primitive set, the closed
+/-- **The call of `callFirstExport`, erased (compiler IR → C refinement).** For every primitive set, the closed
 call `callFirstExport_closedCall` is a closed call of `callFirstExport` in the erased module
 `callingModule.map Source.eraseRCDecl` from `stringState` with the result `.heap 0`, to a state
 that the counted final state is up to counts and freed objects

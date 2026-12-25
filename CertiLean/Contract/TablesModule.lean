@@ -121,7 +121,7 @@ def contractModuleTableFunctions (members : List Input) (links : List (Name × C
 
 /--
 **The members of a module with ground statics and once reads refine under its closed calls and
-the contracts over the placed statics and the warm cells (claim level 1 under the contract scope).**
+the contracts over the placed statics and the warm cells (compiler IR → C refinement under the contract scope).**
 
 For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions,
 the slices of the selected contracts, a module `members` none of whose names is a modeled extern

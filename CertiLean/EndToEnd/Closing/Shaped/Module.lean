@@ -16,7 +16,7 @@ of the module (`lower_refines_of_callsRefine`), so the body refines in the model
 calls of `P`, from arguments with the parameter shapes of its shape context:
 
 * `ShapedModuleCallRefines program runtime projectionIds primitives shapes P function declaration
-  code` is that claim (claim level 1); `ShapedCallRefines` is, by definition, its case
+  code` is that claim (compiler IR → C refinement); `ShapedCallRefines` is, by definition, its case
   `P = [declaration]`;
 * `ShapedBodyReady.shapedModuleCallRefines`: for every program, runtime interface, projection
   identifiers, primitives, shape context and generated callee, a shaped body over a module of
@@ -90,7 +90,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 
 /--
 **A shaped body over a module of ready callees refines under the closed calls of the module
-(claim level 1).** Let every declaration of the module `P` be a `ReadyCallee` of `functions` over
+(compiler IR → C refinement).** Let every declaration of the module `P` be a `ReadyCallee` of `functions` over
 `primitives` with the partial applications at the arities of `P` (`callees`), and the calls of
 `primitives` refine (`primitiveRuns`). When the body of the generated function `callee` is
 certified over the same module (`ready`, `ShapedBodyReady`), `callee.lowered.function` refines the
@@ -149,7 +149,7 @@ namespace Closing
 namespace Input
 
 /--
-**The module route for a body with object `cases` (claim level 1).** Let `input` be an input
+**The module route for a body with object `cases` (compiler IR → C refinement).** Let `input` be an input
 evaluated with the inline-closure header (`inline`), and `members` inputs of C definitions whose
 certificates are that of `input` (as for inputs of one evaluation), each a `ReadyCallee` of the
 module `members.map Input.declaration` at the function map `moduleFunctions members`, over

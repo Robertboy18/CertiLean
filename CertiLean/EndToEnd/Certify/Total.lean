@@ -11,9 +11,9 @@ import CertiLean.Simulation.Claim.TotalNat
 import CertiLean.EndToEnd.Certify.CodeName
 
 /-!
-# Level 3 at Clight for the certified scalar bodies and module results
+# Lean source → C correctness for the certified scalar bodies and module results
 
-`certify` states `f.certified.total`, level (3) at Clight (`Source.Claim.TotalCorrect` over
+`certify` states `f.certified.total`, Lean source → C correctness (`Source.Claim.TotalCorrect` over
 `Source.Claim.clightSystem`), next to `f.certified.refines` for a declaration `f` whose body it
 certifies on the scalar route, when
 
@@ -28,7 +28,7 @@ certifies on the scalar route, when
 * the kernel checks the readback equation of the recorded body on each constructor of the
   `Bool` and enumeration parameters.
 
-There is no `f.certified.total` for a `Nat` parameter: a level-3 claim over `Nat` states its values
+There is no `f.certified.total` for a `Nat` parameter: a total correctness claim over `Nat` states its values
 through `Represent.nat` and `MemRep.nat`, the tagged values below `2^63`, and never over an `mpz`
 object, which the heap boundary relates through its count word alone. A `Nat` result whose
 readback is `.tagged n` has the statement of `Source.Claim.totalCorrect_of_refines_denote_nat`
@@ -115,7 +115,7 @@ theorem totalCorrect_of_refines_denote_single {A B : Type} {program : CheckedPro
   exact returnsCorrectly_of_refines_denote_nat (f := fun _ => 0)
     refines holds typed hscoped readback runtime.silent
 
-/-- **Level 3 at Clight from level 1 and a readback equation, for a call-free body.** A refinement
+/-- **Lean source → C correctness from compiler IR → C refinement and a readback equation, for a call-free body.** A refinement
 whose contract holds for `literalPrimitives`, a call-free Clight body, a body whose join points are
 lexically scoped and the equation that the denotation of the body from the entry state of every
 input `a` returns the scalar `res (f a)` give, in every runtime interface, that every execution of
@@ -297,7 +297,7 @@ def _root_.CertiLean.EndToEnd.ScalarRow.kind? : ScalarRow → Option Source.Scal
 
 /-! ## The scope of `f.certified.total`
 
-Each `f.certified.total` that `certify` adds is level (3) under a scope, which the report prints next
+Each `f.certified.total` that `certify` adds is total correctness under a scope, which the report prints next
 to the theorem (`TotalScope.text`, and the JSON field `level3Scope`, `TotalScope.toJson`): the
 runtime interfaces the statement is about, and how it represents the arguments and the result at
 Clight. -/
@@ -1015,7 +1015,7 @@ def parameterSignatureOf? (fn type : Expr) (parameters : List (Param .impure)) :
     MetaM (Except String ParameterSignature) :=
   parameterSignatureWith? false fn type parameters
 
-/-- Why the level-(3) routes over the source model take no statement of a signature with the
+/-- Why the total correctness routes over the source model take no statement of a signature with the
 parameter scalars `scalars`: a parameter is a small `Int` (`LeanScalar.smallInt`), whose argument
 is the scalar object of a tagged value of the source model and not a scalar of it; the call route
 (`Calls.computesTheoremAt`), whose statements are at Clight, takes it. -/
@@ -1349,7 +1349,7 @@ def ModuleRefinement.memProof (module : ModuleRefinement) : MetaM Expr := do
   mkAppOptM ``List.mem_map_of_mem
     #[none, none, none, none, mkConst ``Closing.Input.declaration, memInputs]
 
-/-- A proof of `domain`, the premise `NamedFunctions program names function` of level 3, at the
+/-- A proof of `domain`, the premise `NamedFunctions program names function` of total correctness, at the
 first name of the list literal `namesE`, whose definition the kernel checks to be `function`. -/
 def firstNamedFunction? (namesE domain : Expr) : MetaM (Except String Expr) := do
   let .app (.app (.const ``Exists [level]) nameType) named ← whnfD domain
@@ -1786,7 +1786,7 @@ def moduleTotalDoc (f ns refinesName : Name) (scope : TotalScope) : String :=
         s!"EndToEnd.dispatcher {program}", s!"the module refinement `{refinesName}`",
         "Source.Claim.totalCorrect_of_moduleCallRefines_image_scalars")
   if constructor then
-    s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
+    s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over \
       `Source.Claim.clightMemorySystem`, whose outcome is the returned value and the final \
       memory) {runtimeText}: every execution of `clightMemorySystem {program} ({interface}) \
       {ns ++ `function}` from a call on the Clight values of the scalars of the arguments `a` of \
@@ -1799,7 +1799,7 @@ def moduleTotalDoc (f ns refinesName : Name) (scope : TotalScope) : String :=
       if they box a `UInt32` or a `Char`, `lean_box_uint32`, and the readback equation of the \
       declaration under the closed calls of the module (`{objectTheorem}`)."
   else
-    s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
+    s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over \
       `Source.Claim.clightSystem`) {runtimeText}: every execution of \
       `clightSystem {program} ({interface}) {ns ++ `function}` from a call on the Clight values \
       of the scalars of the arguments `a` of `{f}` (`Tactic.Certify.LeanScalar.encode`) with a \
@@ -1883,7 +1883,7 @@ def calleeTotalDoc (f ns refinesName : Name) (scope : TotalScope) : String :=
     | _ => (s!"in the runtime interface `EndToEnd.dispatcher {program}` only",
         s!"EndToEnd.dispatcher {program}", s!"the refinement `{refinesName}`",
         "Source.Claim.totalCorrect_of_moduleCallRefines_image_scalars")
-  s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
+  s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over \
     `Source.Claim.clightMemorySystem`, whose outcome is the returned value and the final \
     memory) {runtimeText}: every \
     execution of `clightMemorySystem {program} ({interface}) \

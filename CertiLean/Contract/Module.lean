@@ -233,7 +233,7 @@ theorem CalleeEntryReady.contractModulePrimitivesRefineAt (ready : input.CalleeE
 /--
 **The members of a module refine under the closed calls of the module and the contracts, linked
 with header-row and conversion functions, the comparisons and `Int.ofNat`, over a runtime that
-includes the `lean_is_scalar` layer (claim level 1 under the contract scope).**
+includes the `lean_is_scalar` layer (compiler IR → C refinement under the contract scope).**
 
 For an input `input` whose `CalleeEntryReady` holds, the links, selections and slices of
 `CalleeEntryReady.contractCallRefines_linked`, a runtime `runtime` that includes the
@@ -294,7 +294,7 @@ theorem CalleeEntryReady.contractModuleCallRefinesTied_linked (ready : input.Cal
 
 /--
 **The members of a module refine under the closed calls of the module and the contracts, linked
-with header-row and conversion functions, the comparisons and `Int.ofNat` (claim level 1 under the
+with header-row and conversion functions, the comparisons and `Int.ofNat` (compiler IR → C refinement under the
 contract scope).**
 
 `CalleeEntryReady.contractModuleCallRefinesTied_linked` over the runtime of the closed theorems

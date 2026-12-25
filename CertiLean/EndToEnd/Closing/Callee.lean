@@ -40,7 +40,7 @@ the call simulation (`bodiesRefine_of_moduleCallees`).
   for the top-half primitives with the partial applications at the arities of the declaration.
 * `Closing.Input.CalleeReady.callRefines`: at the runtime of the closed theorems
   (`EndToEnd.dispatcher`), with the top-half primitives, the Clight function refines the body
-  with the calls of the declaration closed (`EndToEnd.CallRefines`, claim level 1).
+  with the calls of the declaration closed (`EndToEnd.CallRefines`, compiler IR → C refinement).
 * `Closing.Input.CalleeEntryReady.callRefines_linked_at`: in every runtime interface and at every
   projection identifiers at which the body is certified, from a certificate over the function of
   the declaration linked with functions of `lean.h` that are the functions of their table bodies
@@ -1036,7 +1036,7 @@ theorem CalleeEntryReady.callsRefine_links (ready : input.CalleeEntryReady)
 
 /--
 **The body of a declaration refines under its closed calls, linked with header-table functions,
-in every runtime interface (claim level 1).**
+in every runtime interface (compiler IR → C refinement).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`) and a list
 `links` of extern names with Clight functions, each the function of the table body of its
@@ -1107,7 +1107,7 @@ theorem CalleeEntryReady.callRefines_linked_at (ready : input.CalleeEntryReady)
 
 /--
 **The body of a declaration refines under its closed calls, linked with header-table functions,
-in every runtime interface, from the arguments of all of its parameters (claim level 1).**
+in every runtime interface, from the arguments of all of its parameters (compiler IR → C refinement).**
 
 `CalleeEntryReady.callRefines_linked_at` from the arguments of all parameters: under the same
 premises, every terminating run of the body in the model of the closed calls of the declaration,
@@ -1138,7 +1138,7 @@ theorem CalleeEntryReady.callRuns_linked_at (ready : input.CalleeEntryReady)
 
 /--
 **The body of a declaration refines under its closed calls, linked with header-table functions
-(claim level 1).**
+(compiler IR → C refinement).**
 
 `CalleeEntryReady.callRefines_linked_at` at the runtime of the closed theorems
 `EndToEnd.dispatcher input.program` with its projection identifiers `EndToEnd.dispatcherIds`: for
@@ -1163,7 +1163,7 @@ theorem CalleeEntryReady.callRefines_linked (ready : input.CalleeEntryReady)
   ready.callRefines_linked_at body links linked _ _ bodyReady
 
 /--
-**The body of a declaration refines under its closed calls (claim level 1).**
+**The body of a declaration refines under its closed calls (compiler IR → C refinement).**
 
 `CalleeEntryReady.callRefines_linked` with no link: for an input whose `CalleeEntryReady` holds
 and the facts `body` of its body (`CalleeBody`), at the runtime of the closed theorems
@@ -1199,7 +1199,7 @@ theorem CalleeReady.bodiesRefine (ready : input.CalleeReady)
   ready.toCalleeEntryReady.bodiesRefine ready.calleeBody (ite_eq_left rfl) bodyReady
 
 /--
-**The body of a ready declaration refines under its closed calls (claim level 1).**
+**The body of a ready declaration refines under its closed calls (compiler IR → C refinement).**
 
 `CalleeEntryReady.callRefines` for an input whose `calleeCheck` holds (`CalleeReady`), at the
 facts `CalleeReady.calleeBody` of its body: at the runtime `EndToEnd.dispatcher input.program`,
@@ -1216,7 +1216,7 @@ theorem CalleeReady.callRefines (ready : input.CalleeReady)
 
 /--
 **The body of a ready declaration refines under its closed calls, linked with header-row functions
-(claim level 1).**
+(compiler IR → C refinement).**
 
 `CalleeEntryReady.callRefines_linked` for an input whose `calleeCheck` holds (`CalleeReady`), at
 the facts `CalleeReady.calleeBody` of its body: for a list `links` of extern names with Clight

@@ -19,7 +19,7 @@ evaluated with the inline-closure header, a body `let y := g x₁ … xₙ; retu
 `BodyModule.checkMemberTail` for a module of members, each of whose Clight functions refines its
 body from the parameter shapes and claims of its name (`MemberCallRefines` to `True` at the module
 of the members, which a member need not have from the shaped route), refines in the model of the
-closed calls of the members (`ScalarShapedCallRefines`, claim level 1):
+closed calls of the members (`ScalarShapedCallRefines`, compiler IR → C refinement):
 `BodyModule.checkMemberTail_sound` gives `ScalarShapedReady` with the empty call table, and
 `ScalarShapedReady.scalarShapedCallRefines` closes it at the module of the members. The member
 claims come from `ScalarShapedCallRefinesWith.memberCallRefines` for the claims of the shaped route,
@@ -197,7 +197,7 @@ theorem scalarMemberTailCallRefines_of_memberClaims (input : Input)
   exact claim
 
 /--
-**The member claim of a body with scalar and `size_t` field reads (claim level 1).** Let `input`
+**The member claim of a body with scalar and `size_t` field reads (compiler IR → C refinement).** Let `input`
 be an input evaluated with the inline-closure header (`inline`) and `P` a module whose bodies
 allocate no object with a scalar area (`scalarFree`) and of which no declaration is a modeled
 extern (`notExtern`), and `table` a call table over the lookup of a list `links` of names and

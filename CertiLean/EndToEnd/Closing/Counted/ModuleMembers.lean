@@ -28,7 +28,7 @@ shaped arguments.
 * `Closing.Input.countedShapedModuleCallRefines_of_members_linked`: the closing theorem of the
   module route for a counted body with object `cases` over such members: the Clight function of the
   input refines its body in the model of the closed calls of the members, from every caller memory
-  with the counts (`CountedShapedModuleCallRefines`, claim level 1). A member may call itself
+  with the counts (`CountedShapedModuleCallRefines`, compiler IR → C refinement). A member may call itself
   outside tail position: that call is a call of a member of the module, as its calls of the other
   members are.
 
@@ -222,7 +222,7 @@ theorem LineCalleeReady.exists_countedShapedCallee {input : Input} (ready : inpu
 
 /--
 **The module route for a counted body with object `cases` over members that are counted bodies
-with object `cases`, linked with header-table functions (claim level 1).** Let `input` be an input
+with object `cases`, linked with header-table functions (compiler IR → C refinement).** Let `input` be an input
 evaluated with the inline-closure header (`inline`), `links` a list of extern names with Clight
 functions, each a `Header.ExternLink` (`linked`), and `members` inputs none named by a modeled
 extern (`notExtern`), the declaration of each of which is that of a generated callee over

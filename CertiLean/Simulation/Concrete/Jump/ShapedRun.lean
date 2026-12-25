@@ -26,7 +26,7 @@ import CertiLean.Simulation.Concrete.Jump.ShapedFramed
   calls of its declaration (`ShapedCallRefines`), from arguments with the parameter shapes of
   `shapes` (`HeapInvariant.bindParams_enter`).
 
-Claim level (1), for every program, runtime with that layer, primitive set, shape context and
+Compiler IR → C refinement, for every program, runtime with that layer, primitive set, shape context and
 body.
 -/
 
@@ -72,7 +72,7 @@ callee from that of its continuation (`stepRecursive`), every run of the body fr
 `entryState` of the parameters in the frame `Source.Model.enter state`, typed by the body's
 context and with `HeapInvariant shapes` (`entryFact`), to `result` in `bodyState` gives the
 `ClightCallRun` of `callee.lowered.function` from `state` to `Source.Model.leave state bodyState`.
-Claim level (1), for every program, runtime with the layer, primitive set, call and `let` checks,
+Compiler IR → C refinement, for every program, runtime with the layer, primitive set, call and `let` checks,
 shape context and body.
 -/
 theorem JoinedCallee.callRun_of_shapedCheckWith
@@ -197,7 +197,7 @@ every run of the body from the binding `entryState` of the parameters in the fra
 `Source.Model.enter state`, typed by the body's context and with `HeapInvariant shapes`
 (`entryFact`), to `result` in `bodyState` gives the `ClightCallRun` of `callee.lowered.function`
 from `state` to `Source.Model.leave state bodyState`. It is
-`JoinedCallee.callRun_of_shapedCheckWith` with no call `let` and no `let` step. Claim level (1),
+`JoinedCallee.callRun_of_shapedCheckWith` with no call `let` and no `let` step. Compiler IR → C refinement,
 for every program, runtime with the layer, primitive set, shape context and body.
 -/
 theorem JoinedCallee.callRun_of_shapedCheck
@@ -264,7 +264,7 @@ theorem JoinedCallee.callRun_of_shapedCheck
 
 /--
 **A callee whose body with join points has object `cases` refines in the model of its closed
-calls (claim level 1).** The callee of `JoinedCallee.callRun_of_shapedCheck`, with typed
+calls (compiler IR → C refinement).** The callee of `JoinedCallee.callRun_of_shapedCheck`, with typed
 arguments that have the parameter shapes of `shapes`, has
 `ShapedCallRefines` of `callee.lowered.function` over `primitives`: `callRun_of_shapedCheck` at the
 closed calls `primitives.closeCalls [callee.declaration]`, whose literal and boxing primitives are

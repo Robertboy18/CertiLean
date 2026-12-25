@@ -44,7 +44,7 @@ signatures `signatures` (`field` and `fieldOfOwned`, each at cost 0):
   `fieldOfOwned_returnsCorrectly`: the generated C function of `fieldOfOwned` returns the `int`
   value of `OwnedCall.fieldOfOwned p` from every placed pair `p`, through the covered route
   (`CoveredModule.returnsCorrectly_of_imageArguments`), the existential form `ReturnsCorrectly`,
-  neither level 2 nor level 3. The closed call runs the call of `field`, then the `dec` frees the
+  neither partial correctness nor total correctness. The closed call runs the call of `field`, then the `dec` frees the
   pair (its count is 1), then returns.
 
 Each result is about this module (one example); the theorems it applies hold for all programs.
@@ -378,7 +378,7 @@ theorem fieldOfOwned_pairArguments_typed :
       .nil
 
 /-- The pointer to the placed pair is fixed by the cast to the parameter type of the generated
-function of `fieldOfOwned` (a helper, no claim level). -/
+function of `fieldOfOwned` (a helper, no compilation claim). -/
 theorem fieldOfOwned_pairArguments_casted (runtime : Concrete.Runtime.Interface) (m n : UInt32)
     (initialMemory : Memory.State) :
     ArgumentsCasted checked runtime ((pairArguments m n).image.target initialMemory).1
@@ -417,7 +417,7 @@ theorem fieldOfOwned_pairArguments_unshared (runtime : Concrete.Runtime.Interfac
   subst zero
   exact Nat.le_refl _
 
-/-- **`fieldOfOwned` on a placed pair, through the covered route (claim level 1, one example).**
+/-- **`fieldOfOwned` on a placed pair, through the covered route (compiler IR → C refinement, one example).**
 For every base runtime, at the runtime with the reference-count rules, every pair `(m, n)` of
 `UInt32` placed by `pairArguments m n` in any initial memory, and every headroom with
 `1 + headroom < 2 ^ 31`: some world carries the `HeapBoundary` of the source state of the pair in
@@ -494,8 +494,8 @@ theorem fieldOfOwned_closedCall (m n : UInt32) :
               (.tail (CertiLean.Runtime.SynchronousReleaseStep.tagged _ _ _) (.refl _ _)))))
         (.return rfl)))⟩
 
-/-- **`fieldOfOwned` at Lean's spec through the covered route, `ReturnsCorrectly` (neither level 2
-nor level 3, one example).** For every base runtime, at the runtime with the reference-count
+/-- **`fieldOfOwned` at Lean's spec through the covered route, `ReturnsCorrectly` (neither partial correctness
+nor total correctness, one example).** For every base runtime, at the runtime with the reference-count
 rules, and every headroom with `1 + headroom < 2 ^ 31`, every call of the generated C function of
 `fieldOfOwned` on a pair `p` placed by `pairArguments` in any memory, at a call continuation, has
 a run that returns the `int` value of `OwnedCall.fieldOfOwned p`

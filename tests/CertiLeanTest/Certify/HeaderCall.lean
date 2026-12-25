@@ -36,7 +36,7 @@ import CertiLean.Base.Kernel
   `UInt32.add` (`linked_add_moduleCallRun`: the call of `execution` is a `ModuleCallRun` of the
   transcription), where the premise `primitiveCalls` of `lower_refines` fails
   (`not_primitiveCalls`).
-* `add_totalCorrect`: level 3 at Clight for that function, computing `a + b` on `UInt32`, from
+* `add_totalCorrect`: Lean source → C correctness for that function, computing `a + b` on `UInt32`, from
   `callsRefine` through `Source.Claim.totalCorrect_of_closedCall_values`; its function is
   closed under calls (`add_externalCallsClosed`).
 * `checkExtern_add`: `CallResultType.checkExtern` accepts the call with its type `UInt32`.
@@ -243,7 +243,7 @@ theorem add_externalCallsClosed (program : CheckedProgram) (runtime : Concrete.R
   body := by rintro _ rfl; rfl
   resolves := fun _ _ hcallee => absurd hcallee Bool.false_ne_true
 
-/-- **Level 3 at Clight at the header function of `UInt32.add`.** For every program,
+/-- **Lean source → C correctness at the header function of `UInt32.add`.** For every program,
 runtime, projection identifiers and injective naming `ident` of the C names, every
 execution of `clightSystem` from a call of the Clight1 transcription of `lean_uint32_add` on the
 `int` values of `a` and `b`, from every memory and call continuation, ends, and every value at
@@ -251,7 +251,7 @@ which it ends is the `int` value of `a + b`. This is
 `Source.Claim.totalCorrect_of_closedCall_values` with the refinement `callsRefine` of the closed
 calls of `[declaration]` and, for each input, the source call of `UInt32.add` on `a` and `b` from
 the empty state (related to every memory in its entry world), which returns `a + b`.
-`CertiLeanTest.Header.Claim.uint32_add_totalCorrect` states the same level 3 through the
+`CertiLeanTest.Header.Claim.uint32_add_totalCorrect` states the same total correctness through the
 header route (`totalCorrect_of_computes`); this theorem reaches it from the refinement. -/
 theorem add_totalCorrect (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) {ident : String → Clight.Ident}

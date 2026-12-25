@@ -239,7 +239,7 @@ theorem CalleeEntryReady.countedDropsNatIntArithModuleCallRefinesOver_linked
       exact notExtern entry entryMember)
     member value mapped
 
-/-- **`CountedDropsNatIntArithModuleCallRefines` (claim level 1 under the contract scope).**
+/-- **`CountedDropsNatIntArithModuleCallRefines` (compiler IR → C refinement under the contract scope).**
 `CalleeEntryReady.countedDropsNatIntArithModuleCallRefinesOver_linked` at the base runtime
 `dispatcher input.program` (`dataRuntimeIncludes_dispatcher`): the members of a module with
 checked drops, the Nat and the `Int` arithmetic refine from big arguments at its premises. It holds
@@ -294,7 +294,7 @@ def CountedDropsNatCallIntArithModuleCallRefines (program : CheckedProgram)
     MpzGhost.withMalloc program dispatcherIds P function declaration code
 
 /--
-**`CountedDropsNatCallIntArithModuleCallRefines` (claim level 1 under the contract scope): the
+**`CountedDropsNatCallIntArithModuleCallRefines` (compiler IR → C refinement under the contract scope): the
 members of a module with checked drops, the Nat and the `Int` arithmetic and calls of the table of
 the exported `Nat` runtime functions refine from big arguments.** At the premises of
 `CalleeEntryReady.countedDropsNatIntArithModuleCallRefines_linked`, with the callees certified

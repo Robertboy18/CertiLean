@@ -42,11 +42,10 @@ setter chain after a constructor. So is the `yes` of `LetValue.pap` in both colu
 `BodyReadyWith.pap`, which asks `counted = true`, and the counted step
 `LocatedEntryRelation.countedPapLetRecursive`, which cover only counted bodies.
 
-The claim levels are those of `Source.Claim`: (1) operational
-refinement of the impure LCNF by the Clight function, (2) partial correctness against a
-specification, (3) total correctness against the Lean definition (level (2) for it and
-termination). `Row.level` derives the level column from the cited results; no row reaches level
-(2) or (3). The examples of a row are in the existential form `ReturnsCorrectly`: the Clight
+The proof column records compiler IR → C refinement. A framed or located step is a
+component of that proof. These rows do not establish partial correctness against a
+source specification or total correctness of the compiled function.
+The examples of a row are in the existential form `ReturnsCorrectly`: the Clight
 function has a run returning the value of the Lean definition.
 -/
 
@@ -62,7 +61,7 @@ structure Row where
   ready : List Name := []
   /-- The framed recursive steps the `CalleeBodyReady` constructors use. -/
   framed : List Name := []
-  /-- Located recursive steps (level (1)) for the construct outside the framed certificate. -/
+  /-- Located recursive steps (compiler IR → C refinement) for the construct outside the framed certificate. -/
   located : List Name := []
   /-- The readiness predicates that reject the construct before any simulation applies. -/
   rejectedBy : List Name := []
@@ -192,9 +191,9 @@ def gate (certificate : Name) (tables : List (Name × List Row)) (exemptions : L
 /-- The claim level the cited results reach for a row. -/
 def Row.level (row : Row) : String :=
   let operational :=
-    if !row.fragments.isEmpty then "(1) certify"
-    else if !row.ready.isEmpty then "(1) framed step"
-    else if !row.located.isEmpty then "(1) located step"
+    if !row.fragments.isEmpty then "IR → C: certify"
+    else if !row.ready.isEmpty then "IR → C: framed step"
+    else if !row.located.isEmpty then "IR → C: located step"
     else if !row.rejectedBy.isEmpty then "none: rejected"
     else "none"
   if row.examples.isEmpty then operational else operational ++ "; examples, existential form"
@@ -233,7 +232,7 @@ def cell (names : List Name) : MetaM String := do
 /-- The markdown table of `rows`. -/
 def table (rows : List Row) : MetaM String := do
   let header := "| Construct | `CalleeBodyReady` | Framed step | Other located steps | \
-    `certilean` fragment | Level | Open obligation |\n|---|---|---|---|---|---|---|\n"
+    `certilean` fragment | Proof scope | Open obligation |\n|---|---|---|---|---|---|---|\n"
   let lines ← rows.mapM fun row => do
     let fragments := if row.fragments.isEmpty then "none"
       else ", ".intercalate (row.fragments.map fun name => s!"`{shortName name}`")
@@ -270,12 +269,12 @@ def markdown (preamble : String) (tables : List (Name × List Row)) (certificate
     (exemptions : List Exemption) (met : Nat) : MetaM String := do
   let total := (tables.flatMap (·.2)).length
   let summary := s!"Of the {total} impure constructors: \
-    {countLevel tables "(1) certify"} occur in bodies `certilean` certifies; \
-    {countLevel tables "(1) framed step"} more have a framed step in a body certificate (the `CalleeBodyReady` column); \
-    {countLevel tables "(1) located step"} more have only a located step; \
+    {countLevel tables "IR → C: certify"} occur in bodies `certilean` certifies; \
+    {countLevel tables "IR → C: framed step"} more have a framed step in a body certificate (the `CalleeBodyReady` column); \
+    {countLevel tables "IR → C: located step"} more have only a located step; \
     {countLevel tables "none"} have no general result, {countLevel tables "none: rejected"} \
-    of them because readiness rejects them. No row reaches level (2) or (3); the examples \
-    named in the Level column state that the Clight function has a run returning the value \
+    of them because readiness rejects them. No row establishes source-level partial or total correctness. The examples \
+    named in the proof scope column state that the Clight function has a run returning the value \
     of the Lean definition (`ReturnsCorrectly`).\n"
   let sections ← tables.mapM fun (inductiveName, rows) => do
     return s!"\n## `{shortName inductiveName}` ({rows.length} impure constructors)\n\n\

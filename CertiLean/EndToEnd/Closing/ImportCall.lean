@@ -42,7 +42,7 @@ contract of those calls.
   `interface callee importsOf`. The callee's certificate discharges the premise; there is no
   assumed one.
 
-Claim level: (1) for the calls, from the callee's certificate; these are statements for every
+Proof scope: (1) for the calls, from the callee's certificate; these are statements for every
 callee, caller program and import map, not one example.
 -/
 
@@ -114,7 +114,7 @@ theorem excludesOn_interface {callee : CheckedProgram}
 end ImportRuntimeLayer
 
 /--
-**The callee's certificate is the contract of the caller's import calls (claim level 1).**
+**The callee's certificate is the contract of the caller's import calls (compiler IR → C refinement).**
 
 Let the typed calls of `calls` for `P` refine over the function map `functions` of the checked
 program `callee` at its dispatcher (`CallsRefine callee (EndToEnd.dispatcher callee)

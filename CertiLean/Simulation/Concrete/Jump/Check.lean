@@ -429,7 +429,7 @@ framed simulation, and whose `let` steps (the `let`s that `letCheck` accepts, wh
 `letStep`) are simulated by `stepRecursive`, has the framed simulation at every execution
 continuation, Clight tail, source join environment and result: `JoinBodyReady.framedUnder` at
 `JoinBodyReady.check_sound`, from the empty join bodies
-(`FramedLocatedRecursiveUnder.recursiveOnAt_of_empty`). Claim level (1), for every program and
+(`FramedLocatedRecursiveUnder.recursiveOnAt_of_empty`). Compiler IR → C refinement, for every program and
 body.
 -/
 theorem JoinBodyReady.framedOn_of_check

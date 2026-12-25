@@ -22,7 +22,7 @@ functions below are examples.
 field read is the discriminant of a second `cases`, and a self call in tail position.
 `stripNumbers` drops the numeric components at the end of a name. `prefixOf` is
 `Lean.Name.getPrefix`. `Expr.left` and `Expr.isApp` make a `cases` on a type with a computed
-field of type `Nat`. Each is certified at claim level 1: `isApp` with `ShapedCallRefines`, the
+field of type `Nat`. Each is certified by compiler IR → C refinement: `isApp` with `ShapedCallRefines`, the
 others, which return a field, with `CountedShapedCallRefines`.
 -/
 

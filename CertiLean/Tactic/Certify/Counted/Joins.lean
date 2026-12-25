@@ -206,7 +206,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (recording : Rec
     addTheorem refinesName type value
       s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines \
         the impure LCNF body `{ns ++ `code}` of `{f}`, which declares join points, from every \
-        caller memory with `CountsReady 0` (`EntryCountedRefines` at headroom 0, claim level 1, \
+        caller memory with `CountsReady 0` (`EntryCountedRefines` at headroom 0, compiler IR → C refinement, \
         from `Closing.Input.CalleeEntryReady.joinsCountedRefines_profile`): the kernel \
         evaluates the body check `Closing.Input.calleeJoinsBodyWith` at the profile \
         `BodyProfile.dispatcher` over the globals of the declaration and the call table of the \

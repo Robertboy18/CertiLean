@@ -33,9 +33,9 @@ runtime, distinct parameter identifiers and argument values:
   of `F.beq`, `F.lt`, `F.decLt`, `F.le` and `F.decLe`; and, in the namespace `Tactic.Header.LeanF`,
   the relations `FRep` (a `ctype` whose bits `F.ofBits` reads as the float), `FPairRep` and
   `FArgRep` of the results and the arguments, with `fRep_distinguishes`, `fPairRep_covers` and
-  `fArgRep_covers`; the level-(3) header rows (`@[header_total]`, `Contract.Rows.Claim`)
+  `fArgRep_covers`; the total correctness header rows (`@[header_total]`, `Contract.Rows.Claim`)
   `totalCorrect_add`, `totalCorrect_sub`, `totalCorrect_mul`, `totalCorrect_div` and
-  `totalCorrect_neg` of `F.add`, …, `F.neg`; and the level-3 theorems `totalCorrect_beq`,
+  `totalCorrect_neg` of `F.add`, …, `F.neg`; and the total correctness theorems `totalCorrect_beq`,
   `totalCorrect_lt` and `totalCorrect_le` of the comparisons.
 
 The proofs use the lemmas of `Tactic.Header.LeanF` and `B` that `float_model_theorems` and
@@ -74,7 +74,7 @@ def floatComparisons : List (String × String × String × String) :=
 /-- The names that the generated text of one format uses (module docstring): the float type, the
 prefix of its C functions, the C type, the namespaces of the `Computes` theorems, of the lemmas and
 of the Clight bodies, the binary operations of the concrete model, its value constructor, and the
-names of the relations of the level-(3) rows. -/
+names of the relations of the total correctness rows. -/
 structure FloatNames where
   /-- The float type, `Float` or `Float32`. -/
   f : String
@@ -84,7 +84,7 @@ structure FloatNames where
   binary : String
   /-- The namespace of the `Computes` theorems, `Tactic.Header.Float` or `Tactic.Header.Float32`. -/
   H : Ident
-  /-- The namespace of the lemmas and the level-3 theorems, `Tactic.Header.LeanFloat` or
+  /-- The namespace of the lemmas and the total correctness theorems, `Tactic.Header.LeanFloat` or
   `Tactic.Header.LeanFloat32`. -/
   L : Ident
   /-- The namespace of the Clight bodies, `EmitC.FloatHeaderClight` or
@@ -185,7 +185,7 @@ elab "float_computes_theorems " F:ident W:ident V:ident B:ident ty:ident : comma
   elabFloatCommands cmds
 
 set_option hygiene false in
-/-- `float_header_theorems F V B "ctype"` declares the header rows, the relations and the level-3
+/-- `float_header_theorems F V B "ctype"` declares the header rows, the relations and the total correctness
 theorems of the floating-point operations of `lean.h` at the float type `F` (module docstring). -/
 elab "float_header_theorems " F:ident V:ident B:ident ctype:str : command => do
   let ⟨f, sym, _, H, L, C, B, T, V, rep, pairRep, argRep, distinguishes, pairCovers, argCovers,
@@ -281,7 +281,7 @@ elab "float_header_theorems " F:ident V:ident B:ident ctype:str : command => do
     let result ← liftMacroM (floatOperationTerm op x y)
     let shown := s!"a.1 {floatOperator op} a.2"
     cmds := cmds.push (← `(
-      $(docComment (s!"**Level 3 of `{sym}_{op}` at `{f}.{op}`.** Every execution of the call " ++
+      $(docComment (s!"**Total correctness of `{sym}_{op}` at `{f}.{op}`.** Every execution of the call " ++
           s!"of its Clight body on two `{ctype}`s that read as `a.1` and `a.2`, with a call " ++
           s!"continuation, from every memory, ends, and it ends with a `{ctype}` that reads " ++
           s!"as `{shown}`.")):docComment
@@ -299,7 +299,7 @@ elab "float_header_theorems " F:ident V:ident B:ident ctype:str : command => do
             ⟨_, ⟨_, rfl, by rw [$(nsIdent B s!"ofBits_{op}"):ident, hx, hy]⟩,
               hvs ▸ $(nsIdent H s!"computes_{op}") distinct x y⟩))
   cmds := cmds.push (← `(
-    $(docComment (s!"**Level 3 of `{sym}_negate` at `{f}.neg`.** Every execution of the call " ++
+    $(docComment (s!"**Total correctness of `{sym}_negate` at `{f}.neg`.** Every execution of the call " ++
         s!"of its Clight body on a `{ctype}` that reads as `a`, with a call continuation, " ++
         s!"from every memory, ends, and it ends with a `{ctype}` that reads as `-a`.")):docComment
     @[header_total $(Fn "neg"):ident $(Syntax.mkStrLit s!"{sym}_negate"):str]
@@ -320,7 +320,7 @@ elab "float_header_theorems " F:ident V:ident B:ident ctype:str : command => do
       s!"the Boolean `{f}.{lean} a.1 a.2`, which is `decide (a.1 {relation} a.2)` " ++
         s!"(`decide_{lean}`),"
     cmds := cmds.push (← `(
-      $(docComment (s!"**Level 3 of `{sym}_{suffix}` at `{f}.{lean}`.** Every execution of the " ++
+      $(docComment (s!"**Total correctness of `{sym}_{suffix}` at `{f}.{lean}`.** Every execution of the " ++
           s!"call of its Clight body on two `{ctype}`s that read as `a.1` and `a.2`, with a " ++
           s!"call continuation, from every memory, ends, and it ends with {shown} as a " ++
           s!"`uint8_t`.")):docComment

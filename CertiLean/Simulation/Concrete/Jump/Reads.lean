@@ -24,7 +24,7 @@ a once read whose cell is filled at the root frame, and
 `FramedLocatedRecursiveUnder.onceReadLet_of_check` its form at a `let` that
 `BodyModule.checkOnceReadAt` accepts.
 
-Claim level (1), for every program, body, join environment and Clight tail.
+Compiler IR → C refinement, for every program, body, join environment and Clight tail.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -49,7 +49,7 @@ variable {invariant : Runtime.State → Prop} {program : CheckedProgram}
   {returnType : Expr} {env : JoinEnv}
 
 /--
-**A closed object constant read in a body with join points (claim level 1).** A `let` of the
+**A closed object constant read in a body with join points (compiler IR → C refinement).** A `let` of the
 full application of a closed constant `name` with no argument, other than the current function,
 whose emitter info is ordinary with no parameter, a non-closed-term reference and an object
 signature, whose C identifier is not a local of the function and is the pointer global of `name` in the statics
@@ -131,7 +131,7 @@ theorem FramedLocatedRecursiveUnder.groundReadLet_of_check
     (reads _ member) preserves nextRecursive
 
 /--
-**A closed scalar constant read in a body with join points (claim level 1).** A `let` of the
+**A closed scalar constant read in a body with join points (compiler IR → C refinement).** A `let` of the
 full application of a closed constant `name` with no argument, other than the current function,
 whose emitter info is an ordinary function with no parameter and the `let`'s type, whose C
 identifier is not a local of the function and is the pointer global of `name` in the statics
@@ -215,7 +215,7 @@ theorem FramedLocatedRecursiveUnder.scalarGroundReadLet_of_check
     identifierResolution notLocal member placed (reads _ member) preserves nextRecursive
 
 /--
-**A once read in a body with join points (claim level 1).** A `let` of the closed term `name`
+**A once read in a body with join points (compiler IR → C refinement).** A `let` of the closed term `name`
 with no argument, other than the current function, read through the once read `onceName` of its
 IR type, whose emitter info is an ordinary closed-term reference with no parameter whose C names
 `c`, `c_once` and `_init_c` resolve to `slot`, `cell` and `init`, none of which and the once read

@@ -41,7 +41,7 @@ open CertiLean.Simulation.Concrete.Heap
 
 /--
 **A member of a module whose bodies refine on shaped arguments refines under the closed calls of
-the module (claim level 1).** Let the bodies of the module `P` refine on shaped arguments over
+the module (compiler IR → C refinement).** Let the bodies of the module `P` refine on shaped arguments over
 `primitives` with the partial applications at the arities of `P` (`bodies`,
 `BodiesRefineShapedWith`), and the calls of `primitives` on shaped arguments refine
 (`primitiveRuns`). Let `d` be a declaration of `P` (`member`), the only one of `P` with its name
@@ -111,7 +111,7 @@ namespace Input
 
 /--
 **The module route for an input that is a self recursive member of its module, linked with
-header-table functions (claim level 1).** Under the premises of
+header-table functions (compiler IR → C refinement).** Under the premises of
 `bodiesRefineShaped_of_tails_linked` (`links` to `moduleChecked`), let `input` be one of the
 members (`inputMem`) and the self recursive callee `f` of `tails` (`fMem`) have its declaration,
 body and lowering (`declaration_eq`, `code_eq`, `lowered_eq`). Then the Clight function of the

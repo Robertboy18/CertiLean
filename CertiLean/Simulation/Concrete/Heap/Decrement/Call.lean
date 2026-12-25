@@ -66,7 +66,7 @@ takes `Call.heapDec` with `DecRefRuntimeLayer.Release.cold`, whose deletion loop
 with `lean_del_core` (`exists_finalReleaseStep_of_mpz`). `countedDecCallRecursiveWith` is its case
 at the states that are `DecrementReady x` (`DecrementReady.readyAt`, `DecrementReadyAt.frees`).
 
-All results are operational refinement statements (claim level (1)).
+All results are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

@@ -121,7 +121,7 @@ theorem CountedClightCallReturnAt.of_imp {program : CheckedProgram} {runtime : R
       (imp reserved allocation memory holds)
 
 /-- **The counted call of a covered body after reads, with calls from caller worlds of a premise
-(claim level (1)).** For every program of `certified`, every premise `above` of caller worlds that
+(compiler IR → C refinement).** For every program of `certified`, every premise `above` of caller worlds that
 passes to later worlds and to larger sets of reserved blocks (`transport`, `mono`) and gives the
 tables placed and warm at the callee (`tables`), and every generated callee whose body is
 `CoveredReadReady` at the tables `pointers` and `cells` from `headroom` to `finalHeadroom`, with
@@ -214,7 +214,7 @@ theorem CoveredReadReady.countedClightCallReturnAbove
       (SourceStateTyped.enter callee.directContext state) bound)
     entryFact execution
 
-/-- **The counted call of a covered body after reads (claim level (1)).** For every program of
+/-- **The counted call of a covered body after reads (compiler IR → C refinement).** For every program of
 `certified` and every generated callee whose body is `CoveredReadReady` at the tables `pointers`
 and `cells` from `headroom` to `finalHeadroom`, with calls of the signatures that are
 `CoveredCallRuns`, when every call of a name of the tables returns its value in `value` and keeps

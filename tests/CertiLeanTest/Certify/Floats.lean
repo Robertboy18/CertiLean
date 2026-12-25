@@ -10,7 +10,7 @@ import CertiLeanTest.Certify.EarlierDecision
 /-!
 # Tests for certify on functions with floats
 
-Level (1), for every bit pattern of every float, of ordinary functions with `Float` and `Float32`
+Compiler IR → C refinement, for every bit pattern of every float, of ordinary functions with `Float` and `Float32`
 parameters, results and fields:
 
 * calls of the functions of `lean.h` (`Source.rowTable`): the arithmetic (`addF`, `addS`, `axpy`),

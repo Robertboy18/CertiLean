@@ -81,7 +81,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 
 /--
 **A module with extern `let`s and big-number leaves called on placed arguments returns at the top
-level (claim level 1 under `above` and `extra`, all programs).** For a module `P` over
+level (compiler IR → C refinement under `above` and `extra`, all programs).** For a module `P` over
 `primitives` with signatures `signatures` whose bodies are `CoveredLeafReady` at the Clight
 functions `functions` and the premise `extra` (`CoveredLeafModule`), every premise `above` of
 caller worlds that passes to later worlds and to larger sets of reserved blocks (`transport`,

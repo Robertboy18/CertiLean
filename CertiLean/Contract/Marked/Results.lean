@@ -30,7 +30,7 @@ example) at a marking `marks` of the positions of the calls (`countedBigArgument
 * `bigResultMembersAt`, `bigResultMembersAt_sound`: the test of the module that the kernel
   decides.
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.Runtime

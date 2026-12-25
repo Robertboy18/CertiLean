@@ -9,7 +9,7 @@ import CertiLean.Source.Claim.ClosedCall
 /-!
 # Representations of Lean values at the source and in Clight memory
 
-A level-3 claim at Clight reads the result of a call back from the returned Clight value and the
+A total correctness claim at Clight reads the result of a call back from the returned Clight value and the
 final memory (`memoryOutputs`). This module gives representations for that read-back and the
 transport lemmas from the source side, through the state relation of the bottom half, to the
 memory side:
@@ -41,7 +41,7 @@ Instances, each with its transport lemma:
 state into `CallSource.ReadsBack` for `MemRep.outputs`, the read-back premise of
 `ClosedCallClaim` and `totalCorrect_of_closedCall`.
 
-Claim level: none by itself; these are the output representations of level (3).
+Proof scope: none by itself; these are the output representations of total correctness.
 -/
 
 namespace CertiLean.Source.Claim

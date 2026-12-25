@@ -202,7 +202,7 @@ elab "type_at% " c:ident x:ident " := " v:term : term => do
 
 /--
 **A self tail callee certified by the closure cases refines under the closed calls of its module at
-the room 0 (claim level 1).** `moduleEntryClosureSpinesRefinesTo_tailsExits` at the room 0 of the
+the room 0 (compiler IR → C refinement).** `moduleEntryClosureSpinesRefinesTo_tailsExits` at the room 0 of the
 claim, for the module `[declaration]` of one self tail callee (`entry`) whose body `body` is
 certified by `ClosureCasesReadyOn … paps applies [] true spines … exits`. For every program,
 runtime and code map.

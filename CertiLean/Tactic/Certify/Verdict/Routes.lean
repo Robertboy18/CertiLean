@@ -144,7 +144,7 @@ structure RouteFlags where
   (`Calls.bodiesCallNatDec`, `natDec`; its rows call the adapted `lean_is_scalar`) and that neither
   the closure route below nor a route above takes, except the contract module route under
   `Config.lp64` (`ContractModule.candidate` = `some false`), which then runs at the inline-closure
-  header too, beside the call route's level-(3) claim at the dispatcher. -/
+  header too, beside the call route's total correctness claim at the dispatcher. -/
   natDec : Bool
   /-- The closure route (`ClosureRoute.candidate?`): a root that no route above takes, whose lowered
   body allocates a closure of an internal function and passes it to an internal function, is
@@ -281,7 +281,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   -- (`Contract.callsRegistry`) make a module a candidate of the contract module route while that
   -- route is on and the call route at the dispatcher may not take the body: the call route may not
   -- take it (`candidate?`), or no lowered body calls a function with a node at the dispatcher
-  -- (`Calls.bodiesCallDispatcher`), whose rows give the call route's level-(3) claim.
+  -- (`Calls.bodiesCallDispatcher`), whose rows give the call route's total correctness claim.
   let registry := last? == some .registry
   let conversions (_ : Unit) := contractModule &&
     (ContractModule.candidateWithRoots lp64Compiled? f memberRoots true).isSome &&
@@ -597,7 +597,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   -- (`Calls.bodiesCallNatDec`, `natDec`; its rows call the adapted `lean_is_scalar`) and that
   -- neither the closure route below nor a route above takes, except the contract module route
   -- under `Config.lp64` (`ContractModule.candidate` = `some false`), which then runs at the
-  -- inline-closure header too, beside the call route's level-(3) claim at the dispatcher.
+  -- inline-closure header too, beside the call route's total correctness claim at the dispatcher.
   let natDec := match lp64Compiled? with
     | some (.ok evaluation) => !routed && !contractHeader && contractModule? != some true &&
       Calls.bodiesCallNatDec evaluation && (ClosureRoute.candidate? evaluation f).isNone
@@ -641,7 +641,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
         | none => pure false
     | _ => pure false
   -- For a closed scalar entry, a module contract can discharge the body with no
-  -- level-3 result. Keep the dispatcher's integer rows available in that case too. A body of
+  -- total correctness result. Keep the dispatcher's integer rows available in that case too. A body of
   -- `lp64Module` stays under `Config.lp64` for its `Nat` comparisons (`natDec`).
   let dispatcherHeader ← match lp64Compiled? with
     | some (.ok evaluation) =>
@@ -1047,7 +1047,7 @@ def closureMemberBodies (projections : Bool) :
 
 /-- The candidate of the call route for the body of `f` on `evaluation` (`callsCandidate?`); none
 when `skip` holds (`certifyRecordedCostingWithRoots` with `noTotal?` or with requested members: the
-routes of level (1) and (2) only). -/
+routes of compiler IR → C refinement and partial correctness only). -/
 def callCandidate? (f : Name) (object skip : Bool) (evaluation : Evaluation) :
     MetaM (Option Nat) :=
   if skip then pure none else callsCandidate? f object evaluation

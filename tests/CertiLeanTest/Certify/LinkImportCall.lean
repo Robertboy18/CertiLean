@@ -23,7 +23,7 @@ which runs its C function in the callee's program at its dispatcher.
 * `calleeCallsRefine`: the certificate of `tagByte` is the contract of the calls of `tagByte`
   that its own declaration types (`Closing.Input.CalleeEntryReady.callsRefine_importModule` at
   `resultTypesAgree_self`), so a result is typed by the callee's declaration.
-* `tagByte_importCallsRefine` (claim level 1, every premise closed): the calls of `tagByte` of the
+* `tagByte_importCallsRefine` (compiler IR → C refinement, every premise closed): the calls of `tagByte` of the
   primitives of its caller (`Source.Model.prims.importModule [tagByte.certified.declaration]`) that
   the callee's declaration types refine as external calls of the caller's declaration of
   `tagByte` in that runtime (`ImportCallsRefine`), from `calleeCallsRefine`, through
@@ -102,7 +102,7 @@ theorem calleeCallsRefine :
   tagByte.certified.ready.toCalleeEntryReady.callsRefine_importModule tagByte.certified.refines rfl
     (resultTypesAgree_self _)
 
-/-- **The caller's import calls of `tagByte` follow its certificate (claim level 1, every premise
+/-- **The caller's import calls of `tagByte` follow its certificate (compiler IR → C refinement, every premise
 closed).** Every call of `tagByte` of the primitives of its caller that the callee's declaration
 types keeps the caller's local reads, and the external call of the caller's declaration of
 `tagByte` (`tagExternals`) in the generated runtime of the caller's program over the import

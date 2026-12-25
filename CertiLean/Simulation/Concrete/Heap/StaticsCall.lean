@@ -201,7 +201,7 @@ theorem CountedClightCallReturnAt.entries_of_countedReturnRecursive
       reservedValid related casted
 
 /-- **The counted call of a generated function from caller worlds with a premise, from all the
-arguments (claim level (1)).** `CountedClightCallReturnAt.entries_of_countedReturnRecursive` from
+arguments (compiler IR → C refinement).** `CountedClightCallReturnAt.entries_of_countedReturnRecursive` from
 all the arguments (`CountedClightCallReturnAt.allArguments`): the parameters bind to the
 arguments, so they have their length, and the lowered function has one parameter per non-void
 parameter. -/
@@ -263,7 +263,7 @@ theorem _root_.CertiLean.Runtime.OwnedPersistentReady.of_bindParams
   exact entry.of_heap_eq heap next
 
 /--
-**The counted call of a generated function whose body is a run beside statics (claim level (1)).**
+**The counted call of a generated function whose body is a run beside statics (compiler IR → C refinement).**
 When the body of `callee` is a `LocalsRunReady` run from `headroom` to `finalHeadroom` beside the
 table of statics `pointers` on the owned locals of all its parameters, with no borrowed local, it
 has a `CountedClightCallReturnAt` from every caller world where the table with the values

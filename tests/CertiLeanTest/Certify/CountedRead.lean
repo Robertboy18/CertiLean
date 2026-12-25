@@ -26,7 +26,7 @@ line route after partial applications (`Closing.Input.PapLineCalleeReady`): the 
 with counts at one table of the once cells of the members (`f.certified.tables_cells`), with the
 partial applications at the arities of the members and of `compareOn._boxed` and
 `compareLex._boxed`, and `f.certified.refines` states `Closing.WarmModuleCountedRefinesAt` under
-`Closing.TablesWarm`: claim level 1 under the premises that the caller world places the statics and
+`Closing.TablesWarm`: compiler IR → C refinement under the premises that the caller world places the statics and
 warms the once cells of the tables and that its memory has the counts. The route holds for every
 module of this shape; these two are examples.
 

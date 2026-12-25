@@ -12,7 +12,7 @@ import CertiLean.Source.Decide
 
 Replay lifts certified steps to a whole call, with either single-step or batched fuel.
 A successful result covers all caller continuations in the same entry memory.
-`of_checkRounds` combines one successful replay with a level-3 claim for every input
+`of_checkRounds` combines one successful replay with a total correctness claim for every input
 to prove the proposition that the replayed decision function decides.
 -/
 
@@ -332,7 +332,7 @@ theorem total {B : Type} (p : CheckedProgram) (handler : Handler r) (id : Clight
       (fun _ => spec) :=
   totalFrom (Global.initialMemory p.input) p handler id f args fuel out inj spec h
 
-/-- **A decision from a checked run.** Level (3) for a Boolean function `g` over the calls of
+/-- **A decision from a checked run.** Total correctness for a Boolean function `g` over the calls of
 `f` in `p` and `r`, `g a = decide prop`, and a replay of the call on the arguments of `a` that
 returns the value of `true` prove `prop`. The kernel evaluates the C code, not `decide prop`. -/
 theorem of_checkRounds {A : Type} {f : Clight.Function} {enc : A → List Value}

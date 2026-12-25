@@ -36,7 +36,7 @@ relation at the return. Its form here gives it back:
   `code` points to, with the callees `others` at their function map `moduleFunctions others`.
 
 The results hold for every program, runtime, module, code map and closure applications. Claim
-level (1).
+compiler IR → C refinement.
 -/
 
 namespace CertiLean.EndToEnd
@@ -61,7 +61,7 @@ counts at headroom 0 and the closure heap relation at the code map `code`, from 
 to `Source.Model.leave state bodyState` with `result`, which has the generated type of the result
 type of `declaration`: from every caller whose memory has the counts of `state` and relates its
 closure objects to their blocks, the call returns with the counts and the closure blocks of the
-final state. Claim level (1).
+final state. Compiler IR → C refinement.
 -/
 def ModuleEntryClosureCountedRefinesAt (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -155,7 +155,7 @@ theorem callsRefineAt_closureLinks {input : Input} {members : List Input}
 
 /--
 **A body that applies closures refines under the closed calls of a module whose callees apply
-closures, back to the callers that hold the counts and the closure blocks (claim level 1).**
+closures, back to the callers that hold the counts and the closure blocks (compiler IR → C refinement).**
 
 For members `members`, other declarations `others` with the callees `closureCallees` whose bodies
 are certified by `ClosureBodyReady … paps closures`, links `links`, closure applications
@@ -314,7 +314,7 @@ theorem moduleEntryClosureCountedRefinesAt_closures {input : Input}
 
 /--
 **A module whose bodies apply closures between their other nodes refines back to the callers that
-hold the counts and the closure blocks (claim level 1).** The bodies have no join points and no
+hold the counts and the closure blocks (compiler IR → C refinement).** The bodies have no join points and no
 nonpersistent releases.
 
 Let every member of `members` have a generated callee of its declaration, emitted in the context of
@@ -437,7 +437,7 @@ theorem moduleEntryAppliedRefinesAt {input : Input} {members : List Input}
 
 /--
 **A module whose bodies apply matched closures between their other nodes refines back to the callers
-that hold the counts and the closure blocks (claim level 1).** `moduleEntryAppliedRefinesAt` at
+that hold the counts and the closure blocks (compiler IR → C refinement).** `moduleEntryAppliedRefinesAt` at
 `counted = true` and `applies = true` in the runtime `ClosureApplicationRuntimeLayer.extend program
 base`, for the saturating applications `MatchedApplyClosure call` of a call relation `call`: when
 the calls of `call` are counted runs of the functions that `code` points to (`callees`), keep the

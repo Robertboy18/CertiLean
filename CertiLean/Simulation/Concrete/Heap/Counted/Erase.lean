@@ -39,9 +39,9 @@ erasure to a counted run, is not proved: the erasure drops the `inc` and `dec` i
 a `CountedRunReady` `inc x n c false` has no premise that `x` names a heap object (or a tagged
 value with `c = true`), so the counted run can be stuck where the erased one is not.
 
-Claim level (1): the source calls are closed calls of `Source.closedCall` over
+Compiler IR → C refinement: the source calls are closed calls of `Source.closedCall` over
 `Runtime.model primitives.withConcreteReferenceEffects` (`CountedCallees`) or `Runtime.model
-primitives` (`CountedModule`). Not proved here, and needed for claim levels (2) and (3) of a
+primitives` (`CountedModule`). Not proved here, and needed for kinds of proof (2) and (3) of a
 counted body: the existence of the counted source run (the converse above), and a placement of the
 inputs that establishes the initial `HeapBoundary` of the caller.
 -/
@@ -59,7 +59,7 @@ open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
 
 /--
-**A counted run is a run of the erasure (claim level 1).** Every run of a body with
+**A counted run is a run of the erasure (compiler IR → C refinement).** Every run of a body with
 `CountedRunReady` over `primitives.withConcreteReferenceEffects` that returns `value` from `state`
 is matched by a run of `Source.eraseRC code` in the same model, from `state` with the erased join
 points, that returns `value`; the counted final state is the erased one up to counts and freed
@@ -149,7 +149,7 @@ include moduleName declarationNames output resolved runtimeBoundary runtimeHeade
     state finalState result
 
 /--
-**A counted call is a call of the erased module (claim level 1).** For the counted callees
+**A counted call is a call of the erased module (compiler IR → C refinement).** For the counted callees
 `callees` of the module `P` over `primitives.withConcreteReferenceEffects` (`CountedCallees`),
 every closed call of `P` of a name that `callees` maps to a counted callee, from `state` to
 `finalState` with `result`, is matched by a closed call of the erased module
@@ -184,7 +184,7 @@ theorem CountedCallees.eraseRC_of_closedCall
     ⟨counted, counted_eq⟩ call (CertiLean.Runtime.State.CountErasure.refl state)
 
 /--
-**The counted Clight call and the erased specification (claim level 1).** For the counted callees
+**The counted Clight call and the erased specification (compiler IR → C refinement).** For the counted callees
 `callees` of the module `P` over `primitives.withConcreteReferenceEffects` (`CountedCallees`), a
 closed call of `P` of a name that `callees` maps to `counted`, on arguments of the parameter types
 (`typed`) that meet the floor of `counted` in the caller's heap (`meets`), from `state` to
@@ -256,7 +256,7 @@ theorem CountedCallRunReady.callErasable
       exact .unbox unbox_eq valueShape ih
 
 /--
-**A closed call of a counted module is a closed call of the erased module (claim level 1).** For
+**A closed call of a counted module is a closed call of the erased module (compiler IR → C refinement).** For
 a counted module `P` over `primitives` with signatures `signatures` (`CountedModule`) whose unbox
 is the concrete relation (`unbox_eq`), every closed call of `P` over `primitives.call` of a name
 with a signature, from `state` to `finalState` with `result`, is matched, from every state `ghost`

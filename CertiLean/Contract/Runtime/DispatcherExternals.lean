@@ -7,10 +7,10 @@ Authors: Robert Joseph George
 import CertiLean.Contract.Runtime.ReleaseFunctional
 
 /-!
-# The external functions of a level-(3) claim at the dispatcher
+# The external functions of a total correctness claim at the dispatcher
 
 A body at the dispatcher (`EndToEnd.dispatcher`) may call three kinds of external functions whose
-calls are functional there, the `ExternalsFunctional` premise of level (3)
+calls are functional there, the `ExternalsFunctional` premise of total correctness
 (`Tactic.Header.totalCorrect_of_computes_calledExternalsCheck`):
 
 * the payload of the generated runtime (`GeneratedRuntime.Payload`,
@@ -36,7 +36,7 @@ for that list followed by big-number externals that `bignumExternal` accepts.
 `dispatcher_taggedDec` is the call of `lean_dec` on a tagged scalar at the dispatcher, the premise
 `hcall` of `Runtime.Header.Inline.CallsReturn.external` (`RefCountRuntimeLayer.Call.taggedDec`).
 
-Claim level: facts of the runtime model, no claim about a source function.
+Proof scope: facts of the runtime model, no claim about a source function.
 -/
 
 namespace CertiLean.EndToEnd
@@ -51,7 +51,7 @@ open CertiLean.EmitC.RuntimeRefinement
 `lean_nat_big_`, `lean_int_big_` or `lean_big_`, or it ends with `_of_big_nat`
 (`lean_uint8_of_big_nat` to `lean_usize_of_big_nat`, `lean.h` lines 2251, 2289, 2326, 2364 and
 2442) or with `_of_big_int` (`lean_int8_of_big_int` to `lean_isize_of_big_int`, lines 2499, 2640,
-2780, 2920 and 3062) (a definition of the runtime model, no claim level). -/
+2780, 2920 and 3062) (a definition of the runtime model, no compilation claim). -/
 def bignumName (name : String) : Bool :=
   name.startsWith "lean_nat_big_" || name.startsWith "lean_int_big_" ||
     name.startsWith "lean_big_" || name.endsWith "_of_big_nat" || name.endsWith "_of_big_int"
@@ -129,7 +129,7 @@ theorem bignumName_eq_false_of_externalCall {program : CheckedProgram} {name : S
   · exact refCount_bignumName rfl call
 
 /-- An `EF_external` function whose C name is a `bignumName`, a big-number function of `lean.h`
-(a definition of the runtime model, no claim level). -/
+(a definition of the runtime model, no compilation claim). -/
 def BignumExternal (external : Clight.ExternalFunction) : Prop :=
   ∃ name signature, external = .external name signature ∧ bignumName name = true
 
@@ -161,7 +161,7 @@ theorem not_externalCall_dispatcher_of_bignum {program : CheckedProgram}
 
 /-- **The big-number calls of the dispatcher are functional**, for want of a call: in
 `clightModel program' (dispatcher program)` a `BignumExternal` has no call
-(`not_externalCall_dispatcher_of_bignum`; a runtime-model fact, no claim level). -/
+(`not_externalCall_dispatcher_of_bignum`; a runtime-model fact, no compilation claim). -/
 theorem externalsFunctional_dispatcher_bignum (program' program : CheckedProgram) :
     ClightSemantics.ExternalsFunctional (clightModel program' (dispatcher program))
       BignumExternal := fun bignum h _ =>
@@ -171,7 +171,7 @@ theorem externalsFunctional_dispatcher_bignum (program' program : CheckedProgram
 `clightModel program' (dispatcher program)`, two calls of an external function of
 `GeneratedRuntime.Payload`, of `lean_dec`, `lean_dec_ref` or `lean_dec_ref_known` (`ReleaseExternal`) or of a big-number
 function of `lean.h` (`BignumExternal`, which has none) on the same arguments and memory have the
-same trace, result and final memory (a runtime-model fact, no claim level). -/
+same trace, result and final memory (a runtime-model fact, no compilation claim). -/
 theorem externalsFunctional_dispatcher_payloadReleaseBignum (program' program : CheckedProgram) :
     ClightSemantics.ExternalsFunctional (clightModel program' (dispatcher program))
       fun external => GeneratedRuntime.Payload external ∨ ReleaseExternal external ∨
@@ -182,7 +182,7 @@ theorem externalsFunctional_dispatcher_payloadReleaseBignum (program' program : 
   · exact externalsFunctional_dispatcher_payloadRelease program' program (.inr release) h h'
   · exact externalsFunctional_dispatcher_bignum program' program bignum h h'
 
-/-- The payload and release externals of the LP64 context that a level-(3) claim at the
+/-- The payload and release externals of the LP64 context that a total correctness claim at the
 dispatcher may call (`Tactic.Certify.Calls.layeredTotal`): the reference-count calls `lean_inc`,
 `lean_inc_ref`, `lean_inc_n`, `lean_inc_ref_n`, `lean_dec_ref_cold` and `lean_del_object`, the
 constructor allocation and setter, the adapted `lean_is_scalar`, the `uint32_t` boxing, and the

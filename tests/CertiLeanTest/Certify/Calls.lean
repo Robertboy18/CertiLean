@@ -9,7 +9,7 @@ import CertiLeanTest.Certify.Verdict
 /-!
 # Tests for the call route of `certilean`
 
-`certilean` states `f.certified.total`, level (3) at Clight (`Source.Claim.TotalCorrect` over
+`certilean` states `f.certified.total`, Lean source → C correctness (`Source.Claim.TotalCorrect` over
 `Source.Claim.clightSystem`, for every runtime interface), for scalar bodies that call other
 functions of the C file (`Tactic.Certify.CallRoute.certifyCalls`). It builds the `CallsReturn`
 derivation of the generated body node by node from the recorded program
@@ -23,7 +23,7 @@ callee first, in the order of the calls, as `f.certified.callee.<callee>.compute
 * `flipTwice` calls `flip` on an enumeration;
 * `addOne` calls `lean_uint32_add`, whose body the C file takes from `lean.h`
   (`UIntHeaderClight.definitions`): the call route takes the call by the header row
-  `Tactic.Header.UInt32.computes_add`, and `addOne.certified.total` is level (3);
+  `Tactic.Header.UInt32.computes_add`, and `addOne.certified.total` is total correctness;
 * `xorBranches` is `x ^^^ x` behind two `if`s whose branches are `x`, which the compiler folds to
   one call of `lean_uint32_xor`: the returned value is `x ^^^ x`, not `xorBranches x` by
   `Eq.refl`, and the call route proves the equation of the two by `simp`
@@ -31,8 +31,8 @@ callee first, in the order of the calls, as `f.certified.callee.<callee>.compute
 * `addFive64`, `addLong64` and `addHuge64` call `lean_uint64_add` on a literal, which the C
   file writes as an `int`, a `long` and an `unsigned long long` constant cast to `uint64_t`, and
   `usePick64` passes the literal `3000000000` to `pick64`: the call route reads each as a
-  literal of `UInt64` (`Tactic.Certify.Calls.literalLong?`), and their totals are level (3);
-  `usePickSize`, the same with `USize` and the literal `7`, is level (3) too: the Clight value
+  literal of `UInt64` (`Tactic.Certify.Calls.literalLong?`), and their totals are total correctness;
+  `usePickSize`, the same with `USize` and the literal `7`, is total correctness too: the Clight value
   of a `USize` term goes through `USize.toUInt64`, which the kernel does not reduce on a literal
   (the width `System.Platform.numBits` is opaque), so the call route reads a literal below
   `2 ^ 32` as the `USize` numeral and transports the arguments along `USize.toUInt64_ofNat`,
@@ -43,7 +43,7 @@ callee first, in the order of the calls, as `f.certified.callee.<callee>.compute
   `GeneratedRuntime base program EndToEnd.dispatcherIds` for every `base`);
 * `orSize` returns the `USize` literal `201` where its body is `200 ||| 1`, which no simproc
   computes (the width is opaque): the call route proves the equation as one of natural numbers
-  (`Tactic.Certify.Calls.usizeLemmas`), and `orSize.certified.total` is level (3);
+  (`Tactic.Certify.Calls.usizeLemmas`), and `orSize.certified.total` is total correctness;
 * `notContinuation` (`b &&& 0xC0 != 0x80`) branches on a comparison that the arguments do not
   decide: the call route certifies it with a `total`, and its `Computes` proof splits on the
   comparison (`Tactic.Certify.conditionSplit?`);
@@ -60,13 +60,13 @@ callee first, in the order of the calls, as `f.certified.callee.<callee>.compute
   (`Tactic.Certify.Truths.assume`); `fieldByte` compares `Char.ofUInt8 b`, whose code point is
   `b.toUInt32`; `identMark` compares by `==`, which is `decide` of `=`; `identRest`, as
   `Lean.isIdRest`, splits on the `Bool` results of the calls of `letterLike` and `subscriptAlnum`
-  (`Tactic.Certify.Context.boolTruth?`); their totals are level (3);
+  (`Tactic.Certify.Context.boolTruth?`); their totals are total correctness;
 * `subscriptRest` returns the result of the call of `subscriptAlnum` after a call of
   `lowSubscript`, whose comparisons begin the body of `subscriptAlnum`: the call route proves
   that the result of the call is its body rewritten by the truth values of the branch
   (`Tactic.Certify.Context.callEquation?`);
 * `mixOf` calls the extern `lean_uint64_mix_hash`, which has no header row but a contract: the
-  table route certifies it, with no level-(3) theorem;
+  table route certifies it, with no total correctness theorem;
 * negative test: `externalOf` calls the extern `lean_certify_test_external`, which has no header
   row, no contract and no body in the C file;
 * the call route does not take `byteSubscript`, which returns the result of the call of
@@ -76,7 +76,7 @@ callee first, in the order of the calls, as `f.certified.callee.<callee>.compute
   leaves a hole at a call (of `lowSubscript`, or of `wideMask._redArg`, the body without the
   unused parameter, with two join points): they go on to the call route
   (`Tactic.Certify.certifyRecordedCostingWithRoots`), which certifies them, and their totals are
-  level (3);
+  total correctness;
 * the call route does not take `byteRest`, which calls `subscriptAlnum` at
   `Char.ofUInt8 c.toUInt8`; after it, the joined module route with `byteRest` of the line route
   (`Tactic.Certify.JoinedModule.certify`), for a module with a member whose body declares a join
@@ -103,7 +103,7 @@ certilean same
 #guard_msgs (drop warning, all) in
 certilean callSame
 
-/-- Level 3 at Clight for `same`, by the call-free route. -/
+/-- Lean source → C correctness for `same`, by the call-free route. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem same.certified.program runtime same.certified.function)
       (clightCallInputs same.certified.program runtime fun a : UInt32 =>
@@ -121,7 +121,7 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) (a : UInt32) :
       (List.map scalarValue [.uint32 a]) (scalarValue (.uint32 (same a))) :=
   callSame.certified.callee.CertiLeanTest.Certify.Calls.same.computes runtime a
 
-/-- Level 3 at Clight for `callSame`, whose body calls `same`: in every runtime interface,
+/-- Lean source → C correctness for `callSame`, whose body calls `same`: in every runtime interface,
 every execution of a call of its Clight function on the word of `x` with a call continuation
 ends, and it returns the word of `callSame x`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -149,7 +149,7 @@ def usePick (b : Bool) (x : UInt8) : UInt8 := pick b x (pick b 7 x)
 #guard_msgs (drop warning, all) in
 certilean usePick
 
-/-- Level 3 at Clight for `usePick`: the arguments of the calls are a `Bool`, a byte and a
+/-- Lean source → C correctness for `usePick`: the arguments of the calls are a `Bool`, a byte and a
 literal, each cast to its parameter type. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem usePick.certified.program runtime usePick.certified.function)
@@ -254,7 +254,7 @@ def log2Of (x : UInt32) : UInt32 := x.log2
 #guard_msgs (drop warning, all) in
 certilean log2Of
 
-/-- Level 3 at Clight for `log2Of`: the call route takes its call of `lean_uint32_log2` by the
+/-- Lean source → C correctness for `log2Of`: the call route takes its call of `lean_uint32_log2` by the
 header row `Tactic.Header.UInt32.computes_log2`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem log2Of.certified.program runtime log2Of.certified.function)
@@ -295,7 +295,7 @@ def addOne (x : UInt32) : UInt32 := x + 1
 #guard_msgs (drop warning, all) in
 certilean addOne
 
-/-- Level 3 at Clight for `addOne`: the call route takes its call of `lean_uint32_add` by the
+/-- Lean source → C correctness for `addOne`: the call route takes its call of `lean_uint32_add` by the
 header row `Tactic.Header.UInt32.computes_add`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem addOne.certified.program runtime addOne.certified.function)
@@ -324,7 +324,7 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) (a : UInt32) :
       (scalarValue (.uint32 (xorBranches a))) :=
   xorBranches.certified.computes runtime a
 
-/-- Level 3 at Clight for `xorBranches`. -/
+/-- Lean source → C correctness for `xorBranches`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem xorBranches.certified.program runtime xorBranches.certified.function)
       (clightCallInputs xorBranches.certified.program runtime fun a : UInt32 =>
@@ -367,7 +367,7 @@ certilean addLong64
 #guard_msgs (drop warning, all) in
 certilean addHuge64
 
-/-- Level 3 at Clight for `addFive64`: the call route takes its call of `lean_uint64_add` by the
+/-- Lean source → C correctness for `addFive64`: the call route takes its call of `lean_uint64_add` by the
 header row of `UInt64.add`, with the literal `5 : UInt64` as its second argument. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem addFive64.certified.program runtime addFive64.certified.function)
@@ -414,7 +414,7 @@ certilean pickSize
 #guard_msgs (drop warning, all) in
 certilean usePickSize
 
-/-- Level 3 at Clight for `usePickSize`, on both platform widths: the second argument of the inner
+/-- Lean source → C correctness for `usePickSize`, on both platform widths: the second argument of the inner
 call is the literal `7 : USize`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem usePickSize.certified.program runtime usePickSize.certified.function)
@@ -478,7 +478,7 @@ info: calls: a total over every runtime interface
 #guard_msgs (drop warning, all) in
 certilean? letterLike
 
-/-- Level 3 at Clight for `letterLike`. -/
+/-- Lean source → C correctness for `letterLike`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem letterLike.certified.program runtime letterLike.certified.function)
       (clightCallInputs letterLike.certified.program runtime fun a : Char =>

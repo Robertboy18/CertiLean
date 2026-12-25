@@ -41,7 +41,7 @@ The heap at the entry is arbitrary: every object other than the new constructor 
 data, covered by `CountsReady` at the entry. Through the body the new object's count is tracked
 by `LocalCount x 1` after the constructor and the setters, then by `CountsAbove (raisedFloor x)`
 after the increment, which gives the decrement its premise `0 < raisedFloor x x`. Each result is
-a level (1) operational refinement.
+a compiler IR → C refinement operational refinement.
 -/
 
 open Lean Lean.Compiler.LCNF

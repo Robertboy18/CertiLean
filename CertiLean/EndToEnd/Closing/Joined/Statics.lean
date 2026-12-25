@@ -27,7 +27,7 @@ the premise `StaticValues.PlacedAt` of the caller world.
   header of the input that has the header certificates of the specialized boxing helpers and of
   `lean_ctor_set`.
 
-Claim level (1) under the premise `StaticValues.PlacedAt` of the caller world, for every
+Compiler IR → C refinement under the premise `StaticValues.PlacedAt` of the caller world, for every
 declaration, profile, call table and value of the statics.
 -/
 
@@ -65,7 +65,7 @@ noncomputable def joinStaticCheck {runtime : Concrete.Runtime.Interface}
 
 /--
 **A body with join points, calls and closed static reads refines under its closed calls from
-every caller world that places its statics (claim level 1 under the premise
+every caller world that places its statics (compiler IR → C refinement under the premise
 `StaticValues.PlacedAt` of the caller world).**
 
 For an input whose `CalleeEntryReady` holds, a list `links` of extern names with Clight functions

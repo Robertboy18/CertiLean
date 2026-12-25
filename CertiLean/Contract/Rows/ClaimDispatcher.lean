@@ -9,9 +9,9 @@ import CertiLean.Contract.Runtime.DispatcherExternals
 import CertiLean.Contract.Rows.ClaimCalls
 
 /-!
-# Level 3 at the dispatcher from Boolean checks of the calls and of the called externals
+# Total correctness at the dispatcher from Boolean checks of the calls and of the called externals
 
-`totalCorrect_of_computes_externalCallsClosed` (`Contract.Rows.ClaimCalls`) gives level (3) for a
+`totalCorrect_of_computes_externalCallsClosed` (`Contract.Rows.ClaimCalls`) gives total correctness for a
 function of a set closed under calls into itself and into a set of functional external functions.
 At the dispatcher both premises follow from Boolean checks that the kernel evaluates:
 
@@ -40,7 +40,7 @@ open CertiLean.EmitC
 open CertiLean.EndToEnd
 open CertiLean.Runtime.Header.Inline
 
-/-- **Level 3 at the dispatcher from Boolean checks of the calls and the called externals.** When
+/-- **Total correctness at the dispatcher from Boolean checks of the calls and the called externals.** When
 the definition names of `program` are distinct, `callsClosedCheck program functions` holds, every
 external function that the functions of `functions` call is in `allowed`
 (`calledExternalsCheck`), each member of `allowed` is a payload of the generated runtime, a

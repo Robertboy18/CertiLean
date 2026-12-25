@@ -44,7 +44,7 @@ variable {input : Input}
 
 /--
 **The body of a declaration with count steps, with or without calls of `Int.ofNat`, refines under
-the counts and the tie (claim level 1 under the contract scope).**
+the counts and the tie (compiler IR → C refinement under the contract scope).**
 
 For every selection `intSelected` of `Int.ofNat` whose slice is in `input.program` when selected
 (`intSliced`): if for every entry world and entry heap the body `input.code` is certified at
@@ -79,7 +79,7 @@ theorem CalleeEntryReady.countedContractCallRefines_withInt (ready : input.Calle
 
 /--
 **The body of a declaration with count steps refines under its closed calls and the contracts at
-the runtime of the closed theorems (claim level 1 under the contract scope).**
+the runtime of the closed theorems (compiler IR → C refinement under the contract scope).**
 
 If for every entry world and entry heap the body `input.code` is certified at `counted = true`
 over `contractRuntime` and the function map `input.contractFunctionsTied links selection false
@@ -107,7 +107,7 @@ theorem CalleeEntryReady.countedContractCallRefines_linked (ready : input.Callee
 
 /--
 **The body of a declaration with count steps, calls of the Nat arithmetic of `lean.h` and calls of
-`Int.ofNat` or not refines under the counts and the tie (claim level 1 under the contract scope and
+`Int.ofNat` or not refines under the counts and the tie (compiler IR → C refinement under the contract scope and
 the contracts of `Contract.NatArith.family`).**
 
 For every selection `intSelected` of `Int.ofNat` whose slice is in `input.program` when selected
@@ -158,7 +158,7 @@ theorem CalleeEntryReady.countedNatArithCallRefines_withInt (ready : input.Calle
 
 /--
 **The body of a declaration with count steps and calls of the Nat arithmetic of `lean.h` refines
-under the counts and the tie (claim level 1 under the contract scope and the contracts of
+under the counts and the tie (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.NatArith.family`).**
 
 For every list `natSelected` of kinds, `.mod` included, whose slices are in `input.program`

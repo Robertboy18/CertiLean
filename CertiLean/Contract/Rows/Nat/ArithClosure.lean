@@ -331,7 +331,7 @@ theorem ClightCallRunAt.countedRunAbove
   exact ⟨resultValue, finalMemory, finalAllocation, traces, steps, extension, frame, final,
     finalCounts, finalGood, valueRelated, weaken typed⟩
 
-/-- **The runs of a call `let` of a primitive (claim level 1).** For a call `let` `call` (its
+/-- **The runs of a call `let` of a primitive (compiler IR → C refinement).** For a call `let` `call` (its
 `CallLetTarget`) of a name that no declaration of the module `P` has (`undeclared`) and that the
 call map `nats` maps to the let's C function (`mapped`), whose primitive calls have the generated
 type of the let's type (`resultTyped`): when the typed calls of the primitives refine at `nats` from

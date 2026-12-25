@@ -22,7 +22,7 @@ constructors), each on the call route with the `Computes` theorem
 whose root calls `flipAfter._redArg`, an auxiliary declaration that is not a constant, on the
 module route with the theorem `root.certified.callee.flipAfter._redArg.ready`. The goals with
 fixed-width integer literals, `¬isListedCode 209 = true` and `logTwo 8 = 3`, are proved on the run
-route, from the level-(3) claim of their decision function and the checked run
+route, from the total correctness claim of their decision function and the checked run
 `root.certified.run`; the others on the kernel route, with the observation `root.observed`. Each
 proof has the axioms `propext`, `Classical.choice` and `Quot.sound` only.
 
@@ -37,7 +37,7 @@ A linked function that `certify`
 does not certify stays rejected with its name: `externalOf` (whose body calls
 `lean_certify_test_external`, which has neither a header row nor a contract). Every goal about a
 value of `mixTwo` is rejected as well, also one that holds for the compiled code: its body calls
-`mixHash`, which is opaque in Lean, so `certify` states no level-(3) claim. The root of
+`mixHash`, which is opaque in Lean, so `certify` states no total correctness claim. The root of
 `logTwo 8 = 3` calls `logTwo`, whose body calls `lean_uint8_log2`, a header row
 (`UInt8.computes_log2`): it is linked and certified on the call route. After the goals no linked
 declaration is left in the environment of this module, so its C file does not define the functions
@@ -54,7 +54,7 @@ The roots of `isEven 4 = true` (`isEven` by recursion on a `Nat`), `applyTo flip
 `strictAnd`) are certified on the closure route (`root.certified.closureComputes`); `isEven 3 = true`
 is rejected, its certified program returning `false`. The root of
 `(flipTwice true && [1, 2, 3].all (· < 5)) = true` calls the linked `flipTwice` and a
-specialization of `List.all` of this module, on which the routes of `certify` give no level-(3)
+specialization of `List.all` of this module, on which the routes of `certify` give no total correctness
 claim: `certified_decide` proves it by checked Clight replay of the closed call
 (`Decide.replayRoot?`), with `Replay.total` at the execution equation `root.certified.execution`, and
 rejects `(flipTwice true && [1, 2, 3].all (· < 2)) = true`, whose replay returns `false`; the
@@ -127,7 +127,7 @@ info: 'CertiLean.Tactic.DecideTests.Linked.spec_fact' depends on axioms: [propex
 #guard_msgs in
 #print axioms spec_fact
 
--- The level-(3) claims of the roots are on the call route, with the `Computes` theorem of each
+-- The total correctness claims of the roots are on the call route, with the `Computes` theorem of each
 -- linked function. The goals with fixed-width literals are proved by the run route (the claim of
 -- the decision function and the checked run `root.certified.run`), the others by the kernel route
 -- (the claim of the root and the observation `root.observed`).
@@ -152,7 +152,7 @@ run_meta do
       unless (← getConstInfo computes) matches .thmInfo _ do
         throwError "no Computes theorem {computes} of the linked function {callee}"
 
--- The level-(3) claim of the root of `redArg_fact` is on the module route, with the readiness
+-- The total correctness claim of the root of `redArg_fact` is on the module route, with the readiness
 -- theorem of the linked auxiliary declaration.
 run_meta do
   let root := ``redArg_fact ++ `certified_decide_1_1
@@ -203,7 +203,7 @@ info: 'CertiLean.Tactic.DecideTests.Linked.strict_fact' depends on axioms: [prop
 #guard_msgs in
 #print axioms strict_fact
 
--- The level-(3) claims and the observations of these roots are on the closure route.
+-- The total correctness claims and the observations of these roots are on the closure route.
 run_meta do
   for fact in [``even_fact, ``apply_fact, ``strict_fact] do
     let root := fact ++ `certified_decide_1_1
@@ -232,7 +232,7 @@ info: 'CertiLean.Tactic.DecideTests.Linked.replay_fact' depends on axioms: [prop
 #guard_msgs in
 #print axioms replay_fact
 
--- The level-(3) claim and the observation of the root of `replay_fact` are `Replay.total` at the
+-- The total correctness claim and the observation of the root of `replay_fact` are `Replay.total` at the
 -- execution equation that the kernel checks.
 run_meta do
   for fact in [``replay_fact] do

@@ -36,7 +36,7 @@ the counts of every heap object (`CountsReady 0`, stuck counts accepted).
   `CalleeEntryReady.countedContractCallRefines_linked`, is proved with the counted contract routes
   with `Int.ofNat`, as their instance without it.
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -356,7 +356,7 @@ theorem CalleeEntryReady.countedBodiesRefineAt (ready : input.CalleeEntryReady)
 /--
 **The body of a declaration with count steps runs under the counts and the tie at every framed
 ghost, linked with header-row and conversion functions, the comparisons and the calls of a further
-map (claim level 1 under the contract scope).**
+map (compiler IR → C refinement under the contract scope).**
 
 `CalleeEntryReady.contractCallRunAt_with` without `Int.ofNat` at the bodies certified at
 `counted = true` that pass `ContractLine.checkCounted`: if the typed primitive calls refine over a

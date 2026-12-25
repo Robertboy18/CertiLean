@@ -53,7 +53,7 @@ conversions of `lean.h`, and `Int.ofNat`, whose `lean_nat_to_int` may allocate a
   (`Contract.IntOfNat.Slice`), over a runtime with the `lean_is_scalar` layer and the function map
   `Closing.Input.contractFunctionsTied`, the Clight function of the declaration refines its body
   with the calls of the declaration closed under the contracts (`ContractCallRefinesTied`, claim
-  level 1 under the contract scope), at every list `excluded` of `ContractLine.check`;
+  compiler IR → C refinement under the contract scope), at every list `excluded` of `ContractLine.check`;
   `contractCallRefines_linked` is it at `dispatcher program` and `dispatcherIds`
   (`ContractCallRefines`). On the callee and line routes it applies at
   `ready.toCalleeEntryReady` and `ready.calleeBody`, whose generated callee is `ready.callee` by
@@ -712,7 +712,7 @@ theorem CalleeEntryReady.closedCallRunAt (ready : input.CalleeEntryReady)
 /--
 **The body of a declaration runs under the memory-reading invariant at every framed ghost, linked
 with header-row and conversion functions, the comparisons and `Int.ofNat`, over a runtime with the
-`lean_is_scalar` layer (claim level 1 under the contract scope).**
+`lean_is_scalar` layer (compiler IR → C refinement under the contract scope).**
 
 The premises of `contractCallRefinesTied_linked` at one entry world `entry` and one ghost `ghost`
 with the frame law (`framed`) in place of `MpzGhost.withWord entry entryHeap`, where `Int.ofNat`,
@@ -778,7 +778,7 @@ theorem CalleeEntryReady.contractCallRunAt_with (ready : input.CalleeEntryReady)
 /--
 **The body of a declaration runs under the memory-reading invariant at every framed ghost, linked
 with header-row and conversion functions, the comparisons and `Int.ofNat`, over a runtime with the
-`lean_is_scalar` layer (claim level 1 under the contract scope).**
+`lean_is_scalar` layer (compiler IR → C refinement under the contract scope).**
 
 `contractCallRunAt_with` at the map `extra` of no name: the premises of
 `contractCallRefinesTied_linked` at one entry world `entry` and one ghost `ghost` with the frame
@@ -824,7 +824,7 @@ theorem CalleeEntryReady.contractCallRunAt_linked (ready : input.CalleeEntryRead
 /--
 **The body of a declaration refines under its closed calls and the contracts, linked with
 header-row and conversion functions, the comparisons and `Int.ofNat`, over a runtime with the
-`lean_is_scalar` layer (claim level 1 under the contract scope).**
+`lean_is_scalar` layer (compiler IR → C refinement under the contract scope).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list
 `links` of extern names with Clight functions, each the function of the table body of its name
@@ -873,7 +873,7 @@ theorem CalleeEntryReady.contractCallRefinesTied_linked (ready : input.CalleeEnt
 
 /--
 **The body of a declaration refines under its closed calls and the contracts at the runtime of the
-closed theorems (claim level 1 under the contract scope).**
+closed theorems (compiler IR → C refinement under the contract scope).**
 
 `contractCallRefinesTied_linked` over the runtime of the closed theorems `dispatcher input.program`
 (whose `lean_is_scalar` layer is `dataRuntimeIncludes_dispatcher`) at the projection identifiers
@@ -903,7 +903,7 @@ theorem CalleeEntryReady.contractCallRefines_linked (ready : input.CalleeEntryRe
 
 /--
 **The body of a declaration that reads once cells refines under its closed calls and the contracts
-at every base runtime (claim level 1 under the contract scope).**
+at every base runtime (compiler IR → C refinement under the contract scope).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list
 `links` of extern names with Clight functions, each the function of the table body of its name
@@ -1063,7 +1063,7 @@ theorem CalleeEntryReady.contractOnceCallRefinesOver_with (ready : input.CalleeE
       (related.nonvoid (bindParams_length_eq_of_some bound) callee.parameters_length casted) casted
 
 /--
-**`ContractOnceCallRefinesOver` at a base runtime (claim level 1 under the contract scope).**
+**`ContractOnceCallRefinesOver` at a base runtime (compiler IR → C refinement under the contract scope).**
 `contractOnceCallRefinesOver_with` at the base runtime `fun _ => base` of every runtime `base`
 with the adapted `lean_is_scalar` (`isScalar`) and every table `projectionIds` of projection
 identifiers, with no further function map, with the body certified at `ContractLayer.extend base
@@ -1110,7 +1110,7 @@ theorem CalleeEntryReady.contractOnceCallRefinesOver_linked (ready : input.Calle
 /--
 **The body of a declaration refines under its closed calls and the contracts, linked with
 header-row and conversion functions and the comparisons, over a runtime with the `lean_is_scalar`
-layer (claim level 1 under the contract scope): the earlier non-allocating statement.**
+layer (compiler IR → C refinement under the contract scope): the earlier non-allocating statement.**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list
 `links` of extern names with Clight functions, each the function of the table body of its name

@@ -35,7 +35,7 @@ boxed scalar `let`s (such as nullary constructors) and releases, is certified by
 `Closing.Input.coveredScalarJoinsEntryRefinesWith`, or with other members by
 `Closing.Input.coveredScalarJoinsMembersRefinesWith`: the claim `CoveredScalarJoinsEntryRefines`,
 which gives a world of the boundary that relates the scalar fields of the source heap to the placed
-memory (`ScalarHeapReady`) and states its call in that world, a claim at level 1; for a declaration
+memory (`ScalarHeapReady`) and states its call in that world, a claim by compiler IR → C refinement; for a declaration
 with a void parameter, `Closing.Input.coveredScalarJoinsPresentEntryRefinesWithAt` (or with other
 members `Closing.Input.coveredScalarJoinsMembersPresentRefinesWithAt`, and without the scalar check
 `Closing.Input.coveredJoinsMembersPresentRefinesAt`) and its claim
@@ -871,7 +871,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
           {if void then ", called on the arguments of the parameters that are not void" else ""}, \
           in a world of the boundary that relates the scalar fields of the source heap to the \
           placed memory: `CoveredScalarJoins{present}EntryRefines` at cost {budget.cost} and the \
-          layouts `{layoutsName}`{fieldsText} (claim level 1, from \
+          layouts `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
           `Closing.Input.coveredJumpsMembers{present}Refines` at `boxes = {budget.boxes}`, one \
           kernel evaluation of `checkShapedJumpsOnAt` at fuel {fuel code} with the owned locals \
           and headrooms of its join points and one of `checkCoveredBody` per other member), with \
@@ -884,7 +884,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
           on the arguments of the parameters that are not void, in a world of the boundary that \
           relates the scalar fields of the source heap to the placed memory: \
           `CoveredScalarJoinsPresentEntryRefines` at cost {budget.cost} and the layouts \
-          `{layoutsName}`{fieldsText} (claim level 1, from \
+          `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
           `Closing.Input.coveredScalarJoinsMembersPresentRefinesWithAt` at \
           `boxes = {budget.boxes}`, one kernel evaluation of `checkScalarCasesOnAt {budget.boxes}` \
           at fuel {fuel code} and one of `checkCoveredBody` per other member), with the premise \
@@ -897,7 +897,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
           world of the boundary that relates the scalar fields of the source heap to the placed \
           memory: \
           `CoveredScalarJoinsEntryRefines` at cost {budget.cost} and the layouts \
-          `{layoutsName}`{fieldsText} (claim level 1, from \
+          `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
           `Closing.Input.coveredScalarJoinsMembersRefinesWith{boxesText}`, one kernel evaluation \
           of `checkScalarCasesOn{atText}` at fuel {fuel code} and one of `checkCoveredBody` per \
           other member), with the premise {premise}."
@@ -907,7 +907,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
           `cases` may declare reset blocks{boxLets} and which calls the other members of its \
           module, in the module of the declarations of its members, called on the arguments of \
           the parameters that are not void: `CoveredJoinsPresentEntryRefines` at cost \
-          {budget.cost} and the layouts `{layoutsName}`{fieldsText} (claim level 1, from \
+          {budget.cost} and the layouts `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
           `Closing.Input.coveredJoinsMembersPresentRefinesAt` at `boxes = {budget.boxes}`, one \
           kernel evaluation of `checkCoveredJoinsOnAt {budget.boxes}` at fuel {fuel code} and one \
           of `checkCoveredBody` per other member), with the premise {premise}."
@@ -916,7 +916,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
           against the inline-closure header refines the impure LCNF body of `{f}`, whose object \
           `cases` may declare reset blocks{boxLets} and which calls the other members of its \
           module, in the module of the declarations of its members: `CoveredJoinsEntryRefines` \
-          at cost {budget.cost} and the layouts `{layoutsName}`{fieldsText} (claim level 1, from \
+          at cost {budget.cost} and the layouts `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
           `Closing.Input.coveredJoinsMembersRefinesAt` at `boxes = {budget.boxes}`, one kernel \
           evaluation of `checkCoveredJoins{if budget.boxes then "OnAt true" else ""}` at fuel \
           {fuel code} and one of `checkCoveredBody` per other member), with the premise \
@@ -987,7 +987,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
       {if void then ", called on the arguments of the parameters that are not void" else ""}, \
       in a world of the boundary that relates the scalar fields of the source heap to the placed \
       memory: `CoveredScalarJoins{if void then "Present" else ""}EntryRefines` at cost \
-      {budget.cost} and the layouts `{layoutsName}`{fieldsText} (claim level 1, from \
+      {budget.cost} and the layouts `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
       `Closing.Input.coveredJumps{if void then "Present" else ""}EntryRefines` at \
       `boxes = {budget.boxes}`, one kernel evaluation of `checkShapedJumpsOnAt` at fuel \
       {fuel code} with the owned locals and headrooms of its join points), with the premise \
@@ -999,7 +999,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
         declaration, called on the arguments of the parameters that are not void, in a world of the boundary that relates \
         the scalar fields of the source heap to the placed memory: \
         `CoveredScalarJoinsPresentEntryRefines` at cost {budget.cost} and the layouts \
-        `{layoutsName}`{fieldsText} (claim level 1, from \
+        `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
         `Closing.Input.coveredScalarJoinsPresentEntryRefinesWithAt` at `boxes = {budget.boxes}`, \
         one kernel evaluation of `checkScalarCasesOnAt {budget.boxes}` at fuel {fuel code}), with \
         the premise {premise}."
@@ -1009,7 +1009,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
         scalar fields before its join points and reset blocks with tagged box `let`s, in the \
         module of its declaration, in a world of the boundary that relates the scalar fields of \
         the source heap to the placed memory: `CoveredScalarJoinsEntryRefines` at cost \
-        {budget.cost} and the layouts `{layoutsName}`{fieldsText} (claim level 1, from \
+        {budget.cost} and the layouts `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
         `Closing.Input.coveredScalarJoinsEntryRefinesWithAt` at `boxes = true`, one kernel \
         evaluation of `checkScalarCasesOnAt true` at fuel {fuel code}), with the premise \
         {premise}."
@@ -1019,7 +1019,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
         scalar fields before its join points and reset blocks, in the module of its declaration, \
         in a world of the boundary that relates the scalar fields of the source heap to the placed \
         memory: `CoveredScalarJoinsEntryRefines` at cost {budget.cost} and the layouts \
-        `{layoutsName}`{fieldsText} (claim level 1, from \
+        `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
         `Closing.Input.coveredScalarJoinsEntryRefinesWith`, one kernel evaluation of \
         `checkScalarCasesOn` at fuel {fuel code}), with the premise {premise}."
     else if void && budget.boxes then
@@ -1028,7 +1028,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
         `cases` may declare reset blocks with tagged box `let`s, in the module of its \
         declaration, called on the arguments of the parameters that are not void: \
         `CoveredJoinsPresentEntryRefines` at cost {budget.cost} and the layouts \
-        `{layoutsName}`{fieldsText} (claim level 1, from \
+        `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
         `Closing.Input.coveredJoinsPresentEntryRefinesAt` at `boxes = true`, one kernel \
         evaluation of `checkCoveredJoinsOnAt true` at fuel {fuel code}), with the premise \
         {premise}."
@@ -1037,7 +1037,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
         against the inline-closure header refines the impure LCNF body of `{f}`, whose object \
         `cases` may declare reset blocks, in the module of its declaration, called on the \
         arguments of the parameters that are not void: `CoveredJoinsPresentEntryRefines` at cost \
-        {budget.cost} and the layouts `{layoutsName}`{fieldsText} (claim level 1, from \
+        {budget.cost} and the layouts `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
         `Closing.Input.coveredJoinsPresentEntryRefines`, one kernel evaluation of \
         `checkCoveredJoins` at fuel {fuel code}), with the premise {premise}."
     else if budget.boxes then
@@ -1045,7 +1045,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
         against the inline-closure header refines the impure LCNF body of `{f}`, whose object \
         `cases` may declare reset blocks with tagged box `let`s, in the module of its \
         declaration: `CoveredJoinsEntryRefines` at cost {budget.cost} and the layouts \
-        `{layoutsName}`{fieldsText} (claim level 1, from \
+        `{layoutsName}`{fieldsText} (compiler IR → C refinement, from \
         `Closing.Input.coveredJoinsEntryRefinesAt` at `boxes = true`, one kernel evaluation of \
         `checkCoveredJoinsOnAt true` at fuel {fuel code}), with the premise {premise}."
     else
@@ -1053,7 +1053,7 @@ def certify (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluation : Ev
         against the inline-closure header refines the impure LCNF body of `{f}`, whose object \
         `cases` may declare reset blocks, in the module of its declaration: \
         `CoveredJoinsEntryRefines` at cost {budget.cost} and the layouts \
-        `{layoutsName}`{fieldsText} (claim level 1, from `Closing.Input.coveredJoinsEntryRefines`, \
+        `{layoutsName}`{fieldsText} (compiler IR → C refinement, from `Closing.Input.coveredJoinsEntryRefines`, \
         one kernel evaluation of `checkCoveredJoins` at fuel {fuel code}), with the premise \
         {premise}."
     return (← addTheorem refinesName (← inferType value) value doc, #[])

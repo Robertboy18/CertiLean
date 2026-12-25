@@ -9,7 +9,7 @@ import CertiLean.Source.Decide
 
 A terminating execution can be replayed exactly when its reachable
 external calls and builtins are supported. Internal steps follow from
-Clight semantics. A level 3 source proof supplies termination and identifies
+Clight semantics. A total correctness source proof supplies termination and identifies
 the answer. Each runtime call can require a different finite budget.
 -/
 
@@ -243,7 +243,7 @@ theorem rounds_decision_iff {handlers : Nat → Handler r} {id : Clight.Ident} {
   rw [rounds_iff entry, run_decision_iff total decision]
 
 /-- Exact criterion for the cached checker used by literal replay. For any
-closed decision with a level 3 source proof, eventual success at the claimed
+closed decision with a total correctness source proof, eventual success at the claimed
 answer is equivalent to local coverage and agreement with the source.
 The application handler and the outer interpreter share the tactic's fuel. -/
 theorem Stack.decision_iff {id : Clight.Ident} {args : List Value}
@@ -359,7 +359,7 @@ theorem coverage_iff_runtime {handlers : Nat → Handler r}
   · intro runtime
     exact covered_of_steps path (fun z reach ext _ _ _ => runtime z reach ext)
 
-/-- A level 3 entry always supplies the path required to reduce coverage
+/-- A total correctness entry always supplies the path required to reduce coverage
 to runtime calls. The source result may have any type. -/
 theorem entry_coverage_iff_runtime {handlers : Nat → Handler r} {args : List Value}
     {m : Memory.State} {B : Type} {out : B → Value} {inj : ∀ a b, out a = out b → a = b}

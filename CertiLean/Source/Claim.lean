@@ -9,9 +9,9 @@ import CertiLean.Source.Readback
 import CertiLean.Simulation.Concrete.Deterministic
 
 /-!
-# The three claim levels
+# Proof scopes and correctness properties
 
-A result about compiled code is reported at one of three levels.
+Compiler IR → C refinement and Lean source → C total correctness compare different programs. Partial correctness is a property of a run relation.
 
 1. **Operational refinement** (`EndToEnd.Refines`, and `Closing.ObjectRefines` for object
    arguments). Every source execution of the recorded impure body is matched by Clight steps of
@@ -22,7 +22,7 @@ A result about compiled code is reported at one of three levels.
    It says nothing about inputs from which no run ends.
 3. **Total correctness against the Lean definition** (`TotalCorrect`).
    It is stated over a transition system (`StepSystem`: a step relation, the start state of each
-   input and the final states with their outcomes), not over a run relation. It is level 2 for the
+   input and the final states with their outcomes), not over a run relation. It is partial correctness for the
    run relation of the system (`StepSystem.Run`: the outcome at the first final state that an
    execution reaches) and must-termination (`Terminates`, by `StepSystem.Halts`): every execution
    from a represented input is finite and ends at a final state (`StepSystem.Halts.not_diverges`,
@@ -31,42 +31,42 @@ A result about compiled code is reported at one of three levels.
    prevents one start/outcome pair from representing unequal results. Together with termination and
    partial correctness, these conditions prevent vacuous total correctness on inhabited input types.
 
-Level 3 implies level 2 with no side condition (`TotalCorrect.partialCorrect`), and level 3 pins
+Total correctness implies partial correctness with no side condition (`TotalCorrect.partialCorrect`), and total correctness pins
 the function: two functions totally correct for the same system and representations are equal
 (`TotalCorrect.unique`).
 
 `ReturnsCorrectly` is the existential form: from every represented input `a` some run ends in an
-outcome representing `f a`. It is neither level 2 nor level 3. For a run relation with at most one
-outcome per start (`OutcomeUnique`) it gives level 2 (`ReturnsCorrectly.partialCorrect`), but not
+outcome representing `f a`. It is neither partial correctness nor total correctness. For a run relation with at most one
+outcome per start (`OutcomeUnique`) it gives partial correctness (`ReturnsCorrectly.partialCorrect`), but not
 termination: a system that from its start either returns `0` or loops forever has the run relation
 `y = 0`, which has unique outcomes (`tests/CertiLeanTest/Source/ReturnOrLoop.lean`). The bridge to
-level 3 is determinism of the executions (`StepSystem.Deterministic`: every state that an execution
+total correctness is determinism of the executions (`StepSystem.Deterministic`: every state that an execution
 reaches before its end has at most one successor, and every final state one outcome); with it the
-existential form over the run relation of the system is level 3 (`ReturnsCorrectly.totalCorrect`).
+existential form over the run relation of the system is total correctness (`ReturnsCorrectly.totalCorrect`).
 
 Instances:
 
 * Source (`sourceRun`): the closed relation of a recorded program on the concrete model
   `Source.Model`, with one outcome per call for every program accepted by the guard
   (`sourceRun_outcomeUnique`). `returnsCorrectly_of_adequacy` turns `Source.adequacy` into
-  `ReturnsCorrectly`, and `partialCorrect_of_adequacy` (with the guard) into level 2;
+  `ReturnsCorrectly`, and `partialCorrect_of_adequacy` (with the guard) into partial correctness;
   `Model.Certificate.returnsCorrectly` and `Model.Certificate.partialCorrect` are these for a
-  certified root. They are not level 3: `sourceRun` is a big-step relation, and the repository has
+  certified root. They are not total correctness: `sourceRun` is a big-step relation, and the repository has
   no small-step source semantics whose executions it collects.
 * Clight (`clightRun`): a call of a Clight function of `clightModel program runtime`, which
   returns a value to the caller's continuation. `returnsCorrectly_of_clight` turns the form of the
   `Source.X.x_clight` corollaries into `ReturnsCorrectly` (`returnsCorrectly_of_clight_setup` when
   the inputs are placed in memory), `returnsCorrectly_of_returns` does the same for
-  `EndToEnd.Returns`, and `returnsCorrectly_of_refines` derives it from level 1 and one source
-  execution per input; `returnsCorrectly_of_refines_denote` derives it from level 1 and a readback
+  `EndToEnd.Returns`, and `returnsCorrectly_of_refines` derives it from compiler IR → C refinement and one source
+  execution per input; `returnsCorrectly_of_refines_denote` derives it from compiler IR → C refinement and a readback
   equation (the denotation of the body with `literalSummaries`, literals and no calls, returns the
   scalar of `f a`), with instances for every function `certilean` certifies in
   `EndToEnd.Examples` and `CertiLeanExamples.Examples.Cases`. Their final memory and trace are not
   constrained.
-* Clight, level 3 (`clightSystem`: the Clight steps of a call of `function`, ending at the first
+* Clight, total correctness (`clightSystem`: the Clight steps of a call of `function`, ending at the first
   state that returns to the call continuation of the call). For a function whose body has no call
   and no builtin (`Clight.Statement.callFree`), `totalCorrect_of_callFree_values` turns the
-  existential form over `clightRun` into level 3 over `clightSystem` for the calls whose
+  existential form over `clightRun` into total correctness over `clightSystem` for the calls whose
   continuation is a call continuation (`Inputs.atCalls`), for inputs and results that relations
   represent by Clight values (`clightValueInputs`, `clightValueOutputs`), `totalCorrect_of_callFree`
   for one value per result (`clightOutputs`), and `totalCorrect_of_returns` from `EndToEnd.Returns`
@@ -77,7 +77,7 @@ Instances:
 
 Scope: `sourceRun` runs on `Source.Model`, where `inc`, `dec` and `del` have no step, so it is
 about programs recorded without reference counting (`certiLean.source.dropRC`, `CertiLeanExamples.Source.DropRC`)
-or about the erasure of a default-pipeline recording; `Source.EraseRC` moves level 2 and the
+or about the erasure of a default-pipeline recording; `Source.EraseRC` moves partial correctness and the
 existential form from the erasure to the recording run with reference counting treated as ghost
 (`sourceRunRC`).
 -/
@@ -86,7 +86,7 @@ open Lean Lean.Compiler.LCNF
 
 namespace CertiLean.Source.Claim
 
-/-! ## The levels -/
+/-! ## Correctness properties -/
 
 /-- How an input `a : A` of a Lean function is represented by a start `x : X` of a run. Every input
 has a representation (`covers`), so an unsatisfiable entry condition cannot pass. -/
@@ -103,15 +103,15 @@ structure Outputs (X B Y : Type) where
 
 variable {A B X Y : Type}
 
-/-- **Level 2.** Every run of `Run` from a represented input ends in an outcome that represents
+/-- **Partial correctness.** Every run of `Run` from a represented input ends in an outcome that represents
 the value of `spec`. Runs that do not terminate are not constrained. -/
 def PartialCorrect (Run : X → Y → Prop) (I : Inputs A X) (O : Outputs X B Y) (spec : A → B) :
     Prop :=
   ∀ a x, I.Rep a x → ∀ y, Run x y → O.Rep x (spec a) y
 
 /-- From every represented input `a`, `Run` has an outcome that represents `f a`. Other outcomes
-of `Run`, and executions that do not end, are not constrained, so this is neither level 2 nor
-level 3. -/
+of `Run`, and executions that do not end, are not constrained, so this is neither partial correctness nor
+total correctness. -/
 def ReturnsCorrectly (Run : X → Y → Prop) (I : Inputs A X) (O : Outputs X B Y) (f : A → B) :
     Prop :=
   ∀ a x, I.Rep a x → ∃ y, Run x y ∧ O.Rep x (f a) y
@@ -128,7 +128,7 @@ section
 
 variable {Run : X → Y → Prop}
 
-/-- The existential form implies level 2 for a run relation with unique outcomes. -/
+/-- The existential form implies partial correctness for a run relation with unique outcomes. -/
 theorem ReturnsCorrectly.partialCorrect {f : A → B} (hdet : OutcomeUnique Run)
     (h : ReturnsCorrectly Run I O f) : PartialCorrect Run I O f := by
   intro a x hx y hrun
@@ -147,7 +147,7 @@ theorem ReturnsCorrectly.unique {f g : A → B} (hdet : OutcomeUnique Run)
 
 end
 
-/-! ## Level 3 over a transition system -/
+/-! ## Total correctness over a transition system -/
 
 /-- A transition system whose executions start from the inputs `x : X` and end in the outcomes
 `y : Y`: the states `Q`, one step `Step`, the start state `start x` of the input `x`, and the final
@@ -282,7 +282,7 @@ final state of `x` (`StepSystem.Halts`; `StepSystem.Halts.not_diverges` and
 def Terminates {Q : Type} (S : StepSystem X Q Y) (I : Inputs A X) : Prop :=
   ∀ a x, I.Rep a x → S.Halts x (S.start x)
 
-/-- **Level 3.** Level 2 for `f` over the run relation of the transition system `S`, and
+/-- **Total correctness.** Partial correctness for `f` over the run relation of the transition system `S`, and
 must-termination: every execution of `S` from a represented input `a` ends, and every outcome at
 which it ends represents `f a`. -/
 def TotalCorrect {Q : Type} (S : StepSystem X Q Y) (I : Inputs A X) (O : Outputs X B Y)
@@ -293,29 +293,29 @@ section
 
 variable {Q : Type} {S : StepSystem X Q Y}
 
-/-- Level 3 implies level 2. -/
+/-- Total correctness implies partial correctness. -/
 theorem TotalCorrect.partialCorrect {f : A → B} (h : TotalCorrect S I O f) :
     PartialCorrect S.Run I O f :=
   h.1
 
-/-- Level 3 implies termination. -/
+/-- Total correctness implies termination. -/
 theorem TotalCorrect.terminates {f : A → B} (h : TotalCorrect S I O f) : Terminates S I :=
   h.2
 
-/-- Level 2 and termination give level 3. -/
+/-- Partial correctness and termination give total correctness. -/
 theorem PartialCorrect.totalCorrect {f : A → B} (h : PartialCorrect S.Run I O f)
     (hterm : Terminates S I) : TotalCorrect S I O f :=
   ⟨h, hterm⟩
 
-/-- Level 3 implies the existential form. -/
+/-- Total correctness implies the existential form. -/
 theorem TotalCorrect.returnsCorrectly {f : A → B} (h : TotalCorrect S I O f) :
     ReturnsCorrectly S.Run I O f := by
   intro a x hx
   obtain ⟨y, hrun⟩ := (h.2 a x hx).ends
   exact ⟨y, hrun, h.1 a x hx y hrun⟩
 
-/-- **The bridge to level 3.** When the executions of `S` from every represented input are
-deterministic up to their end (`StepSystem.Deterministic`), the existential form is level 3:
+/-- **The bridge to total correctness.** When the executions of `S` from every represented input are
+deterministic up to their end (`StepSystem.Deterministic`), the existential form is total correctness:
 the one execution that ends is the only execution, so it halts, and its outcome is the only
 outcome. -/
 theorem ReturnsCorrectly.totalCorrect {f : A → B}
@@ -328,7 +328,7 @@ theorem ReturnsCorrectly.totalCorrect {f : A → B}
   · obtain ⟨y, hrun, -⟩ := h a x hx
     exact StepSystem.Ends.halts hrun fun q hq => (det a x hx q hq).1
 
-/-- Level 3 pins the function: two functions totally correct for one transition system with the
+/-- Total correctness pins the function: two functions totally correct for one transition system with the
 same representations are equal. -/
 theorem TotalCorrect.unique {f g : A → B} (hf : TotalCorrect S I O f)
     (hg : TotalCorrect S I O g) : f = g := by
@@ -395,10 +395,10 @@ theorem returnsCorrectly_of_adequacy (S : Specs Model.frame) (P : Program)
     adequacy_at S P.decls Model.prim rank hwf hcode hstep d hd σ hσ a x.args x.state hargs hinv
   exact ⟨(s', r), hcall, hres, hgrow, hinv', hread⟩
 
-/-- **Level 2 at the source, from adequacy.** If the guard accepts `P` and every declaration of
+/-- **Partial correctness at the source, from adequacy.** If the guard accepts `P` and every declaration of
 `P` meets its specification of `S` under a well-founded rank, every closed run of the declaration
 `d` with specification `σ` from a represented input `a` ends in an outcome representing
-`σ.meaning a`. With `returnsCorrectly_of_adequacy` some closed run ends; this is not level 3, which
+`σ.meaning a`. With `returnsCorrectly_of_adequacy` some closed run ends; this is not total correctness, which
 is about the executions of a transition system, and `sourceRun` is a big-step relation. -/
 theorem partialCorrect_of_adequacy (S : Specs Model.frame) (P : Program)
     (hP : Guard.check P = true) (rank : Key S → Key S → Prop) (hwf : WellFounded rank)
@@ -488,7 +488,7 @@ theorem valueSpec_distinguishes {A B : Type} (enc : A → List Value) {out : B �
       b = b' :=
   fun _ b b' _ h h' => inj b b' (h.symm.trans h')
 
-/-- **Level 2 at the source for a certified root.** Every closed run of the root of a certificate
+/-- **Partial correctness at the source for a certified root.** Every closed run of the root of a certificate
 for `p`, called with `lean_box(0)` from a valid state, returns `boolVal (decide p)`, extending the
 heap and keeping the caller's locals. -/
 theorem _root_.CertiLean.Source.Model.Certificate.partialCorrect {P : Program}
@@ -652,7 +652,7 @@ theorem returnsCorrectly_of_returns {A B : Type} {program : CheckedProgram}
       (clightOutputs program runtime (fun b => scalarValue (res b)) inj) f :=
   returnsCorrectly_of_clight inj fun a => h a runtime
 
-/-- **The existential form at Clight, from level 1.** A refinement whose contract holds for
+/-- **The existential form at Clight, from compiler IR → C refinement.** A refinement whose contract holds for
 `literalPrimitives`, and a source execution of the body under `literalPrimitives` from the entry
 state of every input that returns the scalar `res (f a)`, give in every runtime interface a run of
 every represented call of `function` that returns `scalarValue (res (f a))`. -/
@@ -674,7 +674,7 @@ theorem returnsCorrectly_of_refines {A B : Type} {program : CheckedProgram}
     let ⟨_, he⟩ := execution a
     refines.returns holds (typed a) he) runtime
 
-/-! ### Level 3 at Clight -/
+/-! ### Lean source → C correctness -/
 
 /-- The Clight transition system of a call of `function` in `clightModel program runtime` with
 the Clight1 entry: a step is a `ClightSemantics.Step` with some trace, the execution from the call
@@ -785,7 +785,7 @@ theorem clightSystem_deterministic {program : CheckedProgram}
     obtain ⟨m', h'⟩ := hy'
     exact (ClightSemantics.State.returning.inj (h.symm.trans h')).1
 
-/-- **Level 3 at Clight for a call-free body.** When the body of `function` has no call and no
+/-- **Lean source → C correctness for a call-free body.** When the body of `function` has no call and no
 builtin (`Clight.Statement.callFree`) and every represented call of `function` has a run that
 returns a value that `Rep` relates to `f a` (the existential form), every execution of
 `clightSystem` from a represented call with a call continuation ends, and every outcome at which it
@@ -808,7 +808,7 @@ theorem totalCorrect_of_callFree_values {A B : Type} {program : CheckedProgram}
   obtain ⟨v, ⟨_, _, steps⟩, hrep⟩ := h a { x with continuation := .stop } (stop a x hx)
   exact ⟨v, clightSystem_ends_of_steps hk hbody .calling steps, hrep⟩
 
-/-- **Level 3 at Clight for a call-free body, one value per result.**
+/-- **Lean source → C correctness for a call-free body, one value per result.**
 `totalCorrect_of_callFree_values` for the outputs `clightOutputs program runtime out inj`: every
 execution of `clightSystem` from a represented call with a call continuation ends, and every
 outcome at which it ends is `out (f a)`. -/
@@ -825,7 +825,7 @@ theorem totalCorrect_of_callFree {A B : Type} {program : CheckedProgram}
   totalCorrect_of_callFree_values (Rep := fun b v => v = out b)
     (distinguishes := fun b b' _ h h' => inj b b' (h.symm.trans h')) stop hbody h
 
-/-- **Level 3 at Clight from `EndToEnd.Returns`, for a call-free body.** If the body of `function`
+/-- **Lean source → C correctness from `EndToEnd.Returns`, for a call-free body.** If the body of `function`
 is call-free and the call on the scalars `enc a` returns the scalar `res (f a)` for every `a` (the
 form of `f.certified.returns`), and `scalarValue ∘ res` is injective, then in every runtime
 interface every execution of `clightSystem` from a call on `(enc a).map scalarValue` with a call
@@ -910,12 +910,12 @@ theorem exec_literalPrimitives_of_denote {code : Code .impure}
       (Guard.scopedOk_sound [] code hscoped) (Readback.JoinsRealize.nil _ _ JoinEnv.empty) h)
     (releaseFree_of_scopedOk [] code hscoped) joinsReleaseFree_empty
 
-/-- **The existential form at Clight, from level 1 and a readback equation.** A refinement whose
+/-- **The existential form at Clight, from compiler IR → C refinement and a readback equation.** A refinement whose
 contract holds for `literalPrimitives`, a body whose join points are lexically scoped
 (`Guard.scopedOk`), and the equation that the denotation of the body with `literalSummaries` from
 the entry state of every input returns the scalar `res (f a)`, give in every runtime interface a
 run of every represented call of `function` that returns `scalarValue (res (f a))`. This is the
-existential form; `totalCorrect_of_callFree` turns it into level 3 when the Clight body is
+existential form; `totalCorrect_of_callFree` turns it into total correctness when the Clight body is
 call-free. For a call-free body of scalar parameters the kernel checks the readback equation by
 `rfl` on each constructor of the parameters its `cases` blocks examine
 (`tests/CertiLeanTest/Readback/Claim.lean`). -/
@@ -940,7 +940,7 @@ theorem returnsCorrectly_of_refines_denote {A B : Type} {program : CheckedProgra
     exact ⟨s', exec_literalPrimitives_of_denote hscoped h⟩)
     runtime
 
-/-! ### The value that a call returns, from level 2 -/
+/-! ### The value that a call returns, from partial correctness -/
 
 /-- An execution of a call to the continuation `stop` that returns `v`, from any state `q`, is an
 execution of `clightSystem` from a call `x` with the continuation `stop` that ends with `v`: the
@@ -974,7 +974,7 @@ theorem clightSystem_ends_of_returning_stop {program : CheckedProgram}
     subst hq
     exact ClightSemantics.Step.not_returning_stop hstep
 
-/-- **The value that a call returns is the specified one (level 2, every program).** Let level 2
+/-- **The value that a call returns is the specified one (partial correctness, every program).** Let partial correctness
 hold for `f` over the runs of `clightSystem program runtime function`, with inputs `I` that
 represent `a` by the call on the Clight values of `arguments` from the empty memory and the
 continuation `stop` (`hrep`). If the call on `arguments` returns the scalar `result` at `runtime`
@@ -1043,7 +1043,7 @@ theorem _root_.CertiLean.EndToEnd.Returns.of_totalCorrect {A B : Type}
     (returns_iff_forall_returnsAt.1 returns runtime).of_totalCorrect (total runtime) hargs
 
 
-/-! ### The value that a call returns, from level 3 -/
+/-! ### The value that a call returns, from total correctness -/
 
 /-- An execution of `clightSystem` from the call `x` that ends with `v` from the state `q` is a
 sequence of Clight steps from `q` to the returning state with the value `v` and the continuation
@@ -1065,7 +1065,7 @@ theorem clightSystem_steps_of_ends {program : CheckedProgram}
     obtain ⟨traces, memory, steps⟩ := ih
     exact ⟨trace :: traces, memory, .cons hstep steps⟩
 
-/-- **A call returns the Lean definition applied, from level 3 at any output relation that pins
+/-- **A call returns the Lean definition applied, from total correctness at any output relation that pins
 the result scalar (every program, one runtime interface).** Let `f.certified.total` hold at
 `runtime` from the call inputs `fun a => (enc a).map scalarValue` to the outputs
 `clightValueOutputs program runtime Rep _`, where every value that `Rep` relates to a result `b`
@@ -1097,7 +1097,7 @@ theorem _root_.CertiLean.EndToEnd.ReturnsAtCalls.of_totalValue {A B : Type}
   subst same
   exact clightSystem_steps_of_ends ends
 
-/-- **A call returns the Lean definition applied, from level 3 (every program, one runtime
+/-- **A call returns the Lean definition applied, from total correctness (every program, one runtime
 interface).** Let `f.certified.total` hold at `runtime` in the form that certify states for scalar
 arguments and a scalar result (`TotalCorrect` over `clightSystem program runtime function` from
 the call inputs `fun a => (enc a).map scalarValue` to the outputs `fun b => scalarValue (res b)`).

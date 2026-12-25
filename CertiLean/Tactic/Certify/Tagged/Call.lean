@@ -311,7 +311,7 @@ def certify? (hooks : Module.Hooks) (context : RunCheck.Context) : TermElabM (Op
         the declaration of `{context.f}`, which begins with a call of the member \
         `{calleeName}` of its module whose body begins with object `cases`, beside the ground \
         statics {names} (`TaggedStaticsCountedRefines` from headroom {headroom} to 0 at every \
-        value of {names}, claim level 1, from `{runName}` and `{calleeRunName}` by \
+        value of {names}, compiler IR → C refinement, from `{runName}` and `{calleeRunName}` by \
         `BodyProfile.checkRunTaggedCall_closedCases`), with the premise \
         {premise headroom true false true}: in the warm closed model of the module, whose reads \
         of the statics return their values and whose calls of its declarations run their \

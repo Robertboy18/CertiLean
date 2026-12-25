@@ -14,7 +14,7 @@ import CertiLeanAsm.Native.Print
 
 For a closed goal `p`, `certified_decide +native`
 1. builds the decision function `g` of `p` (the fixed-width literals of `p` become its parameters,
-   as for the run route of `certified_decide`) and certifies it at level (3): its C function
+   as for the run route of `certified_decide`) and certifies it with total correctness: its C function
    computes `g` at every input (`g.certified.total`, with `g.certified.returns`);
 2. compiles the C entry that calls `g` at the literals with CompCert4Lean's verified compiler,
    by `computes_witness` in the namespace `g.native`: the x86-64 assembly `g.native.tp` and the

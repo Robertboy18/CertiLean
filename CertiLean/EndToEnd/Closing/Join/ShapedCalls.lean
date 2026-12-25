@@ -29,7 +29,7 @@ route over the arities of the emitter context.
   declaration, when every `let` that `letCheck` accepts is a full application of a function other
   than the current one, an object field, an unbox or a scalar or `usize` field read.
 * `Closing.Input.CalleeEntryReady.joinShapedStepsRefines_linked`: **the closing theorem (claim
-  level 1)** at every `let` check whose `let`s are call `let`s over the lookup of a list of
+  compiler IR → C refinement)** at every `let` check whose `let`s are call `let`s over the lookup of a list of
   header-row and conversion links at the top-half primitives (`JoinCallStep`) or projection and
   unbox `let`s at the projection identifiers of the generated-main inline header
   (`JoinDataStep`): `JoinedCallee.shapedStepsRefines`, whose closed calls refine over the links
@@ -191,7 +191,7 @@ noncomputable def CalleeEntryReady.joinShapedCallsCallee (ready : input.CalleeEn
 
 /--
 **The closing theorem of a body with join points, object `cases`, call `let`s and projection and
-unbox `let`s (claim level 1).** For an input evaluated with the inline-closure header (`inline`)
+unbox `let`s (compiler IR → C refinement).** For an input evaluated with the inline-closure header (`inline`)
 with the entry facts `CalleeEntryReady` and a list `links` of names and Clight functions with
 `Header.ExternLink` of each (`linked`), let the body have the facts `JoinShapedCallsBody shapes`
 at a `let` check `letCheck` (`body`), every `let` of which is a call `let` of the declaration's
@@ -248,7 +248,7 @@ theorem CalleeEntryReady.joinShapedStepsRefines_linked (ready : input.CalleeEntr
     functionNames body.shapedBody
 
 /-- **The closing theorem of a body with join points, object `cases`, call `let`s and projection
-and unbox `let`s at the `let` check of the tactic (claim level 1).**
+and unbox `let`s at the `let` check of the tactic (compiler IR → C refinement).**
 `CalleeEntryReady.joinShapedStepsRefines_linked` at the `let` check `joinStepCheck` of the profile
 `BodyProfile.header` of the inline-closure header and a call table `module` over the lookup of
 `links`, whose `let`s are call `let`s or projection and unbox `let`s (`joinStepCheck_sound`). For

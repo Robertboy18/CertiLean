@@ -73,7 +73,7 @@ def contractModuleCellFunctionsInt (members : List Input) (links : List (Name ×
 
 /--
 **The members of a module with once reads refine under its closed calls and the contracts over the
-warm cells, the `Int` arithmetic of `lean.h` included (claim level 1 under the contract scope and
+warm cells, the `Int` arithmetic of `lean.h` included (compiler IR → C refinement under the contract scope and
 the contracts of `Contract.IntArith.family`), at every base runtime.**
 
 For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions,
@@ -169,7 +169,7 @@ theorem CalleeEntryReady.intArithOnceModuleCallRefinesOver_linked (ready : input
         (restricts name function found))
     value valueTyped member isCode mapped
 
-/-- **`IntArithOnceModuleCallRefines` (claim level 1 under the contract scope and the contracts of
+/-- **`IntArithOnceModuleCallRefines` (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.IntArith.family`).** `intArithOnceModuleCallRefinesOver_linked` at the runtime of the
 closed theorems `dispatcher input.program`, whose `lean_is_scalar` layer is
 `dataRuntimeIncludes_dispatcher`, and `dispatcherIds`, with every declaration of the module

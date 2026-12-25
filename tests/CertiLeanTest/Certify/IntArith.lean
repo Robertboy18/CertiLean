@@ -18,7 +18,7 @@ defines their Clight1 bodies and declares the big functions (`ToClight.intArithD
 `certilean` certifies `addOf` (`x + y`), `subOf` (`x - y`), `mulOf` (`x * y`) and `negOf`
 (`-x`) on the contract route: the generated theorem `f.certified.refines` is
 `EndToEnd.IntArithCallRefines` over the generated program, function, declaration and body, claim
-level 1 under the contract scope extended by the contracts of `Contract.IntArith.family`, at every
+compiler IR → C refinement under the contract scope extended by the contracts of `Contract.IntArith.family`, at every
 entry world and entry heap whose ghost `MpzGhost.withWord entry entryHeap` ties the source heap.
 
 The slice of the arithmetic in the assembled program is `IntArithRun.Slice.ofInput` at the

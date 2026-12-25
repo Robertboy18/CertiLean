@@ -24,7 +24,7 @@ run of such a call (`ClosureOwnedCallsRefine.ownedCallRun`):
   from which `ofCheckCall` and the owned call node with pointers (`papCallNode`) are derived.
 
 All results hold for every program, runtime, module, callee and body.
-Claim level (1).
+Compiler IR → C refinement.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -51,7 +51,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {callee : GeneratedCallee program runtime} {paps : List Name}
 
 /--
-**The call node of a checked ordinary call (claim level 1).**
+**The call node of a checked ordinary call (compiler IR → C refinement).**
 Let `module` be a body module of call targets `targets`, and `declaration` a `let` whose value is
 the full application of the generated callee `target` of a declaration of `P` (`value`, `member`)
 to `arguments`, which `targets` maps to the lowered function of `target` (`lookup`), which the
@@ -127,7 +127,7 @@ theorem ofCheckCallWith {header : Program.HeaderBoundary}
       simp [ordinaryCall, call.infoRequired, call.callMode] at ordinary)
 
 /--
-**A checked ordinary call that passes owned locals (claim level 1).**
+**A checked ordinary call that passes owned locals (compiler IR → C refinement).**
 Let `module` be a body module of call targets `targets`, and `declaration` a `let` whose value is
 the full application of the generated callee `target` of a declaration of `P` (`value`, `member`)
 to `arguments`, which `targets` maps to the lowered function of `target` (`lookup`), which the

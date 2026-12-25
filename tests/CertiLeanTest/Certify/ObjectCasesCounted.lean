@@ -17,7 +17,7 @@ holds `inc x` for a field `x` that the result keeps, which is not a persistent o
 alternative of a `cases` with a default alternative; `squareSide` has an object `cases` with
 three constructor alternatives on a type of this module. The shaped route
 (`Tactic.Certify.Shaped`) searches the arms with the counted body route, checks the body with
-`BodyModule.validateCountedShaped`, and certifies each at claim level 1
+`BodyModule.validateCountedShaped`, and certifies each by compiler IR → C refinement
 (`CountedShapedCallRefines`: a `CountedClightCallRun` at headroom `0`, with the premises
 `ParametersShaped` and `CountsReady` at the entry), and gives each the typed claim
 `f.certified.typed` (`CountedTypedCallRefines`), whose premise `ParametersRepresent` at the layouts
@@ -30,14 +30,14 @@ parameter, is certified by the shaped route. The compiler emits `tailOpt`, the s
 `List.tail?`, as a call of `tailOpt._redArg`, an object `cases` that takes the counted body route:
 the wrapper route (`Tactic.Certify.Wrapper`) certifies it over the counted claim of its callee
 (`CountedShapedModuleCallRefines`, by `CountedShapedCallRefines.wrapper_of_readyCallee`, claim
-level 1, with the premises `ParametersShaped` and `CountsReady` at the entry).
+compiler IR → C refinement, with the premises `ParametersShaped` and `CountsReady` at the entry).
 `consOpt` is the same wrapper over a callee whose arm releases an owned parameter with a `dec`
 that is not persistent, which the shaped route does not take: it stays not certified.
 `squareSides` and `sidesWith` call `sideList`, another definition of this module, in an arm.
 The covered route takes `squareSides` (`CoveredCasesEntryRefines`, over the module of both
 declarations). Each arm of `sidesWith` boxes the `UInt32` parameter, which the covered route does
 not take: the shaped route checks the bodies of both declarations with
-`BodyModule.validateCountedShaped` and certifies it at claim level 1 over the module of
+`BodyModule.validateCountedShaped` and certifies it by compiler IR → C refinement over the module of
 `sideList` (`CountedShapedModuleCallRefines`, by
 `Closing.Input.countedShapedModuleCallRefines_of_members_linked`, with the premises
 `ParametersShaped` and `CountsReady` at the entry), with the typed claim

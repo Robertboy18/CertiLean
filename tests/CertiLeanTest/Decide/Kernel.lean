@@ -10,15 +10,15 @@ import CertiLean.Tactic.Decide
 # Tests for `certified_decide` (kernel mode)
 
 With `certified.kernelShare 0`, which skips Lean's kernel decision, `certified_decide` proves `10 < 2 ^ 5`, `True` and `¬ (2 ^ 5 < 10)`, which have no fixed-width
-integer literal, from the level-(3) claims of their roots, with the axioms `propext`,
+integer literal, from the total correctness claims of their roots, with the axioms `propext`,
 `Classical.choice` and `Quot.sound` only; the proof of `10 < 2 ^ 5` is
 `Source.Claim.TotalCorrect.of_totalCorrect_true` applied to `root.certified.total` and
 `root.observed`. It proves a conjunction of two `UInt8` facts on the run route:
-`EndToEnd.Replay.of_checkRounds` applied to the level-(3) claim of the decision function, whose
+`EndToEnd.Replay.of_checkRounds` applied to the total correctness claim of the decision function, whose
 parameters are the four literals, and to the checked run `root.certified.run`. It rejects the
 false propositions `10 > 2 ^ 5` (the certified program of the root returns `false`) and
 `(3 : UInt8) = 4` (the run of the decision function on its literals returns `false`). The root of `[1, 2, 3].all (· < 5) = true` calls the
-specialization `List.all._at_.….spec_0`, on which the routes of `certify` give no level-(3) claim:
+specialization `List.all._at_.….spec_0`, on which the routes of `certify` give no total correctness claim:
 `certified_decide` proves it by checked Clight replay of the closed call (`Decide.replayRoot?`),
 with `root.certified.total` and `root.observed` from `Replay.total` at the execution equation
 `root.certified.execution` that the kernel checks, and rejects `[1, 2, 3].all (· < 2) = true`, whose
@@ -40,7 +40,7 @@ theorem pow_lt : 10 < 2 ^ 5 := by certified_decide
 #guard_msgs in
 #print axioms pow_lt
 
--- The proof of `pow_lt` is `TotalCorrect.of_totalCorrect_true` applied to the level-(3) claim of
+-- The proof of `pow_lt` is `TotalCorrect.of_totalCorrect_true` applied to the total correctness claim of
 -- its root and to the observation.
 run_meta do
   let .thmInfo info ← getConstInfo ``pow_lt | throwError "pow_lt is not a theorem"
@@ -58,7 +58,7 @@ theorem uint8_facts : (3 : UInt8) < 5 ∧ (7 : UInt8) ≠ 2 := by certified_deci
 #guard_msgs in
 #print axioms uint8_facts
 
--- The proof of `uint8_facts` is `Replay.of_checkRounds` applied to the level-(3) claim of its
+-- The proof of `uint8_facts` is `Replay.of_checkRounds` applied to the total correctness claim of its
 -- decision function, whose parameters are the four literals, and to the checked run on them. It
 -- does not use the kernel route's observation.
 run_meta do
@@ -111,7 +111,7 @@ info: 'CertiLean.Tactic.DecideTests.all_fact' depends on axioms: [propext, Class
 #guard_msgs in
 #print axioms all_fact
 
--- The level-(3) claim and the observation of the root of `all_fact` are `Replay.total` at the
+-- The total correctness claim and the observation of the root of `all_fact` are `Replay.total` at the
 -- execution equation that the kernel checks.
 run_meta do
   for fact in [``all_fact] do

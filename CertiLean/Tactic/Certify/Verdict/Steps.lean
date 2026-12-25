@@ -1315,7 +1315,7 @@ def totalAttempt (f : Name) (parameters : List (Param Purity.impure))
           else (s!"the Clight value of the scalar of `{f}` on `a`", s!"From \
             `{refinesName}`, {readback} and the call-free Clight body \
             (`Source.Claim.totalCorrect_of_refines_denote`).")
-        let doc := s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
+        let doc := s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over \
           `Source.Claim.clightSystem`): for every runtime interface `runtime`, every \
           execution of `clightSystem {ns ++ `program} runtime {ns ++ `function}` from a \
           call on the Clight values of the scalars of the arguments `a` of `{f}` \

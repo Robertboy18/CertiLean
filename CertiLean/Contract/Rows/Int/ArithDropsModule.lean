@@ -106,7 +106,7 @@ def CountedDropsIntArithModuleCallRefines (program : CheckedProgram) (P : List (
     MpzGhost.withMalloc program dispatcherIds P function declaration code
 
 /--
-**`CountedDropsIntArithModuleCallRefines` (claim level 1 under the contract scope): the members of
+**`CountedDropsIntArithModuleCallRefines` (compiler IR → C refinement under the contract scope): the members of
 a module with checked drops and the `Int` arithmetic refine from big arguments.** For every
 selection of contracts and list `arithSelected` of kinds, the remainders included, whose slices
 are in `input.program` (`sliced`, `arithSliced`), every selection `intSelected` of `Int.ofNat`

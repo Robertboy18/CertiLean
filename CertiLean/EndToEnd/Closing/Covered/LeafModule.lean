@@ -111,7 +111,7 @@ theorem KeepsFree.and
 
 /--
 **A module with extern `let`s and big-number leaves whose premise is the tie of a headed ghost
-returns at the top level (claim level 1 under `tie`, all programs).** For a ghost `ghost` whose
+returns at the top level (compiler IR → C refinement under `tie`, all programs).** For a ghost `ghost` whose
 headed ghost is framed (`framed`) and a module `P` that is a `CoveredLeafModule` at the premise
 `MpzTied ghost.headed (BlockAllocation.entry .one) ∧ tie`, where `tie` keeps the laws of the leaf
 route (`keeps`, `keepsIncrement`, `keepsDecrement`, `keepsRelease`, `keepsErase`, `keepsFree`,

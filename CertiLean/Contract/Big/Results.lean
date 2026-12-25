@@ -42,7 +42,7 @@ callee does:
   when each `let` of each body is fresh, a `bigLetValue`, or a call of a declaration whose body
   passes `bigResultBody`.
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.Runtime

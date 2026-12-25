@@ -36,7 +36,7 @@ member of `extra` into that one premise and gives the reference-count steps at `
 Each step extends a closure simulation of the continuation at `extra` to one of the step at the
 same `extra`, when every member of `extra` has the laws of the step's classes. All hold for every
 program, runtime with the reference-count layer, primitives, continuation, closure code, fact
-and list `extra` with those laws; they are operational refinement statements (claim level (1)).
+and list `extra` with those laws; they are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

@@ -256,7 +256,7 @@ theorem BodyProfile.checkRunCases_sound
 
 /--
 **A generated function whose body passes `checkRunCases` on its parameters has the counted call
-(claim level (1)).** When the body of `callee` passes `BodyProfile.checkRunCases` at the run call
+(compiler IR → C refinement).** When the body of `callee` passes `BodyProfile.checkRunCases` at the run call
 targets `runCalls` with no statics and no once cells, all its parameters owned and no borrowed
 local, at a runtime with the object-tag layer `layer`, the parameters have distinct names and no
 identifier of a definition of the program is a local of the function (`globalsAbsent`), every run
@@ -354,7 +354,7 @@ def TaggedArgumentsCountedRefines (program : CheckedProgram) (runtime : Runtime.
 
 /--
 **A generated function whose body passes `checkRunCases` on its parameters refines it from tagged
-`ArgumentsReady` arguments (claim level (1)).** Under the premises of
+`ArgumentsReady` arguments (compiler IR → C refinement).** Under the premises of
 `BodyProfile.checkRunCases_countedClightCallReturn`, the function has
 `TaggedArgumentsCountedRefines` from `headroom` to `finalHeadroom`: `ArgumentsReady` arguments are
 `CountedArgumentsReady` (`ArgumentsReady.counted`), and binding constructor values in a

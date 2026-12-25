@@ -35,7 +35,7 @@ standard extern, a `let` of an `ErasedExternCallLet`, whose definition in the pr
   type check of the externs accepts no name of the table, so a closed call with the `Nat` calls of
   a name that it accepts is a closed call without them.
 
-Claim level: none by itself. Its instance under the MPZ tie of the contracts of
+Proof scope: none by itself. Its instance under the MPZ tie of the contracts of
 `Contract.NatCall.family` is `NatExternal.natCallsRefineAt`.
 -/
 

@@ -1351,7 +1351,7 @@ theorem wrapperPresentRefinesOfRun (input : Input) (inline : input.inlineClosure
     casted
 
 /-- **The covered claim of a wrapper of a joins member whose call passes erased arguments at void
-parameters, for all programs (claim level 1).** At the premises of `joinsWrapperPresentCallReturn`,
+parameters, for all programs (compiler IR → C refinement).** At the premises of `joinsWrapperPresentCallReturn`,
 the wrapper `top` has the claim `CoveredJoinsPresentEntryRefines` in `P` at the cost `budget`, the
 shapes `layoutsTop` and the field layouts `fieldLayoutsTop` of its parameters, from the C arguments
 at its parameters that are not void: on arguments placed by a heap image,

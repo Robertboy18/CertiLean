@@ -12,10 +12,10 @@ import CertiLean.Simulation.Dispatcher
 import CertiLean.Contract.Rows.ClaimDispatcher
 
 /-!
-# Level 3 for a body that calls the adapted `lean_is_scalar`
+# Total correctness for a body that calls the adapted `lean_is_scalar`
 
 Scope: `Tactic.Header.totalCorrect_of_computes_externalCallsClosed`
-(CertiLean/Contract/Rows/ClaimCalls.lean): level 3 with external calls.
+(CertiLean/Contract/Rows/ClaimCalls.lean): total correctness with external calls.
 
 * `calledExternals_testProgram`: the only external function that `testFunction` calls in
   `testProgram` is the adapted `lean_is_scalar`.
@@ -83,7 +83,7 @@ theorem testFunction_totalCorrect :
 #guard_msgs in
 #assert_axioms calledExternals_testProgram testFunction_totalCorrect
 
-/-! ## Level 3 at the dispatcher from the Boolean checks
+/-! ## Total correctness at the dispatcher from the Boolean checks
 
 `Tactic.Header.totalCorrect_of_computes_calledExternalsCheck`
 (CertiLean/Contract/Rows/ClaimDispatcher.lean): its premises

@@ -30,7 +30,7 @@ steps of `lean_apply_n` itself keep. This module gives both sides for a body in 
 * `CalleesRunWith.applicationsWithin`: together, the contract of `lean_apply_n` at a premise `good`
   and the caller worlds of a frame, in every runtime with the layer of closure applications.
 
-All results are operational refinement statements (claim level (1)).
+All results are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

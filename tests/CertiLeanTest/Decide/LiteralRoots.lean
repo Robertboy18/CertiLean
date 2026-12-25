@@ -12,11 +12,11 @@ import CertiLean.Tactic.Decide
 The root of `startsWithUnderscore "_" = true` passes a string literal (`lean_mk_string_unchecked`)
 to a function with a `String` parameter, and the root of `isLarge 9223372036854775808 = true`
 passes the natural literal `2 ^ 63` (`lean_uint64_to_nat`). The routes of `certify` give neither
-root a level-(3) claim; `certified_decide` proves both by checked Clight replay of the closed call
+root a total correctness claim; `certified_decide` proves both by checked Clight replay of the closed call
 (`Decide.replayRoot?`), with `root.certified.total` and `root.observed` from `Replay.total` at the
 execution equation `root.certified.execution` that the kernel checks. It rejects
 `startsWithUnderscore "a" = true`, whose replay returns `false`, and `isLarge 3 = true`, whose root
-has a level-(3) claim of `certify` for the constant `false`, so replay is not tried.
+has a total correctness claim of `certify` for the constant `false`, so replay is not tried.
 -/
 
 namespace CertiLean.Tactic.DecideTests.Literals

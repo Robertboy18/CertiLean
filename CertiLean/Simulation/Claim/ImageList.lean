@@ -51,7 +51,7 @@ the depth `3` on.
   its heap image is a fresh list (`MemRep.Fresh`, `CertiLean/Simulation/Claim/Fresh.lean`), the
   result relation of a call that returns a new list.
 
-Claim level: none by itself; an output representation and a result relation of level (3).
+Proof scope: none by itself; an output representation and a result relation of total correctness.
 -/
 
 namespace CertiLean.Source.Claim

@@ -35,7 +35,7 @@ by one kernel evaluation of `lineCalleeCheck` (`topInputReady`); `topReady` cert
 `topReadyCallee` is its `ReadyCallee`. At every runtime interface with the scalar-boxing and
 constructor layers, every initial memory and every continuation:
 
-* `topExecution_closed` (claim level (1)): every run of `top`'s body under the closed calls of
+* `topExecution_closed` (compiler IR → C refinement): every run of `top`'s body under the closed calls of
   `chainDeclarations` (`closedPrimitives`) is matched by a run of the call of `top`'s lowered
   function, the internal calls of `mid` and `leaf` running their own lowered functions. It is
   `ReadyCallee.execution_closed` (`EndToEnd/Closing/Module.lean`) at `topReadyCallee` and
@@ -45,7 +45,7 @@ constructor layers, every initial memory and every continuation:
   run of the body that the readback denotation computes (`topDenote`,
   `exists_topClosedSourceRun`, by `Readback.denote_sound`).
 
-`lake exe certify` proves `mid` and `top` at claim level (3) in `GeneratedRuntime base program
+`lake exe certify` proves `mid` and `top` with total correctness in `GeneratedRuntime base program
 EndToEnd.dispatcherIds` for every `base` with `GeneratedRuntime.ExcludesOn base`, so also in the
 runtime interface `dispatcher` of the program (`mid.certified.total`, `top.certified.total`); this module is also the fixture of the tests of the body
 validator and of `lower_refines` on a module with calls (`tests/CertiLeanTest/Body/Module.lean`,
@@ -417,7 +417,7 @@ def topEntryState (x : UInt8) : CertiLean.Runtime.State :=
   CertiLean.Runtime.State.empty.write (uniqFVarId 6) (.scalar (.uint8 x))
 
 /--
-**The call of `top`'s generated C function runs its body, in every runtime (claim level 1).**
+**The call of `top`'s generated C function runs its body, in every runtime (compiler IR → C refinement).**
 
 For every runtime interface with the scalar-boxing and constructor runtime layers, byte `x`,
 memory and continuation, every run of `top`'s body under `closedPrimitives` from

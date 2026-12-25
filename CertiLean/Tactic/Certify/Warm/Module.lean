@@ -499,7 +499,7 @@ def closedCellsDoc (ns f staticsName cellsName : Name) : String :=
     LCNF body `{ns ++ `code}` of the declaration of `{f}` with the calls of the module of `{f}` and \
     its callees closed, over the ground statics `{staticsName}` and the once cells \
     `{cellsName}`, from the initial memory of the program with the scalar of the Lean meaning of \
-    each closed term stored in its cell (`Closing.WarmModuleClosedCellRuns`, claim level 1): \
+    each closed term stored in its cell (`Closing.WarmModuleClosedCellRuns`, compiler IR → C refinement): \
     the program has an initial memory and a world of it that places the statics; the stores of \
     the scalars into the slots of the cells and of the state 1 into the cells make the cells \
     warm and keep every other block; from the memory after them every terminating source run \
@@ -750,7 +750,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
           of the module of `{context.f}` and its callees closed, over the ground statics \
           `{staticsName}`, \
           from the initial memory of the program and the initial source state with the object \
-          of every static (`Closing.WarmModuleValueInitialRuns`, claim level 1): the program \
+          of every static (`Closing.WarmModuleValueInitialRuns`, compiler IR → C refinement): the program \
           has an initial memory in which, for some source address of each static and some \
           world at the frontier of that memory that avoids the pointer globals of the statics, \
           the statics are placed (`GroundStatics.Placed`), their pointer globals are valid \
@@ -773,7 +773,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
       statics `{staticsName}` are placed and the once cells `{cellsName}` are warm \
       (`Closing.TablesWarm`), over their stored values (`Closing.tablesStored`), for every map \
       `value` of values of the IR types of the cells (`Closing.WarmModuleCallRefinesAt`, claim \
-      level 1 under the premise `Closing.TablesWarm`)."
+      compiler IR → C refinement under the premise `Closing.TablesWarm`)."
   costs := costs.push (refinesName, heartbeats)
   return costs
 

@@ -47,7 +47,7 @@ at every result relation:
   keep.
 
 The setter steps and the chains hold under lexical entries anchored at every root `root`. All
-results are operational refinement statements (claim level (1)), for every program.
+results are operational refinement statements (compiler IR → C refinement), for every program.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

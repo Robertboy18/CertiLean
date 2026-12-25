@@ -24,7 +24,7 @@ import CertiLean.Simulation.Concrete.Heap.Counted.Cascade
   split at run time into those two (`countedDecLocalsRecursiveWith`), in front of such a body.
 
 The results hold for every program, runtime, primitives, continuation and code map and are
-operational refinement statements (claim level (1)). `lean_dec_ref_cold` is the external contract
+operational refinement statements (compiler IR → C refinement). `lean_dec_ref_cold` is the external contract
 `RefCountRuntimeLayer.ColdRelease`, not a verified C++ implementation.
 -/
 

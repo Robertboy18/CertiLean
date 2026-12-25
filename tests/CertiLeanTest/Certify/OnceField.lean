@@ -17,7 +17,7 @@ inline-closure header (`lean_ctor_get` and the header's `lean_unbox`), where `ce
 decides such a body on the contract route at once reads
 (`Tactic.Certify.ContractOnce`): `f.certified.body_ready` is certified at the table
 `f.certified.cells` under `BodyProfile.headerIntArith`, and `f.certified.refines` states
-`EndToEnd.HeaderIntArithOnceCallRefines`, level 1 under the contract scope with the contracts of
+`EndToEnd.HeaderIntArithOnceCallRefines`, compiler IR → C refinement under the contract scope with the contracts of
 `Contract.IntArith.family` and the premise `OnceStatics.Warm` of the caller world, by
 `Closing.Input.CalleeEntryReady.intArithOnceCallRefinesOver_linked`, which holds for every body,
 every base runtime with the adapted `lean_is_scalar` and every table of once cells.
@@ -41,7 +41,7 @@ instead: `f.certified.body_ready` is certified under `BodyProfile.headerContract
 A body that projects or unboxes a field and reads a closed integer takes the once route with counts
 at the same header, with or without a nonpersistent increment: `f.certified.body_ready` is certified
 under `BodyProfile.headerContractOver` at the data runtime of the generated-main projection
-identifiers, and `f.certified.refines` states `EndToEnd.WarmCountedRefinesAt` at that runtime, level 1
+identifiers, and `f.certified.refines` states `EndToEnd.WarmCountedRefinesAt` at that runtime, compiler IR → C refinement
 under the premises `StaticValues.PlacedAt` (of no static), `OnceStatics.Warm` and `CountsReady 0` of
 the caller world, by `Closing.Input.CalleeEntryReady.onceCellsCountedRefines`, which holds for every
 body, runtime, table of statics and table of once cells. `firstAndBig` (a pair of the first field

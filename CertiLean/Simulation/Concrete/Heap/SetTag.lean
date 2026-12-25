@@ -45,7 +45,7 @@ byte 4 of the object's block:
   over, at every result relation, headroom, frame and pair of facts; at `extra := True`,
   `countedOfTrueStep` makes it a step of `CountedLocatedRecursiveWith`.
 
-All results are operational refinement statements for every program (claim level (1)).
+All results are operational refinement statements for every program (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Memory

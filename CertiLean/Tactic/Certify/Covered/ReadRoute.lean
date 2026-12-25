@@ -396,7 +396,7 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
         members `{ns ++ `callee}`s: for every map of values of the tables, a counted signature \
         with the declaration, the Clight function and cost {costs bodies.head!.1} at which \
         `{if persistent then "ReadCallRefines true" else "CoveredEntryRefinesWarmFrom"}` holds \
-        (claim level 1, from `Closing.Input.exists_readModule {persistent}`, one kernel \
+        (compiler IR → C refinement, from `Closing.Input.exists_readModule {persistent}`, one kernel \
         evaluation of `checkReads {persistent}` per member), with the premise \
         {premise persistent}."
     let reached ← if persistent then addReached? hooks refinesName type else pure none

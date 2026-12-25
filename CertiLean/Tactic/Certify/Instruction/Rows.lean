@@ -20,7 +20,7 @@ application `lean_apply_1`, and `box`, `unbox`, `inc` and `dec` are `lean_box`, 
 `lean_inc_ref` and `lean_dec`. For each symbol in `instructionRows` (which does not include the
 word wrapper), the table records where its call
 takes its transition in the Clight model of the program of a `Closing.Input` (`RowSource`: a body
-that the program defines, the rules of a runtime layer, and whether the dispatcher of the level-(3)
+that the program defines, the rules of a runtime layer, and whether the dispatcher of the total correctness
 claim stacks that layer), its value on the call route's values, and the theorems that give that
 transition. A row with no theorem is a missing fact. The names of the theorems are checked when this
 module is elaborated.
@@ -179,7 +179,7 @@ inductive RowSource where
   /-- The program defines the function: a body of the Clight1 header or of the lowered file. -/
   | body
   /-- An external call, answered by the rules `rules` (the `Call` inductive of a runtime layer);
-  `dispatcher` says whether `EndToEnd.dispatcher`, the runtime interface of the level-(3) claim of
+  `dispatcher` says whether `EndToEnd.dispatcher`, the runtime interface of the total correctness claim of
   the module route, stacks that layer. -/
   | layer (rules : Name) (dispatcher : Bool)
   /-- An external call that no runtime layer answers. -/

@@ -382,7 +382,7 @@ def Once.refinesClosedDoc (ns f : Name) (names : List Name) : String :=
     `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure LCNF body \
     `{ns ++ `code}` from the initial memory of the program, in which the once cells of the closed \
     terms {Once.namesText names} are cold or warm with every source cell empty \
-    (`EndToEnd.OnceInitialRefines`, level 1 with no premise), at the value map of the stored \
+    (`EndToEnd.OnceInitialRefines`, compiler IR → C refinement with no premise), at the value map of the stored \
     value of each closed term, the scalar of its Lean meaning. For each closed term `c`, its \
     initializer is the C definition `{ns ++ `init}.<c>.certified.function` of the evaluation, at the \
     last component `<c>` of `c`, which the call route certifies \

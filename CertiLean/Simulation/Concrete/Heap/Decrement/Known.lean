@@ -53,7 +53,7 @@ reference-count layer (`RefCountRuntimeLayer.Includes`), whose rules are
   `countedDecKnownCallRecursiveWith`, the case `bigs := false` of that one. At the premise `True`
   it is a step of `CountedLocatedRecursiveWith` (`countedOfTrueStep`).
 
-All results are operational refinement statements (claim level (1)).
+All results are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

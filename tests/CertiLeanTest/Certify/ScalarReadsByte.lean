@@ -19,7 +19,7 @@ on a `Bool` parameter whose arms are a `UInt32` field read and a literal.
 The shaped route takes such a body as a candidate with field reads (`Shaped.candidate?` with
 `Candidate.byteParameters`): the witness is `scalarCases` at the `cases` on the parameter
 (`Shaped.scalarWitness`), whose arms are `projection` nodes, and the body is certified at claim
-level 1 (`ScalarShapedCallRefines`, with the premises `ParametersShaped`, `ParametersClaimed`
+compiler IR → C refinement (`ScalarShapedCallRefines`, with the premises `ParametersShaped`, `ParametersClaimed`
 and `ScalarHeapReady` at the entry, at the shape context that claims nothing) by
 `Closing.Input.scalarShapedCallRefines_of_validateScalarShaped`, one kernel evaluation of
 `BodyModule.validateScalarShaped`. The functions are examples: the validator and its closing
@@ -30,7 +30,7 @@ an object after an object `cases` and returns a constructor of a projected field
 nonpersistent increment. The scalar validator has no increment, so the shaped route takes it as a
 candidate with counted field reads (`Candidate.countedReads`): the witness is `objectTag` at the
 `cases`, `value` at the read and the counted search's `body` below (`Shaped.countedReadsWitness`),
-and the body is certified at claim level 1 (`CountedScalarShapedCallRefines`, with the premises
+and the body is certified by compiler IR → C refinement (`CountedScalarShapedCallRefines`, with the premises
 `ParametersShaped`, `CountsReady` and `ScalarHeapReady` at the entry) by
 `Closing.Input.countedScalarShapedCallRefines_of_validateCountedScalarShaped`, one kernel
 evaluation of `BodyModule.validateCountedScalarShaped`; the theorem holds for every body of this

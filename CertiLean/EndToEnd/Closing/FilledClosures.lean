@@ -23,7 +23,7 @@ at every code map, and the function starts there at the code maps with the point
 
 `AfterCells.FromTie.filledCellRuns` turns each into the claim from the initial memory
 (`FilledCellRuns`), and `FilledCellRuns.evaluated` into the one without a hypothesis on the
-initializers. All results are for every program and module (claim level (1)).
+initializers. All results are for every program and module (compiler IR → C refinement).
 -/
 
 namespace CertiLean.EndToEnd

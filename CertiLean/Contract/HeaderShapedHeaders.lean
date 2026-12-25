@@ -21,7 +21,7 @@ discriminant needs the header tag of every heap object that is not a constructor
   headroom `0`, the tie `MpzTied (MpzGhost.withWord entry entryHeap) entry` and `OtherHeaders`,
   at every entry world and entry heap;
 * `Closing.Input.CalleeEntryReady.headerContractShapedHeadersCallRefines_linked`: the claim (claim
-  level 1 under the contract scope) of a self tail recursive body whose witness passes
+  compiler IR → C refinement under the contract scope) of a self tail recursive body whose witness passes
   `BodyModule.validateCountedShapedOnWith checkObjectCasesHeaders true` with the leaf check
   `ContractLine.checkCounted`, at the profile, call table and object-tag layer of
   `CalleeEntryReady.headerContractShapedCallRefines_linked`.
@@ -72,7 +72,7 @@ variable {input : Input}
 
 /--
 **The contract claim of a counted self tail recursive body with object `cases` on discriminants
-of every shape other than `live`, at the inline-closure header (claim level 1 under the contract
+of every shape other than `live`, at the inline-closure header (compiler IR → C refinement under the contract
 scope).**
 
 For an input evaluated with the inline-closure header (`inline`), whose module passes

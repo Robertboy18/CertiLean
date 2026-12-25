@@ -12,7 +12,7 @@ import CertiLean.Source.Claim
 `certified_decide` (`Tactic.Decide`) proves a closed decidable proposition `p` from the compiled
 code of a decision procedure. The decision procedure is a root `r : A → Bool` with `r a = decide p`
 at one input `a`: the decision function of `p` with its integer literals as parameters, or the
-constant `root : Bool := decide p`, whose level-(3) claim `root.certified.total` from `certify` is
+constant `root : Bool := decide p`, whose total correctness claim `root.certified.total` from `certify` is
 about `fun (_ : Unit) => root`, a function on the input tuple `Unit` of a declaration without
 parameters.
 
@@ -22,16 +22,16 @@ them with `Claim.clightSystem`, `Claim.clightCallInputs` and `Claim.clightOutput
 steps of a call of the root's function in `Concrete.clightModel`, the encoded arguments, and the
 Clight value of the returned Boolean).
 
-* `PartialCorrect.eq_true_of_run`: level (2) for `r` and one run from a represented input of `a`
+* `PartialCorrect.eq_true_of_run`: partial correctness for `r` and one run from a represented input of `a`
   that ends in an outcome representing `true` give `r a = true`.
-* `TotalCorrect.of_run_true`: level (3) for `r`, `r a = decide p` and such an observed run give
+* `TotalCorrect.of_run_true`: total correctness for `r`, `r a = decide p` and such an observed run give
   `p`. The observation is the one premise that is not a claim about all executions.
 * `TotalCorrect.of_exists_run_true`: the same with the run, its input and its outcome under one
   existential. That premise is what a per-use axiom for a native run would state; nothing assumes
   it.
 * `TotalCorrect.decide_eq` gives the exact Boolean, including a false result, by uniqueness
   of the function computed under the same input and output representations.
-* `TotalCorrect.of_totalCorrect_at`: level (3) for `r`, `r a = decide p` and level (3) of the
+* `TotalCorrect.of_totalCorrect_at`: total correctness for `r`, `r a = decide p` and total correctness of the
   same system for the constant function `true` at one represented start of `a` give `p`. This is
   the form of the default mode of `certified_decide`: `r` is the decision function with the
   literals of `p` as parameters, and the second claim is a checked replay of its Clight call on
@@ -41,7 +41,7 @@ Clight value of the returned Boolean).
   denotation of the recorded impure LCNF body of the root (the code that EmitC prints) against
   `true`, and the refinement of `certify` carries that evaluation to the Clight program.
 
-Only partial correctness and the coverage and termination parts of level (3) are used: the
+Only partial correctness and the coverage and termination parts of total correctness are used: the
 observed run fixes one outcome, and `Outputs.distinguishes` makes that outcome decide `r a`.
 -/
 
@@ -49,7 +49,7 @@ namespace CertiLean.Source.Claim
 
 variable {A X Q Y : Type}
 
-/-- Level (2) for a Boolean function `r` and one run of `Run` from a represented input `x` of `a`
+/-- Partial correctness for a Boolean function `r` and one run of `Run` from a represented input `x` of `a`
 that ends in an outcome `y` representing `true` give `r a = true`. -/
 theorem PartialCorrect.eq_true_of_run {Run : X → Y → Prop} {I : Inputs A X}
     {O : Outputs X Bool Y} {r : A → Bool} (h : PartialCorrect Run I O r) {a : A} {x : X} {y : Y}
@@ -60,7 +60,7 @@ theorem PartialCorrect.eq_true_of_run {Run : X → Y → Prop} {I : Inputs A X}
 a Boolean answer is Lean's decision exactly when some execution returns it.
 This covers both truth values. Termination supplies the forward direction,
 and the output representation excludes any contrary answer, even when the
-machine has multiple possible executions. This assumes a level 3 certificate
+machine has multiple possible executions. This assumes a total correctness certificate
 for the decision procedure, not that certificate search always succeeds. -/
 theorem TotalCorrect.decide_iff_run {S : StepSystem X Q Y} {I : Inputs A X}
     {O : Outputs X Bool Y} {r : A → Bool} {p : Prop} [Decidable p]
@@ -74,7 +74,7 @@ theorem TotalCorrect.decide_iff_run {S : StepSystem X Q Y} {I : Inputs A X}
   · rintro ⟨y, run, out⟩
     exact O.distinguishes x _ _ y (h.partialCorrect a x hx y run) out
 
-/-- **Soundness of an observed run.** Level (3) for a Boolean function `r` over the transition
+/-- **Soundness of an observed run.** Total correctness for a Boolean function `r` over the transition
 system `S`, `r a = decide p`, and one execution of `S` from a represented input `x` of `a` that ends
 (`StepSystem.Run`) in an outcome `y` representing `true` prove `p`. -/
 theorem TotalCorrect.of_run_true {S : StepSystem X Q Y} {I : Inputs A X} {O : Outputs X Bool Y}
@@ -91,7 +91,7 @@ theorem TotalCorrect.decide_eq {S : StepSystem X Q Y} {I : Inputs A X} {O : Outp
     decide p = b :=
   hr.symm.trans (congrFun (h.unique observed) a)
 
-/-- **Soundness of a checked run.** Level (3) for `r`, `r a = decide p`, and level (3) of the
+/-- **Soundness of a checked run.** Total correctness for `r`, `r a = decide p`, and total correctness of the
 same system for the constant `true` over other inputs `J`, at a start `x` that represents `a`
 under `I` and some `c` under `J`, prove `p`. `J` can fix more of the start than `I`, such as the
 entry memory of a checked replay; the second claim then covers that one start only. -/
@@ -108,7 +108,7 @@ theorem TotalCorrect.of_totalCorrect_true {S : StepSystem X Q Y} {I : Inputs A X
     {a : A} (hr : r a = decide p) (htrue : TotalCorrect S I O fun _ => true) : p :=
   of_decide_eq_true (h.decide_eq hr htrue)
 
-/-- **Soundness of an observed run, packed.** Level (3) for a Boolean function `r` over the
+/-- **Soundness of an observed run, packed.** Total correctness for a Boolean function `r` over the
 transition system `S`, `r a = decide p`, and some execution of `S` from a represented input of `a`
 that ends in an outcome representing `true` prove `p`. The input and the execution are existential
 because a run of a binary does not determine them; a per-use axiom for a native run of

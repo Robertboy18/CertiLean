@@ -51,7 +51,7 @@ gives `CountsReady` at `finalHeadroom` after the return (for `some 5`, when
 
 `recordedCallRefines` is the closing theorem of call-free bodies with object `cases`
 (`Closing.Input.shapedCallRefines_of_validateShaped`) at the recorded input: the claim
-`ShapedCallRefines` of `getOr0.certified.function` (claim level 1) for every run of the recorded
+`ShapedCallRefines` of `getOr0.certified.function` (compiler IR → C refinement) for every run of the recorded
 body from typed `Option`-shaped arguments, in the model of the closed calls of the recorded
 declaration, from one kernel evaluation of the shaped validator on the recorded body.
 -/
@@ -383,7 +383,7 @@ theorem someCountedCallRun (headroom : Nat) {finalHeadroom : Nat}
   rw [lowered_eq, declaration_eq, resultType] at result
   exact result
 
-/-- **The recorded `getOr0` refines in the model of its closed calls (claim level 1).** The
+/-- **The recorded `getOr0` refines in the model of its closed calls (compiler IR → C refinement).** The
 closing theorem `Closing.Input.shapedCallRefines_of_validateShaped` at the recorded input, its
 inline-closure header (`getOr0.certified.ready.inlineClosure`), the recorded callee of
 `Closing.Input.ObjectReady.generatedCallee`, the shape context `getOr0Shapes` and the witness

@@ -83,7 +83,7 @@ theorem excludesOn_empty : GeneratedRuntime.ExcludesOn Runtime.Interface.empty :
 /-- **The payload calls of the dispatcher are functional.** In
 `clightModel program' (dispatcher program)`, two calls of an external function of
 `GeneratedRuntime.Payload` on the same arguments and memory have the same trace, result and final
-memory: the `ExternalsFunctional` premise of level (3) (a runtime-model fact, no claim level). -/
+memory: the `ExternalsFunctional` premise of total correctness (a runtime-model fact, no compilation claim). -/
 theorem externalsFunctional_dispatcher (program' program : CheckedProgram) :
     ClightSemantics.ExternalsFunctional (clightModel program' (dispatcher program))
       GeneratedRuntime.Payload :=

@@ -526,7 +526,7 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   the scope); `natCallScope`.
 - `ByteArrayCallRefines`, `ByteArrayModuleCallRefines`: none (the MPZ tie at every ghost of the
   route and the byte array tie are in the scope); `byteArrayCallScope`.
-- `Source.Claim.TotalCorrect` (the level-(3) certificate of a header row): none;
+- `Source.Claim.TotalCorrect` (the total correctness certificate of a header row): none;
   `statement CertiLean.Source.Claim.TotalCorrect`, the transition system of its statement.
 - `ToClight.GroundRefines` (a simple ground declaration, `groundVerdict?`) and
   `Closing.GroundClaim` (one whose value has closures: `GroundRefines` at every `globals` and the
@@ -557,7 +557,7 @@ interface of the statement (`every runtime interface` when the theorem binds it,
   `DropsBig entry` (the big-number parameters that hold heap addresses read big numbers),
   `CountsReady <room> caller` (the counts of the caller world have room for `room` increments) and
   `MpzTied caller`; `<runtime>` of its base runtime, then ` with the assumed big-number contracts`.
-  It is a claim at level (1) under these premises. The claim `OwnedBigCallRefinesAtPrims` at the
+  It is a claim by compiler IR → C refinement under these premises. The claim `OwnedBigCallRefinesAtPrims` at the
   room `0` has no entry.
 
 At the heads above whose caller premise is `Closing.TablesWarm` over the arguments of their

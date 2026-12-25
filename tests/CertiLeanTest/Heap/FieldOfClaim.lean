@@ -20,8 +20,8 @@ import CertiLean.Source.ClaimExternal
 * `fieldOfClosed`: the C functions of `fieldOf`, `field`, `lean_ctor_get`, `lean_unbox_uint32` and
   the header functions they call are closed under calls into themselves, with no external call
   (`externalCallsClosed_of_names`);
-* `fieldOf_totalCorrect`: level (3) of `fieldOf` at its Lean definition in every runtime
-  interface, by `totalCorrect_of_externalCallsClosed_values`; level (2) is
+* `fieldOf_totalCorrect`: total correctness of `fieldOf` at its Lean definition in every runtime
+  interface, by `totalCorrect_of_externalCallsClosed_values`; partial correctness is
   `(fieldOf_totalCorrect runtime).partialCorrect`.
 -/
 
@@ -70,7 +70,7 @@ def pairInputs (runtime : Concrete.Runtime.Interface) :
   meets _ := ParametersAtLeast.zero _ _ _
   casted pair initialMemory := pairArguments_casted runtime pair.1 pair.2 initialMemory
 
-/-- **`fieldOf` at Lean's spec, `ReturnsCorrectly` (neither level 2 nor level 3).** For every
+/-- **`fieldOf` at Lean's spec, `ReturnsCorrectly` (neither partial correctness nor total correctness).** For every
 runtime interface and every headroom with `1 + headroom < 2 ^ 31`, every call of the generated C
 function of `fieldOf` on a pair `p` placed by `pairArguments` in any memory, at a call
 continuation (`pairInputs`), has a run that returns the `int` value of
@@ -94,14 +94,14 @@ noncomputable def fieldOfNames : List String :=
 
 /-- Each name of `fieldOfNames` defines an internal function whose body calls only the functions
 of `fieldOfNames` and whose parameters and locals avoid their names, by `kernel_rfl` (a helper for
-`fieldOfClosed`, no claim level). -/
+`fieldOfClosed`, no compilation claim). -/
 theorem fieldOfNames_check : namesClosedCheck checked [] fieldOfNames = true := by
   kernel_rfl
 
 /-- The functions named by `fieldOfNames` are closed under calls into themselves in
 `clightModel checked runtime` with the Clight1 entry, with no external call, by
 `externalCallsClosed_of_names` with `fieldOfNames_check`: the `ExternalCallsClosed` premise of
-level (3). -/
+total correctness. -/
 theorem fieldOfClosed (runtime : Concrete.Runtime.Interface) :
     ClightSemantics.ExternalCallsClosed (clightModel checked runtime)
       (Clight1FunctionEntry checked runtime) (NamedFunctions checked fieldOfNames) (fun _ => False)
@@ -109,11 +109,11 @@ theorem fieldOfClosed (runtime : Concrete.Runtime.Interface) :
   externalCallsClosed_of_names programCertificate.definitionNamesNodup fieldOfNames_check
     fun _ member => (List.not_mem_nil member).elim
 
-/-- **Level (3) of `fieldOf` at Lean's spec.** For every runtime interface, every execution of the
+/-- **Total correctness of `fieldOf` at Lean's spec.** For every runtime interface, every execution of the
 generated C function of `fieldOf`, from a call on a pair `p` placed by `pairArguments` in any
 memory at a call continuation (`pairInputs`), ends, and every outcome at which it ends is the
 `int` value of `EndToEnd.FieldOf.fieldOf p`, by `totalCorrect_of_externalCallsClosed_values` with
-`fieldOfClosed` and `fieldOf_returnsCorrectly` at headroom 0. Level (2) is its `partialCorrect`. -/
+`fieldOfClosed` and `fieldOf_returnsCorrectly` at headroom 0. Partial correctness is its `partialCorrect`. -/
 theorem fieldOf_totalCorrect (runtime : Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem checked runtime fieldOfLowered.function)
       ((pairInputs runtime).inputs.atCalls fun _ _ represented => ⟨represented.1, trivial⟩)

@@ -36,7 +36,7 @@ other (`CountedModule.countedCallRuns`), by the knot of the closed-call inductio
 (`Source.closedCall_induction` at `run` and `drops`); the call-free counted callees of a module
 are a `CountedModule` (`CountedCallees.countedModule`, `Heap/CalleesModule.lean`).
 
-Claim level (1): the source calls are those of `primitives.call`.
+Compiler IR → C refinement: the source calls are those of `primitives.call`.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -51,7 +51,7 @@ open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
 
-/-- **A counted call from every caller frame is a counted call to `stop` (claim level (1)).** The
+/-- **A counted call from every caller frame is a counted call to `stop` (compiler IR → C refinement).** The
 converse of `CountedClightCallReturn.callRun`: at the caller frame
 `.call (some .one) function (emptyLocalEnvironment _) (fun _ => none) .stop`, the call of `function`
 steps back to that frame, so with the continuation `stop` it returns the same value in the same
@@ -193,7 +193,7 @@ private theorem arguments_ne_erased {arguments : Array (Arg .impure)}
   cases argument_eq
 
 /--
-**The counted simulation of a run with counted calls to the return (claim level 1).**
+**The counted simulation of a run with counted calls to the return (compiler IR → C refinement).**
 
 `CountedRunReady.countedReturnRecursive` for `CountedCallRunReady` bodies of `lowered.function`:
 every body `code` with `CountedCallRunReady complete program runtime projectionIds primitives
@@ -344,7 +344,7 @@ theorem CountedCallRunReady.countedReturnRecursive
           (fun atLeast _ => atLeast.write_of_eq_zero unclaimed) nextRecursive
 
 /--
-**The top-level call of a generated function whose body has counted calls (claim level 1).**
+**The top-level call of a generated function whose body has counted calls (compiler IR → C refinement).**
 
 `lower_countedClightCallRun` for a `CountedCallRunReady` body at the top level: let `callee` be a
 generated function of the program of `certified` whose body is `CountedCallRunReady …
@@ -416,7 +416,7 @@ theorem lower_countedCallClightCallReturn
       (bindParams_length_eq_of_some bound) callee.parameters_length
 
 /--
-**The counted call of a generated function whose body has counted calls (claim level 1).** The
+**The counted call of a generated function whose body has counted calls (compiler IR → C refinement).** The
 `CountedClightCallRun` of `lower_countedCallClightCallReturn`, by
 `CountedClightCallReturn.callRun`: from every caller frame, the call steps back to the caller with
 the result in the temporary.

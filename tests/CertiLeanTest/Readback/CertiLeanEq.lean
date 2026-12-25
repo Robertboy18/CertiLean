@@ -32,7 +32,7 @@ call in the recorded program returns `s` and the value of the Lean function:
 Every `Nat` is a tagged value `.tagged n` under a bound that keeps it, and every intermediate
 `Nat`, below `bound` (`2^63`); the big-number branches are closed as contradictory.
 
-`cube`, `pick`, `Dir.weight` and `powN` are lifted to level 2 at the source with
+`cube`, `pick`, `Dir.weight` and `powN` are lifted to partial correctness at the source with
 `uint32_partialCorrect_of_semCall`, and `evenM`, `oddM` with `value_partialCorrect_of_semCall`
 (result `boolVal`), each with the guard proof of its program; `cube` also to the existential form
 without the guard (`uint32_returnsCorrectly_of_semCall`). Two negative tests: a false claim about `cube`, where
@@ -144,7 +144,7 @@ theorem cube_semCall (x : UInt32) (s : rt.State) :
       some (s, .scalar (.uint32 (cube x))) := by
   certilean_eq progCube_guard
 
-/-- Level 2 at the source for `cube`. -/
+/-- Partial correctness at the source for `cube`. -/
 theorem cube_partialCorrect :
     PartialCorrect (sourceRun progCube ``cube)
       (specInputs (uint32Spec (fun x => [.scalar (.uint32 x)]) cube)
@@ -185,7 +185,7 @@ theorem pick_semCall (b : Bool) (x : UInt32) (s : rt.State) :
       some (s, .scalar (.uint32 (pick b x))) := by
   cases b <;> certilean_eq progPick_guard
 
-/-- Level 2 at the source for `pick`. -/
+/-- Partial correctness at the source for `pick`. -/
 theorem pick_partialCorrect :
     PartialCorrect (sourceRun progPick ``pick)
       (specInputs (uint32Spec (fun a : Bool × UInt32 => [boolVal a.1, .scalar (.uint32 a.2)])
@@ -205,7 +205,7 @@ theorem weight_semCall (d : Dir) (s : rt.State) :
       [.scalar (.uint8 d.ctorIdx.toUInt8)] s = some (s, .scalar (.uint32 d.weight)) := by
   cases d <;> certilean_eq progDir_guard
 
-/-- Level 2 at the source for `Dir.weight`. -/
+/-- Partial correctness at the source for `Dir.weight`. -/
 theorem weight_partialCorrect :
     PartialCorrect (sourceRun progDir ``Dir.weight)
       (specInputs (uint32Spec (fun d : Dir => [.scalar (.uint8 d.ctorIdx.toUInt8)]) Dir.weight)
@@ -258,7 +258,7 @@ theorem powN_semCall (n : Nat) (h : n < bound) (x : UInt32) (s : rt.State) :
       [.tagged n, .scalar (.uint32 x)] s = some (s, .scalar (.uint32 (powN n x))) := by
   certilean_eq_induct progPowN_guard (powN n x) generalizing s [powN]
 
-/-- Level 2 at the source for `powN` on tagged (small) `Nat`s. -/
+/-- Partial correctness at the source for `powN` on tagged (small) `Nat`s. -/
 theorem powN_partialCorrect :
     PartialCorrect (sourceRun progPowN ``powN)
       (specInputs (uint32Spec (fun a : {n // n < bound} × UInt32 =>
@@ -307,7 +307,7 @@ theorem ping_pong_semCall :
   certilean_eq_induct progPing_guard using ping.mutual_induct [ping, pong]
 
 open EvenMCheck in
-/-- Level 2 at the source for `evenM` on tagged (small) `Nat`s, with the result as `boolVal`. -/
+/-- Partial correctness at the source for `evenM` on tagged (small) `Nat`s, with the result as `boolVal`. -/
 theorem evenM_partialCorrect :
     PartialCorrect (sourceRun programEvenM7 ``evenM)
       (specInputs (valueSpec (fun n : {n // n < bound} => [.tagged n.1]) boolVal
@@ -319,7 +319,7 @@ theorem evenM_partialCorrect :
     evenM_oddM_semCall.1 n.1 n.2 s
 
 open EvenMCheck in
-/-- Level 2 at the source for `oddM` on tagged (small) `Nat`s, with the result as `boolVal`. -/
+/-- Partial correctness at the source for `oddM` on tagged (small) `Nat`s, with the result as `boolVal`. -/
 theorem oddM_partialCorrect :
     PartialCorrect (sourceRun programEvenM7 ``oddM)
       (specInputs (valueSpec (fun n : {n // n < bound} => [.tagged n.1]) boolVal

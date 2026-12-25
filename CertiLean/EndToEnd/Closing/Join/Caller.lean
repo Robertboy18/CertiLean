@@ -29,7 +29,7 @@ whose arguments have the parameter shapes of `g` and whose `y` has no shape is o
   shapes of `g` at every name and no result shape, under `JoinHeaderPremises`; the wrapper route of
   the tactic closes its claims with it.
 
-Claim level (1) under the scope of the route of `g`, for every input, callee, shape context and
+Compiler IR → C refinement under the scope of the route of `g`, for every input, callee, shape context and
 body that the premises accept.
 -/
 
@@ -105,7 +105,7 @@ variable {input : Input} {shapes : ShapeContext}
 
 /--
 **A body with join points over a body with join points refines under the counts and the tie of
-every entry world and entry heap, at every runtime family (claim level 1).** Under
+every entry world and entry heap, at every runtime family (compiler IR → C refinement).** Under
 `JoinCalleePremises`, at a signature that claims the parameter shapes `calleeShapes` for `g`
 (`locals`), let the body of `input` be any body that passes `joinShapeOk` over `[g]` under
 `signature` with no join point in scope (`bodyJoins`). Then the run of the body is a run under the
@@ -193,7 +193,7 @@ structure JoinHeaderPremises (input : Input) (inline : input.inlineClosure = tru
         [] input.code =
       true
 
-/-- **The caller claim at a header runtime (claim level 1 under the scope of that runtime).**
+/-- **The caller claim at a header runtime (compiler IR → C refinement under the scope of that runtime).**
 `CalleeEntryReady.joinCallerRefinesOver` under `JoinHeaderPremises`, for a body of `input` that
 passes `joinShapeOk` over the declaration of `member` (`bodyJoins`). It runs at the function map
 `moduleFunctions` of the two inputs and the signature that claims `calleeShapes` at every name and

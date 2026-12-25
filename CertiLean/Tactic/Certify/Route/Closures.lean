@@ -47,7 +47,7 @@ The applications of the source model are those of exactly the missing arguments
 (`MatchedApplyClosure`): the claim is silent on a run that applies a closure to fewer or to more
 arguments than it misses. The arities of the partial applications are a parameter `globals` of the
 claims, so a module may partially apply functions that it does not declare. All results are for
-every program and module (claim level (1)).
+every program and module (compiler IR → C refinement).
 -/
 
 namespace CertiLean.EndToEnd

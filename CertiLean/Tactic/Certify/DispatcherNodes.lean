@@ -48,7 +48,7 @@ definition, `Closing.Input.lowered_mem`, or of a definition of the inline-closur
 (`EndToEnd.dispatcher_taggedDec`). Their theorems are at the runtime that includes the layer, so
 the route states its `Computes` theorems at `EndToEnd.dispatcher` of the program
 (`Calls.computesTheoremAt` at `runtime? := some (dispatcher program)`), and its total
-(`dispatcherTotal`) is level (3) at the dispatcher (`Calls.layeredTotal`), over the functions that
+(`dispatcherTotal`) is total correctness at the dispatcher (`Calls.layeredTotal`), over the functions that
 the root reaches (`Calls.reachedFunctions`) and the externals they call: those of
 `EndToEnd.dispatcherExternals` and the big-number functions of `lean.h` (`calledBignums`). The
 nodes are general: one per family, for every program whose lowered file defines the functions at
@@ -681,7 +681,7 @@ def calledBignums (definitions : List (Clight.Ident × Clight.GlobDef))
       bignums := bignums.push external
   return bignums.toList
 
-/-- The level-(3) claim at the dispatcher of the root `target` of a call graph of `evaluation`
+/-- The total correctness claim at the dispatcher of the root `target` of a call graph of `evaluation`
 under the inline-closure header, in the program `program` with the distinct definition names
 `namesNodup`, on its Clight function `functionE` for the function `fn`, from `computes`, the proof
 of `∀ a, Computes program (dispatcher program) function …` (`Calls.computesTheoremAt` at

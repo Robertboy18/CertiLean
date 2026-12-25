@@ -310,7 +310,7 @@ theorem callerExecution (primitives : CertiLean.Runtime.Primitives) :
 /-! ## The call -/
 
 /--
-**A counted call on a mixed heap (claim level 1).** Some world and memory carry the
+**A counted call on a mixed heap (compiler IR → C refinement).** Some world and memory carry the
 `HeapBoundary` of `callerState` at headroom 15, at the projection identifiers of the
 generated-main inline header. From every caller frame, the call of the generated C function of
 `firstExport` on the pointer to the pair in `clightModel checked (dispatcher checked)` steps back
@@ -440,7 +440,7 @@ theorem firstExport_countedCallees (primitives : CertiLean.Runtime.Primitives) :
   primitive := fun _ _ _ _ _ call => (call : False).elim
 
 /--
-**A counted call at a call site of the module (claim level 1).** In the module
+**A counted call at a call site of the module (compiler IR → C refinement).** In the module
 `[internalDeclaration]` over the primitives without primitive calls, the call of `firstExport` on
 the pair from `callerState` is a closed call (`Source.closedCall_body`), and some world and memory
 carry the `HeapBoundary` of `callerState` at headroom 15, from which every closed call of

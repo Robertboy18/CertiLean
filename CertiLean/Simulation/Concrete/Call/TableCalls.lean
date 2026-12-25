@@ -33,7 +33,7 @@ the operation.
   that `CallResultType.checkExtern` accepts is a closed call without them, for every `T` none of
   whose names has an entry in `CallResultType.externType?`.
 
-Claim level: none by itself. Each statement holds for every table, every program and every
+Proof scope: none by itself. Each statement holds for every table, every program and every
 caller.
 -/
 

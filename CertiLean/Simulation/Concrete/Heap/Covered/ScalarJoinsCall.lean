@@ -232,14 +232,14 @@ structure CoveredScalarHeaderFacts (program : CheckedProgram) (runtime : Runtime
 
 /--
 The laws of the closed calls of a module `P` that a reset block with calls needs, when reset
-blocks may hold calls (`resetCalls = true`): the image laws at level 3 over the closed calls
+blocks may hold calls (`resetCalls = true`): the image laws with total correctness over the closed calls
 themselves (`images`) and the frame law of the counted signatures `signatures` (`around`), as the
 premises `images` and `around` of `CoveredModule.joinsCallReturn`.
 -/
 structure CoveredScalarCallLaws (primitives : Runtime.Primitives) (resetCalls : Bool)
     (P : List (Decl .impure))
     (signatures : Name → Option (CountedSignature certified program runtime)) : Prop where
-  /-- The image laws at level 3 of the closed calls of `P`. -/
+  /-- The image laws with total correctness of the closed calls of `P`. -/
   images :
     resetCalls = true →
       ∀ ⦃name : Name⦄ ⦃values : List CertiLean.Runtime.Value⦄
@@ -263,7 +263,7 @@ open CertiLean.CompCert.V318.Concrete.Laws in
 open CertiLean.Simulation.Concrete.Heap in
 /--
 **The top-level counted call of a callee whose body reads scalar fields before a covered body whose
-reset blocks may hold calls (claim level (1)), for all programs.** As
+reset blocks may hold calls (compiler IR → C refinement), for all programs.** As
 `CoveredScalarJoinsReady.countedClightCallReturnAt`, with its header premises in `headerFacts`, for
 a callee whose body `callee.code` is `CoveredScalarJoinsReadyWith … resetCalls` (`ready`), where,
 when its reset blocks may hold call `let`s, boxed scalar `let`s and releases (`resetCalls = true`),
@@ -342,7 +342,7 @@ open CertiLean.CompCert.V318.Concrete.Laws in
 open CertiLean.Simulation.Concrete.Heap in
 /--
 **The top-level counted call of a callee whose body reads scalar fields before a covered body
-(claim level (1)), for all programs.** At every runtime with the object-tag layer `layer`, the
+(compiler IR → C refinement), for all programs.** At every runtime with the object-tag layer `layer`, the
 scalar getters `getters` and the header premises of `CoveredJoinsReady.countedClightCallReturn`,
 let `callee` be a callee whose body `callee.code` is `CoveredScalarJoinsReady` from `headroom` to
 `finalHeadroom` at the fact `fact` (`ready`), whose jumps have the structural environment
@@ -446,7 +446,7 @@ open CertiLean.Simulation.Concrete.Heap in
 calls, over a covered module, for all programs.** As `CoveredModule.scalarJoinsCallReturn`, for a
 callee `top` whose body is `CoveredScalarJoinsReadyWith … resetCalls` at the covered fact of its
 owned parameters and `extra`, at every frame and headroom (`ready`), where, when its reset blocks
-may hold calls (`resetCalls = true`), the closed calls of `P` have the image laws at level 3 over
+may hold calls (`resetCalls = true`), the closed calls of `P` have the image laws with total correctness over
 themselves and the frame law, as in `CoveredModule.joinsCallReturn` (`callLaws`), and with the
 header premises of `CoveredModule.scalarJoinsCallReturn` in `headerFacts`: every closed call of `P`
 of the name of `top` at those premises is a `CountedClightCallReturnAt` of the generated function of
@@ -684,7 +684,7 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A body with scalar field reads before a covered body whose reset blocks may hold calls returns
-at the top level on placed arguments (claim level 1, all programs).** As
+at the top level on placed arguments (compiler IR → C refinement, all programs).** As
 `CoveredModule.scalarJoinsReturning_of_imageArguments`, for a callee `top` whose body is
 `CoveredScalarJoinsReadyWith … resetCalls` at the covered fact of its owned parameters and `extra`
 (`ready`), with the header facts `headerFacts` and the call laws `callLaws` of
@@ -781,7 +781,7 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A body with scalar field reads before a covered body with join points returns at the top level
-on placed arguments (claim level 1, all programs).** For a covered module
+on placed arguments (compiler IR → C refinement, all programs).** For a covered module
 `P` and a callee `top` at the premises of `CoveredModule.scalarJoinsCallReturn`, whose body is
 `CoveredScalarJoinsReady` at the covered fact of its owned parameters and `extra` (`ready`): for
 arguments placed by a heap image (`ImageArguments`) of the parameter types (`typed`), where binding

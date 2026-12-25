@@ -17,7 +17,7 @@ the runtime function `lean_nat_big_add` or `lean_nat_big_sub`, or boxes the resu
 (`ToClight.natArithDefinitions`), and `certilean` certifies `addOf` (`x + y`) and `subOf`
 (`x - y`) on the contract route (the fragment `contract`): the generated theorem
 `f.certified.refines` is `EndToEnd.NatArithCallRefines` over the generated program, function,
-declaration and body, claim level 1 under the contract scope extended by the contracts of
+declaration and body, compiler IR → C refinement under the contract scope extended by the contracts of
 `Contract.NatArith.family`, at every entry world and entry heap whose ghost
 `MpzGhost.withWord entry entryHeap` ties the source heap.
 

@@ -29,7 +29,7 @@ and reads field `i` of the object of `x`.
   (`LocatedRecursiveWith.scalarIf`), then bodies of `ShapedBodyReady`;
 * `FieldShapedBodyReady.framedLocatedRecursiveOn`: its framed simulation on the states of
   `FieldInvariant` (`LocatedRecursiveWith.of_imp` weakens the simulation of the shaped body);
-* `FieldShapedCallRefines` and `FieldShapedBodyReady.fieldShapedCallRefines`: the claim (level 1,
+* `FieldShapedCallRefines` and `FieldShapedBodyReady.fieldShapedCallRefines`: the claim (compiler IR → C refinement,
   refinement) of a call-free body in the model of its closed calls, from typed arguments with the
   parameter shapes, whose fields meet the parameter claims (`ParametersClaimed`);
 * `BodyModule.validateFieldShaped` and `BodyModule.validateFieldShaped_sound`: the validator, a
@@ -337,7 +337,7 @@ inductive FieldShapedBodyReady
 declaration code`: every run of `code` from the binding of typed arguments that have the
 parameter shapes `shapes` claims and meet the parameter claims of `claims`,
 in the model of the closed calls of `[declaration]` over `primitives`, gives
-a `ClightCallRun` of `function` (claim level 1, refinement). -/
+a `ClightCallRun` of `function` (compiler IR → C refinement, refinement). -/
 def FieldShapedCallRefines
     (program : CheckedProgram)
     (runtime : Runtime.Interface)
@@ -457,7 +457,7 @@ theorem framedLocatedRecursiveOn
             armsRecursive alternative member (returnsReady.alternative member))
 
 /--
-**The claim of a call-free body with object `cases` on fields of its parameters (claim level 1).**
+**The claim of a call-free body with object `cases` on fields of its parameters (compiler IR → C refinement).**
 A body of the generated function `callee` certified by `FieldShapedBodyReady` for the module
 `[callee.declaration]` with the empty call table (`ready`) refines in the model of its closed
 calls: `FieldShapedCallRefines` of `callee.lowered.function`. The entry state has

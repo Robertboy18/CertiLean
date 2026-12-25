@@ -15,7 +15,7 @@ The Lean 4.35 compiler emits `firstEmpty` as `let x := proj[0] p` followed by an
 on `x`, and `nestedEmpty` as two projections followed by a `cases` on the second. The discriminant
 is no parameter, so the shaped route takes them with a claim context (`Shaped.fieldPath?`): the
 parameter claims the constructor shape of the discriminant at the path of fields, and
-`certilean` states `FieldShapedCallRefines` (claim level 1, with the premises
+`certilean` states `FieldShapedCallRefines` (compiler IR → C refinement, with the premises
 `ParametersShaped` and `ParametersClaimed` at the entry). `readerClosed` and
 `machineReaderClosed` are copies of `Std.Http.Protocol.H1.Reader.isClosed` and
 `Std.Http.Protocol.H1.Machine.isReaderClosed`, with the same IR: a byte parameter, the direction,

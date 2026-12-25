@@ -46,7 +46,7 @@ transition in either rule.
 * `saturatingApplyClosure`: the exclusive or the shared case, the saturating applications of
   `lean_apply_n` at an arity of at most 16;
 * `Primitives.withApplyClosure`: primitives with their closure applications replaced. The
-  level-(1) claim `EndToEnd.EntryCountedRefinesWith` reads its source model through it;
+  compiler IR → C refinement claim `EndToEnd.EntryCountedRefinesWith` reads its source model through it;
   `EndToEnd.EntryCountedRefines` takes the closure applications of `Source.Model.prims` (none),
   and a claim about bodies that apply a closure takes `saturatingApplyClosure call`, where the
   source application has runs.

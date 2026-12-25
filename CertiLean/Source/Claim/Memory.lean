@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Source.Claim
 
 /-!
-# Level 3 at Clight with the returned value and the final memory as outcome
+# Lean source → C correctness with the returned value and the final memory as outcome
 
 `clightSystem` ends with the returned value only: its final states hide the final memory, so an
 output relation over it can read only the memory of the call. A result that the call allocates (a
@@ -21,7 +21,7 @@ same transition system whose outcome is the returned value together with the fin
   `Projection.deterministic`, `Projection.totalCorrect`), for the outputs pulled back along `g`
   (`Outputs.comap`).
 * `clightSystem_projection`: `clightSystem` is the projection of `clightMemorySystem` along
-  `Prod.fst`, so every level-3 result over `clightMemorySystem` gives one over `clightSystem`.
+  `Prod.fst`, so every total correctness result over `clightMemorySystem` gives one over `clightSystem`.
 * `clightMemoryRun_of_clightRun`, `ReturnsCorrectly.memory`: a run of `clightRun` is a run of
   `clightMemoryRun` with its final memory.
 * `memoryOutputs`: results represented by a relation on the returned value and the final memory.
@@ -109,8 +109,8 @@ theorem deterministic (h : Projection T S g) {x : X} (det : T.Deterministic x) :
   obtain ⟨z', hz', rfl⟩ := (h.final x q z).1 hz
   rw [hq.2 y' z' hy' hz']
 
-/-- **Level 3 carries over to the projection.** Level 3 for `T` with the outputs `O` pulled back
-along `g` is level 3 for `S` with the outputs `O`. -/
+/-- **Total correctness carries over to the projection.** Total correctness for `T` with the outputs `O` pulled back
+along `g` is total correctness for `S` with the outputs `O`. -/
 theorem totalCorrect (h : Projection T S g) {I : Inputs A X} {O : Outputs X B Y} {f : A → B}
     (htotal : TotalCorrect T I (O.comap g) f) : TotalCorrect S I O f := by
   refine ⟨fun a x hx y hrun => ?_, fun a x hx => ?_⟩

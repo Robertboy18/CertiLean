@@ -16,7 +16,7 @@ The Lean 4.35 compiler drops an unused parameter of a definition by argument red
 that subtracts with `UInt64.sub`, a call of a function of `lean.h` with a header row. The wrapper
 route (`Tactic.Certify.Wrapper`) takes such a callee by the join route with object `cases` on
 parameters and call `let`s (`Wrapper.joinCandidate?`), so `certilean` certifies `sample01`
-and `sample00`, whose join point takes `USize.land` (`ShapedModuleCallRefines`, claim level 1).
+and `sample00`, whose join point takes `USize.land` (`ShapedModuleCallRefines`, compiler IR → C refinement).
 Both are copied word for word from the random corpus. The `let` check of the route
 (`joinStepCheck`) also takes object fields and unboxes at `UInt8`, `UInt16` and `UInt32`: the
 callee of `pickField` reads the field of the `some` arm, unboxes it at `UInt32` and widens it with

@@ -244,7 +244,7 @@ variable {shapes : ShapeContext}
 
 /--
 **A shaped body over a module whose bodies refine on shaped arguments refines under the closed
-calls of the module (claim level 1).** Let the bodies of the module `P` pass `codeShapeOk` under
+calls of the module (compiler IR → C refinement).** Let the bodies of the module `P` pass `codeShapeOk` under
 `signature` (`module`), with the concrete literal and boxing relations of `primitives` with the
 partial applications at the arities of `P` and shaped primitive calls (`primitiveCalls`), let its
 bodies refine on shaped arguments over those primitives (`bodies`, `BodiesRefineShapedWith`), and
@@ -306,7 +306,7 @@ theorem shapedModuleCallRefines_of_bodies
 
 /--
 **A shaped body over a module with shaped members refines under the closed calls of the module
-(claim level 1).** Let the bodies of the module `P` pass `codeShapeOk` under `signature`
+(compiler IR → C refinement).** Let the bodies of the module `P` pass `codeShapeOk` under `signature`
 (`module`), with the concrete literal and boxing relations of `primitives` with the partial
 applications at the arities of `P` and shaped primitive calls (`primitiveCalls`), let every
 declaration of `P` be an `EntriesCallee` or a `ShapedCallee` of `functions` over those primitives
@@ -359,7 +359,7 @@ variable {shapes : ShapeContext} {claims : ClaimContext}
 
 /--
 **A body with scalar and `size_t` field reads over a module whose bodies refine on shaped
-arguments refines under the closed calls of the module (claim level 1).** Under the module
+arguments refines under the closed calls of the module (compiler IR → C refinement).** Under the module
 premises of `ShapedBodyReady.shapedModuleCallRefines_of_bodies` (`module`, `literal`, `boxing`,
 `primitiveCalls`, `bodies`, `primitiveRuns`), when the body of the generated function `callee` is
 certified by `ScalarShapedReady` over the same module at the shapes `shapes` and the claims
@@ -433,7 +433,7 @@ theorem moduleCallRefines_of_bodies
     (FieldInvariant.bindParams_enter shaped claimed below bound) restricted
 
 /-- **A body with scalar and `size_t` field reads over a module with shaped members refines under
-the closed calls of the module (claim level 1).** `moduleCallRefines_of_bodies` over a module every
+the closed calls of the module (compiler IR → C refinement).** `moduleCallRefines_of_bodies` over a module every
 declaration of which is an `EntriesCallee` or a `ShapedCallee` (`members`), whose bodies refine on
 shaped arguments by `bodiesRefineShaped_of_members`. -/
 theorem moduleCallRefines_of_members
@@ -656,7 +656,7 @@ theorem bodiesRefineShaped_of_tails_linked (input : Input)
 
 /--
 **The module route for a body with object `cases` over members that need shaped arguments, some
-of them self tail recursive, linked with header-table functions (claim level 1).** Under the
+of them self tail recursive, linked with header-table functions (compiler IR → C refinement).** Under the
 premises of `shapedModuleCallRefines_of_members_linked`, where only the members not named by the
 self tail recursive callees `tails` need be `EntriesCallee`s or `ShapedCallee`s (`callees`): the
 declaration of each `f` of `tails` is the only declaration of the members with its name (`unique`,
@@ -746,7 +746,7 @@ theorem shapedModuleCallRefines_of_tails_linked (input : Input)
 
 /--
 **The module route for a body with object `cases` over members that need shaped arguments,
-linked with header-table functions (claim level 1).** Let `input` be an input evaluated with the
+linked with header-table functions (compiler IR → C refinement).** Let `input` be an input evaluated with the
 inline-closure header (`inline`), `links` a list of extern names with Clight functions, each a
 `Header.ExternLink` (`linked`), and `members` inputs of C definitions whose certificates are that
 of `input`, each an `EntriesCallee` or a `ShapedCallee` under the shape signature `signature` of the
@@ -814,7 +814,7 @@ theorem shapedModuleCallRefines_of_members_linked (input : Input)
 
 /-- `shapedModuleCallRefines_of_members_linked` with no link, at the function map
 `moduleFunctions members` (`moduleLinkedFunctions_nil`): the module route for a body with object
-`cases` over members that need shaped arguments (claim level 1). -/
+`cases` over members that need shaped arguments (compiler IR → C refinement). -/
 theorem shapedModuleCallRefines_of_members (input : Input)
     (inline : input.inlineClosure = true) {members : List Input} {signature : ShapeSignature}
     (callees :
@@ -865,7 +865,7 @@ theorem shapedModuleCallRefines_of_members (input : Input)
 
 /--
 **The module route for a body with scalar and `size_t` field reads over a module linked with
-header-table functions whose bodies refine on shaped arguments (claim level 1).** Let `input` be
+header-table functions whose bodies refine on shaped arguments (compiler IR → C refinement).** Let `input` be
 an input evaluated with the inline-closure header (`inline`), `links` a list of extern names with
 Clight functions, each a `Header.ExternLink` (`linked`), and `members` inputs of C definitions,
 none named by a modeled extern (`notExtern`), whose bodies pass `checkModule` under the shape
@@ -940,7 +940,7 @@ theorem scalarShapedModuleCallRefines_of_bodies_linked (input : Input)
 
 /--
 **The closing theorem of a body with scalar and `size_t` field reads over members that need
-shaped arguments, linked with header-table functions (claim level 1).** Under the module premises
+shaped arguments, linked with header-table functions (compiler IR → C refinement).** Under the module premises
 of `shapedModuleCallRefines_of_members_linked` (`links`, `linked`, `callees`, `notExtern`,
 `primResults`, `moduleChecked`), for every generated callee with the base context, declaration,
 body and lowering of the input, whose body passes `codeClaimShapeOk` at the shape context `shapes`
@@ -1009,7 +1009,7 @@ theorem scalarShapedModuleCallRefines_of_members_linked (input : Input)
 
 /-- `scalarShapedModuleCallRefines_of_members_linked` with no link, at the function map
 `moduleFunctions members` (`moduleLinkedFunctions_nil`): the closing theorem of a body with scalar
-and `size_t` field reads over members that need shaped arguments (claim level 1). -/
+and `size_t` field reads over members that need shaped arguments (compiler IR → C refinement). -/
 theorem scalarShapedModuleCallRefines_of_members (input : Input)
     (inline : input.inlineClosure = true) {members : List Input} {signature : ShapeSignature}
     (callees :

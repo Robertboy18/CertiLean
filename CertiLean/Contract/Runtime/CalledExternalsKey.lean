@@ -30,7 +30,7 @@ the original check:
   `calledExternalsCheck` with those lookups and memberships;
 * `callsClosedCheck_of_key` and `calledExternalsCheck_of_key`: the original checks from the new
   ones, the form in which `Tactic.Certify.Calls.layeredTotal` and
-  `Tactic.Certify.ClosureRoute.closureTotal` give them to the level-(3) theorems.
+  `Tactic.Certify.ClosureRoute.closureTotal` give them to the total correctness theorems.
 
 All hold for every program, list of identifiers and list of external functions.
 -/

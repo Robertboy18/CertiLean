@@ -18,7 +18,7 @@ the source denotations and the Clight runs below refer to this same recorded fun
 refinement needs no shape assumption, but `shapedRun` also instantiates it with those layouts.
 The physical runs fix the entire final state, even for a full box with arbitrary payloads.
 The last examples check the source tag reader's boundaries; a missing source run is not a
-claim that the target traps. These are level-1 claims, not a high-level correspondence theorem.
+claim that the target traps. These are compiler IR → C refinement claims, not a high-level correspondence theorem.
 -/
 
 namespace CertiLeanTest.Certify.ModuleWrapperRun

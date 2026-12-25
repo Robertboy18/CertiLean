@@ -8,21 +8,21 @@ import CertiLean.Simulation.Concrete.Data.ApplicationTower
 import CertiLean.Contract.Rows.ClaimDispatcher
 
 /-!
-# Level 3 over the dispatcher with `lean_apply_n`, from Boolean checks
+# Total correctness over the dispatcher with `lean_apply_n`, from Boolean checks
 
-`totalCorrect_of_computes_calledExternalsCheck` (`Contract.Rows.ClaimDispatcher`) gives level (3)
+`totalCorrect_of_computes_calledExternalsCheck` (`Contract.Rows.ClaimDispatcher`) gives total correctness
 at the dispatcher, which has no rule for `lean_apply_n` (`src/runtime/apply.cpp`). The runtime
 `ClosureApplicationRuntimeLayer.extend program (dispatcher program)` adds the rules `exclusive` and
 `shared` of `ClosureApplicationRuntimeLayer.Call`, whose callee, an internal function of `program`
 of the type `ClosureApplicationRuntimeLayer.calleeFunctionType arity`, runs inside the program at
-the dispatcher. This module states level (3) at that runtime from Boolean checks:
+the dispatcher. This module states total correctness at that runtime from Boolean checks:
 
 * `applyCalleesCheck program functions`: every internal function that `program` defines at the
   callee type of its number of parameters is defined at an identifier of `functions`;
 * `definedFunctions_of_applyCalleesCheck`: then every internal function that the global
   environment of `program` finds at a callee type is a function of `DefinedFunctions program
   functions`, the premise `callees` of `ClosureApplicationRuntimeLayer.externalsFunctional_tower`;
-* `totalCorrect_of_computes_applyCalleesCheck_tower`: level (3) at
+* `totalCorrect_of_computes_applyCalleesCheck_tower`: total correctness at
   `ClosureApplicationRuntimeLayer.tower program (dispatcher program) n`, for every `n`, when the
   checks of `totalCorrect_of_computes_calledExternalsCheck` hold, the list `allowed` may also hold
   `lean_alloc_closure`, `lean_closure_set` (`GeneratedRuntime.ClosurePayload`) and `lean_apply_n`
@@ -105,8 +105,8 @@ theorem definedFunctions_of_applyCalleesCheck {program : CheckedProgram}
         exact ih nodup.2 tail_mem
   exact lookup namesNodup member
 
-/-- **Level 3 over `n` application layers on the dispatcher, from Boolean checks.** The checks
-of `totalCorrect_of_computes_applyCalleesCheck` give level (3) at
+/-- **Total correctness over `n` application layers on the dispatcher, from Boolean checks.** The checks
+of `totalCorrect_of_computes_applyCalleesCheck` give total correctness at
 `ClosureApplicationRuntimeLayer.tower program (dispatcher program) n` for every `n`: the callees
 of `lean_apply_n` at every level are in the set of `functions` closed under calls
 (`applyCalleesCheck`), and the calls are functional at every level
@@ -169,7 +169,7 @@ theorem totalCorrect_of_computes_applyCalleesCheck_tower {A B : Type} {program :
       dispatcherFunctional notApply n (sub called) h h')
     ⟨identifier, member, lookup⟩ inj h
 
-/-- **Level 3 over the dispatcher with `lean_apply_n`, from Boolean checks.** When the definition
+/-- **Total correctness over the dispatcher with `lean_apply_n`, from Boolean checks.** When the definition
 names of `program` are distinct, `callsClosedCheck program functions` holds, every external
 function that the functions of `functions` call is in `allowed` (`calledExternalsCheck`), each
 member of `allowed` is a payload of the generated runtime, `lean_alloc_closure` or
@@ -220,7 +220,7 @@ def applyExternals : List Clight.ExternalFunction :=
     ClosureApplicationRuntimeLayer.applyExternal LP64ClightContext.context
       ⟨n.val + 1, Nat.succ_pos _, n.isLt⟩
 
-/-- The external functions other than big-number functions of `lean.h` that a level-(3) claim of
+/-- The external functions other than big-number functions of `lean.h` that a total correctness claim of
 a closure root at `ClosureApplicationRuntimeLayer.extend program (dispatcher program)` may call:
 those of the dispatcher (`EndToEnd.dispatcherExternals`), `lean_alloc_closure`,
 `lean_closure_set` and `lean_apply_1` to `lean_apply_16` (`applyExternals`). A claim adds the

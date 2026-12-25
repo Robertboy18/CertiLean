@@ -84,7 +84,7 @@ certilean unitOfChar
 #guard_msgs (drop warning, all) in
 certilean pairOf
 
-/-- Level 3 at Clight for `unitOfNat`, in every runtime interface: every execution of a call of
+/-- Lean source → C correctness for `unitOfNat`, in every runtime interface: every execution of a call of
 its Clight function on the tagged word of a natural number below `2 ^ 63` ends, and every outcome
 is `lean_box(0)`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :

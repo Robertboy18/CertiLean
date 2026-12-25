@@ -25,13 +25,13 @@ route:
   counted claim, and `f.certified.refines`, the claim from the initial memory with the fact that
   the parameters are scalars (`EndToEnd.ScalarEntry`, which the kernel checks by evaluating
   `scalarParameters` at the declaration). Every argument of such an entry is a scalar, so the
-  empty source heap restricts no argument: a claim at level 1 with no premise;
+  empty source heap restricts no argument: a claim by compiler IR → C refinement with no premise;
 * otherwise: `f.certified.refines`, the counted claim, `f.certified.refines_initial`, the claim from
   the initial memory and the empty source heap, and `f.certified.refines_reached`, the run from
   every memory reached from the initial memory by emitted closure placements and constructor
   objects (`EndToEnd.CountedReachedRuns`, by `H.reachedRuns`, whose implicit arguments the counted
   claim fixes). An object argument of the runs of `refines_initial` is an address with no object,
-  so that claim is at level 1 under the premise that the source heap is empty at the entry. The
+  so that claim is by compiler IR → C refinement under the premise that the source heap is empty at the entry. The
   reached memories have the counts and the state relation (`ClosureEntryReached.ready`), so
   `refines_reached` holds there with the memory invariant derived under that restriction of the
   construction histories; from any other memory the claim is `refines`. At object signatures
@@ -125,11 +125,11 @@ def addClaims (hooks : Module.Hooks) (refinesName : Name) (scalar : Bool) (input
         `EndToEnd.scalarParameters` evaluated by the kernel), and the counted claim \
         `{countedName}` holds {initialText}. Every argument of the parameter types is then a \
         scalar (`ParametersTyped.scalar_of_scalarParameters`), so the empty source heap \
-        restricts no argument: claim level 1 with no premise."
+        restricts no argument: compiler IR → C refinement with no premise."
     return #[(countedName, counted), (refinesName, refines)]
   let initialName := ns ++ `refines_initial
   let initial ← hooks.addTheorem initialName initialType initialValue
-    s!"The counted claim `{refinesName}` holds {initialText}: claim level 1 under the premise \
+    s!"The counted claim `{refinesName}` holds {initialText}: compiler IR → C refinement under the premise \
       that the source heap is empty at the entry, so every object argument of these runs is an \
       address with no object. The claim from every caller whose memory has the counts is \
       `{refinesName}`."
@@ -142,7 +142,7 @@ def addClaims (hooks : Module.Hooks) (refinesName : Name) (scalar : Bool) (input
       (`EndToEnd.CountedReachedRuns`, by `{head ++ `reachedRuns}`): every such memory is related \
       to its source state and has the counts (`EndToEnd.ClosureEntryReached.ready`), so the \
       memory invariant is derived under the restriction of the construction histories to those \
-      placements and objects: claim level 1 with no other premise at those memories. The initial \
+      placements and objects: compiler IR → C refinement with no other premise at those memories. The initial \
       memory of the program is reached (`EndToEnd.ClosureEntryReached.initial` at \
       `Closing.Input.emptyInitialWorld`). From any other memory the claim is `{refinesName}`, \
       under `CountsReady 0` at the entry."

@@ -51,7 +51,7 @@ the `none` arm), and for a projection `let` that rebinds the claimed parameter.
 The claim: with the module `[callee.declaration]` and the empty call table, `getOr0Ready` closes
 in the model of the closed calls of the declaration (`ShapedBodyReady.shapedCallRefines`), so
 the call of every generated callee with the recorded context and body of `getOr0` refines its
-source runs from `Option`-shaped arguments (`getOr0CallRefines`, claim level 1).
+source runs from `Option`-shaped arguments (`getOr0CallRefines`, compiler IR → C refinement).
 -/
 
 open Lean Lean.Compiler.LCNF

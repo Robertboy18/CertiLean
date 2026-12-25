@@ -21,7 +21,7 @@ body of the auxiliary, and the value of each caller against `g`.
 * `callIgnore` (a call of `ignoreRest._redArg`, after the compiler inlines `ignoreRest`): the
   total of the call route;
 * `callPred` (a call of `predPos._redArg`, which drops the proof `_h : x ≠ 0`): no total, since the
-  dropped parameter has no `Inhabited` instance; the line route certifies it at level 1;
+  dropped parameter has no `Inhabited` instance; the line route certifies it by compiler IR → C refinement;
 * `branchRest` (a call of its own `branchRest._redArg`, which drops `_b` and branches on `x == 7`):
   the total of the call route, whose `Computes` proof of the auxiliary splits on the comparison of
   the condition (`Tactic.Certify.conditionSplit?`);
@@ -44,7 +44,7 @@ def ignoreRest (_b : Bool) (x : UInt8) (_w : USize) : UInt8 := x + 1
 #guard_msgs (drop warning, all) in
 certilean ignoreRest
 
-/-- Level 3 at Clight for `ignoreRest`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `ignoreRest`: in every runtime interface, every execution of a call of
 its Clight function on the byte of `_b`, `x` and `_w` with a call continuation ends, and it
 returns `ignoreRest _b x _w`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -63,7 +63,7 @@ def callIgnore (x : UInt8) : UInt8 := ignoreRest true x 7 + 2
 #guard_msgs (drop warning, all) in
 certilean callIgnore
 
-/-- Level 3 at Clight for `callIgnore`: every execution of a call of its Clight function on the
+/-- Lean source → C correctness for `callIgnore`: every execution of a call of its Clight function on the
 byte `x` ends, and it returns `callIgnore x`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem callIgnore.certified.program runtime callIgnore.certified.function)
@@ -104,7 +104,7 @@ def predPos (x : UInt8) (_h : x ≠ 0) : UInt8 := x - 1
 /-- `predPos x h + 3` when `x` is not zero, a call of `predPos._redArg`, and `0` otherwise. -/
 def callPred (x : UInt8) : UInt8 := if h : x ≠ 0 then predPos x h + 3 else 0
 
--- `callPred` is certified at level 1 on the line route without a `total`: the auxiliary
+-- `callPred` is certified by compiler IR → C refinement on the line route without a `total`: the auxiliary
 -- `predPos._redArg` drops `_h`, whose type `x ≠ 0` has no `Inhabited` instance, so the call route
 -- has no Lean function for it.
 /--
@@ -144,7 +144,7 @@ def branchRest (_b : Bool) (x : UInt16) : UInt32 := if x == 7 then 1 else 7
 #guard_msgs (drop warning, all) in
 certilean branchRest
 
-/-- Level 3 at Clight for `branchRest`, through a split on `x == 7` in the auxiliary
+/-- Lean source → C correctness for `branchRest`, through a split on `x == 7` in the auxiliary
 `branchRest._redArg`: every execution of a call of its Clight function on the byte of `_b` and
 `x` ends, and it returns `branchRest _b x`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -171,7 +171,7 @@ def sizeRest (_w : UInt32) (x : UInt16) : USize := if x == 7 then 7 else if x ==
 #guard_msgs (drop warning, all) in
 certilean sizeRest
 
-/-- Level 3 at Clight for `sizeRest`, through splits on `x == 7` and `x == 1` in the auxiliary
+/-- Lean source → C correctness for `sizeRest`, through splits on `x == 7` and `x == 1` in the auxiliary
 `sizeRest._redArg`, whose returned `USize` literals go along `USize.toUInt64_ofNat`: every
 execution of a call of its Clight function on the words of `_w` and `x` ends, and it returns
 `sizeRest _w x`. -/
@@ -197,7 +197,7 @@ def wideRest (_b : Bool) (x : UInt8) : UInt32 := if x == 1 then 200 else 4294967
 #guard_msgs (drop warning, all) in
 certilean wideRest
 
-/-- Level 3 at Clight for `wideRest`, through a split on `x == 1` in the auxiliary
+/-- Lean source → C correctness for `wideRest`, through a split on `x == 1` in the auxiliary
 `wideRest._redArg`, whose returned `4294967295` is the cast of a `long` constant: every execution
 of a call of its Clight function on the bytes of `_b` and `x` ends, and it returns
 `wideRest _b x`. -/

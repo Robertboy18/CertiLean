@@ -39,7 +39,7 @@ def five (_ : UInt32) : Nat := 5
 #guard_msgs (drop warning, all) in
 certilean five
 
-/-- Level 3 at Clight for `five`: every execution of a call of its Clight function on a word ends,
+/-- Lean source → C correctness for `five`: every execution of a call of its Clight function on a word ends,
 and every outcome is the tagged word of `5`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem five.certified.program runtime five.certified.function)

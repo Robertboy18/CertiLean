@@ -28,9 +28,9 @@ inductive Failure where
   | compile (detail : MessageData)
   /-- `certify` rejects the function. -/
   | rejected (rejection : Rejection)
-  /-- `certify` states no level-3 claim for the function. -/
+  /-- `certify` states no total correctness claim for the function. -/
   | noTotal (reason : String)
-  /-- The level-3 claim is not about scalar call inputs and Clight outputs. -/
+  /-- The total correctness claim is not about scalar call inputs and Clight outputs. -/
   | claimShape (claim : MessageData)
   /-- The function of a closed replay has parameters. -/
   | parameters (function : Name)

@@ -215,7 +215,7 @@ def CountedDropsNatCallModuleCallRefines (program : CheckedProgram) (P : List (D
     declaration code
 
 /--
-**`CountedDropsNatCallModuleCallRefines` (claim level 1 under the contract scope): the members of a
+**`CountedDropsNatCallModuleCallRefines` (compiler IR → C refinement under the contract scope): the members of a
 module with checked drops, the Nat arithmetic and calls of the table of the exported `Nat` runtime
 functions refine from big arguments.**
 
@@ -329,7 +329,7 @@ def ContractModuleCalleesReady (input : Input) (members : List Input)
 
 /--
 **`CountedDropsNatCallModuleCallRefines` of a module whose bodies may make self tail calls (claim
-level 1 under the contract scope).** The premises of
+compiler IR → C refinement under the contract scope).** The premises of
 `CalleeEntryReady.countedDropsNatCallModuleCallRefines_linked`, with every body certified with
 self tail calls (`ContractModuleCalleesReady` at `tails = true` in `callees`), distinct declaration
 names (`namesNodup`) and distinct parameter names in every declaration (`parameterNamesNodup`):

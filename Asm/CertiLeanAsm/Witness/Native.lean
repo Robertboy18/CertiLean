@@ -10,7 +10,7 @@ import CertiLeanAsm.Native
 # `certified_decide +native` at five goals
 
 Each goal below is proved by `certified_decide +native` (`CertiLeanAsm.Native`): its decision
-function is certified at level (3), its C entry compiled by CompCert4Lean's verified compiler, and
+function is certified with total correctness, its C entry compiled by CompCert4Lean's verified compiler, and
 the executable of the printed assembly run once on this machine. Each proof uses exactly one axiom
 beyond `propext`, `Classical.choice` and `Quot.sound`: `<root>.native.observed`, the exit status `1`
 of that run. The goals are one example each:

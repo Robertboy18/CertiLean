@@ -45,7 +45,7 @@ theorem intBelow_two_three : intBelow 2 3 = true := by certified_decide
 #guard_msgs in
 #print axioms intBelow_two_three
 
--- The proof uses the level-(3) claim of its root, whose `Computes` theorem applies the theorem of
+-- The proof uses the total correctness claim of its root, whose `Computes` theorem applies the theorem of
 -- the node of `intBelow`; that theorem quantifies small `Int`s and applies the theorem of
 -- `lean_int_dec_lt` with the bounds of the subtypes.
 run_meta do

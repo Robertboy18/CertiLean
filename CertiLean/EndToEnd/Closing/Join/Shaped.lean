@@ -27,7 +27,7 @@ the join route.
 * `Closing.Input.JoinShapedReady.joinedCallee`: the `JoinedCallee` of such a declaration
   (`CalleeEntryReady.joinedCallee`), whose body readiness comes from `JoinBodyReady.checkWith_sound`
   at the empty invariant, where every invariant premise holds.
-* `Closing.Input.JoinShapedReady.shapedCallRefines`: **the closing theorem (claim level 1).** For
+* `Closing.Input.JoinShapedReady.shapedCallRefines`: **the closing theorem (compiler IR → C refinement).** For
   an input evaluated with the inline-closure header, over `input.headerProgram inline` and
   `input.headerRuntime inline`, the Clight function of the input refines its body in the model of
   the closed calls of the declaration over the top-half primitives (`ShapedCallRefines`):
@@ -167,7 +167,7 @@ noncomputable def JoinShapedReady.joinedCallee (ready : input.JoinShapedReady sh
     program runtime
 
 /--
-**The closing theorem of a body with join points and object `cases` (claim level 1).** For an
+**The closing theorem of a body with join points and object `cases` (compiler IR → C refinement).** For an
 input evaluated with the inline-closure header (`inline`) whose declaration is on the shaped join
 route at the shape context `shapes` (`JoinShapedReady shapes`), over `input.headerProgram inline`
 and `input.headerRuntime inline`, the Clight function of the input refines its body in the model

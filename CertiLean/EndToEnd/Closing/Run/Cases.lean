@@ -13,7 +13,7 @@ import CertiLean.Simulation.Concrete.Body.RunCases
   evaluated with the inline-closure header.
 * `Input.checkRunCases_taggedArgumentsCountedRefines`: a body of a generated callee over them that
   passes `BodyProfile.checkRunCases` under `BodyProfile.header` on its parameters has
-  `TaggedArgumentsCountedRefines` (claim level 1, every input).
+  `TaggedArgumentsCountedRefines` (compiler IR → C refinement, every input).
 -/
 
 namespace CertiLean.EndToEnd
@@ -38,7 +38,7 @@ noncomputable def headerObjectTagLayer (input : Input) (inline : input.inlineClo
     (DataRuntimeIncludes.dataRuntime _ _ _).isScalar
 
 /--
-**A body after object `cases` at the header program of an input (claim level 1).** For an input
+**A body after object `cases` at the header program of an input (compiler IR → C refinement).** For an input
 evaluated with the inline-closure header (`inline`), every generated callee over its header program
 and runtime with the base context of the input, and every body that passes
 `BodyProfile.checkRunCases` under the profile `profile` at the run call targets `runCalls`, with no

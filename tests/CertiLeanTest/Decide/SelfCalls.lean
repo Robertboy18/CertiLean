@@ -23,7 +23,7 @@ every branch from the values of the arguments or splits on its conditions.
   through `_tmp_` locals in a block (`EmitC.Direct.overwritesLaterParameter`), and the same
   induction, of three parameters, covers that block;
 * `parity` calls itself outside tail position, so its C function calls itself. The decision
-  function of `parity 3 = true`, with the literal `3` as a parameter, has no level-(3) claim (its
+  function of `parity 3 = true`, with the literal `3` as a parameter, has no total correctness claim (its
   call graph is recursive), so `certified_decide` takes the kernel route: the root of the goal is
   certified on the closure route (`root.certified.closureComputes`), and `parity 4 = true` is
   rejected, its certified program returning `false`.
@@ -87,7 +87,7 @@ info: 'CertiLean.Tactic.DecideTests.SelfCalls.parity_fact' depends on axioms: [p
 #guard_msgs in
 #print axioms parity_fact
 
--- The level-(3) claim and the observation of the root of `parity_fact` are on the closure route.
+-- The total correctness claim and the observation of the root of `parity_fact` are on the closure route.
 run_meta do
   for fact in [``parity_fact] do
     let root := fact ++ `certified_decide_1_1

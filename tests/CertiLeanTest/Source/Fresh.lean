@@ -10,13 +10,13 @@ import CertiLean.Simulation.Dispatcher
 import CertiLean.Tactic.Axioms
 
 /-!
-# Fresh heap results: the level-3 route and the string layout
+# Fresh heap results: the total correctness route and the string layout
 
 Uses of `CertiLean/Simulation/Claim/Fresh.lean`:
 
-* for every layout `M`, `MemRep.freshOutputs M` are outputs of the level-3 route
+* for every layout `M`, `MemRep.freshOutputs M` are outputs of the total correctness route
   `totalCorrect_of_externalCallsClosed_memory`: its premise `continuation` holds by `id`, so a
-  run whose result is a fresh object gives level (3) with that result relation;
+  run whose result is a fresh object gives total correctness with that result relation;
 * for every string `text` that fits and every memory, the literal memory of
   `exists_literalStringArgumentMemory` and the model `stringAllocationMemory` of
   `lean_mk_string_unchecked` on it give a fresh string `text`, and after the release of its block
@@ -40,7 +40,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC
 open CertiLean.Source.Claim
 
-/-- For every layout `M`, the outputs `MemRep.freshOutputs M` are those of the level-3 route
+/-- For every layout `M`, the outputs `MemRep.freshOutputs M` are those of the total correctness route
 `totalCorrect_of_externalCallsClosed_memory`, with its premise `continuation` by `id`. -/
 example {A B : Type} {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
     {S : Clight.Function → Prop} {E : Clight.ExternalFunction → Prop}

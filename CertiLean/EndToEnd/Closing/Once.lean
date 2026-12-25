@@ -261,7 +261,7 @@ theorem CalleeEntryReady.callsRefine_warmLinks (ready : input.CalleeEntryReady)
 
 /--
 **The body of a declaration that reads once cells and calls header-table functions refines under
-its closed calls (claim level 1 under the premise `OnceStatics.Warm` of the caller world).**
+its closed calls (compiler IR → C refinement under the premise `OnceStatics.Warm` of the caller world).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list
 `links` of extern names with Clight functions, each the function of the table body of its name
@@ -370,7 +370,7 @@ theorem CalleeEntryReady.onceCellsLinkedCallRefines (ready : input.CalleeEntryRe
     casted
 
 /--
-**The body of a declaration that reads once cells refines under its closed calls (claim level 1
+**The body of a declaration that reads once cells refines under its closed calls (compiler IR → C refinement
 under the premise `OnceStatics.Warm` of the caller world).**
 
 `CalleeEntryReady.onceCellsLinkedCallRefines` with no link: for an input whose `CalleeEntryReady`

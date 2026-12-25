@@ -24,7 +24,7 @@ the layout of the object, a representation `M : MemRep B`:
   block with a positive size word;
 * `MemRep.freshOutputs M`: the outputs of `clightMemorySystem` given by `MemRep.Fresh M` from the
   memory of the call. They do not depend on the continuation of the call, so they are outputs of
-  the existing level-3 routes such as `totalCorrect_of_externalCallsClosed_memory` (its premise
+  the existing total correctness routes such as `totalCorrect_of_externalCallsClosed_memory` (its premise
   `continuation` holds by `id`).
 
 The first layout is that of a string object (`stringRep`, the LP64 layout of
@@ -64,8 +64,8 @@ by `stringAllocationMemory`, so a route can derive no fact about the contents of
 made. The one step over `StringModelRuntimeLayer` is the owned-call step
 `CallsReturnOwned.stringLiteral` (`CertiLean/Simulation/Header/Inline/CallSiteString.lean`); no
 route or claim runs over `StringModelRuntimeLayer` yet (a claim that does assumes that
-`lean_mk_string_unchecked` has the effect of the model). Claim level: none by itself; a result
-relation for level-3 routes.
+`lean_mk_string_unchecked` has the effect of the model). Proof scope: none by itself; a result
+relation for total correctness routes.
 -/
 
 namespace CertiLean.Source.Claim

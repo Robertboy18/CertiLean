@@ -19,12 +19,12 @@ as a call of the header function, and the theorems over the node state the Lean 
 function, which the kernel checks against the alias's.
 
 * `myAdd` is an alias of `UInt32.add` (its body is `a + b`), and `addAlias` calls it: certify
-  states level (3) for `addAlias`, `addAlias.certified.total`, through the header node of
+  states total correctness for `addAlias`, `addAlias.certified.total`, through the header node of
   `lean_uint32_add`.
 * `badAdd` has the same attribute and the body `a * b`, so the C function `lean_uint32_add` does not
   compute it: it is no alias (`aliasOf` is `false`), and certify refuses `addBad`, which calls it.
 
-Claim level: one function of each kind; `aliasOf` and the header nodes cover every body certify
+Proof scope: one function of each kind; `aliasOf` and the header nodes cover every body certify
 reads on the call route, and the routes of the validator keep the header nodes whose row's function
 itself is called (`Calls.lineHeaders`), so an alias gives them no link.
 -/
@@ -69,7 +69,7 @@ needs a definition equal to UInt32.add (`Calls.aliasOf`)
 set_option maxHeartbeats 400000 in
 certilean CertiLeanTest.Certify.ExternAlias.addBad
 
--- `addAlias_total`: certify's theorem of `addAlias` is the level-(3) claim `TotalCorrect` for the
+-- `addAlias_total`: certify's theorem of `addAlias` is the total correctness claim `TotalCorrect` for the
 -- Lean function `addAlias`, and `aliasOf` takes `myAdd` and not `badAdd` as an alias of
 -- `UInt32.add`.
 open Lean Meta in

@@ -354,7 +354,7 @@ def refinesDoc (header natToInt : Bool) (ns f declaration : Name) (natArith : Bo
   s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines \
     the impure LCNF body `{ns ++ `code}` of the declaration `{declaration}` of \
     `{f}` with its calls closed under the contracts{included}{natIncluded} \
-    (`EndToEnd.{claim}`, an instance of {instanceText}, level 1 under the contract scope): \
+    (`EndToEnd.{claim}`, an instance of {instanceText}, compiler IR → C refinement under the contract scope): \
     for every entry \
     world `entry` and entry heap `entryHeap`, every terminating run of the body is a \
     `ClightCallRunAt ({premise})` of the function in \

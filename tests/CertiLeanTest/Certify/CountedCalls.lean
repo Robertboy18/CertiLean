@@ -20,7 +20,7 @@ member, `f` included, by one kernel evaluation of `BodyModule.validateAt` at `co
 one call target per member (`BodyModule.validateAt_sound`), and `refines`, stated as
 `EndToEnd.ModuleEntryCountedRefines` at headroom 0 (`Closing.moduleEntryCountedRefines` or, with
 calls of functions of `lean.h` with a header row, `Closing.moduleEntryCountedRefines_linked`):
-claim level 1 with the premise `CountsReady 0` at the entry, with the calls of the module closed;
+compiler IR → C refinement with the premise `CountsReady 0` at the entry, with the calls of the module closed;
 stuck counts are accepted, the increments ask no room, and there is no `total`.
 
 `pickByBump` returns one of two natural numbers after it compares `bump x` with `0`,

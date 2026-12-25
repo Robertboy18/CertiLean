@@ -14,7 +14,7 @@ The callee route of `certilean` (`Tactic.Certify.Verdict`) states `f.certified.t
 function `f` whose parameters, if any, are `Bool`s, unsigned integers, enumerations or natural
 numbers and whose result is such a scalar, a natural number, a finite index, a bit vector or the
 one value of a type with one value (`singleValued?`). Scalar results need a `Nat` parameter here.
-The claim is level 3 at Clight in every runtime interface `runtime`, on the immediate arguments of `f`
+The claim is Lean source → C correctness in every runtime interface `runtime`, on the immediate arguments of `f`
 (`Source.Claim.Immediate`), a `Nat` below `2 ^ 63` as the tagged word `lean_box(n)`, with the
 Clight value of a scalar result, the tagged word `lean_box(n)` of a numeric payload `n < 2 ^ 63`
 (`Source.Claim.MemRep.nat`), or `lean_box(0)` for a result with one value (`MemRep.nat` at `0`).
@@ -394,7 +394,7 @@ def calleeNatTotalDoc (f ns refinesName : Name) (scope : TotalScope) (normalize 
         "Closing.Input.CalleeEntryReady.totalCorrect_of_silentTaggedImmediates")
     | _ => (s!"the Clight value of the scalar of `{f}` on `a`",
         "Closing.Input.CalleeEntryReady.totalCorrect_of_silentImmediates")
-  s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) in \
+  s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) in \
     every runtime interface `runtime`: every execution of `clightSystem {ns ++ `program} runtime \
     {ns ++ `function}` from a call on the Clight values of the arguments `a` of `{f}` \
     (`Source.Claim.Immediate.clight`: the scalar of a `Bool`, an unsigned integer or an \

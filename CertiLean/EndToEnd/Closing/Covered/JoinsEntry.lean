@@ -12,7 +12,7 @@ import CertiLean.EndToEnd.Closing.Join.Line
 # The covered claim of a call-free body whose object `cases` arms may declare reset blocks
 
 * `CoveredJoinsEntryRefinesAt`: the claim of the covered route for a declaration whose body may
-  declare reset blocks in its object `cases` arms (claim level 1): the claim
+  declare reset blocks in its object `cases` arms (compiler IR → C refinement): the claim
   `CoveredCasesEntryRefines`, for arguments that have, besides, the shapes `layoutsOf` gives their
   parameters and the field shapes `fieldLayoutsOf` gives them (none unless given), with the C
   function called on the C arguments at the parameters of a list `parameters` that are not void
@@ -49,7 +49,7 @@ open CertiLean.Simulation.Concrete.Heap
 open CertiLean.Source.Ownership.Invariant (ImageUnshared)
 
 /-- **The claim of the covered route for a body whose object `cases` arms may declare reset
-blocks, from the arguments at the parameters of `parameters` that are not void (claim level 1).**
+blocks, from the arguments at the parameters of `parameters` that are not void (compiler IR → C refinement).**
 For the declaration `declaration` of the module `P` over `primitives`, the generated function
 `function` of `program` and `runtime`, the cost `cost`, the parameters `parameters`, the shapes
 `layoutsOf` and the field layouts `fieldLayoutsOf` of the parameters (none unless given): for
@@ -101,7 +101,7 @@ def CoveredJoinsEntryRefinesAt (program : CheckedProgram) (runtime : Runtime.Int
 
 
 /-- **The claim of the covered route for a body whose object `cases` arms may declare reset
-blocks (claim level 1).** For the declaration `declaration` of the module `P` over `primitives`,
+blocks (compiler IR → C refinement).** For the declaration `declaration` of the module `P` over `primitives`,
 the generated function `function` of `program` and `runtime`, the cost `cost`, the shapes
 `layoutsOf` and the field layouts `fieldLayoutsOf` of the parameters (none unless given): for
 arguments placed by a heap image (`ImageArguments`) of the parameter types, whose boxed scalars are
@@ -127,7 +127,7 @@ def CoveredJoinsEntryRefines (program : CheckedProgram) (runtime : Runtime.Inter
     [] layoutsOf fieldLayoutsOf
 
 /-- **The claim of the covered route for a body whose object `cases` arms may declare reset
-blocks, from the arguments that its C function takes (claim level 1).** `CoveredJoinsEntryRefinesAt`
+blocks, from the arguments that its C function takes (compiler IR → C refinement).** `CoveredJoinsEntryRefinesAt`
 at the parameters of `declaration`: the C arguments are those at the parameters that are not void,
 as the C definition of a declaration has no parameter at a void one (`emitDefinitionParameters`). -/
 def CoveredJoinsPresentEntryRefines (program : CheckedProgram) (runtime : Runtime.Interface)

@@ -29,7 +29,7 @@ constructor objects of the source heap (`ScalarHeapReady`):
 * `Closing.Input.CalleeEntryReady.scalarPrefixCallRefines_header`: the same with the `let`s of
   `joinStepCheck` at the profile `BodyProfile.header`, whose header certificates are all present.
 
-Claim level (1), for every such input, list of links, call table and body.
+Compiler IR → C refinement, for every such input, list of links, call table and body.
 -/
 
 namespace CertiLean.EndToEnd
@@ -52,7 +52,7 @@ variable {input : Input}
 
 /--
 **A body with a prefix of join points and field reads refines under its closed calls at the
-inline-closure header (claim level 1).** For an input evaluated with the inline-closure header
+inline-closure header (compiler IR → C refinement).** For an input evaluated with the inline-closure header
 (`inline`) whose `CalleeEntryReady` holds and a list `links` of extern names with Clight
 functions (`Header.ExternLink`): if the body has the facts `ScalarPrefixBody` with a `let` check
 `extraCheck` whose accepted `let`s are call `let`s over the lookup of `links` or projection and

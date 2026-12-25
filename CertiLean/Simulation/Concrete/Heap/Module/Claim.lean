@@ -20,7 +20,7 @@ The top-level counted call run of `CountedModule.returning_of_imageArguments` in
   the placed arguments of every input `a` returns the scalar `result (spec a)`, the generated
   function returns `scalarValue (result (spec a))` from every placed input.
 
-Claim level: `ReturnsCorrectly`, the existential form, neither level 2 nor level 3. The source
+Proof scope: `ReturnsCorrectly`, the existential form, neither partial correctness nor total correctness. The source
 calls are the closed calls of `Source.closedCall` over `Runtime.model primitives`.
 -/
 
@@ -82,7 +82,7 @@ def CountedSignature.PlacedInputs.inputs
         (placed.arguments a).targets initialMemory)).atCalls
     fun _ _ represented => represented
 
-/-- **`ReturnsCorrectly`, neither level 2 nor level 3.** If the closed call of `name` on the placed
+/-- **`ReturnsCorrectly`, neither partial correctness nor total correctness.** If the closed call of `name` on the placed
 source arguments of every input `a` returns the scalar `result (spec a)`, the generated function of
 `name` in a `CountedModule` returns `scalarValue (result (spec a))` from every placed input
 (`CountedModule.returning_of_imageArguments`, `BlockAllocation.ValueRelation.eq_scalarValue`). -/

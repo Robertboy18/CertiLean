@@ -9,9 +9,9 @@ import CertiLean.Simulation.Claim.TotalNat
 import CertiLean.Source.ClaimCalls
 
 /-!
-# Level 3 from `Computes` across internal calls
+# Total correctness from `Computes` across internal calls
 
-`totalCorrect_of_computes` gives level (3) for a function with a call-free body from its
+`totalCorrect_of_computes` gives total correctness for a function with a call-free body from its
 `Computes` theorem. `totalCorrect_of_computes_externalCallsClosed` gives it for a function of a
 set `S` closed under calls into itself and into the external functions of `E` whose calls are
 functional (`ClightSemantics.ExternalCallsClosed`, `ClightSemantics.ExternalsFunctional`), through
@@ -28,7 +28,7 @@ closed under calls (`ClightSemantics.CallsClosed`, for example by
 `CertiLean.CompCert.V318.Concrete.Runtime.clightTypeBEq`) and the membership of
 each target in the program (`TargetsMember`).
 
-`totalCorrect_of_computes_silent` gives level (3) at every runtime interface from the `Computes`
+`totalCorrect_of_computes_silent` gives total correctness at every runtime interface from the `Computes`
 theorem at the runtime interface with no external call (`Concrete.Runtime.Interface.silent`),
 through `Source.Claim.totalCorrect_of_silentStopRuns`, with no hypothesis on the bodies of the
 function and of the functions it calls: an external call is not on a run of the silent runtime,
@@ -46,7 +46,7 @@ open CertiLean.Source.Claim
 open CertiLean.Runtime.Header.Inline
 open CertiLean.EmitC
 
-/-- **Level 3 for a function of a set closed under calls into itself and into functional
+/-- **Total correctness for a function of a set closed under calls into itself and into functional
 external functions.** When `S` is closed under calls into itself and into the external functions
 of `E` in `clightModel program runtime` with the Clight1 entry
 (`ClightSemantics.ExternalCallsClosed`), the calls of the functions of `E` are functional there
@@ -75,7 +75,7 @@ theorem totalCorrect_of_computes_externalCallsClosed {A B : Type} {program : Che
       let ⟨traces, steps⟩ := run continuation
       ⟨traces, finalMemory, steps⟩)
 
-/-- **Level 3 for a function of a set closed under calls.** When `S` is closed under calls in
+/-- **Total correctness for a function of a set closed under calls.** When `S` is closed under calls in
 `clightModel program runtime` with the Clight1 entry, `function` is in `S`, and the call of
 `function` on `args a` `Computes` `out (f a)` for every `a`, every execution of
 `clightSystem program runtime function` from a call on `args a` with a call continuation, from
@@ -95,7 +95,7 @@ theorem totalCorrect_of_computes_callsClosed {A B : Type} {program : CheckedProg
   totalCorrect_of_computes_externalCallsClosed closed.externalCallsClosed (fun h => h.elim)
     hfunction inj h
 
-/-- **Level 3 from `Computes` at the silent runtime.** When the call of `function` on `args a`
+/-- **Total correctness from `Computes` at the silent runtime.** When the call of `function` on `args a`
 `Computes` `out (f a)` for every `a` in `clightModel program runtime.silent`, the model of the
 runtime interface with no external call (`Concrete.Runtime.Interface.silent`), every execution of
 `clightSystem program runtime function` from a call on `args a` with a call continuation, from

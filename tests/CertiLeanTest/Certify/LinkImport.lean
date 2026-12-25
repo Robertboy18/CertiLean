@@ -140,7 +140,7 @@ program at its dispatcher (`ImportRuntimeLayer.extend`). -/
 noncomputable def tagImportRuntime : Interface :=
   ImportRuntimeLayer.extend tagByte.certified.program (dispatcher tagByte.certified.program) tagImports
 
-/-- **The import call of `tagByte` follows its certificate (claim level 1)**: for every
+/-- **The import call of `tagByte` follows its certificate (compiler IR → C refinement)**: for every
 terminating source run of the body of `tagByte` (with its calls closed, `ModuleCallRefines`) and
 every memory related to its source state, the call of `tagImportRuntime` at the external function
 named `tagName`, with every signature, from argument values related to the source arguments and

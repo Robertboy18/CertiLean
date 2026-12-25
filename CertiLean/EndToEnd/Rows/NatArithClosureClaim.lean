@@ -27,7 +27,7 @@ below those of the contract layer, and its contract map also sends `Nat.sub` to 
   `Closing.Input.LineCalleeReady.headerEntryClosureContractsRefinesOver` at those base runtimes
   gives an input on the line route at the inline-closure header whose body is certified by
   `ClosureCasesReadyOn` over that map the claim `ModuleEntryClosureContractsRefines` at the runtime
-  `input.headerClosureNatRuntime` (claim level 1).
+  `input.headerClosureNatRuntime` (compiler IR → C refinement).
 
 Every statement holds for every input, every contract selection that slices the program and every
 program with the slice of `Nat.sub`.

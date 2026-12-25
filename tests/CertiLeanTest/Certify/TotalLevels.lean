@@ -9,7 +9,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # Tests for `f.certified.total` at universe levels and implicit parameters
 
-`certilean` states `f.certified.total`, level (3) at Clight (`Source.Claim.TotalCorrect` over
+`certilean` states `f.certified.total`, Lean source → C correctness (`Source.Claim.TotalCorrect` over
 `Source.Claim.clightSystem`, `Tactic.Certify.totalTheorem?`), for a universe polymorphic `f` and
 for an `f` with an implicit parameter, when their parameters and results are scalar types:
 
@@ -54,7 +54,7 @@ def pickLifted (b : Bool) (x y : UInt8) : UInt8 := (ULift.up.{u} (if b then x el
 #guard_msgs (drop warning, all) in
 certilean pickLifted
 
-/-- Level 3 at Clight for `pickLifted.{u}`, at every universe level `u`: in every runtime
+/-- Lean source → C correctness for `pickLifted.{u}`, at every universe level `u`: in every runtime
 interface, every execution of a call of its Clight function on the bytes of `b`, `x` and `y` with
 a call continuation ends, and it returns the byte of `pickLifted.{u} b x y`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -73,7 +73,7 @@ def addImplicit {n : UInt8} (x : UInt8) : UInt8 := x + n
 #guard_msgs (drop warning, all) in
 certilean addImplicit
 
-/-- Level 3 at Clight for `addImplicit`: every execution of a call of its Clight function on the
+/-- Lean source → C correctness for `addImplicit`: every execution of a call of its Clight function on the
 bytes of the implicit `n` and of `x` ends, and it returns the byte of `@addImplicit n x`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem addImplicit.certified.program runtime addImplicit.certified.function)
@@ -91,7 +91,7 @@ def pickImplicit {b : Bool} (x y : UInt8) : UInt8 := if b then x else y
 #guard_msgs (drop warning, all) in
 certilean pickImplicit
 
-/-- Level 3 at Clight for `pickImplicit`: every execution of a call of its Clight function on the
+/-- Lean source → C correctness for `pickImplicit`: every execution of a call of its Clight function on the
 bytes of the implicit `b` and of `x` and `y` ends, and it returns the byte of
 `@pickImplicit b x y`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -169,7 +169,7 @@ info: @subProof.certified.total : ∀ {p : Prop} (_h : p) (runtime : CompCert.V3
 the proof depends on `x` and `y`, so the erased parameter is not quantified outside the input. -/
 def subBelow (x y : UInt8) (_h : y ≤ x) : UInt8 := x - y
 
--- `subBelow` is certified at level 1 without a `total`, and the reason of its callee route names
+-- `subBelow` is certified by compiler IR → C refinement without a `total`, and the reason of its callee route names
 -- the proof parameter.
 /--
 info: the callee route: the type of the erased parameter _h depends on a parameter that is not erased

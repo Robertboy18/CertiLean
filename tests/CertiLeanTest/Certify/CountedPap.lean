@@ -24,7 +24,7 @@ The theorems after it take the certificate apart: `addTo_checkPap` is one kernel
 `BodyProfile.checkPap` on the `let` of the partial application; `addTo_bodyReady` applies
 `BodyProfile.checkPap_sound` to it and to the `return`; `addTo_refines` is the Clight statement
 from it; and `addTo_clightRun` runs the Clight function of `addTo` on every object argument, from
-a source run of the body that the arities `addToGlobals` give (claim level 1, with
+a source run of the body that the arities `addToGlobals` give (compiler IR → C refinement, with
 `CountsReady 0` of the caller's memory at the entry). The body of `addToBorrowed`, whose list is
 borrowed, is `inc xs; let _f.1 := pap …; return _f.1`: the callee route takes the increment
 before the partial application (`Closing.ProjectedLineReady.increment`), and the counted route

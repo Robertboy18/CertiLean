@@ -271,7 +271,7 @@ def certifyCountedMember? (hooks : Module.Hooks) (module : Module.Context) (inne
   let refines ← hooks.addTheorem refinesName (← instantiateMVars (← inferType partialE)) partialE
     s!"The Clight function of `{innerF}` refines its impure LCNF body in the model of the closed \
       calls of the declaration of `{h}` over the top-half primitives \
-      (`CountedShapedModuleCallRefines`, claim level 1): `{theoremName}` over the claim \
+      (`CountedShapedModuleCallRefines`, compiler IR → C refinement): `{theoremName}` over the claim \
       `{hNs ++ `refines}` of `{h}` at its module and `{checkName}`."
   return some
     { shapesName, witness := toString text, counted := true

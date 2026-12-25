@@ -58,7 +58,7 @@ private def wordProof (v : Evaluated) (idx : Nat) (fe : FunctionEvaluation) :
     (mkConst (ns ++ `params)) (mkConst (ns ++ `code))
     (mkApp (mkConst ``Fragment.Contract) (mkConst ``Fragment.straightLine))
   let r ← addTheorem (ns ++ `refines) type proof
-    s!"Level 1 for `{f}` at every runtime through the internal word wrapper."
+    s!"compiler IR → C refinement for `{f}` at every runtime through the internal word wrapper."
   return (m, r)
 
 /-- A word literal whose tagged representation fits. Allocation and

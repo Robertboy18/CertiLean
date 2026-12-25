@@ -40,7 +40,7 @@ tagged `Nat` `n` with `n < 2 ^ 63` (`smallNatBound lean64`, the domain of the so
 On a tagged `n`, `lean_dec` only tests `lean_is_scalar`. A `UInt64.ofBitVec` or `USize.ofBitVec`
 on a natural number of `2 ^ 63` or more passes an MPZ object: `lean_uintN_of_nat` then calls
 `lean_uintN_of_big_nat` and `lean_dec` calls `lean_dec_ref` on the heap. Neither is modeled, and
-nothing is claimed for that branch. These are level (1) results (operational refinement): some
+nothing is claimed for that branch. These are compiler IR → C refinement results (operational refinement): some
 run of the call returns the related result, under the contract of `lean_unbox`.
 -/
 

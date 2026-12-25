@@ -81,7 +81,7 @@ def contractModuleTableFunctionsNat (members : List Input) (links : List (Name Ã
 /--
 **The members of a module with checked drops, the Nat arithmetic of `lean.h`, ground statics and
 once reads refine from big arguments at the dropped parameters, over the placed statics and the
-warm cells (claim level 1 under the contract scope and the contracts of
+warm cells (compiler IR â†’ C refinement under the contract scope and the contracts of
 `Contract.NatArith.family`).**
 
 For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions,

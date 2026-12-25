@@ -51,7 +51,7 @@ only object is a constructor with count 1, which has room for one increment,
 and byte 0 of the fresh block of `lean_alloc_ctor` is writable and kept by
 `function_entry1`.
 
-Kept while `lake exe certify` proves `keepOpt` only at claim level (1)
+Kept while `lake exe certify` proves `keepOpt` only by compiler IR → C refinement
 (`keepOpt.certified.refines`, fragment `counted`): this module is the sole
 evidence for the reference count of the returned object in the final memory.
 -/

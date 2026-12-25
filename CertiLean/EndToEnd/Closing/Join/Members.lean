@@ -19,7 +19,7 @@ module `P`: the call runs in the model of the closed calls of `P` from every cal
 `Closing.Input.closedCallsRefineAt_links`.
 `Closing.Input.CalleeEntryReady.joinMembersRefines_header` is the same claim at the `let` check
 that the kernel evaluates (`joinStepCheck`, `ScalarPrefix.readCheck` or `JoinMemberCall.check`).
-Claim level (1), for every input, module, calls of members, shape context, claim context, list of
+Compiler IR → C refinement, for every input, module, calls of members, shape context, claim context, list of
 links, `let` check and body that the premises accept.
 -/
 
@@ -43,7 +43,7 @@ variable {input : Input} {shapes : ShapeContext}
 
 /--
 **The closing theorem of a body with join points, object `cases`, calls of links, field reads and
-calls of members (claim level 1).** For an input evaluated with the inline-closure header
+calls of members (compiler IR → C refinement).** For an input evaluated with the inline-closure header
 (`inline`) with the entry facts `CalleeEntryReady`, a list `links` of names and Clight functions
 with `Header.ExternLink` of each (`linked`), a module `P` of which no declaration is an extern of
 the source model (`notExtern`) and calls of members `members` of `P` over the top-half primitives
@@ -124,7 +124,7 @@ theorem CalleeEntryReady.joinMembersRefines_linked (ready : input.CalleeEntryRea
 
 /--
 **The closing theorem of a body with join points and calls of members, at the kernel's `let`
-check (claim level 1).** `CalleeEntryReady.joinMembersRefines_linked` at the `let` check
+check (compiler IR → C refinement).** `CalleeEntryReady.joinMembersRefines_linked` at the `let` check
 `joinStepCheck` at the profile of the inline header over the arities of `P` and a call table
 `module` over the lookup of `links`, or `ScalarPrefix.readCheck`, or `JoinMemberCall.check` at the
 same profile over the call table, shape signature and parameter claims of `members`: each

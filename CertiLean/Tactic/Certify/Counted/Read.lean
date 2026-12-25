@@ -273,7 +273,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
       where the statics `{staticsName}` are placed and the once cells `{cellsName}` are warm \
       (`Closing.TablesWarm`) and whose memory has the counts, over their stored values \
       (`Closing.tablesStored`), for every map `value` of values of the IR types of the cells \
-      (`Closing.WarmModuleCountedRefinesAt` from headroom 0 to headroom 0, claim level 1 under \
+      (`Closing.WarmModuleCountedRefinesAt` from headroom 0 to headroom 0, compiler IR → C refinement under \
       the premise `Closing.TablesWarm` and {Counted.premise})."
   costs := costs.push (refinesName, heartbeats)
   -- For a table of closure globals with boxed captures the initial heap supplies placement and counts.

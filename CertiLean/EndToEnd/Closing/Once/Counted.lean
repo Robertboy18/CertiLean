@@ -156,7 +156,7 @@ theorem CalleeEntryReady.countedCallsRefine_warmLinks (ready : input.CalleeEntry
 
 /--
 **The body of a declaration that reads statics and once cells, changes counts and calls header-table
-functions refines under its closed calls (claim level 1 under the premises `StaticValues.PlacedAt`,
+functions refines under its closed calls (compiler IR → C refinement under the premises `StaticValues.PlacedAt`,
 `OnceStatics.Warm` and `CountsReady 0` of the caller world).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list

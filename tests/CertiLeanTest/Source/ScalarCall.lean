@@ -8,7 +8,7 @@ import CertiLeanTest.EndToEnd.ToneOf.Execution
 import CertiLean.EndToEnd.Claim.ScalarCall
 
 /-!
-# Level 3 of scalar functions of a closed module from their closed summaries
+# Total correctness of scalar functions of a closed module from their closed summaries
 
 ## `flipLoop`, from the call knot
 
@@ -25,8 +25,8 @@ module `[declaration]`, `FlipLoop.closedPrimitives_callsRefine`, is `CallsRefine
 * `flipReadback`: the closed summaries of `[declaration]` answer the call of `flipLoop` on the
   bytes of `b` and `x` from the empty state with the byte of `flipLoop b x`, at fuel `2`, by `rfl`
   on each `b`;
-* `flipLoop_totalCorrect`: level (3) of `flipLoop` at its Lean definition in every runtime
-  interface, by `totalCorrect_of_closedSummaries`. Level (2) is its `partialCorrect`.
+* `flipLoop_totalCorrect`: total correctness of `flipLoop` at its Lean definition in every runtime
+  interface, by `totalCorrect_of_closedSummaries`. Partial correctness is its `partialCorrect`.
 
 ## `tone`, from the refinement of its body
 
@@ -36,7 +36,7 @@ words. `toneBodyRefines` is the refinement of its body under the closed calls of
 `ModuleCallRefines`), from the call knot `ToneOf.closedPrimitives_callsRefine` and
 `Source.closedCall_body`. `toneClosed`, `toneJoinsScoped`, `toneTyped` and `toneCasted` are the
 other premises, and `toneReadback` the readback equation of the declaration on each constructor,
-by `kernel_rfl`. `tone_totalCorrect`: level (3) of `tone` at its Lean definition in every runtime
+by `kernel_rfl`. `tone_totalCorrect`: total correctness of `tone` at its Lean definition in every runtime
 interface, on the byte `colorByte c` of the constructor index of `c`.
 
 ## Constructors with no runtime field
@@ -70,13 +70,13 @@ def flipArguments (a : Bool × UInt8) : List CertiLean.Runtime.Scalar :=
 def flipNames : List String := [function.definition.name]
 
 /-- The C function of `flipLoop` calls only itself and its parameters and locals avoid its name,
-by `kernel_rfl` (a helper for `flipClosed`, no claim level). -/
+by `kernel_rfl` (a helper for `flipClosed`, no compilation claim). -/
 theorem flipNames_check : namesClosedCheck checked [] flipNames = true := by
   kernel_rfl
 
 /-- The C function of `flipLoop` is closed under calls into itself in
 `clightModel checked runtime` with the Clight1 entry, with no external call, by
-`externalCallsClosed_of_names`: the `ExternalCallsClosed` premise of level (3). -/
+`externalCallsClosed_of_names`: the `ExternalCallsClosed` premise of total correctness. -/
 theorem flipClosed (runtime : Concrete.Runtime.Interface) :
     ClightSemantics.ExternalCallsClosed (clightModel checked runtime)
       (Clight1FunctionEntry checked runtime) (NamedFunctions checked flipNames) (fun _ => False)
@@ -115,12 +115,12 @@ def flipAnswer (b : Bool) (x : UInt8) : Option CertiLean.Runtime.Value :=
       CertiLean.Runtime.State.empty).map Prod.snd
 
 /-- On `false` the closed summaries answer the byte `x`, by `kernel_rfl` on the functions of `x`
-(a helper for `flipReadback`, no claim level). -/
+(a helper for `flipReadback`, no compilation claim). -/
 theorem flipAnswer_false : flipAnswer false = fun x => some (.scalar (.uint8 x)) := by
   kernel_rfl
 
 /-- On `true` the body calls itself on `false`, and the closed summaries answer the byte `x`, by
-`kernel_rfl` on the functions of `x` (a helper for `flipReadback`, no claim level). -/
+`kernel_rfl` on the functions of `x` (a helper for `flipReadback`, no compilation claim). -/
 theorem flipAnswer_true : flipAnswer true = fun x => some (.scalar (.uint8 x)) := by
   kernel_rfl
 
@@ -142,11 +142,11 @@ theorem flipReadback (a : Bool × UInt8) :
   · exact congrFun flipAnswer_false x
   · exact congrFun flipAnswer_true x
 
-/-- **Level (3) of `flipLoop` at Lean's spec, from its closed summaries.** For every runtime
+/-- **Total correctness of `flipLoop` at Lean's spec, from its closed summaries.** For every runtime
 interface, every execution of the C function of `flipLoop` from a call on the `int` words of the
 bytes of `b` and `x` at a call continuation ends, and every outcome at which it ends is the `int`
 word of `flipLoop b x`, by `totalCorrect_of_closedSummaries` with the call knot
-`closedPrimitives_callsRefine`, `flipClosed` and `flipReadback`. Level (2) is its
+`closedPrimitives_callsRefine`, `flipClosed` and `flipReadback`. Partial correctness is its
 `partialCorrect`. -/
 theorem flipLoop_totalCorrect (runtime : Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem checked runtime lowered.function)
@@ -205,7 +205,7 @@ theorem toneBodyRefines (runtime : Concrete.Runtime.Interface) :
 def toneNames : List String := [toneDefinition.name]
 
 /-- The C function of `tone` makes no call and its parameters and locals avoid its name, by
-`kernel_rfl` (a helper for `toneClosed`, no claim level). -/
+`kernel_rfl` (a helper for `toneClosed`, no compilation claim). -/
 theorem toneNames_check : namesClosedCheck checked [] toneNames = true := by
   kernel_rfl
 
@@ -262,7 +262,7 @@ theorem toneReadback (c : Color) :
   refine ⟨0, ?_⟩
   cases c <;> kernel_rfl
 
-/-- **Level (3) of `tone` at Lean's spec, from the refinement of its body.** For every runtime
+/-- **Total correctness of `tone` at Lean's spec, from the refinement of its body.** For every runtime
 interface, every execution of the C function of `tone` from a call on the `int` word of the byte
 `colorByte c` at a call continuation ends, and every outcome at which it ends is the `int` word
 `tone c`, by `totalCorrect_of_closedBody` with `toneBodyRefines`, `toneClosed` and

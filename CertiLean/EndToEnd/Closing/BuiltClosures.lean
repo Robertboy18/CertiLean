@@ -31,7 +31,7 @@ The derivation is by induction on the depth of the nesting of closure calls:
   that the module partially applies but does not have as members (`outside`) as a premise of its own
   (`BuiltClosuresRun`).
 
-The results hold for every program, base runtime with one trace, module and depth. Claim level (1).
+The results hold for every program, base runtime with one trace, module and depth. Compiler IR → C refinement.
 -/
 
 namespace CertiLean.EndToEnd.Closing
@@ -111,7 +111,7 @@ theorem calleesRun_nestedCallsAt
 end Calls
 
 /-- **A module whose bodies apply closures and build closures of its own functions refines, at every
-nesting depth of closure calls (claim level 1).** `moduleEntryMatchedRefinesAt` with the calls of
+nesting depth of closure calls (compiler IR → C refinement).** `moduleEntryMatchedRefinesAt` with the calls of
 closures at depth `depth` (`nestedCalls`) over the runtime with `depth` layers
 (`closureRuntime program base depth`): the runs of the functions `built` that the module partially
 applies itself come from the certificates of the members (`calleesRun_nestedCallsAt`), and the only

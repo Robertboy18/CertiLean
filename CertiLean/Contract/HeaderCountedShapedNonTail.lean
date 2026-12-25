@@ -21,7 +21,7 @@ and maps every other name as the contract route does (`Closing.Input.contractFun
 * `Closing.Input.closedCallsRefineAt_contractModuleFunctions`: the closed calls of the declaration
   at names other than its own refine at that map under every predicate under which the primitive
   calls of the contract route refine;
-* `Closing.Input.CalleeEntryReady.headerContractShapedCallRefines_mapped`: the claim (claim level 1
+* `Closing.Input.CalleeEntryReady.headerContractShapedCallRefines_mapped`: the claim (compiler IR → C refinement
   under the contract scope) of a self tail recursive body with non-tail self calls whose witness
   passes `BodyModule.validateCountedShapedWith true` with the leaf check `ContractLine.checkCounted`
   at a function map that takes the declaration's name to the input's function;
@@ -103,7 +103,7 @@ theorem closedCallsRefineAt_contractModuleFunctions
 /--
 **The contract claim of a counted self tail recursive body with non-tail self calls, at the
 inline-closure header, at a function map that takes the declaration's name to the input's
-function (claim level 1 under the contract scope).**
+function (compiler IR → C refinement under the contract scope).**
 
 For an input evaluated with the inline-closure header (`inline`) and a function map `functions`
 that takes the declaration's name to `input.function` (`mapped`) and at whose other names the
@@ -178,7 +178,7 @@ theorem CalleeEntryReady.headerContractShapedCallRefines_mapped (ready : input.C
 
 /--
 **The contract claim of a counted self tail recursive body with non-tail self calls, at the
-inline-closure header (claim level 1 under the contract scope).**
+inline-closure header (compiler IR → C refinement under the contract scope).**
 
 `CalleeEntryReady.headerContractShapedCallRefines_mapped` at the function map
 `input.contractModuleFunctions [input] links selection false intIds` of the module of the one

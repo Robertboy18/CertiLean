@@ -147,7 +147,7 @@ an `Int` in an object position, so these have no `GroundLayout` instance.
 When the type has no instance (a user structure without one, ...) or `x` has universe parameters,
 there is no `x.certified.groundLayout`: that `V` is the layout of the value of the Lean term `x` is
 not stated, and `x.certified.groundSource` is the claim on the value. Ground results are reported in
-their own column and are not counted at level (3).
+their own column and are not counted with total correctness.
 
 A constant that has an `[init]` attribute has no ground claim: the reader reads no value for it,
 and `certify_ground` fails with that reason. A byte array constant (`lean_sarray_object`) has

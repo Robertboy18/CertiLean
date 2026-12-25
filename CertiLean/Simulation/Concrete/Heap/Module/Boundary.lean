@@ -44,7 +44,7 @@ The closed calls of a `CountedModule` keep the shapes of the caller's heap, and 
   `Source.Claim.clightRun`, with a result value related to the closed call's result
   (`CountedModule.countedCallReturns`).
 
-Claim level (1): the source calls are the closed calls of `Source.closedCall` over
+Compiler IR → C refinement: the source calls are the closed calls of `Source.closedCall` over
 `Runtime.model primitives`.
 -/
 
@@ -157,7 +157,7 @@ theorem CountedCallRunReady.returnShaped
         unclaimed nextShaped
 
 /--
-**The closed calls of a counted module keep shapes (claim level 1).**
+**The closed calls of a counted module keep shapes (compiler IR → C refinement).**
 
 For a counted module `P` over `primitives` with signatures `signatures` (`CountedModule`), every
 closed call of `P` over `primitives.call` of a name with a signature, on arguments that meet its
@@ -225,7 +225,7 @@ theorem CountedModule.callsKeepShapes
     exact ⟨kept, bodyBelow⟩
 
 /--
-**The heap boundary through a closed call of a counted module (claim level 1).**
+**The heap boundary through a closed call of a counted module (compiler IR → C refinement).**
 
 For a counted module `P` over `primitives` with signatures `signatures` (`CountedModule`), every
 closed call of `P` over `primitives.call` of a name with the signature `signature`, with
@@ -327,7 +327,7 @@ theorem CountedModule.heapBoundary_of_closedCall
           entryBelow execution)
 
 /--
-**A counted module called on placed arguments (claim level 1).** For a counted module `P` over
+**A counted module called on placed arguments (compiler IR → C refinement).** For a counted module `P` over
 `primitives` with signatures `signatures` (`CountedModule`), a name with the signature
 `signature`, arguments placed by a heap image (`ImageArguments`) in an initial memory
 `initialMemory`, and a headroom with `1 + (headroom + signature.cost) < 2 ^ 31`: some world carries
@@ -453,7 +453,7 @@ abbrev HeapCallReturns (program : CheckedProgram) (runtime : Runtime.Interface)
 
 /--
 **Counted call returns on placed arguments return at the top level, from the arguments at the
-parameters that `drop` does not mark (claim level 1).** For arguments placed by a heap image
+parameters that `drop` does not mark (compiler IR → C refinement).** For arguments placed by a heap image
 (`ImageArguments`), parameters `parameters`, every initial memory `initialMemory` and every
 headroom with `1 + (headroom + cost) < 2 ^ 31`, when every source call `called` from the source
 state of the image is a `CountedClightCallReturn` of `function` from `headroom + cost` on the
@@ -493,7 +493,7 @@ theorem CountedClightCallReturn.returning_of_presentImageArguments
     (related.presentEntries drop parameters) casted
 
 /--
-**Counted call returns on placed arguments return at the top level (claim level 1).** For
+**Counted call returns on placed arguments return at the top level (compiler IR → C refinement).** For
 arguments placed by a heap image (`ImageArguments`), every initial memory `initialMemory` and every
 headroom with `1 + (headroom + cost) < 2 ^ 31`, when every source call `called` from the source
 state of the image on the source arguments is a `CountedClightCallReturn` of `function` from
@@ -521,7 +521,7 @@ theorem CountedClightCallReturn.returning_of_imageArguments
     initialMemory room run casted
 
 /--
-**A counted module called on placed arguments returns at the top level (claim level 1).** For a
+**A counted module called on placed arguments returns at the top level (compiler IR → C refinement).** For a
 counted module `P` over `primitives` with signatures `signatures` (`CountedModule`), a name with
 the signature `signature`, arguments placed by a heap image (`ImageArguments`) in an initial memory
 `initialMemory`, and a headroom with `1 + (headroom + signature.cost) < 2 ^ 31`: some world carries

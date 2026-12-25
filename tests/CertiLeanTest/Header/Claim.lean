@@ -8,11 +8,11 @@ import CertiLean.Contract.Rows.Claim
 import CertiLean.Contract.Rows.Table
 
 /-!
-# Tests for level 3 of the header functions
+# Tests for total correctness of the header functions
 
-Level (3) at Clight for header functions by `totalCorrect_of_computes`: three instances stated by
+Lean source → C correctness for header functions by `totalCorrect_of_computes`: three instances stated by
 hand with the result encodings of `uint32_t`, `uint8_t` Booleans and `uint64_t`, and, for every
-row registered by `@[header_row]`, the level-(3) theorem that `Row.totalCorrect` builds, added to
+row registered by `@[header_row]`, the total correctness theorem that `Row.totalCorrect` builds, added to
 the environment (so checked by the kernel) and counted. The negative test: `Row.totalCorrect`
 rejects a theorem that is not a `Computes` statement.
 -/

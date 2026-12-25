@@ -32,7 +32,7 @@ carries the counted call facts over, for every program, runtime and set of added
   `ClosureApplicationRuntimeLayer.extend program base`, whose `lean_apply_n` rules run the closure's
   code over `base`.
 
-All results are operational refinement statements (claim level (1)), with no premise beyond the
+All results are operational refinement statements (compiler IR → C refinement), with no premise beyond the
 run or the refinement over `runtime`.
 -/
 

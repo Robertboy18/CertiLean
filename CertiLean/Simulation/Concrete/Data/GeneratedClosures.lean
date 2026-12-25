@@ -27,7 +27,7 @@ partial application emits (`EmitC.Direct.emitPartialApplication`):
 * `GeneratedRuntime.externalsFunctional_closures`: under `ExcludesOn base` and
   `ExcludesClosuresOn base`, the calls of `Payload` and of `ClosurePayload` in
   `clightModel program' (GeneratedRuntime base program ids)` are functional
-  (`ClightSemantics.ExternalsFunctional`), the premise of level (3)
+  (`ClightSemantics.ExternalsFunctional`), the premise of total correctness
   (`totalCorrect_of_externalCallsClosed_values`) for a body that allocates closures;
 * `EndToEnd.excludesClosuresOn_empty`, `EndToEnd.externalsFunctional_dispatcher_closures`: the
   instance of `ExcludesClosuresOn` at `Runtime.Interface.empty`, the base of
@@ -64,7 +64,7 @@ program:
 The rules are stratified (a callee runs in `clightModel program base`, which has no rule for
 `lean_apply_n`).
 
-Claim level: facts of the runtime model, no claim about a source function.
+Proof scope: facts of the runtime model, no claim about a source function.
 -/
 
 namespace CertiLean.CompCert.V318.ClightSemantics
@@ -77,7 +77,7 @@ variable {model : Model} {functionEntry : FunctionEntry model} {S : Clight.Funct
 `ExternalCallsState` with the bottom `stop` that both return to `stop` have the same traces,
 returned value and final memory: each step is unique (`ExternalCallsState.step_unique`), the
 states stay in `ExternalCallsState` (`ExternalCallsState.step`), and a state that returns to
-`stop` has no step (a fact of the Clight semantics, no claim level). -/
+`stop` has no step (a fact of the Clight semantics, no compilation claim). -/
 theorem ExternalCallsState.steps_returning_unique (hmodel : StepFunctional model functionEntry)
     (closed : ExternalCallsClosed model functionEntry S E callee)
     (functional : ExternalsFunctional model E) {state : State model}
@@ -199,7 +199,7 @@ result and final memory: the allocation returns `memory.nextBlock` and its memor
 `closureAllocationMemory` of the function pointer, the arity and the fixed count, which it reads
 from `UInt32` arguments below `UInt32.size` (`arity < UInt32.size`, `numFixed < arity`); the setter
 stores at the block and index of its arguments, the index below `numFixed < 2 ^ 16` (a
-runtime-model fact, no claim level). -/
+runtime-model fact, no compilation claim). -/
 theorem ClosureRuntimeLayer.Call.functional {base : Runtime.Interface}
     {external : Clight.ExternalFunction} {arguments : List Value} {memory : Memory.State}
     {trace trace' : base.Trace} {result result' : Value} {finalMemory finalMemory' : Memory.State}
@@ -280,7 +280,7 @@ callee and arguments from the closure block, the increments of the shared rule a
 (`FixedIncrements.functional`), the free of the closure block and `lean_dec_ref`
 (`DecRefRuntimeLayer.Release.functional`) are functions, and the callee's runs from its calling
 state to `stop` agree (`ClightSemantics.ExternalCallsState.steps_returning_unique`; a runtime-model
-fact, no claim level). -/
+fact, no compilation claim). -/
 theorem ClosureApplicationRuntimeLayer.Call.functional
     (closed : ClightSemantics.ExternalCallsClosed (clightModel program base)
       (Laws.Clight1FunctionEntry program base) S E callee)
@@ -399,7 +399,7 @@ end Application
 namespace GeneratedRuntime
 
 /-- The external functions of the closure layer of the generated runtime: `lean_alloc_closure`
-and `lean_closure_set` (a definition of the runtime model, no claim level). -/
+and `lean_closure_set` (a definition of the runtime model, no compilation claim). -/
 def ClosurePayload (external : Clight.ExternalFunction) : Prop :=
   external = ClosureRuntimeLayer.allocationExternal LP64ClightContext.context ∨
     external = ClosureRuntimeLayer.setterExternal LP64ClightContext.context
@@ -512,8 +512,8 @@ private theorem closure_call (excludes : ExcludesClosuresOn base)
 `clightModel program' (GeneratedRuntime base program ids)`, two calls of an external function of
 `Payload` or of `ClosurePayload` (`lean_alloc_closure`, `lean_closure_set`) on the same arguments
 and memory have the same trace, result and final memory, when `base` has no transition for either
-(`ExcludesOn`, `ExcludesClosuresOn`): the `ExternalsFunctional` premise of level (3) for a body
-that allocates closures (a runtime-model fact, no claim level). -/
+(`ExcludesOn`, `ExcludesClosuresOn`): the `ExternalsFunctional` premise of total correctness for a body
+that allocates closures (a runtime-model fact, no compilation claim). -/
 theorem externalsFunctional_closures {program' : CheckedProgram} (excludes : ExcludesOn base)
     (closures : ExcludesClosuresOn base) :
     ClightSemantics.ExternalsFunctional (clightModel program' (GeneratedRuntime base program ids))
@@ -600,8 +600,8 @@ theorem excludesClosuresOn_empty : GeneratedRuntime.ExcludesClosuresOn Runtime.I
 `clightModel program' (dispatcher program)`, two calls of an external function of
 `GeneratedRuntime.Payload` or of `GeneratedRuntime.ClosurePayload` (`lean_alloc_closure`,
 `lean_closure_set`) on the same arguments and memory have the same trace, result and final memory:
-the `ExternalsFunctional` premise of level (3) for a body that allocates closures (a runtime-model
-fact, no claim level). -/
+the `ExternalsFunctional` premise of total correctness for a body that allocates closures (a runtime-model
+fact, no compilation claim). -/
 theorem externalsFunctional_dispatcher_closures (program' program : CheckedProgram) :
     ClightSemantics.ExternalsFunctional (clightModel program' (dispatcher program))
       (fun external =>

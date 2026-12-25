@@ -15,7 +15,7 @@ import CertiLean.Contract.Rows.Inline.Row
 
 An `@[extern]` function `f` has no C body of its own: the C code of its callers calls its C
 function `symbol`, and when `symbol` is a `static inline` function of `lean.h` each compiled caller
-links that body. `headerRoute? f` certifies `f` at level (3) from the header row of `f` and
+links that body. `headerRoute? f` certifies `f` with total correctness from the header row of `f` and
 `symbol` (`Header.headerTheorem?`, the rows registered by `@[header_row]` in the modules
 recognized by `isHeaderRow`), one lookup over the whole table, the same for every row:
 
@@ -36,14 +36,14 @@ the kernel and the three standard axioms is that the Clight body of the row is t
 naming the missing row (`noRowReason`); a function with `@[implemented_by]` beside `@[extern]` is
 left to the other phases. The route covers every row of the table, not one function.
 
-A function with no `@[header_row]` row but a level-(3) row (`@[header_total]`,
+A function with no `@[header_row]` row but a total correctness row (`@[header_total]`,
 `Contract.Rows.Claim`, `totalRowOf?`), whose arguments and result relations represent (the
 `double`s of `lean_float_add`, `Tactic.Header.LeanFloat`), gets `f.certified.total` alone, the row's
 statement at `f` (`totalRowRoute`), with the same fragment and trusted transcription and the
 certificate kind `total`: there is no `f.certified.computes`.
 
 A function with neither row and a row of `Tactic.Header.Inline` (`inlineClaim?`) gets
-`f.certified.refines` (`inlineRoute`), level (1): the call of the body on values that represent the
+`f.certified.refines` (`inlineRoute`), compiler IR → C refinement: the call of the body on values that represent the
 arguments of a source step of `f` returns a value that represents its result. Such a row serves a
 body that calls functions of the runtime, and a function that Lean defines as `opaque`. The
 theorem has the contracts of the functions that the body calls as premises, those of the data layers
@@ -85,7 +85,7 @@ def rowOf? (lookup : Name → String → CoreM (Option Name)) (f : Name) :
 def headerRowOf? (f : Name) : CoreM (Option (String × Name)) :=
   rowOf? Header.headerTheorem? f
 
-/-- The level-(3) header row of the `@[extern]` function `f` that a header table module
+/-- The total correctness header row of the `@[extern]` function `f` that a header table module
 registers (`@[header_total]`, `Contract.Rows.Claim`): its C function and theorem, `none` when `f`
 has no C function or no such row. -/
 def totalRowOf? (f : Name) : CoreM (Option (String × Name)) :=
@@ -95,7 +95,7 @@ def totalRowOf? (f : Name) : CoreM (Option (String × Name)) :=
 def hasPlatformPremise (type : Expr) : MetaM Bool :=
   forallTelescope type fun xs _ => xs.anyM fun x => return Header.isPlatformPremise (← inferType x)
 
-/-- The scope of the level-(3) theorem of the row `computes`: every runtime interface, a scalar per
+/-- The scope of the total correctness theorem of the row `computes`: every runtime interface, a scalar per
 argument value (the explicit binders that are not proofs and do not occur in the program, the
 runtime interface and the function of the `Computes` conclusion, as in `Header.Row.totalCorrect`)
 and a scalar result. -/
@@ -108,7 +108,7 @@ def headerScope (computes : Name) : MetaM TotalScope := do
         !fixed.any (·.containsFVar x.fvarId!)
     return { runtime := .every, inputs := values.toList.map fun _ => .scalar, output := .scalar }
 
-/-- The representation of a value of `type` in a level-(3) header row: a `Float` by the bits of a
+/-- The representation of a value of `type` in a total correctness header row: a `Float` by the bits of a
 `double` (the relations of `Tactic.Header.LeanFloat`) and a `Float32` by the bits of a `float`
 (those of `Tactic.Header.LeanFloat32`); no other type has such a row. -/
 def totalRowRepresentation (type : Expr) : MetaM TotalRepresentation := do
@@ -117,7 +117,7 @@ def totalRowRepresentation (type : Expr) : MetaM TotalRepresentation := do
   if type.isConstOf ``Float32 then return .float32
   throwError "no level-(3) header row represents a value of {type}"
 
-/-- The scope of the level-(3) theorem of a row of `f`: every runtime interface, and the
+/-- The scope of the total correctness theorem of a row of `f`: every runtime interface, and the
 representation (`totalRowRepresentation`) of each explicit argument of `f` and of its result. -/
 def totalRowScope (f : Name) : MetaM TotalScope := do
   forallTelescopeReducing (← getConstInfo f).type fun xs result => do
@@ -126,7 +126,7 @@ def totalRowScope (f : Name) : MetaM TotalScope := do
              inputs := ← explicit.toList.mapM fun x => do totalRowRepresentation (← inferType x),
              output := ← totalRowRepresentation result }
 
-/-- H for a level-(3) header row `row` of `f` and `symbol` (`totalRowOf?`): the certificate
+/-- H for a total correctness header row `row` of `f` and `symbol` (`totalRowOf?`): the certificate
 `f.certified.total`, the statement of `row` with its function written as `f`
 (`Header.totalRowStatement`), proved by `row`, after the audit of its axioms. It is the principal
 certificate as well (kind `total`): there is no `Computes` statement of one value. -/
@@ -142,9 +142,9 @@ def totalRowRoute (f : Name) (symbol : String) (row : Name) : DecisionM (Option 
       " Under `System.Platform.numBits = 64`: for 64-bit targets only." else ""
   let kernel ← inPhase "K (kernel)" do
     addTheorem total type (mkConst row (info.levelParams.map mkLevelParam))
-      s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) of \
+      s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) of \
         the Clight body of `{symbol}`, the C function of `{f}`, for arguments and results that \
-        the relations of the level-(3) header row `{row}` represent: every execution from a call \
+        the relations of the Lean source → C header row `{row}` represent: every execution from a call \
         on Clight values that represent the arguments, from every memory, ends, and ends with a \
         Clight value that represents `{f}` applied to them.{platform} \
         Trusted: {headerTrusted symbol}."
@@ -213,7 +213,7 @@ def tieSentence (env : Environment) (statement : Expr) : String :=
 
 /-- H for a row of `Tactic.Header.Inline` of `f` (`inlineClaim?`): the certificate
 `f.certified.refines`, the claim that the body of the C function implements the source step of `f`,
-after the audit of its axioms. There is no level (3): the claim relates the call to the source step
+after the audit of its axioms. There is no total correctness: the claim relates the call to the source step
 of `f` and not to a Lean definition. -/
 def inlineRoute (f : Name) (found : Header.Inline.Found) : DecisionM (Option Certified) := do
   let refines := f ++ `certified ++ `refines
@@ -223,7 +223,7 @@ def inlineRoute (f : Name) (found : Header.Inline.Found) : DecisionM (Option Cer
   let some row ← inPhase "R (record)" (headerRow? f) | return none
   let kernel ← inPhase "K (kernel)" do
     addTheorem refines found.statement found.proof
-      s!"**Level 1 at Clight** (`Tactic.Header.Inline.Refines`) of the Clight body of \
+      s!"**Compiler IR → C refinement** (`Tactic.Header.Inline.Refines`) of the Clight body of \
         `{row.symbol}`, the C function of `{f}`: in every program that defines the body and what it \
         calls as `lean.h` does, a call on values that represent the arguments of a source step of \
         `{f}` returns a value that represents its result.\
@@ -256,7 +256,7 @@ def inlineRoute (f : Name) (found : Header.Inline.Found) : DecisionM (Option Cer
 /-- H: the header route for `f` (module docstring): `none` when `f` has no C function or also has
 `@[implemented_by]`; a rejection in R naming the missing row when `f` has no row; at a header row
 (`headerRowOf?`) the certificate `f.certified.computes` (kind `computes`) with
-`f.certified.total`, after the audit of their axioms; otherwise, at a level-(3) row
+`f.certified.total`, after the audit of their axioms; otherwise, at a total correctness row
 (`totalRowOf?`), the certificate `f.certified.total` alone (kind `total`, `totalRowRoute`), and at a
 row of `Tactic.Header.Inline` the certificate `f.certified.refines` (`inlineRoute`). -/
 def headerRoute? (f : Name) : DecisionM (Option Certified) := do
@@ -290,7 +290,7 @@ def headerRoute? (f : Name) : DecisionM (Option Certified) := do
   let (type, value) ← inPhase "K (kernel)" (Header.Row.totalCorrect { function := f, symbol, computes })
   let totalKernel ← inPhase "K (kernel)" do
     addTheorem total type value
-      s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) of \
+      s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) of \
         the Clight body of `{symbol}`, the C function of `{f}`: every execution from a call on the \
         Clight values of the arguments, from every memory, ends, and ends with the Clight value of \
         `{f}` applied to them. From `{computes}` by `Tactic.Header.totalCorrect_of_computes`.\

@@ -30,7 +30,7 @@ once read.
 The reads are `ScalarColdRead.located` from the frame of the blocks they keep
 (`ScalarColdRead.keptBlocks`) to that of the caller under the join environment of `joins`, the
 joins are `LocatedRecursiveWith.joinPoints` before them, and the call is
-`CalleeEntryReady.joinStepsCallReturn` with that head. Claim level (1) under the premises
+`CalleeEntryReady.joinStepsCallReturn` with that head. Compiler IR → C refinement under the premises
 `OnceStatics.ColdOrWarm` of the caller world and `OnceInitRefines` of each initializer, for every
 declaration, profile, call table, list of leading joins, list of reads and value of the cells of
 its IR types.
@@ -55,7 +55,7 @@ variable {input : Input}
 
 /--
 **A body with join points and calls after scalar once reads refines under its closed calls from
-every caller world whose cells are cold or warm (claim level 1 under the premises
+every caller world whose cells are cold or warm (compiler IR → C refinement under the premises
 `OnceStatics.ColdOrWarm` of the caller world and `OnceInitRefines` of each initializer).**
 
 For an input whose `CalleeEntryReady` holds, a list `links` of extern names with Clight functions

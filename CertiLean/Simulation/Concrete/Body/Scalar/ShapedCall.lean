@@ -26,7 +26,7 @@ source state and memory satisfy the premise. `ScalarShapedReady` is the instance
 * `lower_scalarHeapCallRun`: every terminating run of a body certified by `ScalarShapedReadyWith`,
   in the closed calls of its module, is such a call run.
 * `ScalarShapedCallRefinesWith … counted P …` is the claim in the closed calls of a module `P`
-  (claim level 1), and `ScalarShapedCallRefines` its instance at `false`;
+  (compiler IR → C refinement), and `ScalarShapedCallRefines` its instance at `false`;
   `ScalarShapedReady.scalarShapedCallRefines` proves it at every module `P` with the empty call
   table (the body's own module `[callee.declaration]` is one instance), and
   `ScalarShapedReady.moduleCallRefines` over a module of ready callees.
@@ -176,7 +176,7 @@ theorem ReadyCallRun.of_scalarHeapRecursive
 
 /--
 **A body with scalar and `size_t` field reads over a module whose callees are ready (claim
-level 1).**
+compiler IR → C refinement).**
 
 Under the premises of `lower_refines_of_callsRefine` (the checked program `program` assembled from
 `certified`, every declaration of the module `P` a `ReadyCallee` of `functions` over the primitives
@@ -328,7 +328,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 
 /--
 **The call of a generated function whose body with scalar and `size_t` field reads is certified
-for a module, in the model of its closed calls (claim level 1).** When the body of `callee` is
+for a module, in the model of its closed calls (compiler IR → C refinement).** When the body of `callee` is
 certified by `ScalarShapedReadyWith … counted` for the module `P` over `primitives` with the partial
 applications at the arities of `P` and the call table `functions` (`ready`),
 the closed calls of the module refine over `functions` from all the arguments and from the
@@ -389,7 +389,7 @@ theorem closedCallRun
     (FieldInvariant.bindParams_enter shaped claimed below bound) execution
 
 /--
-**The claim of a call-free body with scalar and `size_t` field reads (claim level 1).** A body of
+**The claim of a call-free body with scalar and `size_t` field reads (compiler IR → C refinement).** A body of
 the generated function `callee` certified by `ScalarShapedReadyWith … counted` for a module `P` with
 the empty call table (`ready`) refines in the model of the closed calls of `P`:
 `ScalarShapedCallRefinesWith … counted` of `callee.lowered.function` at `P`, by `closedCallRun`. At
@@ -414,7 +414,7 @@ theorem scalarShapedCallRefines
 
 /--
 **The claim of a body with scalar and `size_t` field reads over a module of ready callees (claim
-level 1).** Let every declaration of the module `P` be a `ReadyCallee` of `functions` over
+compiler IR → C refinement).** Let every declaration of the module `P` be a `ReadyCallee` of `functions` over
 `primitives` with the partial applications at the arities of `P` (`callees`), and the calls of
 `primitives` refine (`primitiveRuns`). When the body of the generated function `callee` is
 certified by `ScalarShapedReadyWith … counted` over the same module (`ready`),

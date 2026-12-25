@@ -78,7 +78,7 @@ def bodyClaim (stated : Stated) (ready : BodyReady) (progress : Progress) : Deci
     kernelHeartbeats := kernelHeartbeats.push ("body_ready", kernel.heartbeats)
     push (← StepCost.since mark "body_ready" [bodyReadyName] kernel)
     mark ← Mark.now
-    -- The contract route: `ContractCallRefines`, claim level 1 under the contract scope (the
+    -- The contract route: `ContractCallRefines`, compiler IR → C refinement under the contract scope (the
     -- fragment `contract`, its own sub-column of the scoreboard).
     if let some (staticsE, statics, headerCalls?) := groundStatics? then
       -- The claims at the initial memory of the program or from every caller world that places
@@ -98,7 +98,7 @@ def bodyClaim (stated : Stated) (ready : BodyReady) (progress : Progress) : Deci
           mark ← Mark.now
       totalReason? := some reason
     else if let some (names, kernel, cold, staticsName?, counted) := onceRead? then
-      -- The once route: its claim, `OnceCallRefines`, was added with its body (level 1 under the
+      -- The once route: its claim, `OnceCallRefines`, was added with its body (compiler IR → C refinement under the
       -- premise `OnceStatics.Warm` of the caller world; `WarmCallRefines` under
       -- `StaticValues.Placed` too at the ground statics `staticsName?`, `StaticValues.PlacedAt`
       -- when one has a scalar IR type), and at scalar once reads

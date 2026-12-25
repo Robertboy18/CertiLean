@@ -45,7 +45,7 @@ open CertiLean.EmitC.SemanticBridge
 open CertiLean.EmitC.Simulation
 
 /--
-**The top-level counted call of a callee whose body may declare join points (claim level (1)).**
+**The top-level counted call of a callee whose body may declare join points (compiler IR → C refinement).**
 
 Let `callee` be a callee whose body `callee.code` has a counted simulation called with `stop` from
 `headroom` to `finalHeadroom` and the fact `fact` (`CountedReturnRecursive`) with lexical entries
@@ -129,7 +129,7 @@ theorem CountedClightCallReturn.of_entries
 
 /--
 **The top-level counted call of a callee whose body may declare join points, from the arguments
-that are not void (claim level (1)).** Let `callee` be a callee whose body `callee.code` has a
+that are not void (compiler IR → C refinement).** Let `callee` be a callee whose body `callee.code` has a
 counted simulation called with `stop` from `headroom` to `finalHeadroom` and the fact `fact`
 (`CountedReturnRecursive`) with lexical entries anchored at the parameters of the callee that are
 not void and its body, for every entry locals, root world, `reserved` blocks, root memory and

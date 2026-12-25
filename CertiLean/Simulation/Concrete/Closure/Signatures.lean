@@ -39,7 +39,7 @@ module:
   sends each such name to such a callee.
 
 All results hold for every program, runtime, module, function map, closure map and code map.
-Claim level (1).
+Compiler IR → C refinement.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -70,7 +70,7 @@ bodies apply closures, `callees`, next to the counted ones, `signatures`:
   `lean_apply_n` at `code` and headroom 0 (`applications`) and returns an object
   (`resultsObjects`).
 
-A definition of the interface, no claim level.
+A definition of the interface, no compilation claim.
 -/
 structure ClosureSignaturesAt
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -247,7 +247,7 @@ theorem closureCallsRefineTo
             execution)⟩
 
 /--
-**The closed calls of a module whose callees apply closures refine (claim level 1).**
+**The closed calls of a module whose callees apply closures refine (compiler IR → C refinement).**
 
 For the callees of `ClosureSignaturesAt`, when every primitive call at the name of a declaration
 of `P` is at declarations without void parameters (`nonvoid`), the typed closed calls of the module

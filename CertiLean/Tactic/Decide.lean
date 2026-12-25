@@ -29,14 +29,14 @@ A share of `0` skips both source decisions and requires certified C code.
 
 **The run route.** The decision function `g` of `p` takes the fixed-width integer
 literals of `p` as parameters (`Decide.runProof`): `g xs := decide (P xs)` with `P lits` equal to
-`p` as terms. `certify` states level (3) for `g` over every input, and the kernel checks a run of
+`p` as terms. `certify` states total correctness for `g` over every input, and the kernel checks a run of
 the C function of `g` on the literals of `p` (`Replay.checkRounds … = some (f, out true)`).
 `EndToEnd.Replay.of_checkRounds` gives `p`. The kernel evaluates the Clight program and unfolds
 `g` once; it does not evaluate `decide p`.
 
 A run that returns `false` refutes `p`, and the tactic fails.
 
-**The kernel route.** When `p` has no such literal, `g` has no level-3 claim, or the run fails
+**The kernel route.** When `p` has no such literal, `g` has no total correctness claim, or the run fails
 (stuck, out of rounds or heartbeats, no Boolean result, rejected by the kernel), the tactic says
 why with `+verbose` and
 
@@ -46,7 +46,7 @@ why with `+verbose` and
    closed-term extraction off (`compiler.extract_closed false`), so that the recorded impure LCNF
    body, the C file and its Clight program compute `decide p` in the body of the root instead of
    reading a `_closed` constant that the module initializer computes;
-2. requests a level-(3) claim `root.certified.total` from `Tactic.Certify.certifyDeclaration`,
+2. requests a total correctness claim `root.certified.total` from `Tactic.Certify.certifyDeclaration`,
    the entry behind `certilean` and the executable `certify`, trying checked Clight replay
    (`replayRoot?`) first when the root and a separate callee both allocate closures, and
    otherwise when the ordinary routes give no total claim;
@@ -94,7 +94,7 @@ follows the lowered Clight body node by node, with the `Computes` theorems
 `root.certified.callee.g.computes` of the callees and the theorems of the header rows
 (`lean_uint8_dec_eq`, `lean_uint32_mul`, ...) at the call nodes; the kernel checks its premises by
 `Eq.refl`, evaluating the Lean functions of the callees and of the rows on the arguments the body
-passes. The same builder serves a root whose level-(3) claim is the call route's while its
+passes. The same builder serves a root whose total correctness claim is the call route's while its
 refinement is of a route with no observation builder of its own, such as the contract module
 route's for a root whose callees compare `Nat`s at the dispatcher (`callsObservation`).
 
@@ -125,7 +125,7 @@ and the impure signature of `g` is the one that its module stores; otherwise the
 unchanged and the rejection of the root says why `g` is not linked. The recording of the root and
 its C file then define `g`, and `certify` certifies `g` with the root as a function of the C file
 (on the call route, by its `Computes` theorem `root.certified.callee.g.computes` at the call nodes).
-So the level-(3) claim is about the C file of the root with the bodies of the linked functions that
+So the total correctness claim is about the C file of the root with the bodies of the linked functions that
 the passes after `saveMono` of the current environment compute from the mono-phase declarations that
 their modules store. No check compares these bodies with the impure bodies or the C code that the
 module of `g` compiled (an `.olean` stores no impure body, and a `@[cpass]` declaration can change
@@ -172,7 +172,7 @@ def rootCallees (root : Name) : TermElabM (Array Name) := do
 
 /-- What `certifyDeclaration` decides for each function `callee` of `callees` on its own, one text
 per function: the phase and reason of its rejection, or the route (`Certified.fragment`) that
-certifies it and its level-(3) claim or the reason it states none. The declarations that
+certifies it and its total correctness claim or the reason it states none. The declarations that
 `certifyDeclaration` adds for the functions are discarded. -/
 def calleeVerdicts (callees : Array Name) : TermElabM (Array String) :=
   callees.mapM fun callee => withoutModifyingEnv do
@@ -267,7 +267,7 @@ private def withoutHeartbeatsSince (start : Nat) (x : TermElabM α) : TermElabM 
   let skipped := (← IO.getNumHeartbeats) - start
   withTheReader Core.Context (fun c => { c with initHeartbeats := c.initHeartbeats + skipped }) x
 
-/-- Why `certify` gives the root `root` no level-(3) claim: the phase and reason of its rejection
+/-- Why `certify` gives the root `root` no total correctness claim: the phase and reason of its rejection
 (cut by `brief`) and, with `verbose`, when the rejection is in G (residual) without a residual
 statement, `calleeVerdicts` of `rootCallees root`, and why each function of `unlinked` (the
 compiled functions of other modules that the root calls and that `linkCallees` did not link) is
@@ -289,8 +289,8 @@ private def explainRejection (root : Name) (unlinked : Array (Name × String))
       {"; ".intercalate (unlinked.toList.map fun (g, reason) => s!"{g} ({reason})")}"
   return m!"{head}{callees}{others}"
 
-/-- The refinement, the level-(3) theorem and the kernel cost of `certify` for the root, or why
-there is none (`explainRejection`, or the reason `certify` states no level-(3) claim). -/
+/-- The refinement, the total correctness theorem and the kernel cost of `certify` for the root, or why
+there is none (`explainRejection`, or the reason `certify` states no total correctness claim). -/
 private def tryRoot (root : Name) (unlinked : Array (Name × String))
     (certify : DecisionM Certified) (verbose : Bool) :
     TermElabM (Except (TermElabM MessageData) (Name × Name × KernelCost)) := do
@@ -304,7 +304,7 @@ private def tryRoot (root : Name) (unlinked : Array (Name × String))
     return .ok (certified.refines, total, (StepCost.total certified.costs).kernel)
 
 /--
-The statement and proof that the Clight system of the level-(3) claim of the call route for the
+The statement and proof that the Clight system of the total correctness claim of the call route for the
 root `root` (`Tactic.Certify.callsTotal`) is totally correct for the constant `value`, or why
 there is none. They are built over the same program and the same call graph as
 `root.certified.total` (`Calls.graphAt`, from the recording `root.certified.record` under
@@ -372,7 +372,7 @@ def callsConstantTotal? (root value : Name) : TermElabM (Except String (Expr × 
 
 /-- Whether the observation of the root `root`, whose refinement is `refines`, is built by the
 call route's builder (`callsConstantTotal?`): `refines` is the call route's `Computes` theorem
-`root.certified.computes`, or the environment has that theorem (the call route stated the level-(3)
+`root.certified.computes`, or the environment has that theorem (the call route stated the total correctness
 claim, `Tactic.Certify.callsTotal`) and `refines` is neither `EndToEnd.Refines` nor
 `EndToEnd.ModuleCallRefines` nor the closure route's `Computes` theorem, refinements whose routes
 have builders of their own (such as `ContractCallRefines` of the contract module route). -/
@@ -385,7 +385,7 @@ def callsObservation (root refines : Name) : MetaM Bool := do
   return !(type.isAppOfArity ``EndToEnd.Refines 5 ||
     type.isAppOfArity ``EndToEnd.ModuleCallRefines 5)
 
-/-- The statement and proof that the Clight system of the level-(3) claim of the root `root` is
+/-- The statement and proof that the Clight system of the total correctness claim of the root `root` is
 totally correct for the constant `value` (`Bool.true` or `Bool.false`), built by the builder of
 the route whose refinement `refines` is (`callsObservation` for the call route's), or why there is
 none. -/
@@ -822,7 +822,7 @@ private def preferReplay (root : Name) (recording : Recording) : Bool :=
   array || recording.localDeclarations.any (fun d => d.name == root && allocates d) &&
     recording.localDeclarations.any (fun d => !root.isPrefixOf d.name && allocates d)
 
-/-- The level-(3) claim, the observation and their kernel costs for the root, from `certify` or
+/-- The total correctness claim, the observation and their kernel costs for the root, from `certify` or
 from checked replay (`replayRoot?`, tried first when `preferReplay`), or an error with the reason
 of each. -/
 private def checkedTotals (cfg : Config) (root : Name) (unlinked : Array (Name × String)) :
@@ -1241,9 +1241,9 @@ private def proveFast (cfg : Config) (p inst : Expr) : TermElabM Expr := do
 1. Lean's kernel decision (`decide +kernel`), within a share of `maxHeartbeats`. This
    is a kernel-checked source proof with no claim about C code.
 2. The C code that Lean's compiler emits for the decision of `p`. The C function of the decision
-   function of `p` (its fixed-width integer literals as parameters) is certified at level (3) for
+   function of `p` (its fixed-width integer literals as parameters) is certified with total correctness for
    every input, and the kernel checks one run of it on the literals of `p`
-   (`EndToEnd.Replay.of_checkRounds`); where that function has no level-3 certificate, the kernel
+   (`EndToEnd.Replay.of_checkRounds`); where that function has no total correctness certificate, the kernel
    evaluates `decide p` in the certificate of the root `decide p`
    (`Source.Claim.TotalCorrect.of_totalCorrect_true`).
 3. If direct reduction was stuck, symbolic evaluation with the unused decision share.

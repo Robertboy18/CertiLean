@@ -25,7 +25,7 @@ claim of `g` applies at each of them:
 * `CountedShapedCallRefines.checkedWrapper_of_readyCallee`: the lowered function of a
   `ReadyCallee` of the module `[g]` whose body passes the shape checker refines its body in the
   model of the closed calls of `[g]` from arguments with the parameter shapes of `callerShapes`
-  (`CountedShapedModuleCallRefines`, claim level 1).
+  (`CountedShapedModuleCallRefines`, compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -76,7 +76,7 @@ theorem CountedShapedCallRefines.countedShapedCallsRefine
       ⟨typed, call, parameters, below⟩ target mapped
 
 /-- **A wrapper accepted by the shape checker over a body with object `cases` and increments
-refines in the model of the closed calls of the wrapped body, with the counts (claim level 1).**
+refines in the model of the closed calls of the wrapped body, with the counts (compiler IR → C refinement).**
 Let `function` refine the body `code` of `g` from arguments with the parameter shapes
 `calleeShapes` with the counts (`CountedShapedCallRefines`), let `functions` map the name of `g` to
 `function` and no primitive call answer a name that `functions` maps, let the primitives with the

@@ -15,7 +15,7 @@ decision, which proves them, does not run. The order of the routes is in
 `CertiLeanTest.Decide.KernelDecision`.
 
 * Without other options, `certified_decide` proves `(7 : UInt64) + 1 = 8` on the run route: the proof is
-  `EndToEnd.Replay.of_checkRounds` applied to the level-(3) claim of the decision function and to
+  `EndToEnd.Replay.of_checkRounds` applied to the total correctness claim of the decision function and to
   the checked run `root.certified.run`. `+verbose` says which route proved the goal and gives the
   same proof.
 * `(rounds := 1)`: the run does not return within one replay round, so `certified_decide` proves

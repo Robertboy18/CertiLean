@@ -25,7 +25,7 @@ lean_closure_set(x, 0, y₀); …`. This module states that let once, as a step 
   `exists_papLetRun`, which needs no closure heap relation at the entry;
   `LocatedEntryRelation.countedPapLetRecursive` is its case without that premise.
 
-Every result is a level (1) operational refinement: a recursive basic-block simulation of the
+Every result is a compiler IR → C refinement operational refinement: a recursive basic-block simulation of the
 source execution by the Clight execution.
 -/
 

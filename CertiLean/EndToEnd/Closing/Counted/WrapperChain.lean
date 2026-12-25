@@ -224,7 +224,7 @@ theorem CountedShapedModuleCallRefines.countedCallsRefine_cons
       (Nat.le_refl 0) (Nat.le_refl 0) run
 
 /-- **A wrapper of a declaration of a module refines in the model of the closed calls of the module,
-with the counts (claim level 1).** Let `function` refine the body `code` of `g` with the counts at
+with the counts (compiler IR → C refinement).** Let `function` refine the body `code` of `g` with the counts at
 the module `g :: Q` from arguments with the parameter shapes `calleeShapes`
 (`CountedShapedModuleCallRefines`, from a claim at `Q` by
 `CountedShapedModuleCallRefines.of_restrict`), let no declaration of `Q` have the name of `g` and no

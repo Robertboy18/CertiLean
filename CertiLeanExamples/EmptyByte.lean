@@ -39,7 +39,7 @@ at the real emitted function with the terminal case
 invariant is discharged at the concrete function entry, and the typing premise
 is the typing of the entry state.
 
-Kept while `lake exe certify` proves `emptyByte` only at claim level (1)
+Kept while `lake exe certify` proves `emptyByte` only by compiler IR → C refinement
 (`emptyByte.certified.refines`, fragment `line`): this module is the sole
 evidence that an unreachable body reaches the call of
 `lean_internal_panic_unreachable`.

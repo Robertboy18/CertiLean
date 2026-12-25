@@ -28,7 +28,7 @@ target memory, so the entry premise is the counts and the tie of the contract ro
   second at the `let` check `joinStepCheck` of `BodyProfile.headerContractOver` or
   `ScalarPrefix.readCheck`, which the kernel evaluates.
 
-Claim level (1) under the contract scope, for every input, shape context, list of links, selection,
+Compiler IR → C refinement under the contract scope, for every input, shape context, list of links, selection,
 call table and body that the premises accept.
 -/
 
@@ -135,7 +135,7 @@ variable {input : Input} {shapes : ShapeContext}
 /--
 **A body with join points, object `cases`, calls and field reads refines under the counts, the
 tie and `ScalarHeapReady` of every entry world and entry heap, at every runtime family (claim
-level 1).** For an input evaluated with the inline-closure header (`inline`) with the entry facts
+compiler IR → C refinement).** For an input evaluated with the inline-closure header (`inline`) with the entry facts
 `CalleeEntryReady`, a runtime `runtime entry entryHeap` with an object-tag layer (`layer`) at
 every entry world and entry heap, and a function map `functions` over which the closed calls of
 the declaration refine under that entry premise (`refined`), let the body have the facts
@@ -219,7 +219,7 @@ theorem CalleeEntryReady.joinCallsReadsRefinesOver (ready : input.CalleeEntryRea
 
 /--
 **The contract claim of a body with join points, object `cases`, calls and field reads (claim
-level 1 under the contract scope).** As `CalleeEntryReady.joinContractStepsRefines_linked`, for
+compiler IR → C refinement under the contract scope).** As `CalleeEntryReady.joinContractStepsRefines_linked`, for
 a body whose `let`s may also be scalar or `usize` field reads of `ScalarPrefix.readCheck`
 (`letSound`): the Clight function of the input refines its body with the calls of the declaration
 closed under the contracts, from every caller memory that also has `ScalarHeapReady`

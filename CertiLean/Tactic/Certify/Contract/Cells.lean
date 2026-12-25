@@ -92,7 +92,7 @@ def doc (ns f refinesName cellsName : Name) (atClaim : Bool) : String :=
     LCNF body `{ns ++ `code}` of the declaration of `{f}` with the calls of the module of `{f}` \
     closed, over the base runtime of the claim `{refinesName}`, from the initial memory of the \
     program with the value of each closed term of the once cells `{cellsName}` stored in its \
-    cell (`EndToEnd.{head}`, claim level 1, by \
+    cell (`EndToEnd.{head}`, compiler IR → C refinement, by \
     `EndToEnd.ContractOnceModuleCallRefinesOver.cellInitialRuns` at `{refinesName}`): the program \
     has an initial memory and a world of it; some memory with its frontier that agrees with it \
     at every block that is no slot or cell block of the cells has the cells warm with those \

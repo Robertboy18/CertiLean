@@ -52,7 +52,7 @@ concrete values they compute, each in its numeral form (`literalOf`):
   `CallsReturn.external` (`quietExternal`) at the runtime of the derivation: the dispatcher with
   application layers on it or its quiet runtime.
 
-The level-(3) claim is `Header.totalCorrect_of_computes_applyCalleesCheck` (`closureTotal`), or
+The total correctness claim is `Header.totalCorrect_of_computes_applyCalleesCheck` (`closureTotal`), or
 its `_tower` form, at the externals `Header.closureAllowed` and the big-number functions that the
 functions call (`closureBignums`). The route takes closures with one argument missing (arity one
 more than the fixed arguments), those that `lean_apply_1` runs; a release of the closure on a
@@ -1267,7 +1267,7 @@ partial def rootComputes (walk : Walk) (runtime : Expr) (shape : Shape)
 
 end
 
-/-! ## S4: the level-(3) claim -/
+/-! ## S4: the total correctness claim -/
 
 /-- The internal functions of `definitions` that the functions at `roots` reach by calls
 (`Calls.reachedFunctions`), each once. -/
@@ -1276,7 +1276,7 @@ def reachedFrom (definitions : List (Clight.Ident × Clight.GlobDef)) (roots : L
   roots.foldl (init := []) fun found root =>
     found ++ (Calls.reachedFunctions definitions root).filter (!found.contains ·)
 
-/-- The functions of the level-(3) claim of the root at `root` with optional closure code: those that
+/-- The functions of the total correctness claim of the root at `root` with optional closure code: those that
 the root, the code and every internal function of `definitions` at a callee type of
 `lean_apply_1` (`ClosureApplicationRuntimeLayer.calleeFunctionType`, the functions of
 `applyCalleesCheck`) reach. -/
@@ -1303,7 +1303,7 @@ def closureBignums (definitions : List (Clight.Ident × Clight.GlobDef))
     | .function (.external external _ _ _) => !Header.closureAllowed.contains external
     | _ => true) functions
 
-/-- The level-(3) claim of the root `target` (a `Calls.Node` with the scalar signature of the root)
+/-- The total correctness claim of the root `target` (a `Calls.Node` with the scalar signature of the root)
 with the Clight function `functionE` in the program `program` with the distinct definition names
 `namesNodup`, for the function `fn`, from `computes`, the proof of `∀ a, Computes program
 (ClosureApplicationRuntimeLayer.extend program (dispatcher program)) function …`:
@@ -1479,7 +1479,7 @@ def certifyClosure (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (evaluati
       let value ← closureTotal programE walk.namesNodup functions bignums target depth functionE
         fn computes
       let type ← inferType value
-      return .ok (← addCallsTheorem totalName type value s!"**Level 3 at Clight** \
+      return .ok (← addCallsTheorem totalName type value s!"**Lean source → C correctness** \
         (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) at `{runtimeText}`: every \
         execution of the Clight function of `{f}` from a call with a call continuation, from \
         every memory, ends, and every outcome at which it ends is the Clight value of the \

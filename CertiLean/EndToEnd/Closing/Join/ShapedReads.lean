@@ -19,7 +19,7 @@ the constructor objects of the source heap in the caller memory, so the claim is
 `ScalarShapedCallRefines`: the call runs from every caller memory with `ScalarHeapReady`, by
 `JoinedCallee.scalarHeapShapedRefines` at `CalleeEntryReady.joinShapedCallsCallee`, with the
 closed calls of `Closing.Input.closedCallsRefineAt_links` and the shaped primitive calls of
-`CallsShaped.prim`. Claim level (1), for every input, shape context, claim context, list of links,
+`CallsShaped.prim`. Compiler IR → C refinement, for every input, shape context, claim context, list of links,
 `let` check and body that the premises accept; `CalleeEntryReady.joinShapedReadsRefines_header` is
 it at the `let` check of the tactic, `joinStepCheck` or `ScalarPrefix.readCheck`.
 -/
@@ -44,7 +44,7 @@ variable {input : Input} {shapes : ShapeContext}
 
 /--
 **The closing theorem of a body with join points, object `cases`, calls and field reads (claim
-level 1).** For an input evaluated with the inline-closure header (`inline`) with the entry facts
+compiler IR → C refinement).** For an input evaluated with the inline-closure header (`inline`) with the entry facts
 `CalleeEntryReady` and a list `links` of names and Clight functions with `Header.ExternLink` of
 each (`linked`), let the body have the facts `JoinShapedCallsBody shapes` at a `let` check
 `letCheck` (`body`), every `let` of which is a call `let` of the declaration's module over the
@@ -108,7 +108,7 @@ theorem CalleeEntryReady.joinShapedReadsRefines_linked (ready : input.CalleeEntr
     (CallsShaped.prim fun _ _ => rfl) body.selfFree body.shapedBody claims
 
 /-- **The closing theorem of a body with join points, object `cases`, calls and field reads at the
-`let` check of the tactic (claim level 1).** `CalleeEntryReady.joinShapedReadsRefines_linked` at
+`let` check of the tactic (compiler IR → C refinement).** `CalleeEntryReady.joinShapedReadsRefines_linked` at
 the `let` check that takes a `let` of `joinStepCheck` at the profile `BodyProfile.header` of the
 inline-closure header and a call table `module` over the lookup of `links` (`joinStepCheck_sound`)
 or a field read of `ScalarPrefix.readCheck`. For every such input, shape context, claim context,

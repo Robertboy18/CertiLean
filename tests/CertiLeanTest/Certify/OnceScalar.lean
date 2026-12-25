@@ -16,7 +16,7 @@ it through the scalar once read of that type, `lean_uint8_once`, `lean_uint16_on
 `EmitC.Direct.closedTermReadName`), which the lowering defines as an internal helper
 (`ToClight.onceDefinitions`). The once route of certify (`Tactic.Certify.Once`) takes the five
 bodies with the one theorem `Closing.Input.CalleeEntryReady.onceCellsCallRefines` at the one-entry
-table of the closed term of each, at its slot type: claim level 1 under the premise that the once cell read is warm (`OnceStatics.Warm caller`),
+table of the closed term of each, at its slot type: compiler IR → C refinement under the premise that the once cell read is warm (`OnceStatics.Warm caller`),
 for every value of the IR type in the slot. Each body also has the cold claim
 `f.certified.refines_cold` of `Closing.Input.CalleeEntryReady.onceColdReadsCallRefines` at its one
 read, from a caller world whose cell is cold or warm (`OnceStatics.ColdOrWarm caller`), under the premise that the

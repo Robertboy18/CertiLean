@@ -22,7 +22,7 @@ the declaration:
   context. `certilean` applies it at the generated callee of an input of the callee route
   or of the line route, whose four equations hold by `rfl`.
 
-The claim is `FieldShapedCallRefines` (claim level 1) of the input's Clight function, from typed
+The claim is `FieldShapedCallRefines` (compiler IR → C refinement) of the input's Clight function, from typed
 arguments with the parameter shapes of the shape context, whose fields meet the parameter claims
 of the claim context.
 -/
@@ -44,7 +44,7 @@ namespace Input
 
 /--
 **The closing theorem of a call-free body with object `cases` on fields of the parameters (claim
-level 1).** For an input evaluated with the inline-closure header (`inline`), every generated
+compiler IR → C refinement).** For an input evaluated with the inline-closure header (`inline`), every generated
 callee over `input.headerProgram inline` and `input.headerRuntime inline` with the base context,
 declaration, body and lowering of the input, every shape context `shapes`, claim context `claims`
 and witness `witness` that passes `BodyModule.validateFieldShaped` for the profile

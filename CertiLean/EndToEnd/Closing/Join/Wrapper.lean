@@ -30,7 +30,7 @@ module `[g]`:
   heap shapes (`CallsShaped`) by the knot of bodies with join points
   (`closedCall_callsShapedJoins`) once the body of `g` passes `joinShapeOk` (`ModuleJoinsShaped`).
 
-Claim level (1) under the scope of the route of `g`, for every input, callee, shape context,
+Compiler IR → C refinement under the scope of the route of `g`, for every input, callee, shape context,
 body and restriction that the premises accept.
 -/
 
@@ -216,7 +216,7 @@ structure JoinCalleePremises (input : Input) (shapes : ShapeContext)
 
 /--
 **A body over a body `g` with join points refines under a restriction of the closed calls of
-`[g]` (claim level 1).** Under `JoinCalleePremises`, let `R` be calls of the closed calls of `[g]`
+`[g]` (compiler IR → C refinement).** Under `JoinCalleePremises`, let `R` be calls of the closed calls of `[g]`
 (`closed`) whose typed calls refine under the counts and the tie of every entry world and entry
 heap (`refines`), such that every terminating run of the body of `input` in the model of the
 closed calls of `[g]` from a heap that has the shapes `shapes` is a run in the model whose calls

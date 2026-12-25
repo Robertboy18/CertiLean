@@ -1023,7 +1023,7 @@ end OnceStatics
 namespace OnceColdRuntimeLayer
 
 /--
-**The cold call with the source value (claim level 1 for the call of `lean_obj_once_cold`).**
+**The cold call with the source value (compiler IR → C refinement for the call of `lean_obj_once_cold`).**
 
 Let `init` designate in `clightModel program base` the internal function `initFunction` without
 parameters, whose call refines the source run of the closed term from `state` to the source
@@ -1312,7 +1312,7 @@ theorem clight1TypedOnceCold_steps {program : CheckedProgram} {runtime : Runtime
   exact execution.steps caller result callerLocals callerTemps continuation
 
 /--
-**The cold read through `lean_obj_once` with the source value (claim level 1 for the call of
+**The cold read through `lean_obj_once` with the source value (compiler IR → C refinement for the call of
 `lean_obj_once`).**
 
 In the concrete model whose runtime is `base` extended by the contract of `lean_obj_once_cold`
@@ -1671,7 +1671,7 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClightCallRun.lockedRun
   exact ⟨target, initialized, finalAllocation, traces, steps, extension, frame, final, related⟩
 
 /--
-**The cold call of a scalar once read with the source value (claim level 1 for the call of its
+**The cold call of a scalar once read with the source value (compiler IR → C refinement for the call of its
 cold path).**
 
 The statement of `Call.cold_warm_of_callRun` for the cold paths of the scalar once reads, the
@@ -1955,7 +1955,7 @@ theorem clight1ScalarOnceCold_callReturn_of_run {program : CheckedProgram}
         freedEquation caller result callerLocals callerTemps continuation⟩
 
 /--
-**The cold read through a scalar once read with the source value (claim level 1 for the call of
+**The cold read through a scalar once read with the source value (compiler IR → C refinement for the call of
 `lean_uint8_once` to `lean_float_once`), one theorem for every kind.**
 
 In the concrete model whose runtime is `base` extended by the contract of the cold paths

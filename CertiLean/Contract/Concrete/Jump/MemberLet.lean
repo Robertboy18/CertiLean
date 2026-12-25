@@ -47,7 +47,7 @@ gives the step of such a call as a `let` of the class `other` of that theorem.
   its instance `JoinedCallee.memberShapedRefines`, `ScalarShapedCallRefines` at `P` from
   `MemberCalls`.
 
-Claim level (1), for every program, runtime, primitive set, entry premise with the laws,
+Compiler IR → C refinement, for every program, runtime, primitive set, entry premise with the laws,
 invariant, module and body.
 -/
 
@@ -515,7 +515,7 @@ theorem JoinMemberCall.joinMemberLet {program : CheckedProgram} {runtime : Runti
 /--
 **A callee with a prefix of `let`s before a body with join points, object `cases`, calls of
 links, calls of members and field reads runs its function under any call relation in the closed
-calls of its module whose member calls run (claim level 1).** Let `callee`, `good`, `laws`,
+calls of its module whose member calls run (compiler IR → C refinement).** Let `callee`, `good`, `laws`,
 `primitives_eq`, `notPrimitive`, `letSound`, `checked`, the prefix (`spine`, `stepRecursive`), `pre`
 (`preGood`, `entryExtra`) be as in `JoinedCallee.memberRefinesAt`, now in the model of a call
 relation `R` in the closed calls of `P` over `primitives` with the partial applications at the
@@ -717,7 +717,7 @@ theorem JoinedCallee.memberRunsAt {program : CheckedProgram}
 /--
 **A callee with a prefix of `let`s before a body with join points, object `cases`, calls of
 links, calls of members and field reads refines in the model of the closed calls of its module
-from a caller premise to its entry premise (claim level 1).** Let `callee` be a callee as in
+from a caller premise to its entry premise (compiler IR → C refinement).** Let `callee` be a callee as in
 `JoinedCallee.scalarHeapShapedRefines`, now for a module `P`, and let `good` be an entry premise
 with the laws of the join route (`laws`). Let `primitives` with the partial applications at the
 arities of `P` be `base` with them (`primitives_eq`), let the closed calls of `P` be shaped under
@@ -902,7 +902,7 @@ theorem JoinedCallee.memberRefinesAt {program : CheckedProgram}
 
 /--
 **A callee with join points, object `cases`, calls of links, calls of members and field reads
-refines in the model of the closed calls of its module (claim level 1).** Let `callee` be a
+refines in the model of the closed calls of its module (compiler IR → C refinement).** Let `callee` be a
 callee as in `JoinedCallee.scalarHeapShapedRefines`, now for a module `P`: let `members` be calls
 of members of `P` over `primitives` with the partial applications at the arities of `P`, without
 claims (`MemberCalls … (fun _ => []) false`), and let every `let` that `letCheck` accepts be a

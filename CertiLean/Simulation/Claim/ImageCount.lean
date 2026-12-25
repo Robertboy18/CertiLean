@@ -27,7 +27,7 @@ stores only 0 at count words, so it keeps these images too:
 * `MemRep.image_holds_store_count` and `MemRep.image_holds_markPersistentMemoryRun`: the same for
   every value held by `MemRep.image E` whose images fit at every depth.
 
-Claim level: none by itself; frame facts of an output representation of level (3).
+Proof scope: none by itself; frame facts of an output representation of total correctness.
 -/
 
 namespace CertiLean.Source.Claim

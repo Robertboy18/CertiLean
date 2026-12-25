@@ -29,7 +29,7 @@ Some standard externs have no `Source.Model.Prim` step: their names are outside
   has and that has no call in `p` is its step. `CallTable.closedCall_of_withTable`: a closed call
   of a name of no operation that no declaration has is a closed call over `p`.
 
-Claim level: none by itself.
+Proof scope: none by itself.
 -/
 
 open Lean CertiLean.Runtime

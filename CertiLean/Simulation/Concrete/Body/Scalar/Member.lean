@@ -288,7 +288,7 @@ theorem MemberCallRunsWith.ofClaims {program : CheckedProgram} {runtime : Runtim
       fun typedResult _ => ⟨d, member, named, typedResult⟩
 
 /--
-**The runs of a call of a member from the runs of its calls (claim level 1).** Let no call of
+**The runs of a call of a member from the runs of its calls (compiler IR → C refinement).** Let no call of
 `primitives` answer the name `name` (`notPrimitive`), let the call relation `R` be in the closed
 calls of `P` (`closed`), and let the calls of `name` in `R` have the runs of `MemberCallRunsWith`
 of `function` (`runs`). When the arguments `arguments` fit the parameter shapes of `name` from
@@ -342,7 +342,7 @@ theorem MemberCallRunsWith.memberRuns {program : CheckedProgram} {runtime : Runt
   · exact fun _ => rfl
 
 /--
-**The runs of a call of a member (claim level 1).** Let no call of `primitives` answer the name
+**The runs of a call of a member (compiler IR → C refinement).** Let no call of `primitives` answer the name
 `name` (`notPrimitive`), and let every declaration `d` of the module `P` named `name` have a body
 that the Clight function `function` refines from `pre` to `post`, from the parameter shapes
 `signature.locals name` and the parameter claims `memberClaims name` (`members`,

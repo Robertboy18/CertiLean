@@ -32,7 +32,7 @@ the source applications `applyClosure` of the primitives only. At the applicatio
 exactly the missing arguments (`MatchedApplyClosure`), a body that applies a closure to fewer or to
 more arguments has no source run there, so a claim over them is silent on such a run.
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

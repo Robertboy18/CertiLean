@@ -22,13 +22,13 @@ calls are functional there too:
 * `externalsFunctional_dispatcher_release`: the release calls of the dispatcher are functional
   (`RefCountRuntimeLayer.Call.functional`);
 * `externalsFunctional_dispatcher_payloadRelease`: the payload and release calls of the dispatcher
-  are functional, the `ExternalsFunctional` premise of level (3) for a body that calls `lean_dec`
+  are functional, the `ExternalsFunctional` premise of total correctness for a body that calls `lean_dec`
   (`Tactic.Header.totalCorrect_of_computes_calledExternalsCheck`).
 
 `GeneratedRuntime.Payload` and `RefCountRuntimeLayer.Payload` are unchanged: the release calls
 enter only here, at the dispatcher, whose base `Runtime.Interface.empty` has no transition.
 
-Claim level: facts of the runtime model, no claim about a source function.
+Proof scope: facts of the runtime model, no claim about a source function.
 -/
 
 namespace CertiLean.EndToEnd
@@ -85,7 +85,7 @@ theorem refCountCall_of_dispatcher_release {program : CheckedProgram}
 /-- **The release calls of the dispatcher are functional.** In `clightModel program'
 (dispatcher program)`, two calls of `lean_dec`, `lean_dec_ref` or `lean_dec_ref_known` on the same arguments and memory
 have the same trace, result and final memory (`RefCountRuntimeLayer.Call.functional`; a
-runtime-model fact, no claim level). -/
+runtime-model fact, no compilation claim). -/
 theorem externalsFunctional_dispatcher_release (program' program : CheckedProgram) :
     ClightSemantics.ExternalsFunctional (clightModel program' (dispatcher program))
       ReleaseExternal := fun release h h' =>
@@ -100,8 +100,8 @@ theorem externalsFunctional_dispatcher_release (program' program : CheckedProgra
 /-- **The payload and release calls of the dispatcher are functional.** In `clightModel program'
 (dispatcher program)`, two calls of an external function of `GeneratedRuntime.Payload` or of
 `lean_dec`, `lean_dec_ref` or `lean_dec_ref_known` (`ReleaseExternal`) on the same arguments and memory have the same
-trace, result and final memory: the `ExternalsFunctional` premise of level (3) for a body that
-releases objects (a runtime-model fact, no claim level). -/
+trace, result and final memory: the `ExternalsFunctional` premise of total correctness for a body that
+releases objects (a runtime-model fact, no compilation claim). -/
 theorem externalsFunctional_dispatcher_payloadRelease (program' program : CheckedProgram) :
     ClightSemantics.ExternalsFunctional (clightModel program' (dispatcher program))
       fun external => GeneratedRuntime.Payload external ∨ ReleaseExternal external := by

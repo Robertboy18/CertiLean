@@ -15,7 +15,7 @@ import CertiLean.Tactic.Axioms
 
 * Every declaration of `MpzGhost`, `Contract` and `ContractLayer` depends on no axiom outside
   `propext`, `Classical.choice` and `Quot.sound`.
-* The concrete runtime: the contract layer over the level-1 runtime `EndToEnd.dispatcher program`
+* The concrete runtime: the contract layer over the compiler IR → C refinement runtime `EndToEnd.dispatcher program`
   includes the layer at every ghost and keeps every data rule of the dispatcher; adding rules
   keeps the layer, and extending it again gives back the same runtime.
 * The concrete ghost: `MpzGhost.ofHeap` ties the heap of a state holding one MPZ object for
@@ -54,7 +54,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime.Contract
 
 /-! ## The concrete runtime -/
 
-/-- The level-1 runtime with the contracts. -/
+/-- The compiler IR → C refinement runtime with the contracts. -/
 def contractDispatcher (program : CheckedProgram) (ghost : MpzGhost) : Runtime.Interface :=
   ContractLayer.extend (CertiLean.EndToEnd.dispatcher program) ghost
 
@@ -126,7 +126,7 @@ theorem big_step :
       (CertiLean.Source.Model.boolVal false) :=
   .natDecEq big_natRep (five_natRep bigState)
 
-/-- The link answers it by a call of `lean_nat_big_eq` that returns `0`, at the level-1 runtime
+/-- The link answers it by a call of `lean_nat_big_eq` that returns `0`, at the compiler IR → C refinement runtime
 with the contracts and the concrete ghost. -/
 theorem big_external (program : CheckedProgram) (memory : Memory.State) :
     (contractDispatcher program (MpzGhost.ofHeap bigAllocation bigState.heap)).externalCall
@@ -365,7 +365,7 @@ theorem negative_step :
   .intDecEq negative_intRep (three_intRep negativeState)
 
 /-- The link answers it by a call of `lean_int_big_eq` on the pointer and `lean_box` of the
-payload of `-3` that returns `0`, at the level-1 runtime with the contracts and the concrete
+payload of `-3` that returns `0`, at the compiler IR → C refinement runtime with the contracts and the concrete
 ghost. -/
 theorem negative_external (program : CheckedProgram) (memory : Memory.State) :
     (contractDispatcher program (MpzGhost.ofHeap bigAllocation negativeState.heap)).externalCall

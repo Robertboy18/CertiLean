@@ -873,7 +873,7 @@ open CertiLean.EndToEnd.EntryCheck
 `Calls.progressCheckCalls` holds at `addOne`, whose body calls the header function
 `lean_uint32_add`, and at `nextTwice`, whose body calls `next` twice, at every shade: the bodies
 of their closures pass `Calls.flowCheckCalls`. At `nextTwice`, `Calls.callRun_of_returnsAt_calls`
-gives a value of `callRun` at some fuel from the level-3 run `Certify.Calls.nextTwice_returnsAtCalls`
+gives a value of `callRun` at some fuel from the total correctness run `Certify.Calls.nextTwice_returnsAtCalls`
 (`nextTwice_callRun`), with no run of `callRun` evaluated. -/
 
 /-- The progress check with calls holds at `addOne` and the argument `3`: the closure has `addOne`
@@ -888,13 +888,13 @@ theorem nextTwice_progressCheckCalls (s : CertiLeanTest.Certify.Calls.Shade) :
     Calls.progressCheckCalls nextTwiceInput [.uint8 s.ctorIdx.toUInt8] = true := by
   cases s <;> decide +kernel
 
-/-- The program input of `nextTwiceInput` is that of the level-3 program of `nextTwice`. -/
+/-- The program input of `nextTwiceInput` is that of the total correctness program of `nextTwice`. -/
 theorem nextTwice_programInput :
     nextTwiceInput.program.input =
       CertiLeanTest.Certify.Calls.nextTwice.certified.program.input := by
   decide +kernel
 
-/-- The function of `nextTwiceInput` is the level-3 function of `nextTwice`. -/
+/-- The function of `nextTwiceInput` is the total correctness function of `nextTwice`. -/
 theorem nextTwice_function :
     nextTwiceInput.function = CertiLeanTest.Certify.Calls.nextTwice.certified.function := by
   decide +kernel
@@ -902,7 +902,7 @@ theorem nextTwice_function :
 /-- **Progress at a body with internal calls.** At every runtime interface and at every shade `s`,
 `callRun` gives a value at some fuel at `nextTwice` on `s`, whose body calls `next` twice:
 `Calls.callRun_of_returnsAt_calls` at `nextTwice_closedCheck`, `nextTwice_progressCheckCalls` and
-the level-3 run `Certify.Calls.nextTwice_returnsAtCalls` (`ReturnsAt.of_atCalls`). -/
+the total correctness run `Certify.Calls.nextTwice_returnsAtCalls` (`ReturnsAt.of_atCalls`). -/
 theorem nextTwice_callRun (runtime : Concrete.Runtime.Interface)
     (s : CertiLeanTest.Certify.Calls.Shade) :
     ∃ n w, Calls.callRun (Calls.loweredFunction nextTwiceInput.evaluation.lowered.definitions)

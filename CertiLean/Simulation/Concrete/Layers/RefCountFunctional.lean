@@ -52,8 +52,8 @@ that case through `RcModel.incRefN`, which takes `RcModel.incRefHugeN` there. Th
 calls of the generated runtime (`lean_alloc_ctor`, `lean_ctor_set`, `lean_is_scalar`) are functional
 by `GeneratedRuntime.externalsFunctional` (`Data/GeneratedRuntime.lean`).
 
-Claim level: these are facts of the runtime model, not claims about a source function; the last
-is the `ExternalsFunctional` premise of level (3) (`totalCorrect_of_externalCallsClosed_values`).
+Proof scope: these are facts of the runtime model, not claims about a source function; the last
+is the `ExternalsFunctional` premise of total correctness (`totalCorrect_of_externalCallsClosed_values`).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer
@@ -65,7 +65,7 @@ open CertiLean.Runtime
 
 /-- The external payloads of the reference-count calls: `lean_inc`, `lean_inc_ref`,
 `lean_dec_ref_cold` and `lean_del_object` on an object, and `lean_inc_n` and `lean_inc_ref_n` on
-an object and an amount (a definition of the runtime model, no claim level). `lean_dec` and
+an object and an amount (a definition of the runtime model, no compilation claim). `lean_dec` and
 `lean_dec_ref` (`Call.taggedDec`, `Call.heapDec`) are not payloads: the premises that exclude the
 payloads from a base interface (`externalsFunctional_extend`, `GeneratedRuntime.ExcludesOn`) do
 not mention them. -/
@@ -78,7 +78,7 @@ def Payload (external : Clight.ExternalFunction) : Prop :=
     external = unaryExternal LP64ClightContext.context "lean_del_object"
 
 /-- **The memory effect of an increment is unique.** Two `IncrementMemory` transitions of the
-same block by the same amount reach the same memory (a runtime-model fact, no claim level). -/
+same block by the same amount reach the same memory (a runtime-model fact, no compilation claim). -/
 theorem IncrementMemory.functional {memory : Memory.State} {block : Block} {n : USize}
     {finalMemory finalMemory' : Memory.State} (h : IncrementMemory memory block n finalMemory)
     (h' : IncrementMemory memory block n finalMemory') : finalMemory = finalMemory' := by
@@ -147,7 +147,7 @@ theorem FieldDrop.functional {memory : Memory.State} {todo : List Block} {field 
       exact ⟨Option.some.inj (store.symm.trans store'), rfl⟩
 
 /-- **The field drops of a constructor are unique.** Two `FieldDrops` runs from the same memory
-and worklist reach the same memory and worklist (a runtime-model fact, no claim level). -/
+and worklist reach the same memory and worklist (a runtime-model fact, no compilation claim). -/
 theorem FieldDrops.functional {block : Block} {index count : Nat}
     {memory later later' : Memory.State} {todo laterTodo laterTodo' : List Block}
     (h : FieldDrops block index count memory todo later laterTodo)
@@ -171,7 +171,7 @@ theorem ofNat_inj_of_lt {a b : Nat} (ha : a < UInt32.size) (hb : b < UInt32.size
 
 /-- **`lean_free_object` on a constructor is unique.** The free is the function
 `Memory.State.mallocFree`, so two `ConstructorFree` transitions of the same block reach the same
-memory (a runtime-model fact, no claim level). -/
+memory (a runtime-model fact, no compilation claim). -/
 theorem ConstructorFree.functional {memory : Memory.State} {block : Block}
     {finalMemory finalMemory' : Memory.State} (h : ConstructorFree memory block finalMemory)
     (h' : ConstructorFree memory block finalMemory') : finalMemory = finalMemory' := by
@@ -183,7 +183,7 @@ theorem ConstructorFree.functional {memory : Memory.State} {block : Block}
 
 /-- **`lean_del_core` on a constructor is unique.** The field count read from the header is unique
 by `otherFit`, the field drops by `FieldDrops.functional` and the free is the function
-`Memory.State.mallocFree` (a runtime-model fact, no claim level). -/
+`Memory.State.mallocFree` (a runtime-model fact, no compilation claim). -/
 theorem ConstructorRelease.functional {memory : Memory.State} {block : Block}
     {todo : List Block} {finalMemory finalMemory' : Memory.State}
     {laterTodo laterTodo' : List Block}
@@ -201,7 +201,7 @@ theorem ConstructorRelease.functional {memory : Memory.State} {block : Block}
   exact ⟨Option.some.inj (freed.symm.trans freed'), rfl⟩
 
 /-- **`lean_del_core` on a big number is unique.** The free is the function
-`Memory.State.mallocFree` (a runtime-model fact, no claim level). -/
+`Memory.State.mallocFree` (a runtime-model fact, no compilation claim). -/
 theorem MpzRelease.functional {memory : Memory.State} {block : Block}
     {finalMemory finalMemory' : Memory.State} (h : MpzRelease memory block finalMemory)
     (h' : MpzRelease memory block finalMemory') : finalMemory = finalMemory' := by
@@ -230,7 +230,7 @@ theorem ConstructorRelease.not_mpz {memory : Memory.State} {block : Block} {todo
 
 /-- **`lean_del_core` on a closure is unique.** The number of fixed arguments read at byte 18 is
 unique by `fixedFit`, the drops of the fixed arguments by `FieldDrops.functional` and the free is
-the function `Memory.State.mallocFree` (a runtime-model fact, no claim level). -/
+the function `Memory.State.mallocFree` (a runtime-model fact, no compilation claim). -/
 theorem ClosureRelease.functional {memory : Memory.State} {block : Block}
     {todo : List Block} {finalMemory finalMemory' : Memory.State}
     {laterTodo laterTodo' : List Block}
@@ -282,7 +282,7 @@ theorem ClosureRelease.not_mpz {memory : Memory.State} {block : Block} {todo : L
 
 /-- **`lean_del_core` on an array is unique.** The size read at byte 8 is unique, the drops of
 the elements by `FieldDrops.functional` and the free is the function `Memory.State.mallocFree` (a
-runtime-model fact, no claim level). -/
+runtime-model fact, no compilation claim). -/
 theorem ArrayRelease.functional {memory : Memory.State} {block : Block}
     {todo : List Block} {finalMemory finalMemory' : Memory.State}
     {laterTodo laterTodo' : List Block}
@@ -299,7 +299,7 @@ theorem ArrayRelease.functional {memory : Memory.State} {block : Block}
 
 /-- **The drops of the words that are not null are unique.** Two `NullableDrops` runs from the
 same memory, worklist and block over the same words reach the same memory and worklist: `dec` has no
-step on a null word (a runtime-model fact, no claim level). -/
+step on a null word (a runtime-model fact, no compilation claim). -/
 theorem NullableDrops.functional {block : Block} {words : List Nat}
     {memory later later' : Memory.State} {todo laterTodo laterTodo' : List Block}
     (h : NullableDrops block words memory todo later laterTodo)
@@ -319,7 +319,7 @@ theorem NullableDrops.functional {block : Block} {words : List Nat}
       exact ih rest'
 
 /-- **`lean_del_core` on a string or a scalar array is unique.** The free is the function
-`Memory.State.mallocFree` (a runtime-model fact, no claim level). -/
+`Memory.State.mallocFree` (a runtime-model fact, no compilation claim). -/
 theorem ScalarRelease.functional {memory : Memory.State} {block : Block}
     {finalMemory finalMemory' : Memory.State} (h : ScalarRelease memory block finalMemory)
     (h' : ScalarRelease memory block finalMemory') : finalMemory = finalMemory' := by
@@ -467,7 +467,7 @@ theorem CellRelease.not_scalar {memory : Memory.State} {block : Block} {todo : L
 
 /-- **`lean_del_core` on a thunk or a reference is unique.** The tag read fixes the kind and so the
 words, their drops are unique by `NullableDrops.functional` and the free is the function
-`Memory.State.mallocFree` (a runtime-model fact, no claim level). -/
+`Memory.State.mallocFree` (a runtime-model fact, no compilation claim). -/
 theorem CellRelease.functional {memory : Memory.State} {block : Block}
     {todo : List Block} {finalMemory finalMemory' : Memory.State}
     {laterTodo laterTodo' : List Block}
@@ -518,7 +518,7 @@ local macro "distinct_tags" first:term:max second:term:max : tactic =>
              omega))
 
 /-- **The deletion loop is unique.** Two `Cascade` runs from the same memory and worklist reach
-the same memory (a runtime-model fact, no claim level). -/
+the same memory (a runtime-model fact, no compilation claim). -/
 theorem Cascade.functional {memory finalMemory finalMemory' : Memory.State} {todo : List Block}
     (h : Cascade memory todo finalMemory) (h' : Cascade memory todo finalMemory') :
     finalMemory = finalMemory' := by
@@ -586,7 +586,7 @@ theorem Cascade.functional {memory finalMemory finalMemory' : Memory.State} {tod
       exact ih rest'
 
 /-- **The memory effect of `lean_dec_ref_cold` is unique.** Two `ColdRelease` transitions of the
-same block from the same memory reach the same memory (a runtime-model fact, no claim level). -/
+same block from the same memory reach the same memory (a runtime-model fact, no compilation claim). -/
 theorem ColdRelease.functional {memory finalMemory finalMemory' : Memory.State} {block : Block}
     (h : ColdRelease memory block finalMemory) (h' : ColdRelease memory block finalMemory') :
     finalMemory = finalMemory' := by
@@ -642,7 +642,7 @@ open CertiLean.Runtime
 
 /-- **The memory effect of `lean_dec_ref` is unique.** Two `Release` transitions of the same block
 from the same memory reach the same memory: the count read at byte 0 selects the case (a
-runtime-model fact, no claim level). -/
+runtime-model fact, no compilation claim). -/
 theorem Release.functional {memory finalMemory finalMemory' : Memory.State} {block : Block}
     (h : Release memory block finalMemory) (h' : Release memory block finalMemory') :
     finalMemory = finalMemory' := by
@@ -788,7 +788,7 @@ private theorem Call.effect {base : Runtime.Interface}
 
 /-- **The reference-count calls are functional.** Two `Call` transitions on the same external
 function, arguments and memory have the same trace, result and final memory (a runtime-model
-fact, no claim level). -/
+fact, no compilation claim). -/
 theorem Call.functional {base : Runtime.Interface}
     {external : Clight.ExternalFunction} {arguments : List Value} {memory : Memory.State}
     {trace trace' : base.Trace} {result result' : Value} {finalMemory finalMemory' : Memory.State}
@@ -850,7 +850,7 @@ theorem Call.payload {base : Runtime.Interface}
 
 /-- **The reference-count calls of `extend base` are functional.** In
 `clightModel program (extend base)`, the external calls of the payloads are functional when
-`base` has no transition for them: the `ExternalsFunctional` premise of level (3). -/
+`base` has no transition for them: the `ExternalsFunctional` premise of total correctness. -/
 theorem externalsFunctional_extend {program : CheckedProgram} {base : Runtime.Interface}
     (hbase : ∀ {external arguments memory trace result finalMemory}, Payload external →
       ¬ base.externalCall external arguments memory trace result finalMemory) :

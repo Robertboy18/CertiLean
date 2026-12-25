@@ -56,7 +56,7 @@ and result (`FramedLocatedRecursiveUnder.recursiveOnAt_of_empty`). For a body th
 of joins before the rest, with no leaf, `JoinBodyReady.framedUnder_joinPoints` is the simulation
 of the rest under the environment of those joins.
 
-Claim level (1), for every program and every body: each statement is a framed generated-body
+Compiler IR → C refinement, for every program and every body: each statement is a framed generated-body
 simulation of LCNF by Clight. Nothing here states that executions return or terminate.
 -/
 
@@ -190,7 +190,7 @@ same call continuation (`FramedJoinBodies.of_callContinuation_eq`), and a small 
 `let` calls the `lean_unsigned_to_nat` of `literalHeader`. A `let` with `letStep` is simulated
 by `stepRecursive`, from the simulation of its continuation under the same join environment, and
 an object `cases` by the instance `ObjectCasesSimulated`, from the simulations of its arms under
-the continuations with the same call continuation. Claim level (1), for every program and body.
+the continuations with the same call continuation. Compiler IR → C refinement, for every program and body.
 -/
 theorem framedUnder
     (argumentsEnvironment :
@@ -294,7 +294,7 @@ then `code` has the framed simulation under every source join environment that e
 (`FramedJoinBodies.insert`), simulated at the environment before it by
 `JoinBodyReady.framedUnder`. With `LocatedRecursiveWith.joinPoints`, a step of the caller that
 runs between the declarations and `code` (as once reads do) is simulated in that environment.
-Claim level (1), for every program and body.
+Compiler IR → C refinement, for every program and body.
 -/
 theorem framedUnder_joinPoints
     (argumentsEnvironment :

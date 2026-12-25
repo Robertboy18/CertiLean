@@ -8,7 +8,7 @@ import CertiLean.EndToEnd.Certify.Total
 import CertiLean.EndToEnd.Claim.Object
 
 /-!
-# Level 3 at Clight for an `Option UInt32` argument
+# Lean source → C correctness for an `Option UInt32` argument
 
 `certify` states `f.certified.total` for a declaration `f : Option UInt32 → B` of the object-tag
 route that has `f.certified.returns` (an `EndToEnd.ObjectReturns` conjunct for `none` and one for
@@ -164,7 +164,7 @@ def objectTotalTheorem? (f : Name) (programE functionE inputE returnsE : Expr) :
 /-- The docstring of a statement `f.certified.total` of `objectTotalTheorem?` in the namespace `ns`
 of the certificate of `f`, from `returnsName`. -/
 def objectTotalDoc (f ns returnsName : Name) : String :=
-  s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) in \
+  s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) in \
     `IsScalarRuntimeLayer.extend base` for every base runtime interface `base` without a \
     transition of `lean_is_scalar`: every execution of `clightSystem {ns ++ `program} \
     (IsScalarRuntimeLayer.extend base) {ns ++ `function}` from a call on the C representation \

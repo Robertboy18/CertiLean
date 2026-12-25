@@ -43,7 +43,7 @@ declarations, at a syntactic join environment `env`:
 * the exact body certificate of a function body from `FramedLocatedRecursiveUnder` is
   `LocatedRoot.body_of_framedLocatedRecursiveOnAt` at `JoinEnv.Extends.empty`.
 
-Claim level (1): every statement here is a framed generated-body simulation of LCNF by Clight
+Compiler IR → C refinement: every statement here is a framed generated-body simulation of LCNF by Clight
 (`FramedLocatedRecursiveOn`), the operational refinement of `Jump/Framed.lean`. Nothing here
 states that executions return or terminate.
 -/
@@ -119,7 +119,7 @@ end JoinEnv.Extends
 join environment `sourceJoins` that extends `env` (`JoinEnv.Extends`) and every source result
 `sourceResult`, `code` has the framed recursion `FramedLocatedRecursiveOn` at `sourceJoins`
 and `sourceResult`, followed by the Clight statements `clightTail`, with lexical entries
-anchored at `root`. Claim level (1).
+anchored at `root`. Compiler IR → C refinement.
 -/
 def FramedLocatedRecursiveUnder
     (invariant : Runtime.State → Prop)
@@ -155,7 +155,7 @@ def FramedLocatedRecursiveUnder
 the call continuation of `continuation`, followed by the lowered join points of every emitted
 lowering of the body, with lexical entries anchored at `root`. This is the hypothesis
 `bodyRecursive` of `framedJumpRecursiveOnAt` at every source join environment that extends
-`env`. Claim level (1).
+`env`. Compiler IR → C refinement.
 -/
 def FramedJoinBodies
     (invariant : Runtime.State → Prop)
@@ -284,7 +284,7 @@ the variable of `declaration` (`fresh`), binding the parameters of `declaration`
 `invariant` (`preserves`), and its body has the framed simulation under every source join
 environment that extends `env` (`bodyRecursive`), then the join bodies of
 `env.insert declaration` hold. The body of `declaration` is simulated at `env`, which does not
-contain `declaration`, so the invariant is built without assuming it. Claim level (1).
+contain `declaration`, so the invariant is built without assuming it. Compiler IR → C refinement.
 -/
 theorem insert {continuation : ClightSemantics.Continuation (clightModel program runtime)}
     {root : Option LexicalRoot} {declaration : FunDecl .impure}
@@ -341,7 +341,7 @@ namespace FramedLocatedRecursiveUnder
 **The `jp` step under extending join environments.** A framed simulation of `next` under every
 source join environment that extends `env.insert declaration` is one of `.jp declaration next`
 under every source join environment that extends `env`, by `LocatedRecursiveWith.joinPoint`
-and `JoinEnv.Extends.insert`. Claim level (1).
+and `JoinEnv.Extends.insert`. Compiler IR → C refinement.
 -/
 theorem joinPoint {declaration : FunDecl .impure} {next : Code .impure}
     {clightTail : List Clight.Statement} {root : Option LexicalRoot}
@@ -362,7 +362,7 @@ theorem joinPoint {declaration : FunDecl .impure} {next : Code .impure}
 bind (`fresh`), with the join bodies of `env` (`bodies`), a binding that keeps `invariant`
 (`preserves`) and a framed simulation of its body at `env` (`bodyRecursive`), a framed
 simulation of `next` at `env.insert declaration` from the join bodies of `env.insert declaration`
-(`FramedJoinBodies.insert`) is one of `.jp declaration next` at `env`. Claim level (1).
+(`FramedJoinBodies.insert`) is one of `.jp declaration next` at `env`. Compiler IR → C refinement.
 -/
 theorem joinPoint_of_body {declaration : FunDecl .impure} {next : Code .impure}
     {clightTail : List Clight.Statement} {root : Option LexicalRoot}
@@ -405,7 +405,7 @@ followed by any Clight statements `clightTail`, has the framed simulation under 
 environment that extends `env`, from the join bodies of `env` at the execution continuation
 (`bodies`): an extending environment selects `declaration` (`JoinEnv.Extends.lookup`), so the
 hypotheses `preserves` and `bodyRecursive` of `framedJumpRecursiveOnAt` are the two parts of
-`bodies` at `declaration`. Claim level (1).
+`bodies` at `declaration`. Compiler IR → C refinement.
 -/
 theorem jump
     {moduleName : Name}
@@ -453,7 +453,7 @@ theorem jump
 **Optimized `if` on a byte under extending join environments**:
 `LocatedRecursiveWith.scalarIf` under every source join environment that extends `env`,
 from arms with the same property at the empty tail under
-`afterSourceSeq clightTail executionContinuation`. Claim level (1).
+`afterSourceSeq clightTail executionContinuation`. Compiler IR → C refinement.
 -/
 theorem scalarIf {typeName : Name} {resultType : Expr} {discriminant : FVarId}
     {alternatives : List (Alt .impure)} {clightTail : List Clight.Statement}
@@ -486,7 +486,7 @@ theorem scalarIf {typeName : Name} {resultType : Expr} {discriminant : FVarId}
 /--
 **A scalar literal `let` under extending join environments**:
 `LocatedRecursiveWith.scalarLet` under every source join environment that extends
-`env`. Claim level (1).
+`env`. Compiler IR → C refinement.
 -/
 theorem scalarLiteralLet
     {moduleName : Name}
@@ -529,7 +529,7 @@ theorem scalarLiteralLet
 **A small natural literal `let` under extending join environments**:
 `LocatedRecursiveWith.naturalLet` under every source join environment that extends `env`, for a
 natural literal below `UInt32.size` with an object-represented destination, the call of the
-source-stage `lean_unsigned_to_nat` exposed by `literalHeader`. Claim level (1).
+source-stage `lean_unsigned_to_nat` exposed by `literalHeader`. Compiler IR → C refinement.
 -/
 theorem naturalLet
     {moduleName : Name}
@@ -574,7 +574,7 @@ theorem naturalLet
 /--
 **A `box` let under extending join environments**: `LocatedEntryRelation.boxLetFramedRecursive`
 under every source join environment that extends `env`, for each of the seven scalar types the
-emitter boxes, at a runtime that includes the specialized-boxing layer. Claim level (1).
+emitter boxes, at a runtime that includes the specialized-boxing layer. Compiler IR → C refinement.
 -/
 theorem boxLet
     {moduleName : Name}
@@ -624,7 +624,7 @@ theorem boxLet
 **A constructor `let` under extending join environments**:
 `LocatedEntryRelation.referenceConstructorLetFramedRecursive` under every source join environment
 that extends `env`, for a constructor with at least one field, at a runtime that includes the
-constructor layer. Claim level (1).
+constructor layer. Compiler IR → C refinement.
 -/
 theorem constructorLet
     {moduleName : Name}
@@ -680,7 +680,7 @@ theorem constructorLet
 under every source join environment that extends `env`, for a value that lowers to
 `lean_box(index)` with an index below `2 ^ 31` (`Clight1.BoxedScalarValue`: `◾`, or a constructor
 with no runtime field) and an object-represented destination, the call of the source-stage
-`lean_box` exposed by `boxHeader`. Claim level (1).
+`lean_box` exposed by `boxHeader`. Compiler IR → C refinement.
 -/
 theorem boxedScalarLet
     {moduleName : Name}

@@ -34,7 +34,7 @@ result of `Nat.sub` that it releases, is another.
 `isAscii` and the derived `DecidableEq` of an enumeration release `Nat` temporaries too, but the
 route selection (`Verdict.routeFlagsWithRoots`) gives them to other routes, which keep them: `isAscii` to
 the covered contract route (`EndToEnd.CoveredContractCallRefines`), the instance to the call route
-at the dispatcher with its level-(3) claim (`computes`).
+at the dispatcher with its total correctness claim (`computes`).
 
 `ofFinAtLeast`, the body of `Std.Time.Internal.Bounded.LE.ofFin'`, compares its arguments,
 passes one of them to `Int.ofNat` and releases the other: the route takes it with
@@ -183,7 +183,7 @@ inductive Hue | red | green | blue | cyan
 #guard_msgs (drop warning, all) in
 certilean instDecidableEqHue
 
-/-- The instance stays on the call route at the dispatcher, with its level-(3) claim. -/
+/-- The instance stays on the call route at the dispatcher, with its total correctness claim. -/
 example := @instDecidableEqHue.certified.computes
 
 def chooseComparison (left right : Int) : Hue → Bool

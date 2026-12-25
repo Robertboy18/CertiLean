@@ -17,7 +17,7 @@ the store of the `Bool` into it (`sset`). The body has no object `cases`, and th
 has no increment, so the shaped route takes it as a candidate with counted field reads
 (`Shaped.Candidate.countedReads`) at the shape context that claims nothing: the witness is `value`
 at the first projection and at the read, and the counted search's `body` below
-(`Shaped.countedReadsWitness`), and the body is certified at claim level 1
+(`Shaped.countedReadsWitness`), and the body is certified by compiler IR → C refinement
 (`CountedScalarShapedCallRefines`, with the premises `ParametersShaped`, `CountsReady` and
 `ScalarHeapReady` at the entry) by
 `Closing.Input.countedScalarShapedCallRefines_of_validateCountedScalarShaped`, one kernel

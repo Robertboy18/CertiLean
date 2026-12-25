@@ -49,7 +49,7 @@ body:
 The values are tracked as Clight values of Lean terms (`Entry`). Each other premise is `Eq.refl`,
 which the kernel checks. The `Bool` and enumeration parameters are split into their constructors
 first (`casesProve`), so that the branches on them are decided.
-`totalCorrect_of_computes_silent` gives level (3) for `f` from its `Computes` theorem at the
+`totalCorrect_of_computes_silent` gives total correctness for `f` from its `Computes` theorem at the
 runtime interface with no external call (`Calls.silentTotal`).
 -/
 

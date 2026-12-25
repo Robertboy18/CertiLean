@@ -892,7 +892,7 @@ def ShapedCallRefinesAt
 
 /--
 **The contract claim of a counted self tail recursive body with object `cases` at a claim
-predicate, at a call table (claim level (1)).** `SelfTailCallee.countedShapedCallRefinesAt` at
+predicate, at a call table (compiler IR → C refinement).** `SelfTailCallee.countedShapedCallRefinesAt` at
 every claim predicate `claims`: a body certified by `CountedShapedReadyOn … claims true` has the
 same contract claim when the `lean_obj_tag` callee runs on the discriminant of every object
 `cases` at the entry premise `WithCounts 0 good` (`tagRuns`, `ObjectTagCalleeRuns`) for every
@@ -1050,7 +1050,7 @@ theorem SelfTailCallee.countedShapedOnCallRefinesAt (f : SelfTailCallee program 
 
 /--
 **The contract claim of a counted self tail recursive body with object `cases`, at a call table
-(claim level (1)).** A body of the generated function of `f` certified by
+(compiler IR → C refinement).** A body of the generated function of `f` certified by
 `CountedShapedReadyWith … true` (its `body` arms may make self tail calls) for the module
 `[f.callee.declaration]` over `primitives` with the partial applications at its arity and the
 function map `functions` of its call table, whose `body` arms pass
@@ -1119,7 +1119,7 @@ theorem SelfTailCallee.countedShapedCallRefinesAt (f : SelfTailCallee program ru
 
 /--
 **The contract claim of a counted self tail recursive body with object `cases`, at the tie of a
-framed ghost (claim level (1)).** `SelfTailCallee.countedShapedCallRefinesAt` at
+framed ghost (compiler IR → C refinement).** `SelfTailCallee.countedShapedCallRefinesAt` at
 `good := MpzTied ghost entry` for a framed ghost `ghost` and every entry world `entry`, with the
 laws of the tie (`MpzGhost.Framed.keeps`, `keepsIncrementZero`, `keepsReplaceStore`,
 `keepsPreserveTarget`, `keepsLetAssign`, `keepsJump`), which reads only the heap, and the empty

@@ -47,7 +47,7 @@ are `LocatedRecursiveWith.letCallTo`, the step of every `let` that runs as a cal
 reads and `unboxObject` also need the scalar areas of the constructor objects from the tie
 (`ScalarHeapReady`, the part `scalars` of the tie of the route).
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.RouteStep

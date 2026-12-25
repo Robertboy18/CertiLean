@@ -61,7 +61,7 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A checked body with scalar field reads before a covered body whose reset blocks may hold calls
-returns at the top level on placed arguments (claim level 1, all programs).** As
+returns at the top level on placed arguments (compiler IR → C refinement, all programs).** As
 `CoveredModule.scalarJoinsReturning_of_checked`, for a body that passes
 `checkScalarCasesOnAt boxes … resetCalls … layoutsOf fieldLayoutsOf … arms` (with the facts that a
 tagged box needs, `TaggedBoxFacts`, when `boxes = true`: `boxFacts`) at its owned parameters with no
@@ -213,7 +213,7 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A checked body with scalar field reads before a covered body with join points returns at the
-top level on placed arguments (claim level 1, all programs).** For a covered module `P`, a callee
+top level on placed arguments (compiler IR → C refinement, all programs).** For a covered module `P`, a callee
 `top` at the premises of `CoveredModule.joinsReturning_of_checkedAt` without `resetCalls`, `images`,
 `around`, `boxes` and `boxFacts`, with `getters`, whose body passes `checkScalarJoins` at its owned
 parameters with no selected arm (`checked`), on arguments placed by a heap image whose boxed scalars

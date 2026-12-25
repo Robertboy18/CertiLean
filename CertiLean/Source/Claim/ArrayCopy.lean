@@ -35,7 +35,7 @@ source steps of all these calls. Which arrays an operation copies, and with whic
 
 An array shared between threads whose last reference is given up is left out: no step copies it.
 
-All results hold for every state. Claim level: none by itself.
+All results hold for every state. Proof scope: none by itself.
 -/
 
 namespace CertiLean.Source.Model

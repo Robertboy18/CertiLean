@@ -90,7 +90,7 @@ def contractModuleTableFunctionsNatNatAbs (members : List Input)
 /--
 **The members of a module with checked drops, calls of `Int.natAbs`, the Nat arithmetic, ground
 statics and once reads refine from big arguments at the dropped parameters, over the placed
-statics and the warm cells (claim level 1 under the contract scope and the contracts of
+statics and the warm cells (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.NatArith.family`, `Contract.NatAbs.family` and `Contract.IntArith.family`).**
 
 The hypotheses are those of `CalleeEntryReady.countedDropsNatArithTablesModuleCallRefines_linked`

@@ -35,7 +35,7 @@ parameter that the body neither drops nor passes at a marked position may be any
 accumulator list that a callee only passes on), and `countedBigArgumentsAt P marks` replaces
 `countedBigArguments P`.
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.Runtime

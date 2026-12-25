@@ -411,7 +411,7 @@ theorem countedReturnRecursive {callee : JoinedCallee program runtime}
           (nextRecursive returnsReady.letDecl_next bodies sourceExtends tailed)
 
 /--
-**The top-level counted call of a callee whose body is `CalleeJoinsReady` (claim level (1)), for
+**The top-level counted call of a callee whose body is `CalleeJoinsReady` (compiler IR → C refinement), for
 all programs.** Let `callee` be a callee whose body may declare join points (`JoinedCallee`),
 emitted in the context of the function section `resolved` (`baseContext_eq`), whose body
 `callee.code` is ready under the empty join environment (`ready`) and whose jumps have the

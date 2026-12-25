@@ -37,7 +37,7 @@ holds for every program, every world and every closure, of every arity.
   final, against the source release `ReferenceDecrement`; the shared case of `lean_apply_n`
   makes it on the closure before the call.
 
-Claim level (1).
+Compiler IR → C refinement.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -378,7 +378,7 @@ end EmbeddedClosureHeapRelation
 
 /--
 **The free of the exclusive case of `lean_apply_n` against the source erasure of the closure
-(claim level (1)).** When the world-indexed state relation holds in `memory`, the closure
+(compiler IR → C refinement).** When the world-indexed state relation holds in `memory`, the closure
 value is the pointer to the block of the heap object at `address`, and `lean_free_object` frees
 that block (`ApplyOneExclusiveRelease`), the relation holds of the source state with the object
 erased in `callMemory`, and so does every entry premise kept by `KeepsRelease`. This holds for
@@ -436,7 +436,7 @@ private theorem decrementNonfinal_self {references next : CertiLean.Runtime.RefC
         omega
 
 /--
-**The non-final `lean_dec_ref` of a heap object against the source release (claim level (1)).**
+**The non-final `lean_dec_ref` of a heap object against the source release (compiler IR → C refinement).**
 Let the object at `address`, of any kind, have a count that is not final, and let the
 world-indexed state relation and `CountsReady headroom` hold in `memory`. Then the source release
 `ReferenceDecrement (.heap address) 1 check false none source later`, which the shared case of
@@ -500,7 +500,7 @@ theorem exists_nonfinalRelease {ids : ProjectionHeaderClight.Identifiers}
 
 /--
 **The `lean_inc` of the fixed arguments of a shared application against the source increments
-(claim level (1)).** For every list of fixed arguments `fixedArgs` with the source increments
+(compiler IR → C refinement).** For every list of fixed arguments `fixedArgs` with the source increments
 `Increments fixedArgs source incremented`, related C values `fixed`, the world-indexed state
 relation and `CountsReady 0` in `memory`: the increments of `fixed` in order
 (`ClosureApplicationRuntimeLayer.FixedIncrements`) reach a memory `callMemory` where the relation

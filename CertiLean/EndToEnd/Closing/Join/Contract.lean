@@ -19,7 +19,7 @@ the registry (the function map `Closing.Input.contractCellFunctions`), so a join
 `Nat`s or `Int`s through them refines. It is an instance of
 `Closing.Input.CalleeEntryReady.joinCallsRefinesOver`, `JoinedCallee.shapedRefinesAt` at the laws
 `MpzGhost.Framed.joinLaws` of that tie at every runtime family with an object-tag layer and every
-function map whose closed calls refine. Claim level (1) under the contract scope, for every input,
+function map whose closed calls refine. Compiler IR → C refinement under the contract scope, for every input,
 shape context, list of links, selection and body that the premises accept.
 `Closing.Input.CalleeEntryReady.joinContractDataRefines_linked` is its form at the `let` check
 `joinStepCheck` of the contract profile `BodyProfile.headerContractOver` and a call table over the
@@ -46,7 +46,7 @@ variable {input : Input} {shapes : ShapeContext}
 
 /--
 **A body with join points, object `cases` and calls refines under the counts and the tie of every
-entry world and entry heap, at every runtime family (claim level 1).** For an input with the entry
+entry world and entry heap, at every runtime family (compiler IR → C refinement).** For an input with the entry
 facts `CalleeEntryReady`, a runtime `runtime entry entryHeap` with an object-tag layer (`layer`)
 at every entry world and entry heap, and a function map `functions` over which the closed calls of
 the declaration refine under `WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)`
@@ -114,7 +114,7 @@ theorem CalleeEntryReady.joinCallsRefinesOver (ready : input.CalleeEntryReady)
     bodyState result typed shaped below bound execution
 
 /--
-**The contract claim of a body with join points, object `cases` and calls (claim level 1 under
+**The contract claim of a body with join points, object `cases` and calls (compiler IR → C refinement under
 the contract scope).** For an input evaluated with the inline-closure header (`inline`) with the
 entry facts `CalleeEntryReady`, a list `links` of names and Clight functions with
 `Header.ExternLink` of each (`linked`) and a contract selection that slices the program

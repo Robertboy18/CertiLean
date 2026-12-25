@@ -103,7 +103,7 @@ lists the heads of their principal theorems, and `unclassifiedClaims` over all o
 certify states the premises of each claim. `ownedBigWithoutRoom` over the side claims
 `f.certified.owned_big` of the same modules is empty: an owned-big claim that certify classifies
 (`OwnedBigCallRefinesFromAtPrims` from a positive room) states the premise `CountsReady` of the
-caller world, a claim at level (1) under that premise; the one at the room `0` is not classified.
+caller world, a claim by compiler IR → C refinement under that premise; the one at the room `0` is not classified.
 The claims of the covered route (`OwnedCall.Certify.fieldOfOwned`, `DecReport.dropClosure`), stated
 under an existential (`Exists`), state `ImageUnshared entry` and the scope of the inline-closure
 header (`coveredScope`); that of `CoveredCases.tailOf`, a body that begins with object `cases`

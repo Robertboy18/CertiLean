@@ -22,7 +22,7 @@ table of the module of the declaration alone does (`Closing.moduleLinkedFunction
   call table over `Closing.moduleLinkedFunctions [input] links`, by
   `SelfTailCallee.countedShapedCallRefinesWith_member`.
 
-It holds for every program; the claim is `CountedShapedCallRefines` (claim level 1).
+It holds for every program; the claim is `CountedShapedCallRefines` (compiler IR → C refinement).
 -/
 
 namespace CertiLean.EndToEnd
@@ -42,7 +42,7 @@ namespace Input
 
 /--
 **The closing theorem of a counted body with object `cases`, increments, self tail calls,
-non-tail self calls and calls of header-table functions (claim level 1).**
+non-tail self calls and calls of header-table functions (compiler IR → C refinement).**
 `countedShapedCallRefines_of_validateCountedShapedTails_linked` with the call table `table` over
 `Closing.moduleLinkedFunctions [input] links`, which maps the declaration's name to the Clight
 function of the input and every other name to the function of its link in `links` (`linked`,

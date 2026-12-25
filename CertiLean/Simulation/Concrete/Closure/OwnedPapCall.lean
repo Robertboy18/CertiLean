@@ -27,7 +27,7 @@ functions `paps` of the module:
   ordinary call of a callee whose body has partial applications.
 
 All results hold for every program, runtime, module, callee and body.
-Claim level (1).
+Compiler IR → C refinement.
 -/
 
 namespace CertiLean.EmitC.Simulation
@@ -122,7 +122,7 @@ include moduleName declarationNames output resolved runtimeBoundary runtimeHeade
 
 /--
 **The runs of a checked call whose callee's body has partial applications and reads the tags of
-its parameters (claim level 1).**
+its parameters (compiler IR → C refinement).**
 `ownedPapCallRun` with the callee's body certified by `ClosureCasesReady … paps` at the locals of
 the parameters that `tagged` selects, for argument values whose kept values at `tagged` are
 constructor values in the caller's state.
@@ -204,7 +204,7 @@ theorem ownedPapCallRunTagged
   exact ⟨reads, run.mono (resultType _) (Nat.le_refl 0) (Nat.le_refl 0)⟩
 
 /--
-**The runs of a checked call whose callee's body has partial applications (claim level 1).**
+**The runs of a checked call whose callee's body has partial applications (compiler IR → C refinement).**
 `ownedCallRun` at the partially applied functions `paps`: the closed calls are
 `ClosureOwnedCallsRefine … code paps` (`refines`), the body of `target` is certified by
 `ClosureCasesReady … target paps`, and the run takes the pointers of the emitted C functions of
@@ -291,7 +291,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {callee : GeneratedCallee program runtime} {paps : List Name}
 
 /--
-**The owned call node with pointers (claim level 1).**
+**The owned call node with pointers (compiler IR → C refinement).**
 The node of `ofCheckCallWith` for a callee with partial applications: let the body of `target` be
 certified by `ClosureCasesReady … target paps` (`ready`), the closed calls of `P` be
 `ClosureOwnedCallsRefine … code paps` at every code map whose closure applications refine

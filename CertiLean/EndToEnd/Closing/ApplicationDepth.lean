@@ -25,7 +25,7 @@ own body begins with an application, which is why the claims take one relation f
   of a function of a world, whose calls meet `RouteForeignClosuresAt` at every depth
   (`World.closuresRun`).
 
-The results hold for every program (claim level (1)). A body that applies a closure after another
+The results hold for every program (compiler IR → C refinement). A body that applies a closure after another
 step is not covered: `AppliesFirst` looks at the first call only.
 -/
 

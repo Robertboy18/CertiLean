@@ -27,7 +27,7 @@ of the bodies with join points (`Jump/Ready.lean`, `Jump/PremisedReady.lean`):
   `JoinBodyReady.framedUnder` takes as an instance argument; `ObjectCasesSimulated.of_premised`
   gives it from `ObjectCasesPremised` at the framed result relations and no entry premise.
 
-Claim level (1), for every program and body.
+Compiler IR → C refinement, for every program and body.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -145,7 +145,7 @@ invariant, whose arms emit no join point, has `LocatedRecursiveWith` followed by
 tail at every lexical root, when every arm has it at the empty tail and the same root under every
 continuation with the call continuation `returnContinuation`, on either route of
 `caseAlternativesUseSwitch` (`LocatedEntryRelation.framedObjectTagJoinlessRecursive`).
-Claim level (1).
+Compiler IR → C refinement.
 -/
 theorem ObjectCasesPremised.of_objectTag
     {invariant : Runtime.State → Prop}

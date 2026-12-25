@@ -178,7 +178,7 @@ def bump (b : Bool) (x : UInt32) : UInt32 := if b then x + 1 else x
 certilean bump
 
 open CertiLean CertiLean.Source.Claim CertiLean.EndToEnd in
-/-- Level 3 at Clight for `bump`, by the call route: for every runtime interface, every execution
+/-- Lean source → C correctness for `bump`, by the call route: for every runtime interface, every execution
 of its Clight function on the byte of `b` and on `x` ends, at the Clight value of `bump b x`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem bump.certified.program runtime bump.certified.function)

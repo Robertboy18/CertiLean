@@ -11,7 +11,7 @@ import CertiLean.Runtime.RefCount.KeptFields
 
 `addByte` of `CertiLeanTest.Header.RowCalls` calls `lean_uint8_add`, a row of the header table,
 and is certified on the line route with the header links `addByte.certified.links`. The first example
-proves `EndToEnd.EntryCountedRefines` at headroom 0 for it (claim level 1, with `CountsReady 0` at
+proves `EndToEnd.EntryCountedRefines` at headroom 0 for it (compiler IR → C refinement, with `CountsReady 0` at
 the entry) by `LineCalleeReady.entryCountedRefines_linked` over the same links and the body facts
 `addByte.certified.body_ready`: the header-row call is a counted run that keeps the counts of the
 caller (`Header.countedCallsRefine_externLinks`, its left disjunct `Header.HeaderLink`).
@@ -199,7 +199,7 @@ example (globals : GlobalInfo)
   | .decrement _ hdec _ => hdec
 
 open CompCert.V318.Concrete CompCert.V318.Concrete.Runtime in
-/-- **The counted claim on `decBody` (claim level 1).** Every `EntryCountedRefines` of a Clight
+/-- **The counted claim on `decBody` (compiler IR → C refinement).** Every `EntryCountedRefines` of a Clight
 function for `decDecl` and `decBody` gives, from `callerState` and the arguments
 `[.heap 0, .heap 1]`, an `EntryCountedCallRun` that returns `.heap 0` in
 `Source.Model.leave callerState finalState`, the caller's state with the count of `sharedObject`

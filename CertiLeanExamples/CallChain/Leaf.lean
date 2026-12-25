@@ -35,7 +35,7 @@ origin and parameter facts of `x.1` from one kernel evaluation of
 specialized-boxing and constructor layers: a `box`, then a constructor with a field, then a
 `return`.
 
-`lake exe certify` proves `leaf`, `mid` and `top` at claim level (3) in `GeneratedRuntime base
+`lake exe certify` proves `leaf`, `mid` and `top` with total correctness in `GeneratedRuntime base
 program EndToEnd.dispatcherIds` for every `base` with `GeneratedRuntime.ExcludesOn base` (`mid`
 and `top` on the module route, `Tactic.Certify.moduleGeneratedTotal?`, `leaf` on the callee
 route, `Tactic.Certify.calleeGeneratedTotal?`); this module stays as the fixture of the tests of the body validator and of `lower_refines` on a module

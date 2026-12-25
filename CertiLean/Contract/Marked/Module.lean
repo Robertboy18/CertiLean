@@ -38,7 +38,7 @@ precondition and the `let` test are those of the route of `countedBigArguments`
 `countedMarkedModule` is `countedBigLetsModule` (`countedMarkedModule_memberMarks`) and every module
 is closed at it (`closedMarks_sound` of `closedMarks_memberMarks`).
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

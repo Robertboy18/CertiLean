@@ -628,7 +628,7 @@ theorem of_groundTableCheck {pointers : List (Name × Clight.Ident)}
 
 /--
 **The body of a declaration that reads statics and calls header-table functions refines under its
-closed calls (claim level 1 under the premise `StaticValues.PlacedAt` of the caller world).**
+closed calls (compiler IR → C refinement under the premise `StaticValues.PlacedAt` of the caller world).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list
 `links` of extern names with Clight functions, each the function of the table body of its name
@@ -726,7 +726,7 @@ theorem CalleeEntryReady.staticLinkedCallRefinesAt (ready : input.CalleeEntryRea
 
 /--
 **The body of a declaration that reads statics and calls header-table functions refines under its
-closed calls (claim level 1 under the premise `StaticValues.Placed` of the caller world).**
+closed calls (compiler IR → C refinement under the premise `StaticValues.Placed` of the caller world).**
 
 `CalleeEntryReady.staticLinkedCallRefinesAt` at a table that passes `groundTableCheck`, whose
 names the context of the declaration gives only object signatures
@@ -754,7 +754,7 @@ theorem CalleeEntryReady.staticLinkedCallRefines (ready : input.CalleeEntryReady
     bodyReady value).staticCallRefines (objects_of_groundTableCheck checked).2
 
 /--
-**The body of a declaration that reads statics refines under its closed calls (claim level 1 under
+**The body of a declaration that reads statics refines under its closed calls (compiler IR → C refinement under
 the premise `StaticValues.Placed` of the caller world).**
 
 `CalleeEntryReady.staticLinkedCallRefines` with no link: for an input whose `CalleeEntryReady`
@@ -783,7 +783,7 @@ theorem CalleeEntryReady.staticCallRefines (ready : input.CalleeEntryReady)
     checked (List.all_eq_true.mpr fun _ _ => rfl) bodyReady value
 
 /--
-**The body of a declaration that reads statics refines under its closed calls (claim level 1 under
+**The body of a declaration that reads statics refines under its closed calls (compiler IR → C refinement under
 the premise `StaticValues.PlacedAt` of the caller world).**
 
 `CalleeEntryReady.staticLinkedCallRefinesAt` with no link: for an input whose `CalleeEntryReady`
@@ -808,7 +808,7 @@ theorem CalleeEntryReady.staticCallRefinesAt (ready : input.CalleeEntryReady)
 
 /--
 **The body of a declaration that reads ground statics and calls header-table functions refines
-under its closed calls (claim level 1 under the premise `GroundStatics.Placed` of the caller
+under its closed calls (compiler IR → C refinement under the premise `GroundStatics.Placed` of the caller
 world).**
 
 `CalleeEntryReady.staticLinkedCallRefines` at the heap values of the addresses
@@ -1092,7 +1092,7 @@ theorem findSymbol_pointerTarget {names : List (Name × String)}
 
 /--
 **The body of a declaration that reads ground statics refines under its closed calls at the
-initial memory of its program (claim level 1).**
+initial memory of its program (compiler IR → C refinement).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body, a table `pointers` of
 ground statics that passes `groundTableCheck` and is the table of the names `names` with the LP64

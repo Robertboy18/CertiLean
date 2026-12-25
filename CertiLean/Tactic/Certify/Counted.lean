@@ -14,7 +14,7 @@ import CertiLean.Tactic.Certify.Counted.Docs
 
 A body of the validator route (`Closing.Input.CalleeReady`) or of its line route
 (`Closing.Input.LineCalleeReady`) with a nonpersistent increment `inc x n c false` anywhere in it,
-which `BodyModule.validate` rejects, is certified at claim level 1 with a premise on the caller's
+which `BodyModule.validate` rejects, is certified by compiler IR → C refinement with a premise on the caller's
 memory when it passes `BodyModule.validateAt` at `counted = true`: each nonpersistent increment
 adds at most `LEAN_RC_INC_MAX` (`n ≤ 0x10000`) and every other node passes the check of the
 validator. `certify?` searches the witness of the whole body (`Body.search` with
@@ -1144,7 +1144,7 @@ def certifyClosure (hooks : Module.Hooks) (context : Context) (increments : Nat)
         memory has the counts, stuck counts accepted, and the closure blocks of the source heap, \
         with no room asked for the {increments} nonpersistent increment(s) of the body \
         (`{claimText}` at headroom 0 and {modulesText}, \
-        claim level 1 with the premises {premiseText}): in the model of the top-half \
+        compiler IR → C refinement with the premises {premiseText}): in the model of the top-half \
         primitives with the closure applications `MatchedApplyClosure call` and the partial \
         applications at the arities of the declarations, every terminating run of the body \
         entered with arguments of the parameter types is a `ClosureCountedCallRun` of the \
@@ -1395,7 +1395,7 @@ def certifyRoutes? (hooks : Module.Hooks) (context : Context) : TermElabM (Optio
         `{context.f}.certified.program` refines the impure LCNF body `{context.f}.certified.code` \
         of the declaration of `{context.f}` from every caller whose memory has the counts, stuck \
         counts accepted, with no room asked for the {increments} nonpersistent increment(s) of \
-        the body (`EndToEnd.EntryCountedRefines` at headroom 0, claim level 1 with the premise \
+        the body (`EndToEnd.EntryCountedRefines` at headroom 0, compiler IR → C refinement with the premise \
         {premise}): in the model of the top-half primitives with the \
         partial applications at {aritiesText}, {callsText}, every terminating \
         run of the body entered with arguments of the parameter types is an \

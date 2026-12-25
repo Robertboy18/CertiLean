@@ -1245,7 +1245,7 @@ def CalleeEntryReady.ObjectReadsLeaf (ready : input.CalleeEntryReady) (body : in
 
 /--
 **The body of a declaration whose `cases` arms start with object once reads refines under its
-closed calls (claim level 1 at the runtime of depth `depth + 1`).** Let the body `input.code` be a
+closed calls (compiler IR → C refinement at the runtime of depth `depth + 1`).** Let the body `input.code` be a
 tree of `cases` on byte locals (`ByteCasesTree`) whose leaves are `let`s of object once reads of
 `reads` followed by a certified body (`CalleeEntryReady.ObjectReadsLeaf`), with the initializer of
 each read `read` meeting `InitRunsWith input.program depth ⟨inner read, value⟩ (fun _ _ _ => True)`
@@ -1491,7 +1491,7 @@ theorem CalleeEntryReady.onceObjectCasesCallRefines (ready : input.CalleeEntryRe
 
 /--
 **The body of a declaration that starts with object once reads whose initializers read once cells
-refines under its closed calls (claim level 1 at the runtime of depth `depth + 1`).** The
+refines under its closed calls (compiler IR → C refinement at the runtime of depth `depth + 1`).** The
 statement of `CalleeEntryReady.onceObjectCallRefines` at `onceColdDispatcherAt input.program
 (depth + 1)` for a body `let`s of the reads `reads` followed by `next`, with the initializer of
 each read `read` meeting `InitRunsWith input.program depth ⟨inner read, value⟩ (fun _ _ _ => True)`
@@ -1599,7 +1599,7 @@ theorem CalleeEntryReady.onceObjectInitCasesCallRefinesAt (ready : input.CalleeE
 
 /--
 **The body of a declaration whose `cases` arms start with object once reads of initializers that
-read no once cell refines under its closed calls (claim level 1).** Let the body `input.code` be a
+read no once cell refines under its closed calls (compiler IR → C refinement).** Let the body `input.code` be a
 tree of `cases` on byte locals (`ByteCasesTree`) whose leaves are `let`s of object once reads of
 `reads` followed by a certified body at the runtime of depth 1
 (`CalleeEntryReady.ObjectReadsLeaf` at depth 0, with no inner cells), with the initializer of
@@ -1655,7 +1655,7 @@ def CalleeEntryReady.ScalarReadsLeaf (ready : input.CalleeEntryReady) (body : in
 
 /--
 **The body of a declaration whose `cases` arms start with scalar once reads refines under its
-closed calls from cold or warm cells (claim level 1 under the premises `OnceStatics.ColdOrWarm` of
+closed calls from cold or warm cells (compiler IR → C refinement under the premises `OnceStatics.ColdOrWarm` of
 the caller world and `OnceInitRefines` of each initializer).** Let the body `input.code` be a tree
 of `cases` on byte locals (`ByteCasesTree`) whose leaves are chains of scalar once reads of
 `reads` followed by a certified body (`CalleeEntryReady.ScalarReadsLeaf`), none of whose names is

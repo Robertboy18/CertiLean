@@ -287,7 +287,7 @@ theorem ReadModule.covered {above : (Block → Prop) → BlockAllocation → Mem
     CoveredReadModule above projectionIds primitives P signatures pointers cells value :=
   module
 
-/-- **The claim of the read routes at every caller state (claim level 1 under `above`).** For the
+/-- **The claim of the read routes at every caller state (compiler IR → C refinement under `above`).** For the
 name `name` of the module `P` over `primitives` at the counted signature `signature`: every closed
 call of `P` of the name on `values` from a source state `state`, where every value of the table
 `pointers` is persistent and no unboxed scalar when `persistent`, has the outcome

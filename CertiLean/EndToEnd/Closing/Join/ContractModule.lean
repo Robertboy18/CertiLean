@@ -29,7 +29,7 @@ module are certified bottom up: each claim is a member claim of the next body.
 themselves and each other, from the runs of each body under the call relations whose member calls
 run (`HeaderContractMemberCallRefines.ofKnot` at the call table `moduleFunctions` of the members).
 
-Claim level (1) under the contract scope, for every input, module, shape signature, member claims,
+Compiler IR → C refinement under the contract scope, for every input, module, shape signature, member claims,
 shape context, claim context, list of links, selection, call tables and body that the checks
 accept.
 -/
@@ -110,7 +110,7 @@ theorem joinContractMembersCheck_sound {inline : input.inlineClosure = true}
 
 /--
 **The contract claim of a member of a module of inputs with join points, at the kernel's checks
-(claim level 1 under the contract scope).** `CalleeEntryReady.joinContractMembersRefines_linked`
+(compiler IR → C refinement under the contract scope).** `CalleeEntryReady.joinContractMembersRefines_linked`
 at the module `members.map Input.declaration` of inputs `members` with distinct declaration names
 (`nodup`), none an extern of the source model (`notExtern`) and none mapped by the contract map
 (`unmapped`, an `Option.isNone` check), whose bodies pass `checkModule` (`shaped`) under a shape
@@ -351,7 +351,7 @@ theorem CalleeEntryReady.joinContractMembersDataRuns_linked (ready : input.Calle
 
 /--
 **The contract claims of a module of inputs whose members call themselves and each other (claim
-level 1 under the contract scope).** Let `members` be inputs with distinct declaration names
+compiler IR → C refinement under the contract scope).** Let `members` be inputs with distinct declaration names
 (`nodup`), none an extern of the source model (`notExtern`), and let each have a body that, at
 every entry world and entry heap, runs its Clight function in the program `program` from and to the
 counts at headroom `0`, the tie `MpzTied` of `MpzGhost.withWord` and `ScalarHeapReady` under every

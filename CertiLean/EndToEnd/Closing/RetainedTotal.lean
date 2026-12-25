@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.EndToEnd.Claim.Retained.Body
 import CertiLean.EndToEnd.Closing.Counted.TreeTotal
 
-/-! # Level 3 for retained parameters and fields
+/-! # Total correctness for retained parameters and fields
 
 `CountedReachedRuns.totalCorrect_of_retained` specializes `totalCorrect_of_trees` to inputs given
 as constructor images. Its source premise is the equation
@@ -28,7 +28,7 @@ private theorem imageTrees_build {A : Type} (images : A → List Image)
   obtain ⟨i, mem, rfl⟩ := List.mem_map.mp member
   exact (fit i mem).builds _ _
 
-/-- Level 3 for retaining a parameter or projected field. The kernel checks the
+/-- Total correctness for retaining a parameter or projected field. The kernel checks the
 result image equation on the actual LCNF. Allocations, parameter binding, checked
 and unchecked increments, and output readback are derived from the image bounds. -/
 theorem CountedReachedRuns.totalCorrect_of_retained {A B : Type}

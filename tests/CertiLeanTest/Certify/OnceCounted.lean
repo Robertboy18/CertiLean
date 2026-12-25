@@ -12,7 +12,7 @@ import CertiLean.Tactic.Certify.Certify
 A body that reads a closed term through its once cell (`lean_obj_once`), maybe ground statics
 through their globals, and also increments an owned argument (`inc x`, not persistent) is
 certified by the once route at `counted = true` (`BodyModule.validateAt`): its claim is
-`EndToEnd.WarmCountedRefines`, level 1 under the premises that the statics read are placed
+`EndToEnd.WarmCountedRefines`, compiler IR → C refinement under the premises that the statics read are placed
 (`StaticValues.PlacedAt`), that the once cells read are warm (`OnceStatics.Warm`) and that the
 caller's memory holds the count of each object of the source heap (`CountsReady 0`), by
 `Closing.Input.CalleeEntryReady.onceCellsCountedRefines`. The theorem covers every body that the

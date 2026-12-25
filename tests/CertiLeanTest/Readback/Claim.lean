@@ -14,13 +14,13 @@ import CertiLeanExamples.GetOr0.Source
 import CertiLean.EndToEnd.Claim.Object
 
 /-!
-# Tests for the claim levels
+# Tests for the kinds of proof
 
-* Clight, the existential form `ReturnsCorrectly` (neither level 2 nor 3, see `Source.Claim`):
+* Clight, the existential form `ReturnsCorrectly` (neither partial correctness nor 3, see `Source.Claim`):
   `choose` and `classify` (scalar arguments, every runtime interface) from their `x_clight`
   corollaries and, for `choose`, from `choose.certified.returns` directly; `isSome'` (an
   `Option UInt32` object in memory, runtime `IsScalarRuntimeLayer.extend base`).
-* Clight, the existential form from level 1 and a readback equation
+* Clight, the existential form from compiler IR → C refinement and a readback equation
   (`returnsCorrectly_of_refines_denote`): every function `certilean` certifies in
   `EndToEnd.Examples` and `CertiLeanExamples.Examples.Cases` (`identity`, `answer`, `second`, `mask`,
   `choose`, `colorCode`, `pick`, `classify`, `mixed`), from `f.certified.refines` and the readback
@@ -29,12 +29,12 @@ import CertiLean.EndToEnd.Claim.Object
 * Clight, the existential form for an `Option UInt32` object (`EndToEnd.Claim.Object`): `isSome'`
   from `isSome'.certified.refines` and its readback equation, and `isSome'` and `getOr0` from their
   `f.certified.returns`, in every runtime interface `IsScalarRuntimeLayer.extend base`.
-* Clight, level 3 (`totalCorrect_of_callFree`, over `clightSystem`): the same nine functions, whose
+* Clight, total correctness (`totalCorrect_of_callFree`, over `clightSystem`): the same nine functions, whose
   emitted bodies have no call; every execution of a call with a call continuation ends and returns
   the value of the Lean function.
-* Source, level 2 and the existential form: `isEven : Nat → Bool` in the recorded program of
+* Source, partial correctness and the existential form: `isEven : Nat → Bool` in the recorded program of
   `isEven 10` on every `Nat` (tagged or MPZ), and the certified root of `isEven 10 = true`; the
-  existential form of `isEven` without the guard. Level 3 is not stated at the source, whose run
+  existential form of `isEven` without the guard. Total correctness is not stated at the source, whose run
   relation `sourceRun` is big-step.
 
 Scope: the recorded programs are compiled without reference counting (`Source.DropRC`).
@@ -97,7 +97,7 @@ example (base : Concrete.Runtime.Interface) :
     Source.IsSome.isSome_clight base o initialMemory continuation
 
 open CertiLean.Source.Corpus CertiLean.Source.Corpus.IsEvenCheck in
-/-- Level 2 at the source for `isEven` in the recorded program of `isEven 10`: on every `Nat`,
+/-- Partial correctness at the source for `isEven` in the recorded program of `isEven 10`: on every `Nat`,
 tagged below `2^63` or an MPZ object, from every valid state, every closed run returns
 `boolVal (isEven n)`. -/
 example :
@@ -117,7 +117,7 @@ example :
     certificate10.check.wf.code certificate10.check.steps (by simp [program10]) rfl _ _
 
 open CertiLean.Source.Corpus.IsEvenCheck in
-/-- Level 2 and the existential form at the source for the certified root of `isEven 10 = true`. -/
+/-- Partial correctness and the existential form at the source for the certified root of `isEven 10 = true`. -/
 example : ReturnsCorrectly (sourceRun program10 Corpus.rootIsEven10.impure.name)
       (specInputs (rootSpec Model.abi (Corpus.isEven 10 = true)) (rootSpec_covers _ _))
       (specOutputs (rootSpec Model.abi (Corpus.isEven 10 = true)) (rootSpec_distinguishes _ _))
@@ -128,7 +128,7 @@ example : ReturnsCorrectly (sourceRun program10 Corpus.rootIsEven10.impure.name)
       (fun _ => decide (Corpus.isEven 10 = true)) :=
   ⟨certificate10.returnsCorrectly, certificate10.partialCorrect⟩
 
-/-! ## Clight, from level 1 and a readback equation
+/-! ## Clight, from compiler IR → C refinement and a readback equation
 
 `returnsCorrectly_of_refines_denote` on `f.certified.refines` for every function `certilean`
 certifies in `CertiLeanExamples.Examples` and `CertiLeanExamples.Examples.Cases`, with the contract instance
@@ -319,13 +319,13 @@ theorem getOr0_returnsCorrectly (base : Concrete.Runtime.Interface) :
     (fun | none => GetOr0.getOr0.certified.returns.1 | some n => GetOr0.getOr0.certified.returns.2 n)
     base
 
-/-! ## Clight, level 3
+/-! ## Clight, total correctness
 
 `totalCorrect_of_callFree` on the existential forms above: the body of each emitted function has
 no call and no builtin (`Clight.Statement.callFree`, by `rfl`), so the executions of its calls are
 deterministic (`Source.Claim.clightSystem_deterministic`). -/
 
-/-- Level 3 at Clight for `identity`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `identity`: in every runtime interface, every execution of a call of
 `identity.certified.function` with a call continuation ends and returns the Clight value of `identity`
 on the input, from `identity_returnsCorrectly` and the call-free body. -/
 theorem identity_totalCorrect (runtime : Concrete.Runtime.Interface) :
@@ -337,7 +337,7 @@ theorem identity_totalCorrect (runtime : Concrete.Runtime.Interface) :
       identity :=
   totalCorrect_of_callFree (fun _ _ h => h) (by rfl) (identity_returnsCorrectly runtime)
 
-/-- Level 3 at Clight for `answer`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `answer`: in every runtime interface, every execution of a call of
 `answer.certified.function` with a call continuation ends and returns the Clight value of `answer` on
 the input, from `answer_returnsCorrectly` and the call-free body. -/
 theorem answer_totalCorrect (runtime : Concrete.Runtime.Interface) :
@@ -349,7 +349,7 @@ theorem answer_totalCorrect (runtime : Concrete.Runtime.Interface) :
       answer :=
   totalCorrect_of_callFree (fun _ _ h => h) (by rfl) (answer_returnsCorrectly runtime)
 
-/-- Level 3 at Clight for `second`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `second`: in every runtime interface, every execution of a call of
 `second.certified.function` with a call continuation ends and returns the Clight value of `second` on
 the input, from `second_returnsCorrectly` and the call-free body. -/
 theorem second_totalCorrect (runtime : Concrete.Runtime.Interface) :
@@ -362,7 +362,7 @@ theorem second_totalCorrect (runtime : Concrete.Runtime.Interface) :
       (fun a => second a.1 a.2) :=
   totalCorrect_of_callFree (fun _ _ h => h) (by rfl) (second_returnsCorrectly runtime)
 
-/-- Level 3 at Clight for `mask`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `mask`: in every runtime interface, every execution of a call of
 `mask.certified.function` with a call continuation ends and returns the Clight value of `mask` on the
 input, from `mask_returnsCorrectly` and the call-free body. -/
 theorem mask_totalCorrect (runtime : Concrete.Runtime.Interface) :
@@ -374,7 +374,7 @@ theorem mask_totalCorrect (runtime : Concrete.Runtime.Interface) :
       (fun a => mask a.1 a.2) :=
   totalCorrect_of_callFree (fun _ _ h => h) (by rfl) (mask_returnsCorrectly runtime)
 
-/-- Level 3 at Clight for `choose`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `choose`: in every runtime interface, every execution of a call of
 `choose.certified.function` with a call continuation ends and returns the Clight value of `choose` on
 the input, from `choose_returnsCorrectly` and the call-free body. -/
 theorem choose_totalCorrect (runtime : Concrete.Runtime.Interface) :
@@ -386,7 +386,7 @@ theorem choose_totalCorrect (runtime : Concrete.Runtime.Interface) :
       (fun a => choose a.1 a.2.1 a.2.2) :=
   totalCorrect_of_callFree (fun _ _ h => h) (by rfl) (choose_returnsCorrectly runtime)
 
-/-- Level 3 at Clight for `colorCode`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `colorCode`: in every runtime interface, every execution of a call of
 `colorCode.certified.function` with a call continuation ends and returns the Clight value of
 `colorCode` on the input, from `colorCode_returnsCorrectly` and the call-free body. -/
 theorem colorCode_totalCorrect (runtime : Concrete.Runtime.Interface) :
@@ -398,7 +398,7 @@ theorem colorCode_totalCorrect (runtime : Concrete.Runtime.Interface) :
       colorCode :=
   totalCorrect_of_callFree (fun _ _ h => h) (by rfl) (colorCode_returnsCorrectly runtime)
 
-/-- Level 3 at Clight for `pick`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `pick`: in every runtime interface, every execution of a call of
 `pick.certified.function` with a call continuation ends and returns the Clight value of `pick` on the
 input, from `pick_returnsCorrectly` and the call-free body. -/
 theorem pick_totalCorrect (runtime : Concrete.Runtime.Interface) :
@@ -410,7 +410,7 @@ theorem pick_totalCorrect (runtime : Concrete.Runtime.Interface) :
       (fun a => pick a.1 a.2.1 a.2.2.1 a.2.2.2) :=
   totalCorrect_of_callFree (fun _ _ h => h) (by rfl) (pick_returnsCorrectly runtime)
 
-/-- Level 3 at Clight for `classify`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `classify`: in every runtime interface, every execution of a call of
 `classify.certified.function` with a call continuation ends and returns the Clight value of `classify`
 on the input, from `classify_returnsCorrectly` and the call-free body. -/
 theorem classify_totalCorrect (runtime : Concrete.Runtime.Interface) :
@@ -422,7 +422,7 @@ theorem classify_totalCorrect (runtime : Concrete.Runtime.Interface) :
       (fun a => classify a.1 a.2.1 a.2.2.1 a.2.2.2) :=
   totalCorrect_of_callFree (fun _ _ h => h) (by rfl) (classify_returnsCorrectly runtime)
 
-/-- Level 3 at Clight for `mixed`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `mixed`: in every runtime interface, every execution of a call of
 `mixed.certified.function` with a call continuation ends and returns the Clight value of `mixed` on
 the input, from `mixed_returnsCorrectly` and the call-free body. -/
 theorem mixed_totalCorrect (runtime : Concrete.Runtime.Interface) :

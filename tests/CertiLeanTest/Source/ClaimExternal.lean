@@ -13,7 +13,7 @@ import CertiLean.Simulation.Dispatcher
 import CertiLean.Tactic.Axioms
 
 /-!
-# Tests for level 3 at Clight across reference-count calls
+# Tests for Lean source → C correctness across reference-count calls
 
 `keepOpt (p : @& Option UInt32) := p` (`EndToEnd.KeepOpt`), whose generated body is
 `lean_inc(v_p_1_); return v_p_1_;` with the external `lean_inc` of the replacement header:
@@ -27,7 +27,7 @@ import CertiLean.Tactic.Axioms
 * `objectFieldOutputs`: results of type `Option UInt32` as `lean_box(0)` or a pointer to an object
   whose field holds `lean_box(n)` in the memory of the call;
 * `keepOpt_returnsCorrectly`: the existential form, from `KeepOpt.returns`;
-* `keepOpt_totalCorrect_callMemory`: level (3) of `keepOpt` at its Lean definition over
+* `keepOpt_totalCorrect_callMemory`: total correctness of `keepOpt` at its Lean definition over
   `clightMemorySystem`, with the returned value read in the memory of the call (the final memory
   is not read), by
   `totalCorrect_of_externalCallsClosed_memory`; `keepOpt_totalCorrect`: the same over
@@ -43,9 +43,9 @@ pair's count reaches 0:
   the kernel check `firstExportNames_check`;
 * `firstExportInputs`, `argumentImage_field`: the arguments `(o, n)` placed by the heap image
   `FirstExport.argumentImage o n` in any memory, where the field of `some k` holds `lean_box(k)`;
-* `firstExport_returnsCorrectly`: the existential form (`ReturnsCorrectly`, neither level (2) nor
-  level (3) on its own), from `FirstExport.returns`;
-* `firstExport_totalCorrect_callMemory`, `firstExport_totalCorrect`: level (3) of `firstExport` at
+* `firstExport_returnsCorrectly`: the existential form (`ReturnsCorrectly`, neither partial correctness nor
+  total correctness on its own), from `FirstExport.returns`;
+* `firstExport_totalCorrect_callMemory`, `firstExport_totalCorrect`: total correctness of `firstExport` at
   its Lean definition over `clightMemorySystem` and `clightSystem`, with the returned value read in
   the memory of the call (the final memory is not read), with the functional cold release
   (`RefCountRuntimeLayer.ColdRelease.functional`).
@@ -110,7 +110,7 @@ theorem loweredClosed :
 
 /-- The reference-count calls of `RefCountRuntimeLayer.extend Runtime.Interface.empty`, the
 cold release `lean_dec_ref_cold` included, are functional in every program: the
-`ExternalsFunctional` premise of level (3). -/
+`ExternalsFunctional` premise of total correctness. -/
 theorem callsFunctional (program : CheckedProgram) :
     ClightSemantics.ExternalsFunctional
       (clightModel program (RefCountRuntimeLayer.extend Runtime.Interface.empty))
@@ -178,7 +178,7 @@ theorem keepOpt_returnsCorrectly (base : Concrete.Runtime.Interface) :
   | none => rfl
   | some n => exact ⟨m.nextBlock, rfl, objectArgument_field m n⟩
 
-/-- **Level 3 of a body that calls `lean_inc`, over `clightMemorySystem`.** Every execution of
+/-- **Total correctness of a body that calls `lean_inc`, over `clightMemorySystem`.** Every execution of
 `keepOpt`'s Clight function in `RefCountRuntimeLayer.extend Runtime.Interface.empty`, from a call
 on the C representation of `o : Option UInt32` placed in any memory (`objectInputs`) with a call
 continuation, ends, and every outcome (returned value and final memory) at which it ends has a
@@ -197,7 +197,7 @@ theorem keepOpt_totalCorrect_callMemory :
   totalCorrect_of_externalCallsClosed_memory loweredClosed (callsFunctional _) rfl
     (fun _ _ h => h) (fun _ _ _ h => h) (keepOpt_returnsCorrectly _).memory
 
-/-- **Level 3 of a body that calls `lean_inc`.** Every execution of `keepOpt`'s Clight function in
+/-- **Total correctness of a body that calls `lean_inc`.** Every execution of `keepOpt`'s Clight function in
 `RefCountRuntimeLayer.extend Runtime.Interface.empty`, from a call on the C representation of
 `o : Option UInt32` placed in any memory (`objectInputs`) with a call continuation, ends, and every
 outcome at which it ends represents `keepOpt o` in the memory of the call (`objectFieldOutputs`):
@@ -226,13 +226,13 @@ def firstExportExternals : List String := ["lean_inc", "lean_dec_ref_cold"]
 
 /-- Each name of `firstExportNames` defines an internal function whose body calls only the
 functions of `firstExportExternals ++ firstExportNames` and whose parameters and locals avoid
-their names, by `kernel_rfl` (a helper for `firstExportClosed`, no claim level). -/
+their names, by `kernel_rfl` (a helper for `firstExportClosed`, no compilation claim). -/
 theorem firstExportNames_check :
     namesClosedCheck FirstExport.checked firstExportExternals firstExportNames = true := by
   kernel_rfl
 
 /-- `FirstExport.checked` declares `lean_inc` and `lean_dec_ref_cold` as the externals of
-`RefCountRuntimeLayer.Payload` (a helper, no claim level). -/
+`RefCountRuntimeLayer.Payload` (a helper, no compilation claim). -/
 theorem firstExportFundef_external :
     namedFundef FirstExport.checked "lean_inc" = some (.external
       (RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_inc")
@@ -245,7 +245,7 @@ theorem firstExportFundef_external :
 /-- The functions named by `firstExportNames` are closed under calls into themselves and into the
 reference-count payloads in `clightModel FirstExport.checked runtime` with the Clight1 entry, by
 `externalCallsClosed_of_names` with `firstExportNames_check`: the `ExternalCallsClosed` premise of
-level (3). -/
+total correctness. -/
 theorem firstExportClosed :
     ClightSemantics.ExternalCallsClosed (clightModel FirstExport.checked runtime)
       (Clight1FunctionEntry FirstExport.checked runtime)
@@ -274,7 +274,7 @@ def firstExportInputs (program : CheckedProgram) (runtime : Concrete.Runtime.Int
 
 /-- In the memory of the image of `(some k, n)`, the C value of `some k` is a pointer to offset 0
 of the block `m.nextBlock`, whose field at byte 8 holds `lean_box(k)` (a helper for the output
-relation, no claim level). -/
+relation, no compilation claim). -/
 theorem argumentImage_field (m : Memory.State) (k n : UInt32) :
     (objectImage (some k)).2.target ((FirstExport.argumentImage (some k) n).1.target m).2 =
         .pointer m.nextBlock Offset.zero ∧
@@ -302,7 +302,7 @@ theorem argumentImage_field (m : Memory.State) (k n : UInt32) :
 /-- **The existential form for `firstExport`.** Every represented call of `firstExport`'s Clight
 function, in `RefCountRuntimeLayer.extend base` for every `base`, has a run that returns the C
 value of the pair's first field, which represents `firstExport (o, n)` (`FirstExport.returns`).
-This is `ReturnsCorrectly`, neither level (2) nor level (3) on its own. -/
+This is `ReturnsCorrectly`, neither partial correctness nor total correctness on its own. -/
 theorem firstExport_returnsCorrectly (base : Concrete.Runtime.Interface) :
     ReturnsCorrectly
       (clightRun FirstExport.checked (RefCountRuntimeLayer.extend base)
@@ -319,7 +319,7 @@ theorem firstExport_returnsCorrectly (base : Concrete.Runtime.Interface) :
   | none => rfl
   | some k => exact ⟨m.nextBlock, (argumentImage_field m k n).1, (argumentImage_field m k n).2⟩
 
-/-- **Level (3) of a body that releases its argument, over `clightMemorySystem`.** Every execution
+/-- **Total correctness of a body that releases its argument, over `clightMemorySystem`.** Every execution
 of `firstExport`'s Clight function in `RefCountRuntimeLayer.extend Runtime.Interface.empty`, from a
 call on the C representation of `(o, n)` placed by its heap image in any memory
 (`firstExportInputs`) with a call continuation, ends, and every outcome (returned value and final
@@ -341,7 +341,7 @@ theorem firstExport_totalCorrect_callMemory :
     ⟨"t3_first_export", by simp [firstExportNames], by kernel_rfl⟩ (fun _ _ h => h)
     (fun _ _ _ h => h) (firstExport_returnsCorrectly _).memory
 
-/-- **Level (3) of a body that releases its argument.** Every execution of `firstExport`'s Clight
+/-- **Total correctness of a body that releases its argument.** Every execution of `firstExport`'s Clight
 function in `RefCountRuntimeLayer.extend Runtime.Interface.empty`, from a call on the C
 representation of `(o, n)` placed by its heap image in any memory (`firstExportInputs`) with a
 call continuation, ends, and every outcome at which it ends represents `firstExport (o, n)` in the

@@ -308,7 +308,7 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A body that `CoveredCalleeJoinsReady.check` accepts returns at the top level on placed arguments
-(claim level 1, all programs).** For a covered module `P` and a callee `top` at the premises of
+(compiler IR → C refinement, all programs).** For a covered module `P` and a callee `top` at the premises of
 `CoveredModule.calleeJoinsCallReturn_of_check` (`checked` at the room `cost`), arguments placed by
 a heap image of the parameter types (`typed`) whose owned arguments share no object with each
 other or with the object fields of the image (`unshared`), cast to the parameter types of the

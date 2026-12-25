@@ -32,7 +32,7 @@ terms read, over `Closing.Input.contractCellFunctions`, and `f.certified.refines
 ∈ f.certified.cells, GeneratedValueType (value entry.1) entry.2.1) →
 EndToEnd.ContractOnceCallRefines ...`
 (`Closing.Input.CalleeEntryReady.contractOnceCallRefinesOver_linked`):
-claim level 1 under the contract scope and the premise that the once cells read are warm
+compiler IR → C refinement under the contract scope and the premise that the once cells read are warm
 (`OnceStatics.Warm` of the caller world). It certifies `Pair.ofNats` with
 `EndToEnd.ContractCallRefines`. It does not take `Pair.twice`, whose body increments the
 constructor it allocates (a nonpersistent `inc`, which `ContractLine.check` rejects): the

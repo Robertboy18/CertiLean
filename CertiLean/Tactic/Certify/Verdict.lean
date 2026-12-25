@@ -106,7 +106,7 @@ produces for the declaration `f` of the current module is certified by the closi
   or `lean_nat_sub` body the lowered file defines (`Calls.natArithNode?`; then the runtime is
   `EndToEnd.natArithRuntime` over `Closing.Input.contractFunctionsNat` under the profile
   `BodyProfile.natArith`, and `refines` states `EndToEnd.NatArithCallRefines` from
-  `Closing.Input.CalleeEntryReady.natArithCallRefines_linked`, level 1 under the contract scope
+  `Closing.Input.CalleeEntryReady.natArithCallRefines_linked`, compiler IR → C refinement under the contract scope
   and the contracts of `Contract.NatArith.family`; at the inline-closure header
   `EndToEnd.headerNatArithRuntime`, `BodyProfile.headerNatArith` and
   `EndToEnd.HeaderNatArithCallRefines`), or, without once reads and Nat arithmetic, `Int.neg`,
@@ -124,7 +124,7 @@ produces for the declaration `f` of the current module is certified by the closi
   comparisons and `Int.ofNat` as call targets, and `refines` states
   `EndToEnd.ContractCallRefines` (the tied claim `EndToEnd.ContractCallRefinesTied` at
   `dispatcher program`) from `Closing.Input.CalleeEntryReady.contractCallRefines_linked` (claim
-  level 1 under the contract scope; the fragment is `contract`); at the once reads of closed terms
+  compiler IR → C refinement under the contract scope; the fragment is `contract`); at the once reads of closed terms
   of a body without ground statics that the once route does not take
   (`Tactic.Certify.ContractOnce`), the search has their once targets too, `body_ready` states
   `CalleeBodyReadyWith` at the table `f.certified.cells` of the closed terms read over
@@ -145,7 +145,7 @@ produces for the declaration `f` of the current module is certified by the closi
   (`ArrayCallees.Externals`, each by kernel reduction), and `refines` states
   `EndToEnd.ArrayCallRefines` from `Closing.Input.CalleeEntryReady.arrayCallRefines`, whose
   program defines no owned read (`ArrayCall.not_ownedDefined`, by kernel reduction) (claim
-  level 1 with no `total`; the fragment is `array`); a body of the route whose search under
+  compiler IR → C refinement with no `total`; the fragment is `array`); a body of the route whose search under
   `BodyProfile.array` leaves a hole, or whose definitions are not the externals, is rejected in G
   with the reason; a body with increments that passes `ContractLine.checkCounted` instead
   (`ContractHeader.countedLine`), whose holes are such `let`s or increments, or whose program
@@ -300,7 +300,7 @@ def certifyRecordedCostingWithRoots (shaped : Bool) (taken casesLast : IO.Ref Bo
   let recordName := ns ++ `record
   -- K
   let object := optionParameter
-  -- With `noTotal?`, neither the call route nor a total: the routes of level (1) and (2).
+  -- With `noTotal?`, neither the call route nor a total: the routes of compiler IR → C refinement and partial correctness.
   let candidate? := Verdict.callCandidate? f object (noTotal?.isSome || !memberRoots.isEmpty)
   -- The call route may give the total of a body with erased parameters as well (phase C).
   let totalCandidate? (evaluation : Evaluation) : MetaM (Option Nat) :=

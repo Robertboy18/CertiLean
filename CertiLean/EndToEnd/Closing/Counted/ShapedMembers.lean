@@ -22,7 +22,7 @@ that the counted simulation of the body (`CountedShapedReady.countedRecursive`) 
 
 * `CountedShapedReady.countedShapedModuleCallRefines_of_calls`: the lowered function of such a
   body refines it in the model of the closed calls of `P`, from every caller memory with the counts
-  (`CountedShapedModuleCallRefines`, claim level 1), when the closed calls of `P` on shaped
+  (`CountedShapedModuleCallRefines`, compiler IR → C refinement), when the closed calls of `P` on shaped
   arguments are counted runs, for example from the claim of `h` alone;
 * `CountedShapedReady.countedShapedModuleCallRefines_of_bodies`: the same when the bodies of `P`
   refine on shaped arguments with the counts, by the call knot;
@@ -126,7 +126,7 @@ variable {shapes : ShapeContext}
 
 /--
 **A counted body with object `cases` whose calls on shaped arguments are counted runs refines
-under the closed calls of its module (claim level 1).** Let the bodies of the module `P` pass
+under the closed calls of its module (compiler IR → C refinement).** Let the bodies of the module `P` pass
 `codeShapeOk` under `signature` (`module`), with the concrete literal and boxing relations of
 `primitives` with the partial applications at the arities of `P` and shaped primitive calls
 (`primitiveCalls`), and let the closed calls of `P` on shaped arguments
@@ -197,7 +197,7 @@ theorem countedShapedModuleCallRefines_of_calls
 
 /--
 **A counted body with object `cases` over a module whose bodies refine with the counts refines
-under the closed calls of the module (claim level 1).** As
+under the closed calls of the module (compiler IR → C refinement).** As
 `countedShapedModuleCallRefines_of_calls`, when the bodies of `P` and the calls of `primitives` on
 shaped arguments refine as counted runs at headroom `0`, from all the arguments and from the
 arguments that the C functions take (`bodies`, `primitiveRuns`, at `BothRun`): the closed calls
@@ -262,7 +262,7 @@ theorem countedShapedModuleCallRefines_of_bodies
 
 /--
 **A counted body with object `cases` that calls one declaration with a counted claim refines under
-the closed calls of that declaration (claim level 1).** As `countedShapedModuleCallRefines_of_calls`
+the closed calls of that declaration (compiler IR → C refinement).** As `countedShapedModuleCallRefines_of_calls`
 at the module `[inner]`, when `function` refines the body `code` of `inner` with the counts at
 `[inner]` from the parameter shapes `signature.locals inner.name`, no parameter of `inner` is void,
 `functions` maps the name of `inner` to `function` and no primitive call answers a name that
@@ -339,7 +339,7 @@ open CertiLean.Simulation.Concrete.Heap
 
 /--
 **The closing theorem of a counted body with object `cases` that calls one declaration with a
-counted claim (claim level 1).** For an input evaluated with the inline-closure header (`inline`),
+counted claim (compiler IR → C refinement).** For an input evaluated with the inline-closure header (`inline`),
 every generated callee over `input.headerProgram inline` and `input.headerRuntime inline` with the
 base context, declaration, body and lowering of the input, a declaration `inner` whose body
 `innerCode` has a counted claim at the module `[inner]` from the parameter shapes

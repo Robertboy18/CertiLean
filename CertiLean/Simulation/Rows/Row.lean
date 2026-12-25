@@ -91,7 +91,7 @@ def isPlatformPremise (type : Expr) : Bool :=
   | none => false
 
 /-- Fails unless the theorem `decl` of statement `type` is a `head` statement (by default
-`Computes`; `Source.Claim.TotalCorrect` for the level-(3) rows of `Contract.Rows.Claim`) that holds
+`Computes`; `Source.Claim.TotalCorrect` for the total correctness rows of `Contract.Rows.Claim`) that holds
 at the arguments it builds for the whole telescope of `type`, in order: the distinct identifiers `1`, `2`,
 … for the binders of type `Clight.Ident` (CompCert's `Positive`), `dataWitness?` for every other
 binder whose type is not a proposition, and for a hypothesis (a binder whose type is a proposition,

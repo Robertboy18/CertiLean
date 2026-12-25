@@ -131,19 +131,19 @@ structure Rejection where
 
 /-- The kind of the principal certificate of a route (`Certified.refines`, `Certified.kind`). -/
 inductive CertificateKind where
-  /-- `f.certified.refines`: the Clight function refines the recorded impure LCNF body, level (1)
+  /-- `f.certified.refines`: the Clight function refines the recorded impure LCNF body, compiler IR → C refinement
   (`EndToEnd.Refines` and the routes' variants of it). -/
   | refines
   /-- `f.certified.computes` of the call route (`certifyCalls`), of the closure route
   (`ClosureRoute.certifyClosure`) or of the header route at a header row (`headerRoute?`): the
   Clight function computes the word of the Lean value `f parts` from the words of the arguments
   (`Runtime.Header.Inline.Computes`), from which the route states `f.certified.total`. It is not a
-  refinement of the recorded LCNF body, and the reports do not count it at level (1). -/
+  refinement of the recorded LCNF body, and the reports do not count it by compiler IR → C refinement. -/
   | computes
-  /-- `f.certified.total` alone, of the header route at a level-(3) header row
+  /-- `f.certified.total` alone, of the header route at a total correctness header row
   (`Tactic.Certify.totalRowRoute`): `Source.Claim.TotalCorrect` at Clight for the arguments and
   results that the relations of the row represent. It is neither a refinement of the recorded LCNF
-  body nor a `Computes` theorem, and the reports do not count it at level (1). -/
+  body nor a `Computes` theorem, and the reports do not count it by compiler IR → C refinement. -/
   | total
   deriving BEq, Repr
 
@@ -158,7 +158,7 @@ structure Certified where
   /-- The name of the fragment of the body: `Fragment.text`, `objectTag` or
   `objectField` for `ObjectTagReady` with the fragment `ObjectFragment.tag` or
   `ObjectFragment.field`, `callee` for the validator route, `line` for its line route,
-  `contract` for its contract route (`EndToEnd.ContractCallRefines`, level 1 under the contract
+  `contract` for its contract route (`EndToEnd.ContractCallRefines`, compiler IR → C refinement under the contract
   scope), `ground`, `counted` or `shaped` for the ground, counted or shaped route, `calls` for
   the call route (`certifyCalls`), or `groundConstant` for the ground route on a simple ground
   declaration (`groundVerdict?`). -/
@@ -166,7 +166,7 @@ structure Certified where
   /-- The name of the route's principal certificate: the refinement theorem `f.certified.refines`,
   except on the call route (`certifyCalls`), the closure route (`ClosureRoute.certifyClosure`) and
   the header route (`headerRoute?`), which have no `f.certified.refines` and name their `Computes`
-  theorem `f.certified.computes` here, at a level-(3) header row (`totalRowRoute`), which names
+  theorem `f.certified.computes` here, at a total correctness header row (`totalRowRoute`), which names
   `f.certified.total` (`kind`), and on a simple ground declaration (`groundVerdict?`), which names
   `f.certified.groundRefines` (`ToClight.GroundRefines`). -/
   refines : Name
@@ -177,7 +177,7 @@ structure Certified where
   this file. The CLI may relink to try to discharge the warm premise. A search hint as well. -/
   publicationImports : Array Name := #[]
   /-- The kind of the principal certificate `refines`: `computes` on the call route, the closure
-  route and the header route, `total` at a level-(3) header row, `refines` on every other route. -/
+  route and the header route, `total` at a total correctness header row, `refines` on every other route. -/
   kind : CertificateKind := .refines
   /-- The return theorem `f.certified.returns`, when every way through the body returns a
   computed scalar (`EndToEnd.Returns`; on the call route, and for a body of another route whose
@@ -204,7 +204,7 @@ structure Certified where
   `f.certified.returnsValue` failed, when one did: the error of the kernel or of the statement
   (prefixed `returnsAtCalls: ` or `returnsValue: `). -/
   returnsReason? : Option String := none
-  /-- The level-(3) theorem `f.certified.total` when the types of `f` admit one, from the first of
+  /-- The total correctness theorem `f.certified.total` when the types of `f` admit one, from the first of
   these routes of `Tactic.Certify.Verdict` that states it:
   - the scalar route (`Tactic.Certify.totalTheorem?`), in every runtime interface, for `Bool`,
     `UInt8` to `USize`, `Char`, enumeration and one-field-structure parameters
@@ -421,8 +421,8 @@ def isHeaderRow (env : Environment) (row : Name) : Bool := Id.run do
 /-- R: why `f` is not a declaration with an impure LCNF body of this module, or `none`. The
 reason of an extern names its header theorem (`Header.headerTheorem?`) only when a module of the
 header table (`isHeaderRow`) states it: `@[header_row]` registers any theorem whose statement
-mentions `f` and `Computes`. An `unsafe` definition is not rejected here: level (1) relates the C
-code to the impure LCNF, however `f` is defined, and `noTotalReason?` leaves it without level 3. -/
+mentions `f` and `Computes`. An `unsafe` definition is not rejected here: compiler IR → C refinement relates the C
+code to the impure LCNF, however `f` is defined, and `noTotalReason?` leaves it without total correctness. -/
 def kindRejection (f : Name) : CoreM (Option String) := do
   let env ← getEnv
   if let some symbol := getExternNameFor env `c f then

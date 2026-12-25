@@ -139,7 +139,7 @@ theorem countedFramedLocatedRecursive_zero
           (nextRecursive unshaped zero returnsReady.decrement_next)
 
 /--
-**A counted body without shapes at the zero floor, under the primitive calls (claim level 1).**
+**A counted body without shapes at the zero floor, under the primitive calls (compiler IR → C refinement).**
 
 Let `callee` be a generated callee of the module `P` in the program assembled from `certified`
 (`checkedProgramInput`), emitted in the context of the function section `resolved`, whose body
@@ -264,7 +264,7 @@ theorem EntryCountedCallRun.allArguments {program : CheckedProgram}
       temporary relation counts valid (related.nonvoid length filtered casted) casted
 
 /--
-**A certified body of a generated callee under counted primitive calls (claim level 1).**
+**A certified body of a generated callee under counted primitive calls (compiler IR → C refinement).**
 
 Let `callee` be a generated callee of the module `P` in the program assembled from `certified`
 (`checkedProgramInput`), emitted in the context of the function section `resolved`, whose body

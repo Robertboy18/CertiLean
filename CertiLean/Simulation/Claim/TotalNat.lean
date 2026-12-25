@@ -8,7 +8,7 @@ import CertiLean.Source.Claim.Represent
 import CertiLean.Simulation.Concrete.InternalRun
 
 /-!
-# Level 3 at every runtime from the runs of the silent runtime, and tagged `Nat` results
+# Total correctness at every runtime from the runs of the silent runtime, and tagged `Nat` results
 
 `totalCorrect_of_callFree_values` needs a call-free Clight body. This module drops that
 hypothesis: a run of a call in `clightModel program runtime.silent`, the runtime with no external
@@ -17,18 +17,18 @@ in every runtime interface `runtime` (`Concrete.InternalSteps.ofSilent`), and th
 states that call no external function are deterministic (`Step.unique`). So every execution of
 `clightSystem program runtime function` from a call follows that run and ends with its value.
 A refinement (`EndToEnd.Refines`) holds at every runtime interface, the silent one included, so
-level 1 and a readback equation give the run.
+compiler IR → C refinement and a readback equation give the run.
 
 * `clightSystem_ends_of_internalSteps`, `clightSystem_deterministic_of_internalSteps`: an internal
   run of the call with the continuation `stop` that returns, rebased onto a call continuation, is
   the one execution of `clightSystem` from that call, and it ends.
-* `totalCorrect_of_silentStopRuns`, `totalCorrect_of_silentRuns`: level 3 at every runtime
+* `totalCorrect_of_silentStopRuns`, `totalCorrect_of_silentRuns`: total correctness at every runtime
   interface from the runs of the silent runtime (with the continuation `stop`, or with every
   continuation), for values related by any `Rep` with `distinguishes`.
 * `EndToEnd.Refines.returns_tagged`: `Refines.returns` for a body that returns a tagged natural
   number `.tagged payload`: the call returns `.long (taggedWord payload)`, `lean_box(payload)`.
 * `returnsCorrectly_of_refines_denote_nat`, `totalCorrect_of_refines_denote_nat`: the
-  existential form and level 3 at every runtime interface for a body whose readback returns
+  existential form and total correctness at every runtime interface for a body whose readback returns
   `.tagged (f a)`, with the representation of `MemRep.nat` (`n < smallNatBound lean64` and the
   value `.long (taggedWord n)`). The Clight body may call the header's `lean_unsigned_to_nat`:
   its run at the silent runtime takes the small branch (`lean_box`), and the large branch, which
@@ -183,7 +183,7 @@ theorem clightSystem_deterministic_of_internalSteps {program : CheckedProgram}
     obtain ⟨m', h'⟩ := hy'
     exact (ClightSemantics.State.returning.inj (h.symm.trans h')).1
 
-/-- **Level 3 at Clight at every runtime, from the runs of the silent runtime with the
+/-- **Lean source → C correctness at every runtime, from the runs of the silent runtime with the
 continuation `stop`.** If for every input `a` and memory the call of `function` on `args a` with
 the continuation `stop` has a run in `clightModel program runtime.silent` (the runtime interface
 with no external call) that returns a value that `Rep` relates to `f a`, then at the runtime
@@ -254,7 +254,7 @@ theorem totalCorrect_of_byteIndexReturns {A : Type} {program : CheckedProgram} {
   rw [← encoded input]
   exact Nat.lt_trans (encode input).toNat_lt_size (by decide)
 
-/-- **Level 3 at Clight at every runtime, from the runs of the silent runtime.** If every
+/-- **Lean source → C correctness at every runtime, from the runs of the silent runtime.** If every
 represented call of `function` has a run in `clightModel program runtime.silent` that returns a
 value that `Rep` relates to `f a`, then at the runtime interface `runtime` every execution of
 `clightSystem` from a represented call with a call continuation ends, and every outcome at which
@@ -274,7 +274,7 @@ theorem totalCorrect_of_silentRuns {A B : Type} {program : CheckedProgram}
     let ⟨v, ⟨traces, finalMemory, steps⟩, hrep⟩ := h a ⟨args a, memory, .stop⟩ rfl
     ⟨v, traces, finalMemory, steps, hrep⟩
 
-/-- **The existential form at Clight for a tagged `Nat` result, from level 1 and a readback
+/-- **The existential form at Clight for a tagged `Nat` result, from compiler IR → C refinement and a readback
 equation.** `returnsCorrectly_of_refines_denote` for a body whose denotation with
 `literalSummaries` from the entry state of every input returns the tagged natural number
 `.tagged (f a)`: in every runtime interface every represented call of `function` has a run that
@@ -314,7 +314,7 @@ theorem MemRep.nat_value (memory : Memory.State) (n : Nat) (v : Concrete.Value)
     v = EndToEnd.scalarValue (.uint64 (Concrete.Runtime.taggedWord n)) :=
   holds.2
 
-/-- **Level 3 at Clight at every runtime for a tagged `Nat` result.** A refinement whose contract
+/-- **Lean source → C correctness at every runtime for a tagged `Nat` result.** A refinement whose contract
 holds for `literalPrimitives`, a body whose join points are lexically scoped, and the readback
 equation that the body returns `.tagged (f a)` from the entry state of every input give, in every
 runtime interface, that every execution of `clightSystem` from a call on

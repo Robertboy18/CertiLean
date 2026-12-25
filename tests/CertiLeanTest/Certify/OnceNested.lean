@@ -33,7 +33,7 @@ initializer of `_closed_1` by tactics, the shape of the bodies by `Eq.refl`, and
 of the two cells (`ownApart`) by `decide`, with `apart` trivial for one read
 (`List.pairwise_singleton`); the theorems cover tables kept apart only.
 
-Claim level: one example, two cells of `lean_uint32_once`; the claim is stated by certify for
+Proof scope: one example, two cells of `lean_uint32_once`; the claim is stated by certify for
 every function whose body starts with one scalar once read whose chain of initializers ends at
 one that the call route takes, each other a chain of calls. An initializer that branches stays
 outside (`guarded`: certify states its claim under the warm cells only).

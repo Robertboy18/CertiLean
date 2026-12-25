@@ -35,7 +35,7 @@ import CertiLean.Simulation.Concrete.Heap.Counted.Steps
   `tone` given (`toneNoSignatures`): the claim of `tone_countedCallsRefine` from the refinement of
   `tone` instead of its body certificate.
 
-Each result is a level (1) operational refinement.
+Each result is a compiler IR → C refinement operational refinement.
 -/
 
 namespace CertiLeanTest.Heap.CountedSteps
@@ -51,7 +51,7 @@ open CertiLean.EmitC.Simulation
 open CertiLean.EndToEnd.ToneOf
 
 /--
-**The certified body of `tone` has a counted simulation (claim level 1).**
+**The certified body of `tone` has a counted simulation (compiler IR → C refinement).**
 
 For every runtime interface, primitive set whose literal steps are concrete literal steps,
 projection-helper identifiers, continuations, locals, root world, reserved blocks and root memory,
@@ -98,7 +98,7 @@ def toneFunctions : Name → Option Clight.Function :=
   fun name => if name = internalToneDeclaration.name then some toneLowered.function else none
 
 /--
-**The module of `tone` has ready signatures (claim level 1).**
+**The module of `tone` has ready signatures (compiler IR → C refinement).**
 
 For every runtime interface and projection-helper identifiers, the module `[internalToneDeclaration]`
 over `basePrimitives` has ready signatures `toneSignatures runtime` for `toneFunctions`
@@ -186,7 +186,7 @@ theorem tone_declaredNonvoid (runtime : Concrete.Runtime.Interface)
     simp [CertiLeanTest.Heap.CountedBodies.toneSignatures] at unmapped
 
 /--
-**The closed calls of the module of `tone` refine with counts at headroom `0` (claim level 1).**
+**The closed calls of the module of `tone` refine with counts at headroom `0` (compiler IR → C refinement).**
 
 For every runtime interface and projection-helper identifiers, the typed closed calls of
 `[internalToneDeclaration]` over `basePrimitives` are `CountedCallsRefine` for `toneFunctions` at
@@ -206,7 +206,7 @@ theorem tone_countedCallsRefine (runtime : Concrete.Runtime.Interface)
     (tone_declaredNonvoid runtime projectionIds) (show 1 + 0 < 2 ^ 31 by decide) fun _ => rfl
 
 /--
-**`tone` is given to the knot of its module (claim level 1).**
+**`tone` is given to the knot of its module (compiler IR → C refinement).**
 
 For every runtime interface, projection-helper identifiers and signatures, `tone` is given at
 headroom `0` (`GivenCountedAt`): the closed calls of `[internalToneDeclaration]` refine from their
@@ -232,7 +232,7 @@ theorem tone_givenCountedAt (runtime : Concrete.Runtime.Interface)
     signatures
 
 /--
-**The module of `tone` with no signature has certified signatures (no claim level).**
+**The module of `tone` with no signature has certified signatures (no compilation claim).**
 
 For every runtime interface and projection-helper identifiers, the signatures of
 `[internalToneDeclaration]` that map no name are certified for `toneFunctions`
@@ -256,7 +256,7 @@ theorem toneNoSignatures (runtime : Concrete.Runtime.Interface)
   primitiveRuns := (toneReadySignatures runtime projectionIds).primitiveRuns
 
 /--
-**The closed calls of the module of `tone` refine with `tone` given (claim level 1).**
+**The closed calls of the module of `tone` refine with `tone` given (compiler IR → C refinement).**
 
 For every runtime interface and projection-helper identifiers, the typed closed calls of
 `[internalToneDeclaration]` over `basePrimitives` are `CountedCallsRefine` for `toneFunctions` at

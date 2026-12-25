@@ -17,12 +17,12 @@ every function that a call of a body of `S` finds is an internal function of `S`
   table of the program: distinct definition names, and every callee expression a variable that
   names an internal definition of a function of `S` and no parameter or local variable of `S`.
 
-Level (3) at Clight for a function of such a set is
+Lean source → C correctness for a function of such a set is
 `Source.Claim.totalCorrect_of_externalCallsClosed` (`Source.ClaimExternal`) with no external
 function, through `ClightSemantics.CallsClosed.externalCallsClosed`;
 `Tactic.Header.totalCorrect_of_computes_callsClosed` gives it from a `Computes` theorem. The
 determinism of such a function's executions from a call, the end of a run that returns to `stop`
-rebased onto a call continuation, and level (3) are the instances with no external function of
+rebased onto a call continuation, and total correctness are the instances with no external function of
 their general forms in `Source.ClaimExternal`.
 -/
 

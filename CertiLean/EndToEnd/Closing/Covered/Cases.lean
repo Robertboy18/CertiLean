@@ -11,7 +11,7 @@ import CertiLean.Simulation.Concrete.Body.Covered.Cases
 # The covered claim of a call-free body that begins with object `cases`
 
 * `CoveredCasesEntryRefines`: the claim of the covered route for a declaration whose body begins
-  with object `cases` (claim level 1): the conclusion of `CoveredEntryRefines` at the generated
+  with object `cases` (compiler IR → C refinement): the conclusion of `CoveredEntryRefines` at the generated
   function and a cost, for arguments placed by a heap image whose boxed scalars are below
   `2 ^ 32`, which the object `cases` read as constructor tags.
 * `Closing.Input.coveredCasesEntryRefines`: for an input evaluated with the inline-closure header

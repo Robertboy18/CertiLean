@@ -10,7 +10,7 @@ import CertiLeanCertify.Main
 # The entry of a function with `@[implemented_by]`
 
 `replaceImplemented` gives a function with `@[implemented_by]` that the decision rejected with
-`replacedReason` the entry of the end of its chain: the level-(1) claims of a refinement, without
+`replacedReason` the entry of the end of its chain: the compiler IR → C refinement claims of a refinement, without
 the return, total and warm-total theorems, or the rejection of the end; an entry whose reason is
 another, or whose end has no entry in the report, stays as it is.
 -/
@@ -63,7 +63,7 @@ run_cmd Elab.Command.liftCoreM do
   let reasonHas (entry : Entry) (part : String) : Bool := match entry.verdict with
     | .certified claims => claims.totalReason?.any fun reason => (reason.splitOn part).length == 2
     | .rejected rejection => (rejection.reason.splitOn part).length == 2
-  -- `fast` and `chained` (whose chain ends at `slow`) get the level-(1) claims of `slow`.
+  -- `fast` and `chained` (whose chain ends at `slow`) get the compiler IR → C refinement claims of `slow`.
   for f in [``fast, ``chained] do
     let entry ← find f
     let .certified claims := entry.verdict | throwError "{f} is not certified"

@@ -61,7 +61,7 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A checked body that jumps to its join points returns at the top level on placed arguments under
-a further entry premise (claim level 1, all programs).** For a callee `top` of a covered module
+a further entry premise (compiler IR → C refinement, all programs).** For a callee `top` of a covered module
 whose body passes `checkShapedJumpsOnAt boxes scalarReads resetCalls resetEntry … ownedAt roomAt 0
 … cost …` at its owned parameters with no selected arm and no enclosing join point (`checked`;
 with the facts that a tagged box needs, `TaggedBoxFacts`, when `boxes = true`: `boxFacts`), with the
@@ -265,7 +265,7 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A checked body that jumps to its join points returns at the top level on placed arguments, with
-calls when it reads no scalar field (claim level 1, all programs).** For a callee `top` of a covered
+calls when it reads no scalar field (compiler IR → C refinement, all programs).** For a callee `top` of a covered
 module whose body passes `checkShapedJumpsOnAt boxes scalarReads resetCalls resetEntry … ownedAt
 roomAt 0 … cost …` at its owned parameters with no selected arm and no enclosing join point
 (`checked`), where no name has a signature when the body may read scalar fields (`noCalls`, at

@@ -28,7 +28,7 @@ each of the owners and one of the test of the body at the calls of `ownedCallArg
 first test fails and the body increments owned or borrowed locals, `add` tries before the owners
 `Closing.Input.CalleeEntryReady.countedDropsOwnedBigCallRefinesFrom_linked` at the room
 `incrementRoom` for them, whose claim `OwnedBigCallRefinesFromAtPrims room 0` holds from every
-caller world whose counts have that room (`CountsReady room`): a claim at level (1) under that
+caller world whose counts have that room (`CountsReady room`): a claim by compiler IR → C refinement under that
 premise. The theorems hold for every program; `add` is the front end, and the kernel's check of the
 theorem it adds is the evidence for the function at hand.
 -/
@@ -218,7 +218,7 @@ def add (hooks : Module.Hooks) (ns f : Name) (declaration : Decl .impure)
     some <$> hooks.addTheorem (ns ++ `owned_big) type (mkAppN (mkConst theoremName) all)
       (if 0 < room then
         s!"The claim of `{f}` at the owned locals beside the big numbers from a room for \
-          {room} increments (`OwnedBigCallRefinesFromAtPrims {room} 0`), a claim at level (1) \
+          {room} increments (`OwnedBigCallRefinesFromAtPrims {room} 0`), a claim at compiler IR → C refinement \
           under the premise `CountsReady {room}` of the caller world, with big numbers only at \
           its `Nat` and `Int` parameters: \
           `Closing.Input.CalleeEntryReady.countedDropsOwnedBigCallRefinesFrom_linked` at the \

@@ -364,7 +364,7 @@ theorem EntryCountedCallRun.of_countedFramedLocatedRecursive
       (related.nonvoid (bindParams_length_eq_of_some bound) callee.parameters_length casted) casted
 
 /--
-**A counted body over a module whose callees are ready (claim level 1).**
+**A counted body over a module whose callees are ready (compiler IR → C refinement).**
 
 Under the premises of `lower_refines_of_callsRefine` (the checked program `program` assembled
 from `certified`, every declaration of the module `P` a `ReadyCallee` of `functions` over the
@@ -585,7 +585,7 @@ theorem lower_entryCountedCallRun_of_arguments
 
 /--
 **A counted body over a module whose callees are ready, with the counts after the return
-(claim level 1).**
+(compiler IR → C refinement).**
 
 `lower_entryCountedCallRun` and `EntryCountedCallRun.counted_of_constructors`: under the premises
 of `lower_entryCountedCallRun`, when every object of the heap of `bodyState` is a counted
@@ -794,7 +794,7 @@ inductive CountedRunReady
         finalHeadroom headroom floor (.dec objectId count check true objects next)
 
 /--
-**The counted simulation of a run to the return (claim level 1).**
+**The counted simulation of a run to the return (compiler IR → C refinement).**
 
 Every body `code` with `CountedRunReady complete program runtime projectionIds primitives
 directContext returnType finalHeadroom headroom floor code` has a counted simulation in `lowered`
@@ -1098,7 +1098,7 @@ include moduleName declarationNames output resolved runtimeBoundary runtimeHeade
 
 /--
 **The counted call of a generated function whose body is a counted run, for heaps of every object
-kind (claim level 1).**
+kind (compiler IR → C refinement).**
 
 Let `callee` be a generated function of the program of `certified` whose body is
 `CountedRunReady … callee.directContext callee.declaration.type finalHeadroom headroom floor`.
@@ -1143,7 +1143,7 @@ theorem lower_countedClightCallRun
     (CountsAtLeast.bindParams_enter meets bound) execution
 
 /--
-**The caller's heap boundary through a counted call of a counted run (claim level 1).**
+**The caller's heap boundary through a counted call of a counted run (compiler IR → C refinement).**
 
 `lower_countedClightCallRun`, `CountedRunReady.returnShaped` and
 `CountedClightCallRun.heapBoundary_of_returned`: under the premises of

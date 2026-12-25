@@ -59,7 +59,7 @@ the setter call runs the Clight1 body of `lean_ctor_set_uint32` in `checked`
 entry heap is empty, so the entry memory relates its scalar areas
 (`EmbeddedConstructorScalarHeapRelation.empty`).
 
-Kept while `lake exe certify` proves `mkPair32` only at claim level (1)
+Kept while `lake exe certify` proves `mkPair32` only by compiler IR → C refinement
 (`mkPair32.certified.refines`, fragment `line`): this module is the sole
 evidence for the readback of a constructor's scalar field.
 -/

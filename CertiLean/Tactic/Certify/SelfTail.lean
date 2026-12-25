@@ -243,7 +243,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) : TermElabM (Array
       primitives whose calls of {callsText} run its body, every terminating run of the body \
       entered with arguments of the parameter types is a `ClightCallRun` of the function in \
       `clightModel {ns ++ `program} (EndToEnd.dispatcher {ns ++ `program})` whose result has \
-      the generated type of the declaration's result type (claim level 1), from its self tail \
+      the generated type of the declaration's result type (compiler IR → C refinement), from its self tail \
       calls (`{closing}`)."
   let tailType := mkApp2 (mkConst ``SelfTailCallee) rootProgramE rootRuntimeE
   let tailsE ← mkListLit tailType (tails.toList.map (·.2.2))

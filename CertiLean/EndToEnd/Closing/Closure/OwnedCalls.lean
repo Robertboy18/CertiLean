@@ -23,7 +23,7 @@ but only inside the proof of the claim:
   at every code map whose closure applications refine.
 
 All results hold for every program, runtime, module, predicates `keep`, `tagged` and `shared`,
-room and closure applications. Claim level (1).
+room and closure applications. Compiler IR → C refinement.
 -/
 
 namespace CertiLean.EndToEnd
@@ -40,7 +40,7 @@ namespace Closing
 /--
 **A body at the inline-closure header that releases owned parameters before it applies closures
 and calls functions of its module that release owned parameters refines from callers whose
-selected arguments are ready and whose counts have room (claim level 1).**
+selected arguments are ready and whose counts have room (compiler IR → C refinement).**
 
 `headerEntryClosureOwnedPapRefines` for the module `(members ++ others).map Input.declaration`,
 whose members `members` are certified by `CalleeBodyReadyAt … true` over that module

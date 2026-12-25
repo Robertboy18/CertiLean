@@ -14,7 +14,7 @@ Init/Data/Int/Order.lean:148, a goal of the toolchain corpus), `(2 : Int) < 3` a
 whose roots call `lean_nat_to_int` and `lean_int_dec_eq`, `lean_int_dec_lt` or
 `lean_int_dec_le`, and release their `Int` objects by `lean_dec`. `certify` evaluates them under
 the inline-closure header (`Config.lp64InlineClosure`), whose `lean_unbox` is an internal
-function, and certifies the roots at level (3) at the dispatcher of their programs on the call
+function, and certifies the roots with total correctness at the dispatcher of their programs on the call
 route (`Tactic.Certify.Calls.dispatcherNodes`, `Calls.dispatcherTotal`): the `Computes` theorem of
 each root applies `Tactic.Header.NatToInt.computes_natToInt_small` and
 `Tactic.Header.NatCompare.computes_intDec_small` at its call nodes, with call targets in the
@@ -51,7 +51,7 @@ theorem two_le_two : (2 : Int) ≤ 2 := by certified_decide
 #guard_msgs in
 #print axioms two_le_two
 
--- The proof of each goal uses the level-(3) claim of its root at the dispatcher, whose `Computes`
+-- The proof of each goal uses the total correctness claim of its root at the dispatcher, whose `Computes`
 -- theorem applies the theorems of `lean_nat_to_int`, of the comparison and of `lean_dec`, with a
 -- call target in the inline-closure header, and whose closed checks compare the identifiers as
 -- numbers (`callsClosedCheck_of_key`, `calledExternalsCheck_of_key`, `lookup_of_lookupKey`).

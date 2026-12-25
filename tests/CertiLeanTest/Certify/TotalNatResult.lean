@@ -37,7 +37,7 @@ def fiveOfNat (_ : Nat) : Nat := 5
 #guard_msgs (drop warning, all) in
 certilean fiveOfNat
 
-/-- Level 3 at Clight for `fiveOfNat`, in every runtime interface: every execution of a call of
+/-- Lean source → C correctness for `fiveOfNat`, in every runtime interface: every execution of a call of
 its Clight function on the tagged word of a natural number below `2 ^ 63` ends, and every outcome
 is the tagged word of `5`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :

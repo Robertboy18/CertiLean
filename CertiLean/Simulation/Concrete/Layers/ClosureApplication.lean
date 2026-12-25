@@ -82,7 +82,7 @@ abbrev applyOneExternal (context : ToClight.Context) : Clight.ExternalFunction :
   applyExternal context applyOneArity
 
 /-- The external functions `lean_apply_n` of the header at the fixed arities, in the LP64 context
-(a definition of the runtime model, no claim level). -/
+(a definition of the runtime model, no compilation claim). -/
 def ApplyPayload (external : Clight.ExternalFunction) : Prop :=
   ∃ arity, external = applyExternal LP64ClightContext.context arity
 

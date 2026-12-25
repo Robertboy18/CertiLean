@@ -1145,7 +1145,7 @@ theorem countedDropsTablesWarm_of {base : MpzGhost → Runtime.Interface}
 
 /--
 **The members of a module with checked drops, ground statics and once reads refine from the calls
-of a precondition of the drops, over the placed statics and the warm cells (claim level 1 under
+of a precondition of the drops, over the placed statics and the warm cells (compiler IR → C refinement under
 the contract scope).**
 
 For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions,
@@ -1255,7 +1255,7 @@ theorem CalleeEntryReady.countedDropsTablesModuleCallRefinesOn_linked
 
 /--
 **The members of a module with checked drops, ground statics and once reads refine from big
-arguments at the dropped parameters, over the placed statics and the warm cells (claim level 1
+arguments at the dropped parameters, over the placed statics and the warm cells (compiler IR → C refinement
 under the contract scope).**
 
 For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions,

@@ -19,7 +19,7 @@ route at that header (the fragment `contract`): for `Frac.isInt` (`a.den == 1` o
 an `Int` and a `Nat` field, the calls of `Nat.decEq`) and the `DecidableEq` of a structure of two
 `Int` fields (`instDecidableEqSpan.decEq`, the calls of `Int.decEq`), the generated theorem
 `f.certified.refines` is `EndToEnd.HeaderContractCallRefines` over the generated program, function,
-declaration and body: claim level 1 under the contract scope, for the runtime
+declaration and body: compiler IR → C refinement under the contract scope, for the runtime
 `EndToEnd.headerContractRuntime` at every entry world and entry heap, from every call world that
 extends the entry world where the ghost `MpzGhost.withWord` reads each MPZ object of the source
 heap (`MpzTied`).

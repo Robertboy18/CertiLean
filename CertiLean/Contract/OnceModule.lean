@@ -1020,7 +1020,7 @@ def contractModuleCellFunctions (members : List Input) (links : List (Name × Cl
 
 /--
 **The members of a module with once reads refine under its closed calls and the contracts over
-the warm cells, over a runtime that includes the `lean_is_scalar` layer (claim level 1 under the
+the warm cells, over a runtime that includes the `lean_is_scalar` layer (compiler IR → C refinement under the
 contract scope).**
 
 For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions,

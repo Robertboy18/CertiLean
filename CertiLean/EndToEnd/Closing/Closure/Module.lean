@@ -55,7 +55,7 @@ calls are counted runs at headroom 0 and runs of those callees (`ClosureSignatur
 the run of the body is `ClosureBodyReady.closureCountedCallRunTo` under them. The forms other than
 `Closing.moduleEntryClosureCountedRefinesWith_closures` certify the bodies at the map that maps no
 name to such a callee (`closures := fun _ => none`). All results hold for every program, runtime,
-module and closure applications. Claim level (1).
+module and closure applications. Compiler IR → C refinement.
 -/
 
 namespace CertiLean.EndToEnd
@@ -78,7 +78,7 @@ bound in the frame `Source.Model.enter state`, to `result` in `bodyState`, is a
 identifiers `projectionIds`, the code map `code` and `headroom`, from the arguments that the C
 function takes, the entries of `arguments` at the parameters of `declaration` that are not void
 (`nonvoidEntries`), from `state` to `Source.Model.leave state bodyState` with `result`, which has
-the generated type of the result type of `declaration`. Claim level (1).
+the generated type of the result type of `declaration`. Compiler IR → C refinement.
 -/
 def ModuleEntryClosureCountedRefinesWith (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -286,7 +286,7 @@ theorem moduleClosedCallsRefine_linked {input : Input} {members : List Input}
 
 /--
 **A body that applies closures refines under the closed calls of a module whose callees apply
-closures, from callers with the counts and the closure blocks (claim level 1).**
+closures, from callers with the counts and the closure blocks (compiler IR → C refinement).**
 
 Let `members` and `others` be inputs of C definitions over the program certificate of `input`,
 with distinct declaration names (`nodup`), none named by a modeled extern (`notExtern`), `links` a
@@ -428,7 +428,7 @@ theorem moduleEntryClosureCountedRefinesWith_closures {input : Input}
 
 /--
 **A body that applies closures refines under the closed calls of a counted module, from callers
-with the counts and the closure blocks (claim level 1).**
+with the counts and the closure blocks (compiler IR → C refinement).**
 
 Let `members` be inputs of C definitions over the program certificate of `input`, with distinct
 declaration names (`nodup`), none named by a modeled extern (`notExtern`), `links` a list of extern
@@ -516,7 +516,7 @@ theorem moduleEntryClosureCountedRefinesWith_linked {input : Input} {members : L
 /--
 **A body that applies a closure parameter and calls the members of a module refines from callers
 with the counts and the closure blocks, at the closure applications whose code runs as counted
-callees (claim level 1).**
+callees (compiler IR → C refinement).**
 
 `moduleEntryClosureCountedRefinesWith_linked` at the runtime
 `ClosureApplicationRuntimeLayer.extend program base`, whose `lean_apply_n` runs the code of the
@@ -706,7 +706,7 @@ theorem moduleFunctions_declared {members : List Input} {name : Name}
 /--
 **A body with the entry facts of the callee route that applies closures and calls the members of
 a module and callees whose bodies apply closures refines from callers with the counts and the
-closure blocks (claim level 1).**
+closure blocks (compiler IR → C refinement).**
 
 As `Input.CalleeEntryReady.entryClosurePapRefines`, in a module of the members `members` and of
 inputs `others` whose generated callees have bodies certified by `ClosureBodyReady … paps` at the
@@ -816,7 +816,7 @@ theorem Input.CalleeEntryReady.entryClosureCalleesRefines {input : Input}
 
 /--
 **A body of the line route that applies a closure parameter and calls the members of a module
-refines from callers with the counts and the closure blocks (claim level 1).**
+refines from callers with the counts and the closure blocks (compiler IR → C refinement).**
 
 `entryClosureCountedRefines` for an input on the line route (`Input.LineCalleeReady`), at every
 checked program `program` with the input of `input.program` (`SameInput`), base runtime `base`

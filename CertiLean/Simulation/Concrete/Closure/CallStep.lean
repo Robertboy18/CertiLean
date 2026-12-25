@@ -20,7 +20,7 @@ derives that node from the decidable call check of the body validator (`BodyModu
   by `CalleeBodyReadyAt … counted []`, is certified by `ClosureBodyReadyOn … paps closures`.
 
 All results hold for every program, runtime, module, closure map and body.
-Claim level (1).
+Compiler IR → C refinement.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -73,7 +73,7 @@ either value of `counted`. Then `.let declaration next` is certified by
 gives the call, its argument and result types and its variable arguments
 (`BodyModule.checkCall_elim`) and that the `let` is not a self tail call
 (`BodyModule.checkCall_isTailCall_eq_false`), and `ordinary` excludes the standard extern branch.
-For every program, runtime, module, closure map and body. Claim level (1).
+For every program, runtime, module, closure map and body. Compiler IR → C refinement.
 -/
 theorem ofCheckCall {header : Program.HeaderBoundary}
     {profile : BodyProfile program runtime projectionIds header primitives}

@@ -257,7 +257,7 @@ theorem PersistentReadReady.countedReturnRecursiveAboveWith
     functionNames compatibility runs aboveAt bounded
 
 /-- **The counted call of a covered body after owned reads, with the calls of the body run at the
-persistent tables (claim level (1)).** For every program of `certified`, primitives whose calls
+persistent tables (compiler IR → C refinement).** For every program of `certified`, primitives whose calls
 keep the uncounted objects below the next address (`calls`), every premise `above` of caller
 worlds as in `CoveredReadReady.countedClightCallReturnAbove`, calls of the names of `signatures`
 that run from the source states where every value of the tables `pointers` and `cells` is

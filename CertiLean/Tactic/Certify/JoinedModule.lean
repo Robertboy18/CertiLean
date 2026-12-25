@@ -231,7 +231,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (ready : Expr) (li
       (`Closing.Input.CalleeEntryReady.joinCallsModuleCallee_check`), or, for a member of the \
       line route, its body is certified by `BodyModule.validate` and its declaration is an \
       `EntriesCallee` of the module (`ReadyCallee.entriesCallee`) \
-      (`Closing.moduleCallRefinesAt_of_joinedMembers`; claim level 1)."
+      (`Closing.moduleCallRefinesAt_of_joinedMembers`; compiler IR → C refinement)."
   costs := costs.push (refinesName, heartbeats)
   return costs
 

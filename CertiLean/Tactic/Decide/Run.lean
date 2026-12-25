@@ -13,14 +13,14 @@ import CertiLean.Tactic.Decide.Link
 # The decision function of a goal and a checked run of its C code
 
 For a closed goal `p`, the decision function `g` takes the fixed-width integer literals of `p` as
-parameters: `g xs := decide (P xs)` with `P lits` equal to `p` as terms. `certify` gives level (3)
+parameters: `g xs := decide (P xs)` with `P lits` equal to `p` as terms. `certify` gives total correctness
 for `g` over every input (`g.certified.total`: the C function computes `g`). The replay checker
 proposes a run of that C function on the encoded literals, and the kernel checks the equation
 `Replay.checkRounds … = some (f, out true)` by evaluating the Clight program.
 `EndToEnd.Replay.of_checkRounds` combines the claim and the run into `p`. `g lits = decide p`
 holds by unfolding `g`, so the kernel never evaluates `decide p`.
 
-`runProof` returns a `Failure` when `p` has no literal, `certify` gives `g` no level-3 claim, or
+`runProof` returns a `Failure` when `p` has no literal, `certify` gives `g` no total correctness claim, or
 the run fails (stuck, out of rounds, no Boolean result, rejected by the kernel); `certified_decide`
 then takes the kernel route. A run that returns `false` refutes `p`.
 -/
@@ -48,7 +48,7 @@ def addRoot (value : Expr) : MetaM Name := do
     throwError "certified_decide: the root {name} does not compile: {error.toMessageData}"
   return name
 
-/-- The level-(3) claim `total` at the runtime interface `EndToEnd.dispatcher` of its program: a
+/-- The total correctness claim `total` at the runtime interface `EndToEnd.dispatcher` of its program: a
 claim stated for every runtime interface is applied to `EndToEnd.dispatcher` of the program; a
 claim stated in `GeneratedRuntime base program EndToEnd.dispatcherIds` for every `base` (the
 module route) is applied to `Runtime.Interface.empty`, at which that runtime is
@@ -161,7 +161,7 @@ def replayValue {r : Concrete.Runtime.Interface} (p : Concrete.CheckedProgram)
   | none, _ => .error (.link "the program has no internal function for the identifier")
   | _, none => .error (.link "the program has no initial memory")
 
-/-- A proof of `p` from the level-(3) claim of its decision function and a kernel-checked run of
+/-- A proof of `p` from the total correctness claim of its decision function and a kernel-checked run of
 the C function on the literals of `p` (`Replay.of_checkRounds`), or why there is none. `links`
 bounds the imported functions linked into the C file, `rounds` the replay rounds and `fuel` the
 runtime operations of the heap handler. A run that returns `false` refutes `p`. -/

@@ -7,15 +7,15 @@ Authors: Robert Joseph George
 import CertiLean.Source.Claim.Memory
 
 /-!
-# Level 3 at Clight across internal calls and functional external calls
+# Lean source → C correctness across internal calls and functional external calls
 
-`Source.Claim.totalCorrect_of_callFree_values` gives level (3) for a function whose body has no
+`Source.Claim.totalCorrect_of_callFree_values` gives total correctness for a function whose body has no
 call. The bodies of generated code call internal functions and also runtime functions that the
 Clight1 header declares without a body, such as `lean_inc` (`RefCountRuntimeLayer`), which are
-`EF_external` transitions. This module extends level (3) to a function of a set `S` closed under
+`EF_external` transitions. This module extends total correctness to a function of a set `S` closed under
 calls into itself and into a set `E` of external functions whose calls are functional
 (`ClightSemantics.ExternalCallsClosed` and `ClightSemantics.ExternalsFunctional` at
-`clightModel program runtime` with the Clight1 entry). With no external function it is level (3)
+`clightModel program runtime` with the Clight1 entry). With no external function it is total correctness
 for a set of internal functions closed under calls (`ClightSemantics.CallsClosed`, for example by
 `Source.Claim.callsClosed_of_definitions`), through
 `ClightSemantics.CallsClosed.externalCallsClosed`.
@@ -27,7 +27,7 @@ for a set of internal functions closed under calls (`ClightSemantics.CallsClosed
   returns to `stop`, rebased onto a call continuation, is an execution of `clightMemorySystem`
   that ends with its value and final memory;
 * `totalCorrect_of_externalCallsClosed_memory`: the existential form over `clightMemoryRun` of a
-  function of `S` gives level (3) over `clightMemorySystem`, by `ReturnsCorrectly.totalCorrect`;
+  function of `S` gives total correctness over `clightMemorySystem`, by `ReturnsCorrectly.totalCorrect`;
 * `clightSystem_deterministic_of_externalCallsClosed`, `clightSystem_ends_of_externalCallsSteps`,
   `totalCorrect_of_externalCallsClosed_values` and `totalCorrect_of_externalCallsClosed`: the same
   for `clightSystem`, whose outcome is the returned value only, through
@@ -185,7 +185,7 @@ theorem clightSystem_ends_of_externalCallsSteps {program : CheckedProgram}
   (clightSystem_projection program runtime function).ends
     (clightMemorySystem_ends_of_externalCallsSteps (function := function) closed hk hq steps)
 
-/-- **Level 3 at Clight across internal calls and functional external calls, with the final
+/-- **Lean source → C correctness across internal calls and functional external calls, with the final
 memory.** When `S` is closed under calls into itself and into `E`
 (`ClightSemantics.ExternalCallsClosed`) in `clightModel program runtime` with the Clight1 entry,
 the calls of the external functions of `E` are functional (`ClightSemantics.ExternalsFunctional`),
@@ -217,7 +217,7 @@ theorem totalCorrect_of_externalCallsClosed_memory {A B : Type} {program : Check
       (ClightSemantics.Continuation.IsCall.callsWithinTo_self trivial))) steps,
     continuation x _ y hrep⟩
 
-/-- **Level 3 at Clight across internal calls and functional external calls, for results
+/-- **Lean source → C correctness across internal calls and functional external calls, for results
 represented by a relation.** When `S` is closed under calls into itself and into `E`
 (`ClightSemantics.ExternalCallsClosed`) in `clightModel program runtime` with the Clight1 entry,
 the calls of the external functions of `E` are functional (`ClightSemantics.ExternalsFunctional`),
@@ -244,7 +244,7 @@ theorem totalCorrect_of_externalCallsClosed_values {A B : Type} {program : Check
     (totalCorrect_of_externalCallsClosed_memory closed functional hfunction stop
       (O := O.comap Prod.fst) (fun x b y => continuation x b y.1) h.memory)
 
-/-- **Level 3 at Clight across internal calls and functional external calls.**
+/-- **Lean source → C correctness across internal calls and functional external calls.**
 `totalCorrect_of_externalCallsClosed_values` for the outputs
 `clightOutputs program runtime out inj`. -/
 theorem totalCorrect_of_externalCallsClosed {A B : Type} {program : CheckedProgram}
@@ -386,7 +386,7 @@ def namesClosedCheck (program : CheckedProgram) (externals names : List String) 
 holds and every name of `externals` defines an external function of `E`, the internal functions
 named by `names` are closed under calls into themselves and into `E` with the callee predicate
 `namedCallee program (externals ++ names)` (`externalCallsClosed_of_definitions`): the
-`ExternalCallsClosed` premise of level (3). -/
+`ExternalCallsClosed` premise of total correctness. -/
 theorem externalCallsClosed_of_names {program : CheckedProgram}
     {runtime : Concrete.Runtime.Interface} {E : Clight.ExternalFunction → Prop}
     {externals names : List String}

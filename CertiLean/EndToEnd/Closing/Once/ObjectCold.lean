@@ -720,7 +720,7 @@ theorem CalleeEntryReady.onceObjectCallRefinesWarm (ready : input.CalleeEntryRea
 
 /--
 **The body of a declaration that starts with an object once read refines under its closed calls
-from a cold or a warm cell (claim level 1 under the premises of the caller world and of the
+from a cold or a warm cell (compiler IR → C refinement under the premises of the caller world and of the
 initializer).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list

@@ -29,8 +29,8 @@ the called function itself (its continuation has no caller frame): `return` give
 `base.callContinuation` and the run continues rebased onto that call continuation, and `skip` at
 the end of the body returns the undefined value, which the run does not return.
 
-Claim level: facts of the Clight semantics, no claim about a source function, except
-`Returns.of_forall_totalValue` and `Returns.of_forall_totalCorrect`, which read a level-3 total of a
+Proof scope: facts of the Clight semantics, no claim about a source function, except
+`Returns.of_forall_totalValue` and `Returns.of_forall_totalCorrect`, which read a total correctness total of a
 Lean function (every program).
 -/
 

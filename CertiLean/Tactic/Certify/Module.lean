@@ -747,7 +747,7 @@ def certify (hooks : Hooks) (context : Context) : TermElabM (Array (Name × Nat)
       model of the top-half primitives whose calls of a member run its body, every terminating \
       run of the body entered with arguments of the parameter types is a `ClightCallRun` of the \
       function in `clightModel {ns ++ `program} (EndToEnd.dispatcher {ns ++ `program})` whose \
-      result has the generated type of the declaration's result type (claim level 1)."
+      result has the generated type of the declaration's result type (compiler IR → C refinement)."
   costs := costs.push (refinesName, heartbeats)
   return costs
 

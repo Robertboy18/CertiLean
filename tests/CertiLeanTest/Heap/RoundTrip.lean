@@ -30,8 +30,8 @@ the real compiler, preparation and emitter compute the recorded declarations, en
 and C text. `finalDecAfterCall` checks the shape above on the recorded body of `roundTrip`, and
 the C text has one `lean_dec_ref(v___x_9_);`.
 `CertiLeanTest.Heap.CountedRelease.releaseReturnBody_counted` is the counted simulation of its
-tail `dec _x.9; return _x.10` (level (1)); the counted calls of `mkPair` and `field` that would
-bring the whole body to level (3) are not yet closed.
+tail `dec _x.9; return _x.10` (compiler IR → C refinement); the counted calls of `mkPair` and `field` that would
+bring the whole body to total correctness are not yet closed.
 -/
 
 namespace CertiLeanTest.Heap.RoundTrip

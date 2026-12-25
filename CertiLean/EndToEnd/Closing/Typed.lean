@@ -39,7 +39,7 @@ and proves it from the shaped one, for every program:
 
 A tagged payload of `UInt32.size` or more never reaches the constructor shape: the representation
 gives a tagged value only as the tag of a layout without fields, and `TypeContext.Covers` checks
-that tag. Claim level: (1) at a type context that gives every parameter with a shape the layouts
+that tag. Proof scope: (1) at a type context that gives every parameter with a shape the layouts
 of all the constructors of its inductive type, which is the typing of the arguments.
 -/
 
@@ -196,7 +196,7 @@ calls of the module `P` over `primitives`, give a `ClightCallRun` of `function` 
 `Source.Model.leave state bodyState` with `result`, which has the generated type of
 `declaration.type`. It is `ShapedModuleCallRefines` with `ParametersRepresent types` in place of
 `ParametersShaped`; at the layouts of all the constructors of the inductive types of the
-parameters its premises are the typing of the arguments (claim level 1).
+parameters its premises are the typing of the arguments (compiler IR → C refinement).
 -/
 def TypedModuleCallRefines
     (program : CheckedProgram)

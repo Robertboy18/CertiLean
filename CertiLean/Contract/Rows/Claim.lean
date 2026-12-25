@@ -8,9 +8,9 @@ import CertiLean.Source.Claim
 import CertiLean.Simulation.Rows.Row
 
 /-!
-# Level 3 for the header functions
+# Total correctness for the header functions
 
-`totalCorrect_of_computes` is level (3) at Clight (`Source.Claim.TotalCorrect` over
+`totalCorrect_of_computes` is Lean source → C correctness (`Source.Claim.TotalCorrect` over
 `Source.Claim.clightSystem`) for a function with a call-free body whose call on `args a`
 `Computes` `out (f a)` for every `a`: every execution from a call on `args a` with a call
 continuation, from every memory, ends, and it ends with `out (f a)`. It is
@@ -20,17 +20,17 @@ continuation, from every memory, ends, and it ends with `out (f a)`. It is
 `Tactic.Header.LeanFloat`), from `Source.Claim.totalCorrect_of_callFree_values`.
 
 `Row.totalCorrect` applies `totalCorrect_of_computes` to the theorem of a header row
-(`Tactic.Header.Row`): it returns the level-(3) statement of the row, with the arguments of the
+(`Tactic.Header.Row`): it returns the total correctness statement of the row, with the arguments of the
 theorem as the input and the returned `Concrete.Value` as the outcome, and its proof. The proof
 that the body is call-free is `rfl`; the kernel checks it when the proof is added to the
 environment.
 
-A level-(3) header row (`TotalRow`) is for a function whose arguments and result a `Computes` row
+A total correctness header row (`TotalRow`) is for a function whose arguments and result a `Computes` row
 cannot encode by one value each, such as the `double` results of `lean_float_add`, which represent
 the `Float` that `Float.ofBits` reads from them (several bit patterns for the NaN,
 `Tactic.Header.LeanFloat`): the attribute `@[header_total f "symbol"]` on a theorem
 `TotalCorrect (clightSystem program runtime function) inputs outputs g` registers it as the
-level-(3) theorem of the extern function `f` and its C function `symbol`, after checking that `g`
+total correctness theorem of the extern function `f` and its C function `symbol`, after checking that `g`
 is definitionally `f` applied to the components of its argument (`totalRowStatement`), that `symbol`
 is the `@[extern]` name of `f`, and that the theorem is not vacuous (`checkNotVacuous` at
 `TotalCorrect`: its hypotheses hold at distinct identifiers). `headerTotalTheorem?` looks one up.
@@ -44,7 +44,7 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.Source.Claim
 open CertiLean.Runtime.Header.Inline
 
-/-- **Level 3 for a header function, for inputs and results represented by relations.** When the
+/-- **Total correctness for a header function, for inputs and results represented by relations.** When the
 body of `function` has no call and no builtin (`Clight.Statement.callFree`) and, for every input `a`
 and every argument list `vs` that `InRep` relates to `a`, the call of `function` on `vs` `Computes`
 a value that `OutRep` relates to `f a`, every execution of `clightSystem program runtime function`
@@ -66,7 +66,7 @@ theorem totalCorrect_of_computes_values {A B : Type} {program : CheckedProgram}
     let ⟨traces, steps⟩ := run x.continuation
     ⟨v, ⟨traces, finalMemory, steps⟩, hv⟩
 
-/-- **Level 3 for a header function.** When the body of `function` has no call and no builtin
+/-- **Total correctness for a header function.** When the body of `function` has no call and no builtin
 (`Clight.Statement.callFree`) and the call of `function` on `args a` `Computes` `out (f a)` for
 every `a`, every execution of `clightSystem program runtime function` from a call on `args a` with
 a call continuation, from every memory, ends, and every outcome at which it ends is `out (f a)`. -/
@@ -96,7 +96,7 @@ def tupleComponents (a : Expr) : Nat → MetaM (Array Expr)
     let rest ← tupleComponents (← mkAppM ``Prod.snd #[a]) (n + 1)
     return #[← mkAppM ``Prod.fst #[a]] ++ rest
 
-/-- The level-(3) statement of the header row `row` and its proof by `totalCorrect_of_computes`.
+/-- The total correctness statement of the header row `row` and its proof by `totalCorrect_of_computes`.
 For the theorem `row.computes : ∀ context values, Computes program runtime function arguments v`,
 where `values` are the explicit binders that are not proofs, do not occur in `program`, `runtime`
 and `function`, and follow the others, the statement is
@@ -144,7 +144,7 @@ def Row.totalCorrect (row : Row) : MetaM (Expr × Expr) := do
       let type ← instantiateMVars (← inferType proof)
       return (← mkForallFVars context type, ← mkLambdaFVars context proof)
 
-/-- A level-(3) header row: the extern Lean function `function`, its `lean.h` C function `symbol`,
+/-- A total correctness header row: the extern Lean function `function`, its `lean.h` C function `symbol`,
 and the theorem `total`, `Source.Claim.TotalCorrect` of the Clight body of `symbol` at `function`
 for arguments and results that relations represent. -/
 structure TotalRow where
@@ -152,7 +152,7 @@ structure TotalRow where
   symbol : String
   total : Name
 
-/-- The statement of the level-(3) row `decl` of type `type` at the function `f`: `type` with the
+/-- The statement of the total correctness row `decl` of type `type` at the function `f`: `type` with the
 function `g` of its `TotalCorrect` conclusion replaced by `fun a => f a₁ … aₙ`, where `a₁ … aₙ` are
 the components of the tuple `a` (`tupleComponents`), one per explicit argument of `f`. Fails unless
 `g` is definitionally that function, so the statement and `type` are definitionally equal. -/
@@ -173,21 +173,21 @@ def totalRowStatement (f decl : Name) (type : Expr) : MetaM Expr :=
         of its argument"
     mkForallFVars xs (mkApp body.appFn! canonical)
 
-/-- The level-(3) header rows registered by `@[header_total]`, in the order of registration. -/
+/-- The total correctness header rows registered by `@[header_total]`, in the order of registration. -/
 initialize totalRowExtension : SimplePersistentEnvExtension TotalRow (Array TotalRow) ←
   registerSimplePersistentEnvExtension {
     addEntryFn := Array.push
     addImportedFn := fun rows => rows.foldl (· ++ ·) #[] }
 
 /-- `@[header_total f "symbol"]` on a theorem `TotalCorrect (clightSystem program runtime function)
-inputs outputs g` registers it as the level-(3) theorem of the extern function `f` and its C
+inputs outputs g` registers it as the total correctness theorem of the extern function `f` and its C
 function `symbol`; it rejects a `symbol` that is not the `@[extern]` name of `f`, a `g` that is not
 `f` (`totalRowStatement`), and a vacuous theorem (`checkNotVacuous`). -/
 syntax (name := headerTotal) "header_total " ident str : attr
 
 initialize registerBuiltinAttribute {
   name := `headerTotal
-  descr := "register a theorem as the level-(3) theorem of an extern function and its C function"
+  descr := "register a theorem as the total correctness theorem of an extern function and its C function"
   applicationTime := .afterTypeChecking
   add := fun decl stx kind => do
     unless kind == .global do

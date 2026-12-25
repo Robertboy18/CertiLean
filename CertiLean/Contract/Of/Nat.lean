@@ -66,7 +66,7 @@ domain of the source step `Source.Model.Prim.uintOfNat`); the big branch, which 
   which defines the five functions and `lean_scalar_to_int64`. The big branch, which calls
   `lean_intN_of_big_int` on an MPZ object, is not modeled.
 
-These are level (1) results (operational refinement): some run of the call returns the related
+These are compiler IR → C refinement results (operational refinement): some run of the call returns the related
 result. For the external `lean_unbox` the proof uses the registry contract. For the inline header
 it runs the Clight body and carries the caller's locals across that call.
 -/

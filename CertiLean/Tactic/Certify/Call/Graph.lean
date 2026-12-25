@@ -9,11 +9,11 @@ import CertiLean.Contract.Rows.ClaimDispatcher
 import CertiLean.Contract.Runtime.CalledExternalsKey
 
 /-!
-# The call graph of the call route, and its level-(3) proof
+# The call graph of the call route, and its total correctness proof
 
 The call route of `certify` (`Tactic.Certify.callsTotal`) builds, for a function `f` whose C
 definition calls functions of its C file, one `Calls.Node` per function of its call graph, callees
-first and `f` last, and proves the level-(3) claim of `f` from the `Computes` theorem of `f` at
+first and `f` last, and proves the total correctness claim of `f` from the `Computes` theorem of `f` at
 the runtime interface with no external call. This file has the two parts that do not depend on
 the theorems the route adds, which the route and a second client both use, so that they build the
 same nodes and the same proof:
@@ -234,7 +234,7 @@ def namesNodup (input : Expr) : MetaM Expr :=
     #[none, none, none, none, none, none, none, none,
       mkApp (mkConst ``Closing.Input.programCertificate) input]
 
-/-- The encodings of the root `target` of a call graph in the level-(3) claims (`silentTotal`,
+/-- The encodings of the root `target` of a call graph in the total correctness claims (`silentTotal`,
 `layeredTotal`): `args`, the Clight values of the arguments of `a` (`Node.arguments` over the
 components of `a` when a parameter of the root is erased, otherwise the `scalarValue`s of the
 scalars of `a`), `out`, the Clight value of the scalar of `b`, and the proof that `out` is
@@ -293,7 +293,7 @@ where
 /-- The proofs of the closed propositions of `checks`, each given with a proof that the kernel
 checks by evaluation (`mkDecideProof`, or `Eq.refl` at its expected type), as the components of
 ONE auxiliary lemma, their conjunction `p₀ ∧ (p₁ ∧ … ∧ pₙ)` (`mkAuxLemma`, whose cache returns the
-lemma of the same statement when the environment has it, so that the level-(3) claim of a root and
+lemma of the same statement when the environment has it, so that the total correctness claim of a root and
 its observation `root.observed` (`Tactic.Decide.addObservation`), whose builders take the same
 checks of the same program, take one kernel check of them, in which the kernel shares the work of
 the checks, instead of one each: `layeredTotal` and `ClosureRoute.closureTotal`). The lemma is
@@ -342,7 +342,7 @@ def headMember? (functions : List Clight.Ident) (identifier : Clight.Ident) (mem
       return none
   | [] => return none
 
-/-- The closed checks that `layeredTotal` and `ClosureRoute.closureTotal` give to the level-(3)
+/-- The closed checks that `layeredTotal` and `ClosureRoute.closureTotal` give to the total correctness
 theorems, in the program `program` at the functions `functions` (`functionsE`), the externals
 `allowed`, the root `identifier` and its Clight function `functionE`: `callsClosedCheck`,
 `calledExternalsCheck`, the `extra` checks (each a type with its proof by evaluation), the root's

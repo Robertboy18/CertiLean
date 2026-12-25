@@ -150,7 +150,7 @@ def bodyReadyDoc (ns f : Name) : String :=
 /-- The documentation of `f.certified.refines` of the route, for `f` in the namespace `ns`. -/
 def refinesDoc (ns f : Name) : String :=
   s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
-    LCNF body `{ns ++ `code}` of `{f}` (`EndToEnd.CoveredContractCallRefines`, level 1 under the \
+    LCNF body `{ns ++ `code}` of `{f}` (`EndToEnd.CoveredContractCallRefines`, compiler IR → C refinement under the \
     contract scope): every terminating run of the body in the source model from the covered fact \
     of its owned parameters gives a run of the function at the contract runtime \
     `EndToEnd.headerContractRuntime` of every entry world and entry heap, from every caller world \

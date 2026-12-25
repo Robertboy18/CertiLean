@@ -27,7 +27,7 @@ closure heap relation:
   module whose closed calls are counted runs at that relation.
 
 All results hold for every program, runtime, module, code map, last index, predicates `keep`,
-`tagged` and `shared` and closure applications. Claim level (1).
+`tagged` and `shared` and closure applications. Compiler IR → C refinement.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -49,7 +49,7 @@ ready, is simulated in the model of `primitives` with the calls `R` to the resul
 counts and the closure heap relation of `code` (`ClosureCountedRecursive`). These are the owned
 bodies of `ClosureCasesReadyOn.closureCountedCallRunWith`.
 
-A definition of the interface, no claim level.
+A definition of the interface, no compilation claim.
 -/
 def ClosureOwnedBodiesReturn
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -116,7 +116,7 @@ reads and is a `CountedClightCallRunAbove` of the callee's lowered function from
 headroom 0 from and to the closure heap relation of `code`, whose result has the generated type
 of the callee's result type.
 
-A definition of the interface, no claim level.
+A definition of the interface, no compilation claim.
 -/
 def ClosureOwnedCallsRefineAt
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -173,7 +173,7 @@ namespace ClosureOwnedCallsRefineAt
 
 /--
 **The closed calls of a module at callees certified at every last index whose owned bodies return
-to the closure blocks refine to the closure blocks (claim level 1).**
+to the closure blocks refine to the closure blocks (compiler IR → C refinement).**
 
 Let `program` be assembled from `certified` (`checkedProgramInput`), the names of the declarations
 of `P` be distinct (`nodup`), no primitive call answer the name of a declaration of `P`
@@ -249,7 +249,7 @@ theorem of_closedCallWith
 
 /--
 **The closed calls of a module at callees that release owned parameters before closure
-applications refine to the closure blocks (claim level 1).**
+applications refine to the closure blocks (compiler IR → C refinement).**
 
 Let `program` be assembled from `certified` (`checkedProgramInput`), the closed calls of the
 module `P` over `primitives.call` (`Source.closedCall`) be counted runs at headroom 0 from and to

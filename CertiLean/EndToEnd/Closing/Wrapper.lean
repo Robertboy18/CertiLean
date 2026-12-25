@@ -29,7 +29,7 @@ This file closes the wrapper by restricting the closed calls of `[g]` to shaped 
 * `ShapedCallRefines.wrapper` and `ShapedCallRefines.wrapper_of_readyCallee`: the lowered function
   of the wrapper, a `ModuleCallee` or `ReadyCallee` of the module `[g]`, refines its body in the
   model of the closed calls of `[g]` from arguments with the parameter shapes of `callerShapes`
-  (`ShapedModuleCallRefines`, claim level 1);
+  (`ShapedModuleCallRefines`, compiler IR → C refinement);
 * `Closing.Input.wrapperCallRefines`: the same claim for an input evaluated with the
   inline-closure header, from the claim of the input `member` of `g`.
 -/
@@ -164,7 +164,7 @@ theorem exec_shapedClosedCalls_of_wrapper {primitives : Runtime.Primitives}
     (exec_moduleShapedCalls_of_wrapper value fit invariant execution)
 
 /-- **A wrapper of a shaped body refines in the model of the closed calls of the wrapped body
-(claim level 1).** Let `function` refine the body `code` of `g` from arguments with the parameter
+(compiler IR → C refinement).** Let `function` refine the body `code` of `g` from arguments with the parameter
 shapes `calleeShapes` (`ShapedCallRefines`), let `functions` map the name of `g` to `function` and
 no primitive call answer a name that `functions` maps, and let `wrapper` be a `ModuleCallee` of
 `declaration` for the module `[g]` whose body is `let y := g arguments; return x`, with arguments
@@ -275,7 +275,7 @@ namespace Closing
 
 namespace Input
 
-/-- **The wrapper route (claim level 1).** Let `input` be an input evaluated with the
+/-- **The wrapper route (compiler IR → C refinement).** Let `input` be an input evaluated with the
 inline-closure header (`inline`) whose body is `let y := g arguments; return x` for the
 declaration `g` of the input `member` (`wrapper_eq`, `call_eq`), let the Clight function of
 `member` refine its body over the program and runtime interface of that header from arguments

@@ -15,7 +15,7 @@ import CertiLean.Contract.Rows.Table
 # Tests for the source rows of the header table
 
 `Source.rowTable` against the header rows: every source row has the function and the symbol of a
-header row (`@[header_row]`) or of a level-(3) row (`@[header_total]`, the arithmetic of floats), or
+header row (`@[header_row]`) or of a total correctness row (`@[header_total]`, the arithmetic of floats), or
 its function is opaque in Lean (`Float.toFloat32` and `Float32.toFloat`), and, for every source row
 of the function `name` and the symbol `symbol`, the theorems `(Source.rowOf? name).map Source.Row.symbol = some symbol` and
 `∀ ident, headerFunctions ident name = UIntHeaderClight.function? symbol ident` are added to the

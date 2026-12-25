@@ -45,7 +45,7 @@ of a validator profile accepts (`JoinCallStep.check`), and the projection and un
   `Closing.Input.JoinStepsBody.of_check`: the Boolean check of `JoinStepsBody` and its
   soundness.
 
-Claim level (1), for every declaration, profile and call table.
+Compiler IR → C refinement, for every declaration, profile and call table.
 -/
 
 namespace CertiLean.EndToEnd
@@ -185,7 +185,7 @@ noncomputable def CalleeEntryReady.joinCallsModuleCallee (ready : input.CalleeEn
 
 /--
 **A body with join points, call `let`s and projection and unbox `let`s refines under its closed
-calls, linked with header-table functions (claim level 1).**
+calls, linked with header-table functions (compiler IR → C refinement).**
 
 For an input whose `CalleeEntryReady` holds, a list `links` of extern names with Clight functions
 (`Header.ExternLink`), a checked program `program` with the input of `input.program`
@@ -258,7 +258,7 @@ theorem CalleeEntryReady.joinDataRefine_profile (ready : input.CalleeEntryReady)
 
 /--
 **A body with join points and calls refines under its closed calls, linked with header-table
-functions (claim level 1).**
+functions (compiler IR → C refinement).**
 
 For an input whose `CalleeEntryReady` holds, a list `links` of extern names with Clight functions
 (`Header.ExternLink`), a profile `profile` at the runtime of the closed theorems

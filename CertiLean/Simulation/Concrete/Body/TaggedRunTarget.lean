@@ -362,7 +362,7 @@ structure TablesTagged (statics : StaticValues) (cells : OnceStatics) (state : R
 
 /--
 **A generated function whose body begins with a call of a tagged run call target refines it
-(claim level (1)).** In a model `warmModel` equal to the model of the primitives with the warm
+(compiler IR → C refinement).** In a model `warmModel` equal to the model of the primitives with the warm
 reads of the table `statics` and the once cells of `onces` (`warmModel_eq`), a function whose body
 passes `BodyProfile.checkRunTaggedCall` on its parameters, all owned, against a target whose calls
 run from the `TablesTagged` caller states and the caller worlds that place the statics and hold the

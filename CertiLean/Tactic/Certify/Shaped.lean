@@ -253,7 +253,7 @@ decrements are all persistent or that has no self call in tail position
 (`ContractShaped.candidate?`), whose call outside tail position is a `call` of the declaration's
 own function in the same way.
 
-The claim is at level 1, with the premises `premises` at the entry. The route states no total.
+The claim is by compiler IR → C refinement, with the premises `premises` at the entry. The route states no total.
 `certify?` returns `none`, with the environment restored, when the kernel rejects the check on
 the witness without node checks and on the witness with node checks.
 -/
@@ -1097,7 +1097,7 @@ def typedClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (refinesType de
       (arguments ++ #[mkConst typesName, mkConst coversName, mkConst refinesName])
     let typedType ← instantiateMVars (← inferType typedValue)
     let heartbeats ← hooks.addTheorem typedName typedType typedValue
-      s!"The typed claim of `{f}` (`{typedHead}`, claim level 1): every terminating \
+      s!"The typed claim of `{f}` (`{typedHead}`, compiler IR → C refinement): every terminating \
         run of the body `{ns ++ `code}` from arguments of the parameter types, those of the \
         parameters of `{typesName}` values of constructors of their inductive types \
         (`ParametersRepresent`), is a {runText} of `{ns ++ `function}` whose result has \
@@ -1542,7 +1542,7 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
               model of the closed calls of the module of `{context.f}` over the top-half \
               primitives, over the program of its C file checked against the inline-closure \
               header and the data runtime layers over `EndToEnd.dispatcherBase` \
-              (`ShapedModuleCallRefines`, claim level 1 with the premises \
+              (`ShapedModuleCallRefines`, compiler IR → C refinement with the premises \
               {premises (memberNs ++ `shapes)}): every terminating run of the body from \
               arguments of the parameter types with those shapes is a `ClightCallRun` of the \
               function whose result has the generated type of the \
@@ -1771,7 +1771,7 @@ def certify? (hooks : Module.Hooks) (context : Context) : TermElabM (Option Outc
         of the closed calls of {moduleText} over the top-half primitives, over the \
         program of its C file checked against the inline-closure header and the data runtime \
         layers over `EndToEnd.dispatcherBase` (`{statementText}`, \
-        claim level 1 with the \
+        compiler IR → C refinement with the \
         premises {premisesText}): every terminating run of the body from arguments of \
         the parameter types with those shapes{claimsText} is a \
         `{runText}` of the function whose result has the generated type of the \

@@ -60,7 +60,7 @@ object, whatever its count and whatever its elements:
   objects and never reaches the fresh cells.
 
 Scope: every array object and every list of elements, at every count of the array and of the
-elements. Claim level: none by itself; the source side of a route over `lean_array_to_list`.
+elements. Proof scope: none by itself; the source side of a route over `lean_array_to_list`.
 -/
 
 open Lean CertiLean.Runtime

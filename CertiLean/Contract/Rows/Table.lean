@@ -80,13 +80,13 @@ for `f` and `symbol` by `@[header_row f "symbol"]` (`Tactic.Header.Row`):
 The other `double` theorems of `Tactic.Header.Float` are not registered: they state the binary64
 operations of the concrete model, and a row encodes each result by one value, while a `double`
 represents the `Float` that `Float.ofBits` reads from its bits, several bit patterns for the NaN.
-For `add`, `sub`, `mul`, `div` and `negate` the link to `Float` is proved and gives level (3) at
+For `add`, `sub`, `mul`, `div` and `negate` the link to `Float` is proved and gives total correctness at
 `Float.add` to `Float.div` and `Float.neg` with results represented by that relation
 (`Tactic.Header.LeanFloat`); `Float.toFloat32` and `Float32.toFloat` are `opaque` in Lean, so
 `toFloat32` and `ofFloat32` have no Lean definition to link to.
 
 Every registered theorem is a `Computes` statement about a body with no call, so
-`Tactic.Header.totalCorrect_of_computes` (`Contract.Rows.Claim`) gives level (3) for it, under
+`Tactic.Header.totalCorrect_of_computes` (`Contract.Rows.Claim`) gives total correctness for it, under
 `System.Platform.numBits = 64` for the theorems that assume it.
 `headerTheorem?` is read by `kindRejection` in `Tactic.Certify.Decision`, which still rejects an
 extern function: the theorems are about the `lean.h` function alone, not about its call sites in

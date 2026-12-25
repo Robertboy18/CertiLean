@@ -35,7 +35,7 @@ The module `[internalToneDeclaration]` of `EndToEnd.ToneOf` has the body
   application of `CountedBodiesOn.countedCallReturns` or `CountedBodiesOn.countedCalls` (the
   statements of the retired `CountedBodies.countedCallReturns` and `CountedBodies.countedCalls`).
 
-Each result is a level (1) operational refinement.
+Each result is a compiler IR → C refinement operational refinement.
 -/
 
 namespace CertiLeanTest.Heap.CountedBodies
@@ -111,7 +111,7 @@ theorem literalReturn_counted
       (.uint32 word) (fun _ _ => trivial) returned
 
 /--
-**The body of `tone` has a counted simulation (claim level 1).**
+**The body of `tone` has a counted simulation (compiler IR → C refinement).**
 
 For every runtime interface, primitive set whose literal steps are concrete literal steps,
 projection-helper identifiers, continuations, locals, root world, reserved blocks and root memory,
@@ -201,7 +201,7 @@ theorem toneCountedBodies (runtime : Concrete.Runtime.Interface)
     · cases signature_eq
 
 /--
-**The closed calls of `tone` are counted calls without floors (claim level 1).**
+**The closed calls of `tone` are counted calls without floors (compiler IR → C refinement).**
 
 `CountedBodiesOn.countedCallReturns` for `toneCountedBodies` at every headroom: every call of
 `tone` by `closedPrimitives` (the closed calls of the module `[internalToneDeclaration]`), on a
@@ -227,7 +227,7 @@ theorem tone_closedCall_counted (runtime : Concrete.Runtime.Interface)
   ⟨reads, fun headroom => returns headroom trivial⟩
 
 /--
-**The body of `toneOf`, which calls `tone`, has a counted simulation (claim level 1).**
+**The body of `toneOf`, which calls `tone`, has a counted simulation (compiler IR → C refinement).**
 
 For every runtime interface, projection-helper identifiers, continuations, locals, root world,
 reserved blocks and root memory, the body `let _x.6 := tone c; return _x.6` of `toneOf` over

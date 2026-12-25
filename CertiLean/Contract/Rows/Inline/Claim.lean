@@ -31,7 +31,7 @@ such a body implements the extern:
 * `Refines.mono`: the claim for a step with fewer calls.
 * `Refines.alias`: the claim for another constant with the same C function.
 
-The claim is level (1): the C call has a run with the result of the source step. The rows are
+The claim is compiler IR → C refinement: the C call has a run with the result of the source step. The rows are
 registered by the attributes of `CertiLean.Tactic.Header.Inline.Row`.
 -/
 

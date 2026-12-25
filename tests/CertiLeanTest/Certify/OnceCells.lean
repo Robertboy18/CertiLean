@@ -14,7 +14,7 @@ The once route of certify (`Tactic.Certify.Once`) certifies a body with once rea
 and in every arm of its `cases`: the validator's node `once i` (`BodyModule.checkOnceRead`)
 checks a read against the once target `i` of the module, and `f.certified.refines` holds at the
 table `f.certified.cells` of every closed term the body reads
-(`Closing.Input.CalleeEntryReady.onceCellsCallRefines`): claim level 1 under the premise
+(`Closing.Input.CalleeEntryReady.onceCellsCallRefines`): compiler IR → C refinement under the premise
 `OnceStatics.Warm` of the caller world, for the family of all bodies whose nodes the validator
 takes. Two first targets of the corpus, made in this module as `certilean` takes only
 functions compiled in its own module:

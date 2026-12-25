@@ -132,11 +132,11 @@ the report on the theorems of the test modules `Certify.ConstantRead`, `Certify.
 * `CoveredResetScalar.setText`, a body that reads a scalar field of its structure parameter before
   the reset block of that parameter, is claimed at `CoveredScalarJoinsEntryRefines`: it states
   `ImageUnshared entry`, `TaggedBelow32 entry` and `ObjectShape.Holds layoutsOf entry`, a claim
-  at level (1) under these premises whose conclusion also relates the scalar fields of the source
+  by compiler IR → C refinement under these premises whose conclusion also relates the scalar fields of the source
   heap to the placed memory (`ScalarHeapReady`), at `coveredScope`, in the plain and the JSON
   report;
 * `OwnedBigDrops.keepOrCons.certified.owned_big`, the owned-big claim from the room `1` for one
-  increment (`OwnedBigCallRefinesFromAtPrims 1 0`), is a claim at level (1) under premises: it
+  increment (`OwnedBigCallRefinesFromAtPrims 1 0`), is a claim by compiler IR → C refinement under premises: it
   states `OwnedLocalsReady entry`, `DropsBig entry`, `CountsReady 1 caller` and `MpzTied caller`
   and the scope of the assumed big-number contracts; the owned-big claim at the room `0`,
   `OwnedBigDrops.dropCall.certified.owned_big` (`OwnedBigCallRefinesAtPrims`), keeps its class and

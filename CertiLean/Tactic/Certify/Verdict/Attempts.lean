@@ -164,7 +164,7 @@ def attempts (stated : Stated) : DecisionM Attempts := do
         (ContractModule.moduleAlone evaluation index) else none with
     | none => pure none
     | some members =>
-      -- Beside the call route's level-(3) claim at the dispatcher (`natDec`), the kernel checks
+      -- Beside the call route's total correctness claim at the dispatcher (`natDec`), the kernel checks
       -- the theorems of the route under the limit of the call route (`addCallsTheorem`): under
       -- the default limit, in `lake build`, it stops with deep recursion on `f.certified.body_ready`
       -- of the roots of tests/CertiLeanTest/Decide/NatDecDispatcher.lean.
@@ -389,7 +389,7 @@ def Attempts.record? (attempts : Attempts) (stated : Stated) (progress : Progres
       { heartbeats := costs.foldl (· + ·.2) 0 })
     mark ← Mark.now
   else if let some costs := contractModuleCosts? then
-    -- The contract module route: `ContractModuleCallRefines`, claim level 1 under the contract
+    -- The contract module route: `ContractModuleCallRefines`, compiler IR → C refinement under the contract
     -- scope (the fragment `contract`).
     kernelHeartbeats := kernelHeartbeats ++ costs.map fun (name, heartbeats) =>
       ((name.replacePrefix ns .anonymous).toString, heartbeats)
@@ -453,7 +453,7 @@ def Attempts.record? (attempts : Attempts) (stated : Stated) (progress : Progres
     totalReason? := some (outcome.totalReason refinesName)
   else if let some (costs, countedModule, note, staticModule) := arrayModuleCosts? then
     -- The array module route: `ArrayModuleCallRefines`, or `CountedArrayModuleCallRefines` when
-    -- it is counted, claim level 1 with no `total` (the fragment `array`).
+    -- it is counted, compiler IR → C refinement with no `total` (the fragment `array`).
     kernelHeartbeats := kernelHeartbeats ++ costs.map fun (name, heartbeats) =>
       ((name.replacePrefix ns .anonymous).toString, heartbeats)
     push (← StepCost.since mark "array module" (costs.toList.map (·.1))

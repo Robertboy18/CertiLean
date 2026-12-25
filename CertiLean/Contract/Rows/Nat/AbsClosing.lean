@@ -221,7 +221,7 @@ def contractFunctionsNatAbs (links : List (Name × Clight.Function))
 
 /--
 **The body of a declaration with count steps, calls of the `Int` arithmetic of `lean.h`, calls
-of `Int.natAbs` and calls of `Int.ofNat` refines under the counts and the tie (claim level 1 under
+of `Int.natAbs` and calls of `Int.ofNat` refines under the counts and the tie (compiler IR → C refinement under
 the contract scope and the contracts of `Contract.IntArith.family` and `Contract.NatAbs.family`).**
 
 For every selection `intSelected` of `Int.ofNat` whose slice is in `input.program` when selected
@@ -289,7 +289,7 @@ theorem CalleeEntryReady.countedNatAbsCallRefines_withInt (ready : input.CalleeE
 
 /--
 **The body of a declaration with count steps, calls of the `Int` arithmetic of `lean.h` and calls
-of `Int.natAbs` refines under the counts and the tie (claim level 1 under the contract scope and
+of `Int.natAbs` refines under the counts and the tie (compiler IR → C refinement under the contract scope and
 the contracts of `Contract.IntArith.family` and `Contract.NatAbs.family`).**
 
 For every list `arithSelected` of kinds, the remainders included, whose program facts are in

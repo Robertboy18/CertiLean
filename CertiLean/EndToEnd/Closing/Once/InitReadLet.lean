@@ -1063,7 +1063,7 @@ variable {input : Input}
 
 /--
 **The body of a declaration that starts with scalar once reads whose initializers run from cold or
-warm cells refines under its closed calls (claim level 1 at the runtime of depth `depth + 1`).**
+warm cells refines under its closed calls (compiler IR → C refinement at the runtime of depth `depth + 1`).**
 The statement of `CalleeEntryReady.onceInitReadsCallRefines` with the initializer of each read
 meeting `OnceInitRunsWith` at depth `depth` with no final fact in place of
 `OnceInitReadsRefines`: `CalleeEntryReady.onceReadsCallRun` with

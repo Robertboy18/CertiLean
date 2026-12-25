@@ -7,9 +7,9 @@ Authors: Robert Joseph George
 import CertiLean.EndToEnd.Claim.ObjectCall
 
 /-!
-# Level 3 at Clight on arguments read from a heap image, in every runtime interface
+# Lean source → C correctness on arguments read from a heap image, in every runtime interface
 
-The closed-call route to level 3 (`Source.Claim.ClosedCall`) with a scalar result for a call whose
+The closed-call route to total correctness (`Source.Claim.ClosedCall`) with a scalar result for a call whose
 arguments are scalars and values of a heap image (`Concrete.Runtime.HeapImage`: constructor
 objects allocated in order in the caller's memory, whose source state has object `i` at the
 source address `i`), so that the Lean value of each object argument is read back from the image:
@@ -28,7 +28,7 @@ source address `i`), so that the Lean value of each object argument is read back
   itself and into external functions with functional calls, the images be well-formed, the
   arguments well-formed among their objects and fixed by the casts to its parameter types. If for
   every `a` the source call on the source values of the arguments from the source state of the
-  image has a `ClightCallRun` of the function with the result `res (f a)`, level 3 holds over
+  image has a `ClightCallRun` of the function with the result `res (f a)`, total correctness holds over
   `clightSystem` for `imageInputs` and `clightOutputs` on `scalarValue ∘ res`. The call is entered
   in the world of `HeapImage.exists_stateRelation`;
 * `totalCorrect_of_closedBody_images`: the same from the refinement of the body of one
@@ -152,9 +152,9 @@ def imageInputs {A : Type} (program : CheckedProgram) (runtime : Concrete.Runtim
   clightSetupInputs program runtime fun a memory =>
     (((image a).target memory).1, (args a).map (ImageArgument.clight ((image a).target memory).2))
 
-/-! ## Level 3 -/
+/-! ## Total correctness -/
 
-/-- **Level 3 at Clight for calls on a heap image, from call runs.** Let the set `S` of Clight
+/-- **Lean source → C correctness for calls on a heap image, from call runs.** Let the set `S` of Clight
 functions be closed under calls into itself and into the external functions of `E`
 (`ClightSemantics.ExternalCallsClosed`) with functional external calls, `function` be in `S`,
 every image `image a` be well-formed, every argument of `args a` be well-formed among its objects,
@@ -208,7 +208,7 @@ theorem totalCorrect_of_imageCallRuns {A B : Type} {program : CheckedProgram}
         · intro _ _ _ _ _ _ related
           exact related.representation.target_unique (valueRelation_scalarValue _ _))
 
-/-- **Level 3 at Clight for a body of a closed module on a heap image, from its refinement.** Let
+/-- **Lean source → C correctness for a body of a closed module on a heap image, from its refinement.** Let
 every terminating run of the body `code` in the model of `Model.prims.closeCalls P`, entered from
 a state `state` on arguments of the parameter types of `declaration` bound in the frame
 `Model.enter state`, be a `ClightCallRun` of `function` from `state` to
@@ -303,7 +303,7 @@ open CertiLean.Source CertiLean.Source.Claim
 
 variable {input : Closing.Input}
 
-/-- **Level 3 at Clight for the callee route on a heap image, at a runtime interface.** For an
+/-- **Lean source → C correctness for the callee route on a heap image, at a runtime interface.** For an
 input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list `links`
 of extern names with Clight functions, each the function of the table body of its name
 or of its narrow conversion (`Header.ExternLink`), a set `S` of Clight functions that holds
@@ -314,7 +314,7 @@ over the function map `input.linkedFunctions links` (`bodyReady`) gives the refi
 (`CalleeEntryReady.callRuns_linked_at`), and with well-formed images `image a`, arguments
 `args a` well-formed among their objects, of the parameter types of the declaration and with Clight
 values fixed by the casts, and the readback equation of the declaration from the source state of the
-image, level 3 in `runtime` on the image of `a` built in any memory
+image, total correctness in `runtime` on the image of `a` built in any memory
 (`totalCorrect_of_closedBody_images`). -/
 theorem CalleeEntryReady.totalCorrect_of_images {A B : Type} (ready : input.CalleeEntryReady)
     (body : input.CalleeBody) (links : List (Name × Clight.Function))

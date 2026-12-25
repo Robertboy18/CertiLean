@@ -50,7 +50,7 @@ theorem joins_zero : joins 0 = 5 := by certified_decide
 #guard_msgs in
 #print axioms joins_zero
 
--- The proof of each goal is the run route's: the level-(3) claim of its decision function (the
+-- The proof of each goal is the run route's: the total correctness claim of its decision function (the
 -- literals of the goal as parameters) and the checked run on the literals; the `Computes` theorem
 -- of the callee `joins` applies the `goto` rule.
 run_meta do

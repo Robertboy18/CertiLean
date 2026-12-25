@@ -32,7 +32,7 @@ checked program and every table of global arities:
   `counted = true` asks of a nonpersistent increment.
 * `BodyProfile.generatedRuntime program base globals`: the same facts in the generated runtime
   `GeneratedRuntime base program EndToEnd.dispatcherIds` over any base `base`, of which the
-  dispatcher is the instance at the empty interface (the route of `certify` to level 3 in every
+  dispatcher is the instance at the empty interface (the route of `certify` to total correctness in every
   generated runtime, `Tactic.Certify.calleeTotalTheorem?`).
 * `BodyProfile.header complete imports headerBuilt globals`: the replacement runtime header
   built by `InlineRuntimeHeaderClight.build` (`headerBuilt`), the checked program

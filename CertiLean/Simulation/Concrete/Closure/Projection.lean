@@ -23,7 +23,7 @@ The step is `projectionLetSimulation` (`Data/ProjLet.lean`) with the counts and 
 heap is unchanged and the assignment to the destination local changes no block of a source object
 (`EmbeddedClosureHeapRelation.ofAgreesAt`, `Memory.assignLocation_agreesAt_of_ne`). The results
 hold for every program, runtime, primitives, code map and list `extra` with that law, and are
-operational refinement statements (claim level (1)).
+operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

@@ -10,7 +10,7 @@ import CertiLeanExamples.Examples.Cases
 /-!
 # Tests for `f.certified.total`
 
-`certilean` states `f.certified.total`, level (3) at Clight (`Source.Claim.TotalCorrect` over
+`certilean` states `f.certified.total`, Lean source → C correctness (`Source.Claim.TotalCorrect` over
 `Source.Claim.clightSystem`), for the certified scalar bodies whose Clight body is call-free and
 whose Lean types are scalar types (`Tactic.Certify.totalTheorem?`):
 
@@ -43,7 +43,7 @@ def pickByte (b : Bool) (x y : UInt8) : UInt8 := if b then x else y
 #guard_msgs (drop warning, all) in
 certilean pickByte
 
-/-- Level 3 at Clight for `pickByte`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `pickByte`: in every runtime interface, every execution of a call of
 its Clight function on the bytes of `b`, `x` and `y` with a call continuation ends, and it
 returns the byte of `pickByte b x y`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -71,7 +71,7 @@ def isWarm : Shade → Bool
 #guard_msgs (drop warning, all) in
 certilean isWarm
 
-/-- Level 3 at Clight for `isWarm`: every execution of a call of its Clight function on the byte
+/-- Lean source → C correctness for `isWarm`: every execution of a call of its Clight function on the byte
 of the constructor index of `s` ends, and it returns the byte of `isWarm s`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem isWarm.certified.program runtime isWarm.certified.function)
@@ -82,7 +82,7 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
       isWarm :=
   isWarm.certified.total runtime
 
-/-- `choose.certified.total` has the statement of the level-3 theorem
+/-- `choose.certified.total` has the statement of the total correctness theorem
 `CertiLeanTest.Readback.choose_totalCorrect`, proved there by hand. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem Examples.choose.certified.program runtime
@@ -104,7 +104,7 @@ def nextShade : Shade → Shade
 #guard_msgs (drop warning, all) in
 certilean nextShade
 
-/-- Level 3 at Clight for `nextShade`: every execution of a call of its Clight function on the
+/-- Lean source → C correctness for `nextShade`: every execution of a call of its Clight function on the
 byte of the constructor index of `s` ends, and it returns the byte of the constructor index of
 `nextShade s`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -157,7 +157,7 @@ def sample08 (x0 : Bool) (x1 : UInt64) : USize :=
 #guard_msgs (drop warning, all) in
 certilean sample08
 
-/-- Level 3 at Clight for `sample08`: every execution of a call of its Clight function on the
+/-- Lean source → C correctness for `sample08`: every execution of a call of its Clight function on the
 byte of `x0` and the `long` word of `x1` ends, and it returns the `long` word of
 `sample08 x0 x1`, the `USize` value `1`, on both platforms of `System.Platform.numBits`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -178,7 +178,7 @@ def sample48 (x0 : UInt8) (x1 : UInt32) : UInt16 :=
 #guard_msgs (drop warning, all) in
 certilean sample48
 
-/-- Level 3 at Clight for `sample48`. -/
+/-- Lean source → C correctness for `sample48`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem sample48.certified.program runtime sample48.certified.function)
       (clightCallInputs sample48.certified.program runtime fun a : UInt8 × UInt32 =>

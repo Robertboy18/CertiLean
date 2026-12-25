@@ -31,7 +31,7 @@ import CertiLean.Source.Ownership.Enter
   (`Source.closedCall_cases`).
 * `LetsHold.imp`: `LetsHold` of a predicate gives `LetsHold` of every weaker predicate.
 
-Claim level (1), for every program, runtime with that layer, primitive set, call relation, `let`
+Compiler IR → C refinement, for every program, runtime with that layer, primitive set, call relation, `let`
 check, shape context and body.
 -/
 
@@ -131,7 +131,7 @@ binding `entryState` of the parameters in the frame `Source.Model.enter state`, 
 context and with `HeapInvariant shapes` (`entryFact`), to `result` in `bodyState` gives the
 `ClightCallRun` of `callee.lowered.function` from `state` to `Source.Model.leave state bodyState`.
 It is `JoinedCallee.callRun_of_shapedCheckWith` at `calls = true` with the step simulations
-`JoinCallStep.stepRecursive` and `JoinDataStep.stepRecursive`. Claim level (1), for every program,
+`JoinCallStep.stepRecursive` and `JoinDataStep.stepRecursive`. Compiler IR → C refinement, for every program,
 runtime with the layer, primitive set, call relation, `let` check, shape context and body.
 -/
 theorem JoinedCallee.callRun_of_shapedStepsCheck
@@ -220,7 +220,7 @@ theorem JoinedCallee.callRun_of_shapedStepsCheck
 
 /--
 **A callee whose body with join points has object `cases`, call `let`s of other functions and
-projection and unbox `let`s refines in the model of its closed calls (claim level 1).** Let `callee`
+projection and unbox `let`s refines in the model of its closed calls (compiler IR → C refinement).** Let `callee`
 be a callee as in `JoinedCallee.callRun_of_shapedStepsCheck` for the module `[callee.declaration]`,
 and let every `let` that `letCheck` accepts be a call `let` of that module over `functions` at
 `primitives` with the partial applications at its arity (`JoinCallStep`) or a projection or unbox

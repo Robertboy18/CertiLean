@@ -55,7 +55,7 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A checked body whose object `cases` arms may declare reset blocks returns at the top level on
-placed arguments (claim level 1, all programs).** For a covered module `P`, a callee `top` at the
+placed arguments (compiler IR → C refinement, all programs).** For a covered module `P`, a callee `top` at the
 premises of `CoveredModule.joinsReturning_of_imageArguments`, with the facts of the body check
 (`includes`, `decrementRefinement`, `incrementHeader`, `decrementHeader`, `lets`, `literals`,
 `constructors` and the call check `calls`), whose body passes

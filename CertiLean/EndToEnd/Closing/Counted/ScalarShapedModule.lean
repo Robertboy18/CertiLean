@@ -26,7 +26,7 @@ arguments (`callsRefineShapedWith_closeCalls`) gives the counted calls that
 * `Input.countedScalarShapedModuleCallRefines_of_members_linked`: the closing theorem: the Clight
   function of the input refines its body in the model of the closed calls of the members, from
   every caller memory with `CountsReady 0` and `ScalarHeapReady`
-  (`CountedScalarShapedModuleCallRefines`, claim level 1).
+  (`CountedScalarShapedModuleCallRefines`, compiler IR → C refinement).
 
 It holds for every program, module, signature and body of this form; the declaration of the input
 need not be one of the members.

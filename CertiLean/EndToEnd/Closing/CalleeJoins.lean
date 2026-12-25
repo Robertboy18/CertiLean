@@ -31,7 +31,7 @@ the generated function of a declaration.
   ready body, at most `closureMaxArgs` parameters, none void), whose body is `CalleeJoinsReady`
   over the function map of the declaration linked with header-table functions
   (`Input.linkedFunctions`), the Clight function of the declaration refines the body from every
-  caller memory with `CountsReady 0` (`EntryCountedRefines` at headroom 0, claim level 1).
+  caller memory with `CountsReady 0` (`EntryCountedRefines` at headroom 0, compiler IR → C refinement).
 
 * `Closing.Input.CalleeEntryReady.joinsCountedRefines_linked`: the same for a body with the static
   facts `JoinStepsBody`, which give the facts of its callee.
@@ -456,7 +456,7 @@ theorem CalleeEntryReady.joinsCountedRefines_facts (ready : input.CalleeEntryRea
 
 
 /--
-**A body with join points and calls refines from callers with the counts (claim level 1), for all
+**A body with join points and calls refines from callers with the counts (compiler IR → C refinement), for all
 programs.**
 
 For an input whose `CalleeEntryReady` holds, whose body `input.code` has the static facts
@@ -524,7 +524,7 @@ either value of `counted`, with the call `let`s that `JoinCallStep.check` accept
 call table `module` over the function map `input.linkedFunctions links`
 (`CalleeJoinsReady.of_check`, `JoinCallStep.check_sound`): the Clight function `input.function`
 refines the body from every caller memory with `CountsReady 0` (`EntryCountedRefines` at headroom
-0 and `globals`, claim level 1). For every such input, list of links, profile, call table and body.
+0 and `globals`, compiler IR → C refinement). For every such input, list of links, profile, call table and body.
 -/
 theorem CalleeEntryReady.joinsCountedRefines_check (ready : input.CalleeEntryReady)
     {extraCheck : LetDecl .impure → Bool} {functionArity : Name → Option Nat}
@@ -569,7 +569,7 @@ function, `JoinCallStep.fap`) and creates no partial application
 globals `bodyGlobals` that the emitter context covers (`globalsCovered`) and the declaration has at
 most `closureMaxArgs` parameters (`unboxed`), none of the void type (`nonvoid`), the Clight
 function `input.function` refines the body from every caller memory with `CountsReady 0`
-(`EntryCountedRefines` at headroom 0 and `globals`, claim level 1). Unlike
+(`EntryCountedRefines` at headroom 0 and `globals`, compiler IR → C refinement). Unlike
 `CalleeEntryReady.joinsCountedRefines_check`, the body need not pass `JoinBodyReady.check`, so it
 may increment (at `counted = true`). For every such input, list of links, profile, call table and
 body.

@@ -44,7 +44,7 @@ relation and proves it for the closed calls of a module:
   `fewer` of `ownedCallRun` from a check of the call's arguments.
 
 All results hold for every program, runtime, module, primitives, function map and code map.
-Claim level (1).
+Compiler IR → C refinement.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -76,7 +76,7 @@ keeps the caller's reads and is a `CountedClightCallRunAboveTo` of the callee's
 lowered function from headroom 0 to headroom 0 at the closure heap relation of `code`, whose
 result has the generated type of the callee's result type.
 
-A definition of the interface, no claim level.
+A definition of the interface, no compilation claim.
 -/
 def ClosureOwnedCallsRefine
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -207,7 +207,7 @@ namespace ClosureOwnedCallsRefine
 
 /--
 **The closed calls of a module at callees that release owned parameters before closure
-applications refine (claim level 1).**
+applications refine (compiler IR → C refinement).**
 
 Let `program` be assembled from `certified` (`checkedProgramInput`), the typed closed calls of the
 module `P` over `primitives.call` (`Source.closedCall`) be counted runs at headroom 0 of the
@@ -277,7 +277,7 @@ theorem of_closedCall
         execution⟩
 
 /--
-**The run of a call that passes owned locals to owned parameters (claim level 1).**
+**The run of a call that passes owned locals to owned parameters (compiler IR → C refinement).**
 
 Let the calls `calls` be `ClosureOwnedCallsRefine … code []` at every code map `code` whose closure
 applications refine the external call of `lean_apply_n` at headroom 0 and return objects

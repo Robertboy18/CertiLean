@@ -25,7 +25,7 @@ framed simulation at the roots that extend that world, at such a runtime, in a m
 the blocks the head keeps; `JoinedCallee.callRun_of_stepCheck` is its form from every caller
 frame (`ClightCallRun`), with the identity head.
 
-Claim level (1), for every program and body.
+Compiler IR → C refinement, for every program and body.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -97,7 +97,7 @@ specialized-boxing layer (`boxIncludes`) and the constructor layer (`constructor
 `let` with `JoinLetStep` whose evaluation keeps `invariant` has the framed simulation under every
 join environment, execution continuation and Clight tail, from that of its continuation. A `box`
 is `FramedLocatedRecursiveUnder.boxLet`, a constructor `FramedLocatedRecursiveUnder.constructorLet`.
-Claim level (1), for every program and body.
+Compiler IR → C refinement, for every program and body.
 -/
 theorem stepRecursive
     (boxIncludes : ScalarBoxingRuntimeLayer.Includes runtime)
@@ -204,7 +204,7 @@ blocks `kept` and the caller's memory), rebased onto the caller's frame
 simulations are at the root anchored at the parameters that are not void (the parameters of the C
 definition), and the argument values are related to the entries of `arguments` at those parameters
 (`nonvoidEntries`).
-Claim level (1), for every program and body.
+Compiler IR → C refinement, for every program and body.
 -/
 theorem JoinedCallee.callReturn_of_stepHeadCheck
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -369,7 +369,7 @@ the head, the body after the head `callee.code`, `kept := reserved` and the iden
 `extraRecursive` simulates the `let`s of the extra check at every root anchored at the parameters
 that are not void: the `ClightCallRun` of `callee.lowered.function` from the entries of `arguments`
 at those parameters (`nonvoidEntries`), which `ClightCallRun.allArguments` turns into the one from
-`arguments` that `BodiesRefine` asks of each declaration of a module. Claim level (1), for every
+`arguments` that `BodiesRefine` asks of each declaration of a module. Compiler IR → C refinement, for every
 program and body.
 -/
 theorem JoinedCallee.callRun_of_stepCheck

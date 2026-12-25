@@ -61,7 +61,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 
 /-- `ResetCallLaws program runtime projectionIds primitives signatures`: the laws of the calls of
 `primitives` that the call `let`s of a reset block need: calls `basePrimitives` whose calls of the
-names of `signatures` are `CoveredCallRuns`, the image laws at level 3 of the calls of `primitives`
+names of `signatures` are `CoveredCallRuns`, the image laws with total correctness of the calls of `primitives`
 over those of `basePrimitives` (`CallImages`), and the frame law of the calls of `primitives`
 (`CallContractAround`). -/
 def ResetCallLaws (program : CheckedProgram) (runtime : Runtime.Interface)

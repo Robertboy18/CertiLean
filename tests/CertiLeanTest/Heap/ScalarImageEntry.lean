@@ -123,7 +123,7 @@ theorem setCount_closedCall :
   exact ⟨_, Source.closedCall_body (List.mem_singleton_self _) setCount_value bound run⟩
 
 /--
-**The claim of `setCount` on the placed record (claim level 1).** In every initial memory, the
+**The claim of `setCount` on the placed record (compiler IR → C refinement).** In every initial memory, the
 premises of `setCount.certified.refines` hold at `flaggedArguments` and headroom 0, and the claim
 gives a world of the boundary of the placed image, in which the scalar fields of the source heap
 are related to the placed memory (`ScalarHeapReady`) and the scalar byte of the record reads `1`

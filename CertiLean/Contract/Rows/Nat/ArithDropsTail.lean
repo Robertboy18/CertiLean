@@ -113,7 +113,7 @@ theorem CalleeEntryReady.cellCallsRefineAt (ready : input.CalleeEntryReady)
       exact absurd named.symm fresh.1
 
 /--
-**`CountedDropsNatArithModuleCallRefines` of a self tail recursive body (claim level 1 under the
+**`CountedDropsNatArithModuleCallRefines` of a self tail recursive body (compiler IR → C refinement under the
 contract scope).** For every selection of contracts and list `natSelected` of kinds whose slices
 are in `input.program` (`sliced`, `natSliced`) and every selection `intSelected` of `Int.ofNat`
 whose slice is in `input.program` when selected (`intSliced`): if at the headed ghost of
@@ -220,7 +220,7 @@ theorem CalleeEntryReady.countedDropsNatArithTailCallRefines_linked
 
 /--
 **`CountedDropsNatArithModuleCallRefines` of a module whose bodies may make self tail calls (claim
-level 1 under the contract scope).** The premises of
+compiler IR → C refinement under the contract scope).** The premises of
 `CalleeEntryReady.countedDropsNatArithModuleCallRefines_linked`, with every body certified with
 self tail calls (`CalleeBodyReadyWith … true [] [] true true` in `callees`), distinct declaration
 names (`namesNodup`) and distinct parameter names in every declaration (`parameterNamesNodup`):

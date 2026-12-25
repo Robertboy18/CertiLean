@@ -12,7 +12,7 @@ import CertiLean.Tactic.Decide
 With `certified.kernelShare 0`, which skips Lean's kernel decision, `certified_decide` proves `negate false = true`, `negate (negate true) = true` and
 `both true (negate false) = true`, whose roots call the `@[noinline]` functions `negate` and
 `both` on `Bool`, with the axioms `propext`, `Classical.choice` and `Quot.sound` only: `certify`
-certifies those roots at level (3) on the call route, and the observation is built on that route
+certifies those roots with total correctness on the call route, and the observation is built on that route
 (`Tactic.Decide.callsConstantTotal?`). It proves `byte 3 = 3`, whose decision function calls the
 `@[noinline]` function `byte` on `UInt8` and the function `lean_uint8_dec_eq` of `lean.h`, on the
 run route: the `Computes` theorem of that function takes the header node of `certify`
@@ -38,7 +38,7 @@ theorem negate_fact : negate false = true := by certified_decide
 #guard_msgs in
 #print axioms negate_fact
 
--- The proof of `negate_fact` uses the call route's `Computes` theorem of the root, its level-(3)
+-- The proof of `negate_fact` uses the call route's `Computes` theorem of the root, its total correctness
 -- claim and the observation.
 run_meta do
   let .thmInfo info ← getConstInfo ``negate_fact | throwError "negate_fact is not a theorem"

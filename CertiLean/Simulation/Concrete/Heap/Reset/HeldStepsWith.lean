@@ -502,7 +502,7 @@ and the objects at the open cells (`keepHeap`), and so do the scalar and machine
 (`keepScalar`, `keepUSize`) (a constructor `let` keeps `keep` by `keepHeap` and `keepWrite`, by
 `ResetReuseEntryHeldCells.constructorAway`), and when some name has a signature `cells` is empty
 (`calls`) and the calls of `primitives` run calls of some base primitives
-whose calls of the names of `signatures` are `CoveredCallRuns`, with the image laws at level 3
+whose calls of the names of `signatures` are `CoveredCallRuns`, with the image laws with total correctness
 (`laws`). At no signature, `calls` and `laws` hold and no step is a call. The cases are those of
 `LocatedEntryRelation.countedResetHeldCellsRecursive`, at the kept forms
 `LocatedEntryRelation.countedHeldDecCellsKeptRecursive`,

@@ -255,7 +255,7 @@ def refinesDoc (header : Bool) (ns f declaration : Name) (natArith : Bool := fal
   s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
     LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with the calls of the \
     module of `{f}` and its callees closed under the contracts (`EndToEnd.{claim}`, an instance \
-    of `EndToEnd.{over}`, level 1 under the contract scope{nat}){cells}: for every entry \
+    of `EndToEnd.{over}`, compiler IR → C refinement under the contract scope{nat}){cells}: for every entry \
     world `entry` and entry heap `entryHeap`, every terminating run of the body in the model of \
     the top-half primitives{table} whose calls of a member run its body{big} is a \
     `{if tables && drops then "ClightCallRunAtWarm" else "ClightCallRunAt"} ({tied})` of the \
@@ -271,7 +271,7 @@ def initialDoc (ns f declaration : Name) : String :=
     LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with the calls of the \
     module of `{f}` and its callees closed under the contracts, over the ground statics \
     `{ns ++ `module_statics}`, from the initial memory of the program and the initial source \
-    state with the object of every static (`EndToEnd.ContractTablesValueInitialRuns`, level 1 \
+    state with the object of every static (`EndToEnd.ContractTablesValueInitialRuns`, compiler IR → C refinement \
     under the contract scope): the program has an initial memory in which, for some source \
     address of each static and some world at the frontier of that memory that avoids the pointer \
     globals of the statics, the statics are placed (`GroundStatics.Placed`), their pointer \
@@ -304,7 +304,7 @@ def arrayRefinesDoc (header : Bool) (ns f declaration : Name) : String :=
     LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with the calls of the \
     module of `{f}` and its callees closed under the contracts at the source model with the \
     `Array` calls (`EndToEnd.{claim}`, an instance of \
-    `EndToEnd.CountedContractArrayModuleCallRefinesOver`, level 1 under the contract scope, the \
+    `EndToEnd.CountedContractArrayModuleCallRefinesOver`, compiler IR → C refinement under the contract scope, the \
     contracts of the Nat arithmetic of `lean.h` and those of the `Array` table): for every entry \
     world `entry` and entry heap `entryHeap`, every terminating run of the body at the source \
     model with the `Array` calls whose calls of a member run its body, entered with arguments \

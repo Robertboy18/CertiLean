@@ -36,7 +36,7 @@ further premise on the caller's memory that `EntryCountedCallRun` states.
 * `Closing.Input.CalleeEntryReady.entryCountedRefines` and its forms
   `CalleeReady.entryCountedRefines` and `LineCalleeReady.entryCountedRefines`: a body that is
   `CalleeBodyReadyAt … counted` over the generated callee of the declaration, for either value of
-  `counted`, has `EntryCountedRefines` at headroom 0 (claim level 1, with the premise
+  `counted`, has `EntryCountedRefines` at headroom 0 (compiler IR → C refinement, with the premise
   `CountsReady 0` at the entry: it accepts stuck counts and asks no room for the increments of the
   body, since an encoded count has room for no increment, `RefCount.Encodes.incrementFits_zero`).
   The calls of the body are primitive calls of no generated function
@@ -65,7 +65,7 @@ further premise on the caller's memory that `EntryCountedCallRun` states.
   members of a module with distinct names, each with a generated callee whose body is
   `CalleeBodyReadyAt … counted` or given with its refinement under the closed calls of the module
   from headroom 0 to headroom 0 (`CountedBodyRefines`, `Heap/CountedSteps.lean`), all have that
-  refinement (claim level 1), by the knot `CertifiedSignaturesAt.countedCallsRefine` with the given
+  refinement (compiler IR → C refinement), by the knot `CertifiedSignaturesAt.countedCallsRefine` with the given
   members (`GivenCountedAt`): a member that it certifies is a given member of the same module.
 * `Closing.moduleEntryCountedRefinesWith_linked`: the theorem below at a checked program assembled
   from the program certificate, a runtime interface, projection identifiers and the arities
@@ -76,7 +76,7 @@ further premise on the caller's memory that `EntryCountedCallRun` states.
   of a module with distinct names, each with a generated callee whose body is
   `CalleeBodyReadyAt … counted` over the module (`Input.CalleeEntryReady.exists_countedCallee`
   gives one from the readiness of its input), have `ModuleEntryCountedRefines` at headroom 0
-  (claim level 1, with the premise `CountsReady 0` at the entry). The closed calls are counted runs
+  (compiler IR → C refinement, with the premise `CountsReady 0` at the entry). The closed calls are counted runs
   at headroom 0 by the knot `ReadySignaturesAt.countedCallsRefine` (`Heap/CountedSteps.lean`).
 
 `EntryCountedRefines` differs from `CallRefines` in two ways, both stated: the caller's memory has
@@ -244,7 +244,7 @@ variable {input : Input}
 
 /--
 **A certified body with increments and header-row calls refines from callers with the counts
-(claim level 1).**
+(compiler IR → C refinement).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`) and a list
 `links` of extern names with Clight functions, each the function of the table body of its name over
@@ -302,7 +302,7 @@ theorem CalleeEntryReady.entryCountedRefines_linked (ready : input.CalleeEntryRe
     (guarded := guarded)).readyCallRun
 
 /--
-**A certified body with increments refines from callers with the counts (claim level 1).**
+**A certified body with increments refines from callers with the counts (compiler IR → C refinement).**
 
 `CalleeEntryReady.entryCountedRefines_linked` with no link: for an input whose `CalleeEntryReady`
 holds and the facts `body` of its body (`CalleeBody`), at the runtime of the closed theorems
@@ -334,7 +334,7 @@ theorem CalleeEntryReady.entryCountedRefines (ready : input.CalleeEntryReady)
 /-- `CalleeEntryReady.entryCountedRefines` for an input whose `calleeCheck` holds
 (`CalleeReady`), at the facts `CalleeReady.calleeBody` of its body: a body that is
 `CalleeBodyReadyAt … counted` over the generated callee `ready.callee` has `EntryCountedRefines`
-at headroom 0 (claim level 1, with `CountsReady 0` at the entry). -/
+at headroom 0 (compiler IR → C refinement, with `CountsReady 0` at the entry). -/
 theorem CalleeReady.entryCountedRefines (ready : input.CalleeReady) {globals : GlobalInfo}
     {counted : Bool}
     (bodyReady :
@@ -350,7 +350,7 @@ theorem CalleeReady.entryCountedRefines (ready : input.CalleeReady) {globals : G
 
 /-- `CalleeEntryReady.entryCountedRefines` for an input on the line route (`LineCalleeReady`), at
 the facts `LineCalleeReady.calleeBody` of its body: a body that is `CalleeBodyReadyAt … counted`
-over the generated callee `ready.callee` has `EntryCountedRefines` at headroom 0 (claim level 1,
+over the generated callee `ready.callee` has `EntryCountedRefines` at headroom 0 (compiler IR → C refinement,
 with `CountsReady 0` at the entry). -/
 theorem LineCalleeReady.entryCountedRefines (ready : input.LineCalleeReady) {globals : GlobalInfo}
     {counted : Bool}
@@ -369,7 +369,7 @@ theorem LineCalleeReady.entryCountedRefines (ready : input.LineCalleeReady) {glo
 (`LineCalleeReady`), at the facts `LineCalleeReady.calleeBody` of its body: a body that is
 `CalleeBodyReadyAt … counted` over the generated callee `ready.callee` and the function map
 `input.linkedFunctions links` of header-row and conversion links `links` (`Header.ExternLink`) has
-`EntryCountedRefines` at headroom 0 (claim level 1, with `CountsReady 0` at the entry). -/
+`EntryCountedRefines` at headroom 0 (compiler IR → C refinement, with `CountsReady 0` at the entry). -/
 theorem LineCalleeReady.entryCountedRefines_linked (ready : input.LineCalleeReady)
     (links : List (Name × Clight.Function))
     (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2) {globals : GlobalInfo}
@@ -452,7 +452,7 @@ def MemberCountedRefines (input : Input) (members : List Input) (program : Check
 
 /--
 **The members of a module refine with the counts when each has a counted body or comes with its
-counted refinement (claim level 1).**
+counted refinement (compiler IR → C refinement).**
 
 Let `members` be inputs of C definitions whose programs and program certificates are those of
 `input`, with distinct declaration names (`nodup`), none named by a modeled extern (`notExtern`),
@@ -575,7 +575,7 @@ theorem moduleCountedRefinesWith_of_members {input : Input} {members : List Inpu
 
 /--
 **The members of a module with counted bodies, header-row calls and partial applications at the
-arities `globals` refine under its closed calls from callers with the counts (claim level 1).**
+arities `globals` refine under its closed calls from callers with the counts (compiler IR → C refinement).**
 
 As `moduleEntryCountedRefinesAt_linked`, with the arities of the partial applications of the
 top-half primitives read from `globals` instead of the declarations of the module: let every member
@@ -633,7 +633,7 @@ theorem moduleEntryCountedRefinesWith_linked {input : Input} {members : List Inp
 /--
 **The members of a module with counted bodies and header-row calls refine under its closed calls
 from callers with the counts, at a checked program, runtime interface and projection identifiers
-(claim level 1).**
+(compiler IR → C refinement).**
 
 Let `members` be inputs of C definitions whose programs and program certificates are those of
 `input` (as for inputs of one evaluation), with distinct declaration names (`nodup`), none named by
@@ -693,7 +693,7 @@ theorem moduleEntryCountedRefinesAt_linked {input : Input} {members : List Input
 
 /--
 **The members of a module with counted bodies and header-row calls refine under its closed calls
-from callers with the counts (claim level 1).**
+from callers with the counts (compiler IR → C refinement).**
 
 `moduleEntryCountedRefinesAt_linked` at the program `input.program`, the runtime
 `dispatcher input.program` and the projection identifiers `dispatcherIds`: for inputs `members` of
@@ -737,7 +737,7 @@ theorem moduleEntryCountedRefines_linked {input : Input} {members : List Input}
 
 /--
 **The members of a module with counted bodies refine under its closed calls from callers with the
-counts (claim level 1).**
+counts (compiler IR → C refinement).**
 
 `moduleEntryCountedRefines_linked` with no link: for inputs `members` of one evaluation with
 distinct declaration names, none named by a modeled extern, each with a generated callee whose

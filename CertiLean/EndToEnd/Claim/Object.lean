@@ -11,19 +11,19 @@ import CertiLean.EndToEnd.Closing.Object
 # The existential form at Clight for an `Option UInt32` argument
 
 `certilean` certifies a function of one `Option UInt32` object through the object path
-(`EndToEnd.Closing.Object`): `f.certified.refines`, an `ObjectRefines` (level 1), and
+(`EndToEnd.Closing.Object`): `f.certified.refines`, an `ObjectRefines` (compiler IR → C refinement), and
 `f.certified.returns`, an `ObjectReturns` for `none` and for every `some n`. The caller places the
 argument in its memory (`objectArgument`: `lean_box(0)` for `none`, a fresh `Option.some` block
 for `some n`), and the runtime interface is `IsScalarRuntimeLayer.extend base`.
 
 * `returnsCorrectly_of_objectReturns`: `ObjectReturns` for `res (f o)` on every `o` gives the
   existential form `ReturnsCorrectly` against `f`, for every base runtime interface;
-* `returnsCorrectly_of_objectRefines_denote`: the same from level 1 and the readback equation that
+* `returnsCorrectly_of_objectRefines_denote`: the same from compiler IR → C refinement and the readback equation that
   the denotation of the body with `literalSummaries` from `objectEntryState parameter o` returns
   the scalar `res (f o)`. `Readback.denote` has no projection or unboxing, so this covers bodies
   that only examine the tag of the object (the fragment `objectTag`).
 
-These are the existential form. Level 3 (`TotalCorrect` over `clightSystem`) holds in
+These are the existential form. Total correctness (`TotalCorrect` over `clightSystem`) holds in
 `IsScalarRuntimeLayer.extend base` for every `base` without a transition of `lean_is_scalar`:
 
 * `isScalar_externalsFunctional`: the calls of `lean_is_scalar` in such a runtime interface are
@@ -33,8 +33,8 @@ These are the existential form. Level 3 (`TotalCorrect` over `clightSystem`) hol
   `externalCallsClosed_of_names` for the externals `["lean_is_scalar"]`;
 * `totalCorrect_of_objectReturns`: `ObjectReturns` for `res (f o)` on every `o`, a body whose
   C function is closed under calls into itself and `lean_is_scalar` (`namesClosedCheck`), and
-  `isScalarCheck` give level 3, by `totalCorrect_of_externalCallsClosed`;
-* `totalCorrect_of_objectRefines_denote`: the same from level 1 and the readback equation of
+  `isScalarCheck` give total correctness, by `totalCorrect_of_externalCallsClosed`;
+* `totalCorrect_of_objectRefines_denote`: the same from compiler IR → C refinement and the readback equation of
   `returnsCorrectly_of_objectRefines_denote`.
 
 Instances of the existential form: `isSome'` (both theorems) and `getOr0` (the first) in
@@ -73,7 +73,7 @@ theorem returnsCorrectly_of_objectReturns {B : Type} {program : CheckedProgram}
         inj) f :=
   returnsCorrectly_of_clight_setup inj fun o m k => h o base m k
 
-/-- **The existential form at Clight for an `Option UInt32` argument, from level 1 and a readback
+/-- **The existential form at Clight for an `Option UInt32` argument, from compiler IR → C refinement and a readback
 equation.** An object refinement whose contract holds for `literalPrimitives` and some
 projection-helper identifiers, a body whose join points are lexically scoped (`Guard.scopedOk`),
 and the equation that the denotation of the body with `literalSummaries` from
@@ -101,13 +101,13 @@ theorem returnsCorrectly_of_objectRefines_denote {B : Type} {program : CheckedPr
     exact refines.returns holds (exec_literalPrimitives_of_denote hscoped h))
     base
 
-/-! ## Level 3 -/
+/-! ## Total correctness -/
 
 /-- **`lean_is_scalar` is functional in `IsScalarRuntimeLayer.extend base`.** When `base` has no
 transition of `lean_is_scalar`, two calls of it in `clightModel program
 (IsScalarRuntimeLayer.extend base)` on the same arguments and memory have the same trace, result
 and final memory (`IsScalarRuntimeLayer.call_deterministic`): the `ExternalsFunctional` premise of
-level 3 (a runtime-model fact, no claim level). -/
+total correctness (a runtime-model fact, no compilation claim). -/
 theorem isScalar_externalsFunctional {program : CheckedProgram}
     {base : Concrete.Runtime.Interface}
     (excluded : ∀ {arguments : List Concrete.Value} {memory : Memory.State} {trace : base.Trace}
@@ -135,7 +135,7 @@ def isScalarCheck (program : CheckedProgram) : Bool :=
 
 /-- **The external `lean_is_scalar`.** If `program` passes `isScalarCheck`, the name
 `lean_is_scalar` defines the external function `AdaptedHeader.isScalar`: the `external` premise of
-`externalCallsClosed_of_names` for the externals `["lean_is_scalar"]` (no claim level). -/
+`externalCallsClosed_of_names` for the externals `["lean_is_scalar"]` (no compilation claim). -/
 theorem isScalarExternals_of_check {program : CheckedProgram}
     (check : isScalarCheck program = true) :
     ∀ name ∈ ["lean_is_scalar"], ∀ {fundef : Clight.Fundef},
@@ -155,7 +155,7 @@ theorem isScalarExternals_of_check {program : CheckedProgram}
     exact ⟨_, _, _, _, rfl, rfl⟩
   · cases check
 
-/-- **Level 3 at Clight for an `Option UInt32` argument, from `ObjectReturns`.** If the call of
+/-- **Lean source → C correctness for an `Option UInt32` argument, from `ObjectReturns`.** If the call of
 `function` on the C representation of every `o` returns `scalarValue (res (f o))`
 (`ObjectReturns`), `scalarValue ∘ res` is injective, the program's definition names are
 distinct, the C functions named by `names` are closed under calls into themselves and
@@ -186,7 +186,7 @@ theorem totalCorrect_of_objectReturns {B : Type} {program : CheckedProgram}
     (isScalar_externalsFunctional excluded) named (fun _ _ h => h)
     (returnsCorrectly_of_objectReturns inj h base)
 
-/-- **Level 3 at Clight for an `Option UInt32` argument, from level 1 and a readback equation.**
+/-- **Lean source → C correctness for an `Option UInt32` argument, from compiler IR → C refinement and a readback equation.**
 The premises of `returnsCorrectly_of_objectRefines_denote` and the closure premises of
 `totalCorrect_of_objectReturns` give its conclusion: in `IsScalarRuntimeLayer.extend base` for
 every `base` without a transition of `lean_is_scalar`, every execution of `clightSystem` from a

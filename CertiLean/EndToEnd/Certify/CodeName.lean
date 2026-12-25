@@ -75,7 +75,7 @@ def specName (env : Environment) (code : Name) : Name :=
   | .str spec "_impl" => if ctorIdxImplementation? env spec == some code then spec else code
   | _ => code
 
-/-- Namespace of the certificates for the code, including its separately proved level (3) claim. -/
+/-- Namespace of the certificates for the code, including its separately proved total correctness claim. -/
 def certileanNamespace (env : Environment) (code : Name) : Name :=
   specName env code ++ `certified
 

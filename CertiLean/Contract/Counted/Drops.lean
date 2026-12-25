@@ -60,7 +60,7 @@ big-number parameters with checked decrements `lean_dec(x)`:
 * `CalleeBodyReadyWith.liftDrops`: a body certified with no checked decrement is certified at
   every `drops`, so the bodies of a module with checked drops can be certified at `drops = true`.
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.Runtime

@@ -53,7 +53,7 @@ theorem firstExport_countedCallRuns (primitives : CertiLean.Runtime.Primitives) 
   (firstExport_countedCallees primitives).countedModule.countedCallRuns
 
 /--
-**A counted call over counted call runs (claim level 1).** Over the closed calls of the module,
+**A counted call over counted call runs (compiler IR → C refinement).** Over the closed calls of the module,
 the body of `firstExport` is a `CountedCallRunReady` body of its generated function, and the run
 `callerExecution` from `calleeEntry` gives the counted call of the generated function on the pair
 from `callerState` to the caller's locals with the heap of `releasedState`, from headroom 15 to 14.

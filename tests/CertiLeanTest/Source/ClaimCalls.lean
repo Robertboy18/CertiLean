@@ -12,7 +12,7 @@ import CertiLean.Simulation.Rows.UInt32
 import CertiLean.Tactic.Axioms
 
 /-!
-# Tests for level 3 at Clight across internal calls
+# Tests for Lean source → C correctness across internal calls
 
 A program with the header function `lean_uint32_add` and the function
 `addOne x = lean_uint32_add(x, 1)` that calls it (the Clight1 body of
@@ -23,12 +23,12 @@ A program with the header function `lean_uint32_add` and the function
 * `addOne_deterministic`: every execution of `clightSystem` from a call of `addOne` with a call
   continuation is deterministic up to its end (`clightSystem_deterministic_of_externalCallsClosed`
   with no external function, through `CallsClosed.externalCallsClosed`);
-* `add_totalCorrect`: level (3) of `lean_uint32_add` at `UInt32.add` through
+* `add_totalCorrect`: total correctness of `lean_uint32_add` at `UInt32.add` through
   `totalCorrect_of_externalCallsClosed` with the set of the two functions and no external
   function;
 * `addOne_computes`: the call of `addOne` on `a` `Computes` `UInt32.add a 1`, by
   `computes_of_callsReturn` from the row theorem `UInt32.computes_add`;
-* `addOne_totalCorrect`: level (3) of `addOne` at the Lean definition `fun a => a + 1`, by
+* `addOne_totalCorrect`: total correctness of `addOne` at the Lean definition `fun a => a + 1`, by
   `totalCorrect_of_computes_callsClosed` with the set of the two functions;
 * the `example` after it: the same claim by `totalCorrect_of_computes_silent` from
   `addOne_computes` at the runtime interface with no external call, with no set closed under
@@ -36,7 +36,7 @@ A program with the header function `lean_uint32_add` and the function
 
 Before them, under `CertiLeanTest.InternalCalls.CertiLean.Source.Claim`, the four theorems that
 `Source.ClaimCalls` used to prove for a set closed under internal calls (determinism,
-the end of a rebased run, level (3) for a relation and for `clightOutputs`), word for word, each
+the end of a rebased run, total correctness for a relation and for `clightOutputs`), word for word, each
 proved from its form in `Source.ClaimExternal` with no external function.
 -/
 
@@ -90,7 +90,7 @@ theorem clightSystem_ends_of_callsSteps {program : CheckedProgram}
     (clightSystem program runtime function).Ends x (q.rebase x.continuation) v :=
   clightSystem_ends_of_externalCallsSteps closed.externalCallsClosed hk (.internal hq) steps
 
-/-- **Level 3 at Clight across internal calls, for results represented by a relation.** When `S`
+/-- **Lean source → C correctness across internal calls, for results represented by a relation.** When `S`
 is closed under calls (`ClightSemantics.CallsClosed`) in `clightModel program runtime` with the
 Clight1 entry, `function` is in `S`, and every represented call of `function` has a run that
 returns a value that `Rep` relates to `f a` (the existential form), every execution of
@@ -114,7 +114,7 @@ theorem totalCorrect_of_callsClosed_values {A B : Type} {program : CheckedProgra
   totalCorrect_of_externalCallsClosed_values closed.externalCallsClosed (fun h => h.elim) hfunction
     stop (fun _ _ _ h => h) h
 
-/-- **Level 3 at Clight across internal calls.** `totalCorrect_of_externalCallsClosed` with no
+/-- **Lean source → C correctness across internal calls.** `totalCorrect_of_externalCallsClosed` with no
 external function, for the outputs `clightOutputs program runtime out inj`. -/
 theorem totalCorrect_of_callsClosed {A B : Type} {program : CheckedProgram}
     {runtime : Concrete.Runtime.Interface} {S : Clight.Function → Prop}
@@ -284,7 +284,7 @@ theorem addOne_computes (a : UInt32) :
       (UInt32.computes_add (by decide : first ≠ second) a 1)
       (.next <| .tail fun _ => by header_exec [addOne, temporary])
 
-/-- **Level 3 of a body that calls a header function.** Every execution of `addOne` from a call on
+/-- **Total correctness of a body that calls a header function.** Every execution of `addOne` from a call on
 `a` with a call continuation, from every memory, ends, and every outcome at which it ends is
 `a + 1` (the Lean definition `addOne x = x + 1`), by `totalCorrect_of_computes_callsClosed` with
 `Called` and `addOne_computes`. -/

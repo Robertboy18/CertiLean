@@ -25,7 +25,7 @@ calls of the declaration:
 * `Input.countedScalarShapedCallRefines_of_validateCountedScalarShaped`: for every generated
   callee with the base context, declaration, body and lowering of the input.
 
-The claim is `CountedScalarShapedCallRefines` (claim level 1) of the input's Clight function, from
+The claim is `CountedScalarShapedCallRefines` (compiler IR → C refinement) of the input's Clight function, from
 typed arguments with the parameter shapes of the shape context, from every caller memory with
 `CountsReady 0` that relates the scalar and `size_t` areas of the constructor objects of the source
 heap (`ScalarHeapReady`).
@@ -69,7 +69,7 @@ noncomputable def countedScalarShapedChecked (input : Input) (inline : input.inl
 
 /--
 **The closing theorem of a call-free counted body with object `cases` and scalar field reads
-(claim level 1).** For an input evaluated with the inline-closure header (`inline`), every
+(compiler IR → C refinement).** For an input evaluated with the inline-closure header (`inline`), every
 generated callee over `input.headerProgram inline` and `input.headerRuntime inline` with the base
 context, declaration, body and lowering of the input, every shape context `shapes` and every
 witness `witness` that passes `input.countedScalarShapedChecked` (`checked`), the Clight function of

@@ -114,7 +114,7 @@ theorem CalleeEntryReady.countedDropsModuleCallRefinesOverWithBoxes_linked (read
       obtain ⟨entry, entryMember, rfl⟩ := List.mem_map.mp found
       exact notExtern entry entryMember)
 
-/-- **`CountedDropsModuleCallRefines` and `HeaderCountedDropsModuleCallRefines` (claim level 1
+/-- **`CountedDropsModuleCallRefines` and `HeaderCountedDropsModuleCallRefines` (compiler IR → C refinement
 under the contract scope): the members of a module with checked drops refine from big arguments at
 every base runtime.** `countedDropsModuleCallRefinesOver` at the base runtime
 `runtime`, whose `lean_is_scalar` layer is `isScalar`, the projection identifiers

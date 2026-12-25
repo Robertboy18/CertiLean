@@ -13,7 +13,7 @@ import CertiLean.Tactic.Decide
 The roots of many goals of the toolchain corpus start with a partial application (`pap`) of a
 lambda, so that they allocate a closure (`lean_alloc_closure`) before they call it.
 
-* `allocation_unique`: in the Clight model of the dispatcher, the runtime of the level-3 claim of
+* `allocation_unique`: in the Clight model of the dispatcher, the runtime of the total correctness claim of
   `certified_decide`, `lean_alloc_closure(function, 2, 1)` answers from every memory, with the
   fresh block of `closureAllocationMemory`, and every answer from that memory is that one, trace
   included (`EndToEnd.externalsFunctional_dispatcher_closures`,

@@ -35,7 +35,7 @@ back:
   (`ClosureOwnedCallsRefineAt.of_closedCallWith`, `ClosureOwnedBodiesReturn.pointed`).
 
 The results hold for every program, runtime, module, code map, predicates `keep`, `tagged` and
-`shared`, room and closure applications. Claim level (1).
+`shared`, room and closure applications. Compiler IR → C refinement.
 -/
 
 namespace CertiLean.EndToEnd
@@ -61,7 +61,7 @@ of the parameters that `tagged` selects are constructor values and those of the 
 headroom 0 and the closure heap relation at the code map `code`, from the entries of the arguments
 at the parameters that are not void (`nonvoidEntries`), from `state` to
 `Source.Model.leave state bodyState` with `result`, which has the generated type of the result
-type of `declaration`. Claim level (1).
+type of `declaration`. Compiler IR → C refinement.
 -/
 def ModuleEntryClosureOwnedRefinesAt (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -84,7 +84,7 @@ body code keep tagged shared spines room closures applyClosure`: the claim
 `ModuleEntryClosureOwnedRefinesAt … keep tagged shared room closures applyClosure` for the callers
 whose arguments moreover are spine values at the positions that `spines` gives their parameters
 (`ParametersSpines spines`) in `state`: every such run is a `ClightCallRunAt` of `function` from
-and back to the counts at headroom 0 and the closure blocks of `code`. Claim level (1).
+and back to the counts at headroom 0 and the closure blocks of `code`. Compiler IR → C refinement.
 -/
 def ModuleEntryClosureSpinesRefinesTo (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -130,7 +130,7 @@ namespace Closing
 /--
 **A body that releases owned parameters, applies closures in front of its `cases` part or reads
 spine positions refines under closed calls, at every last index whose owned bodies return to the
-closure blocks (claim level 1).**
+closure blocks (compiler IR → C refinement).**
 
 For a body certified by `ClosureCasesReadyOn … paps applies [] false spines` at a last index
 `after callee` of its generated callee (`entry`), which may apply closures in front of its `cases`
@@ -218,7 +218,7 @@ theorem moduleEntryClosureSpinesRefinesTo_closedWith {applies : Bool}
 
 /--
 **A body that releases owned parameters before its `cases` part refines under closed calls, at
-every last index whose owned bodies return to the closure blocks (claim level 1).**
+every last index whose owned bodies return to the closure blocks (compiler IR → C refinement).**
 
 `moduleEntryClosureOwnedRefinesAt_closed` for a body certified by `ClosureCasesReady … paps` at a
 last index `after callee` of its generated callee (`entry`), whose owned bodies at that index are
@@ -286,7 +286,7 @@ theorem moduleEntryClosureOwnedRefinesAt_closedWith {input : Input} {program : C
 
 /--
 **A body that releases owned parameters before its `cases` part refines under closed calls that
-refine, back to the callers that hold the counts and the closure blocks (claim level 1).**
+refine, back to the callers that hold the counts and the closure blocks (compiler IR → C refinement).**
 
 For calls of the module `P` under the primitives with the closure applications `applyClosure`
 and the partial applications at the arities `globals` that are runs of the functions `functions`
@@ -437,7 +437,7 @@ include untagged in
 /--
 **A body at the inline-closure header that releases owned parameters, applies closures in front of
 its `cases` part or reads spine positions, and calls functions of its module, refines back to the
-callers that hold the counts and the closure blocks (claim level 1).**
+callers that hold the counts and the closure blocks (compiler IR → C refinement).**
 
 `headerEntryClosureOwnedCallsRefinesAt` for a body certified by `ClosureCasesReadyOn … paps
 applies [] false spines` at the last index `PointedClosureRelation` of its context (`bodyReady`),
@@ -663,7 +663,7 @@ theorem Input.CalleeEntryReady.headerEntryClosureSpinesCallsRefinesTo
 /--
 **A body at the inline-closure header that releases owned parameters before its `cases` part and
 calls functions of its module refines back to the callers that hold the counts and the closure
-blocks (claim level 1).**
+blocks (compiler IR → C refinement).**
 
 `headerEntryClosureOwnedCallsRefines` with the claim `ModuleEntryClosureOwnedRefinesAt`: for the
 module `(members ++ others).map Input.declaration`, whose members `members` are certified by

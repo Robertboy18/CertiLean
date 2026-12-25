@@ -189,7 +189,7 @@ under `sourceJoins` to `rest` under `restJoins`, the join bodies `FramedJoinBodi
 declaration with `joinReady` at an environment `env` whose join bodies hold is fresh in `env`, keeps
 `invariant` when its parameters are bound, and has its body's framed simulation under `env`
 (`bodyRecursive`): `FramedJoinBodies.insert` at each join declaration. The field reads leave the
-join environment unchanged. Claim level (1), for every program, body and prefix.
+join environment unchanged. Compiler IR → C refinement, for every program, body and prefix.
 -/
 theorem ScalarPrefix.framedJoinBodies
     {invariant : Runtime.State → Prop} {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -248,7 +248,7 @@ environment that extends `restJoins`, followed by every Clight tail `clightTail`
 grow along the prefix (`ScalarPrefix.framedJoinBodies`, each body simulated by
 `JoinBodyReady.framedUnder` under the join bodies before it), and `JoinBodyReady.framedUnder` gives
 `rest`. The arguments from `argumentsEnvironment` to `stepRecursive` are those of
-`JoinBodyReady.framedUnder`. Claim level (1), for every program, body and prefix.
+`JoinBodyReady.framedUnder`. Compiler IR → C refinement, for every program, body and prefix.
 -/
 theorem ScalarPrefix.restFramedUnder
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -353,7 +353,7 @@ invariant, the framed result relation, every source result `sourceResult` and Cl
 simulates `rest` at `restJoins` with no entry premise, `LocatedRecursiveWith.append_entryPremises`
 adds `premises`, and `ScalarPrefix.recursive` steps the prefix. The arguments are those of
 `ScalarPrefix.recursive` and `JoinBodyReady.framedUnder`, at the projection identifiers of the
-generated-main inline header. Claim level (1), for every program, body and prefix.
+generated-main inline header. Compiler IR → C refinement, for every program, body and prefix.
 -/
 theorem ScalarPrefix.readyRecursive
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -718,7 +718,7 @@ When `bindParams` binds the parameters of `callee.declaration` to `arguments` in
 from it to `result` in `bodyState`, the Clight function `callee.lowered.function` has a
 `ReadyCallRun` at `ScalarHeapReady` from `state` to `Source.Model.leave state bodyState` with
 `result`: `JoinedCallee.scalarHeapCallRun` at `ScalarPrefix.recursive_of_check` with the entry
-premises `[ScalarHeapReady]`. Claim level (1), for every callee and body.
+premises `[ScalarHeapReady]`. Compiler IR → C refinement, for every callee and body.
 -/
 theorem JoinedCallee.scalarPrefixCallRun
     {program : CheckedProgram} {runtime : Runtime.Interface}

@@ -20,7 +20,7 @@ with the box and constructor `let` steps of `JoinLetStep.check` and the `let`s o
 that have the framed simulation under every call relation whose calls refine
 (`JoinedCallee.callRun_of_stepCheck`).
 
-Claim level (1), for every program and module.
+Compiler IR → C refinement, for every program and module.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

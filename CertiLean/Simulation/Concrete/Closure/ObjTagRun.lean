@@ -25,7 +25,7 @@ The calls of generated functions whose bodies `ClosureCasesReadyOn` certifies
   `shared` select, from every caller state whose arguments of the parameters that `keep` selects
   are `Runtime.ArgumentsReady` at `closures`, whose counts are in their range, whose arguments
   of the parameters that `tagged` selects are constructor values and whose arguments of the
-  parameters that `shared` selects are `SharedValues` (claim level (1)), at `closures := true`
+  parameters that `shared` selects are `SharedValues` (compiler IR → C refinement), at `closures := true`
   when `shared` selects no parameter; its `ClosureCountedCallRun.of_aboveTo` is the call without
   the counts after the return;
 * `ClosureOwnedBodyReady.closureCountedCallRun`: the same for a body certified by
@@ -324,7 +324,7 @@ theorem
 
 /--
 **The counted call of a generated function that releases owned parameters, applies closures or
-begins with object `cases` before it applies closures (claim level (1)).** It is
+begins with object `cases` before it applies closures (compiler IR → C refinement).** It is
 `ClosureCasesReadyWith.closureCountedCallRunToWith` at `extra := []`, with `applications` as both
 application contracts.
 
@@ -417,7 +417,7 @@ theorem
 
 /--
 **The counted call of a generated function that releases owned parameters or begins with object
-`cases` before it applies closures (claim level (1)).** It is
+`cases` before it applies closures (compiler IR → C refinement).** It is
 `ClosureCasesReadyWith.closureCountedCallRunTo` at `applies := false`, whose premise `apart` is
 vacuous: under the premises of `closureCountedRecursive`, when the body `callee.code` is certified
 by `ClosureCasesReady … paps` on the owned locals of the parameters that `keep` selects, no
@@ -485,7 +485,7 @@ theorem closureCountedCallRunTo
 
 /--
 **The call of a generated function that releases owned parameters before it applies closures
-(claim level (1)).**
+(compiler IR → C refinement).**
 
 Under the premises of `ClosureOwnedBodyReady.closureCountedRecursive` (`codePointers` among
 them), when the body `callee.code` is certified by `ClosureOwnedBodyReady … paps` on the owned

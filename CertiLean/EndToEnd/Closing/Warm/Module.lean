@@ -39,7 +39,7 @@ that, for every module and every premise that passes to later worlds:
 * `Closing.WarmModuleCallRefinesAt` and `Closing.warmModuleCallRefines_linked_at`: the members of
   a module linked with header-table functions, each a `WarmModuleCallee` over the primitives that
   return the stored values, refine their bodies under the closed calls of the module from the
-  caller worlds that satisfy `warm` (claim level 1 under the premise `warm`).
+  caller worlds that satisfy `warm` (compiler IR → C refinement under the premise `warm`).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -388,7 +388,7 @@ theorem ClightCallRunWarm.mono {warm : (Block → Prop) → BlockAllocation → 
 
 /--
 **The lowering of a module whose bodies read statics and once cells refines from warm caller
-worlds (claim level 1 under the premise `warm`).**
+worlds (compiler IR → C refinement under the premise `warm`).**
 
 Let every declaration of the module `P` be a `WarmModuleCallee` of `functions` at the premise
 `warm` over the primitives `primitives` with the partial applications at the arities of `P` (for
@@ -494,7 +494,7 @@ def WarmModuleCallRefinesAt (warm : (Block → Prop) → BlockAllocation → Mem
 
 /--
 **The members of a module that read statics and once cells, linked with header-table functions,
-refine under its closed calls from warm caller worlds, in every runtime interface (claim level 1
+refine under its closed calls from warm caller worlds, in every runtime interface (compiler IR → C refinement
 under the premise `warm`).**
 
 Let `members` be inputs of C definitions whose programs and program certificates are those of

@@ -97,7 +97,7 @@ theorem CountedClightCallReturnAt.returning
   rw [ClightSemantics.Continuation.callContinuation_of_isCall call]
   exact steps.rebase call
 
-/-- **The claim of the covered read route from warm worlds (claim level 1 under `above`).** For
+/-- **The claim of the covered read route from warm worlds (compiler IR → C refinement under `above`).** For
 the name `name` of the module `P` over `primitives` at the counted signature `signature`: for
 arguments placed by a heap image (`ImageArguments`) of the parameter types, whose owned arguments
 share no object with each other or with the object fields of the image (`ImageUnshared`), cast to
@@ -297,7 +297,7 @@ theorem HeapImage.sourceFrom_entry {image : HeapImage} {base : CertiLean.Runtime
         exact HeapImage.sourceFrom_isSome image base present address
           (next_eq ▸ formed _ value_mem)
 
-/-- **The claim of the covered read route from warm worlds after a caller state (claim level 1
+/-- **The claim of the covered read route from warm worlds after a caller state (compiler IR → C refinement
 under `above`).** For the name `name` of the module `P` over `primitives` at the counted signature
 `signature`: for a caller state `base` with the `HeapBoundary` in `baseMemory` at the world
 `baseAllocation` (headroom `headroom + signature.cost`, with `1 + (headroom + signature.cost) <

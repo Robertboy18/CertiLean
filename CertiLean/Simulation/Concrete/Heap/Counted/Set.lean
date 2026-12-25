@@ -63,7 +63,7 @@ allocation, boxing, `sset`/`uset` and counted `inc`/`dec`.
   object's count `1` has room for `headroom`, at every result relation; with one further entry
   premise that every box step carries over (`countedBoxLetRecursiveWith`).
 
-Every result is a level (1) operational refinement: a recursive basic-block simulation of the
+Every result is a compiler IR → C refinement operational refinement: a recursive basic-block simulation of the
 source execution by the Clight execution.
 -/
 

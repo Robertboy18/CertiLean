@@ -44,7 +44,7 @@ step at every result relation, with no floor:
   Data/ReleaseMpz.lean), whose tie gives the header of the block of each big number.
 
 The release of a field whose count reaches zero (the cascade of `lean_del_core` over its
-worklist) is not covered. All results are operational refinement statements (claim level (1)).
+worklist) is not covered. All results are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

@@ -399,7 +399,7 @@ def staticsRoute (context : Context) (hooks : Module.Hooks) (ns inlineName : Nam
       the declaration of `{context.f}` beside the ground statics {context.statics.map (·.1)} \
       and the once cells {context.reads.map (·.name)} (`{claimText}` from headroom \
       {headroom} to 0 at every value of {names} that has the IR type of each once cell, claim \
-      level 1, from `{runName}` by `{theoremText}`), with the \
+      compiler IR → C refinement, from `{runName}` by `{theoremText}`), with the \
       premise {premise headroom true onces tagged}: in the model of the top-half primitives whose \
       reads of the statics and the once cells return their values, every terminating run of \
       the body entered with arguments of the parameter types is a `CountedClightCallReturnAt` \
@@ -684,11 +684,11 @@ def certify? (hooks : Module.Hooks) (context : Context) (cases : Bool := false) 
     let claimText := if tagged then
         s!"from every caller whose arguments are ArgumentsReady constructor values in a \
           ConstructorsTagged entry frame (`TaggedArgumentsCountedRefines` from headroom \
-          {headroom} to 0, claim level 1, from `{runName}` by \
+          {headroom} to 0, compiler IR → C refinement, from `{runName}` by \
           `Closing.Input.checkRunCases_taggedArgumentsCountedRefines`)"
       else
         s!"from every caller whose arguments are ArgumentsReady \
-          (`ArgumentsCountedRefines` from headroom {headroom} to 0, claim level 1, from \
+          (`ArgumentsCountedRefines` from headroom {headroom} to 0, compiler IR → C refinement, from \
           `{runName}` by `BodyProfile.checkRun_argumentsCountedRefines`)"
     let refinesHeartbeats ← hooks.addTheorem context.refinesName refinesType refinesValue
       s!"The Clight function `{ns ++ `function}` of the program of the C file of `{context.f}` \

@@ -52,7 +52,7 @@ is selected, where the invariant holds under its witness (`heapInvariant_altShap
 `lean_ctor_get` keeps `CountsReady 0` (`CountsReady.keepsLetAssign`) and whose read keeps the
 invariant (`heapInvariant_letPreserves_fieldProjection`).
 
-`CountedShapedCallRefines` is the claim (level 1, refinement): every run of the body from typed
+`CountedShapedCallRefines` is the claim (compiler IR → C refinement, refinement): every run of the body from typed
 arguments with the parameter shapes of `shapes`, in the
 model of the closed calls of the declaration, is a `CountedClightCallRun` of the function at
 headroom `0`: a `ClightCallRun` from every caller memory with `CountsReady 0`, to a memory with
@@ -700,7 +700,7 @@ theorem countedRecursive
     (fun allowed => absurd allowed Bool.false_ne_true)
 
 /--
-**The claim of a call-free body with object `cases` and increments (claim level 1).** A body of the
+**The claim of a call-free body with object `cases` and increments (compiler IR → C refinement).** A body of the
 generated function `callee` certified by `CountedShapedReady` for the module `[callee.declaration]`
 over `primitives` with the partial applications at its arity and the empty call table (`ready`),
 whose primitives keep counted objects counted (`keeps`), refines in the model of its closed calls

@@ -191,7 +191,7 @@ contracts, `HeaderContractShapedModuleCallRefines` over `[g]` (`JoinShaped.wrapp
 `JoinShaped.tailClaim`), with `f.certified.shapes` as above.
 
 The closing theorems hold for every body and callee of these forms; the route instantiates them at
-the body at hand. The claim is at level 1, with the premises `Shaped.premises` at the entry, those
+the body at hand. The claim is by compiler IR → C refinement, with the premises `Shaped.premises` at the entry, those
 of `Shaped.countedPremises` when it is counted, or those of `Shaped.scalarPremises` when the callee
 has field reads. The route states no total. `certify?` returns
 `none`, with the environment restored, when it does not take the body.
@@ -945,7 +945,7 @@ def scalarTail (hooks : Module.Hooks) (f : Name) (members : Array Module.Member)
       `{member.name}`, in the model of the closed calls of `{declarationNames}` over \
       the top-half primitives, over the program of its C file checked against the \
       inline-closure header and the data runtime layers over `EndToEnd.dispatcherBase` \
-      (`ScalarShapedCallRefines`, claim level 1 with the premises \
+      (`ScalarShapedCallRefines`, compiler IR → C refinement with the premises \
       {Shaped.scalarPremises shapesName (some claimsName)}): every terminating run of the body \
       from arguments of the parameter types with those shapes and claims is a `ReadyCallRun` at \
       `ScalarHeapReady` of the function whose result has the \
@@ -1624,7 +1624,7 @@ def certifyOne? (hooks : Module.Hooks) (candidate? : Option Candidate) (module :
         local value, in the model of the closed calls of `[{calleeNs ++ `declaration}]` over \
         the top-half primitives, over the program of its C file checked against the \
         inline-closure header and the data runtime layers over `EndToEnd.dispatcherBase` \
-        (`{claimConst.getString!}`, claim level 1 with the premises \
+        (`{claimConst.getString!}`, compiler IR → C refinement with the premises \
         {if counted then Shaped.countedPremises shapesName else Shaped.premises shapesName}): \
         every terminating run of the body from arguments of the parameter types with those \
         shapes is a \
@@ -1858,7 +1858,7 @@ def certifyWrapped? (hooks : Module.Hooks) (candidate : Candidate) (module : Mod
         local value, in the model of the closed calls of the declarations of `{g}` and \
         `{hName}` over the top-half primitives, over the program of its C file checked \
         against the inline-closure header and the data runtime layers over \
-        `EndToEnd.dispatcherBase` (`CountedShapedModuleCallRefines`, claim level 1 with the \
+        `EndToEnd.dispatcherBase` (`CountedShapedModuleCallRefines`, compiler IR → C refinement with the \
         premises {Shaped.countedPremises shapesName}): every terminating run of the body from \
         arguments of the parameter types with those shapes is a \
         `CountedClightCallRun` at headroom `0` of the function whose result has the generated \

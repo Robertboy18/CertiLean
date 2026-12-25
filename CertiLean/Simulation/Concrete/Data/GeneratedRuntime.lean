@@ -30,7 +30,7 @@ end-to-end theorems is `GeneratedRuntime Runtime.Interface.empty program dispatc
   allocation, the object setter, the scalar test and `lean_box_uint32` are unique;
 * `GeneratedRuntime.externalsFunctional`: under `ExcludesOn base`, the external calls of the
   payloads in `clightModel program' (GeneratedRuntime base program ids)` are functional
-  (`ClightSemantics.ExternalsFunctional`), the premise of level (3)
+  (`ClightSemantics.ExternalsFunctional`), the premise of total correctness
   (`totalCorrect_of_externalCallsClosed_values`).
 
 `lean_inc_ref_huge_n` (`lean.h:711`) is not an external call of the generated program: the rule
@@ -39,7 +39,7 @@ of `lean_inc_ref_n` covers it (`RefCountRuntimeLayer.IncrementMemory` through
 boxings of the scalar boxing layer (`lean_box_uint64`, `lean_box_usize`, `lean_box_float`,
 `lean_box_float32`), are not payloads.
 
-Claim level: facts of the runtime model, no claim about a source function.
+Proof scope: facts of the runtime model, no claim about a source function.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -57,7 +57,7 @@ abbrev GeneratedRuntime (base : Runtime.Interface) (program : CheckedProgram)
 
 /-- **The memory effect of `lean_alloc_ctor` is unique.** Two `ConstructorAllocationMemory`
 transitions from the same memory with the same tag, object field count and scalar area size
-`constructorScalarBytes` reach the same memory (a runtime-model fact, no claim level). -/
+`constructorScalarBytes` reach the same memory (a runtime-model fact, no compilation claim). -/
 theorem ConstructorAllocationMemory.functional {memory finalMemory finalMemory' : Memory.State}
     {tag objectFields usizeFields scalarBytes usizeFields' scalarBytes' : Nat}
     (h : ConstructorAllocationMemory memory finalMemory tag objectFields usizeFields scalarBytes)
@@ -99,7 +99,7 @@ scoped macro "distinct_externals" : tactic =>
 `lean_ctor_set` on the same external function, arguments and memory have the same trace, result
 and final memory: the tag, field count, scalar area size and field index are read from their
 `UInt32` arguments below `UInt32.size` (the allocation bounds of `lean.h` are below it; a
-runtime-model fact, no claim level). -/
+runtime-model fact, no compilation claim). -/
 theorem ConstructorRuntimeLayer.Call.functional {base : Runtime.Interface}
     {program : CheckedProgram} {ids : ProjectionHeaderClight.Identifiers}
     {external : Clight.ExternalFunction} {arguments : List Value} {memory : Memory.State}
@@ -180,7 +180,7 @@ namespace GeneratedRuntime
 
 /-- The external functions of the generated runtime whose calls are functional: the payloads of
 `RefCountRuntimeLayer.Payload`, `lean_alloc_ctor`, `lean_ctor_set`, `lean_is_scalar` and
-`lean_box_uint32` (a definition of the runtime model, no claim level). -/
+`lean_box_uint32` (a definition of the runtime model, no compilation claim). -/
 def Payload (external : Clight.ExternalFunction) : Prop :=
   RefCountRuntimeLayer.Payload external ∨
     external = ConstructorAllocation.external LP64ClightContext.context ∨
@@ -277,7 +277,7 @@ theorem call_cases (excludes : ExcludesOn base) (payload : Payload external)
 `clightModel program' (GeneratedRuntime base program ids)`, two calls of an external function of
 `Payload` on the same arguments and memory have the same trace, result and final memory, when
 `base` has no transition for a payload (`ExcludesOn`): the `ExternalsFunctional` premise of level
-(3) (a runtime-model fact, no claim level). -/
+(3) (a runtime-model fact, no compilation claim). -/
 theorem externalsFunctional {program' : CheckedProgram} (excludes : ExcludesOn base) :
     ClightSemantics.ExternalsFunctional (clightModel program' (GeneratedRuntime base program ids))
       Payload := by

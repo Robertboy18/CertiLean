@@ -118,7 +118,7 @@ target and argument setups are resolved from the function entry
 the zero object for erased ones, `AllocationRemainingFVarReads.callArgumentsSetups`); the tail is
 `CalleeBodyReadyWith.countedReturnRecursive` at headroom 0, weakened by
 `CountedLocatedRecursiveWith.closureCountedRecursive`. All results hold for every program, runtime
-and callee and are operational refinement statements (claim level (1)).
+and callee and are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.EmitC.ClosureApplicationFunctionNames
@@ -1824,7 +1824,7 @@ theorem closureCountedRecursive
 end ClosureCountedRecursiveOn
 
 /--
-**The counted call of a generated function whose body applies closures (claim level (1)).**
+**The counted call of a generated function whose body applies closures (compiler IR → C refinement).**
 
 Under the premises of `closureCountedRecursive`, every terminating run of the body `callee.code`
 certified by `ClosureBodyReady`, in the model of `primitives` with the calls `R`, entered with

@@ -115,7 +115,7 @@ def contractModuleCellFunctionsNat (members : List Input) (links : List (Name ×
 
 /--
 **The members of a module with once reads refine under its closed calls and the contracts over the
-warm cells, the Nat arithmetic of `lean.h` included (claim level 1 under the contract scope and
+warm cells, the Nat arithmetic of `lean.h` included (compiler IR → C refinement under the contract scope and
 the contracts of `Contract.NatArith.family`), at every base runtime.**
 
 For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions,
@@ -227,7 +227,7 @@ theorem CalleeEntryReady.natArithOnceModuleCallRefinesOver_linked (ready : input
         (entry := entry) links linked isScalar sliced natSliced notExtern name arguments state
         finalState result typed function (restricts name function found)
 
-/-- **`NatArithOnceModuleCallRefines` (claim level 1 under the contract scope and the contracts of
+/-- **`NatArithOnceModuleCallRefines` (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.NatArith.family`).** `natArithOnceModuleCallRefinesOver_linked` at the runtime of the
 closed theorems `dispatcher input.program`, whose `lean_is_scalar` layer is
 `dataRuntimeIncludes_dispatcher`, and `dispatcherIds`, with every declaration of the module

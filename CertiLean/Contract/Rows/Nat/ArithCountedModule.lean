@@ -160,7 +160,7 @@ theorem CalleeEntryReady.countedNatArithPrimitivesRefineAt (ready : input.Callee
 
 /--
 **The members of a module with count steps refine under the closed calls of the module, the
-counts and the contracts, the Nat arithmetic of `lean.h` included (claim level 1 under the
+counts and the contracts, the Nat arithmetic of `lean.h` included (compiler IR → C refinement under the
 contract scope and the contracts of `Contract.NatArith.family`), at every base runtime.**
 
 The premises of `CalleeEntryReady.countedContractModuleCallRefinesTied_linked` at a base runtime

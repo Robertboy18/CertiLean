@@ -556,7 +556,7 @@ def certifyModule (hooks : Module.Hooks) (context : Context) (module : Module.Co
       the declaration of `{context.f}` with the calls of the module of `{context.f}` and its \
       callees closed, from every caller whose memory has the counts, stuck counts accepted, \
       with no room asked for the {increments} nonpersistent increment(s) of the bodies of the \
-      module (`{claimText}` at headroom 0, claim level 1 with the premise \
+      module (`{claimText}` at headroom 0, compiler IR → C refinement with the premise \
       {premise}): in the model of the top-half primitives {callsText}, every terminating run of \
       the body entered with arguments of the parameter types is an `EntryCountedCallRun` of the \
       function in {modelText} whose result has the generated type of the declaration's \

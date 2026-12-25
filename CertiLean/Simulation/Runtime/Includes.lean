@@ -29,7 +29,7 @@ ids` (EndToEnd/Runtime/IncludesOn.lean), at every external function for `E = fun
 generated runtime over every `base` meets them at every `E` (`IncludesOn.generatedRuntime`, from
 `eq_of_includes`).
 
-Claim level: facts of the runtime model, no claim about a source function.
+Proof scope: facts of the runtime model, no claim about a source function.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

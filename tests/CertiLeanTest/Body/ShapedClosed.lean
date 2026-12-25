@@ -18,7 +18,7 @@ literal in each arm, the shape of `Option.decidableEqNone` (which returns a `Boo
 `isSomeShapes`, which claims the `Option` constructor shape for the parameter, and the witness
 `isSomeWitness`, one kernel evaluation of `BodyModule.validateShaped` on the recorded body gives,
 by `Closing.Input.shapedCallRefines_of_validateShaped`, the claim `ShapedCallRefines` of the
-recorded Clight function (`recordedCallRefines`, claim level 1): every run of the recorded body
+recorded Clight function (`recordedCallRefines`, compiler IR → C refinement): every run of the recorded body
 from typed arguments with the `Option` shape, in the
 model of the closed calls of the recorded declaration, is refined by the call of the function.
 Without the shape claim the validator rejects the same witness on the same body.
@@ -58,7 +58,7 @@ noncomputable abbrev program : CheckedProgram :=
 noncomputable abbrev runtime : Concrete.Runtime.Interface :=
   isSome'.certified.input.headerRuntime isSome'.certified.ready.inlineClosure
 
-/-- **The recorded `isSome'` refines in the model of its closed calls (claim level 1).**
+/-- **The recorded `isSome'` refines in the model of its closed calls (compiler IR → C refinement).**
 `Closing.Input.shapedCallRefines_of_validateShaped` at the recorded input, its inline-closure
 header, the recorded callee of `Closing.Input.ObjectReady.generatedCallee`, the shape context
 `isSomeShapes` and the witness `isSomeWitness`, whose check on the recorded body the kernel

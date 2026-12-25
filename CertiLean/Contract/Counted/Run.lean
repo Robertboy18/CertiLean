@@ -59,7 +59,7 @@ in `Simulation/Contract/Counted.lean`.
   node before any code, they carry a simulation of the code that follows to the node, before every
   Clight tail, at every lexical root and for every result relation.
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

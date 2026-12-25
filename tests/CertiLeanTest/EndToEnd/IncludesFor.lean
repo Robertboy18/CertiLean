@@ -84,7 +84,7 @@ example : CalledExternals EndToEnd.WrapOf.checked EndToEnd.WrapOf.functionIdenti
   exact .inr (.inl rfl)
 
 /-- The statements of `callChain_callsClosed` and `wrapOf_callsClosed` from the checks with the
-identifiers compared as numbers (`callsClosedCheck_of_key`), the form in which the level-(3) claims
+identifiers compared as numbers (`callsClosedCheck_of_key`), the form in which the total correctness claims
 of `certified_decide` take them (`Tactic.Certify.Calls.closedChecks`). -/
 example :
     callsClosedCheck EndToEnd.CallChain.checked EndToEnd.CallChain.functionIdentifiers = true :=

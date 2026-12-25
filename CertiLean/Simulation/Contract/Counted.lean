@@ -39,7 +39,7 @@ to the memory-reading invariant `good` of the route. Their nodes and steps are i
   `countedBoxedScalarLetRecursiveWith`; every other step is the step of
   `framedLocatedRecursive_at` at `WithCounts 0 good`.
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

@@ -72,7 +72,7 @@ of `certilean f by tac` then.
 
 For an `@[extern]` function `f` the command first runs the header route (`headerRoute?`,
 `Tactic.Certify.HeaderRoute`): when the header table has the row of `f` and its C function, it adds
-`f.certified.computes` (the row's `Computes` theorem) and `f.certified.total` (level (3) at Clight
+`f.certified.computes` (the row's `Computes` theorem) and `f.certified.total` (Lean source → C correctness
 from it); when the table has none, it fails in R with the reason naming the missing row.
 
 For a declaration `f` of an imported module that is neither `@[extern]` nor `@[implemented_by]`,

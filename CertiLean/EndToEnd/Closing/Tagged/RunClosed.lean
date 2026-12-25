@@ -381,7 +381,7 @@ noncomputable def TaggedRunCallTarget.ofClosedCases
             execution).2)
         called below persists }
 
-/-- **A function of the module that calls a cases member refines it (claim level (1)).** In the
+/-- **A function of the module that calls a cases member refines it (compiler IR → C refinement).** In the
 warm closed model of a module `P` whose declarations have no stored value in the tables, every
 generated function `caller` whose body `let y := f xs; next` passes `checkRunTaggedCall` beside
 the statics `statics` and the once cells of `onces`, on its parameters, all owned, against the

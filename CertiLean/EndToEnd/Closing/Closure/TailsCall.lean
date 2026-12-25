@@ -15,7 +15,7 @@ import CertiLean.Contract.Concrete.Closure.RestartCall
   shared parameter, at closures, at every room of the claim, from
   `ClosureCasesReadyOn.closureCountedCallRunTails`.
 
-Claim level (1), for every program, runtime and code map.
+Compiler IR → C refinement, for every program, runtime and code map.
 -/
 
 namespace CertiLean.EndToEnd
@@ -122,7 +122,7 @@ include applies spines input program runtime projectionIds functions globals cod
 
 /--
 **A self tail callee certified by the closure cases refines under the closed calls of its module,
-back to the closure blocks (claim level 1).**
+back to the closure blocks (compiler IR → C refinement).**
 
 For the module `[declaration]` of one self tail callee `f` (`entry`) whose body `body` is certified
 by `ClosureCasesReadyOn … paps applies [] true spines` on the owned locals of the parameters that

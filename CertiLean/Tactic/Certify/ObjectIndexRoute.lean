@@ -22,7 +22,7 @@ prepared recording `objectIndex`, the caller layout `objectIndexLayout`, the che
 the argument has an object tag, the caller returns that tag, tagged, in the same state) and
 `refines`: `ShapedModuleCallRefines` of `function` to `code` at the data runtime over
 `Source.Model.prims`. `objectIndexRoute` reports `refines`. `objectIndexTotal` then tries
-`addObjectTotal`, the level-(3) claim `spec.certified.total` at the dispatcher on the represented
+`addObjectTotal`, the total correctness claim `spec.certified.total` at the dispatcher on the represented
 constructors (`ObjectIndex.Prepared.total` with the closed call graph), and otherwise keeps
 `refines` with the reason for the missing total.
 -/

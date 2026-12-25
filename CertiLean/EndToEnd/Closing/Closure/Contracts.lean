@@ -32,7 +32,7 @@ is that of `ModuleEntryClosureSpinesRefinesAt` from the callers whose world is t
 * `Closing.Input.LineCalleeReady.headerEntryClosureContractsRefines`: an input on the line route at
   the inline-closure header whose body is certified by `ClosureCasesReadyOn` over the contract
   functions `input.contractFunctionsTied links selection false intIds` has that claim (claim
-  level 1), from `Closing.moduleEntryClosureSpinesRefinesAt_closed` with the laws of the tie
+  compiler IR → C refinement), from `Closing.moduleEntryClosureSpinesRefinesAt_closed` with the laws of the tie
   (`MpzGhost.Framed`, `MpzGhost.keepsErase`, `MpzTied.of_heap_eq`) and the contract primitives
   of `Input.CalleeEntryReady.closurePrimitivesRefineAt` at the module (`CallsRefineAt.of_unnamed`)
   and at the closure layer (`CallsRefineAt.externalUnion`);
@@ -58,7 +58,7 @@ open CertiLean.EmitC.Simulation
 heap `entryHeap`, `function` refines `body` at `runtime entry entryHeap` from every caller of
 `ModuleEntryClosureSpinesRefines` whose world is moreover tied to the ghost
 `MpzGhost.withWord entry entryHeap` (`ModuleEntryClosureSpinesRefinesAt … [MpzTied …]`), with the
-closure heap relation and that tie after the return. Claim level (1).
+closure heap relation and that tie after the return. Compiler IR → C refinement.
 -/
 def ModuleEntryClosureContractsRefines (program : CheckedProgram)
     (runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface)
@@ -104,7 +104,7 @@ noncomputable def Input.headerClosureContractProfile (input : Input)
 /--
 **A body of the line route at the inline-closure header whose arms call the functions of a
 contract map refines from callers tied to the ghost of the entry world, at every runtime under the
-contract layer (claim level 1).**
+contract layer (compiler IR → C refinement).**
 
 `moduleEntryClosureSpinesRefinesAt_closed` for an input on the line route (`Input.LineCalleeReady`)
 evaluated with the inline-closure header (`inline`), at the program `input.headerProgram inline`,
@@ -247,7 +247,7 @@ theorem Input.LineCalleeReady.headerEntryClosureContractsRefinesOver {input : In
 
 /--
 **A body of the line route at the inline-closure header whose arms call comparisons of the
-contract registry refines from callers tied to the ghost of the entry world (claim level 1).**
+contract registry refines from callers tied to the ghost of the entry world (compiler IR → C refinement).**
 
 `moduleEntryClosureSpinesRefinesAt_closed` for an input on the line route (`Input.LineCalleeReady`)
 evaluated with the inline-closure header (`inline`), at the program `input.headerProgram inline`,

@@ -61,7 +61,7 @@ the whole C call of `lean_apply_n`:
   the free of the closure (`KeepsIncrementZero`, `KeepsDecrement`, `KeepsRelease`).
   `CalleesRun.of_computes` and `countedApplicationsRefine` are the cases at `extra := []`.
 
-Every result holds for every program, every closure, every arity and every `n`. Claim level (1).
+Every result holds for every program, every closure, every arity and every `n`. Compiler IR → C refinement.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -113,7 +113,7 @@ private theorem closureTag_of_wellFormed {limits : CertiLean.RuntimeLimits}
   rw [payload] at valid
   exact valid.1
 
-/-- **The closure block of an exclusive application (claim level (1)).** Let
+/-- **The closure block of an exclusive application (compiler IR → C refinement).** Let
 `exclusiveApplyClosure call closure arguments state state' result` hold in a well-formed `state`,
 the closure objects of
 `state.heap` be related to their blocks in `memory` with the code map `code`, and the C values
@@ -181,7 +181,7 @@ private theorem countWord_ne_one {references : CertiLean.Runtime.RefCount} {rc :
       exact absurd (show CertiLean.Runtime.RcModel.isDropStopped 1 = true from encodes)
         (by decide)
 
-/-- **The closure block of a shared application (claim level (1)).** Let
+/-- **The closure block of a shared application (compiler IR → C refinement).** Let
 `sharedApplyClosure call closure arguments state state' result` hold, the closure objects of
 `state.heap` be related to their blocks in `memory` with the code map `code`, and the C values
 `closureValue :: argumentValues` be related to `closure :: arguments` in `allocation`. Then the

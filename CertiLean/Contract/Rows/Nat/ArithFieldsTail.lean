@@ -46,7 +46,7 @@ namespace Closing.Input
 variable {input : Input}
 
 /--
-**`DeepSetsNatArithModuleCallRefines` of a self tail recursive body (claim level 1 under the
+**`DeepSetsNatArithModuleCallRefines` of a self tail recursive body (compiler IR → C refinement under the
 contract scope).** At the premises `callees` and `line` of
 `CalleeEntryReady.countedDropsNatArithTailCallRefines_linked`, if the bodies of the names `names`
 return big numbers (`bigResultBody`, `bodies`) and the module `[input.declaration]` passes

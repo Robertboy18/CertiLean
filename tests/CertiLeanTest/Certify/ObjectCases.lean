@@ -15,7 +15,7 @@ a parameter whose two constructor alternatives return a literal. `isNilPairs` ha
 `cases` on a parameter with a constructor alternative and a default alternative that return a
 literal, where the default alternative stands for the other constructor of `List` and for the
 other seven constructors of `Std.Format`. The shaped route (`Tactic.Certify.Shaped`) evaluates
-these four under `Config.lp64InlineClosure` and certifies them at claim level 1
+these four under `Config.lp64InlineClosure` and certifies them by compiler IR → C refinement
 (`ShapedCallRefines`) with the premise `ParametersShaped` at the entry; for
 the last two it proves, by `cases` on the value, that the tag of every value of the type is the
 tag of one of the layouts that the shape context claims (`f.certified.shapes_constructors`). It also
@@ -26,14 +26,14 @@ in place of the shape is that the argument is a value of a constructor of the pa
 `tailWords` and `headOrNat` (the shapes of `List.tail` and `List.headD`) read a field in an
 arm, and `groupBody` reads a field in the constructor alternative of a `cases` with a default
 alternative; each gives the field it returns a nonpersistent `inc`, and the shaped route certifies
-the three with the counted validator `BodyModule.validateCountedShaped` at claim level 1
+the three with the counted validator `BodyModule.validateCountedShaped` by compiler IR → C refinement
 (`CountedShapedCallRefines`, with the premises `ParametersShaped` and
 `CountsReady` at the entry). `bothEmpty` has
 two object `cases`, the second in an arm: it is no candidate of the shaped route; the run check
 with `cases` certifies it under the inline-closure header, with the premises `ArgumentsReady`,
 `ConstructorsTagged`, `ObjectTagDiscriminant` and `CountsReady`. `firstEmpty` has a `cases` on a projection of its
 parameter: the shaped route takes it with a claim context that claims the shape of the
-discriminant for the parameter at the path `[0]`, and certifies it at claim level 1
+discriminant for the parameter at the path `[0]`, and certifies it by compiler IR → C refinement
 (`FieldShapedCallRefines`, with the premises `ParametersShaped` and `ParametersClaimed`
 at the entry).
 -/

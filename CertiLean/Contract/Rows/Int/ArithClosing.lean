@@ -28,7 +28,7 @@ keeps its runtime.
 * `Closing.Input.contractFunctionsInt`: the function map of the contract route
   (`Closing.Input.contractFunctionsTied`) and at the other names the Clight1 bodies of the
   selected kinds at the LP64 identifiers (`IntArithRun.selectedFunctions`).
-* `Closing.Input.CalleeEntryReady.intArithCallRefinesOver_linked` (claim level 1 under the
+* `Closing.Input.CalleeEntryReady.intArithCallRefinesOver_linked` (compiler IR → C refinement under the
   contract scope and the contracts of `Contract.IntArith.family`): for every list `arithSelected`
   of kinds whose slices are in the program (`IntArithRun.Slice`), if the body is certified
   over the generated callee at the extended runtime and the map `contractFunctionsInt` at every
@@ -184,7 +184,7 @@ theorem CalleeEntryReady.intArithCallsRefineAt (ready : input.CalleeEntryReady)
 
 /--
 **The body of a declaration refines under its closed calls and the contracts, the `Int`
-arithmetic of `lean.h` included (claim level 1 under the contract scope and the contracts of
+arithmetic of `lean.h` included (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.IntArith.family`), at every base runtime.**
 
 The premises of `contractCallRefines_linked` at a base runtime `base` with the adapted
@@ -231,7 +231,7 @@ theorem CalleeEntryReady.intArithCallRefinesOver_linked (ready : input.CalleeEnt
     (ready.intArithCallsRefineAt entry entryHeap isScalar arithSliced)
     (bodyReady entry entryHeap) line
 
-/-- **`IntArithCallRefines` (claim level 1 under the contract scope and the contracts of
+/-- **`IntArithCallRefines` (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.IntArith.family`).** `intArithCallRefinesOver_linked` at the runtime of the closed
 theorems `dispatcher input.program`, whose `lean_is_scalar` layer is
 `dataRuntimeIncludes_dispatcher`, and `dispatcherIds`, with the body certified at
@@ -259,7 +259,7 @@ theorem CalleeEntryReady.intArithCallRefines_linked (ready : input.CalleeEntryRe
     line
 
 /--
-**The `Int` arithmetic after once reads at every base runtime (claim level 1 under the contract
+**The `Int` arithmetic after once reads at every base runtime (compiler IR → C refinement under the contract
 scope and the contracts of `Contract.IntArith.family`).**
 `contractOnceCallRefinesOver_with` at the base runtime `IntArithRun.extend base` of a base runtime
 `base` with the adapted `lean_is_scalar` (`isScalar`, lifted) and the projection identifiers

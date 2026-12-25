@@ -17,7 +17,7 @@ argument. The lowering defines its Clight1 body and declares `lean_big_size_t_to
 `Offset.ofNat` and the instance `instOfNatOffset` on the tied contract route (the fragment `contract`): for
 `ofNat`, the generated theorem `ofNat.certified.refines` is
 `EndToEnd.ContractCallRefinesTied` at `EndToEnd.dispatcher` and `EndToEnd.dispatcherIds` over the
-generated program, function, declaration and body: claim level 1 under the contract scope, under
+generated program, function, declaration and body: compiler IR → C refinement under the contract scope, under
 the memory-reading invariant `MpzTied (MpzGhost.withWord entry entryHeap) entry` at every entry
 world and entry heap. The ghost's word reading (`MpzGhost.withWord`) is a satisfiability model of
 the contracts, not the runtime MPZ layout. The program is assembled with the LP64 header, whose

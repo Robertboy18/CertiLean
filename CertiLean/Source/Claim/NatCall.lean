@@ -56,7 +56,7 @@ source steps in a table outside `Source.primNames`, in the namespace of the mode
   table, so at such a name a call or a closed call outside `P` over `p.withNatCalls` is one over
   `p` (`CallTable.call_of_withTable`, `CallTable.closedCall_of_withTable`).
 
-Claim level: none by itself. These are the source half of the external call of `op.symbol` under
+Proof scope: none by itself. These are the source half of the external call of `op.symbol` under
 the contract `Contract.NatCall.family.entry op`, for every operation `op` of the table.
 -/
 

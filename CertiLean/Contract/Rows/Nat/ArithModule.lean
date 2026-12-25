@@ -151,7 +151,7 @@ theorem CalleeEntryReady.natArithModulePrimitivesRefineAt (ready : input.CalleeE
 
 /--
 **The members of a module refine under the closed calls of the module and the contracts, the Nat
-arithmetic of `lean.h` included (claim level 1 under the contract scope and the contracts of
+arithmetic of `lean.h` included (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.NatArith.family`), at every base runtime.**
 
 The premises of `CalleeEntryReady.contractModuleCallRefinesTied_linked` at a base runtime `base`
@@ -211,7 +211,7 @@ theorem CalleeEntryReady.natArithModuleCallRefinesOver_linked (ready : input.Cal
       notExtern entry entryHeap)
     member value mapped
 
-/-- **`NatArithModuleCallRefines` (claim level 1 under the contract scope and the contracts of
+/-- **`NatArithModuleCallRefines` (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.NatArith.family`).** `natArithModuleCallRefinesOver_linked` at the runtime of the closed
 theorems `dispatcher input.program`, whose `lean_is_scalar` layer is
 `dataRuntimeIncludes_dispatcher`, and `dispatcherIds`, with every declaration of the module

@@ -517,16 +517,16 @@ header-row steps when `linked`. -/
 def refinesDoc (ns f declaration : Name) (heap : Bool) (linked : Bool := false)
     (scalar : Bool := false) : String :=
   let model := if heap then
-      s!"(`EndToEnd.GroundCallRefines`, level 1 under the premise `GroundStatics.Placed` of the \
+      s!"(`EndToEnd.GroundCallRefines`, compiler IR → C refinement under the premise `GroundStatics.Placed` of the \
         caller world): at every source address of the statics, in the model of the top-half \
         primitives whose calls of the statics read their static objects \
         (`Primitives.withGroundStatics`)"
     else if scalar then
-      s!"(`EndToEnd.StaticCallRefinesAt`, level 1 under the premise `StaticValues.PlacedAt` of \
+      s!"(`EndToEnd.StaticCallRefinesAt`, compiler IR → C refinement under the premise `StaticValues.PlacedAt` of \
         the caller world): at every source value of the statics, in the model of the top-half \
         primitives whose calls of the statics return their values (`Primitives.withWarmCells`)"
     else
-      s!"(`EndToEnd.StaticCallRefines`, level 1 under the premise `StaticValues.Placed` of the \
+      s!"(`EndToEnd.StaticCallRefines`, compiler IR → C refinement under the premise `StaticValues.Placed` of the \
         caller world): at every source value of the statics, a tagged scalar or a heap address, \
         in the model of the top-half primitives whose calls of the statics return their values \
         (`Primitives.withWarmCells`)"
@@ -553,7 +553,7 @@ def initialRefinesDoc (ns f declaration : Name) : String :=
   s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
     LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with its calls closed, \
     over the ground statics `{ns ++ `statics}`, at the initial memory of the program \
-    (`EndToEnd.GroundInitialRefines`, level 1): the program has an initial memory in which, for \
+    (`EndToEnd.GroundInitialRefines`, compiler IR → C refinement): the program has an initial memory in which, for \
     some source address of each static and some world at the frontier of that memory that avoids \
     the pointer globals of the statics, the statics are placed (`GroundStatics.Placed`), their \
     pointer globals are valid blocks, and some source state in `AllocationStateRelation` with that \
@@ -571,7 +571,7 @@ def stringRefinesDoc (ns f declaration : Name) : String :=
   s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
     LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with its calls closed, \
     over the ground statics `{ns ++ `statics}`, at the initial memory of the program, with the \
-    value of every static (`EndToEnd.GroundStringInitialRefines`, level 1): the program has an \
+    value of every static (`EndToEnd.GroundStringInitialRefines`, compiler IR → C refinement): the program has an \
     initial memory in which, for some source address of each static and some world at the \
     frontier of that memory that avoids the pointer globals of the statics, the statics are placed \
     (`GroundStatics.Placed`), their pointer globals are valid blocks, and the source state \
@@ -595,7 +595,7 @@ def runRefinesDoc (ns f declaration name : Name) : String :=
     of the static `{name}` that the body `{ns ++ `code}` of the declaration `{declaration}` of \
     `{f}` reads and returns (`EndToEnd.readReturn?`), at the initial memory of the program, with \
     the value of every static and with the run of the body proved \
-    (`EndToEnd.GroundStringInitialRuns`, level 1): the program has an initial memory in which, for \
+    (`EndToEnd.GroundStringInitialRuns`, compiler IR → C refinement): the program has an initial memory in which, for \
     some source address of each static and some world at the frontier of that memory that avoids \
     the pointer globals of the statics, the statics are placed (`GroundStatics.Placed`), their \
     pointer globals are valid blocks, and the source state `GroundStatics.initialSource` of the \
@@ -617,7 +617,7 @@ def constructorRefinesDoc (ns f declaration : Name) : String :=
   s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
     LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with its calls closed, \
     over the ground statics `{ns ++ `statics}`, at the initial memory of the program, with the \
-    constructor object of every static (`EndToEnd.GroundConstructorInitialRefines`, level 1): the \
+    constructor object of every static (`EndToEnd.GroundConstructorInitialRefines`, compiler IR → C refinement): the \
     program has an initial memory in which, for some source address of each static, some world \
     at the frontier of that memory that avoids the pointer globals of the statics and some object \
     at each source address, the statics are placed (`GroundStatics.Placed`), their pointer \
@@ -641,7 +641,7 @@ def constructorRunsDoc (ns f declaration : Name) : String :=
     LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with its calls closed, \
     over the ground statics `{ns ++ `statics}`, at the initial memory of the program, with the \
     constructor literal of every static and the run of a body that selects an arm by the tag of a \
-    parameter (`EndToEnd.GroundConstructorInitialRuns`, level 1): the program has an initial \
+    parameter (`EndToEnd.GroundConstructorInitialRuns`, compiler IR → C refinement): the program has an initial \
     memory in which, for some source address of each static, some world at the frontier of that \
     memory that avoids the pointer globals of the statics and some object at each source address, \
     the statics are placed (`GroundStatics.Placed`), their pointer globals are valid blocks, and \

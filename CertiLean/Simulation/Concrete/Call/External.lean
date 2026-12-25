@@ -33,7 +33,7 @@ run of a function definition, internal or external.
 With `LetCallOutcome.nonempty_of_fundefRun_of_avoids` (in `Call/Module.lean`), an
 `ExternalCallRunAt` of the callee gives the target outcome of the generated `let` of the call.
 
-Claim level: simulation lemmas of the concrete model, no claim about a source function.
+Proof scope: simulation lemmas of the concrete model, no claim about a source function.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

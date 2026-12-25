@@ -23,7 +23,7 @@ statics of a body are its reads of a declaration of the unit with no parameter a
 that is a simple ground value or an ordinary constant.
 `sevensAgain.certified.statics` and `instInhabitedSevens.certified.statics` are the one-entry tables
 of `sevens` and `Sevens.base`, and `f.certified.refines` is `GroundCallRefines` over the table:
-claim level 1 under the premise that the caller world places the table (`GroundStatics.Placed`:
+compiler IR → C refinement under the premise that the caller world places the table (`GroundStatics.Placed`:
 the global of each entry holds the pointer to offset 0 of the block of the address of its name).
 For an ordinary constant at `object` the premise can hold once the module initializer has stored
 the heap pointer in the global; it is not derived from a run of the initializer, so the claim stays

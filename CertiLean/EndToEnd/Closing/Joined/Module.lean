@@ -19,7 +19,7 @@ proposition over the members), the Clight function of every member refines its b
 calls of the module closed (`ModuleCallRefinesAt`). The calls of the module are closed from the
 arguments that the C functions take (`callsRefineEntriesWith_closeCalls`), so a body may call a
 member with a void parameter. `Closing.moduleCallRefinesAt_of_joinedCallees` is the case where
-every member is a `JoinedModuleCallee`. Claim level (1), for every module and every member.
+every member is a `JoinedModuleCallee`. Compiler IR → C refinement, for every module and every member.
 
 `Closing.Input.CalleeEntryReady.joinCallsModuleCallee_check` gives a `JoinedModuleCallee` for a
 member of the join route with call `let`s, from the kernel's reductions of its body check and of
@@ -41,7 +41,7 @@ namespace Closing
 
 /--
 **The members of a module whose callees may declare join points refine under the closed calls
-of the module (claim level 1).** For a list `links` of extern names with Clight functions
+of the module (compiler IR → C refinement).** For a list `links` of extern names with Clight functions
 (`Header.ExternLink`) and a module of the inputs `members` whose names are no modeled extern
 (`notExtern`): if the declaration of every member is an `EntriesCallee` (a member of the line
 route, `ReadyCallee.entriesCallee`) or a `JoinedModuleCallee` for the top-half primitives with
@@ -134,7 +134,7 @@ theorem moduleCallRefinesAt_of_joinedMembers {input : Input} {members : List Inp
 
 /--
 **The members of a module whose callees are `JoinedModuleCallee`s refine under the closed calls
-of the module (claim level 1):** `moduleCallRefinesAt_of_joinedMembers` when the declaration of
+of the module (compiler IR → C refinement):** `moduleCallRefinesAt_of_joinedMembers` when the declaration of
 every member is a `JoinedModuleCallee` of the linked function map `moduleLinkedFunctions members
 links`. For every module.
 -/

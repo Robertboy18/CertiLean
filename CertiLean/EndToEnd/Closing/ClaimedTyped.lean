@@ -23,7 +23,7 @@ in place of `ParametersShaped` and proves them from those claims, for every prog
 * `FieldShapedCallRefines.typed` and `ScalarShapedCallRefinesWith.typed` prove them from those
   claims under `TypeContext.Covers` (`ParametersRepresent.shaped`).
 
-Claim level: (1) under `ParametersClaimed` of the entry (and, for `ScalarTypedCallRefinesWith`, the
+Proof scope: (1) under `ParametersClaimed` of the entry (and, for `ScalarTypedCallRefinesWith`, the
 caller memory of `ScalarCallReady`), at a type context that gives every parameter with a shape the
 layouts of all the constructors of its inductive type.
 -/
@@ -47,7 +47,7 @@ code`: `FieldShapedCallRefines` with `ParametersRepresent types` in place of `Pa
 every run of `code` from the binding of typed arguments whose arguments at the parameters to which
 `types` gives layouts are values of constructors of those layouts and that meet the parameter
 claims of `claims`, in the model of the closed calls of `[declaration]` over `primitives`, gives a
-`ClightCallRun` of `function` (claim level 1, refinement).
+`ClightCallRun` of `function` (compiler IR → C refinement, refinement).
 -/
 def FieldTypedCallRefines
     (program : CheckedProgram)

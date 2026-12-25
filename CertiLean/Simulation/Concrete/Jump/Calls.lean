@@ -33,7 +33,7 @@ refine (`CallsRefine P functions R`), each such `let` has the framed simulation 
 environment, at every execution continuation and Clight tail, from that of its continuation
 (`LocatedRecursiveWith.callLet`, `LocatedRecursiveWith.externCallLet`).
 
-Claim level (1), for every program, body and call relation whose calls refine.
+Compiler IR → C refinement, for every program, body and call relation whose calls refine.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -101,7 +101,7 @@ the closed calls of `P` (`closed`) whose typed calls refine (`calls`), a `let` w
 framed simulation under every join environment, execution continuation and Clight tail, from
 that of its continuation. An ordinary call is `LocatedRecursiveWith.callLet`, an extern call
 `LocatedRecursiveWith.externCallLet`; neither is a self tail call, since the callee is not the
-current function (`isTailCall_let_fap`). Claim level (1), for every program and body.
+current function (`isTailCall_let_fap`). Compiler IR → C refinement, for every program and body.
 -/
 theorem stepRecursive {R : Source.CallRel (Runtime.model primitives)}
     (closed :

@@ -440,7 +440,7 @@ theorem groundStringInitialWorld {pointers : List (Name × Clight.Ident)}
 
 /--
 **The body of a declaration that reads ground string statics refines under its closed calls at
-the initial memory of its program, with the value of every static (claim level 1).**
+the initial memory of its program, with the value of every static (compiler IR → C refinement).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body, a table `pointers` of
 ground statics that passes `groundTableCheck` and is the table of the names `names` with the LP64

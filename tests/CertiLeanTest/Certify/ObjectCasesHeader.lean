@@ -13,7 +13,7 @@ inline-closure header, with an arm that calls an extern of the header table: `UI
 `mulWhenSome` (the shape of `CertiLeanTest.Corpus.RandomSeed10.sample10`), `UInt16.add` in
 `addWhenSome` and `UInt32.add` on the field of `some` in `addSome`. The shaped route
 (`Tactic.Certify.Shaped`) takes the functions of `lean.h` with a header row as its call targets
-when the module gives it none (`Candidate.headerCalls`), and certifies the three at claim level 1
+when the module gives it none (`Candidate.headerCalls`), and certifies the three by compiler IR → C refinement
 (`ShapedCallRefines`, with the premise `ParametersShaped` at the entry) by
 `Closing.Input.shapedCallRefines_of_validateShaped_linked`: the calls of the closed model refine
 over the header table (`ShapedBodyReady.linkedCallRefines`), since the name of the function has no

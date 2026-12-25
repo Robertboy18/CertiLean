@@ -46,7 +46,7 @@ in their number domain (`NumberDomain.read`); the scalar branch of a member comp
   (`Header.callsRefineAt_externLinks`) for the extern calls of a module
   (`Closing.Input.CalleeEntryReady.contractCallRefinesTied_linked`).
 
-These are level (1) results (operational refinement): some run of the call returns the related
+These are compiler IR → C refinement results (operational refinement): some run of the call returns the related
 result. They hold under the contracts of the slow paths, which the registry
 (`Simulation/Contract.lean`) states.
 -/

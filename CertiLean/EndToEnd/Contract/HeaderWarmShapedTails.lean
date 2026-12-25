@@ -46,7 +46,7 @@ variable {input : Input}
 
 /--
 **The warm contract claim of a shaped body with self tail calls that reads ground statics and once
-cells, at the inline-closure header and the constructor claims (claim level 1 under the contract
+cells, at the inline-closure header and the constructor claims (compiler IR → C refinement under the contract
 scope).**
 
 `CalleeEntryReady.headerContractWarmShapedCallRefines_linked` for a witness that passes

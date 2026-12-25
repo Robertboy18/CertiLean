@@ -300,7 +300,7 @@ def wrapperClaim? (hooks : Module.Hooks) (module : Module.Context) (index j : Na
         the declaration `{ns ++ `declaration}` of `{f}`, which calls `{g}` and then returns a \
         local value, in the model of the closed calls of `[{calleeNs ++ `declaration}]` over \
         the top-half primitives, at the runtime of the contracts of the inline-closure header \
-        (`{claimName}`, claim level 1 with the premises {Shaped.premises shapesName}): every \
+        (`{claimName}`, compiler IR → C refinement with the premises {Shaped.premises shapesName}): every \
         terminating run of the body from arguments of the parameter types with those shapes is \
         a `ClightCallRunAt` of the function under the counts at headroom `0` and the tie of every \
         entry world and entry heap (`{closing}` from `{calleeNs ++ `refines}`; the kernel \

@@ -22,7 +22,7 @@ shaped claims, for every program:
 * `CountedShapedCallRefines.typed` and `CountedShapedModuleCallRefines.typed` prove them from the
   counted shaped claims under `TypeContext.Covers` (`ParametersRepresent.shaped`).
 
-Claim level: (1) under `CountsReady` of the entry (the counted run starts from a caller memory
+Proof scope: (1) under `CountsReady` of the entry (the counted run starts from a caller memory
 with `CountsReady 0`) at a type context that gives every parameter with a shape the layouts of
 all the constructors of its inductive type.
 -/

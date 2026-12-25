@@ -47,7 +47,7 @@ keeps another reference, so its claim asks four more facts of the caller:
   `Closing.moduleEntryClosureOwnedRefines_closed` is the second at `applies := false` and no spine.
 
 All results hold for every program, runtime, module, predicates `keep`, `tagged` and `shared`,
-list of spines, room and closure applications. Claim level (1).
+list of spines, room and closure applications. Compiler IR → C refinement.
 -/
 
 namespace CertiLean.EndToEnd
@@ -180,7 +180,7 @@ for `room` increments (`CountsFit room`), the arguments of the parameters that `
 selects are constructor values in `state` (`ObjectTagDiscriminant`) and the arguments of the
 parameters that `shared` selects are `Runtime.SharedValues` in `state`: each object they name is a
 single-threaded object other than a constructor whose count is above the number of times they name
-it. Claim level (1).
+it. Compiler IR → C refinement.
 -/
 def ModuleEntryClosureOwnedRefines (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -199,7 +199,7 @@ def ModuleEntryClosureOwnedRefines (program : CheckedProgram)
 `ModuleEntryClosureSpinesRefines … keep tagged shared spines room closures applyClosure`: the claim
 `ModuleEntryClosureOwnedRefines … keep tagged shared room closures applyClosure` for the callers
 whose arguments moreover are spine values at the positions that `spines` gives their parameters
-(`ParametersSpines spines`) in `state`. Claim level (1).
+(`ParametersSpines spines`) in `state`. Compiler IR → C refinement.
 -/
 def ModuleEntryClosureSpinesRefines (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -245,7 +245,7 @@ applyClosure`, every terminating run of `body` is a `CountedClightCallRunAboveTo
 headroom 0 from every caller world whose memory relates the closure objects of the source heap to
 their blocks by `code` (`EmbeddedClosureHeapRelation`) and meets every premise of `extra`, to the
 counts at headroom 0 after the return. At `extra := []` it gives
-`ModuleEntryClosureSpinesRefines` (`ClosureCountedCallRun.of_aboveTo`). Claim level (1).
+`ModuleEntryClosureSpinesRefines` (`ClosureCountedCallRun.of_aboveTo`). Compiler IR → C refinement.
 -/
 def ModuleEntryClosureSpinesRefinesAt (program : CheckedProgram)
     (runtime : Concrete.Runtime.Interface) (projectionIds : ProjectionHeaderClight.Identifiers)
@@ -315,7 +315,7 @@ namespace Closing
 /--
 **A body that releases owned parameters, applies closures, cases on its parameters and on fields
 projected from them, or calls contract functions refines under closed calls that refine, from
-callers with further premises (claim level 1).**
+callers with further premises (compiler IR → C refinement).**
 
 For a body certified by `ClosureCasesReadyOn … paps applies [] false spines contracts`, which may
 also apply closures in front of its `cases` part when `applies` holds, under the premise that
@@ -434,7 +434,7 @@ theorem moduleEntryClosureSpinesRefinesAt_closed {applies : Bool}
 
 /--
 **A body that releases owned parameters, applies closures, or cases on its parameters and on fields
-projected from them refines under closed calls that refine (claim level 1).**
+projected from them refines under closed calls that refine (compiler IR → C refinement).**
 
 `moduleEntryClosureOwnedRefines_closed` for a body certified by `ClosureCasesReadyOn … paps
 applies [] false spines`, which may also apply closures in front of its `cases` part when
@@ -511,7 +511,7 @@ theorem moduleEntryClosureSpinesRefines_closed {applies : Bool} {spines : List (
 
 /--
 **A body that releases owned parameters before it applies closures refines under closed calls
-that refine (claim level 1).**
+that refine (compiler IR → C refinement).**
 
 For calls of the module `P` under the primitives with the closure applications `applyClosure`
 and the partial applications at the arities `globals` that refine the calls of the functions
@@ -590,7 +590,7 @@ theorem moduleEntryClosureOwnedRefines_closed {input : Input} {program : Checked
 /--
 **A body at the inline-closure header that releases owned parameters before it applies a closure
 parameter, after partial applications, refines from callers whose selected arguments are ready and
-whose counts have room (claim level 1).**
+whose counts have room (compiler IR → C refinement).**
 
 `moduleEntryClosureOwnedRefines_closed` for an input with the entry facts of the callee route
 (`Input.CalleeEntryReady`) and the facts `body` of its body (`Input.CalleeBody`) evaluated with the
@@ -702,7 +702,7 @@ theorem Input.CalleeEntryReady.headerEntryClosureOwnedPapRefines {input : Input}
 **A body of the line route at the inline-closure header that releases owned parameters, applies
 closures, or cases on its parameters and on fields projected from them refines from callers whose
 selected arguments are ready, whose counts have room and whose arguments are spine values
-(claim level 1).**
+(compiler IR → C refinement).**
 
 `moduleEntryClosureSpinesRefines_closed` for an input on the line route (`Input.LineCalleeReady`)
 evaluated with the inline-closure header (`inline`), at the program `input.headerProgram inline`,

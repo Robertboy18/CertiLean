@@ -12,9 +12,9 @@ import CertiLean.Source.Claim
 The transition system `returnOrLoop` has the states `start` and `done`. From `start` it steps to
 `start` (a loop) or to `done`, which is final with the outcome `0`. Its run relation is `y = 0`
 (`returnOrLoop_run_iff`), so it has unique outcomes (`returnOrLoop_outcomeUnique`), and the
-existential form and level 2 hold for the constant function `0`
+existential form and partial correctness hold for the constant function `0`
 (`returnOrLoop_returnsCorrectly`, `returnOrLoop_partialCorrect`). That is everything a
-run-relation form of `TotalCorrect` (level 2 and some run from every input) would ask for. The
+run-relation form of `TotalCorrect` (partial correctness and some run from every input) would ask for. The
 system is not totally correct (`returnOrLoop_not_totalCorrect`): the execution that stays at
 `start` never ends, so `start` does not halt (`returnOrLoop_diverges`). Its executions are not
 deterministic (`returnOrLoop_not_deterministic`), so the bridge `ReturnsCorrectly.totalCorrect`
@@ -73,7 +73,7 @@ theorem returnOrLoop_returnsCorrectly :
     ReturnsCorrectly returnOrLoop.Run inputs outputs fun _ => 0 :=
   fun _ _ _ => ⟨0, (returnOrLoop_run_iff 0).2 rfl, rfl⟩
 
-/-- Level 2 holds for `returnOrLoop` and the constant `0`. -/
+/-- Partial correctness holds for `returnOrLoop` and the constant `0`. -/
 theorem returnOrLoop_partialCorrect :
     PartialCorrect returnOrLoop.Run inputs outputs fun _ => 0 :=
   returnOrLoop_returnsCorrectly.partialCorrect returnOrLoop_outcomeUnique
@@ -90,7 +90,7 @@ theorem returnOrLoop_not_halts : ¬ returnOrLoop.Halts () .start := fun h =>
     (fun _ => returnOrLoop_diverges.2)
 
 /-- **`returnOrLoop` is not totally correct** for the constant `0`, although its run relation has
-unique outcomes and satisfies level 2 and the existential form. -/
+unique outcomes and satisfies partial correctness and the existential form. -/
 theorem returnOrLoop_not_totalCorrect :
     ¬ TotalCorrect returnOrLoop inputs outputs fun _ => 0 := fun h =>
   returnOrLoop_not_halts (h.terminates () () trivial)

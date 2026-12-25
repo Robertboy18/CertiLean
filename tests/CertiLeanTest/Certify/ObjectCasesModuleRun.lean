@@ -39,24 +39,24 @@ that the call runs:
 
 * on `[]` (the tagged value `lean_box(0)`) and a byte `b`: `nilEntry` gives the premises;
   `nilCallRun` gives a `ClightCallRun` of the function returning the heap address `0`, which holds
-  the `Option.some` object of `lean_box(b)` (claim level 1); `nilReturns_some` gives, from every
+  the `Option.some` object of `lean_box(b)` (compiler IR → C refinement); `nilReturns_some` gives, from every
   memory, the steps of the call back to its caller with a pointer to a valid block holding the
   `m_rc` `1`, the header word of `Option.some`, the tag `1` and the field `lean_box(b)` (claim
-  level 1);
+  compiler IR → C refinement);
 * on a `List.cons` object at heap address `0` (with any two fields) and a byte `b`: `consEntry`
   gives the premises; `consCallRun` gives a `ClightCallRun` returning the tagged value `0`
-  (`Option.none`, claim level 1); `consReturns_none` gives, from every memory related to the
+  (`Option.none`, compiler IR → C refinement); `consReturns_none` gives, from every memory related to the
   source state that holds the object, the steps of the call back to its caller with the word
-  `lean_box(0)` (claim level 1); `consReturns_none_of_consMemory` drops the memory premise for
+  `lean_box(0)` (compiler IR → C refinement); `consReturns_none_of_consMemory` drops the memory premise for
   fields `lean_box(head)` and `lean_box(tail)`: from every memory, the memory `consMemory` of
   `lean_alloc_ctor(1, 2, 0)` and the stores of the two fields holds the object
   (`consMemory_holds`) and is related to its source state (`consMemory_related`, an instance of
   `HeapImage.exists_stateRelation`), and the call on the pointer to it returns `lean_box(0)`
-  (claim level 1). Heap images have object fields only and every image object has the reference
+  (compiler IR → C refinement). Heap images have object fields only and every image object has the reference
   count 1, so a cons cell with a field that points to another object is an image of more than
   one object, at a source address other than 0, and is not an instance of `consReturns_none`.
 
-Neither branch is at claim level 3: no theorem relates the C result to the Lean value. The
+Neither branch is with total correctness: no theorem relates the C result to the Lean value. The
 `example`s at the end check the Lean values, `some b` on `[]` and `none` on a cons.
 
 The `#guard_msgs` around `certilean` pins that the command logs no error.
@@ -318,7 +318,7 @@ theorem consEntry (head tail : CertiLean.Runtime.Value) (b : UInt8) :
 /-! ## The runs of the generated C function -/
 
 /-- **The call of the generated C function of `someByteIfEmpty` on `[]` returns `some b` (claim
-level 1).** For the byte `b`, there is a final source state `bodyState` whose heap holds at address
+compiler IR → C refinement).** For the byte `b`, there is a final source state `bodyState` whose heap holds at address
 `0` the `Option.some` object of `lean_box(b)`, with a `ClightCallRun` of
 `someByteIfEmpty.certified.function` on the arguments `lean_box(0)` and `b` from the empty source
 state to `Source.Model.leave` of it, returning the heap address `0`, in the concrete Clight model
@@ -341,7 +341,7 @@ theorem nilCallRun (b : UInt8) :
     someByteIfEmpty.certified.refines _ _ _ _ _ typed shaped bound (exec_of_denote denoted)⟩
 
 /-- **The call of the generated C function of `someByteIfEmpty` on a `List.cons` object returns
-`none` (claim level 1).** For every pair of fields `head`, `tail` and byte `b`, there is a final
+`none` (compiler IR → C refinement).** For every pair of fields `head`, `tail` and byte `b`, there is a final
 source state `bodyState` with a `ClightCallRun` of `someByteIfEmpty.certified.function` on the
 address `0` of the `List.cons` object of `consState head tail` and `b`, from that state to
 `Source.Model.leave` of it, returning the tagged value `0` (`Option.none`), in the concrete Clight
@@ -368,7 +368,7 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC.RuntimeRefinement
 
 /-- **The call of the generated C function of `someByteIfEmpty` on `[]` returns a pointer to
-`some b`, from every memory (claim level 1).** For every byte `b`, memory, and caller frame
+`some b`, from every memory (compiler IR → C refinement).** For every byte `b`, memory, and caller frame
 (function, locals, temporaries, continuation and result temporary), the call of
 `someByteIfEmpty.certified.function` on the words `lean_box(0)` and `b` takes Clight1 steps back to
 the caller with the result temporary set to a pointer to the start of a block that is valid in the
@@ -421,7 +421,7 @@ theorem nilReturns_some (b : UInt8) (memory : Memory.State) (caller : Clight.Fun
     (by rw [← optionSome_header]; exact headerRead), tagRead, fieldRead 0 _ rfl⟩
 
 /-- **The call of the generated C function of `someByteIfEmpty` on a `List.cons` object returns
-`lean_box(0)` (claim level 1).** For every pair of fields `head`, `tail`, byte `b`, reserved
+`lean_box(0)` (compiler IR → C refinement).** For every pair of fields `head`, `tail`, byte `b`, reserved
 blocks, block allocation `allocation` and memory related to `consState head tail` in it, with the
 reserved blocks valid, and every caller frame, the call of `someByteIfEmpty.certified.function` on
 the pointer to the block of the object (`allocation.embedding 0`) and the word of `b` takes Clight1
@@ -553,7 +553,7 @@ theorem consMemory_holds {head tail : Nat}
     fieldRead 1 _ rfl⟩
 
 /-- **The call of the generated C function of `someByteIfEmpty` on a `List.cons` object returns
-`lean_box(0)`, from every memory (claim level 1).** For every two payloads `head`, `tail` that fit
+`lean_box(0)`, from every memory (compiler IR → C refinement).** For every two payloads `head`, `tail` that fit
 `lean_box`, byte `b`, initial memory and caller frame (function, locals, temporaries,
 continuation and result temporary), the call of `someByteIfEmpty.certified.function` on the pointer
 to the start of the block `initialMemory.nextBlock` and the word of `b`, in the memory

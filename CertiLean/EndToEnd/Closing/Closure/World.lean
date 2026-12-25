@@ -33,7 +33,7 @@ same program, by induction on the depth.
 A world has one tie for all its functions, since a call has to keep what the caller needs. Every
 member assumes that the closed terms of all functions of the world are in place at the entry
 (`World.Tables`). The code map gives every function that a member may partially apply its C function
-(`CodePointers`). All results are for every program and every set of functions (claim level (1)).
+(`CodePointers`). All results are for every program and every set of functions (compiler IR → C refinement).
 -/
 
 namespace CertiLean.EndToEnd

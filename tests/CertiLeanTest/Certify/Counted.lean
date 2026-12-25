@@ -19,7 +19,7 @@ leaves each increment as a hole, and the counted route (`Counted.certify?`) cert
 `counted = true` (`BodyModule.validateAt_sound`), and `refines`, stated as
 `EndToEnd.EntryCountedRefines` at headroom 0, and no `total`. `EntryCountedRefines` at
 headroom 0 assumes `CountsReady 0` of the caller's memory at the entry
-(claim level 1 with that premise; stuck counts are accepted and the increments ask no room) and
+(compiler IR → C refinement with that premise; stuck counts are accepted and the increments ask no room) and
 runs the body with primitive calls and calls of header rows. `callThenInc` calls a function of the
 module, `sideScalar`, before an increment: the counted route takes it on the module route
 (`Counted.certifyModule`), with one call target per member of the module, and states `refines` as

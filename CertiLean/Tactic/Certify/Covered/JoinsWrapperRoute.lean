@@ -381,7 +381,7 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
         checked against the inline-closure header refines the impure LCNF body of `{context.f}`, \
         a call of `{memberName}`, whose object `cases` may declare reset blocks and join points, \
         in the module of the declarations of its members: {claimName} at cost \
-        {budget.cost}, the layouts `{layoutsTopName}`{fieldsText} (claim level 1, from \
+        {budget.cost}, the layouts `{layoutsTopName}`{fieldsText} (compiler IR → C refinement, from \
         `Closing.Input.{source}`, one kernel evaluation of `{memberCheck}` on the \
         callee{jumpsText}, one of `checkJoinsWrapper` on the wrapper and one of \
         `checkCoveredBody` per other member), with the premise {premise}."

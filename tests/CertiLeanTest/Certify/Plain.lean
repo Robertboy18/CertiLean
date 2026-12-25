@@ -10,7 +10,7 @@ Authors: Robert Joseph George
 The module imports only `Init`. `lake exe certify CertiLeanTest.Certify.Plain`
 records and bridges each function in the module's own environment and checks
 the certificates in a second environment that imports
-`Tactic.Certify.Certify`. All four functions are certified at level (3) in every
+`Tactic.Certify.Certify`. All four functions are certified with total correctness in every
 runtime: `pick` (fragment `return`), `limit` (fragment `straightLine`), and
 `twice`, which adds, and `quadruple`, which calls `twice` (fragment `calls`); the
 report lists `lean_uint32_add`, which `quadruple` reaches through `twice`,

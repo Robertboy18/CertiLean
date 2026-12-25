@@ -255,7 +255,7 @@ certilean natOrByte
 example : natOrByte.certified.links.map Prod.fst = [``UInt8.toNat] := rfl
 
 open CertiLean CertiLean.Source.Claim CertiLean.EndToEnd in
-/-- Level 3 at Clight for `natOrByte`: at every runtime interface, every execution of a call of its
+/-- Lean source → C correctness for `natOrByte`: at every runtime interface, every execution of a call of its
 Clight function on a `Bool` and a byte ends, and every outcome is the tagged word of the value of
 `natOrByte`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -278,7 +278,7 @@ certilean sevenOf
 
 example : sevenOf.certified.links.map Prod.fst = [``UInt8.toNat] := rfl
 
-/-- The claim of `sevenOf`: its Clight function refines its body under the contracts (claim level 1
+/-- The claim of `sevenOf`: its Clight function refines its body under the contracts (compiler IR → C refinement
 under the contract scope). -/
 example :
     CertiLean.EndToEnd.ContractCallRefines sevenOf.certified.program sevenOf.certified.function
@@ -334,7 +334,7 @@ certilean keepOrNat
 
 example : keepOrNat.certified.links.map Prod.fst = [``UInt8.toNat] := rfl
 
-/-- The claim of `keepOrNat`: `EntryCountedRefines` at headroom 0 (claim level 1, with
+/-- The claim of `keepOrNat`: `EntryCountedRefines` at headroom 0 (compiler IR → C refinement, with
 `CountsReady 0` at the entry). -/
 example :
     CertiLean.EndToEnd.EntryCountedRefines keepOrNat.certified.program keepOrNat.certified.function

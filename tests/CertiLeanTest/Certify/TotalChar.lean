@@ -9,7 +9,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # Tests for `f.certified.total` over `Char`
 
-`certilean` states `f.certified.total`, level (3) at Clight, for a call-free body whose
+`certilean` states `f.certified.total`, Lean source → C correctness, for a call-free body whose
 parameters or result are `Char`s: a `Char` is the scalar `.uint32 c.val` of its code point
 (`Tactic.Certify.LeanScalar.char`), the `uint32_t` of the C function, and the injectivity of its
 Clight value is `Source.Claim.charValue_injective`.
@@ -44,7 +44,7 @@ def pickChar (b : Bool) (c d : Char) : Char := if b then c else d
 #guard_msgs (drop warning, all) in
 certilean pickChar
 
-/-- Level 3 at Clight for `pickChar`: in every runtime interface, every execution of a call of
+/-- Lean source → C correctness for `pickChar`: in every runtime interface, every execution of a call of
 its Clight function on the byte of `b` and the code points of `c` and `d` with a call
 continuation ends, and it returns the code point of `pickChar b c d`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -63,7 +63,7 @@ def openGuillemet : Char := '«'
 #guard_msgs (drop warning, all) in
 certilean openGuillemet
 
-/-- Level 3 at Clight for `openGuillemet`: every execution of a call of its Clight function ends,
+/-- Lean source → C correctness for `openGuillemet`: every execution of a call of its Clight function ends,
 and it returns the code point of `'«'`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect
@@ -120,7 +120,7 @@ def isDigitBranch (c : Char) : Bool := '0' ≤ c && c ≤ '9'
 #guard_msgs (drop warning, all) in
 certilean isDigitBranch
 
-/-- Level 3 at Clight for `isDigitChar`: in every runtime interface, every execution of a call
+/-- Lean source → C correctness for `isDigitChar`: in every runtime interface, every execution of a call
 of its Clight function on the code point of `c` with a call continuation ends, and it returns the
 byte of `isDigitChar c`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -132,7 +132,7 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
       (fun c => isDigitChar c) :=
   isDigitChar.certified.total runtime
 
-/-- Level 3 at Clight for `lowByte`: every execution of a call of its Clight function on the code
+/-- Lean source → C correctness for `lowByte`: every execution of a call of its Clight function on the code
 point of `c` ends, and it returns the byte `lowByte c`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem lowByte.certified.program runtime lowByte.certified.function)
@@ -143,7 +143,7 @@ example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
       (fun c => lowByte c) :=
   lowByte.certified.total runtime
 
-/-- Level 3 at Clight for `sumDigits`, through two calls of `digitValue`: every execution of a
+/-- Lean source → C correctness for `sumDigits`, through two calls of `digitValue`: every execution of a
 call of its Clight function on the code points of `c` and `d` ends, and it returns
 `sumDigits c d`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -173,7 +173,7 @@ info: 'CertiLeanTest.Certify.TotalChar.sumDigits.certified.total' depends on axi
 #guard_msgs in
 #print axioms sumDigits.certified.total
 
-/-- Level 3 at Clight for `isDigitBranch`, through a split on the comparison of its branch: every
+/-- Lean source → C correctness for `isDigitBranch`, through a split on the comparison of its branch: every
 execution of a call of its Clight function on the code point of `c` ends, and it returns the byte
 of `isDigitBranch c`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -200,7 +200,7 @@ def ows (c : Char) : Bool := c matches ' ' | '\t'
 #guard_msgs (drop warning, all) in
 certilean ows
 
-/-- Level 3 at Clight for `ows`, through splits on `c.val == 32` and on the returned
+/-- Lean source → C correctness for `ows`, through splits on `c.val == 32` and on the returned
 `decide (c.val = 9)`: every execution of a call of its Clight function on the code point of `c`
 ends, and it returns the byte of `ows c`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -228,7 +228,7 @@ info: 'CertiLeanTest.Certify.TotalChar.ows.certified.total' depends on axioms: [
 #guard_msgs (drop warning, all) in
 certilean hexDigit
 
-/-- Level 3 at Clight for `hexDigit`, with `Char.isDigit` unfolded in its body (`unfoldsInReturn`):
+/-- Lean source → C correctness for `hexDigit`, with `Char.isDigit` unfolded in its body (`unfoldsInReturn`):
 every execution of a call of its Clight function on the code point of `c` ends, and it returns the
 byte of `hexDigit c`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :

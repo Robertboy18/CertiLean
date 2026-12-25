@@ -45,7 +45,7 @@ abbrev calleeId : Clight.Ident := .bit0 (.bit0 (.bit0 .one))
 @[inherit_doc calleeId] abbrev allocId : Clight.Ident := .bit1 (.bit0 (.bit0 .one))
 @[inherit_doc calleeId] abbrev allocateId : Clight.Ident := .bit0 (.bit1 (.bit0 .one))
 
-/-! ## Level 3 over the dispatcher with `lean_apply_1` -/
+/-! ## Total correctness over the dispatcher with `lean_apply_1` -/
 
 /-- `lean_object *identity(lean_object *a) { return a; }`: a function of the callee type of
 `lean_apply_1` at arity 1 (`ClosureApplicationRuntimeLayer.calleeFunctionType 1`). -/

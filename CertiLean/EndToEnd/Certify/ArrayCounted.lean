@@ -38,7 +38,7 @@ of every heap object (`GatedCountedTie True`).
 * `EndToEnd.CountedArrayCallRefines` and `Closing.Input.CalleeEntryReady.countedArrayCallRefines`:
   the claim of such a body with its calls closed, the module claim at `[input.declaration]`.
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.Tactic.Certify.ArrayCall

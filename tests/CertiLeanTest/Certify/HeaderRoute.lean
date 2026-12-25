@@ -12,15 +12,15 @@ import CertiLean.Tactic.Certify.Certify
 `certilean UInt32.add`, `certilean UInt8.decEq` and `certilean USize.add` take
 the header route (`Tactic.Certify.headerRoute?`): each is an `@[extern]` function of Lean's core
 whose C function is a `static inline` function of `lean.h` with a header row, and the command adds
-`f.certified.computes`, the statement of the row's theorem, and `f.certified.total`, level (3) at
+`f.certified.computes`, the statement of the row's theorem, and `f.certified.total`, total correctness at
 Clight, both over every program and runtime interface; the row of `USize.add` is under the premise
 `System.Platform.numBits = 64`, and so are its theorems. `certilean strictOr` and
 `certilean strictAnd` take the rows of `Contract.Rows.Strict`. A second `certilean UInt32.add`
 is rejected, since the certificates exist. `certilean Float.add` and `certilean Float.neg`
-take the level-(3) header rows of `Tactic.Header.LeanFloat` (`@[header_total]`): each adds
+take the total correctness header rows of `Tactic.Header.LeanFloat` (`@[header_total]`): each adds
 `f.certified.total` alone, for the `double`s whose bits read as the arguments, and a second
 `certilean Float.add` is rejected. `certilean Float32.add` and
-`certilean Float32.neg` take the level-(3) header rows of `Tactic.Header.LeanFloat32` in the
+`certilean Float32.neg` take the total correctness header rows of `Tactic.Header.LeanFloat32` in the
 same way, and `certilean Float32.beq` its header row on the bits `Float32.toBits` of the
 arguments. `certilean Float.toUInt8`, `certilean Float.toInt8`,
 `certilean Float32.toUInt8` and `certilean Float32.toInt32` take the header rows of

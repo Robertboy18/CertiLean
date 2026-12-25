@@ -539,7 +539,7 @@ theorem TaggedCallRunsAbove.wrapperCallReturn
 
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /-- **A wrapper `let y := f args; return y` returns at the top level on placed arguments (claim
-level 1).** At the premises of `TaggedCallRunsAbove.wrapperCallReturn`, for arguments placed by a
+compiler IR → C refinement).** At the premises of `TaggedCallRunsAbove.wrapperCallReturn`, for arguments placed by a
 heap image (`ImageArguments`) as in `CoveredModule.casesReturning_of_imageArguments`: the call of
 the generated function of `top` returns a value related to the source result of every closed call
 of `P`, from the entry fact `ConstructorsTagged.of_imageArguments`. -/

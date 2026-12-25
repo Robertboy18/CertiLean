@@ -23,7 +23,7 @@ further invariant:
   body has (`within`), for example the once cells of the program;
 * `LocatedRecursiveWith.applyLet`: its case at `ApplicationsKeep`, without `within`.
 
-Both hold for every program, runtime, code map and call relation. Claim level (1).
+Both hold for every program, runtime, code map and call relation. Compiler IR → C refinement.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -107,7 +107,7 @@ theorem ApplicationsKeep.closureHeap {runtime : Runtime.Interface}
 
 /--
 **The closure application of a certified body, whose called functions read the frame of the body
-(claim level 1).**
+(compiler IR → C refinement).**
 
 Let `callee` be a generated callee of the program assembled from `certified`
 (`checkedProgramInput`), `declaration` a `let` of the application of `closure` to `arguments` with
@@ -235,7 +235,7 @@ theorem LocatedRecursiveWith.applyLetWithin
       reservedValid rootAvoids rootBelow localsUnreserved located
 
 /--
-**The closure application of a certified body (claim level 1).**
+**The closure application of a certified body (compiler IR → C refinement).**
 
 Let `callee` be a generated callee of the program assembled from `certified`
 (`checkedProgramInput`), `declaration` a `let` of the application of `closure` to `arguments` with

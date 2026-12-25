@@ -501,7 +501,7 @@ def refinesDoc (ns f : Name) (selfCalls : Bool := false) : String :=
   let claim := if selfCalls then "_member" else "_linked"
   s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
     LCNF body `{ns ++ `code}` of `{f}` with {calls} \
-    (`EndToEnd.HeaderContractShapedCallRefines`, level 1 under the contract scope): every \
+    (`EndToEnd.HeaderContractShapedCallRefines`, compiler IR → C refinement under the contract scope): every \
     terminating run of the body in the model of the closed calls of its declaration from typed \
     arguments with the parameter shapes of `{ns ++ `shapes}` is a \
     `ClightCallRunAt` of the function at the contract runtime `EndToEnd.headerContractRuntime` \
@@ -657,7 +657,7 @@ def typedClaim? (hooks : Module.Hooks) (f ns refinesName : Name) (typed : List (
     (fun table types covers => mkAppN (mkConst ``HeaderContractShapedCallRefines.typed)
       (arguments ++ #[table, types, covers, mkConst refinesName]))
     fun typesName coversName =>
-      s!"The typed claim of `{f}` (`EndToEnd.HeaderContractTypedCallRefines`, claim level 1 \
+      s!"The typed claim of `{f}` (`EndToEnd.HeaderContractTypedCallRefines`, compiler IR → C refinement \
         under the contract scope): every terminating run of its body from arguments of the \
         parameter types, those of the parameters of `{typesName}` values of their types \
         {typed.map (·.2)} (`ParametersOfTypes`), is a `ClightCallRunAt` of its function at the \

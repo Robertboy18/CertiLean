@@ -148,7 +148,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 /--
 **The contract claim of a counted self tail recursive body with object `cases` on discriminants
 of every shape other than `live`, at the tie of a framed ghost and the header tags of the objects
-other than constructors (claim level (1)).**
+other than constructors (compiler IR → C refinement).**
 `SelfTailCallee.countedShapedOnCallRefinesAt` at `good := MpzTied ghost entry ∧ OtherHeaders` for
 a framed ghost `ghost` and every entry world `entry`, at every function map `functions` that does
 not map the declaration (`unmapped`) and whose calls refine under the same premise (`refined`),
@@ -223,7 +223,7 @@ theorem SelfTailCallee.countedShapedOnCallRefinesAt_mpzTiedHeaders
 
 /--
 **The contract claim of a counted self tail recursive body with object `cases`, at the tie of a
-framed ghost and the header tags of the objects other than constructors (claim level (1)).**
+framed ghost and the header tags of the objects other than constructors (compiler IR → C refinement).**
 `SelfTailCallee.countedShapedOnCallRefinesAt_mpzTiedHeaders` at the constructor claims, none of
 which is `live`, and the empty function map (`CallsRefineAt.of_eq_none`). So from every caller
 world and memory with the counts, the tie and `OtherHeaders`, the call returns at a world and memory
@@ -266,7 +266,7 @@ theorem SelfTailCallee.countedShapedCallRefinesAt_mpzTiedHeaders
 /--
 **The contract claim of a counted self tail recursive body whose object `cases` pass
 `checkObjectCasesHeaders`, at the tie of a framed ghost and the header tags of the objects other
-than constructors (claim level (1)).** For every function map `functions` that does not map the
+than constructors (compiler IR → C refinement).** For every function map `functions` that does not map the
 declaration (`unmapped`) and whose calls refine under the same premise (`refined`), call table
 `table` over `functions`, profile `profile`, object-tag layer `layer` and witness `witness` that
 passes `BodyModule.validateCountedShapedOnWith checkObjectCasesHeaders true` with the leaf check

@@ -36,7 +36,7 @@ calls are at `depth`.
   depths up to this one. `calleesRun_nestedCalls` is the instance at one relation for all depths.
 
 The results hold for every program, module, family of runtimes with one trace and depth. Claim
-level (1).
+compiler IR → C refinement.
 -/
 
 namespace CertiLean.EndToEnd.Closing

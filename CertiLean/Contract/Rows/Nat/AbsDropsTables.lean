@@ -253,7 +253,7 @@ theorem CalleeEntryReady.countedMarkedNatAbsTables
 /--
 **The members of a module with checked drops, calls of `Int.natAbs`, ground statics and once
 reads refine from big arguments at the dropped parameters, over the placed statics and the warm
-cells (claim level 1 under the contract scope and the contracts of `Contract.NatAbs.family` and
+cells (compiler IR → C refinement under the contract scope and the contracts of `Contract.NatAbs.family` and
 `Contract.IntArith.family`).**
 
 For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions,

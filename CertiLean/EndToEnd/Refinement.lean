@@ -40,7 +40,7 @@ the quantifier step from `Runtime.Header.Inline.Computes` (`∀ memory, ∃ fina
 ∃ traces final, …`), and `Returns.of_computes` its form at every runtime
 interface, which the call route of certify applies (`f.certified.returns`).
 `ReturnsAtCalls` is `ReturnsAt` from the call continuations only (`stop` or a caller frame), the
-form of level 3 at Clight (`Source.Claim.ReturnsAtCalls.of_totalCorrect`), and at a runtime that
+form of Lean source → C correctness (`Source.Claim.ReturnsAtCalls.of_totalCorrect`), and at a runtime that
 meets the helper contracts (`.of_generatedRuntime`); certify's `f.certified.returnsAtCalls`.
 -/
 
@@ -197,7 +197,7 @@ continuation of the one runtime interface `runtime`: `Returns` at `runtime`
 `continuation.callContinuation`. A theorem that proves it for every runtime
 interface that meets a contract `C` states `∀ runtime, C runtime → ReturnsAt
 program runtime function arguments result`, with `runtime` a parameter and `C`
-a premise. The refinement of a row of certify at the dispatcher (level 1 at
+a premise. The refinement of a row of certify at the dispatcher (compiler IR → C refinement at
 `EndToEnd.dispatcher program`, the data runtime layers over the closure layer
 over the empty interface) holds at that one fixed runtime interface, so a
 `ReturnsAt` from it is at that runtime interface only, not at the runtime
@@ -222,7 +222,7 @@ call continuation (`stop` or a caller frame,
 `ClightSemantics.Continuation.IsCall`) of the one runtime interface `runtime`:
 `ReturnsAt` restricted to the continuations of the call states that Clight
 executions reach, since a call pushes a caller frame (`ReturnsAt.atCalls`).
-It is the form that level 3 at Clight gives (`Source.Claim.clightCallInputs`,
+It is the form that Lean source → C correctness gives (`Source.Claim.clightCallInputs`,
 `ReturnsAtCalls.of_totalCorrect`), and the form an entry function needs: its
 call of `function` has the continuation of a caller frame
 (`entryProgram_runs_atCalls`). It gives `ReturnsAt` at the same runtime

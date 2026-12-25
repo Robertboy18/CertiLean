@@ -9,12 +9,12 @@ import CertiLean.Simulation.Concrete.Call.Module
 import CertiLean.Source.ClaimExternal
 
 /-!
-# Level 3 at Clight from the refinement of a closed call
+# Lean source → C correctness from the refinement of a closed call
 
-A refinement of source calls (`CallsRefine`, claim level 1) gives, for each typed source call of a
+A refinement of source calls (`CallsRefine`, compiler IR → C refinement) gives, for each typed source call of a
 name, a `ClightCallRun` of the Clight function of that name: from every caller state related to
 the source state, the call runs back to the caller with a value related to the source result.
-This module turns such a refinement into level 3 (`TotalCorrect`) at Clight, over
+This module turns such a refinement into total correctness (`TotalCorrect`) at Clight, over
 `clightMemorySystem` (outcome: the returned value and the final memory):
 
 * `ClightCallRun.returning`: a `ClightCallRun` from a related call state returns, at every call
@@ -25,11 +25,11 @@ This module turns such a refinement into level 3 (`TotalCorrect`) at Clight, ove
   read back as the specification's value (`CallSource.ReadsBack`);
 * `totalCorrect_of_callRuns`: from a closed set of Clight functions with functional external
   calls, and for each represented input a source call entered from the Clight call, with a
-  `ClightCallRun` of the function, whose results read back as the specification's value, level 3
+  `ClightCallRun` of the function, whose results read back as the specification's value, total correctness
   over `clightMemorySystem`;
 * `totalCorrect_of_closedCall`: from `CallsRefine` for a call relation, a function of the
   name, a closed set of Clight functions with functional external calls, and a `ClosedCallClaim`,
-  level 3 over `clightMemorySystem`; `totalCorrect_of_closedCall_values` is the form over
+  total correctness over `clightMemorySystem`; `totalCorrect_of_closedCall_values` is the form over
   `clightSystem` for outputs on the returned value. At the runtime of generated programs
   `GeneratedRuntime base program' ids`, the calls of the payload external functions
   (`GeneratedRuntime.Payload`) are functional when `base` has no transition for a payload
@@ -164,7 +164,7 @@ structure ClosedCallClaim (program : CheckedProgram) (runtime : Concrete.Runtime
       typedCalls P calls name s.arguments s.state s.finalState s.result ∧
       s.ReadsBack projectionIds O x (f a)
 
-/-- **Level 3 at Clight from call runs.** Let the set `S` of Clight functions be closed under calls
+/-- **Lean source → C correctness from call runs.** Let the set `S` of Clight functions be closed under calls
 into itself and into the external functions of `E` (`ClightSemantics.ExternalCallsClosed`) with
 functional external calls, and `function` be in `S`. If for every input `a` represented by the
 Clight call `x` some source call `s` is entered from `x` (`CallSource.Enters`), has a
@@ -205,7 +205,7 @@ theorem totalCorrect_of_callRuns {A B : Type} {program : CheckedProgram}
         (ClightSemantics.Continuation.IsCall.callsWithinTo_self trivial))) returned,
     readBack finalAllocation resultValue finalMemory extension frame final valueRelated⟩
 
-/-- **Level 3 at Clight from the refinement of a closed call.** Let the typed calls of
+/-- **Lean source → C correctness from the refinement of a closed call.** Let the typed calls of
 `calls` for the module `P` refine over `functions` (`CallsRefine`, for example the closed calls
 of `lower_refines` or `callsRefine_closeCalls`), `functions` map `name` to `function`, the set
 `S` of Clight functions be closed under calls into itself and into the external functions of `E`

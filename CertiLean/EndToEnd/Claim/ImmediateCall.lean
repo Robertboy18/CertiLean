@@ -8,9 +8,9 @@ import CertiLean.EndToEnd.Claim.ObjectCall
 import CertiLean.Simulation.Claim.TotalNat
 
 /-!
-# Level 3 at Clight on immediate arguments, in every runtime interface
+# Lean source → C correctness on immediate arguments, in every runtime interface
 
-The callee route to level 3 on immediate arguments (`Source.Claim.Immediate`: scalars, and natural
+The callee route to total correctness on immediate arguments (`Source.Claim.Immediate`: scalars, and natural
 numbers below the small-`Nat` bound `2 ^ 63` as the tagged words `lean_box(n)`), with a scalar or a
 tagged `Nat` result or the result `lean_box(0)` of a type with one value, in every runtime
 interface, from the run of the call in the silent runtime
@@ -20,7 +20,7 @@ interface `runtime.silent` (`Concrete.Runtime.Interface.silent`, no external cal
   in `runtime.silent` (a `ClightCallRun` there), on related arguments with a readback equation:
   the call has a run in `runtime.silent` with the Clight value of its result
   (`Source.Claim.callRun_of_closedBody`), which is an internal run in every runtime interface
-  `runtime`, so level 3 holds in `runtime` (`Source.Claim.totalCorrect_of_silentStopRuns`), with
+  `runtime`, so total correctness holds in `runtime` (`Source.Claim.totalCorrect_of_silentStopRuns`), with
   no closure of the Clight function under its calls. The run calls no external function: a
   header function whose large branch is an external call (`lean_unsigned_to_nat`,
   `lean_usize_to_nat`, whose large branch calls `lean_big_usize_to_nat`) takes its small branch.
@@ -35,7 +35,7 @@ interface `runtime.silent` (`Concrete.Runtime.Interface.silent`, no external cal
   functions or narrow conversions linked to it (`Header.ExternLink`), from the body validation at
   `runtime.silent` (`Closing.Input.CalleeEntryReady.callRuns_linked_at`), the readback equation
   of the declaration on the source values of the arguments, their generated types and the casts of
-  their Clight values: level 3 in every runtime interface `runtime`, over the Clight values of the
+  their Clight values: total correctness in every runtime interface `runtime`, over the Clight values of the
   arguments (with `Source.Claim.argumentsRelation_immediates`). The body validation of the profile
   `Concrete.Runtime.BodyProfile.everyRuntime`, which has no fact of a layer of the runtime, holds at
   `runtime.silent` (`Tactic.Certify.calleeNatTotalTheorem?`).
@@ -51,7 +51,7 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC
 open CertiLean.EndToEnd
 
-/-- **Level 3 at every runtime for a body of a closed module, from its refinement in the silent
+/-- **Total correctness at every runtime for a body of a closed module, from its refinement in the silent
 runtime.** Let every terminating run of the body `code` in the model of
 `Model.prims.closeCalls P`, entered from a state `state` on arguments of the parameter types of
 `declaration` bound in the frame `Model.enter state`, be a `ClightCallRun` of `function` in the
@@ -136,7 +136,7 @@ open CertiLean.Source CertiLean.Source.Claim
 
 variable {input : Closing.Input}
 
-/-- **Level 3 at Clight for the callee route on immediate arguments with a scalar result, in every
+/-- **Lean source → C correctness for the callee route on immediate arguments with a scalar result, in every
 runtime interface.** For an input whose `CalleeEntryReady` holds, the facts `body` of its body
 (`CalleeBody`), a list `links` of extern names with Clight functions, each the function of the
 table body or of the narrow conversion of its name (`Header.ExternLink`), and a body with lexically
@@ -145,7 +145,7 @@ scoped join points (`bodyScoped`), the body validation in the silent runtime int
 `input.linkedFunctions links` (`bodyReady`) gives the refinement there
 (`CalleeEntryReady.callRuns_linked_at`), and with the generated types of the source values of the
 immediate arguments `enc a` that fit, the casts of their Clight values and the readback equation of
-the declaration, level 3 in every runtime interface `runtime` with the scalar result `res (f a)`
+the declaration, total correctness in every runtime interface `runtime` with the scalar result `res (f a)`
 (`totalCorrect_of_silentClosedBody`, with the immediates related to their Clight values in every
 world by `argumentsRelation_immediates`). -/
 theorem CalleeEntryReady.totalCorrect_of_silentImmediates {A B : Type}
@@ -191,7 +191,7 @@ theorem CalleeEntryReady.totalCorrect_of_silentImmediates {A B : Type}
     (fun _ _ _ related => related.representation.target_unique (valueRelation_scalarValue _ _))
     typed casted readback
 
-/-- **Level 3 at Clight for the callee route on immediate arguments with a tagged result, in every
+/-- **Lean source → C correctness for the callee route on immediate arguments with a tagged result, in every
 runtime interface.** `CalleeEntryReady.totalCorrect_of_silentImmediates` for a body whose readback
 equation answers the tagged natural number `.tagged (index (f a))`, for an injective `index`: in
 every runtime interface `runtime` every execution of `clightSystem` from a call on the Clight
@@ -244,7 +244,7 @@ theorem CalleeEntryReady.totalCorrect_of_silentTaggedImmediates {A B : Type}
     (res := fun b => .tagged (index b))
     (fun _ _ _ related => holds_of_valueRelation_tagged related) typed casted readback
 
-/-- **Level 3 at Clight for the callee route on immediate arguments with a tagged `Nat` result, in
+/-- **Lean source → C correctness for the callee route on immediate arguments with a tagged `Nat` result, in
 every runtime interface.** `CalleeEntryReady.totalCorrect_of_silentTaggedImmediates` at
 `index := id`: in every runtime interface `runtime` every execution of `clightSystem` from a call
 on the Clight values of the immediates `enc a` with a call continuation ends, and every outcome at

@@ -219,7 +219,7 @@ include checkedProgramInput applications resultsObjects f baseContext_eq paps co
 
 /--
 **The counted call of a self tail callee certified by the closure cases, to the closure blocks
-(claim level (1)).** Under the premises of `ClosureCasesReadyOn.startRunsAtExits` (the body of
+(compiler IR → C refinement).** Under the premises of `ClosureCasesReadyOn.startRunsAtExits` (the body of
 the self tail callee `f` certified by `ClosureCasesReadyOn … paps applies [] true spines` on the
 owned locals of the parameters that `keep` selects and no borrowed, tagged or shared local), every
 terminating run of the body under the closed calls of the module `[f.callee.declaration]` over

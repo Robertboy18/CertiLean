@@ -622,7 +622,7 @@ def certifyTails (hooks : Module.Hooks) (context : Context) (recursive : Bool :=
       s!"The Clight function of the input `{ns ++ `input}` refines the impure LCNF body of the \
         declaration of `{context.f}`, whose paths end in returns or self calls in tail position, \
         from every caller whose memory has the counts and the closure blocks of the source heap \
-        (`headerEntryClosureTailsRefinesTo`, claim level 1 with the premises {scope})."
+        (`headerEntryClosureTailsRefinesTo`, compiler IR → C refinement with the premises {scope})."
     return { increments := ← countedIncs context.codeE, premise := scope,
              theorems := #[(inlineName, inlineHeartbeats), (context.bodyReadyName, bodyHeartbeats),
                (context.refinesName, refinesHeartbeats)] }

@@ -24,10 +24,10 @@ itself. This module stacks the layer, so that applications nest:
   any fixed arity, every call of `lean_apply_n` at level `n + 1` is a rule over level `n`;
 * `ClosureApplicationRuntimeLayer.externalsFunctional_tower`: then the calls of every level are
   functional (`ClosureApplicationRuntimeLayer.Call.functional` at each level, by induction), the
-  premise of level (3) that `Tactic.Header.totalCorrect_of_computes_applyCalleesCheck_tower` takes
+  premise of total correctness that `Tactic.Header.totalCorrect_of_computes_applyCalleesCheck_tower` takes
   at the dispatcher.
 
-Claim level: facts of the runtime model, no claim about a source function.
+Proof scope: facts of the runtime model, no claim about a source function.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer
@@ -40,7 +40,7 @@ variable {program : CheckedProgram} {base : Runtime.Interface}
 
 /-- The external calls of `n` application layers over `base`, over the traces of `base`: those of
 `base` at `0`, and at `n + 1` those of level `n` and the rules of `lean_apply_n` over level `n`
-(`Call`), whose callees run at level `n` (a definition of the runtime model, no claim level). -/
+(`Call`), whose callees run at level `n` (a definition of the runtime model, no compilation claim). -/
 def towerCall (program : CheckedProgram) (base : Runtime.Interface) :
     Nat → Clight.ExternalFunction → List Value → Memory.State → base.Trace → Value →
       Memory.State → Prop
@@ -52,14 +52,14 @@ def towerCall (program : CheckedProgram) (base : Runtime.Interface) :
 
 /-- `n` application layers over `base`: `base` with the calls `towerCall program base n`, so level
 `n + 1` is `extend program` of level `n` (by definition) and up to `n` applications of
-`lean_apply_n` nest (a definition of the runtime model, no claim level). -/
+`lean_apply_n` nest (a definition of the runtime model, no compilation claim). -/
 def tower (program : CheckedProgram) (base : Runtime.Interface) (n : Nat) : Runtime.Interface :=
   base.withExternalCall (towerCall program base n)
 
 /-- **A rule over `base` is a rule over `extend program base`**: the callee's run in
 `clightModel program base` is a run in `clightModel program (extend program base)`, whose external
 calls contain those of `base` (`Steps.ofRuntimeExtension`); the other premises do not depend on
-the runtime (a runtime-model fact, no claim level). -/
+the runtime (a runtime-model fact, no compilation claim). -/
 theorem Call.lift {external : Clight.ExternalFunction} {arguments : List Value}
     {memory finalMemory : Memory.State} {trace : base.Trace} {result : Value}
     (call : Call program base external arguments memory trace result finalMemory) :
@@ -78,7 +78,7 @@ theorem Call.lift {external : Clight.ExternalFunction} {arguments : List Value}
 
 /-- **The applications of the tower are rules one level down.** When `base` has no transition for
 `lean_apply_n` at any fixed arity (`ApplyPayload`), every call of `lean_apply_n` at level `n + 1`
-is a rule of `Call program (tower program base n)`: at level 1 the call of `base` is excluded, and
+is a rule of `Call program (tower program base n)`: by compiler IR → C refinement the call of `base` is excluded, and
 above it a rule over level `n` lifts to level `n + 1` (`Call.lift`; a runtime-model fact, no claim
 level). -/
 theorem applyCall_tower
@@ -107,7 +107,7 @@ arity, then the calls of `E'` and of every `lean_apply_n` are functional in
 `clightModel program (tower program base n)` for every `n`: by induction on `n`, two calls at
 level `n + 1` are calls of level `n` or rules over level `n` (`Call.functional` over the functional
 calls of level `n`), a call of level `n` of `lean_apply_n` being a rule over level `n` as well
-(`applyCall_tower`; a runtime-model fact, no claim level). -/
+(`applyCall_tower`; a runtime-model fact, no compilation claim). -/
 theorem externalsFunctional_tower {S : Clight.Function → Prop}
     {E E' : Clight.ExternalFunction → Prop} {callee : Clight.Expr → Bool}
     (closed : ∀ n, ClightSemantics.ExternalCallsClosed (clightModel program (tower program base n))

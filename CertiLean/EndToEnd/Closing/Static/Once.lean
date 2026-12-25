@@ -110,7 +110,7 @@ variable {input : Input}
 
 /--
 **The body of a declaration that reads statics and once cells and calls header-table functions
-refines under its closed calls (claim level 1 under the premises `StaticValues.PlacedAt` and
+refines under its closed calls (compiler IR → C refinement under the premises `StaticValues.PlacedAt` and
 `OnceStatics.Warm` of the caller world).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list
@@ -275,7 +275,7 @@ theorem CalleeEntryReady.staticOnceCellsLinkedCallRefinesAt (ready : input.Calle
 
 /--
 **The body of a declaration that reads statics and once cells and calls header-table functions
-refines under its closed calls (claim level 1 under the premises `StaticValues.Placed` and
+refines under its closed calls (compiler IR → C refinement under the premises `StaticValues.Placed` and
 `OnceStatics.Warm` of the caller world).**
 
 `CalleeEntryReady.staticOnceCellsLinkedCallRefinesAt` at a table that passes `groundTableCheck`,
@@ -322,7 +322,7 @@ theorem CalleeEntryReady.staticOnceCellsLinkedCallRefines (ready : input.CalleeE
 
 /--
 **The body of a declaration that reads statics and once cells refines under its closed calls
-(claim level 1 under the premises `StaticValues.Placed` and `OnceStatics.Warm` of the caller
+(compiler IR → C refinement under the premises `StaticValues.Placed` and `OnceStatics.Warm` of the caller
 world).**
 
 `CalleeEntryReady.staticOnceCellsLinkedCallRefines` with no link: for an input whose
@@ -369,7 +369,7 @@ theorem CalleeEntryReady.staticOnceCellsCallRefines (ready : input.CalleeEntryRe
 
 /--
 **The body of a declaration that reads statics and once cells refines under its closed calls
-(claim level 1 under the premises `StaticValues.PlacedAt` and `OnceStatics.Warm` of the caller
+(compiler IR → C refinement under the premises `StaticValues.PlacedAt` and `OnceStatics.Warm` of the caller
 world).**
 
 `CalleeEntryReady.staticOnceCellsLinkedCallRefinesAt` with no link: for a table `pointers` of

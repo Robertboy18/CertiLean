@@ -202,7 +202,7 @@ theorem closureCountedCallRunWith
 
 /--
 **The counted call of a generated function whose body has object `cases` before it applies
-closures, to the closure blocks (claim level (1)).**
+closures, to the closure blocks (compiler IR → C refinement).**
 
 Under the premises of `ClosureOwnedBodyReady.closureCountedRecursiveAt` (`refined` and `entries` at
 the counts and the closure heap relation at `code`, `codePointers` at every function), when the
@@ -318,7 +318,7 @@ namespace ClosureCasesReady
 
 /--
 **The counted call of a generated function that releases owned parameters or begins with object
-`cases` before it applies closures, to the closure blocks (claim level (1)).** It is
+`cases` before it applies closures, to the closure blocks (compiler IR → C refinement).** It is
 `ClosureCasesReadyOn.closureCountedCallRunAt` at `applies := false` and no spine, whose premises
 `spined` and `apart` are vacuous: under the premises of
 `ClosureOwnedBodyReady.closureCountedRecursiveAt`, when the body `callee.code` is certified by

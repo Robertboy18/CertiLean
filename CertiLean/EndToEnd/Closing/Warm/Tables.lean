@@ -288,7 +288,7 @@ end Input
 /--
 **The members of a module that read one table of statics and once cells, linked with header-table
 functions, refine under its closed calls from the caller worlds where the tables are placed and
-warm (claim level 1 under `TablesWarm`).**
+warm (compiler IR → C refinement under `TablesWarm`).**
 
 `warmModuleCallRefines_linked_at` at the premise `TablesWarm members input.program.input pointers
 cells value` (which passes to later worlds, `tablesWarm_transport`) and the stored values

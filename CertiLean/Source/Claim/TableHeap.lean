@@ -20,7 +20,7 @@ relation, and not once per operation.
   literal and the built result of an `Int` operation.
 * `Primitives.withTables_call`: a call of `p.withTables` is a call of `p` or a `State.TableStep`.
 
-All results hold for every state and all primitives. Claim level: none by itself.
+All results hold for every state and all primitives. Proof scope: none by itself.
 -/
 
 namespace CertiLean.Runtime

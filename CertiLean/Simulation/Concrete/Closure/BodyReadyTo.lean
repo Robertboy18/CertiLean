@@ -38,7 +38,7 @@ closure heap relation asks of a callee whose body applies closures.
 `ClosureSignaturesAt.closureCallsRefineAt` gives that premise for the closed calls of a module
 (`ClosureSignaturesAt.closureCallsRefineTo` at the closure heap relation), when the counted calls
 of the module return the closure blocks too. The results hold for every program, runtime and
-callee and are operational refinement statements (claim level (1)).
+callee and are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -484,7 +484,7 @@ theorem closureCountedRecursiveTo
 
 /--
 **The counted call of a generated function whose body applies closures, to the closure blocks
-(claim level (1)).**
+(compiler IR → C refinement).**
 
 Under the premises of `closureCountedRecursiveTo`, every terminating run of the body `callee.code`
 certified by `ClosureBodyReady`, in the model of `primitives` with the calls `R`, entered with

@@ -7,7 +7,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Certify
 
 /-!
-# Level (3) of the conversions `Nat.toUInt8` to `Nat.toUInt64`
+# Total correctness of the conversions `Nat.toUInt8` to `Nat.toUInt64`
 
 `certilean` certifies each of the four conversions on the call route at the dispatcher, with the
 theorems `computes`, `total` and `returnsAtCalls`. Their C functions `lean_uintN_of_nat` call the
@@ -27,7 +27,7 @@ open CertiLean.EmitC CertiLean.EndToEnd CertiLean.Runtime
 open CertiLean.Tactic.Certify
 
 /-- The helper of every conversion is a big-number function, so a program that declares it keeps
-the level (3) claims of the functions that call the conversion. -/
+the total correctness claims of the functions that call the conversion. -/
 example (kind : OfNatClight.Kind) :
     bignumName kind.bigSymbol = true ∧ bignumName kind.intBigSymbol = true := by
   cases kind <;> decide +kernel
@@ -69,7 +69,7 @@ example : Converts Nat.toUInt64.certified.program Nat.toUInt64.certified.functio
     (.uint64 ·.toUInt64) := Nat.toUInt64.certified.returnsAtCalls
 
 open Lean in
--- Each conversion has its `Computes` theorem and its level (3) claim at the dispatcher.
+-- Each conversion has its `Computes` theorem and its total correctness claim at the dispatcher.
 run_meta do
   for conversion in [``Nat.toUInt8, ``Nat.toUInt16, ``Nat.toUInt32, ``Nat.toUInt64] do
     let .thmInfo total ← getConstInfo (conversion ++ `certified ++ `total)

@@ -101,7 +101,7 @@ variable {input : Input}
 
 /--
 **A declaration whose field reads in front are followed by checked drops and the Nat arithmetic
-refines from caller memories with `ScalarHeapReady` (claim level 1 under the contract scope).**
+refines from caller memories with `ScalarHeapReady` (compiler IR → C refinement under the contract scope).**
 For an input evaluated with the inline-closure header (`inline`), every selection of contracts,
 list `natSelected` of kinds and selection `intSelected` of `Int.ofNat` whose slices are in
 `input.program` (`sliced`, `natSliced`, `intSliced`) and every module `members` that declares no

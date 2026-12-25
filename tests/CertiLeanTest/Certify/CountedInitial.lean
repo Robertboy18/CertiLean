@@ -20,7 +20,7 @@ the module form `ModuleEntryCountedRefinesAt.initialRuns` to the module claim of
 A parameter of each of these functions is an object, so certify keeps the claim from every caller
 whose memory has the counts as `f.certified.refines` and adds the claim from the initial memory and
 the empty source heap as the second theorem `f.certified.refines_initial`, by the same corollaries
-(claim level 1 under the premise that the source heap is empty at the entry). The last examples
+(compiler IR → C refinement under the premise that the source heap is empty at the entry). The last examples
 state `refines_initial` of the three functions and check that none of them has a theorem
 `counted`, which certify adds only when every parameter is a scalar
 (`CertiLeanTest.Certify.CountedPapScalar`).

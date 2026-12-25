@@ -157,7 +157,7 @@ variable {input : Input}
 /--
 **The body of a declaration with count steps runs under the counts and the tie, with or without
 `Int.ofNat`, linked with header-row and conversion functions, the comparisons and the calls of a
-further map (claim level 1 under the contract scope).**
+further map (compiler IR → C refinement under the contract scope).**
 
 `CalleeEntryReady.countedCallRunAt_with` at every selection `intSelected` of `Int.ofNat` whose
 slice is in `input.program` when selected (`intSliced`), at the ghost

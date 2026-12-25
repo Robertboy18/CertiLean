@@ -23,7 +23,7 @@ over the checked program `input.headerProgram inline` and the data runtime layer
   `Closing.Input.LineCalleeReady.entryClosureCountedRefines` hold at that program, runtime and
   projection identifiers, for every module of members of the line route.
 
-The results hold for every input of the line route evaluated with that header. Claim level (1).
+The results hold for every input of the line route evaluated with that header. Compiler IR → C refinement.
 -/
 
 namespace CertiLean.EndToEnd

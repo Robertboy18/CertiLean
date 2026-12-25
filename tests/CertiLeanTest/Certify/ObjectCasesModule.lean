@@ -13,7 +13,7 @@ constructor application on a scalar parameter, which the line route certifies by
 shaped route (`Tactic.Certify.Shaped`) on the module route (`Module.shapedMembers`) evaluates them
 under `Config.lp64InlineClosure`, certifies the body of `someByte` over the program of that header
 in the module of the callees, and states `f.certified.refines` as `ShapedModuleCallRefines` over the
-declaration of `someByte` (claim level 1, with the premise `ParametersShaped`
+declaration of `someByte` (compiler IR → C refinement, with the premise `ParametersShaped`
 at the entry). `boxIfNil` has a constructor alternative and a default alternative, for the other
 seven constructors of `Std.Format`. `firstIfEmpty` calls `firstByte`, whose body reads the boxed
 `UInt8` field of a pair and unboxes it: the shaped route takes that body as a member, the unbox by

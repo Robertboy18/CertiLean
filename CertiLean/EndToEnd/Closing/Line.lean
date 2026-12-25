@@ -52,7 +52,7 @@ The line route of the certifier uses them for an input (`Closing.Input`):
   `LineCalleeReady.callee` the generated callee, at every checked program and runtime interface
   (`CalleeEntryReady.calleeWith` at `LineReady.partialApplicationsReady`);
 * `LineCalleeReady.callRefines`: from the body validator's `CalleeBodyReady` of the body under
-  that callee at the dispatcher runtime, the declaration's `CallRefines` (claim level 1);
+  that callee at the dispatcher runtime, the declaration's `CallRefines` (compiler IR → C refinement);
   `LineCalleeReady.callRefines_linked` the same when the call table of the validator holds
   functions of `lean.h` with rows of the header table (`Header.HeaderLink`).
 -/
@@ -870,7 +870,7 @@ noncomputable def LineCalleeReady.callee (ready : input.LineCalleeReady)
     ready.body.partialApplicationsReady
 
 /--
-**The body of a declaration on the line route refines under its closed calls (claim level 1).**
+**The body of a declaration on the line route refines under its closed calls (compiler IR → C refinement).**
 
 For an input on the line route (`LineCalleeReady`), at the runtime of the closed theorems
 `EndToEnd.dispatcher input.program` with its projection identifiers `EndToEnd.dispatcherIds`, if
@@ -887,7 +887,7 @@ theorem LineCalleeReady.callRefines (ready : input.LineCalleeReady)
 
 /--
 **The body of a declaration on the line route refines under its closed calls, linked with
-header-table functions (claim level 1).**
+header-table functions (compiler IR → C refinement).**
 
 `CalleeEntryReady.callRefines_linked` on the line route: for an input on the line route
 (`LineCalleeReady`) and a list `links` of extern names with Clight functions, each the function of

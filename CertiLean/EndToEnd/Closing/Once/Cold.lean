@@ -687,7 +687,7 @@ theorem CalleeEntryReady.onceReadsCallRun (ready : input.CalleeEntryReady)
 
 /--
 **The body of a declaration that starts with scalar once reads of distinct cells refines under
-its closed calls from cold or warm cells (claim level 1 under the premises
+its closed calls from cold or warm cells (compiler IR → C refinement under the premises
 `OnceStatics.ColdOrWarm` of the caller world and `OnceInitRefines` of each initializer).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body (`CalleeBody`), a list
@@ -746,7 +746,7 @@ theorem CalleeEntryReady.onceColdReadsCallRefines (ready : input.CalleeEntryRead
 
 /--
 **The body of a declaration that reads a scalar once cell refines under its closed calls from a
-cold or warm cell (claim level 1 under the premises `OnceStatics.ColdOrWarm` of the caller world
+cold or warm cell (compiler IR → C refinement under the premises `OnceStatics.ColdOrWarm` of the caller world
 and `OnceInitRefines` of the initializer).** The one-read instance of
 `CalleeEntryReady.onceColdReadsCallRefines`.
 

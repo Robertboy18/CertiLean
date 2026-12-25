@@ -53,7 +53,7 @@ them are false, since an object of single-threaded count `2 ^ 31 - 1` under `inc
 `RefCount.stuck` (the increment saturates and the decrement keeps `stuck`), which no floor and no
 `CountsDropWithin` accepts.
 
-Claim level (1): the source calls are closed calls of `Source.closedCall` over
+Compiler IR → C refinement: the source calls are closed calls of `Source.closedCall` over
 `Runtime.model primitives`.
 -/
 

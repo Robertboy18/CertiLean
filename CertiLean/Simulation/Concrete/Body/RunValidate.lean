@@ -19,7 +19,7 @@ against a `BodyWitness`, carrying the headroom and the owned and borrowed locals
 `BodyProfile.checkRun_sound` builds the `LocalsRunReady` run, and
 `BodyProfile.checkRun_argumentsCountedRefines` the claim `ArgumentsCountedRefines` of a generated
 function whose body passes it on its parameters: its runs from callers whose arguments are
-`Runtime.ArgumentsReady` are counted calls (claim level (1)).
+`Runtime.ArgumentsReady` are counted calls (compiler IR → C refinement).
 
 The route is separate from `BodyModule.checkAt`: a `CalleeBodyReadyWith` body is simulated at
 every caller state (`CalleeBodyReadyWith.countedReturnRecursive`), while the release of a
@@ -1153,7 +1153,7 @@ include profile release decHeader witness headroom checked checkedProgramInput b
 
 /--
 **A generated function whose body passes the run check on its parameters refines it from
-`CountedArgumentsReady` arguments (claim level (1)).** When the body of `callee` passes
+`CountedArgumentsReady` arguments (compiler IR → C refinement).** When the body of `callee` passes
 `BodyProfile.checkRun` at the run call targets `runCalls` against a witness from `headroom` with all
 its parameters owned and no borrowed local, the parameters have distinct names, and no identifier of
 a definition of the program is a local of the function (`globalsAbsent`), every terminating run of
@@ -1195,7 +1195,7 @@ theorem BodyProfile.checkRun_countedClightCallReturn
 
 /--
 **A generated function whose body passes the run check on its parameters refines it from
-`ArgumentsReady` arguments (claim level (1)).** When the body of `callee` passes
+`ArgumentsReady` arguments (compiler IR → C refinement).** When the body of `callee` passes
 `BodyProfile.checkRun` at the run call targets `runCalls` against a witness from `headroom` with all
 its parameters owned and no borrowed local, the parameters have distinct names, and no identifier of
 a definition of the program is a local of the function (`globalsAbsent`), the function has

@@ -596,7 +596,7 @@ noncomputable def CalleeEntryReady.joinStepsModuleCallee (ready : input.CalleeEn
 
 /--
 **The call of a declaration with join points after a head from one caller frame of one caller
-world (claim level 1).** For a declaration with the entry facts `CalleeEntryReady` and the body
+world (compiler IR → C refinement).** For a declaration with the entry facts `CalleeEntryReady` and the body
 facts `JoinStepsBody extraCheck functionArity` of `CalleeEntryReady.joinStepsCallee`, join
 declarations `joins` and a body `next` such that `JoinBodyReady.check` accepts
 `joins.foldr .jp next` with the `let`s of `JoinLetStep.check` and `nextCheck`, at a
@@ -733,7 +733,7 @@ theorem CalleeEntryReady.joinStepsCallReturn (ready : input.CalleeEntryReady)
 
 /--
 **The call of a declaration with join points from every caller frame of a world that satisfies
-`warm` (claim level 1 under the premise `warm` of the caller world).** For a declaration with
+`warm` (compiler IR → C refinement under the premise `warm` of the caller world).** For a declaration with
 the entry facts `CalleeEntryReady` and the body facts `JoinStepsBody extraCheck functionArity`
 of `CalleeEntryReady.joinStepsCallee`, at a runtime that includes the specialized-boxing layer
 and the constructor layer and a primitive set with the literal, boxing and little-endian facts,
@@ -877,7 +877,7 @@ theorem JoinStepsReady.bodiesRefine (ready : input.JoinStepsReady)
 
 /--
 **A declaration whose body refines as a module of one declaration refines under its closed calls,
-linked with header-table functions (claim level 1).**
+linked with header-table functions (compiler IR → C refinement).**
 
 For an input whose `CalleeEntryReady` holds and a list `links` of extern names with Clight
 functions (`Header.ExternLink`), in a runtime interface `runtime` at the projection identifiers
@@ -931,7 +931,7 @@ theorem CalleeEntryReady.callRefines_of_bodiesRefine (ready : input.CalleeEntryR
 
 /--
 **The body of a declaration of the join route with steps refines under its closed calls (claim
-level 1).**
+compiler IR → C refinement).**
 
 For a declaration of the join route with steps (`JoinStepsReady`), at the runtime of the closed
 theorems `EndToEnd.dispatcher input.program` with its projection identifiers

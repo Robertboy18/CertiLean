@@ -39,7 +39,7 @@ relation at exactly those code maps:
 * `ClosureOwnedBodiesReturn.pointed`: the owned bodies certified at the pointed last index are
   `ClosureOwnedBodiesReturn`, the owned bodies of `ClosureOwnedCallsRefineAt.of_closedCallWith`.
 
-All results hold for every program, runtime, module, code map and callee. Claim level (1).
+All results hold for every program, runtime, module, code map and callee. Compiler IR → C refinement.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -58,7 +58,7 @@ maps every function of `directContext` to the block of its emitted C function in
 `program` and `runtime`, the closure objects of the heap of `state` are related to their blocks in
 `memory` by `code` under the embedding of `allocation` (`EmbeddedClosureHeapRelation`).
 
-A definition of the interface, no claim level.
+A definition of the interface, no compilation claim.
 -/
 def PointedClosureRelation (program : CheckedProgram) (runtime : Runtime.Interface)
     (directContext : Direct.Context) (code : Name → Value) (allocation : BlockAllocation)
@@ -113,7 +113,7 @@ theorem codePointers_of_baseContext {program : CheckedProgram} {runtime : Runtim
 
 /--
 **The run of a call whose callee's body has partial applications and reads the tags of its
-parameters, to the closure blocks of the pointed code maps (claim level 1).**
+parameters, to the closure blocks of the pointed code maps (compiler IR → C refinement).**
 
 Under the premises of `ClosureOwnedCallsRefine.ownedPapCallRunTagged` (`refines` at every code map
 whose closure applications refine, at the partially applied functions `paps`, `target`, `keep`,
@@ -260,7 +260,7 @@ theorem ClosureOwnedCallsRefineAt.ownedPapCallRunTagged
 
 /--
 **The run of a call that passes owned locals to owned parameters, to the closure blocks of the
-pointed code maps (claim level 1).**
+pointed code maps (compiler IR → C refinement).**
 
 Under the premises of `ClosureOwnedCallsRefine.ownedCallRun` (`refines` at every code map whose
 closure applications refine, `target`, `keep`, the parameter types, `fewer` and
@@ -372,7 +372,7 @@ theorem ClosureOwnedCallsRefineAt.ownedCallRun
 
 /--
 **A checked ordinary call that passes owned locals, to the closure blocks of the pointed code maps
-(claim level 1).**
+(compiler IR → C refinement).**
 
 `ClosureOwnedBodyReady.ofCheckCall` at the last index `PointedClosureRelation` of the caller's
 context: under its premises, when the closed calls of `P` are also `ClosureOwnedCallsRefineAt` at
@@ -467,7 +467,7 @@ theorem ClosureOwnedBodyReady.ofCheckCallAt
 
 /--
 **The simulation of a body whose owned calls give the closure blocks back at the pointed code maps
-(claim level 1).**
+(compiler IR → C refinement).**
 
 `ClosureOwnedBodyReady.closureCountedRecursiveAt` for a body certified at the last index
 `PointedClosureRelation` of its own context, as `ofCheckCallAt` certifies it: at a code map `code`
@@ -578,7 +578,7 @@ theorem ClosureOwnedBodyReady.closureCountedRecursivePointed
     ready returnsReady
 
 /--
-**The closed calls at a last index are closed calls at every stronger last index (claim level 1).**
+**The closed calls at a last index are closed calls at every stronger last index (compiler IR → C refinement).**
 
 When `ClosureOwnedCallsRefineAt … code paps calls after` holds and `stronger callee` implies
 `after callee` at every callee (`weaken`), the calls are `ClosureOwnedCallsRefineAt` at
@@ -616,7 +616,7 @@ theorem ClosureOwnedCallsRefineAt.mono_after
 
 /--
 **The owned bodies certified at the pointed closure relation of their own context return to the
-closure blocks (claim level 1).**
+closure blocks (compiler IR → C refinement).**
 
 Under closed calls `R` that are counted runs at the counts and the closure heap relation of `code`
 (`refined`, `entries`) and closure applications that refine at `code` (`applications`,

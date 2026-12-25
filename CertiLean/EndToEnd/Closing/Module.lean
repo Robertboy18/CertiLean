@@ -27,7 +27,7 @@ members of such a module (`Closing.Input`, one per C definition of one evaluatio
   body over the module;
 * `moduleCallRefinesAt_of_members`: when every member is a `ReadyCallee` of the module or comes
   with the refinement of its Clight function (`MemberRefines`), every member refines under the
-  closed calls of the module, in every runtime interface (claim level 1): a caller from the
+  closed calls of the module, in every runtime interface (compiler IR → C refinement): a caller from the
   certificates of its callees;
 * `moduleCallRefines_linked_at`, its case where every member is a `ReadyCallee`: when each link is
   the function of the table body of its name, the table body of a narrow conversion `UInt8.toNat`,
@@ -36,7 +36,7 @@ members of such a module (`Closing.Input`, one per C definition of one evaluatio
   `UInt64.toBitVec` (`Header.ExternLink`), every member is a `ReadyCallee` of the module at
   `moduleLinkedFunctions members links` in a runtime interface and no member is named by a modeled
   extern, every member's Clight function refines its body under the closed calls of the module in
-  that runtime interface (`ModuleCallRefinesAt`, claim level 1);
+  that runtime interface (`ModuleCallRefinesAt`, compiler IR → C refinement);
   `moduleCallRefinesAt_of_bodiesRefine` is the same from `BodiesRefine` (every module whose bodies
   refine, the case of callees with join points included), whose knot is
   `Source.closedCall_induction`; `moduleCallRefines_linked` is the case at `dispatcher program`
@@ -44,7 +44,7 @@ members of such a module (`Closing.Input`, one per C definition of one evaluatio
 * `ReadyCallee.execution_closed`: the call of the lowered function of a `ReadyCallee` whose module
   is ready (every declaration a `ReadyCallee`, no primitive call answered by the function map) runs
   every run of its body under the closed calls of the module, in every runtime interface, from
-  every related caller state and at every continuation (claim level 1). It states the run itself
+  every related caller state and at every continuation (compiler IR → C refinement). It states the run itself
   (`ClightSemantics.Steps` from the call to a state in `ResultRelation`), where `ModuleCallRefines`
   states `CallRefines`, so a caller reads the final memory without fixing the runtime.
 -/
@@ -174,7 +174,7 @@ end Input
 
 /--
 **The members of a module linked with header-table functions refine under its closed calls when
-the bodies of the module refine, in every runtime interface (claim level 1).**
+the bodies of the module refine, in every runtime interface (compiler IR → C refinement).**
 
 Let `members` be inputs of C definitions whose programs and program certificates are those of
 `input` (as for inputs of one evaluation), `links` a list of extern names with Clight functions
@@ -259,7 +259,7 @@ def MemberRefines (input : Input) (members : List Input) (runtime : Concrete.Run
 
 /--
 **The members of a module refine when each is certified or comes with its refinement, in every
-runtime interface (claim level 1).**
+runtime interface (compiler IR → C refinement).**
 
 Let `members` be inputs of C definitions whose programs and program certificates are those of
 `input` (as for inputs of one evaluation), `links` a list of extern names with Clight functions
@@ -373,7 +373,7 @@ theorem moduleCallRefinesAt_of_members {input : Input} {members : List Input}
 
 /--
 **The members of a module linked with header-table functions refine under its closed calls, in
-every runtime interface (claim level 1).** `moduleCallRefinesAt_of_members` when every member is a
+every runtime interface (compiler IR → C refinement).** `moduleCallRefinesAt_of_members` when every member is a
 `ReadyCallee` of the module at the function map `moduleLinkedFunctions members links`, the runtime
 `runtime` at `projectionIds` and the top-half primitives with the partial applications at the
 arities of the module (`callees`).
@@ -401,7 +401,7 @@ theorem moduleCallRefines_linked_at {input : Input} {members : List Input}
 
 /--
 **The members of a module linked with header-table functions refine under its closed calls
-(claim level 1).**
+(compiler IR → C refinement).**
 
 `moduleCallRefines_linked_at` at the runtime of the closed theorems `dispatcher input.program`
 with its projection identifiers `dispatcherIds`: let `members` be inputs of C definitions whose
@@ -438,7 +438,7 @@ theorem moduleCallRefines_linked {input : Input} {members : List Input}
   moduleCallRefines_linked_at links linked _ _ callees notExtern mem value lookup
 
 /--
-**The members of a module refine under its closed calls (claim level 1).**
+**The members of a module refine under its closed calls (compiler IR → C refinement).**
 
 `moduleCallRefines_linked` with no link: let `members` be inputs of C definitions whose programs
 and program certificates are those of `input` (as for inputs of one evaluation), every member's
@@ -473,7 +473,7 @@ end Closing
 
 /--
 **The call of a generated function of a module runs its body, at every runtime and continuation
-(claim level 1).**
+(compiler IR → C refinement).**
 
 Let the checked program `program` be assembled from `certified` (`checkedProgramInput`), every
 declaration of the module `P` be a `ReadyCallee` of `functions` over the primitives `primitives`

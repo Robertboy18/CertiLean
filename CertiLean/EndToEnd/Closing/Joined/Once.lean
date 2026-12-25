@@ -29,7 +29,7 @@ takes the warm path only in the caller worlds whose once cells are filled, so th
   of the input that has the header certificates of the specialized boxing helpers and of
   `lean_ctor_set`.
 
-Claim level (1) under the premise `OnceStatics.Warm` of the caller world, for every declaration,
+Compiler IR → C refinement under the premise `OnceStatics.Warm` of the caller world, for every declaration,
 profile, call table and value of the once cells of its IR types.
 -/
 
@@ -97,7 +97,7 @@ theorem onceCallRefines_of_callRunWarm {program : CheckedProgram} {statics : Onc
 
 /--
 **A body with join points, calls and once reads refines under its closed calls from every caller
-world whose once cells are warm (claim level 1 under the premise `OnceStatics.Warm` of the caller
+world whose once cells are warm (compiler IR → C refinement under the premise `OnceStatics.Warm` of the caller
 world).**
 
 For an input whose `CalleeEntryReady` holds, a list `links` of extern names with Clight functions

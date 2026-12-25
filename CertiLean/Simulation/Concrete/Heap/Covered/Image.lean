@@ -44,7 +44,7 @@ the image of a value with a shared subterm gives the shared object count 1 for t
 
 `CoveredModule.returnsCorrectly_of_imageArguments` states it as `Source.Claim.ReturnsCorrectly`
 for a scalar result, the covered analogue of `CountedModule.returnsCorrectly_of_imageArguments`:
-claim level `ReturnsCorrectly`, the existential form, neither level 2 nor level 3.
+claim level `ReturnsCorrectly`, the existential form, neither partial correctness nor total correctness.
 -/
 
 namespace CertiLean.Runtime
@@ -312,7 +312,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
     {projectionIds : ProjectionHeaderClight.Identifiers}
 
 /--
-**A covered module called on placed arguments returns at the top level (claim level 1, all
+**A covered module called on placed arguments returns at the top level (compiler IR → C refinement, all
 programs).** For a covered module `P` over `primitives` with signatures `signatures`
 (`CoveredModule`), a name that `signatures` maps to `signature`, arguments placed by a heap image
 (`ImageArguments`) of the parameter types (`typed`), whose owned arguments share no object with
@@ -358,7 +358,7 @@ theorem CoveredModule.returning_of_imageArguments
         ⟨HeapImage.source_childrenPresent inputs.wellFormed, HeapImage.source_cascadeHeap _⟩
         inputs.allocated).1 typed headroom room) casted
 
-/-- **`ReturnsCorrectly` for a covered module, neither level 2 nor level 3.** For a covered module
+/-- **`ReturnsCorrectly` for a covered module, neither partial correctness nor total correctness.** For a covered module
 `P` (`CoveredModule`), a name that `signatures` maps to `signature`, inputs `A` placed by the
 `ImageArguments` `arguments a`, with the parameter types (`typed`), owned arguments that share no
 object with each other or with the object fields of the image (`unshared`) and Clight arguments

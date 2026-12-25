@@ -322,7 +322,7 @@ theorem countedModuleCallRefinesOver {base : MpzGhost → Runtime.Interface}
 
 /--
 **The members of a module with count steps refine under the closed calls of the module, the
-counts and the contracts, over a runtime that includes the `lean_is_scalar` layer (claim level 1
+counts and the contracts, over a runtime that includes the `lean_is_scalar` layer (compiler IR → C refinement
 under the contract scope).**
 
 For an input whose `CalleeEntryReady` holds, the links and selection of
@@ -379,7 +379,7 @@ theorem CalleeEntryReady.countedContractModuleCallRefinesTied_linked
       exact notExtern other otherMem)
     lines member value mapped
 
-/-- **`CountedContractModuleCallRefines` (claim level 1 under the contract scope).**
+/-- **`CountedContractModuleCallRefines` (compiler IR → C refinement under the contract scope).**
 `CalleeEntryReady.countedContractModuleCallRefinesTied_linked` at the runtime of the closed
 theorems `dispatcher input.program`, whose `lean_is_scalar` layer is
 `dataRuntimeIncludes_dispatcher`, and `dispatcherIds`, with every declaration of the module

@@ -49,7 +49,7 @@ has no `dec`.
   `(m, n)` returns `.scalar (.uint32 (field (m, n)))`, so the generated C function of `field`
   returns the `int` value of `EndToEnd.FieldOf.field p` from every placed pair `p`, through the
   covered route (`CoveredModule.returnsCorrectly_of_imageArguments`), the existential form
-  `ReturnsCorrectly`, neither level 2 nor level 3.
+  `ReturnsCorrectly`, neither partial correctness nor total correctness.
 * `inlineObjectSetHeader`: the inline header defines the constructor setter `lean_ctor_set`. The
   three checked bodies below take the constructor and scalar-store rules of the runtime as the
   premises `constructorLayer` and `setterLayer`, which hold at every runtime extended by those rules
@@ -366,7 +366,7 @@ theorem field_pairArguments_typed :
       .nil
 
 /-- The pointer to the placed pair is fixed by the cast to the parameter type of the generated
-function of `field`, the one of `fieldOf` (a helper, no claim level). -/
+function of `field`, the one of `fieldOf` (a helper, no compilation claim). -/
 theorem field_pairArguments_casted (runtime : Concrete.Runtime.Interface) (m n : UInt32)
     (initialMemory : Memory.State) :
     ArgumentsCasted checked runtime ((pairArguments m n).image.target initialMemory).1
@@ -396,7 +396,7 @@ theorem field_pairArguments_unshared (runtime : Concrete.Runtime.Interface) (m n
   intro _ _
   exact Nat.zero_le _
 
-/-- **`field` on a placed pair, through the covered route (claim level 1, one example).** For
+/-- **`field` on a placed pair, through the covered route (compiler IR → C refinement, one example).** For
 every runtime interface, every pair `(m, n)` of `UInt32` placed by `pairArguments m n` in any
 initial memory, and every headroom with `1 + headroom < 2 ^ 31`: some world carries the
 `HeapBoundary` of the source state of the pair in the placed memory, and every closed call
@@ -453,8 +453,8 @@ theorem field_closedCall (m n : UInt32) :
     (.letStep (.objectProjection rfl (.constructor rfl rfl rfl))
       (.letStep (.unbox rfl .uint32) (.return rfl)))⟩
 
-/-- **`field` at Lean's spec through the covered route, `ReturnsCorrectly` (neither level 2 nor
-level 3, one example).** For every runtime interface and every headroom with
+/-- **`field` at Lean's spec through the covered route, `ReturnsCorrectly` (neither partial correctness nor
+total correctness, one example).** For every runtime interface and every headroom with
 `1 + headroom < 2 ^ 31`, every call of the generated C function of `field` on a pair `p` placed by
 `pairArguments` in any memory, at a call continuation, has a run that returns the `int` value of
 `EndToEnd.FieldOf.field p` (`CoveredModule.returnsCorrectly_of_imageArguments` at

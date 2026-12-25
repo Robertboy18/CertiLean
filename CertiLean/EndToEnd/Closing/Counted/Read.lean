@@ -25,7 +25,7 @@ premise and pair of tables:
 * `Closing.warmModuleCountedRefines_linked`: the members of a module linked with header-table
   functions whose bodies are certified after reads of the tables (`CalleeBodyReadyWith … counted
   pointers cells false false`), with the tables placed and warm in every caller world of `warm`,
-  refine so (claim level 1 under the premise `warm` and the counts).
+  refine so (compiler IR → C refinement under the premise `warm` and the counts).
 * `Closing.Input.CalleeEntryReady.exists_tablesCallee`: the generated callee of a member whose body
   is certified after reads of one table of statics and one table of once cells, which its context
   calls as no standard extern (`Closing.Input.staticTableCheck`, `Closing.Input.onceCellsCheck`),
@@ -83,7 +83,7 @@ def WarmModuleCountedRefinesAt (warm : (Block → Prop) → BlockAllocation → 
 /--
 **The members of a module of counted bodies that read statics and once cells, linked with
 header-table functions, refine under its closed calls from the caller worlds of a premise with the
-counts, for all programs (claim level 1 under the premise `warm`).**
+counts, for all programs (compiler IR → C refinement under the premise `warm`).**
 
 Let `members` be inputs of C definitions whose programs and program certificates are those of
 `input`, with distinct declaration names (`nodup`), none named by a modeled extern (`notExtern`),
@@ -316,7 +316,7 @@ end Input
 /--
 **The members of a module of counted bodies that read one table of statics and once cells, linked
 with header-table functions, refine under its closed calls from the caller worlds where the tables
-are placed and warm, for all programs (claim level 1 under `TablesWarm` and the counts).**
+are placed and warm, for all programs (compiler IR → C refinement under `TablesWarm` and the counts).**
 
 `warmModuleCountedRefines_linked` at the premise `TablesWarm members program.input pointers cells
 value` (which passes to later worlds and to larger sets of reserved blocks, `tablesWarm_transport`,

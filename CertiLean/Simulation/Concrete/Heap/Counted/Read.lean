@@ -73,7 +73,7 @@ worlds of `above`:
   read name keeps the state and returns its value (`reads`, `onceReads`), and no declaration of `P`
   has a read name (`undeclared`).
 
-A definition of the interface, no claim level.
+A definition of the interface, no compilation claim.
 -/
 structure CountedReadModule
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -180,7 +180,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 
 /--
 **The counted call of a certified body after reads, from the caller worlds of a premise (claim
-level 1).** For every program of `certified`, every premise `above` of caller worlds that passes to
+compiler IR → C refinement).** For every program of `certified`, every premise `above` of caller worlds that passes to
 later worlds and to larger sets of reserved blocks (`transport`, `mono`) and places the statics
 `pointers` and warms the cells `cells` at the callee (`tables`), and every generated callee whose
 body is certified after reads of the tables (`ready`), with calls of `R` that are closed calls of
@@ -273,7 +273,7 @@ namespace CountedReadModule
 variable {counted : Bool} {signatures : Name → Option (CallSignature program runtime)}
 
 /--
-**Counted calls of the signatures refine from the caller worlds of `above` (claim level 1).** For a
+**Counted calls of the signatures refine from the caller worlds of `above` (compiler IR → C refinement).** For a
 `CountedReadModule` and a call relation `R` of closed calls of `P` (`closed`) whose calls of the
 names of signatures, on arguments of the parameter types, keep the caller's reads and have the
 counted call from `headroom` to `headroom` from every caller world with `above` and valid reserved
@@ -332,7 +332,7 @@ theorem refineAbove
 
 /--
 **Counted calls of the signatures refine from the arguments that the C functions take, from the
-caller worlds of `above` (claim level 1).** For a `CountedReadModule` and a call relation `R` of
+caller worlds of `above` (compiler IR → C refinement).** For a `CountedReadModule` and a call relation `R` of
 closed calls of `P` (`closed`) whose calls of the names of signatures, on arguments of the
 parameter types, keep the caller's reads and have the counted call from `headroom` to `headroom`
 from the non-void entries of their arguments (`nonvoidEntries`) from every caller world with
@@ -397,7 +397,7 @@ theorem refineEntriesAbove
 
 /--
 **The closed calls of a counted read module have counted calls from the arguments that the C
-functions take, from the caller worlds of `above`, for all programs (claim level 1).** For a
+functions take, from the caller worlds of `above`, for all programs (compiler IR → C refinement).** For a
 `CountedReadModule`, every closed call of `P` over `primitives.call` of a name that `signatures`
 maps to `signature`, on arguments of the parameter types, keeps the caller's reads and has the
 counted call from `headroom` to `headroom` from the non-void entries of its arguments at the
@@ -506,7 +506,7 @@ theorem countedEntryCalls
 
 /--
 **The closed calls of a counted read module have counted calls from the caller worlds of `above`,
-for all programs (claim level 1).** For a `CountedReadModule`, every closed call of `P` over
+for all programs (compiler IR → C refinement).** For a `CountedReadModule`, every closed call of `P` over
 `primitives.call` of a name that `signatures` maps to `signature`, on arguments of the parameter
 types, keeps the caller's reads and has the counted call from `headroom` to `headroom` from every
 caller world with `above` and valid reserved blocks, at every headroom with room, headroom `0` when
@@ -551,7 +551,7 @@ theorem countedCalls
 
 /--
 **The typed closed calls of a counted read module refine from the caller worlds of `above`, for
-all programs (claim level 1).** For a `CountedReadModule`, the typed closed calls of `P` over
+all programs (compiler IR → C refinement).** For a `CountedReadModule`, the typed closed calls of `P` over
 `primitives.call` (`Source.closedCall`) are `CountedCallsRefineAbove above` at every headroom with
 room, headroom `0` when `counted = true` (`atZero`), when every primitive call at the name of a
 declaration of `P` is at declarations without void parameters (`nonvoid`): `refineAbove` at the
@@ -575,7 +575,7 @@ theorem countedCallsRefineAbove
 
 /--
 **The counted call of every callee certified after reads, under the closed calls of a counted read
-module, from the caller worlds of `above` (claim level 1).** For a `CountedReadModule` and a
+module, from the caller worlds of `above` (compiler IR → C refinement).** For a `CountedReadModule` and a
 generated callee emitted in the context of the function section whose body is certified after
 reads of the tables (`ready`), whose tables `above` places and warms (`tables`), at every headroom
 with room, headroom `0` when `counted = true` (`atZero`): a run of the callee's body under the

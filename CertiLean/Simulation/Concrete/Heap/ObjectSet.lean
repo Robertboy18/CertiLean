@@ -38,7 +38,7 @@ any runtime that includes the constructor layer (`ConstructorRuntimeLayer.Includ
   value; the box call carries `extra` over as a call that keeps every existing block
   (`KeepsPreserveTarget`).
 
-All results are operational refinement statements for every program (claim level (1)).
+All results are operational refinement statements for every program (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

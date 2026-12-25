@@ -18,7 +18,7 @@ under `BodyProfile.headerContract`, or `BodyProfile.headerIntArith` with the `In
 (`CalleeBodyReadyWith` at the table `f.certified.cells`). Its claim is
 `EndToEnd.ContractOnceCallRefines`, or `EndToEnd.IntArithOnceCallRefines` with the `Int`
 arithmetic, and at the header `EndToEnd.HeaderContractOnceCallRefines`, or
-`EndToEnd.HeaderIntArithOnceCallRefines` with the `Int` arithmetic, level 1 under the contract
+`EndToEnd.HeaderIntArithOnceCallRefines` with the `Int` arithmetic, compiler IR → C refinement under the contract
 scope and the premise `OnceStatics.Warm` of the caller world (`refinesClaim`, from
 `Closing.Input.CalleeEntryReady.contractOnceCallRefinesOver_linked`, or
 `Closing.Input.CalleeEntryReady.intArithOnceCallRefinesOver_linked` with the `Int` arithmetic, at
@@ -211,7 +211,7 @@ def refinesDoc (natToInt : Bool) (ns f declaration : Name) (names : List Name)
   s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
     LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with its calls closed \
     under the contracts{included}, over the once statics of the cells `{ns ++ `cells}` of the \
-    closed terms {Once.namesText names} (`{claim}`, level 1 under the \
+    closed terms {Once.namesText names} (`{claim}`, compiler IR → C refinement under the \
     contract scope and the premise `OnceStatics.Warm` of the caller world): at every map of names \
     to source values whose value at each of these closed terms has its IR type \
     (`GeneratedValueType`), for every entry world `entry` and entry heap `entryHeap`, every \

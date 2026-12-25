@@ -60,7 +60,7 @@ list has the framed simulation of `framedUnder` on the source states with `HeapI
 under the join bodies of the empty join environment, when at `calls = true` the calls of the module
 are shaped (`callsShaped`), the `leaf` bodies are simulated (`leafRecursive`) and the `letStep` lets
 are simulated (`stepRecursive`). It is `framedUnder` with the certificate of `checkShaped_sound`.
-Claim level (1), for every program and body.
+Compiler IR → C refinement, for every program and body.
 -/
 theorem shapedFramed {P : List (Decl .impure)} {signature : ShapeSignature}
     {shapes : ShapeContext} {leafCheck : Code .impure → Bool}

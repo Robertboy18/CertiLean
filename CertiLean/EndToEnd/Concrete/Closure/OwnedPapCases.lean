@@ -43,7 +43,7 @@ with constructor alternatives only, from the callee's own source run:
   certified by `ClosureCasesReady` at the tagged locals `discriminantTagged`.
 
 All results hold for every program, runtime, module, callee, state and body.
-Claim level (1).
+Compiler IR → C refinement.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

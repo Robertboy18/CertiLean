@@ -184,7 +184,7 @@ def joinColdClaim (joinOnces : List Once.Read) (recording : Recording) (code : C
           declares first, if any, and then declares join points and calls other functions, \
           with its calls closed over those cells, from every caller world whose once cells of \
           these closed terms are cold or warm \
-          (`EndToEnd.OnceColdCallRefines`, level 1 under the premises \
+          (`EndToEnd.OnceColdCallRefines`, compiler IR → C refinement under the premises \
           `OnceStatics.ColdOrWarm` of the caller world and `EndToEnd.OnceInitRefines` of each \
           initializer), at every map of names to source values whose value at each of these \
           closed terms has its IR type and every internal function that the lowered program \

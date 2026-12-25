@@ -9,9 +9,9 @@ import CertiLean.Source.Claim.Image
 import CertiLean.EndToEnd.Claim.ScalarCall
 
 /-!
-# Level 3 at Clight for a closed body with an object result in the final memory
+# Lean source → C correctness for a closed body with an object result in the final memory
 
-The module route to level 3 (`EndToEnd.Claim.ScalarCall`, `totalCorrect_of_closedBody`) for a
+The module route to total correctness (`EndToEnd.Claim.ScalarCall`, `totalCorrect_of_closedBody`) for a
 result read from the final memory, over `clightMemorySystem` (outcome: the returned value and the
 final memory), on immediate arguments:
 
@@ -29,7 +29,7 @@ final memory), on immediate arguments:
   denotation of the declaration under the closed summaries of `P` (which answer constructor
   allocations and the boxings of small scalars, `closeCallsSummaries`) on the immediate arguments
   `enc a` from the empty state returns a value that represents `f a` in its final state, then
-  level 3 holds over `clightMemorySystem` for the outputs `M.outputs`: every outcome represents
+  total correctness holds over `clightMemorySystem` for the outputs `M.outputs`: every outcome represents
   `f a` in the final memory;
 * `totalCorrect_of_closedBody_image`: the same for an encoding `E` (`Source.Claim.Image`), from
   the readback equation that the image of the result in the final state (`Image.read?`) is the
@@ -111,7 +111,7 @@ theorem argumentsRelation_immediates (allocation : BlockAllocation) :
 `lean_alloc_ctor` as the external function of `ConstructorAllocation` and `lean_ctor_set` as the
 external object setter of `ObjectSet`, each of the two names defines an external function of the
 generated runtime's payloads `GeneratedRuntime.Payload`: the `external` premise of
-`externalCallsClosed_of_names` for these externals (no claim level). -/
+`externalCallsClosed_of_names` for these externals (no compilation claim). -/
 theorem payloadExternals_of_namedFundefs {program : CheckedProgram}
     (allocCtor : namedFundef program "lean_alloc_ctor" =
       some (.external (ConstructorAllocation.external clightContext)
@@ -141,7 +141,7 @@ function of the boxing of a `uint32` (`ScalarBoxing.boxExternal`, whose call ret
 word of its argument in the same memory) and every name of `externals` defines an external
 function of the generated runtime's payloads `GeneratedRuntime.Payload`, so does every name of
 `"lean_box_uint32" :: externals`: the `external` premise of `externalCallsClosed_of_names` for a
-body that boxes a `UInt32` or a `Char` (no claim level). -/
+body that boxes a `UInt32` or a `Char` (no compilation claim). -/
 theorem payloadExternals_cons_boxUInt32 {program : CheckedProgram} {externals : List String}
     (boxUInt32 : namedFundef program "lean_box_uint32" =
       some (.external (ScalarBoxing.boxExternal clightContext .uint32)
@@ -223,7 +223,7 @@ theorem ClosedBody.ofModuleCallRefines {program : CheckedProgram} {P : List (Dec
       (GeneratedValueType · declaration.type) :=
   ClosedBody.ofModuleCallRefinesAt refines mem value joinsScoped nonvoid
 
-/-- **Level 3 at Clight for a closed body, with the result in the final memory.** Let
+/-- **Lean source → C correctness for a closed body, with the result in the final memory.** Let
 `declaration` be a declaration of `P` refined by `function` (`ClosedBody`), the set `S` of Clight
 functions be closed under calls into itself and into the external functions of `E` with functional
 external calls, and `function` be in `S`. Let `R` transport to `M` (`Represent.Transports`). If
@@ -295,7 +295,7 @@ theorem totalCorrect_of_closedBody_memory {A B : Type} {program : CheckedProgram
           (Guard.scopedOk_sound [] code (body.joinsScoped declaration body.mem code body.value))
           (Readback.JoinsRealize.nil _ _ _) hdenote
 
-/-- **Level 3 at Clight for a closed body, with an encoded result in the final memory.**
+/-- **Lean source → C correctness for a closed body, with an encoded result in the final memory.**
 `totalCorrect_of_closedBody_memory` for the encoding `E` (`Represent.image`, `MemRep.image`,
 `image_transports`), from the readback equation: for every `a`, the image at some depth
 (`Image.read?`) of the result of the denotation of `declaration` under the closed summaries of `P`
@@ -332,7 +332,7 @@ theorem totalCorrect_of_closedBody_image {A B : Type} {program : CheckedProgram}
       obtain ⟨⟨finalState, result⟩, hdenote, hread⟩ := Option.bind_eq_some_iff.1 answered
       exact ⟨n, finalState, result, hdenote, depth, hread⟩
 
-/-- **Level 3 at Clight in a generated runtime, with an encoded result in the final memory.**
+/-- **Lean source → C correctness in a generated runtime, with an encoded result in the final memory.**
 `totalCorrect_of_closedBody_image` in the runtime interface `GeneratedRuntime base program ids`
 (the data and closure layers over `base`) at the projection identifiers `ids`, for every `base`
 without a transition for a payload external function (`GeneratedRuntime.ExcludesOn base`), for a
@@ -369,7 +369,7 @@ theorem totalCorrect_of_generatedRuntime_image {A B : Type} {base : Concrete.Run
   totalCorrect_of_closedBody_image body closed (GeneratedRuntime.externalsFunctional excludes)
     hfunction fits encoding typed casted readback
 
-/-- **Level 3 at Clight in a generated runtime on scalar arguments, with an encoded result in the
+/-- **Lean source → C correctness in a generated runtime on scalar arguments, with an encoded result in the
 final memory.** `totalCorrect_of_generatedRuntime_image` for the scalar arguments `enc a` of the
 parameter types of `declaration` (`Immediate.scalar`): in `GeneratedRuntime base program ids` for
 every `base` without a transition for a payload (`GeneratedRuntime.ExcludesOn base`), every
@@ -425,7 +425,7 @@ theorem totalCorrect_of_generatedRuntime_image_scalars {A B : Type}
   rw [mapped] at total
   exact total
 
-/-- **Level 3 at Clight over the dispatcher on scalar arguments, with an encoded result in the
+/-- **Lean source → C correctness over the dispatcher on scalar arguments, with an encoded result in the
 final memory.** `totalCorrect_of_generatedRuntime_image_scalars` at the empty base
 (`excludesOn_empty`): the runtime interface `dispatcher program` with the projection identifiers
 `dispatcherIds`. This is the statement of `f.certified.total` that `certify` adds for a result of an `Option` or a

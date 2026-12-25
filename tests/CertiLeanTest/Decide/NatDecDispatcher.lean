@@ -13,7 +13,7 @@ import CertiLean.Tactic.Decide
 call a `@[noinline]` callee that takes a `Nat` and compares it with a literal by `lean_nat_dec_eq`,
 `lean_nat_dec_lt` or `lean_nat_dec_le` (`Nat.decEq`, `Nat.decLt`, `Nat.decLe`). `certify` evaluates
 them under the inline-closure header (`Config.lp64InlineClosure`, `Calls.bodiesCallNatDec`), whose
-comparisons call the adapted `lean_is_scalar`. The roots are certified at level (3) at the
+comparisons call the adapted `lean_is_scalar`. The roots are certified with total correctness at the
 dispatcher of their programs on the call route (`Tactic.Certify.Calls.dispatcherNodes`): the
 callee's `Nat` parameter is the tagged word of a `{n : Nat // n < 2 ^ 63}`
 (`Tactic.Certify.LeanScalar.smallNat`), and the `Computes` theorem of the callee applies
@@ -63,7 +63,7 @@ theorem atMost5_six : atMost5 6 = false := by certified_decide
 #guard_msgs in
 #print axioms atMost5_six
 
--- The proof of each goal uses the level-(3) claim of its root at the dispatcher, and the
+-- The proof of each goal uses the total correctness claim of its root at the dispatcher, and the
 -- `Computes` theorem of its callee applies the row of the `Nat` comparison.
 run_meta do
   for (goal, callee) in [(``isThree_three, ``isThree), (``below5_four, ``below5),

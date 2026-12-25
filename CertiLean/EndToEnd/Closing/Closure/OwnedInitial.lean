@@ -47,7 +47,7 @@ closure. This module states the claim together with that satisfiability witness:
   `Closing.Input.CalleeEntryReady.entryClosurePapRefines` in their order.
 
 For every program, runtime, projection identifiers, module, code map, predicates `keep`, `tagged`
-and `shared`, room and closure applications. Claim level (1).
+and `shared`, room and closure applications. Compiler IR → C refinement.
 
 What the witness does not give: `ClosureHeapInitial` only shows that the caller conditions of the
 `…RefinesAt` claims (the counts `WithCounts 0` and `EmbeddedClosureHeapRelation`) are satisfiable,
@@ -231,7 +231,7 @@ include untagged in
 /--
 **A body at the inline-closure header that releases owned parameters, applies closures in front of
 its `cases` part or reads spine positions, calls no function and partially applies functions
-refines back to the callers that hold the counts and the closure blocks (claim level 1).**
+refines back to the callers that hold the counts and the closure blocks (compiler IR → C refinement).**
 
 `headerEntryClosureOwnedPapRefinesAt` for a body certified by `ClosureCasesReadyOn … paps applies
 [] false spines` at the last index `PointedClosureRelation` of its generated callee (`bodyReady`),
@@ -297,7 +297,7 @@ theorem Input.CalleeEntryReady.headerEntryClosureSpinesPapRefinesTo
 /--
 **A body at the inline-closure header that releases owned parameters before its `cases` part,
 calls no function and partially applies functions refines back to the callers that hold the counts
-and the closure blocks (claim level 1).**
+and the closure blocks (compiler IR → C refinement).**
 
 `headerEntryClosureOwnedPapRefines` with the claim `ModuleEntryClosureOwnedRefinesAt`: for an input
 with the entry facts `ready` and the body facts `body` at the inline-closure header, a body
@@ -447,7 +447,7 @@ include linked callees reads results memberCallees notExtern nodup
 
 /--
 **A body that applies closures refines back to the closure blocks, at the entry facts of the
-callee route (claim level 1).** `Input.CalleeEntryReady.entryClosurePapRefines` with the claim
+callee route (compiler IR → C refinement).** `Input.CalleeEntryReady.entryClosurePapRefines` with the claim
 `ModuleEntryClosureCountedRefinesAt`, at the same binders in the same order, so that certify states
 both from the same arguments: `Input.CalleeEntryReady.entryClosureCalleesRefinesAt` with no other
 declaration (`others = []`), so the body's closure map is `fun _ => none`. Its premise `pointers`

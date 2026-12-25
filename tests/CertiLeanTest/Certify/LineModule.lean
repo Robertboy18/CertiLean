@@ -13,7 +13,7 @@ The module route certifies `callByte`, `middleByte`, `chainByte`, `bothBytes`, `
 `keepByte` and `keptByte`, whose bodies call other functions of the C file, with the functions
 they reach as one module: `refines` is stated as `ModuleCallRefines` over the declarations of the
 module, from `Closing.moduleCallRefines`. For the results of an `Option` or a product type
-(`callByte`, `middleByte`, `chainByte`, `bothBytes`, `pickByte`), `total` is level (3) over
+(`callByte`, `middleByte`, `chainByte`, `bothBytes`, `pickByte`), `total` is total correctness over
 `Source.Claim.clightMemorySystem` in the runtime interface
 `GeneratedRuntime base program EndToEnd.dispatcherIds` for every `base` with
 `GeneratedRuntime.ExcludesOn base`, with the result read from the final memory
@@ -59,7 +59,7 @@ example :
       callByte.certified.function callByte.certified.declaration callByte.certified.code :=
   callByte.certified.refines
 
-/-- **Level (3) of `callByte` at its Lean definition, with the result read from the final memory,
+/-- **Total correctness of `callByte` at its Lean definition, with the result read from the final memory,
 in every generated runtime whose base `base` has no transition for a payload external
 function.** Every execution of the C function of `callByte` from a call on the byte `x` ends, and
 every outcome is a pointer to a constructor block with tag `1` whose field is `lean_box(x)`
@@ -120,7 +120,7 @@ def bothBytes (x y : UInt8) : Option UInt8 × Option UInt8 := (someByte x, someB
 #guard_msgs (drop warning, all) in
 certilean bothBytes
 
-/-- **Level (3) of `bothBytes`, a pair of options read from the final memory, in the dispatcher
+/-- **Total correctness of `bothBytes`, a pair of options read from the final memory, in the dispatcher
 runtime**, the instance of its statement in every generated runtime at the empty interface
 (`EndToEnd.excludesOn_empty`). -/
 example :=
@@ -158,7 +158,7 @@ def keptByte (x : UInt8) : UInt8 := keepByte x rfl
 #guard_msgs (drop warning, all) in
 certilean keptByte
 
-/-- **Level (3) of `keptByte` at its Lean definition, in every generated runtime.** -/
+/-- **Total correctness of `keptByte` at its Lean definition, in every generated runtime.** -/
 example (base : CertiLean.CompCert.V318.Concrete.Runtime.Interface) :=
   (keptByte.certified.total base :
     CertiLean.Source.Claim.TotalCorrect

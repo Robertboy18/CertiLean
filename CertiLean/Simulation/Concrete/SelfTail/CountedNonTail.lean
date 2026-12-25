@@ -47,7 +47,7 @@ variable {program : CheckedProgram} {runtime : Runtime.Interface}
 
 /--
 **The claim of a counted self tail recursive body with non-tail self calls, at a call table that
-maps the declaration's name to the generated function (claim level (1)).** A body of the
+maps the declaration's name to the generated function (compiler IR → C refinement).** A body of the
 generated function of `f` certified by `CountedShapedReadyWith … true` (its `body` arms may make
 self tail calls) for the module `[f.callee.declaration]` over `primitives` with the partial
 applications at its arity and the function map `functions` of its call table, which maps the

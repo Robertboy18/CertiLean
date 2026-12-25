@@ -31,7 +31,7 @@ members), whose bodies the kernel checks; the claim is one example of that theor
 persistent), and otherwise the result of the member `pairCons` on `a`, `l` and `l`, a call before
 its return. The claim at the room `0` does not hold of a body that increments, so its claim
 `keepOrCons.certified.owned_big` is `OwnedBigCallRefinesFromAtPrims 1 0`: the same claim from every
-caller world whose counts have room for one increment (`CountsReady 1`), a claim at level (1)
+caller world whose counts have room for one increment (`CountsReady 1`), a claim by compiler IR → C refinement
 under that premise. It is added by the front end from
 `Closing.Input.CalleeEntryReady.countedDropsOwnedBigCallRefinesFrom_linked`, a theorem for every
 program, at the room `1` of the increments of the body; the call of `pairCons` runs from the room

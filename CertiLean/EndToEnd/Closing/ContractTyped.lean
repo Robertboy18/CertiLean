@@ -22,7 +22,7 @@ fields shape. This module restates that premise over a type table (`ParametersOf
 * `HeaderContractTypedCallRefines` and `HeaderContractShapedCallRefines.typed`: the same at every
   entry world and entry heap of the contract route.
 
-Claim level: (1) under the entry premise of the contract route (the counts at headroom `0` and the
+Proof scope: (1) under the entry premise of the contract route (the counts at headroom `0` and the
 tie of the big-number ghost), that of the shaped claim. The typed claim is the shaped claim with
 its premise restated over a table, not a typing result: `table` and `types` are arbitrary.
 Certify's meta code makes them from the inductive types of the parameters with all their
@@ -119,7 +119,7 @@ def HeaderContractTypedCallRefines (program : CheckedProgram) (table : TypeTable
 when the type indices `types` of `table` cover `shapes` at the parameters of `declaration`
 (`TypeTable.Covers`), `HeaderContractShapedCallRefines` gives `HeaderContractTypedCallRefines`
 (`ShapedCallRefinesAt.ofTypes` at every entry world and entry heap): the shaped claim with its
-premise restated over `table`, at claim level (1), not a typing result, and vacuous at the empty
+premise restated over `table`, by compiler IR → C refinement, not a typing result, and vacuous at the empty
 table. -/
 theorem HeaderContractShapedCallRefines.typed {program : CheckedProgram} {shapes : ShapeContext}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}

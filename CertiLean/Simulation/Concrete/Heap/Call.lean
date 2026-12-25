@@ -34,7 +34,7 @@ carried through a call by `ClightCallRun`. This module adds them at both ends:
   that starts in the caller's `HeapBoundary` returns to the caller in the `HeapBoundary` at
   `finalHeadroom`.
 
-All results are operational refinement statements (claim level (1)).
+All results are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -97,7 +97,7 @@ premises at the call, the call of `function` with the continuation `stop` steps 
 returns the result value to `stop`, with the same conclusions on the final memory and world.
 Rebasing onto a caller frame gives `CountedClightCallRun` (`CountedClightCallReturn.callRun`), and
 onto every call continuation the returning state of `Source.Claim.clightRun`
-(`CountedClightCallReturn.returning`). Claim level (1).
+(`CountedClightCallReturn.returning`). Compiler IR → C refinement.
 -/
 def CountedClightCallReturn
     (program : CheckedProgram)
@@ -127,7 +127,7 @@ def CountedClightCallReturn
       finalAllocation.ValueRelation result resultValue ∧
       resultTyped result
 
-/-- **A top-level counted call returns to every caller frame (claim level (1)).** A
+/-- **A top-level counted call returns to every caller frame (compiler IR → C refinement).** A
 `CountedClightCallReturn` is a `CountedClightCallRun`, by `ClightSemantics.Steps.callReturn`. -/
 theorem CountedClightCallReturn.callRun
     {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -148,7 +148,7 @@ theorem CountedClightCallReturn.callRun
     steps.callReturn (some temporary) caller callerLocals callerTemps continuation, extension,
     frame, finalRelation, finalCounts, valueRelated, typed⟩
 
-/-- **A top-level counted call returns at every call continuation (claim level (1)).** Under the
+/-- **A top-level counted call returns at every call continuation (compiler IR → C refinement).** Under the
 premises of `CountedClightCallReturn` at the call, the call of `function` with a call continuation
 `continuation` (`stop` or a caller frame) steps to a state that returns the result value to
 `continuation.callContinuation`, which is the returning state of `Source.Claim.clightRun`, with a

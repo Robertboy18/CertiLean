@@ -21,7 +21,7 @@ such a body under `Config.lp64InlineClosure` as a module of its own (`Module.mem
 `BodyProfile.header`: it adds `inline_closure`, a `CalleeBodyReadyAt … true` theorem for the body at
 the header program and runtime, and `refines`, stated as `EndToEnd.ModuleEntryCountedRefinesAt` at
 the header program, runtime and projection identifiers and headroom 0
-(`Closing.moduleEntryCountedRefinesAt_linked`): claim level 1 with the premise `CountsReady 0` at
+(`Closing.moduleEntryCountedRefinesAt_linked`): compiler IR → C refinement with the premise `CountsReady 0` at
 the entry. `Step.value` also produces a `total` proof. `Window.start` retains only `refines`.
 
 `Step.value` is a copy of `ForInStep.value`, `Window.start` of `Subarray.start` (field 1 of three,

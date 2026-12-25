@@ -12,7 +12,7 @@ import CertiLean.Source.Program
 
 `check P W` decides whether every body of the recorded program `P` uses reference counts
 consistently, given the witness `W`. It is a decision procedure only: no theorem in this module
-says what an accepted program does at run time, and no level-3 claim and no `certify` route uses
+says what an accepted program does at run time, and no total correctness claim and no `certify` route uses
 `check`.
 
 The checker walks each body once and keeps, for every variable in scope, a `Var`: its `Kind`

@@ -150,7 +150,7 @@ def IntArithTablesCallees (input : Input) (members : List Input)
 /--
 **The members of a module with checked drops, the `Int` arithmetic of `lean.h`, ground statics and
 once reads refine from big arguments at the marked parameters, over the placed statics and the
-warm cells (claim level 1 under the contract scope and the contracts of
+warm cells (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.IntArith.family`).**
 
 The premises of `CalleeEntryReady.countedDropsIntArithTablesModuleCallRefines_linked`, with the
@@ -234,7 +234,7 @@ theorem CalleeEntryReady.countedMarkedIntArithTablesModuleCallRefines_linked
 /--
 **The members of a module with checked drops, the `Int` arithmetic of `lean.h`, ground statics and
 once reads refine from big arguments at the dropped parameters, over the placed statics and the
-warm cells (claim level 1 under the contract scope and the contracts of
+warm cells (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.IntArith.family`).**
 
 For an input whose `CalleeEntryReady` holds, links `links` of extern names with Clight functions, a

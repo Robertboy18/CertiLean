@@ -8,7 +8,7 @@ import CertiLean.Source.Claim.Represent
 import CertiLean.Source.ClaimExternal
 
 /-!
-# Representations in memory: instances and an allocating call at level 3
+# Representations in memory: instances and an allocating call with total correctness
 
 Instances of `Source.Claim.Represent`, `Source.Claim.MemRep` and their transport lemmas:
 
@@ -26,9 +26,9 @@ fields with `lean_ctor_set` and one `uint32` with `lean_ctor_set_uint32`:
   `lean_to_ctor` are closed under calls into themselves and into the payloads
   `lean_alloc_ctor` and `lean_ctor_set` of `GeneratedRuntime.Payload`
   (`externalCallsClosed_of_names`);
-* `mkPair32_totalCorrect`: level (3) of `mkPair32` at its Lean definition in
+* `mkPair32_totalCorrect`: total correctness of `mkPair32` at its Lean definition in
   `clightModel checked (dispatcher checked)`, with the result read back from the final memory
-  (`totalCorrect_of_externalCallsClosed_memory` with `externalsFunctional_dispatcher`); level (2)
+  (`totalCorrect_of_externalCallsClosed_memory` with `externalsFunctional_dispatcher`); partial correctness
   is `mkPair32_totalCorrect.partialCorrect`. The inputs `a` and `b` are below the small-`Nat`
   bound (`PairInput`).
 -/
@@ -84,7 +84,7 @@ theorem natPair_transports :
         natPair_ext) :=
   ctor_transports dispatcherIds (fun _ => 0) natPairFields natPair_ext
 
-/-! ## `mkPair32` at level 3 -/
+/-! ## `mkPair32` with total correctness -/
 
 /-- The small-`Nat` bound of the 64-bit runtime. -/
 abbrev bound : Nat := CertiLean.Runtime.smallNatBound CertiLean.RuntimeLimits.lean64
@@ -138,7 +138,7 @@ memory and continuation. -/
 def pairInputs : Inputs PairInput (ClightCall checked (dispatcher checked)) :=
   clightInputs checked (dispatcher checked) fun p => arguments p.1.1 p.2.1.1 p.2.2
 
-/-- **`mkPair32` at Lean's spec, `ReturnsCorrectly` (neither level 2 nor level 3).** Every call of
+/-- **`mkPair32` at Lean's spec, `ReturnsCorrectly` (neither partial correctness nor total correctness).** Every call of
 the C function of `mkPair32` (`pairInputs`) has a run in `clightModel checked (dispatcher checked)`
 that returns a value representing `mkPair32 a b z` in its final memory (`pairRep`), by
 `MkPair32.returns_dispatcher`. -/
@@ -174,7 +174,7 @@ def pairExternals : List String := ["lean_alloc_ctor", "lean_ctor_set"]
 
 /-- Each name of `pairNames` defines an internal function whose body calls only the functions of
 `pairExternals ++ pairNames` and whose parameters and locals avoid their names, by `kernel_rfl`
-(a helper for `pairClosed`, no claim level). -/
+(a helper for `pairClosed`, no compilation claim). -/
 theorem pairNames_check : namesClosedCheck checked pairExternals pairNames = true := by
   kernel_rfl
 
@@ -198,7 +198,7 @@ theorem ctorSet_fundef :
 /-- The functions named by `pairNames` are closed under calls into themselves and into the
 payloads of the generated runtime (`GeneratedRuntime.Payload`: `lean_alloc_ctor` and
 `lean_ctor_set`) in `clightModel checked (dispatcher checked)` with the Clight1 entry, by
-`externalCallsClosed_of_names`: the `ExternalCallsClosed` premise of level (3). -/
+`externalCallsClosed_of_names`: the `ExternalCallsClosed` premise of total correctness. -/
 theorem pairClosed :
     ClightSemantics.ExternalCallsClosed (clightModel checked (dispatcher checked))
       (Clight1FunctionEntry checked (dispatcher checked)) (NamedFunctions checked pairNames)
@@ -214,13 +214,13 @@ theorem pairClosed :
     cases hfundef
     exact ⟨_, _, _, _, rfl, .inr (.inr (.inl rfl))⟩
 
-/-- **Level (3) of `mkPair32` at Lean's spec, with an allocated result.** In
+/-- **Total correctness of `mkPair32` at Lean's spec, with an allocated result.** In
 `clightModel checked (dispatcher checked)` (the generated runtime over the empty interface), every
 execution of the C function of `mkPair32` from a call on `lean_box(a)`, `lean_box(b)` and `z`
 (`a` and `b` below the small-`Nat` bound) in any memory at a call continuation ends, and every
 outcome at which it ends is a pointer to a block representing `mkPair32 a b z` in the final memory
 (`pairRep`), by `totalCorrect_of_externalCallsClosed_memory` with `pairClosed`,
-`externalsFunctional_dispatcher` and `mkPair32_returnsCorrectly`. Level (2) is its
+`externalsFunctional_dispatcher` and `mkPair32_returnsCorrectly`. Partial correctness is its
 `partialCorrect`. -/
 theorem mkPair32_totalCorrect :
     TotalCorrect (clightMemorySystem checked (dispatcher checked) lowered.function)

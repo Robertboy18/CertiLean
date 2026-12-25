@@ -46,11 +46,11 @@ abbreviation `Model.rt`, which `simp`'s pattern matching does not see through.
 `decide`, and `validate_sound` turns it into closed runs (`closedCall`) at those inputs.
 
 `partialCorrect_of_semCall` turns such an equation for every represented input of a program
-accepted by the guard into level 2 of `Source.Claim` (`PartialCorrect` of `sourceRun`);
+accepted by the guard into partial correctness of `Source.Claim` (`PartialCorrect` of `sourceRun`);
 `value_partialCorrect_of_semCall` is its instance for `Claim.valueSpec` (arguments `enc a`, an
 injective result encoding `out`) and `uint32_partialCorrect_of_semCall` the one for
 `Model.uint32Spec`. Without the guard, `returnsCorrectly_of_semCall` and its two instances give
-the existential form `ReturnsCorrectly`. Neither is level 3, which is about the executions of a
+the existential form `ReturnsCorrectly`. Neither is total correctness, which is about the executions of a
 transition system (`Claim.StepSystem`); `sourceRun` is a big-step relation. Every statement here
 is about a program run on `Model.rt`. For a default-pipeline program `P`, they apply to its
 erasure `P.eraseRC`, and `Claim.PartialCorrect.ofEraseRC` and `Claim.ReturnsCorrectly.ofEraseRC`
@@ -481,7 +481,7 @@ theorem returnsCorrectly_of_semCall {P : Program} {f : Name} (σ : Spec rt)
   show State.locals s' v = State.locals x.state v
   rw [semCall_locals hcall]
 
-/-- **Level 2 at the source, from the semantic summaries.** If the guard accepts `P` and, for every
+/-- **Partial correctness at the source, from the semantic summaries.** If the guard accepts `P` and, for every
 represented input, the semantic summary of the call of `f` answers with a result that represents
 `σ.meaning a` at a post-state that extends the heap and satisfies `Inv`, then every closed run of
 `f` from a represented input `a` ends in an outcome that represents `σ.meaning a`. -/
@@ -510,7 +510,7 @@ theorem value_returnsCorrectly_of_semCall {A B : Type} (enc : A → List Value) 
   returnsCorrectly_of_semCall _ _ _ fun a s _ ⟨hvs, _⟩ hinv =>
     ⟨s, _, hvs ▸ h a s, rfl, Grow.refl s, hinv⟩
 
-/-- **Level 2 at the source for an injective result encoding.** If the guard accepts `P` and the
+/-- **Partial correctness at the source for an injective result encoding.** If the guard accepts `P` and the
 semantic summary of `f` on the arguments `enc a` returns `out (g a)` and keeps every state, `f` is
 partially correct for `g` with the representations of `valueSpec enc out g`. -/
 theorem value_partialCorrect_of_semCall {P : Program} (hP : Guard.check P = true) {A B : Type}
@@ -537,7 +537,7 @@ theorem uint32_returnsCorrectly_of_semCall {A : Type} (enc : A → List Value) (
   value_returnsCorrectly_of_semCall (out := fun b => .scalar (.uint32 b)) enc
     (fun _ _ h => by cases h; rfl) g h
 
-/-- **Level 2 at the source for a word function.** If the guard accepts `P` and the semantic
+/-- **Partial correctness at the source for a word function.** If the guard accepts `P` and the semantic
 summary of `f` on the arguments `enc a` returns `g a` as a `UInt32` scalar and keeps every state,
 `f` is partially correct for `g` with the representations of `Model.uint32Spec enc g`
 (`value_partialCorrect_of_semCall` for the encoding `.scalar (.uint32 b)`). -/

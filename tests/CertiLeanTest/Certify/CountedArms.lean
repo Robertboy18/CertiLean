@@ -15,7 +15,7 @@ returns or stores in one arm of a `cases` on a `Bool` parameter, so the nonpersi
 (`BodyModule.validate`, `counted = false`) rejects them; the counted route (`Counted.certify?`)
 certifies each by one kernel evaluation of `BodyModule.validateAt` at `counted = true`: it adds
 `body_ready`, a `CalleeBodyReadyAt … true` (`BodyModule.validateAt_sound`), and `refines`,
-stated as `EndToEnd.EntryCountedRefines` at headroom 0 (claim level 1 with the premise
+stated as `EndToEnd.EntryCountedRefines` at headroom 0 (compiler IR → C refinement with the premise
 `CountsReady 0` at the entry; stuck counts are accepted and the increments ask no room), and no
 `total`. `pickBorrowed` returns one of two borrowed parameters, `pairWhen` stores a borrowed
 parameter once or twice in a pair, and `someWhen` stores it in `some` in one arm and returns

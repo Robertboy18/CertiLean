@@ -164,7 +164,7 @@ def OnceTarget.cast {left right : CheckedProgram} (same : left = right)
 
 /--
 **A generated function whose body passes the run check beside statics and once cells refines it
-(claim level (1)).** When the body of `callee` passes `BodyProfile.checkRun` at the table
+(compiler IR → C refinement).** When the body of `callee` passes `BodyProfile.checkRun` at the table
 `statics.pointers`, the once targets `onces` and the run call targets `runCalls` against a witness
 from `headroom` with all its parameters owned and no borrowed local, the parameters have distinct
 names, no global of the table is a parameter or variable of `callee.lowered.function` (`notLocal`),

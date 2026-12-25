@@ -254,7 +254,7 @@ theorem CalleeEntryReady.groundConstructorObjects (ready : input.CalleeEntryRead
 /--
 **The body of a declaration that reads constructor statics refines under its closed calls at
 the initial memory of its program, from the source state that holds their constructor objects
-(claim level 1).**
+(compiler IR → C refinement).**
 
 For an input whose `CalleeEntryReady` holds, the facts `body` of its body, a table `pointers` of
 ground statics that passes `groundTableCheck` and is the table of the names `names` with the LP64

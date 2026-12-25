@@ -20,7 +20,7 @@ body may name the contracts of the registry and the Nat arithmetic of `lean.h` o
 compares `Nat`s through them refines. It is `Closing.Input.CalleeEntryReady.joinCallsRefinesOver`
 at the object-tag layer `Closing.Input.headerNatArithObjectTagLayer` and the primitive calls of
 `CalleeEntryReady.countedPrimitivesRefineAt` joined with
-`NatArithRun.callsRefineAt_selected_withCounts`. Claim level (1) under the contract scope and the
+`NatArithRun.callsRefineAt_selected_withCounts`. Compiler IR → C refinement under the contract scope and the
 contracts of `Contract.NatArith.family`, for every input, shape context, list of links,
 selections and body that the premises accept.
 `Closing.Input.CalleeEntryReady.joinNatArithDataRefines_linked` is its form at the `let` check
@@ -77,7 +77,7 @@ def headerNatArithObjectTagLayer (input : Input) (inline : input.inlineClosure =
 variable {input : Input} {shapes : ShapeContext}
 
 /--
-**The Nat arithmetic claim of a body with join points, object `cases` and calls (claim level 1
+**The Nat arithmetic claim of a body with join points, object `cases` and calls (compiler IR → C refinement
 under the contract scope and the contracts of `Contract.NatArith.family`).** For an input
 evaluated with the inline-closure header (`inline`) with the entry facts `CalleeEntryReady`, a
 list `links` of names and Clight functions with `Header.ExternLink` of each (`linked`), a contract

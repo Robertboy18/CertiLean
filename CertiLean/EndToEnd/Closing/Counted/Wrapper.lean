@@ -19,7 +19,7 @@ a `ReadyCallee` of the module `[g]` (`CalleeBodyReady`), whose counted simulatio
 (`CalleeBodyReadyAt.countedClightCallRun_zero`) takes the call of `g` as a counted run:
 
 * `CountedShapedModuleCallRefines program runtime projectionIds primitives shapes P function
-  declaration code` is the claim (claim level 1): `ShapedModuleCallRefines` with a
+  declaration code` is the claim (compiler IR → C refinement): `ShapedModuleCallRefines` with a
   `CountedClightCallRun` at headroom `0`; `CountedShapedCallRefines` is, by definition, its case
   `P = [declaration]`;
 * `CountedShapedCallRefines.countedCallsRefine`: the typed calls of the shaped closed calls of
@@ -125,7 +125,7 @@ theorem CountedShapedCallRefines.countedCallsRefine
         execution)
 
 /-- **A wrapper of a body with object `cases` and increments refines in the model of the closed
-calls of the wrapped body, with the counts (claim level 1).** Let `function` refine the body
+calls of the wrapped body, with the counts (compiler IR → C refinement).** Let `function` refine the body
 `code` of `g` from arguments with the parameter shapes `calleeShapes` with the counts
 (`CountedShapedCallRefines`), let `functions` map the name of `g` to `function` and no primitive
 call answer a name that `functions` maps, and let `ready` be a `ReadyCallee` of `declaration` for

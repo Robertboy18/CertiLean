@@ -24,7 +24,7 @@ declaration:
   generated callee of an input of the callee route or of the line route, whose four equations
   hold by `rfl`.
 
-The claim is `CountedShapedCallRefines` (claim level 1) of the input's Clight function, from typed
+The claim is `CountedShapedCallRefines` (compiler IR → C refinement) of the input's Clight function, from typed
 arguments with the parameter shapes of the shape context, from every caller memory with
 `CountsReady 0`.
 -/
@@ -45,7 +45,7 @@ namespace Closing
 namespace Input
 
 /--
-**The closing theorem of a call-free body with object `cases` and increments (claim level 1).**
+**The closing theorem of a call-free body with object `cases` and increments (compiler IR → C refinement).**
 For an input evaluated with the inline-closure header (`inline`), every generated callee over
 `input.headerProgram inline` and `input.headerRuntime inline` with the base context, declaration,
 body and lowering of the input, every shape context `shapes` and every witness `witness` that
@@ -82,7 +82,7 @@ theorem countedShapedCallRefines_of_validateCountedShaped (input : Input)
 
 /--
 **The closing theorem of a counted body with object `cases`, increments and self tail calls
-(claim level 1).** As `countedShapedCallRefines_of_validateCountedShaped`, for a self tail
+(compiler IR → C refinement).** As `countedShapedCallRefines_of_validateCountedShaped`, for a self tail
 recursive callee `f` whose witness passes `BodyModule.validateCountedShapedWith true` with the leaf
 check `setsGuarded true [] []` at the parameter shapes of the declaration under `signature`, in a
 module that passes `checkModule` and claims no result shape for the modeled externs

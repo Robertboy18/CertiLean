@@ -195,7 +195,7 @@ example :
       ordXor.certified.callee.CertiLean.Tactic.JoinPointTests.ordByte.input :=
   ordXor.certified.callee.CertiLean.Tactic.JoinPointTests.ordByte.ready
 
-/-- The total of the joined module route (level 3 at Clight, in `EndToEnd.dispatcher` only):
+/-- The total of the joined module route (Lean source → C correctness, in `EndToEnd.dispatcher` only):
 every execution of the Clight function of `ordXor` on the bytes of its arguments ends, with the
 image of `ordXor` on them in its final memory. -/
 example :

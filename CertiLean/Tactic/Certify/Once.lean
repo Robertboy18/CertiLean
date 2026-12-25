@@ -35,7 +35,7 @@ the IR type of each closed term, by `Closing.Input.CalleeEntryReady.onceCellsCal
 `Closing.Input.CalleeEntryReady.onceCellsLinkedCallRefines` at the header links, after the
 kernel's check `Closing.Input.onceCellsCheck` of the table. The claim covers every body of this
 shape, the family of all bodies whose nodes the validator takes with once reads at any position,
-next to calls of the linked functions of `lean.h`, and is level 1 under the premise
+next to calls of the linked functions of `lean.h`, and is compiler IR → C refinement under the premise
 `OnceStatics.Warm` of the caller world: the once cell of each closed term read is filled (its
 state word is 1) and its slot holds the value.
 At a body that also has nonpersistent increments, `bodyReady` certifies it at `counted = true`
@@ -43,14 +43,14 @@ At a body that also has nonpersistent increments, `bodyReady` certifies it at `c
 links of its header calls if it makes any, and `refinesClaim` states
 `EndToEnd.WarmCountedRefines` over the stored values of both tables (`EndToEnd.WarmCountedRefinesAt`
 at another runtime), by `Closing.Input.CalleeEntryReady.onceCellsCountedRefines`, after the
-kernel's check `Closing.Input.staticTableCheck` of the statics: level 1 under the premises
+kernel's check `Closing.Input.staticTableCheck` of the statics: compiler IR → C refinement under the premises
 `StaticValues.PlacedAt`, `OnceStatics.Warm` and `CountsReady 0` of the caller world.
 At a body that also reads ground statics (`Statics.staticReads`), `bodyReady` certifies it at the
 table of the statics too, and `refinesClaim` states `EndToEnd.WarmCallRefines` over the stored
 values of both tables (`StaticValues.storedWithCells`), by
 `Closing.Input.CalleeEntryReady.staticOnceCellsCallRefines` or
 `Closing.Input.CalleeEntryReady.staticOnceCellsLinkedCallRefines`, after the kernel's check
-`Closing.Input.groundTableCheck` of the statics: level 1 under the premises `StaticValues.Placed`
+`Closing.Input.groundTableCheck` of the statics: compiler IR → C refinement under the premises `StaticValues.Placed`
 and `OnceStatics.Warm` of the caller world. When a static is at a scalar IR type
 (`Statics.scalarValued`), it states the claim under `StaticValues.PlacedAt` at the context of the
 declaration instead, by `Closing.Input.CalleeEntryReady.staticOnceCellsCallRefinesAt` or
@@ -62,7 +62,7 @@ are cold or warm, `EndToEnd.OnceColdCallRefines` at the runtime `EndToEnd.onceCo
 `Closing.Input.CalleeEntryReady.onceColdReadsCallRefines` with the proofs of the kernel's check
 `Closing.Input.onceReadCheck` of each read (`readProofs`), their apartness by `decide`, the header
 links of the body and the body after the reads certified under `BodyProfile.onceCold`; it is
-level 1 under the premises `EndToEnd.OnceInitRefines` that the initializer of each read refines
+compiler IR → C refinement under the premises `EndToEnd.OnceInitRefines` that the initializer of each read refines
 its value at a value map `value`, which it quantifies. After it, `addInitialClaim` states the claim
 from the initial memory of the program, `EndToEnd.OnceInitialRefines`, with no premise on the
 caller world, by `EndToEnd.OnceColdCallRefines.initial_of_reads` with the kernel's check
@@ -736,7 +736,7 @@ def refinesDoc (ns f declaration : Name) (names : List Name) (linked : Bool := f
         else s!"over the once statics of the cells `{ns ++ `cells}` of the closed terms \
           {namesText names}",
         s!"`EndToEnd.WarmCountedRefines{if runtime?.isSome then "At" else ""}` at \
-        `StaticValues.storedWithCells`, level 1 under the premises `StaticValues.PlacedAt`, \
+        `StaticValues.storedWithCells`, compiler IR → C refinement under the premises `StaticValues.PlacedAt`, \
         `OnceStatics.Warm` and `CountsReady 0` of the caller world",
         "whose statics hold, at the chunks of their values, values related to them of the IR \
         types of their signatures (`StaticValues.PlacedAt`), whose once cells of these closed \
@@ -746,7 +746,7 @@ def refinesDoc (ns f declaration : Name) (names : List Name) (linked : Bool := f
     else if statics && scalar then
       (s!"over the ground statics `{ns ++ `statics}` and the once statics of the cells \
         `{ns ++ `cells}` of the closed terms {namesText names}",
-        "`EndToEnd.WarmCallRefines` at `StaticValues.storedWithCells`, level 1 under the \
+        "`EndToEnd.WarmCallRefines` at `StaticValues.storedWithCells`, compiler IR → C refinement under the \
         premises `StaticValues.PlacedAt` and `OnceStatics.Warm` of the caller world",
         "whose statics hold, at the chunks of their values, values related to them of the IR \
         types of their signatures (`StaticValues.PlacedAt`) and whose once cells of these closed \
@@ -755,7 +755,7 @@ def refinesDoc (ns f declaration : Name) (names : List Name) (linked : Bool := f
     else if statics then
       (s!"over the ground statics `{ns ++ `statics}` and the once statics of the cells \
         `{ns ++ `cells}` of the closed terms {namesText names}",
-        "`EndToEnd.WarmCallRefines` at `StaticValues.storedWithCells`, level 1 under the \
+        "`EndToEnd.WarmCallRefines` at `StaticValues.storedWithCells`, compiler IR → C refinement under the \
         premises `StaticValues.Placed` and `OnceStatics.Warm` of the caller world",
         "whose statics hold words related to their values (`StaticValues.Placed`) and whose once \
         cells of these closed terms are filled and whose slots hold target values related to \
@@ -763,7 +763,7 @@ def refinesDoc (ns f declaration : Name) (names : List Name) (linked : Bool := f
     else
       (s!"over the once statics of the cells `{ns ++ `cells}` of the closed terms \
         {namesText names}",
-        "`EndToEnd.OnceCallRefines`, level 1 under the premise `OnceStatics.Warm` of the caller \
+        "`EndToEnd.OnceCallRefines`, compiler IR → C refinement under the premise `OnceStatics.Warm` of the caller \
         world",
         "whose once cells of these closed terms are filled and whose slots hold target values \
         related to their values (`OnceStatics.Warm`)")
@@ -790,7 +790,7 @@ def refinesColdDoc (ns f declaration : Name) (names : List Name) (linked : Bool 
   s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
     LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with its calls closed, \
     over the once statics of the closed terms {namesText names}, from every caller world whose \
-    once cells of these closed terms are cold or warm (`EndToEnd.OnceColdCallRefines`, level 1 \
+    once cells of these closed terms are cold or warm (`EndToEnd.OnceColdCallRefines`, compiler IR → C refinement \
     under the premises `OnceStatics.ColdOrWarm` of the caller world and \
     `EndToEnd.OnceInitRefines` of each initializer): at every map of names to source \
     values whose value at each of these closed terms has its IR type (`GeneratedValueType`) and \
@@ -812,7 +812,7 @@ def refinesColdDoc (ns f declaration : Name) (names : List Name) (linked : Bool 
 def refinesInitialDoc (ns f declaration : Name) (names : List Name) : String :=
   s!"The cold claim `{ns ++ `refines_cold}` of the declaration `{declaration}` of `{f}` at the \
     initial memory of the program `{ns ++ `program}`, with no premise on the caller world \
-    (`EndToEnd.OnceInitialRefines`, level 1 under the premises `EndToEnd.OnceInitRefines` of \
+    (`EndToEnd.OnceInitialRefines`, compiler IR → C refinement under the premises `EndToEnd.OnceInitRefines` of \
     each initializer): at every map of names to source values whose value at each of the closed \
     terms {namesText names} has its IR type (`GeneratedValueType`) and every internal function \
     that the lowered program defines at the initializer of each, if that function takes no \
@@ -834,7 +834,7 @@ def refinesObjectColdDoc (ns f declaration name : Name) (linked : Bool := false)
     LCNF body `{ns ++ `code}` of the declaration `{declaration}` of `{f}` with its calls closed, \
     over the once cells of the source model of the caller world with the initializer of the \
     closed term `{name}`, from every caller world whose once cell of `{name}` is cold or warm \
-    (`EndToEnd.OnceCellsCallRefines`, level 1 under the premises `OnceStatics.ColdOrWarm` of \
+    (`EndToEnd.OnceCellsCallRefines`, compiler IR → C refinement under the premises `OnceStatics.ColdOrWarm` of \
     the caller world and `EndToEnd.ObjectInitRefines` of the initializer): at every map of \
     names to source values whose value at `{name}` is an object of its IR type \
     (`GeneratedValueType`), every internal function that the lowered program defines at the \

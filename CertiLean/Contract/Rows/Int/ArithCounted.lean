@@ -346,7 +346,7 @@ variable {input : Input}
 
 /--
 **The body of a declaration with count steps, calls of the `Int` arithmetic of `lean.h` and calls
-of `Int.ofNat` refines under the counts and the tie (claim level 1 under the contract scope and
+of `Int.ofNat` refines under the counts and the tie (compiler IR → C refinement under the contract scope and
 the contracts of `Contract.IntArith.family`).**
 
 For every selection `intSelected` of `Int.ofNat` whose slice is in `input.program` when selected
@@ -397,7 +397,7 @@ theorem CalleeEntryReady.countedIntArithCallRefines_withInt (ready : input.Calle
 
 /--
 **The body of a declaration with count steps and calls of the `Int` arithmetic of `lean.h`
-refines under the counts and the tie (claim level 1 under the contract scope and the contracts of
+refines under the counts and the tie (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.IntArith.family`).**
 
 For every list `arithSelected` of kinds, the remainders included, whose program facts are in

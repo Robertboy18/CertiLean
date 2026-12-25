@@ -27,7 +27,7 @@ keeps its runtime `ContractLayer.extend runtime ghost`.
 * `Closing.Input.contractFunctionsNat`: the function map of the contract route
   (`Closing.Input.contractFunctionsTied`) and at the other names the Clight1 bodies of the
   selected kinds at the LP64 identifiers (`NatArithRun.selectedFunctions`).
-* `Closing.Input.CalleeEntryReady.natArithCallRefines_linked` (claim level 1 under the contract
+* `Closing.Input.CalleeEntryReady.natArithCallRefines_linked` (compiler IR → C refinement under the contract
   scope and the contracts of `Contract.NatArith.family`): for every list `natSelected` of kinds
   whose slices are in the program (`NatArithRun.Slice`), if the body is certified over the
   generated callee at `natArithRuntime` and the map `contractFunctionsNat` at every entry world and
@@ -120,7 +120,7 @@ def contractFunctionsNat (links : List (Name × Clight.Function)) (selection : C
 
 /--
 **The body of a declaration refines under its closed calls and the contracts, the Nat arithmetic
-of `lean.h` included (claim level 1 under the contract scope and the contracts of
+of `lean.h` included (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.NatArith.family`), at every base runtime.**
 
 The premises of `contractCallRefines_linked` at a base runtime `base` with the adapted
@@ -181,7 +181,7 @@ theorem CalleeEntryReady.natArithCallRefinesOver_linked (ready : input.CalleeEnt
           (by cases kind <;> decide +kernel) d member)
     (bodyReady entry entryHeap) line
 
-/-- **`NatArithCallRefines` (claim level 1 under the contract scope and the contracts of
+/-- **`NatArithCallRefines` (compiler IR → C refinement under the contract scope and the contracts of
 `Contract.NatArith.family`).** `natArithCallRefinesOver_linked` at the runtime of the closed
 theorems `dispatcher input.program`, whose `lean_is_scalar` layer is
 `dataRuntimeIncludes_dispatcher`, and `dispatcherIds`, with the body certified at

@@ -42,7 +42,7 @@ The counts are those of the source heap, so no floor on them is assumed: no `Cou
 headroom set `(· = 0)` with signatures of cost `0` is the knot of the counts without room
 (`CountsReady 0`), where a full count saturates to `RefCount.stuck`.
 
-All results are operational refinement statements (claim level (1)).
+All results are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -150,7 +150,7 @@ abbrev CountedBody (program : CheckedProgram) (runtime : Runtime.Interface)
   CountedBodyOn program runtime projectionIds primitives (fun _ => True) signature
 
 /--
-**A body with a counted simulation at the fact `True` is a counted body (claim level 1).**
+**A body with a counted simulation at the fact `True` is a counted body (compiler IR → C refinement).**
 
 When, for every result and final body state and every headroom of `headrooms` with
 `HeadroomFits (headroom + signature.cost)`, the body `signature.callee.code`
@@ -185,7 +185,7 @@ theorem CountedBodyOn.of_countedReturnRecursive
     trivial execution
 
 /--
-**A body with a counted simulation at the fact `True` is a counted body (claim level 1).**
+**A body with a counted simulation at the fact `True` is a counted body (compiler IR → C refinement).**
 
 `CountedBodyOn.of_countedReturnRecursive` at every headroom: when, for every result and final body
 state and every headroom with `HeadroomFits (headroom + signature.cost)`, the body
@@ -266,7 +266,7 @@ abbrev CountedBodies (program : CheckedProgram) (runtime : Runtime.Interface)
     Prop :=
   CountedBodiesOn program runtime projectionIds primitives P (fun _ => True) signatures
 
-/-- **The module without signatures has counted bodies (claim level 1).** Every module over every
+/-- **The module without signatures has counted bodies (compiler IR → C refinement).** Every module over every
 primitive set is `CountedBodies` for the empty signature map. -/
 theorem CountedBodies.empty (program : CheckedProgram) (runtime : Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (primitives : Runtime.Primitives)
@@ -277,7 +277,7 @@ theorem CountedBodies.empty (program : CheckedProgram) (runtime : Runtime.Interf
   body := fun _ _ _ _ _ signature_eq => nomatch signature_eq
 
 /--
-**The knot of counted calls without floors (claim level 1).**
+**The knot of counted calls without floors (compiler IR → C refinement).**
 
 For a module `P` over `primitives` with counted bodies at the headrooms `headrooms` for
 `signatures` (`CountedBodiesOn`), every closed call of `P` over `primitives.call`
@@ -348,7 +348,7 @@ theorem CountedBodiesOn.countedCallReturns
       bodies.body R closed calls _ signature signature_eq typed bindingWithCall execution⟩
 
 /--
-**The closed calls of a module with counted bodies are counted calls (claim level 1).**
+**The closed calls of a module with counted bodies are counted calls (compiler IR → C refinement).**
 
 `CountedBodiesOn.countedCallReturns` at every caller frame (`CountedClightCallReturn.callRun`):
 the closed calls of `P` over `primitives.call` are `CountedCallsOn … headrooms` for `signatures`.
@@ -426,7 +426,7 @@ include program runtime primitives projectionIds directContext lowered functionC
     resultRelation functions signatures declaration next headroom fact nextFact
 
 /--
-**The counted call `let` of a callee with a signature (claim level 1).**
+**The counted call `let` of a callee with a signature (compiler IR → C refinement).**
 
 `countedCallLetRecursive` (`Heap/CallLet.lean`) for the `CallLet` `call` of a name that
 `signatures` maps to `signature`, that is not a self tail call (`notTail`), with the generated
@@ -486,7 +486,7 @@ theorem countedSignatureLetRecursiveOn
     (fun holds _ evaluation => transport holds evaluation) nextRecursive
 
 /--
-**The counted call `let` of a callee with a signature (claim level 1).**
+**The counted call `let` of a callee with a signature (compiler IR → C refinement).**
 
 `countedSignatureLetRecursiveOn` at every headroom: for the `CallLet` `call` of a name that
 `signatures` maps to `signature`, not a self tail call, with the generated function of the

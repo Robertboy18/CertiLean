@@ -66,7 +66,7 @@ import CertiLeanExamples.Source.Pick
 
 The rows below state, for each of the constructors of Lean 4.35's impure LCNF syntax that the
 environment lists (`Coverage.impureConstructors`: 14 of `LetValue`, 13 of `Code`), the general
-results that cover it, the claim level they reach and the open obligation. Every cited
+results that cover it, the proof scope they cover and the open obligation. Every cited
 declaration is a `` ``name `` literal, so this module does not elaborate once one is renamed or
 deleted, and `Coverage.run` fails when Lean adds, removes or reorders an impure constructor.
 
@@ -369,14 +369,14 @@ def letValueRows : List Row := [
       calls in `CalleeBodyReady` are open; the calls of the header-table externs run on Clight \
       (`Header.callsRefine_prim`), and the line route (since hdr 99f43f46) and the module route \
       (since hdr 5759656d) link them into the generated program (`Header.HeaderLink`, \
-      `LineCalleeReady.callRefines_linked`, `moduleCallRefines_linked`), at level (1) only; the \
+      `LineCalleeReady.callRefines_linked`, `moduleCallRefines_linked`), by compiler IR → C refinement only; the \
       counted call `let` of a counted callee (`CountedCallRunReady.call`, \
       `countedCalleeLetRecursive`, `CertiLean/Simulation/Concrete/Heap/Call/Let.lean:1032`) runs \
       in the closed-call semantics \
       of the module; the closed calls of a counted module, whose declarations may call each \
       other, are counted call runs that keep the caller's `HeapBoundary` \
       (`CountedModule.countedCallRuns`, `CountedModule.heapBoundary_of_closedCall`); the call \
-      route of `certify` states level (3), without `f.certified.refines`, for a generated body \
+      route of `certify` states total correctness, without `f.certified.refines`, for a generated body \
       whose calls are of functions of the C file that it certifies first \
       (`Tactic.Certify.certifyCalls`, `CertiLean/Tactic/Certify/Call/Route.lean:782`); no \
       `certilean` fragment. " ++ ownershipOpen },
@@ -401,7 +401,7 @@ def letValueRows : List Row := [
       (`CalleeBodyReadyWith.countedReturnRecursive`, \
       `CertiLean/Simulation/Concrete/Heap/Counted/Steps.lean:1066`), which gives \
       `EntryCountedRefines` at headroom 0 (`CalleeEntryReady.entryCountedRefines`, \
-      `CertiLean/EndToEnd/Closing/Counted.lean:262`): level (1) under the entry premise \
+      `CertiLean/EndToEnd/Closing/Counted.lean:262`): compiler IR → C refinement under the entry premise \
       `CountsReady 0`; the generated callee of a body that creates partial applications has the \
       partial-application readiness of its Clight model \
       (`Closing.Input.partialApplicationsReadyAt`). On the compiler's body of `addTo`, whose \
@@ -899,7 +899,7 @@ def codeRows : List Row := [
       `CertiLean/EndToEnd/Closing/Counted.lean:262`, \
       through `CalleeBodyReadyAt.countedClightCallRun_zero`, \
       `CertiLean/Simulation/Concrete/Body/Counted/Validate.lean:292`): \
-      level 1 under the entry premise `CountsReady 0`, reported with the \
+      compiler IR → C refinement under the entry premise `CountsReady 0`, reported with the \
       fragment `counted`, for primitive calls and the calls of header rows over the links of the \
       callee route (`Header.countedCallsRefine_links`). A `CountedBodyReady` body at the zero floor, a run of \
       increments that begins a body certified by `CalleeBodyReady`, is such a body \
@@ -931,7 +931,7 @@ def codeRows : List Row := [
       A step by any \
       `n ≤ LEAN_RC_INC_MAX` for every count and result relation: `exists_incrementStep`. At the \
       source, \
-      `Source.EraseRC` treats `inc`, `dec` and `del` as ghost (level (2) of the erasure, \
+      `Source.EraseRC` treats `inc`, `dec` and `del` as ghost (partial correctness of the erasure, \
       `Claim.PartialCorrect.ofEraseRC`, and the existential form, \
       `Claim.ReturnsCorrectly.ofEraseRC`), not composed with these steps. The ownership \
       checker's acceptance of an `inc` that is not persistent, of a variable whose kind takes a \
@@ -1112,13 +1112,13 @@ construct in a callee body (`BodyReadyWith`,
 `counted = true` and `apply` asks `applies = true`, whose case `applies = false`, `cells = []` is `CalleeBodyReadyAt` and whose case `counted = false`,
 `pointers = []`, `cells = []` is `CalleeBodyReady`; `ShapedBodyReady`,
 `Body/Shaped.lean`; `CountedBodyReady`, `Body/Counted.lean`);
-*Framed step* is the framed recursive lemma it uses; *Other located steps* are general level (1)
+*Framed step* is the framed recursive lemma it uses; *Other located steps* are general compiler IR → C refinement
 results for the construct that are not yet part of `CalleeBodyReady`; *`certilean`
 fragment* lists the fragments of `lake exe certify` whose certified bodies may contain the
-construct. Claim levels (counted separately): (1) operational refinement
-of the impure LCNF by its Clight function on `Concrete.clightModel`; (2) partial correctness
-against a specification; (3) total correctness against the Lean definition, which is level (2) for
-the Lean definition and termination over a transition system (`Source.Claim`). At Clight, level (3)
+construct. Compiler IR → C checks operational refinement
+of the impure LCNF by its Clight function on `Concrete.clightModel`. Separate properties include partial correctness
+against a specification and total correctness against the Lean definition, which is partial correctness for
+the Lean definition and termination over a transition system (`Source.Claim`). At Clight, total correctness
 holds for functions with a call-free body (`Source.Claim.totalCorrect_of_callFree`), with instances
 for the nine `EndToEnd.Examples` functions `identity` to `mixed`, and for the Clight1 bodies of the
 {functions} `lean.h` functions registered by `@[header_row]` ({rows} rows; `Tactic.Header.totalCorrect_of_computes`),
@@ -1156,7 +1156,7 @@ the runtime interface `EndToEnd.dispatcher` of the program only, not for every r
 scalar parameters, and with scalar results or, read from the final memory, `Option` and product
 results (`Tactic.Certify.moduleObjectTotalTheorem?`, whose only external calls are
 `lean_alloc_ctor` and `lean_ctor_set` of the generated runtime); it takes no other calls of
-external functions and no parameter in memory. Across reference-count calls the level (3) of `keepOpt`
+external functions and no parameter in memory. Across reference-count calls the total correctness of `keepOpt`
 and `firstExport` (`tests/CertiLeanTest/Source/ClaimExternal.lean`) reads the returned object in
 the memory of the call, not in the final memory (`keepOpt_totalCorrect_callMemory`,
 `firstExport_totalCorrect_callMemory`). The

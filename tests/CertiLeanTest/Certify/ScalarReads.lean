@@ -14,7 +14,7 @@ arm for `allow` reads the `Bool` field with a scalar field read (`sproj`), and `
 `cases` whose arm for `sized` reads the `USize` field with a `size_t` field read (`uproj`). The
 shaped route (`Tactic.Certify.Shaped`) takes a candidate whose arms start with such reads
 (`Candidate.scalarReads`), evaluates it under `Config.lp64InlineClosure`, and certifies it at
-claim level 1 (`ScalarShapedCallRefines`, with the premises `ParametersShaped`, `ParametersClaimed`
+compiler IR → C refinement (`ScalarShapedCallRefines`, with the premises `ParametersShaped`, `ParametersClaimed`
 and `ScalarHeapReady` at the entry) by
 `Closing.Input.scalarShapedCallRefines_of_validateScalarShaped`, one kernel evaluation of
 `BodyModule.validateScalarShaped` on the witness of the body. The functions are examples: the

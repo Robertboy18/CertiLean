@@ -461,7 +461,7 @@ The runtime scope of these theorems is one of two:
 * at every runtime interface, when the route takes no node at the dispatcher. When the
   derivation of a callee fails, the route adds the residual `f.certified.residual`, the statement
   of its `Computes` theorem, and proves the theorem by `closeResidual?`, or rejects in
-  G (residual) with the residual open. `f.certified.total` is level (3) at Clight
+  G (residual) with the residual open. `f.certified.total` is Lean source → C correctness
   (`Calls.silentTotal`): `totalCorrect_of_computes_silent` from `f.certified.computes` at the
   runtime interface with no external call (`Concrete.Runtime.Interface.silent`), for every
   runtime interface;
@@ -470,7 +470,7 @@ The runtime scope of these theorems is one of two:
   `Int` comparisons, `lean_dec` on a tagged scalar), whose theorems hold at a runtime that
   includes the adapted `lean_is_scalar`. A callee whose derivation fails rejects (a residual is a
   theorem at every runtime interface, which the callers at the dispatcher do not take), and
-  `f.certified.total` is level (3) at Clight at the dispatcher of the program
+  `f.certified.total` is Lean source → C correctness at the dispatcher of the program
   (`Calls.dispatcherTotal`, over the functions that the Clight function of `f` reaches and the
   big-number externals they call);
 * with `contracts`, when a lowered body calls `lean_nat_to_int` (`Calls.natToIntContractNode?`,
@@ -669,7 +669,7 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
             mkAppN (mkConst target.computes levels) (target.erased.push runtime)
       let value ← mkLambdaFVars target.erased value
       let type ← inferType value
-      let doc := if dispatcher then s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
+      let doc := if dispatcher then s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over \
         `Source.Claim.clightSystem`) at the dispatcher of `{programName}` \
         (`EndToEnd.dispatcher`): every execution of `clightSystem {programName} (dispatcher \
         {programName})` on the Clight function of `{f}` from a call on the Clight values of the \
@@ -678,7 +678,7 @@ def callsTotalOf (spent : IO.Ref (Nat × Array StepCost)) (f : Name) (configName
         From `{ns ++ `computes}` at the dispatcher, by \
         `Tactic.Header.totalCorrect_of_computes_calledExternalsCheck` over the functions that \
         the Clight function of `{f}` reaches and the externals they call \
-        (`Calls.dispatcherTotal`)." else s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over \
+        (`Calls.dispatcherTotal`)." else s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over \
         `Source.Claim.clightSystem`): for every runtime interface `runtime`, every execution of \
         `clightSystem {programName} runtime` on the Clight function of `{f}` from a call on the \
         Clight values of the scalars of the arguments `a` of `{f}` with a call continuation, \

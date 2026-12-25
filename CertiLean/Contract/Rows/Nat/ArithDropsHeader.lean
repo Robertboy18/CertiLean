@@ -25,7 +25,7 @@ generated-main projection identifiers, the runtime of the header claims of the N
   `CountedDropsContractModuleCallRefinesOver` at that base runtime and those identifiers.
 
 `Closing.Input.CalleeEntryReady.countedDropsNatArithModuleCallRefinesOver_linked` states the claim
-(claim level 1 under the contract scope) at that base runtime, whose `lean_is_scalar` layer is
+(compiler IR → C refinement under the contract scope) at that base runtime, whose `lean_is_scalar` layer is
 `EndToEnd.headerNatArith_isScalar`, at the names `bigResultNames` of the module
 (`bigResultMembers_sound`, `bigResultNames_members`), for every module and every program.
 -/

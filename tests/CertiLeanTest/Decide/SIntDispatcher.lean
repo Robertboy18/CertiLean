@@ -22,7 +22,7 @@ with `lean_int64_to_int`, and it declares the large branches `lean_int8_of_big_i
 `lean_int32_of_big_int` of the `ofNat` conversions (`ToClight.intBigKinds`,
 `ToClight.intBigDefinitions`, `EmitC.OfNatClight.intBigExternal`; both in
 `ToClight.signedDefinitions`), big-number functions of `lean.h` that the dispatcher has no
-call of (`EndToEnd.bignumName`). The roots are certified at level (3) at the dispatcher of their
+call of (`EndToEnd.bignumName`). The roots are certified with total correctness at the dispatcher of their
 programs on the call route (`Tactic.Certify.Calls.dispatcherNodes`): the `Computes` theorem of each
 root applies `Tactic.Header.IntArith.computes_intOfNat_small` at each call of `lean_intN_of_nat`,
 `Tactic.Header.IntArith.computes_intToInt` at each call of `lean_intN_to_int` and
@@ -61,7 +61,7 @@ theorem int32_max_le : Int16.maxValue.toInt ≤ Int32.maxValue.toInt := by certi
 #guard_msgs in
 #print axioms int32_max_le
 
--- The proof of each goal uses the level-(3) claim of its root at the dispatcher, whose `Computes`
+-- The proof of each goal uses the total correctness claim of its root at the dispatcher, whose `Computes`
 -- theorem applies the rows of `lean_intN_of_nat` and `lean_intN_to_int` and that of the
 -- comparison, with call targets in the inline-closure header.
 run_meta do

@@ -177,7 +177,7 @@ theorem closedCallsRefineAt_contractCellFunctions
 
 /--
 **The contract claim of a counted self tail recursive body with object `cases`, at the
-inline-closure header (claim level 1 under the contract scope).**
+inline-closure header (compiler IR → C refinement under the contract scope).**
 
 For an input evaluated with the inline-closure header (`inline`), whose module passes
 `checkModule` at the shape signature `signature` (`moduleChecked`) and claims no result shape for the modeled externs (`primResults`): if for every entry world and

@@ -15,15 +15,15 @@ of `Shape`: each is a `let` of a constructor with no runtime field and the index
 `BodyReadyWith.scalarConstructor` covers, so each is certified. The result types of `unitOf`,
 `tokenOf` (a structure without fields), `unitDefault` (`Inhabited Unit`) and the constant
 `unitConst` have one value, and their `total` returns `lean_box(0)`, the tagged `0` of
-`Source.Claim.MemRep.nat` (level 3 in every runtime interface,
+`Source.Claim.MemRep.nat` (total correctness in every runtime interface,
 `Tactic.Certify.calleeNatTotalTheorem?`), with `returnsValue`; those of `noWords`, `natLE`, `dotOf`,
 the constant `dotConst` and `claimOf` (a structure whose only field is a proposition, with the two
 values `⟨True⟩` and `⟨False⟩`) have several, and these have no `total`. `noWord` and `someByte`
-return an `Option`, and their `total` reads it from the final memory (level 3 in `GeneratedRuntime
+return an `Option`, and their `total` reads it from the final memory (total correctness in `GeneratedRuntime
 base` for every `base` with `GeneratedRuntime.ExcludesOn base`,
 `Tactic.Certify.calleeGeneratedTotal?`). `byteIf` and `noneAndSome` return `none`, or a pair with
 `none`, next to a call of `someByte`: the module route takes them, and their `total` reads the
-result from the final memory, where `none` is `lean_box(0)` (level 3 in the same runtimes, from the
+result from the final memory, where `none` is `lean_box(0)` (total correctness in the same runtimes, from the
 refinement of the module there, `Tactic.Certify.moduleGeneratedTotal?`). `blankOf` returns the third
 constructor of `Shape`, whose C code is `lean_box(2)`; `stepDone` returns the third constructor of
 `Step`, the shape of `Std.IterStep.done`, and `plausibleDone` the same in a subtype, the shape of

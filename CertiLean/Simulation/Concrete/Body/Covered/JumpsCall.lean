@@ -105,7 +105,7 @@ open CertiLean.CompCert.V318.Concrete.Laws in
 open CertiLean.Simulation.Concrete.Heap in
 /--
 **The top-level counted call of a callee whose body jumps to its join points, under a further
-entry premise (claim level (1)), for all programs.** For a callee with the premises `facts` whose
+entry premise (compiler IR → C refinement), for all programs.** For a callee with the premises `facts` whose
 body `callee.code` is `CoveredJumpsReadyAt … resetCalls scalarReads ownedAt roomAt JoinEnv.empty`
 from `headroom` at `fact` (`ready`), and a further entry premise `extra` that survives the steps
 outside the covered bodies at every target locals and root (`keeps`), gives `ScalarHeapReady` when
@@ -468,7 +468,7 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A body that jumps to its join points returns at the top level on placed arguments under a
-further entry premise (claim level 1, all programs).** For a callee `top` of a covered module with
+further entry premise (compiler IR → C refinement, all programs).** For a callee `top` of a covered module with
 the premises `facts`, whose body is `CoveredJumpsReadyAt … resetCalls scalarReads ownedAt roomAt
 JoinEnv.empty` at the primitives whose calls are the closed calls of `P`, at the covered fact of
 its owned parameters and `extra` in the empty frame from `cost` to no headroom (`ready`), and a

@@ -46,7 +46,7 @@ run of `body`, entered with arguments of the parameter types of `declaration` bo
 in `clightModel program runtime`, at the projection identifiers `projectionIds`, the code map
 `code` and `headroom`, from the arguments of the parameters that are not void
 (`nonvoidEntries`), from `state` to `Source.Model.leave state bodyState` with `result`, which
-has the generated type of the result type of `declaration`. Claim level (1).
+has the generated type of the result type of `declaration`. Compiler IR → C refinement.
 -/
 def EntryClosureCountedRefines (program : CheckedProgram) (runtime : Concrete.Runtime.Interface)
     (projectionIds : ProjectionHeaderClight.Identifiers) (function : Clight.Function)

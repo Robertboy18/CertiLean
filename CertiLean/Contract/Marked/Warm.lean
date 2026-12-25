@@ -35,7 +35,7 @@ every program, state and run (not one example), at a marking `marks` of the call
   module with checked drops, ground statics and once reads that passes `markedWarmModule` refine
   from big arguments at the marked parameters, over the placed statics and the warm cells.
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -303,7 +303,7 @@ def TablesCallees (input : Input) (members : List Input) (links : List (Name × 
 
 /--
 **The members of a module with checked drops, ground statics and once reads refine from big
-arguments at the marked parameters, over the placed statics and the warm cells (claim level 1
+arguments at the marked parameters, over the placed statics and the warm cells (compiler IR → C refinement
 under the contract scope).**
 
 The premises of `CalleeEntryReady.countedDropsTablesModuleCallRefines_linked`, with the test

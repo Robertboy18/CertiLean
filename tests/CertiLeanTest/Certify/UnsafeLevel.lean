@@ -9,12 +9,12 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # Tests for `unsafe` definitions
 
-Level (1) relates the C code of a declaration to its impure LCNF, however the declaration is
+Compiler IR → C refinement relates the C code of a declaration to its impure LCNF, however the declaration is
 defined, so the record phase takes an `unsafe` definition like any other, and `noTotalReason?`
-leaves it without level 3: no theorem can name an unsafe constant.
+leaves it without total correctness: no theorem can name an unsafe constant.
 
 * `bump`, `keep`, `attachAll` and the constructor `Tag.anonymous._override` of a type with a
-  computed field are certified at level (1), without level 3;
+  computed field are certified by compiler IR → C refinement, without total correctness;
 * `addressOf` stays rejected: its body calls the extern `ptrAddrUnsafe`, which has no step.
 -/
 
@@ -48,7 +48,7 @@ with
 /-- The address of the array object. -/
 unsafe def addressOf (xs : Array Nat) : USize := ptrAddrUnsafe xs
 
-/-- The verdict of `certifyDeclaration f`: the fragment and the reason of no level 3, or the
+/-- The verdict of `certifyDeclaration f`: the fragment and the reason of no total correctness, or the
 rejection. The environment is restored after it. -/
 def verdictText (f : Lean.Name) : Lean.Elab.Command.CommandElabM Unit := do
   let saved ← Lean.getEnv
@@ -59,28 +59,28 @@ def verdictText (f : Lean.Name) : Lean.Elab.Command.CommandElabM Unit := do
       Lean.logInfo m!"{certified.fragment}: {certified.totalReason?.getD "a total"}"
   | .error rejection => Lean.logInfo m!"{rejection.phase}: {rejection.reason}"
 
--- `bump` is certified at level (1), with no level 3: it is unsafe.
+-- `bump` is certified by compiler IR → C refinement, with no total correctness: it is unsafe.
 /--
 info: line: no level 3: unsafe: CertiLeanTest.Certify.UnsafeLevel.bump is an unsafe definition, which no theorem can name; its C code matches its impure LCNF only
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictText ``bump
 
--- `keep` is certified at level (1) on the counted route, which states no total.
+-- `keep` is certified by compiler IR → C refinement on the counted route, which states no total.
 /--
 info: counted: the counted route states no total; CertiLeanTest.Certify.UnsafeLevel.keep.certified.refines has the premise CountsReady 0 at the entry: for every object of the source heap, of any kind, the m_rc word at byte 0 of its block encodes its count, a stuck count (RefCount.stuck) by a word of the drop band, and the word is a writable int32 location; no room for increments is asked. The claim is about one thread: the semantics has no interleaving, so updates of a shared count by other threads are not modeled
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictText ``keep
 
--- `attachAll` is certified at level (1) on the counted route, its erased parameters included.
+-- `attachAll` is certified by compiler IR → C refinement on the counted route, its erased parameters included.
 /--
 info: counted: the counted route states no total; CertiLeanTest.Certify.UnsafeLevel.attachAll.certified.refines has the premise CountsReady 0 at the entry: for every object of the source heap, of any kind, the m_rc word at byte 0 of its block encodes its count, a stuck count (RefCount.stuck) by a word of the drop band, and the word is a writable int32 location; no room for increments is asked. The claim is about one thread: the semantics has no interleaving, so updates of a shared count by other threads are not modeled
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictText ``attachAll
 
--- The unsafe constructor of a computed-field type is certified at level (1).
+-- The unsafe constructor of a computed-field type is certified by compiler IR → C refinement.
 /--
 info: line: no level 3: unsafe: CertiLeanTest.Certify.UnsafeLevel.Tag.anonymous._override is an unsafe definition, which no theorem can name; its C code matches its impure LCNF only
 -/

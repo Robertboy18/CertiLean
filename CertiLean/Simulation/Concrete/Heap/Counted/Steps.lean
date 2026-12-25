@@ -81,7 +81,7 @@ certified bodies and whose other members come with their refinements:
   functions take (`CountedCallsRefineEntries`). The `ReadySignaturesAt` theorems of the same names
   are their cases without given members.
 
-All results are operational refinement statements (claim level (1)).
+All results are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -1266,7 +1266,7 @@ def GivenCountedAt (program : CheckedProgram) (runtime : Runtime.Interface)
           function d body headroom
 
 /--
-**Closed calls that refine from their entries give the members (claim level 1).**
+**Closed calls that refine from their entries give the members (compiler IR → C refinement).**
 
 When the typed closed calls of the module `P` over `primitives.call`, whose names are distinct
 (`nodup`), are `CountedCallsRefineEntries` at `headroom` for `functions` (`refines`, which
@@ -1346,7 +1346,7 @@ without a signature and with a void parameter may have a C function that takes f
 than the call has, so a primitive run of it from all the arguments is not a run from the arguments
 that the C function takes.
 
-A definition of the interface, no claim level.
+A definition of the interface, no compilation claim.
 -/
 structure CertifiedSignaturesAt
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -1584,7 +1584,7 @@ theorem exists_of_chosen
     fun d mem none_eq isChosen => named d (mem_chosen.2 ⟨mem, isChosen⟩) none_eq⟩
 
 /--
-**Counted calls at the signatures give `CountedCallsRefine` (claim level 1).**
+**Counted calls at the signatures give `CountedCallsRefine` (compiler IR → C refinement).**
 
 For certified signatures (`CertifiedSignaturesAt`) whose other declarations of `P` that `functions`
 maps refine with counts at `headroom` (`given`, `GivenCountedAt`), and a call relation `R` of
@@ -1651,7 +1651,7 @@ theorem countedCallsRefine_of_countedCallsOn
               (Nat.le_refl _)⟩
 
 /--
-**Counted calls at the signatures give `CountedCallsRefineEntries` (claim level 1).**
+**Counted calls at the signatures give `CountedCallsRefineEntries` (compiler IR → C refinement).**
 
 `countedCallsRefine_of_countedCallsOn` from the arguments that the C functions take: a call of
 the name of a signature is a counted run of its callee from the entries of the arguments at the
@@ -1718,7 +1718,7 @@ theorem countedCallsRefineEntries_of_countedCallsOn
                 (Nat.le_refl _)⟩⟩
 
 /--
-**A module with certified signatures has counted bodies (claim level 1).**
+**A module with certified signatures has counted bodies (compiler IR → C refinement).**
 
 For certified signatures (`CertifiedSignaturesAt … counted`) whose other declarations of `P` that
 `functions` maps refine with counts at every headroom of `headrooms` (`given`), the module `P` over
@@ -1777,7 +1777,7 @@ theorem countedBodiesOn
 
 /--
 **The closed calls of a module of certified and given members refine with counts (claim
-level 1).**
+compiler IR → C refinement).**
 
 For certified signatures (`CertifiedSignaturesAt … counted`) whose other declarations of `P` that
 `functions` maps refine with counts at `headroom` under the closed calls (`given`,
@@ -1808,7 +1808,7 @@ theorem countedCallsRefine
 
 /--
 **The closed calls of a module of certified and given members refine from their entries (claim
-level 1).**
+compiler IR → C refinement).**
 
 `countedCallsRefine` from the arguments that the C functions take: for certified signatures whose
 other mapped declarations of `P` refine with counts at `headroom` (`given`), the typed closed calls
@@ -1934,7 +1934,7 @@ theorem exists_of_callees
     fun allowed => ⟨true, keeps allowed, fun d mem _ => guarded allowed d mem⟩
 
 /--
-**Ready signatures leave no member to give (no claim level).**
+**Ready signatures leave no member to give (no compilation claim).**
 
 For ready signatures (`ReadySignaturesAt`), `functions` maps no declaration of `P` with a body and
 no signature (`unmapped`), so `GivenCountedAt` holds at every headroom: the knot of
@@ -1951,7 +1951,7 @@ theorem givenCountedAt
     cases lookup
 
 /--
-**Counted calls at the signatures give `CountedCallsRefine` (claim level 1).**
+**Counted calls at the signatures give `CountedCallsRefine` (compiler IR → C refinement).**
 
 `CertifiedSignaturesAt.countedCallsRefine_of_countedCallsOn` for ready signatures
 (`ReadySignaturesAt`), which leave no member to give (`givenCountedAt`): for a call relation `R` of
@@ -1978,7 +1978,7 @@ theorem countedCallsRefine_of_countedCallsOn
     (readies.givenCountedAt headroom) closed calls admitted fits
 
 /--
-**Counted calls at the signatures give `CountedCallsRefineEntries` (claim level 1).**
+**Counted calls at the signatures give `CountedCallsRefineEntries` (compiler IR → C refinement).**
 
 `CertifiedSignaturesAt.countedCallsRefineEntries_of_countedCallsOn` for ready signatures
 (`givenCountedAt`), when the primitive calls at the names of declarations of `P` are at
@@ -2004,7 +2004,7 @@ theorem countedCallsRefineEntries_of_countedCallsOn
     (readies.givenCountedAt headroom) admitted fits closed calls
 
 /--
-**A module with ready signatures has counted bodies (claim level 1).**
+**A module with ready signatures has counted bodies (compiler IR → C refinement).**
 
 `CertifiedSignaturesAt.countedBodiesOn` for ready signatures (`givenCountedAt`): the module `P`
 over `primitives` has counted bodies at every headroom set `headrooms` for `signatures`
@@ -2023,7 +2023,7 @@ theorem countedBodiesOn
     (fun headroom _ => readies.givenCountedAt headroom) atZero
 
 /--
-**The closed calls of a module with ready signatures refine with counts (claim level 1).**
+**The closed calls of a module with ready signatures refine with counts (compiler IR → C refinement).**
 
 `CertifiedSignaturesAt.countedCallsRefine` for ready signatures (`givenCountedAt`): the typed
 closed calls of `P` over `primitives.call` (`Source.closedCall`) are `CountedCallsRefine` at every
@@ -2044,7 +2044,7 @@ theorem countedCallsRefine
     atZero
 
 /--
-**The closed calls of a module with ready signatures refine from their entries (claim level 1).**
+**The closed calls of a module with ready signatures refine from their entries (compiler IR → C refinement).**
 
 `CertifiedSignaturesAt.countedCallsRefineEntries` for ready signatures (`givenCountedAt`): the
 typed closed calls of `P` over `primitives.call` are `CountedCallsRefineEntries` at every headroom

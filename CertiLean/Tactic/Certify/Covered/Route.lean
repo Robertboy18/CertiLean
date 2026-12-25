@@ -485,14 +485,14 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
         checked against the inline-closure header refines the impure LCNF body of `{context.f}`, \
         a call of `{bodies[1]!.1}`, which begins with object `cases`, in the module of the \
         declarations of its members: `CoveredCasesEntryRefines` at cost {costs bodies.head!.1} \
-        (claim level 1, from `Closing.Input.coveredCasesWrapperRefines`, one kernel evaluation \
+        (compiler IR → C refinement, from `Closing.Input.coveredCasesWrapperRefines`, one kernel evaluation \
         of `checkCoveredCases` on the callee and one of `checkCoveredBody` per other member), \
         with the premise {casesPremise}."
       else if cases then
       s!"The Clight function `{ns ++ `function}` of the program of the C file of `{context.f}` \
         checked against the inline-closure header refines the impure LCNF body of `{context.f}`, \
         which begins with object `cases`, in the module of the declarations of its members: \
-        `CoveredCasesEntryRefines` at cost {costs bodies.head!.1} (claim level 1, from \
+        `CoveredCasesEntryRefines` at cost {costs bodies.head!.1} (compiler IR → C refinement, from \
         `Closing.Input.coveredCasesEntryRefines` or `coveredCasesMembersRefines`, one kernel \
         evaluation of `checkCoveredCases` and one of `checkCoveredBody` per other member), \
         with the premise {casesPremise}."
@@ -501,7 +501,7 @@ def certify? (hooks : Module.Hooks) (context : Module.Context) (refinesName : Na
         checked against the inline-closure header refines the impure LCNF body of `{context.f}` \
         in the module of the declarations of its members `{ns ++ `callee}`s: a counted signature \
         with the declaration, the Clight function and cost {costs bodies.head!.1} at which \
-        `CoveredEntryRefines` holds (claim level 1, from `Closing.Input.coveredEntryRefines`, one \
+        `CoveredEntryRefines` holds (compiler IR → C refinement, from `Closing.Input.coveredEntryRefines`, one \
         kernel evaluation of `checkCoveredBody` per member), with the premise {premise}."
     return some { cost := costs bodies.head!.1,
                   theorems := #[(inlineName, inlineHeartbeats)] ++ memberCosts ++

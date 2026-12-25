@@ -8,16 +8,16 @@ import CertiLean.EndToEnd.CalleeEntry
 import CertiLean.Source.Claim.ClosedCall
 
 /-!
-# Level 3 at Clight for calls on scalar arguments
+# Lean source → C correctness for calls on scalar arguments
 
-The closed-call route to level 3 (`Source.Claim.ClosedCall`) for a call of a Clight function on
+The closed-call route to total correctness (`Source.Claim.ClosedCall`) for a call of a Clight function on
 the Clight values of scalars, entered from the empty source state, with a scalar result:
 
 * `totalCorrect_of_scalarCallRuns`: let the Clight function be in a set closed under calls into
   itself and into external functions with functional calls, and let the Clight values of the
   scalars `enc a` be fixed by the casts to its parameter types. If for every `a` the source call
   on `enc a` from the empty state has a `ClightCallRun` of the function with the result
-  `res (f a)`, then level 3 holds over `clightSystem` for the inputs `clightCallInputs` on
+  `res (f a)`, then total correctness holds over `clightSystem` for the inputs `clightCallInputs` on
   `(enc a).map scalarValue` and the outputs `clightOutputs` on `scalarValue ∘ res`. The source
   call is entered from every Clight call, in the entry world of its memory
   (`AllocationStateRelation.ofEmptyHeap`), and a returned value related to a scalar is the
@@ -28,12 +28,12 @@ the Clight values of scalars, entered from the empty source state, with a scalar
   `closeCallsSummaries_sound`: a call that the closed summaries of `P` over them
   (`Readback.closedSummaries`) answer at some fuel is a call of
   `(Model.prims.closeCalls P).call`, when the bodies of `P` have lexically scoped join points;
-* `totalCorrect_of_closedSummaries`: the same level 3 as `totalCorrect_of_scalarCallRuns`, from
+* `totalCorrect_of_closedSummaries`: the same total correctness as `totalCorrect_of_scalarCallRuns`, from
   `CallsRefine` for the calls of `Model.prims.closeCalls P`, the function of `name`, the closed
   set of Clight functions, the parameter types and casts of the scalar arguments, and the readback
   equation: for every `a`, the closed summaries of `P` answer the call of `name` on `enc a` from
   the empty state with the result `res (f a)`;
-* `totalCorrect_of_closedBody`: the same level 3 from the refinement of the body of one
+* `totalCorrect_of_closedBody`: the same total correctness from the refinement of the body of one
   declaration of `P` under the closed calls of `P` (as `lower_refines` gives for each declaration
   of a module and `ModuleCallRefines` states), the closed set of Clight functions, the parameter
   types and casts of the scalar arguments, and the readback equation of the declaration: for every
@@ -56,7 +56,7 @@ open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC
 open CertiLean.EndToEnd (scalarValue valueRelation_scalarValue argumentsRelation_scalars)
 
-/-- **Level 3 at Clight for calls on related arguments, from call runs.** Let the set `S` of
+/-- **Lean source → C correctness for calls on related arguments, from call runs.** Let the set `S` of
 Clight functions be closed under calls into itself and into the external functions of `E`
 (`ClightSemantics.ExternalCallsClosed`) with functional external calls, `function` be in `S`,
 every world relate the source arguments `source a` to the Clight arguments `clight a`
@@ -105,7 +105,7 @@ theorem totalCorrect_of_relatedCallRuns {A B : Type} {program : CheckedProgram}
         · intro _ _ _ _ _ _ related
           exact related.representation.target_unique (valueRelation_scalarValue _ _))
 
-/-- **Level 3 at Clight for scalar calls, from call runs.** Let the set `S` of Clight functions be
+/-- **Lean source → C correctness for scalar calls, from call runs.** Let the set `S` of Clight functions be
 closed under calls into itself and into the external functions of `E`
 (`ClightSemantics.ExternalCallsClosed`) with functional external calls, `function` be in `S`, and
 the Clight values of the scalars `enc a` be fixed, in every memory, by the casts to the parameter
@@ -201,7 +201,7 @@ theorem closeCallsSummaries_sound {P : List (Decl .impure)}
     (fun d hd body hv => Guard.scopedOk_sound [] body (joinsScoped d hd body hv))
     n name arguments state finalState result answered
 
-/-- **Level 3 at Clight for scalar calls of a closed module, from a readback equation.** Let the
+/-- **Lean source → C correctness for scalar calls of a closed module, from a readback equation.** Let the
 typed calls of `Model.prims.closeCalls P` refine over `functions` (`CallsRefine`, for example by
 `callsRefine_closeCalls`), `functions` map `name` to `function`, the set `S` of Clight functions be
 closed under calls into itself and into the external functions of `E` with functional external
@@ -302,7 +302,7 @@ theorem callRun_of_closedBody {program : CheckedProgram}
     (Guard.scopedOk_sound [] code (joinsScoped declaration mem code value))
     (Readback.JoinsRealize.nil _ _ _) hdenote
 
-/-- **Level 3 at Clight for a body of a closed module on related arguments, from its
+/-- **Lean source → C correctness for a body of a closed module on related arguments, from its
 refinement.** Let every terminating run of the body `code` in the model of
 `Model.prims.closeCalls P`, entered from a state `state` on arguments of the parameter types of
 `declaration` bound in the frame `Model.enter state`, be a `ClightCallRun` of `function` from
@@ -363,7 +363,7 @@ theorem totalCorrect_of_closedBody_related {A B : Type} {program : CheckedProgra
       let ⟨finalState, run⟩ := callRun_of_closedBody refines mem value joinsScoped (typed a) answered
       ⟨finalState, _, run⟩
 
-/-- **Level 3 at Clight for a scalar body of a closed module, from its refinement.** Let every
+/-- **Lean source → C correctness for a scalar body of a closed module, from its refinement.** Let every
 terminating run of the body `code` in the model of `Model.prims.closeCalls P`, entered from a
 state `state` on arguments of the parameter types of `declaration` bound in the frame
 `Model.enter state`, be a `ClightCallRun` of `function` from `state` to

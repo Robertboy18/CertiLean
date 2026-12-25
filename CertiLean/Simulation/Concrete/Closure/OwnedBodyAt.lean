@@ -39,7 +39,7 @@ namespace ClosureOwnedBodyReady
 
 /--
 **The counted call of a generated function that releases owned parameters before it applies
-closures, to the closure blocks (claim level (1)).**
+closures, to the closure blocks (compiler IR → C refinement).**
 
 Under the premises of `closureCountedRecursiveAt` (`refined` and `entries` at the counts and the
 closure heap relation at `code`, `codePointers` at every function), when the body `callee.code` is

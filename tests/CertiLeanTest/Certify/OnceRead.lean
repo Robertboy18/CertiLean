@@ -35,7 +35,7 @@ the validator's node `once i`, `BodyModule.checkOnceRead`, checks the read again
 of the module, built by `Closing.Input.onceTarget` from the slot, cell and initializer globals of
 the closed term in the lowered program) and states and proves `f.certified.refines : ∀ value, (∀
 entry ∈ f.certified.cells, GeneratedValueType (value entry.1) entry.2.1) → EndToEnd.OnceCallRefines
-...` (`Closing.Input.CalleeEntryReady.onceCellsCallRefines`): claim level 1 under the premise that
+...` (`Closing.Input.CalleeEntryReady.onceCellsCallRefines`): compiler IR → C refinement under the premise that
 the once cells read are warm (`OnceStatics.Warm` of the caller world: the once cell of each closed
 term holds the state 1 and its slot a target value related to `value` at it, the pointer to the
 object for a heap object). It takes `onceLong`, a `syntax` command with a binder identifier and
@@ -79,7 +79,7 @@ body calls `pairBig`: the warm module route takes the module of both, with the c
 statics and once cells (`f.certified.tables_statics`, `f.certified.tables_cells`). It takes `staticAndClosed`, whose body reads the ground static `sevens` and a closed integer:
 `f.certified.body_ready` is certified at the ground statics `f.certified.statics` and the cells
 `f.certified.cells`, and `f.certified.refines` states `EndToEnd.WarmCallRefines` over the stored values
-of both tables (`StaticValues.storedWithCells`), level 1 under the premises that the caller world
+of both tables (`StaticValues.storedWithCells`), compiler IR → C refinement under the premises that the caller world
 places the statics (`StaticValues.Placed`) and that the once cells read are warm
 (`OnceStatics.Warm`; `Closing.Input.CalleeEntryReady.staticOnceCellsCallRefines`). It takes
 `paren`, with the text of `Std.Format.paren` (Init.Data.Format.Basic), whose body reads two ground

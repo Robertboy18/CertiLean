@@ -20,7 +20,7 @@ import CertiLean.Source.Claim.AllTables
 * `TableCallsRefineAt.of_undefined`: the calls of a table refine with no call in a program that does
   not define its C functions; `definesAny` is the test of the definitions that the kernel evaluates.
 
-Claim level: none by itself. Each statement holds for every program and every caller.
+Proof scope: none by itself. Each statement holds for every program and every caller.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

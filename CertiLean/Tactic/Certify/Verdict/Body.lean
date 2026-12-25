@@ -151,7 +151,7 @@ def bodyReady (stated : Stated) (contractModuleAttempt? : Option (Except String 
           -- its `dec` wrapper, and the body passes `ContractLine.check`. The body is then
           -- searched again under `BodyProfile.contract` over
           -- `Closing.Input.contractFunctionsTied` with the comparisons as call targets, at every
-          -- entry world and entry heap, and `refines` states `ContractCallRefines` (level 1 under
+          -- entry world and entry heap, and `refines` states `ContractCallRefines` (compiler IR → C refinement under
           -- the contract scope), at `ContractLine.check []`. When a hole calls `Int.ofNat` and the
           -- lowered file defines `lean_nat_to_int` (`Calls.natToIntNode?`), its calls are call
           -- targets too (`contractFunctionsTied` at `intSelected := true`). At once reads

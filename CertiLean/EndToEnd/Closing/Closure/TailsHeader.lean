@@ -15,7 +15,7 @@ import CertiLean.EndToEnd.Closing.Closure.Owned
   allowed) with no tagged and no shared parameter, at closures and room 0, an instance of
   `moduleEntryClosureSpinesRefinesTo_tailsExits`.
 
-Claim level (1), for every program, runtime and code map.
+Compiler IR → C refinement, for every program, runtime and code map.
 -/
 
 namespace CertiLean.EndToEnd
@@ -100,7 +100,7 @@ theorem Input.CalleeEntryReady.headerPathRuns
 
 /--
 **A self tail body at the inline-closure header, certified by the closure cases, refines under the
-closed calls of its module (claim level 1).**
+closed calls of its module (compiler IR → C refinement).**
 
 `moduleEntryClosureSpinesRefinesTo_tailsExits` at room 0 for an input with the entry facts `ready`
 and the body facts `body` evaluated with the inline-closure header (`inline`), at the program

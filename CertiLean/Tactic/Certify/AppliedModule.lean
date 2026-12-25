@@ -420,7 +420,7 @@ def certifyApplied (hooks : Module.Hooks) (context : Context) (increments : Nat)
         declaration of `{context.f}`, whose module applies closures, with the calls of the module \
         closed, from every caller whose memory has the counts, stuck counts accepted, and the \
         closure blocks of the source heap, with no room asked for the {increments} nonpersistent \
-        increment(s) of the bodies of the module (claim level 1 with the premises {premiseText}): \
+        increment(s) of the bodies of the module (compiler IR → C refinement with the premises {premiseText}): \
         in the model of the top-half primitives with the closure applications \
         `{if derived?.isSome then "MatchedApplyClosure (nestedCalls … call depth)" else
           "MatchedApplyClosure call"}`, every terminating run of the body entered with arguments \

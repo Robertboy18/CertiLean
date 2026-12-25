@@ -40,7 +40,7 @@ The `example` gives the premises `closed`, `calls`, `callsShaped` and `letSound`
 `scalarHeapShapedCallRunAt` values at the primitives of the source model, the linked header
 externs and the `let` check `ScalarPrefix.readCheck`. All results
 hold for every program, runtime, primitive set, call relation, `let` check, shape context and
-body (claim level 1).
+body (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -195,7 +195,7 @@ extend the simulation of its continuation under every join environment that exte
 `JoinDataStep.premisedStep` at one continuation and Clight tail). Along a prefix `StepPrefix` from
 `code` to `rest` (`spine`), the simulation of `rest` under every join environment that extends
 `env` (`restRecursive`) gives that of `code`, at the same root frame, invariant, continuations,
-result relation, Clight tail, lexical root and list of entry premises. Claim level (1), for every
+result relation, Clight tail, lexical root and list of entry premises. Compiler IR → C refinement, for every
 program, body, step predicate and prefix.
 -/
 theorem StepPrefix.recursive
@@ -278,7 +278,7 @@ good`: `StepPrefix.recursive` runs the prefix under `good :: extra`, and the res
 `ObjectCasesPremised.of_objectTag`, the calls `JoinCallStep.stepRecursiveAt`, the projections and
 unboxes `JoinDataStep.premisedStep`, the `other` `let`s `otherStep` and the returns
 `LocatedRecursiveWith.returnLocal_at`. At the empty prefix (`StepPrefix.done`), no further
-premises and `pre := good` it is the `ClightCallRunAt good` of the callee. Claim level (1), for
+premises and `pre := good` it is the `ClightCallRunAt good` of the callee. Compiler IR → C refinement, for
 every program, runtime with the layer, primitive set, call relation, entry premise with those laws,
 caller premise, `let` check, step predicate, shape context and body with such a prefix.
 -/
@@ -522,7 +522,7 @@ scalar areas of the heap.** `JoinedCallee.shapedCallRunAt` at `good := ScalarHea
 are `ScalarHeapReady.joinLaws`, with the
 scalar and `size_t` field reads of `ScalarPrefix.readCheck` as the class `other`
 (`ScalarPrefix.premisedReadStep`, at the generated-main definitions, composite environment and
-scalar getters of the program and little-endian primitives). Claim level (1), for every program,
+scalar getters of the program and little-endian primitives). Compiler IR → C refinement, for every program,
 runtime with the object-tag layer, primitive set, call relation, `let` check, shape context and
 body.
 -/
@@ -900,7 +900,7 @@ theorem JoinedCallee.shapedRefinesAt
 
 /--
 **A callee with join points, object `cases`, calls and field reads refines in the model of its
-closed calls from every caller memory with `ScalarHeapReady` (claim level 1).** Let `callee` be a
+closed calls from every caller memory with `ScalarHeapReady` (compiler IR → C refinement).** Let `callee` be a
 callee as in `JoinedCallee.scalarHeapShapedCallRunAt` for the module `[callee.declaration]`, and
 let every `let` that `letCheck` accepts be a call `let` of that module over `functions` at
 `primitives` with the partial applications at its arity (`JoinCallStep`), a projection or unbox

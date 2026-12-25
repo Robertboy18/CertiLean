@@ -34,14 +34,14 @@ open CertiLean.EndToEnd.FirstExport
 open CertiLeanTest.Heap.Run CertiLeanTest.Heap.CallRun CertiLeanTest.Heap.ModuleCallRec
 
 /-- The closed calls of the counted module are counted call runs of the signature of
-`firstExport` (claim level 1). -/
+`firstExport` (compiler IR → C refinement). -/
 theorem firstExport_moduleCallRuns (primitives : CertiLean.Runtime.Primitives) :
     CountedCallRuns checked (CertiLean.EndToEnd.dispatcher checked)
       Program.GeneratedMainInlineHeader.identifiers.projection (closedPrimitives primitives)
       (fun _ => some firstExportSignature) :=
   (firstExport_countedModule primitives).countedCallRuns
 
-/-- The pair argument has the parameter type of `firstExport` (a helper, no claim level). -/
+/-- The pair argument has the parameter type of `firstExport` (a helper, no compilation claim). -/
 theorem callerArguments_typed :
     ParametersTyped
       (firstExportCallee (CertiLean.EndToEnd.dispatcher checked)).declaration.params.toList
@@ -59,7 +59,7 @@ theorem callerArguments_meets :
   cases argument
   exact ⟨sharedPair, 2, rfl, rfl, show entryFloor (uniqFVarId 1) ≤ 2 by rw [entryFloor_pId]; decide⟩
 
-/-- **A counted call of a counted module (claim level 1).** The closed call of `firstExport` on
+/-- **A counted call of a counted module (compiler IR → C refinement).** The closed call of `firstExport` on
 the pair from `callerState` keeps the caller's reads and is the counted call of its generated
 function to the caller's locals with the heap of `releasedState`, from headroom 15 to 14. -/
 theorem firstExport_moduleCallRun (primitives : CertiLean.Runtime.Primitives) :
@@ -78,7 +78,7 @@ theorem firstExport_moduleCallRun (primitives : CertiLean.Runtime.Primitives) :
       callerArguments_typed callerArguments_meets (module_call primitives).1
   ⟨reads, run 14⟩
 
-/-- **A counted call of a counted module at the top level (claim level 1).** The closed call of
+/-- **A counted call of a counted module at the top level (compiler IR → C refinement).** The closed call of
 `firstExport` on the pair from `callerState` keeps the caller's reads and is the counted top-level
 call of its generated function, from `.calling` at the stop continuation to `.returning` at the
 stop continuation with the heap of `releasedState`, from headroom 15 to 14

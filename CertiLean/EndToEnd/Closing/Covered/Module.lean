@@ -13,7 +13,7 @@ import CertiLean.EndToEnd.Body.CoveredProfile
 # Covered signatures and the covered claim of a module of inputs
 
 * `CoveredEntryRefines`: the claim of the covered route for a name of a module at a counted
-  signature (claim level 1): called on arguments placed by a heap image whose owned arguments
+  signature (compiler IR → C refinement): called on arguments placed by a heap image whose owned arguments
   share no object, the generated function returns a value related to the result of every closed
   call of the name (the conclusion of `CoveredModule.returning_of_imageArguments`);
   `CoveredModule.coveredEntryRefines` gives it at every signature of a covered module.
@@ -53,7 +53,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
         runtimeBoundary LP64ClightContext.context runtimeHeader main}
     {program : CheckedProgram} {runtime : Runtime.Interface}
 
-/-- **The claim of the covered route (claim level 1).** For the name `name` of the module `P` over
+/-- **The claim of the covered route (compiler IR → C refinement).** For the name `name` of the module `P` over
 `primitives` at the counted signature `signature`: for arguments placed by a heap image
 (`ImageArguments`) of the parameter types, whose owned arguments share no object with each other
 or with the object fields of the image (`ImageUnshared`), cast to the parameter types of the

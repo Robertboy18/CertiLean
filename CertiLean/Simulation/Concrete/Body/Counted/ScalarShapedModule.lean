@@ -19,7 +19,7 @@ a run of the body under the closed calls of `P` is a run under their calls on sh
 (`CountedScalarShapedReadyAt.countedRecursive`) takes those calls when they are counted runs:
 
 * `CountedScalarShapedModuleCallRefines … shapes P function declaration code`: the claim (claim
-  level 1) of `CountedScalarShapedCallRefines` in the model of the closed calls of the module `P`;
+  compiler IR → C refinement) of `CountedScalarShapedCallRefines` in the model of the closed calls of the module `P`;
 * `CountedScalarShapedReady.moduleCallRefines_of_calls`: the claim of a certified body whose calls
   on shaped arguments are counted runs at headroom `0`, from all the arguments and from the
   arguments that the C functions take (the call knot on shaped arguments,
@@ -95,7 +95,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 
 /--
 **A counted body with object `cases` and scalar field reads whose calls on shaped arguments are
-counted runs refines under the closed calls of its module (claim level 1).** Let the bodies of the
+counted runs refines under the closed calls of its module (compiler IR → C refinement).** Let the bodies of the
 module `P` pass `codeShapeOk` under `signature` (`module`), with the concrete literal, boxing,
 decrement and deletion relations of `primitives` with the partial applications at the arities of
 `P`, shaped primitive calls (`primitiveCalls`) and steps that keep counted objects counted

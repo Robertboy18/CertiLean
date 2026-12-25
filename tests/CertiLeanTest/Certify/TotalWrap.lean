@@ -9,7 +9,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # Tests for `f.certified.total` over structures with one scalar field, and `Option` results
 
-`certilean` states `f.certified.total`, level (3) at Clight, for a body whose parameters or
+`certilean` states `f.certified.total`, Lean source → C correctness, for a body whose parameters or
 result are structures with one field of a scalar type, not a proof: the structure is the scalar
 of its field (`Tactic.Certify.LeanScalar.wrap`), which is how the compiler represents it, and the
 injectivity of its Clight value is that of its field under `congrArg` of the constructor and
@@ -20,7 +20,7 @@ structure eta.
   with one `UInt32` field, as the result and as the parameter): the call-free total;
 * `addI8` (a call of the `lean.h` function `lean_int8_add` on two `Int8`s): the total of the call
   route;
-* `mkTagged` (a structure `Tagged` with a `UInt32` field and a proof field): level (1) and no total,
+* `mkTagged` (a structure `Tagged` with a `UInt32` field and a proof field): compiler IR → C refinement and no total,
   since `Tagged` is not a scalar (`Float.Model` and `Float32.Model` are such structures).
 
 On the callee route, a function whose result is an `Option` or a product of tagged scalars has the
@@ -34,7 +34,7 @@ function (`GeneratedRuntime.ExcludesOn base`), `EndToEnd.dispatcher` among them
 * `someWord` (an `Option UInt32`, as `EndToEnd.WrapOf.wrap`) and `someChar` (an `Option Char`):
   the total, whose C function calls `lean_box_uint32` to box the field, a payload of the
   generated runtime (`GeneratedRuntime.Payload`) that returns `lean_box(v)` in the same memory;
-* `someLong` (an `Option UInt64`): level (1) and no total, since `lean_box_uint64` allocates a
+* `someLong` (an `Option UInt64`): compiler IR → C refinement and no total, since `lean_box_uint64` allocates a
   box and `UInt64` has no encoding of `Tactic.Certify.resultEncoding?`.
 -/
 
@@ -49,7 +49,7 @@ def toI8 (x : UInt8) : Int8 := x.toInt8
 #guard_msgs (drop warning, all) in
 certilean toI8
 
-/-- Level 3 at Clight for `toI8`: in every runtime interface, every execution of a call of its
+/-- Lean source → C correctness for `toI8`: in every runtime interface, every execution of a call of its
 Clight function on the byte `x` with a call continuation ends, and it returns the byte of the bits
 of `toI8 x`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -103,7 +103,7 @@ def wordOf (w : W) : UInt32 := w.v
 #guard_msgs (drop warning, all) in
 certilean wordOf
 
-/-- Level 3 at Clight for `wordOf`: in every runtime interface, every execution of a call of its
+/-- Lean source → C correctness for `wordOf`: in every runtime interface, every execution of a call of its
 Clight function on the field of `w` ends, and it returns `w.v`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
     TotalCorrect (clightSystem wordOf.certified.program runtime wordOf.certified.function)
@@ -123,7 +123,7 @@ def addI8 (a b : Int8) : Int8 := a + b
 #guard_msgs (drop warning, all) in
 certilean addI8
 
-/-- Level 3 at Clight for `addI8`, by the call route: in every runtime interface, every execution
+/-- Lean source → C correctness for `addI8`, by the call route: in every runtime interface, every execution
 of a call of its Clight function on the bytes of the bits of `a` and `b` ends, and it returns the
 byte of the bits of `a + b`. -/
 example (runtime : CompCert.V318.Concrete.Runtime.Interface) :
@@ -165,7 +165,7 @@ example : True := by
 #guard_msgs (drop warning, all) in
 certilean someByte
 
-/-- Level 3 at Clight for `someByte`, by the callee route, in every generated runtime whose base
+/-- Lean source → C correctness for `someByte`, by the callee route, in every generated runtime whose base
 `base` has no transition for a payload external function: every execution of a call of its Clight
 function on the byte `x` ends, and every outcome holds the image of `some x` in its final
 memory. -/
@@ -216,7 +216,7 @@ certilean someFlag
 #guard_msgs (drop warning, all) in
 certilean pairBytes
 
-/-- Level 3 at Clight for `pairBytes`, by the callee route, in the runtime interface
+/-- Lean source → C correctness for `pairBytes`, by the callee route, in the runtime interface
 `dispatcher` (`excludesOn_empty`): every outcome holds the image of `(x, y)` in its final
 memory. -/
 example :
@@ -263,7 +263,7 @@ info: 'CertiLeanTest.Certify.TotalWrap.someByte.certified.total' depends on axio
 #guard_msgs (drop warning, all) in
 certilean someWord
 
-/-- Level 3 at Clight for `someWord`, by the callee route, in the runtime interface `dispatcher`
+/-- Lean source → C correctness for `someWord`, by the callee route, in the runtime interface `dispatcher`
 (`excludesOn_empty`): every execution of a call of its Clight function on the word `x` ends, and every outcome holds the
 image of `some x` in its final memory, a constructor block with tag `1` whose field is
 `lean_box(x)`, which `lean_box_uint32` returns. -/
@@ -302,7 +302,7 @@ certilean someChar
 #guard_msgs (drop warning, all) in
 certilean someLong
 
-/-- `mkTagged` and `someLong` are certified at level (1), with no `total`. -/
+/-- `mkTagged` and `someLong` are certified by compiler IR → C refinement, with no `total`. -/
 example : True := by
   run_tac do
     for f in [`mkTagged, `someLong] do

@@ -96,7 +96,7 @@ The cold path of `lean_dec_ref` is the external contract `RefCountRuntimeLayer.C
 `lean_dec_ref_cold`, a model of the loop of Lean 4.35 `object.cpp`, not a verified C++
 implementation.
 
-The counted result is a level (1) operational refinement.
+The counted result is a compiler IR → C refinement operational refinement.
 -/
 
 open Lean Lean.Compiler.LCNF

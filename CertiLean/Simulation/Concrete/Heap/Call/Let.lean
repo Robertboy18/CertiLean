@@ -49,7 +49,7 @@ floors (`CountedCallees.countsAtLeast_after_callLet`).
 The counts cross the argument setup by `CountsReady.preserveTarget`, the call by the callee's
 counted run, which is used with the caller's locals and the `reserved` blocks, and the store of the
 result by `LetCallOutcome.countsReady_of_callMemory` (`Data/ProjLetFact.lean`). All results are
-operational refinement statements (claim level (1)).
+operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

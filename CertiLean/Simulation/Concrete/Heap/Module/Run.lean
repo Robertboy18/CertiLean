@@ -26,7 +26,7 @@ call the counted declarations of the module, themselves included. Its closed cal
 `Heap/ModuleBoundary.lean` gives the closed-call `HeapBoundary` of a `CountedModule`
 (`CountedModule.heapBoundary_of_closedCall`), from the shapes that the closed calls keep.
 
-Claim level (1): the source calls are the closed calls of `Source.closedCall` over
+Compiler IR → C refinement: the source calls are the closed calls of `Source.closedCall` over
 `Runtime.model primitives`.
 -/
 
@@ -60,7 +60,7 @@ include moduleName declarationNames output resolved runtimeBoundary runtimeHeade
     program runtime projectionIds primitives P signatures
 
 /--
-**The closed calls of a counted module drop counts within their entry bounds (claim level 1).**
+**The closed calls of a counted module drop counts within their entry bounds (compiler IR → C refinement).**
 
 For a counted module `P` over `primitives` with signatures `signatures` (`CountedModule`), every
 closed call of `P` over `primitives.call` of a name with a signature, on arguments that meet its
@@ -130,7 +130,7 @@ theorem CountedModule.callsDropWithin
       fun _ positive => absurd positive (Nat.lt_irrefl 0)⟩
 
 /--
-**The closed calls of a counted module return at the top level (claim level 1).**
+**The closed calls of a counted module return at the top level (compiler IR → C refinement).**
 
 For a counted module `P` over `primitives` with signatures `signatures` (`CountedModule`), every
 closed call of `P` over `primitives.call` of a name with a signature, on arguments of the parameter
@@ -201,7 +201,7 @@ theorem CountedModule.countedCallReturns
         bindingWithCall execution⟩
 
 /--
-**The closed calls of a counted module are counted call runs (claim level 1).**
+**The closed calls of a counted module are counted call runs (compiler IR → C refinement).**
 
 For a counted module `P` over `primitives` with signatures `signatures` (`CountedModule`), the
 closed calls of `P` over `primitives.call` are `CountedCallRuns` of `signatures`: every closed call

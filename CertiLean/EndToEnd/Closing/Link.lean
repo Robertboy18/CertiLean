@@ -26,7 +26,7 @@ checked program:
   name that `functions` maps and the result types of `P` agree with the caller's typing context
   `Q` (`ResultTypesAgree`: `Q` names no declaration of `P` (`NamesDisjoint.resultTypesAgree`),
   or `Q = P` (`resultTypesAgree_self`)), the typed calls of `importModule P` refine over `functions` for
-  `Q` (claim level 1); `Input.CalleeEntryReady.callsRefine_importModule` is its case of one
+  `Q` (compiler IR → C refinement); `Input.CalleeEntryReady.callsRefine_importModule` is its case of one
   declaration certified on the line or validator route;
 * `SignaturesAgree signatures P`: the signatures that the caller's recording keeps for the
   functions of other modules (`Recording.otherModuleDeclarations`) have the parameter and result
@@ -517,7 +517,7 @@ def ModuleCertified (program : CheckedProgram) (P : List (Decl .impure))
     ModuleCallRefines program P function d code
 
 /--
-**The certificates of a module are the contract of the calls into it (claim level 1).**
+**The certificates of a module are the contract of the calls into it (compiler IR → C refinement).**
 
 Let every declaration of the module `P` that `functions` maps refine under the closed calls of
 `P` in the checked program `program` (`ModuleCertified`), no call of the top-half primitives
@@ -565,7 +565,7 @@ theorem dispatcher_eq_of_composites_eq {program program' : CheckedProgram}
   dataRuntime_eq_of_composites_eq _ _ composites
 
 /--
-**The certificates of a module move into every program extension (claim level 1).** When every
+**The certificates of a module move into every program extension (compiler IR → C refinement).** When every
 declaration of `P` that `functions` maps refines under the closed calls of `P` in the checked
 program `program` (`ModuleCertified`), and the global environment of `input` has the symbols and
 the functions of that of the input of `program`, each at the same block and value, the
@@ -596,7 +596,7 @@ theorem ModuleCertified.ofProgramExtension {program : CheckedProgram}
     dispatcher_eq_of_composites_eq rfl] at run
 
 /--
-**The certificates of a module move into its in-place link (claim level 1).** When the in-place
+**The certificates of a module move into its in-place link (compiler IR → C refinement).** When the in-place
 link of the input of `program` with `second` is `linked`, every definition of the input of
 `program` is its own link with the definitions of `second` (`Clight.linkEntry`: `second` defines
 no internal function that the input of `program` declares), and `linked` has the composite types
@@ -655,7 +655,7 @@ theorem CalleeEntryReady.moduleCertified (ready : input.CalleeEntryReady)
   exact refines
 
 /--
-**The certificate of a declaration is the contract of the calls into it (claim level 1).**
+**The certificate of a declaration is the contract of the calls into it (compiler IR → C refinement).**
 
 For an input whose `CalleeEntryReady` holds and whose function refines its body as
 `certilean` states it on the line and validator routes (`CallRefines`), and a typing

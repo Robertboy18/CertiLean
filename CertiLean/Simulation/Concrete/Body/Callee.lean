@@ -803,7 +803,7 @@ include moduleName declarationNames output resolved runtimeBoundary runtimeHeade
     program runtime projectionIds P primitives functions checkedProgramInput callees
 
 /--
-**The lowering of a module refines its impure LCNF bodies (claim level 1).**
+**The lowering of a module refines its impure LCNF bodies (compiler IR → C refinement).**
 
 Let the checked program `program` be assembled from `certified` (`checkedProgramInput`), let every
 declaration of the module `P` be a `ReadyCallee` of `functions` over the primitives
@@ -858,7 +858,7 @@ theorem lower_refines_of_callsRefine
 
 /--
 **The lowering of a module refines its impure LCNF bodies, when no primitive call answers a mapped
-name (claim level 1).** `lower_refines_of_callsRefine` with the typed primitive calls refining
+name (compiler IR → C refinement).** `lower_refines_of_callsRefine` with the typed primitive calls refining
 because no primitive call of `primitives` answers a name that `functions` maps to a Clight function
 (`CallsRefine.of_eq_none`): under the premises of `lower_refines_of_callsRefine` with
 `primitiveCalls` for `primitiveRuns`, the typed calls of `closeCalls P primitives` refine, and

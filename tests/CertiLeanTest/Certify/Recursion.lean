@@ -15,7 +15,7 @@ kind, not by that constant:
   `halve` (well-founded recursion) are definitions with equation lemmas: certify decides them
   on their bodies as any definition.
 * `spin` is a `partial def`, an opaque constant: no theorem gives its value, and certify states
-  no `f.certified.total` for it (claim level (3)); the level-(1) and level-(2) claims are about its
+  no `f.certified.total` for it (total correctness); the compiler IR → C refinement and partial correctness claims are about its
   LCNF body.
 * `search` and `diverge` are `partial_fixpoint` definitions, the least solutions of their
   equations (`none` on the arguments where the C code does not end): certify states no

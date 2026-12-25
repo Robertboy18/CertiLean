@@ -30,7 +30,7 @@ import CertiLean.Simulation.Concrete.Heap.Covered.ObjTag
 * `CoveredModule.casesReturning_of_imageArguments`: a body that begins with object `cases` at
   the fact `ConstructorsTagged`, called on placed arguments from the top level,
   is matched by the call of its generated function, the analogue of
-  `CoveredModule.returning_of_imageArguments` (claim level 1, all programs).
+  `CoveredModule.returning_of_imageArguments` (compiler IR → C refinement, all programs).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -422,7 +422,7 @@ theorem ConstructorsTagged.of_imageArguments {params : List (Param .impure)}
 
 /--
 **A body that begins with object `cases` returns at the top level on placed arguments (claim
-level 1, all programs).** For a covered module `P` (`CoveredModule`) and a generated callee `top`
+compiler IR → C refinement, all programs).** For a covered module `P` (`CoveredModule`) and a generated callee `top`
 at the premises of `CoveredModule.casesCallReturn`, whose body is `CoveredCasesReady` at the fact
 `ConstructorsTagged`: for arguments placed by a heap image (`ImageArguments`) of the parameter
 types (`typed`), whose boxed scalars are below `2 ^ 32` (`fits`), as are those among the object

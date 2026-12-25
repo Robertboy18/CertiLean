@@ -143,7 +143,7 @@ This module adds both without editing it, in the namespace of the model:
   call over `p.withArrayCalls` of the name of an operation that has no call in `p` is a step of the
   operation by `CallTable.step_of_closedCall`, as for every table.
 
-Claim level: none by itself. These are the source half of the route for the `Array` externs
+Proof scope: none by itself. These are the source half of the route for the `Array` externs
 (the constructor `arrayCall` of `CalleeBodyReadyWith`).
 -/
 

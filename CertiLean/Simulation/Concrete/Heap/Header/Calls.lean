@@ -31,7 +31,7 @@ counted runs at every headroom:
   `countedCallsRefine_links` at the link alone, a conversion link by
   `Clight1Literal.uintToNat_computes_word` (no small-Nat-bound premise on the word).
 
-All results are operational refinement statements (claim level (1)).
+All results are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Header

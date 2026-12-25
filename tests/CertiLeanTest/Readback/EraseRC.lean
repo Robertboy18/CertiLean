@@ -9,7 +9,7 @@ import CertiLean.Source.Record
 import CertiLean.Tactic.Readback.CertiLeanEq
 
 /-!
-# Level 2 for default-pipeline recordings
+# Partial correctness for default-pipeline recordings
 
 Each function is recorded with `#record_impure` under the default compiler pipeline (reference
 counting on; only `compiler.extract_closed` is off), so the recorded bodies of `powN`, `evenM` and
@@ -19,7 +19,7 @@ counting on; only `compiler.extract_closed` is off), so the recorded bodies of `
 * the semantic summary of the call in the erasure `P.eraseRC` is computed by `certilean_eq` (and
   `certilean_eq_induct` for `powN`, and `certilean_eq_induct hP using evenM.mutual_induct` on the
   conjunction of the two equations for `evenM`/`oddM`);
-* level 2 at the source for `P` itself is `PartialCorrect (sourceRunRC P f) ...`, obtained from
+* partial correctness at the source for `P` itself is `PartialCorrect (sourceRunRC P f) ...`, obtained from
   `uint32_partialCorrect_of_semCall` / `value_partialCorrect_of_semCall` on the erasure and
   `PartialCorrect.ofEraseRC`; for `cube` the existential form `ReturnsCorrectly (sourceRunRC P f)`
   also, from `uint32_returnsCorrectly_of_semCall` and `ReturnsCorrectly.ofEraseRC` (which needs
@@ -109,7 +109,7 @@ theorem cube_semCall (x : UInt32) (s : rt.State) :
       [.scalar (.uint32 x)] s = some (s, .scalar (.uint32 (cube x))) := by
   certilean_eq progCube_guard
 
-/-- Level 2 at the source for the default-pipeline `cube`. -/
+/-- Partial correctness at the source for the default-pipeline `cube`. -/
 theorem cube_partialCorrect :
     PartialCorrect (sourceRunRC progCube ``cube)
       (specInputs (uint32Spec (fun x => [.scalar (.uint32 x)]) cube)
@@ -141,7 +141,7 @@ theorem pick_semCall (b : Bool) (x : UInt32) (s : rt.State) :
       [boolVal b, .scalar (.uint32 x)] s = some (s, .scalar (.uint32 (pick b x))) := by
   cases b <;> certilean_eq progPick_guard
 
-/-- Level 2 at the source for the default-pipeline `pick`. -/
+/-- Partial correctness at the source for the default-pipeline `pick`. -/
 theorem pick_partialCorrect :
     PartialCorrect (sourceRunRC progPick ``pick)
       (specInputs (uint32Spec (fun a : Bool × UInt32 => [boolVal a.1, .scalar (.uint32 a.2)])
@@ -164,7 +164,7 @@ theorem weight_semCall (d : Dir) (s : rt.State) :
       [.scalar (.uint8 d.ctorIdx.toUInt8)] s = some (s, .scalar (.uint32 d.weight)) := by
   cases d <;> certilean_eq progDir_guard
 
-/-- Level 2 at the source for the default-pipeline `Dir.weight`. -/
+/-- Partial correctness at the source for the default-pipeline `Dir.weight`. -/
 theorem weight_partialCorrect :
     PartialCorrect (sourceRunRC progDir ``Dir.weight)
       (specInputs (uint32Spec (fun d : Dir => [.scalar (.uint8 d.ctorIdx.toUInt8)]) Dir.weight)
@@ -187,7 +187,7 @@ theorem powN_semCall (n : Nat) (h : n < bound) (x : UInt32) (s : rt.State) :
       [.tagged n, .scalar (.uint32 x)] s = some (s, .scalar (.uint32 (powN n x))) := by
   certilean_eq_induct progPowN_guard (powN n x) generalizing s [powN]
 
-/-- Level 2 at the source for the default-pipeline `powN` on tagged (small) `Nat`s. -/
+/-- Partial correctness at the source for the default-pipeline `powN` on tagged (small) `Nat`s. -/
 theorem powN_partialCorrect :
     PartialCorrect (sourceRunRC progPowN ``powN)
       (specInputs (uint32Spec (fun a : {n // n < bound} × UInt32 =>
@@ -216,7 +216,7 @@ theorem evenM_oddM_semCall :
         some (s, boolVal (oddM n))) := by
   certilean_eq_induct progEvenM_guard using evenM.mutual_induct [evenM, oddM]
 
-/-- Level 2 at the source for the default-pipeline `evenM` on tagged (small) `Nat`s. -/
+/-- Partial correctness at the source for the default-pipeline `evenM` on tagged (small) `Nat`s. -/
 theorem evenM_partialCorrect :
     PartialCorrect (sourceRunRC progEvenM ``evenM)
       (specInputs (valueSpec (fun n : {n // n < bound} => [.tagged n.1]) boolVal
@@ -228,7 +228,7 @@ theorem evenM_partialCorrect :
     (value_partialCorrect_of_semCall progEvenM_guard _ (fun _ _ => boolVal_inj) _ fun n s =>
       evenM_oddM_semCall.1 n.1 n.2 s)
 
-/-- Level 2 at the source for the default-pipeline `oddM` on tagged (small) `Nat`s. -/
+/-- Partial correctness at the source for the default-pipeline `oddM` on tagged (small) `Nat`s. -/
 theorem oddM_partialCorrect :
     PartialCorrect (sourceRunRC progEvenM ``oddM)
       (specInputs (valueSpec (fun n : {n // n < bound} => [.tagged n.1]) boolVal

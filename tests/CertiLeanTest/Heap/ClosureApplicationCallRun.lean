@@ -50,7 +50,7 @@ example {program : CheckedProgram} {runtime : Concrete.Runtime.Interface}
   Steps.ofRuntimeExtension (base := runtime)
     (externalCall := (externalUnion runtime added).externalCall) Or.inl steps
 
-/-- **A counted call at the closure-application runtime (claim level 1).** The counted call of the
+/-- **A counted call at the closure-application runtime (compiler IR → C refinement).** The counted call of the
 generated function of `firstExport` on the pair from `callerState`, from headroom 15 to 14, over
 `ClosureApplicationRuntimeLayer.extend checked (dispatcher checked)`. -/
 theorem firstExport_closureApplicationCallRun (primitives : CertiLean.Runtime.Primitives) :

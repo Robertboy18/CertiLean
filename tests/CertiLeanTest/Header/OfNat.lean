@@ -22,7 +22,7 @@ function `lean_uintN_of_big_nat`. The signed conversions `Int8.ofNat`, …, `ISi
 (the fragment `contract`): for `toByte` (`n.toUInt8`), `toHalf`, `toWord`, `toWide`, `toSize`,
 `toInt8` (`n.toInt8`), `toInt16`, `toInt32`, `toInt64` and `toISize` the generated theorem
 `f.certified.refines` is `EndToEnd.ContractCallRefines` over the generated program, function,
-declaration and body: claim level 1 under the contract scope, for the runtime
+declaration and body: compiler IR → C refinement under the contract scope, for the runtime
 `EndToEnd.contractRuntime` at every entry world and entry heap, from every call world that
 extends the entry world where the ghost `MpzGhost.withWord` reads each MPZ object of the source
 heap (`MpzTied`). The program is assembled with the LP64 header, whose `lean_unbox` is the external

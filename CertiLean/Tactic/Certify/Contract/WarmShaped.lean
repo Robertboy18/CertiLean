@@ -217,7 +217,7 @@ def warmRefinesDoc (tails : Bool) (ns f : Name) (statics : Bool := false) (cells
   s!"For every map of stored values{if cells then
       s!" with the IR types of the once cells `{ns ++ `cells}`" else ""}, the \
     Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure LCNF \
-    body `{ns ++ `code}` of `{f}` (`EndToEnd.HeaderContractWarmShapedCallRefines`, level 1 under \
+    body `{ns ++ `code}` of `{f}` (`EndToEnd.HeaderContractWarmShapedCallRefines`, compiler IR → C refinement under \
     the contract scope){if statics then s!" at {warmTablesText ns statics cells}" else ""}: \
     every terminating run of the body in the model of the closed calls of its declaration over \
     the primitives that read the stored values, from typed arguments with the parameter shapes \
@@ -279,7 +279,7 @@ memory, for `f` in the namespace `ns`, with self calls in tail position at `tail
 def staticInitialDoc (tails : Bool) (ns f : Name) : String :=
   s!"The Clight function `{ns ++ `function}` of the program `{ns ++ `program}` refines the impure \
     LCNF body `{ns ++ `code}` of `{f}` from the initial memory of the program \
-    (`EndToEnd.HeaderWarmShapedStaticInitialRuns`, level 1 under the contract scope): the program \
+    (`EndToEnd.HeaderWarmShapedStaticInitialRuns`, compiler IR → C refinement under the contract scope): the program \
     has an initial memory in which, for some source address of each ground static of \
     `{ns ++ `statics}` and some world at its frontier, the statics are placed, their objects are \
     the uncounted string and constructor objects of the statics (`GroundValueInitialWorld`), and \

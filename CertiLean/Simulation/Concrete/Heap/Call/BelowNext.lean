@@ -19,7 +19,7 @@ states whose heap lies below the allocation frontier holds for every source stat
   (at every headroom).
 
 The refinement claims of the shaped routes state no `HeapBelowNext` premise; their proofs take it
-from these theorems. Claim level (1), for every program, runtime, function and call.
+from these theorems. Compiler IR → C refinement, for every program, runtime, function and call.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

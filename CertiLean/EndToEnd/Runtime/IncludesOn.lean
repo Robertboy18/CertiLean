@@ -50,7 +50,7 @@ of `wrapOf`, whose run calls `lean_box_uint32`, `lean_alloc_ctor` and `lean_ctor
 `EndToEnd.WrapOf.wrapOfReturns_some_restrict` is it at the generated runtime cut down to these
 three.
 
-Claim level: facts of the Clight semantics and the runtime model, no claim about a source
+Proof scope: facts of the Clight semantics and the runtime model, no claim about a source
 function.
 -/
 

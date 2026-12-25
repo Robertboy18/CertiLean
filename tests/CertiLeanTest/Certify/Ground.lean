@@ -27,7 +27,7 @@ Reads that certify: `certilean answer` certifies `answer`, whose body reads the 
 ground route (`Tactic.Certify.Statics`, fragment `ground`): the table of the statics that the body
 reads (`answer.certified.statics`), the body certified at that table by one kernel evaluation of the
 validator (`answer.certified.body_ready`), and `answer.certified.refines`
-(`EndToEnd.GroundStringInitialRefines`), claim level 1 at the initial memory of
+(`EndToEnd.GroundStringInitialRefines`), compiler IR → C refinement at the initial memory of
 `answer.certified.program` with the values of the statics, with no `total` and no premise. The claim
 proves the placement of the statics at that program and a source state it starts from: the initial
 memory of `answer.certified.program` exists and places the table at valid pointer blocks, in a world
@@ -189,7 +189,7 @@ closed terms `answer._closed_0` and `answer._closed_1`. `certilean` certifies it
 route: the table `answer.certified.statics` of the two closed terms, the body certified at that table
 by one kernel evaluation of the validator (`answer.certified.body_ready`), and the claim
 `answer.certified.refines` at the initial memory of the program with the values of the statics
-(`EndToEnd.GroundStringInitialRefines`, claim level 1), whose two pointer globals and strings the
+(`EndToEnd.GroundStringInitialRefines`, compiler IR → C refinement), whose two pointer globals and strings the
 kernel checks (`Closing.Input.groundReadCheck`, `Closing.Input.groundStringCheck`).
 -/
 def answer (b : Bool) : String :=

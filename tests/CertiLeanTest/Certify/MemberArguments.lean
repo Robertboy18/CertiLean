@@ -17,7 +17,7 @@ parameter in the signature of the module (a shaped member,
 `cases` and pass their parameters to `Status.isOk`: the shape context claims all the constructors
 of `Status` for those parameters (`Shaped.memberClaims`), the shape checker accepts the calls
 (`codeShapeOk`, `checkModule`), and they are certified by
-`Closing.Input.shapedModuleCallRefines_of_members` (`ShapedModuleCallRefines`, claim level 1) on
+`Closing.Input.shapedModuleCallRefines_of_members` (`ShapedModuleCallRefines`, compiler IR → C refinement) on
 the witness `body w` of the search (`Shaped.bodyWitness`). The functions are examples: the closing
 theorem and the checkers hold for every body of this shape.
 

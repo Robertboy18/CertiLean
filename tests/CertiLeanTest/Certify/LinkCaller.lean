@@ -24,7 +24,7 @@ import CertiLean.Base.Kernel
   callee's declaration (`SignaturesAgree`), so the typed import keeps every call that the caller
   makes with a byte argument (`importModule_call`);
 * `callsRefine`: the certificate `tagByte.certified.refines` of the callee module is the contract of
-  the calls of `tagByte` that the caller's declarations type (claim level 1), in the checked
+  the calls of `tagByte` that the caller's declarations type (compiler IR → C refinement), in the checked
   program of the callee; the runtime of both is `dispatcher`.
 
 CompCert does not link the C files of the two modules (`not_linkable`): both define the
@@ -346,7 +346,7 @@ theorem calleeFirst_link :
     checkProgram_withInput _ _ _⟩
 
 /-- **The certificate of `tagByte` is the contract of the calls of `tagByte` that the caller's
-declarations type in the program of the link (claim level 1)**: `callsRefine` in
+declarations type in the program of the link (compiler IR → C refinement)**: `callsRefine` in
 `calleeFirstProgram`, the checked program of the in-place link of the callee's program with
 `declarationProgram`, at its dispatcher. The certificate moves into the link
 (`ModuleCertified.ofLinkInPlace`) since the link changes no definition of the callee's program
@@ -566,7 +566,7 @@ theorem twoBody_callTag : ∃ block,
   exact Global.ofProgram_linkInPlace_member twoBody_link.1 nodup member (by decide +kernel)
 
 /-- **The certificate of `tagByte` is the contract of the caller's calls of `tagByte` in the
-program of the two C files (claim level 1)**: `callsRefine` in `twoBodyProgram`, which holds the
+program of the two C files (compiler IR → C refinement)**: `callsRefine` in `twoBodyProgram`, which holds the
 caller's body (`twoBody_callTag`), at its dispatcher. The certificate moves into the link
 (`ModuleCertified.ofLinkInPlace`) since the link changes no definition of the callee's program
 (`twoBody_unchanged`) and adds no composite type (`twoBody_compositeTypes`). -/

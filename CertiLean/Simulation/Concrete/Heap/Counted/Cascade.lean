@@ -40,7 +40,7 @@ Routes whose decrements are the counted releases of `Heap/CountedDecCascade.lean
   `Runtime.ArgumentsReady`.
 
 The checked form of the route is `Body/RunValidate.lean`. The result is an operational refinement
-statement (claim level (1)).
+statement (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -583,7 +583,7 @@ theorem _root_.CertiLean.Runtime.OwnedPersistentReady.decrementKnown
     by rwa [release.preserves_read] at localRead⟩
 
 /--
-**The counted simulation of a run on owned locals beside statics (claim level 1).**
+**The counted simulation of a run on owned locals beside statics (compiler IR → C refinement).**
 
 Every body `code` with `LocalsRunReady certified program runtime projectionIds primitives
 directContext returnType finalHeadroom pointers cells strict headroom owned borrowed code` has a
@@ -932,7 +932,7 @@ theorem LocalsRunReady.countedReturnRecursiveWith
           nextRecursive
 
 /--
-**The counted simulation of a run on owned locals (claim level 1).**
+**The counted simulation of a run on owned locals (compiler IR → C refinement).**
 
 `LocalsRunReady.countedReturnRecursiveWith` at the empty table of statics: every body `code` with
 `LocalsRunReady certified program runtime projectionIds primitives directContext returnType

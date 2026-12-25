@@ -22,13 +22,13 @@ from the source state of the image (`Concrete.Runtime.HeapImage.source`).
 
 * The callee route (`calleeImageTotalTheorem?`), when the Clight function makes no call
   (`Clight.Statement.callFree`) or calls the header-table functions linked to it
-  (`f.certified.links`): level 3 at Clight in every runtime interface `runtime`, by
+  (`f.certified.links`): Lean source → C correctness in every runtime interface `runtime`, by
   `Closing.Input.CalleeEntryReady.totalCorrect_of_images` at `runtime`, with the body validation,
   the closure of the Clight function under its calls and the hfunction premise of
   `calleeNatTotalTheorem?`.
 * The module route (`moduleImageTotalTheorem?`), for a function without `Nat` parameters, from
   the refinement `ModuleCallRefines` of the module of `f`, whose C functions are closed under
-  calls into themselves: level 3 at Clight in the runtime interface `EndToEnd.dispatcher` of the
+  calls into themselves: Lean source → C correctness in the runtime interface `EndToEnd.dispatcher` of the
   program, or in `GeneratedRuntime base program EndToEnd.dispatcherIds` for every `base` from the
   refinement there (`moduleRefinesAtGenerated?`), by
   `Source.Claim.totalCorrect_of_closedBody_images`, with the closure, the hfunction and the
@@ -576,7 +576,7 @@ def moduleImageTotalTheorem? (f : Name) (parameters : List (Param .impure)) (ref
 def calleeImageTotalDoc (f ns refinesName : Name) (normalize : Bool := false) : String :=
   let rewritten := if normalize then ", after rewriting its right side with \
     `Tactic.Certify.readbackLemmas`" else ""
-  s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) in \
+  s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) in \
     every runtime interface `runtime`: every execution of `clightSystem {ns ++ `program} runtime \
     {ns ++ `function}` from a call on the input image of the arguments `a` of `{f}` built in any \
     memory (`Source.Claim.imageInputs`: the `Option UInt32` as `lean_box(0)` for `none` or a \
@@ -612,7 +612,7 @@ def moduleImageTotalDoc (f ns refinesName : Name) (normalize : Bool := false)
         `{refinesName}` is the one at `EndToEnd.dispatcher {program}`)")
     else (s!"in the runtime interface `EndToEnd.dispatcher {program}`",
       s!"dispatcher {program}", s!"`{refinesName}`")
-  s!"**Level 3 at Clight** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) \
+  s!"**Lean source → C correctness** (`Source.Claim.TotalCorrect` over `Source.Claim.clightSystem`) \
     {runtimeText}: every execution of \
     `clightSystem {program} ({interface}) {ns ++ `function}` from a call \
     on the input image of the arguments `a` of `{f}` built in any memory \

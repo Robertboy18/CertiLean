@@ -28,7 +28,7 @@ write an array do it on arrays with any number of references (`ArrayOp.countedTa
   `Primitives.notMem_primNames_of_mem_tableNames`: the names of all operations, which are no modeled
   externs.
 
-Claim level: none by itself.
+Proof scope: none by itself.
 -/
 
 namespace CertiLean.Runtime

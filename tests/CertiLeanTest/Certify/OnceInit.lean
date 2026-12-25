@@ -55,7 +55,7 @@ closed term of a real Lean definition, at the program that certify certified
   theorem of the attempt, and the reason of the once route (`Once.premise`) carries the error; an
   attempt that states no claim is `notApplicable`, with no failure in the reason.
 
-Claim level: one function (one closed term), one once kind (`lean_uint32_once`). The rows of the
+Proof scope: one function (one closed term), one once kind (`lean_uint32_once`). The rows of the
 corpus whose closed terms certify reads keep the premise when their initializers call functions
 that the header model does not define (`Float.ofModel`, the platform flags
 `System.Platform.getIs*`), call an `IntN.ofNat` or `IntN.ofInt` conversion outside the

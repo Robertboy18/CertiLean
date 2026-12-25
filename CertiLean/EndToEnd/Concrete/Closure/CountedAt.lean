@@ -39,7 +39,7 @@ whose memory relates every closure object of its source heap to its block by `co
   (`ClosureSignaturesAt.closureCallsRefineAt`).
 
 All results hold for every program, runtime, module, function map and code map and are
-operational refinement statements (claim level (1)).
+operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -87,7 +87,7 @@ keeps the caller's reads and is a `CountedClightCallRunAbove` of
 `signature.callee.lowered.function` from every caller world, from headroom 0 to headroom 0 from
 the callers at `good` back to such callers, from the entries of `values` at the parameters that
 are not void (`nonvoidEntries`), whose result has the generated type of the callee's result type.
-A definition of the interface, no claim level.
+A definition of the interface, no compilation claim.
 -/
 def CountedCallsAt (good : BlockAllocation → Runtime.State → Memory.State → Prop)
     (program : CheckedProgram) (runtime : Runtime.Interface)
@@ -120,7 +120,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 namespace ReadySignaturesAt
 
 /--
-**The calls of ready signatures refine at a run predicate (claim level 1).**
+**The calls of ready signatures refine at a run predicate (compiler IR → C refinement).**
 
 For ready signatures (`ReadySignaturesAt`), a run predicate `run` and a call relation `R` of
 closed calls of `P` over `primitives.call`, when every typed call of `R` of the name of a signature
@@ -164,7 +164,7 @@ theorem callsRefineWith_of_signatures
         cases lookup
 
 /--
-**Calls at a premise at the signatures give `CallsRefineAt` (claim level 1).**
+**Calls at a premise at the signatures give `CallsRefineAt` (compiler IR → C refinement).**
 
 For ready signatures (`ReadySignaturesAt`), a premise `good` and a call relation `R` of closed
 calls of `P` over `primitives.call` that is `CountedCallsAt good`, when the typed primitive calls
@@ -204,7 +204,7 @@ theorem callsRefineAt_of_callsAt
             (Nat.le_refl _))⟩
 
 /--
-**Calls at a premise at the signatures give runs from their entries (claim level 1).**
+**Calls at a premise at the signatures give runs from their entries (compiler IR → C refinement).**
 
 `callsRefineAt_of_callsAt` from the arguments that the C functions take
 (`callsRefineWith_of_signatures`): a call of the name of a signature is the run of its callee from
@@ -248,7 +248,7 @@ theorem entriesAt_of_callsAt
               (Nat.le_refl _) (Nat.le_refl _))⟩⟩
 
 /--
-**The knot of the counted calls at the closure heap relation (claim level 1).**
+**The knot of the counted calls at the closure heap relation (compiler IR → C refinement).**
 
 For ready signatures (`ReadySignaturesAt`), when every primitive call at the name of a declaration
 of `P` is at declarations without void parameters (`nonvoid`), the typed primitive calls are runs

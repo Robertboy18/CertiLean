@@ -36,7 +36,7 @@ list of argument values, and `OwningCall.closedShaped` under the source model:
   the premises on the primitive calls hold at the precondition that the function is a declaration of
   the program, and those on the classified calls by `ModelClass.premise`.
 
-Claim level (1): each result is a fact about every step of these externs, or about every
+Compiler IR → C refinement: each result is a fact about every step of these externs, or about every
 program that meets its premises.
 -/
 

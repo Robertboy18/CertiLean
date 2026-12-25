@@ -223,7 +223,7 @@ def CountedDropsNatArithModuleCallRefines (program : CheckedProgram) (P : List (
   CountedDropsContractModuleCallRefinesOver (NatArithRun.extend (dispatcher program))
     MpzGhost.withMalloc program dispatcherIds P function declaration code
 
-/-- **`CountedDropsNatArithModuleCallRefines` (claim level 1 under the contract scope).**
+/-- **`CountedDropsNatArithModuleCallRefines` (compiler IR → C refinement under the contract scope).**
 `CalleeEntryReady.countedDropsNatArithModuleCallRefinesOver_linked` at `dispatcher input.program`
 and `dispatcherIds`, with `Int.ofNat` selected or not, at the names `bigResultNames` of the
 module, whose bodies return big numbers for every module (`bigResultMembers_sound`,

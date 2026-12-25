@@ -26,7 +26,7 @@ body needs them. `add` adds, for a function of the route:
   (`EndToEnd.ScalarEntry` of the form of the claim in `initialHeads`, by
   `CountedDropsModuleCallRefinesAtPrims.initialRuns` at the world
   `Closing.Input.emptyInitialWorld` of the input). Every argument of such an entry is a scalar, so
-  the empty source heap restricts no argument: a claim at level 1 with no premise;
+  the empty source heap restricts no argument: a claim by compiler IR → C refinement with no premise;
 * otherwise: `f.certified.refines`, the claim from every such caller. At the empty source heap an
   object argument is no big number, so the route has no claim from the initial memory for it.
   When the claim is a counted contract claim (its head is in `reachedHeads`) or a claim of a
@@ -472,7 +472,7 @@ def add (hooks : Module.Hooks) (refinesName : Name) (reachedName? : Option Name)
       from the initial memory of the program and the empty source heap (`{initialHead}`, by \
       `CountedDropsModuleCallRefinesAtPrims.initialRuns` at the initial world with no statics of \
       the input). Every argument of the parameter types is then a scalar, so the empty source \
-      heap restricts no argument: claim level 1 with no premise."
+      heap restricts no argument: compiler IR → C refinement with no premise."
   return #[(countedName, counted), (refinesName, refines)]
 
 end CertiLean.Tactic.Certify.DropsInitialClaim

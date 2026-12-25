@@ -22,7 +22,7 @@ recursive field of a tree value is a tree value again (`fieldShape`, `codeShapeO
 to a specialization of `List.all`; `bothZero` passes its two parameters to `allZero`. Their shape
 contexts claim the tree shape for those parameters (`Shaped.treeArguments`), and they are
 certified by `Closing.Input.shapedModuleCallRefines_of_members_linked`
-(`ShapedModuleCallRefines`, claim level 1): `allZero` compares the head with `==` of `UInt32`, a
+(`ShapedModuleCallRefines`, compiler IR → C refinement): `allZero` compares the head with `==` of `UInt32`, a
 function of `lean.h` with a header row. The functions are examples: the closing theorem and the
 checkers hold for every body of this shape.
 
@@ -48,7 +48,7 @@ list parameter (`CountedShapedCallRefines`), and `lastOrHead` by
 `lastOrZero` binds the literal `0` before its call of `lastOr`: the shape checker accepts the
 body of `lastOr` and that of `lastOrZero` (`checkModule`, `codeShapeOk`), so its calls are on
 shaped arguments, and it is certified by `CountedShapedCallRefines.checkedWrapper_of_readyCallee`
-(`CountedShapedModuleCallRefines`, claim level 1), for every body with literals before such a
+(`CountedShapedModuleCallRefines`, compiler IR → C refinement), for every body with literals before such a
 call.
 
 `Tree.iterNat`, the shape of `Std.DTreeMap.Internal.Impl.iterOfTree` at `Nat` keys and values,
@@ -64,7 +64,7 @@ three members, and its callee is itself a wrapper of the counted route (`Candida
 claim of `Tree.iter._redArg` at the module of `Path.prependMap._redArg` holds at the module of both
 (`CountedShapedModuleCallRefines.cons_of_letsAll`), and `Tree.iter` is certified over that module
 by `CountedShapedModuleCallRefines.wrapper_of_readyCallee_cons` (`CountedShapedModuleCallRefines`,
-claim level 1). It is an example: the theorems hold for every wrapper of such a wrapper.
+compiler IR → C refinement). It is an example: the theorems hold for every wrapper of such a wrapper.
 
 `Tree.minKey`, the shape of `Std.DTreeMap.Internal.Impl.minKey`, is emitted as a call of
 `Tree.minKey._redArg`. That body reads the left subtree of its parameter (`let l := oproj[3] t`),
@@ -74,7 +74,7 @@ projections before the `cases` (`Shaped.leadingReads?`, `Shaped.tailCandidate?`)
 claims the tree shape for the parameter and for the local of the read, the read of a recursive
 field of a tree value is a tree value again (`fieldShape`), and the validator checks the read as a
 `value` node (`BodyModule.validateCountedShapedWith`, `checkFieldProjection`). `Tree.minKey` and
-`Tree.maxKey` are certified by the wrapper route (`CountedShapedModuleCallRefines`, claim level 1).
+`Tree.maxKey` are certified by the wrapper route (`CountedShapedModuleCallRefines`, compiler IR → C refinement).
 They are examples: the theorems hold for every body with object projections before such a
 `cases`.
 
@@ -84,7 +84,7 @@ returns and calls itself on a recursive field in tail position. The shaped route
 such a declaration, which reaches no other definition, as a candidate with self tail calls
 (`Shaped.tailCandidate?` at `counts = false`), and certifies it by
 `Closing.Input.countedShapedCallRefines_of_validateCountedShapedTails`
-(`CountedShapedCallRefines`, claim level 1). `Nm.hasNum` has that form with no increment or
+(`CountedShapedCallRefines`, compiler IR → C refinement). `Nm.hasNum` has that form with no increment or
 decrement. `Nm.getRoot`, the shape of `Lean.Name.getRoot`, has default alternatives in its `cases`
 on the parameter and on the field it reads, and the tree shape has the layouts of all the
 constructors of the type (`Candidate.defaultType?`). Both are certified the same way. They are
@@ -94,14 +94,14 @@ examples: the theorem holds for every such body.
 the function `UInt32.decEq` of `lean.h` with a header row. The search with the header targets
 leaves holes only at the self tail calls (`Candidate.headerCalls`), and the body is certified by
 `Closing.Input.countedShapedCallRefines_of_validateCountedShapedTails_linked` at the call table of
-the header targets over the links of the C file (`CountedShapedCallRefines`, claim level 1). It is
+the header targets over the links of the C file (`CountedShapedCallRefines`, compiler IR → C refinement). It is
 an example: the theorem holds for every such body and every list of links.
 
 `countU32` makes the comparison of `hasU32` and adds `1` to the result of a self call outside tail
 position by `UInt32.add`, also a function of `lean.h` with a header row. The shaped route takes the
 module of `countU32` alone, at the call table of `countU32` followed by the header targets of the C
 file (`Shaped.selfCandidate?`), and it is certified by
-`Closing.Input.shapedModuleCallRefines_of_tail_linked` (`ShapedModuleCallRefines`, claim level 1).
+`Closing.Input.shapedModuleCallRefines_of_tail_linked` (`ShapedModuleCallRefines`, compiler IR → C refinement).
 It is an example: the theorem holds for every self recursive member alone whose body the shaped
 validator accepts with self tail calls, and for every list of links.
 
@@ -113,7 +113,7 @@ not take, and the body validator leaves a hole at that call. The counted route
 `Int.Linear.Poly.coeff`, compares two `Nat`s with `Nat.decEq`, whose C function reads memory, and
 returns the `Int` literal `0` in its other arm: the contract route takes its shaped body with the
 self call in tail position, and certifies it by `EndToEnd.HeaderContractWarmShapedCallRefines`
-(claim level 1 under `ParametersShaped entry`, `CountsReady caller`, `MpzTied caller` and
+(compiler IR → C refinement under `ParametersShaped entry`, `CountsReady caller`, `MpzTied caller` and
 `OnceStatics.Warm caller`, at the generated-main data runtime with the assumed big-number
 contracts). It is one example of that route.
 -/

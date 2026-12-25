@@ -48,7 +48,7 @@ count it holds where nothing on the heap names the constructor and the released 
 
 Every readiness premise is `ReleaseReady ... closures bigs` for all values of `closures` and
 `bigs`: the release of a field may reach closures when `closures` holds and big numbers when
-`bigs` holds. All results hold for every state (claim level (1)).
+`bigs` holds. All results hold for every state (compiler IR → C refinement).
 -/
 
 namespace CertiLean.Runtime

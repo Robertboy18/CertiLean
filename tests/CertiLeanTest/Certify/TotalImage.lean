@@ -9,7 +9,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # Tests for `f.certified.total` on an input image
 
-`certilean` states `f.certified.total`, level (3) at Clight, for a function with one
+`certilean` states `f.certified.total`, Lean source → C correctness, for a function with one
 `Option UInt32` parameter, other `Bool`, unsigned integer or `Nat` parameters and a scalar result,
 on the input image of its arguments (`Source.Claim.imageInputs`): the option as `lean_box(0)` for
 `none` or a pointer to a constructor block with the field `lean_box(n)` for `some n`, built in the
@@ -45,7 +45,7 @@ def constantWord (o : Option UInt32) : UInt32 := 1
 #guard_msgs (drop warning, all) in
 certilean constantWord
 
-/-- Level 3 at Clight for `constantWord` in every runtime interface: every execution of a call of
+/-- Lean source → C correctness for `constantWord` in every runtime interface: every execution of a call of
 its Clight function on the input image of `o` ends, and it returns the word `1`. -/
 example (runtime : Interface) :
     TotalCorrect (clightSystem constantWord.certified.program runtime constantWord.certified.function)
@@ -91,7 +91,7 @@ def notOr (b : Bool) (w : UInt32) (o : Option UInt32) : Bool :=
 #guard_msgs (drop warning, all) in
 certilean notOr
 
-/-- Level 3 at Clight for `notOr` in every generated runtime of its program: every execution of a
+/-- Lean source → C correctness for `notOr` in every generated runtime of its program: every execution of a
 call of its Clight function on the input image of its arguments ends, and it returns
 `notOr b w o`. -/
 example (base : Interface) :
@@ -138,7 +138,7 @@ def subMask (o : Option UInt32) (x : UInt16) : UInt16 :=
 #guard_msgs (drop warning, all) in
 certilean subMask
 
-/-- Level 3 at Clight for `subMask` over the dispatcher of its program, the instance at the empty
+/-- Lean source → C correctness for `subMask` over the dispatcher of its program, the instance at the empty
 interface of its total in every generated runtime: every execution of a call of its Clight function
 on the input image of its arguments ends, and it returns `subMask o x`. -/
 example :
@@ -167,7 +167,7 @@ def eqOne (o : Option UInt32) (x : UInt16) : Bool :=
 #guard_msgs (drop warning, all) in
 certilean eqOne
 
-/-- Level 3 at Clight for `eqOne` over the dispatcher of its program, the instance at the empty
+/-- Lean source → C correctness for `eqOne` over the dispatcher of its program, the instance at the empty
 interface of its total in every generated runtime: every execution of a call of its Clight function
 on the input image of its arguments ends, and it returns `eqOne o x`. -/
 example :

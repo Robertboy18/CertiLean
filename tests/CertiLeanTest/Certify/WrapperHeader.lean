@@ -16,7 +16,7 @@ object `cases` on `x` whose `some` arm compares the unboxed `UInt32` field with 
 function `lean_uint32_dec_eq` of `lean.h`. The wrapper route (`Tactic.Certify.Wrapper`) takes the
 functions of `lean.h` with a header row that the body of the callee calls as the call targets of
 its shaped route (the links `pick.certified.callee.….links`), so `certilean` certifies `pick`
-(`ShapedModuleCallRefines`, claim level 1).
+(`ShapedModuleCallRefines`, compiler IR → C refinement).
 
 The wrapper route does not take `pickNested`: its callee has a second object `cases` in an arm,
 which is not a body of the shaped route. Nor does it take `pickList`, whose callee calls

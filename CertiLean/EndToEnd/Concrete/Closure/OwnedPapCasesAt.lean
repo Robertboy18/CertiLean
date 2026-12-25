@@ -26,7 +26,7 @@ index `PointedClosureRelation` of the caller's context, the index of
   with the tags from `ObjectTagDiscriminant.keptTags_of_closedCall_cases`.
 
 All results hold for every program, runtime, module, callee, state and body.
-Claim level (1).
+Compiler IR → C refinement.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

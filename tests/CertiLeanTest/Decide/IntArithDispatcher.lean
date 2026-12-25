@@ -15,7 +15,7 @@ import CertiLean.Tactic.Decide
 `Int` objects by `lean_dec`. `certify` evaluates them under the inline-closure header
 (`Config.lp64InlineClosure`), and the lowering defines the four arithmetic functions by their
 bodies (`ToClight.intArithBodies`, `EmitC.IntArithClight.definitionsIn`), with
-`lean_int64_to_int` and `lean_scalar_to_int64`. The roots are certified at level (3) at the
+`lean_int64_to_int` and `lean_scalar_to_int64`. The roots are certified with total correctness at the
 dispatcher of their programs on the call route (`Tactic.Certify.Calls.dispatcherNodes`): the
 `Computes` theorem of each root applies `Tactic.Header.IntArith.computes_intBinary_small` (at
 `.add`, `.sub` and `.mul`) or `Tactic.Header.IntArith.computes_intNeg_small` at the call of the
@@ -61,7 +61,7 @@ theorem mul_le : (2 : Int) * 3 ≤ 6 := by certified_decide
 #guard_msgs in
 #print axioms mul_le
 
--- The proof of each goal uses the level-(3) claim of its root at the dispatcher, whose `Computes`
+-- The proof of each goal uses the total correctness claim of its root at the dispatcher, whose `Computes`
 -- theorem applies the row of its arithmetic function, with call targets in the inline-closure
 -- header.
 run_meta do

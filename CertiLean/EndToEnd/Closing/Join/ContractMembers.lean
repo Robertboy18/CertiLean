@@ -32,7 +32,7 @@ members of a module compose:
   runs of each member, by the call knot (`MemberCallsRunWith.closedCall`), so members may call
   themselves and each other.
 
-Claim level (1) under the contract scope, for every input, module, shape context, list of links,
+Compiler IR → C refinement under the contract scope, for every input, module, shape context, list of links,
 selection, call table, member claims and body that the premises accept.
 -/
 
@@ -70,7 +70,7 @@ def HeaderContractMemberCallRefines (program : CheckedProgram) (shapes : ShapeCo
       function declaration code
 
 /--
-**The contract claims of the members of a module from the call knot (claim level 1 under the
+**The contract claims of the members of a module from the call knot (compiler IR → C refinement under the
 contract scope).** Let the declarations of `P` have distinct names (`distinct`), let no primitive
 call answer a name that the call table `table` maps (`notPrimitive`), let every declaration of `P`
 whose name `table` maps have a body (`coded`), and let, at every entry world and entry heap, each
@@ -248,7 +248,7 @@ example (ready : input.CalleeEntryReady)
 
 /--
 **A body with join points, object `cases`, calls of links, field reads and calls of members of its
-module runs under every call relation whose member calls run (claim level 1 under the contract
+module runs under every call relation whose member calls run (compiler IR → C refinement under the contract
 scope).** For an input, links, selection, slices, module `P` (`notExtern`, `unmapped`), call table
 (`notPrimitive`), `let` check, body (`body`, `shapedBody`, `letSound`) and claim context as in
 `CalleeEntryReady.joinContractMembersRefines_linked`, let `R` be a call relation in the closed calls
@@ -407,7 +407,7 @@ theorem CalleeEntryReady.joinContractMembersRuns_linked (ready : input.CalleeEnt
 
 /--
 **The contract claim of a body with join points, object `cases`, calls of links, field reads and
-calls of members of its module (claim level 1 under the contract scope).** For an input evaluated
+calls of members of its module (compiler IR → C refinement under the contract scope).** For an input evaluated
 with the inline-closure header (`inline`) with the entry facts `CalleeEntryReady`, the links,
 selection and slices of `CalleeEntryReady.joinContractReadsStepsRefines_linked`, and a module `P`
 none of whose declarations is an extern of the source model (`notExtern`) or a name of the

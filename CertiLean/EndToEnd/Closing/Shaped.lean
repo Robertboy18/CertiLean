@@ -26,7 +26,7 @@ model of the closed calls of the declaration:
   callee of an input of the callee route (`CalleeReady.callee`) or of the line route
   (`LineCalleeReady.callee`), whose four equations hold by `rfl`.
 
-The claim is `ShapedCallRefines` (claim level 1) of the input's Clight function, from typed
+The claim is `ShapedCallRefines` (compiler IR → C refinement) of the input's Clight function, from typed
 arguments with the parameter shapes of the shape context.
 -/
 
@@ -65,7 +65,7 @@ theorem program_eq_headerProgram (input : Input) (inline : input.inlineClosure =
   CheckedProgram.eq_of_input rfl
 
 /--
-**The closing theorem of a call-free body with object `cases` (claim level 1).** For an input
+**The closing theorem of a call-free body with object `cases` (compiler IR → C refinement).** For an input
 evaluated with the inline-closure header (`inline`), every generated callee over
 `input.headerProgram inline` and `input.headerRuntime inline` with the base context, declaration,
 body and lowering of the input, every shape context `shapes` and every witness `witness` that

@@ -47,7 +47,7 @@ run any function of the program: `ClosureNodes` has these runs as a premise.
 A node outside the constructors of the predicate is not covered: `reset` and `reuse`, for example.
 The callee is a `JoinedCallee`, so a join point may stand anywhere in the body.
 
-All results are operational refinement statements (claim level (1)) for every program.
+All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

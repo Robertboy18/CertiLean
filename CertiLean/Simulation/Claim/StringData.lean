@@ -64,8 +64,8 @@ Lean 4.37 has no such call: its `String.toList` is noncomputable and compiles to
 it), so the layer models the Lean 4.35 runtime only. A string whose release frees it (count 1, or a thread-shared
 `-1`) has no call: `lean_dec_ref_cold` then runs `RefCountRuntimeLayer.Cascade`, whose rules
 `ConstructorRelease` and `MpzRelease` read a constructor tag (at most 243) or the big-number tag
-250, and a string has the tag 249. No route runs over the layer yet. Claim level: none by
-itself; a callee model for level-3 routes.
+250, and a string has the tag 249. No route runs over the layer yet. Proof scope: none by
+itself; a callee model for total correctness routes.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Memory

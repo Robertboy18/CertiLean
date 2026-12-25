@@ -9,7 +9,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # Tests for `f.certified.total` on an `Option UInt32` argument
 
-`certilean` states `f.certified.total`, level (3) at Clight, for a function of one
+`certilean` states `f.certified.total`, Lean source → C correctness, for a function of one
 `Option UInt32` argument with a scalar result that the object-tag route certifies with
 `f.certified.returns` (`Tactic.Certify.objectTotalTheorem?`): over
 `IsScalarRuntimeLayer.extend base` for every base runtime interface `base` without a transition
@@ -42,7 +42,7 @@ def present : Option UInt32 → UInt32
 #guard_msgs (drop warning, all) in
 certilean present
 
-/-- Level 3 at Clight for `present`, over `IsScalarRuntimeLayer.extend base` for every `base`
+/-- Lean source → C correctness for `present`, over `IsScalarRuntimeLayer.extend base` for every `base`
 without a transition of `lean_is_scalar`: every execution of a call of its Clight function on the
 C representation of `o` ends, and it returns the word `present o`. -/
 example (base : Interface)

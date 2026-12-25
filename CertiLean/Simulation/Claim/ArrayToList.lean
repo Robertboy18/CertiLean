@@ -47,8 +47,8 @@ list, the machine code after: the cells are fresh blocks that the release does n
 list holds the entries that the array holds at the call. A pointer element (whose count each read
 of `Array.foldr` increments) has no call. The owned-call step over the layer is
 `CallsReturnOwned.arrayToList` (`CertiLean/Simulation/Header/Inline/CallSiteRelease.lean`); no route
-runs over the layer yet. Claim level: none by
-itself; a callee model for level-3 routes.
+runs over the layer yet. Proof scope: none by
+itself; a callee model for total correctness routes.
 -/
 
 namespace CertiLean.Source.Claim

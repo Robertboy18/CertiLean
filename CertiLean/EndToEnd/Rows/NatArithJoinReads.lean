@@ -30,7 +30,7 @@ counts, the tie `MpzTied` and `ScalarHeapReady` (`HeaderNatArithScalarShapedCall
   check `joinStepCheck` of `BodyProfile.headerContractOver` or `ScalarPrefix.readCheck`, which the
   kernel evaluates.
 
-Claim level (1) under the contract scope and the contracts of `Contract.NatArith.family`, for
+Compiler IR → C refinement under the contract scope and the contracts of `Contract.NatArith.family`, for
 every input, shape context, list of links, selections, call table and body that the premises
 accept.
 -/
@@ -120,7 +120,7 @@ variable {input : Input} {shapes : ShapeContext}
 
 /--
 **The Nat arithmetic claim of a body with join points, object `cases`, calls and field reads
-(claim level 1 under the contract scope and the contracts of `Contract.NatArith.family`).** As
+(compiler IR → C refinement under the contract scope and the contracts of `Contract.NatArith.family`).** As
 `CalleeEntryReady.joinNatArithStepsRefines_linked`, for a body whose `let`s may also be scalar or
 `usize` field reads of `ScalarPrefix.readCheck` (`letSound`): the Clight function of the input
 refines its body with the calls of the declaration closed under the contracts and the Nat

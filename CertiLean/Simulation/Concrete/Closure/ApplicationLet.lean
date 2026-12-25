@@ -63,7 +63,7 @@ The counts and the closure blocks cross the argument setup, which keeps every ex
 `CountedApplicationsRefine`, used with the caller's locals and the `reserved` blocks; and the store
 of the result into the destination local, whose block is the image of no heap address, by
 `LetCallOutcome.countsReady_of_callMemory` and `EmbeddedClosureHeapRelation.ofAgreesAt`. All
-results are operational refinement statements (claim level (1)).
+results are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -1148,7 +1148,7 @@ between `state` and `memory`, every `reserved` block valid, argument values rela
 and fixed by the cast to the parameter types of `function`, and every caller frame, the call of
 `function` steps back to the caller's frame with the result in the temporary, in a memory that
 keeps the `reserved` blocks, related to `finalState` in a world extending `allocation`, with the
-result value related to `result`, and `result` satisfies `resultTyped`. Claim level (1).
+result value related to `result`, and `result` satisfies `resultTyped`. Compiler IR → C refinement.
 -/
 def ClosureCountedCallRun
     (program : CheckedProgram)
@@ -1396,7 +1396,7 @@ theorem CountedClightCallRunAboveTo.of_closureCountedRecursiveWith
     preserves heaps bound typed entryFact execution
 
 /--
-**The counted call of a generated function whose body applies closures (claim level (1)).**
+**The counted call of a generated function whose body applies closures (compiler IR → C refinement).**
 
 Let `callee` be a generated function whose body `callee.code` has a `ClosureCountedRecursive`
 simulation called with `stop`, at `code`, headroom `headroom` and fact `fact`, to the counted
@@ -1524,7 +1524,7 @@ theorem ClosureCountedCallRun.of_aboveTo {program : CheckedProgram}
     valueRelated, resultTyped⟩
 
 /--
-**The call of a generated function whose body applies closures (claim level (1)).**
+**The call of a generated function whose body applies closures (compiler IR → C refinement).**
 
 Let `callee` be a generated function whose body `callee.code` has a `ClosureCountedRecursive`
 simulation called with `stop`, at `code`, headroom `headroom` and fact `fact`, to the counted

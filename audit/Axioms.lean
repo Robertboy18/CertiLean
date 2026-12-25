@@ -3466,7 +3466,7 @@ def targets : Array Name := #[
   `CertiLean.Simulation.Concrete.Heap.HeapInvariant.objectTagDiscriminant,
   `CertiLean.Simulation.Concrete.Heap.HeapInvariant.discriminantShape,
   `CertiLean.Simulation.Concrete.Heap.closedCall_callsShaped,
-  -- the three claim levels, their links, and the source and Clight instances
+  -- the three kinds of proof, their links, and the source and Clight instances
   `CertiLean.Source.Claim.TotalCorrect.partialCorrect,
   `CertiLean.Source.Claim.PartialCorrect.totalCorrect,
   `CertiLean.Source.Claim.TotalCorrect.unique,
@@ -3593,7 +3593,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.LinkReady.ofReadable,
   `CertiLean.CompCert.V318.Concrete.Runtime.RefCountRuntimeLayer.ColdRelease.count_readable,
   -- `certilean_eq` (the body equation of a call, its frame and primitive equations), the
-  -- level 3 claim from the semantic summaries, and the soundness of the validator `validate`
+  -- total correctness claim from the semantic summaries, and the soundness of the validator `validate`
   `CertiLean.Source.Program.semCall_of_find?,
   `CertiLean.Source.Program.semCall_body,
   `CertiLean.Source.Model.semSummaries_literal,
@@ -3641,7 +3641,7 @@ def targets : Array Name := #[
   `CertiLean.Source.Model.validate_sound,
   `CertiLean.Source.Model.validate_sound_all,
   `CertiLean.Source.Model.validate_root,
-  -- the specification of an injective result encoding and its level 3 claim
+  -- the specification of an injective result encoding and its total correctness claim
   `CertiLean.Source.Claim.valueSpec_covers,
   `CertiLean.Source.Claim.valueSpec_distinguishes,
   -- framed counted increments by any count up to `LEAN_RC_INC_MAX`
@@ -3759,7 +3759,7 @@ def targets : Array Name := #[
   -- counted bodies over a ready module with the counts after the return
   `CertiLean.CompCert.V318.Concrete.Runtime.EntryCountedCallRun.counted_of_constructors,
   `CertiLean.CompCert.V318.Concrete.Runtime.lower_countedCallRun,
-  -- level 3 is level 2 and termination; the existential form `ReturnsCorrectly`, its links to the levels and its source and Clight instances
+  -- total correctness is partial correctness and termination; the existential form `ReturnsCorrectly`, its links to the levels and its source and Clight instances
   `CertiLean.Source.Claim.TotalCorrect.terminates,
   `CertiLean.Source.Claim.TotalCorrect.returnsCorrectly,
   `CertiLean.Source.Claim.ReturnsCorrectly.partialCorrect,
@@ -3773,7 +3773,7 @@ def targets : Array Name := #[
   `CertiLean.Source.Model.returnsCorrectly_of_semCall,
   `CertiLean.Source.Model.value_returnsCorrectly_of_semCall,
   `CertiLean.Source.Model.uint32_returnsCorrectly_of_semCall,
-  -- RC erasure: `eraseRC` drops `inc`/`dec`/`del`; runs on `ghostRC rt` (no-op reference counting) and runs of the erasure correspond (both directions, the converse for `rcScoped` code and `LocalsGrow` models); level 2, termination, the existential form and level 3 move from `sourceRun P.eraseRC` to `sourceRunRC P`
+  -- RC erasure: `eraseRC` drops `inc`/`dec`/`del`; runs on `ghostRC rt` (no-op reference counting) and runs of the erasure correspond (both directions, the converse for `rcScoped` code and `LocalsGrow` models); partial correctness, termination, the existential form and total correctness move from `sourceRun P.eraseRC` to `sourceRunRC P`
   `CertiLean.Source.eraseRCFunDecl_fvarId,
   `CertiLean.Source.eraseRCFunDecl_params,
   `CertiLean.Source.eraseRCFunDecl_value,
@@ -3811,9 +3811,9 @@ def targets : Array Name := #[
   `CertiLean.Source.Claim.sourceRun_eraseRC_imp,
   `CertiLean.Source.Claim.PartialCorrect.ofEraseRC,
   `CertiLean.Source.Claim.ReturnsCorrectly.ofEraseRC,
-  -- the existential form at Clight from level 1 and a readback equation of the body
+  -- the existential form at Clight from compiler IR → C refinement and a readback equation of the body
   `CertiLean.Source.Claim.returnsCorrectly_of_refines_denote,
-  -- the existential form at Clight for an `Option UInt32` argument, from `ObjectReturns` and from level 1 and a readback equation
+  -- the existential form at Clight for an `Option UInt32` argument, from `ObjectReturns` and from compiler IR → C refinement and a readback equation
   `CertiLean.Source.Claim.returnsCorrectly_of_objectReturns,
   `CertiLean.Source.Claim.returnsCorrectly_of_objectRefines_denote,
   -- the concrete instance of the bundled boxed-declaration entry
@@ -4051,7 +4051,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.ClightSemantics.Step.not_returning_stop,
   `CertiLean.CompCert.V318.Concrete.Laws.stepFunctional,
   `CertiLean.Runtime.Header.Inline.Computes.callReturn,
-  -- level 3 over a transition system; the source at level 2; level 3 at Clight for call-free bodies
+  -- total correctness over a transition system; the source with partial correctness; Lean source → C correctness for call-free bodies
   `CertiLean.Source.Claim.StepSystem.Halts.not_diverges,
   `CertiLean.Source.Claim.StepSystem.Halts.reaches,
   `CertiLean.Source.Claim.StepSystem.Halts.final_of_stuck,
@@ -4083,7 +4083,7 @@ def targets : Array Name := #[
   -- exact runtime header)
   `CertiLean.EmitC.GeneratedMain.InlineRuntimeHeaderClight.scalarBoxCertificate_of_build,
   `CertiLean.CompCert.V318.Concrete.Runtime.ScalarSetters.ofInlineBuild,
-  -- level 3 at Clight for the certified call-free scalar bodies (`f.certified.total`)
+  -- Lean source → C correctness for the certified call-free scalar bodies (`f.certified.total`)
   `CertiLean.Source.Claim.totalCorrect_of_refines_denote,
   `CertiLean.Source.Claim.uint8Value_injective,
   `CertiLean.Source.Claim.uint16Value_injective,
@@ -4117,10 +4117,10 @@ def targets : Array Name := #[
   `CertiLean.Tactic.Certify.Scale.Op.computes,
   `CertiLean.Tactic.Certify.Scale.total,
   -- the `lean.h` symbol of a header-table row (checked against the header_row attribute)
-  -- level 3 for the header functions by one lemma from `Computes`
+  -- total correctness for the header functions by one lemma from `Computes`
   `CertiLean.Tactic.Header.totalCorrect_of_computes,
   `CertiLean.Tactic.Header.longValue_injective,
-  -- the binary64 operations at Lean's `Float` (level 3 of the `double` functions); inputs and results represented by relations; the level-3 statement of a header row
+  -- the binary64 operations at Lean's `Float` (total correctness of the `double` functions); inputs and results represented by relations; the total correctness statement of a header row
   `CertiLean.Tactic.Header.Row.totalCorrect,
   `CertiLean.Source.Claim.clightValueInputs,
   `CertiLean.Source.Claim.clightValueOutputs,
@@ -4154,7 +4154,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedRunReady.returnShaped,
   `CertiLean.CompCert.V318.Concrete.Runtime.lower_countedClightCallRun,
   `CertiLean.CompCert.V318.Concrete.Runtime.lower_countedClightCallRun_heapBoundary,
-  -- the `double` comparisons, unsigned conversions and negation at Lean's `Float` (level 3 of the comparisons and the negation; header rows of the comparisons and conversions)
+  -- the `double` comparisons, unsigned conversions and negation at Lean's `Float` (total correctness of the comparisons and the negation; header rows of the comparisons and conversions)
   `CertiLean.Tactic.Header.LeanFloat.decide_lt,
   `CertiLean.Tactic.Header.LeanFloat.decide_le,
   `CertiLean.CompCert.V318.Concrete.Binary64.equal_eq_beq,
@@ -4189,7 +4189,7 @@ def targets : Array Name := #[
   `CertiLean.Tactic.Header.LeanFloat.FloatArgRep,
   `CertiLean.Tactic.Header.LeanFloat.floatArgRep_covers,
   `CertiLean.Tactic.Header.LeanFloat.totalCorrect_neg,
-  -- level 3 at Clight across internal calls (a set of internal functions closed under calls: determinism and the bridge from the existential form)
+  -- Lean source → C correctness across internal calls (a set of internal functions closed under calls: determinism and the bridge from the existential form)
   `CertiLean.CompCert.V318.Clight.Statement.callsWithin,
   `CertiLean.CompCert.V318.Clight.LabeledStatements.callsWithin,
   `CertiLean.CompCert.V318.Clight.Statement.callsWithin_of_callFree,
@@ -4223,7 +4223,7 @@ def targets : Array Name := #[
   `CertiLeanTest.InternalCalls.CertiLean.Source.Claim.totalCorrect_of_callsClosed_values,
   `CertiLeanTest.InternalCalls.CertiLean.Source.Claim.totalCorrect_of_callsClosed,
   `CertiLean.Source.Claim.callsClosed_of_definitions,
-  -- bodies that call internal functions (`evalArgs?`, `CallsReturn` and its soundness, `computes_of_callsReturn`); level 3 from `Computes` across calls
+  -- bodies that call internal functions (`evalArgs?`, `CallsReturn` and its soundness, `computes_of_callsReturn`); total correctness from `Computes` across calls
   `CertiLean.Runtime.Header.Inline.evalArgs?,
   `CertiLean.Runtime.Header.Inline.evalArgs?_sound,
   `CertiLean.Runtime.Header.Inline.CallTarget,
@@ -4591,7 +4591,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedRunReady.callErasable,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedCallRunReady.callErasable,
   `CertiLean.CompCert.V318.Concrete.Runtime.CountedModule.eraseRC_of_closedCall,
-  -- Clight determinism and level 3 across internal calls and functional external
+  -- Clight determinism and total correctness across internal calls and functional external
   -- calls (CompCert/V318/Semantics/DeterministicExternal.lean, Source/ClaimExternal.lean), storing
   -- back a loaded integer (CompCert/V318/Concrete/Memory/StoreLoad.lean) and the functional
   -- reference-count increments (Simulation/Concrete/Layers/RefCountFunctional.lean)
@@ -4812,7 +4812,7 @@ def targets : Array Name := #[
   `CertiLean.Source.Claim.clightMemorySystem_deterministic_of_externalCallsClosed,
   `CertiLean.Source.Claim.clightMemorySystem_ends_of_externalCallsSteps,
   `CertiLean.Source.Claim.totalCorrect_of_externalCallsClosed_memory,
-  -- Level 3 from a closed call's refinement (Semantics/Unrebase.lean,
+  -- Total correctness from a closed call's refinement (Semantics/Unrebase.lean,
   -- Source/Claim/ClosedCall.lean)
   `CertiLean.CompCert.V318.ClightSemantics.Continuation.isCall_of_rebase,
   `CertiLean.CompCert.V318.ClightSemantics.Step.unrebase,
@@ -4858,13 +4858,13 @@ def targets : Array Name := #[
   `CertiLean.Source.Claim.Represent.ctor,
   `CertiLean.Source.Claim.MemRep.ctor,
   `CertiLean.Source.Claim.ctor_transports,
-  -- level 3 for calls on scalar arguments (EndToEnd/Claim/ScalarCall.lean)
+  -- total correctness for calls on scalar arguments (EndToEnd/Claim/ScalarCall.lean)
   `CertiLean.Source.Claim.totalCorrect_of_scalarCallRuns,
   `CertiLean.Source.Claim.closeCallsSummaries,
   `CertiLean.Source.Claim.closeCallsSummaries_sound,
   `CertiLean.Source.Claim.totalCorrect_of_closedSummaries,
   `CertiLean.Source.Claim.totalCorrect_of_closedBody,
-  -- level 3 through the module route (EndToEnd/Certify/Total.lean)
+  -- total correctness through the module route (EndToEnd/Certify/Total.lean)
   `CertiLean.Source.Claim.bodiesScopedCheck,
   `CertiLean.Source.Claim.joinsScoped_of_bodiesScopedCheck,
   `CertiLean.Source.Claim.argumentsCasted_of_entryCheck,
@@ -4890,7 +4890,7 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.readyCallee,
   `CertiLean.EndToEnd.Closing.Input.LineCalleeReady.readyCallee,
   `CertiLean.EndToEnd.Closing.moduleCallRefines,
-  -- level 3 with the result read from the final memory: the readback of constructor
+  -- total correctness with the result read from the final memory: the readback of constructor
   -- allocations and boxings, images of results in memory, and the module route over
   -- clightMemorySystem (Source/Readback.lean, EndToEnd/Claim/ScalarCall.lean,
   -- Source/Claim/Image.lean, EndToEnd/Claim/ObjectCall.lean)
@@ -4916,7 +4916,7 @@ def targets : Array Name := #[
   `CertiLean.Source.Claim.totalCorrect_of_closedBody_memory,
   `CertiLean.Source.Claim.totalCorrect_of_closedBody_image,
   `CertiLean.Source.Claim.totalCorrect_of_moduleCallRefines_image_scalars,
-  -- level 3 with the result read from the final memory in every generated runtime,
+  -- total correctness with the result read from the final memory in every generated runtime,
   -- the statement of the callee and line routes for a one-value, `Option` or product result, and
   -- its body profile (EndToEnd/Claim/ObjectCall.lean, EndToEnd/Body/Profile.lean)
   `CertiLean.Source.Claim.ClosedBody.ofModuleCallRefinesAt,
@@ -5045,10 +5045,10 @@ def targets : Array Name := #[
   `CertiLean.Runtime.ownedAddressCount_le_of_sublist,
   `CertiLean.Runtime.State.CoversExcept.moveCell,
   `CertiLean.Runtime.State.Covers.coversExcept_ownedField,
-  -- the soundness of `certified_decide`: a decidable proposition from the level-(3)
-  -- claim of its root and an observed run, or the level-(3) claim for `true`, or an existing run
+  -- the soundness of `certified_decide`: a decidable proposition from the total correctness
+  -- claim of its root and an observed run, or the total correctness claim for `true`, or an existing run
   -- (the premise of the native mode's axiom) (Source/Decide.lean)
-  -- claim of its root and an observed run, or the level-(3) claim for `true` (Source/Decide.lean)
+  -- claim of its root and an observed run, or the total correctness claim for `true` (Source/Decide.lean)
   -- (a premise that nothing assumes)
   -- (Source/Decide.lean)
   `CertiLean.Source.Claim.PartialCorrect.eq_true_of_run,
@@ -5283,7 +5283,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.LocatedEntryRelation.evalLet_constructor_allocation,
   `CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.checkScalarConstructor_sound,
   `CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.checkValueNode_sound,
-  -- level 3 of the callee route for a result type with one value, read back from
+  -- total correctness of the callee route for a result type with one value, read back from
   -- `lean_box(0)` (Source/Claim/Image.lean)
   `CertiLean.Source.Claim.Encoding.single,
   -- `Values`: the runtime meaning of the checker's scalar, persistent,
@@ -7204,7 +7204,7 @@ def targets : Array Name := #[
   -- Nat results at every runtime: the header's `lean_unsigned_to_nat` below 2 ^ 32
   -- makes no external call (CertiLean/Simulation/Concrete/UnsignedToNat.lean), the runs of the
   -- runtime without external calls are the only executions at every runtime
-  -- (CertiLean/Simulation/Concrete/InternalRun.lean), and level 3 at a tagged `Nat` result
+  -- (CertiLean/Simulation/Concrete/InternalRun.lean), and total correctness at a tagged `Nat` result
   -- (CertiLean/Simulation/Claim/TotalNat.lean)
   `CertiLean.CompCert.V318.ClightSemantics.InternalSteps.follows,
   `CertiLean.CompCert.V318.Concrete.InternalSteps.ofSilent,
@@ -7212,7 +7212,7 @@ def targets : Array Name := #[
   `CertiLean.Source.Claim.totalCorrect_of_silentRuns,
   `CertiLean.Source.Claim.totalCorrect_of_refines_denote_nat,
   `CertiLean.Source.Claim.totalCorrect_of_refines_denote_single,
-  -- warm once-cells of extracted closed terms (level 1 under `OnceStatics.Warm`):
+  -- warm once-cells of extracted closed terms (compiler IR → C refinement under `OnceStatics.Warm`):
   -- the source read of a filled cell, the warm-cell premise and its transport along framed
   -- calls, the two stores of `lean_obj_once_cold`, and the Clight of `lean_obj_once` with its
   -- warm-path execution (CertiLean/Simulation/Concrete/Body/Once/Read.lean,
@@ -7320,8 +7320,8 @@ def targets : Array Name := #[
   -- `lean_box_uint32` as a payload of the generated runtime: its calls are
   -- functional (CertiLean/Simulation/Concrete/Data/GeneratedRuntime.lean), the closed external
   -- list with it (CertiLean/EndToEnd/Claim/ObjectCall.lean), and boxed `Char` results
-  -- (CertiLean/Source/Claim/Image.lean); level 3 for an `Option UInt32` argument over
-  -- `IsScalarRuntimeLayer.extend base` (CertiLean/EndToEnd/Claim/Object.lean), and the level-3
+  -- (CertiLean/Source/Claim/Image.lean); total correctness for an `Option UInt32` argument over
+  -- `IsScalarRuntimeLayer.extend base` (CertiLean/EndToEnd/Claim/Object.lean), and the total correctness
   -- claim that certify now gives `getOr0` (an `Option UInt32` argument whose field it reads,
   -- `CertiLeanExamples.GetOr0.Source`)
   `CertiLean.EndToEnd.GetOr0.getOr0.certified.total,
@@ -7333,7 +7333,7 @@ def targets : Array Name := #[
   `CertiLean.Source.Claim.isScalarExternals_of_check,
   `CertiLean.Source.Claim.totalCorrect_of_objectReturns,
   `CertiLean.Source.Claim.totalCorrect_of_objectRefines_denote,
-  -- the level-3 claim that certify now gives `isSome'` (an `Option UInt32`
+  -- the total correctness claim that certify now gives `isSome'` (an `Option UInt32`
   -- argument, `CertiLeanExamples.IsSome.Source`)
   `CertiLean.EndToEnd.IsSome.isSome'.certified.total,
   -- the read-only blocks across a Clight run: memory operations, the runtime
@@ -7416,7 +7416,7 @@ def targets : Array Name := #[
   `CertiLean.Source.Claim.totalCorrect_of_imageCallRuns,
   `CertiLean.Source.Claim.totalCorrect_of_closedBody_images,
   `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.totalCorrect_of_images,
-  -- level 3 in every runtime interface from the runs of the silent runtime with the
+  -- total correctness in every runtime interface from the runs of the silent runtime with the
   -- continuation `stop` (CertiLean/Simulation/Claim/TotalNat.lean), the call run of a closed body
   -- from its readback equation (CertiLean/EndToEnd/Claim/ScalarCall.lean), and the total of a
   -- closed body from its refinement in the silent runtime, on immediate arguments with a scalar
@@ -7538,7 +7538,7 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.OnceStatics.chunkSize_slotChunk_le,
   -- `Returns` at one runtime interface (`ReturnsAt`), the quantifier step from
   -- `Inline.Computes` (Refinement.lean), the entry run at one runtime (Entry.lean), and the
-  -- result of a call that returns as the Lean definition applied, from level 2/3 (Claim.lean)
+  -- result of a call that returns as the Lean definition applied, from partial correctness/3 (Claim.lean)
   `CertiLean.EndToEnd.returns_iff_forall_returnsAt,
   `CertiLean.EndToEnd.ReturnsAt.of_computes,
   `CertiLean.EndToEnd.Returns.of_computes,
@@ -7878,7 +7878,7 @@ def targets : Array Name := #[
   -- with or without header links (CertiLean/EndToEnd/Closing/Static/Once.lean)
   `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticOnceCellsLinkedCallRefines,
   `CertiLean.EndToEnd.Closing.Input.CalleeEntryReady.staticOnceCellsCallRefines,
-  -- the level-3 claim from `EndToEnd.Returns` for a call-free body
+  -- the total correctness claim from `EndToEnd.Returns` for a call-free body
   `CertiLean.Source.Claim.totalCorrect_of_returns,
   -- the source step of `UInt8.toNat`, `UInt16.toNat` and `UInt32.toNat` (and of their
   -- aliases `toBitVec`) on every word (CertiLean/Source/Model.lean); every function of one
@@ -7886,7 +7886,7 @@ def targets : Array Name := #[
   -- external call at every runtime interface, at the header's `lean_unsigned_to_nat` and at the
   -- table bodies of `lean_uint8/16/32_to_nat`, whose calls compute the tagged `Nat` of every
   -- word and refine at every runtime interface
-  -- the run of a function's Clight program at every argument from its level-3 total
+  -- the run of a function's Clight program at every argument from its total correctness total
   -- at every runtime interface, the statement of `f.certified.returnsValue` (
   -- CertiLean/Simulation/Runtime/ReturnsAt.lean)
   `CertiLean.EndToEnd.Returns.of_forall_totalCorrect,
@@ -7945,7 +7945,7 @@ def targets : Array Name := #[
   `CertiLean.Tactic.Header.NatCompare.computes_intDec_small,
   `CertiLean.Tactic.Header.NatCompare.computes_natDec_small,
   -- the release calls `lean_dec` and `lean_dec_ref` of the dispatcher are functional
-  -- beside the payload (every call of the other five layers is at a `NonReleaseName`), and level 3
+  -- beside the payload (every call of the other five layers is at a `NonReleaseName`), and total correctness
   -- at the dispatcher from the Boolean checks `callsClosedCheck` and `calledExternalsCheck` with
   -- payload and release externals (Contract/Runtime/ReleaseFunctional.lean,
   -- Contract/Rows/ClaimDispatcher.lean, Contract/Runtime/CalledExternals.lean,
@@ -7964,7 +7964,7 @@ def targets : Array Name := #[
   `CertiLean.EndToEnd.externalsFunctional_dispatcher_payloadRelease,
   `CertiLean.Tactic.Header.totalCorrect_of_computes_calledExternalsCheck,
   -- the closure calls of the generated runtime (`lean_alloc_closure`,
-  -- `lean_closure_set`) are functional, so the level-3 premise `ExternalsFunctional` holds for
+  -- `lean_closure_set`) are functional, so the total correctness premise `ExternalsFunctional` holds for
   -- them beside `GeneratedRuntime.Payload` at every base that answers neither, the empty base of
   -- the dispatcher included (CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean)
   `CertiLean.CompCert.V318.Concrete.Runtime.ClosureRuntimeLayer.Call.functional,
@@ -7990,7 +7990,7 @@ def targets : Array Name := #[
   -- two runs that return to `stop` from a state of `ExternalCallsState` agree; the
   -- exclusive and shared calls of `lean_apply_1` are functional when their callees are closed
   -- under calls (the increments of a shared closure's fixed arguments are a function), so the
-  -- level-3 premise `ExternalsFunctional` holds for `lean_apply_1` beside the payload and
+  -- total correctness premise `ExternalsFunctional` holds for `lean_apply_1` beside the payload and
   -- closure calls over the generated runtime and over the dispatcher
   -- (CertiLean/Simulation/Concrete/Data/GeneratedClosures.lean)
   `CertiLean.CompCert.V318.ClightSemantics.ExternalCallsState.steps_returning_unique,
@@ -8701,7 +8701,7 @@ def targets : Array Name := #[
   -- whose closure passes `bodiesCheck` is a run of `runStmt` (`runStmt_of_steps_calls`, by
   -- strong induction on the length of the run), so `callRun` gives a value at some fuel and the
   -- check and its soundness follow from `progressCheckCalls`; instances at `addOne`, `nextTwice`
-  -- (two internal calls of `next`, from its level-3 `returnsAtCalls`) and `classify`
+  -- (two internal calls of `next`, from its total correctness `returnsAtCalls`) and `classify`
   -- (CertiLean/EndToEnd/EntryCheck/Calls.lean, CertiLean/EndToEnd/EntryCheck/CallSteps.lean,
   -- tests/CertiLeanTest/EndToEnd/EntryCheck/Calls.lean, CallsFragment.lean)
   `CertiLean.EndToEnd.EntryCheck.Calls.flowCheckCalls_nil,
@@ -8855,7 +8855,7 @@ def targets : Array Name := #[
   `CertiLean.EmitC.Utf8.Name.toString_bytesToString,
   `CertiLean.EmitC.Utf8.Import.bytesToString_eq,
   `CertiLean.EmitC.Utf8.Import.toString_bytesToString,
-  -- level 3 at every runtime interface from `Computes` at the runtime interface with no
+  -- total correctness at every runtime interface from `Computes` at the runtime interface with no
   -- external call, the proof of the call route and of `certified_decide` on it
   -- (CertiLean/Contract/Rows/ClaimCalls.lean)
   `CertiLean.Tactic.Header.totalCorrect_of_computes_silent,
@@ -8945,7 +8945,7 @@ def targets : Array Name := #[
   -- the frame of a function entry (CertiLean/Runtime/Header/Inline/CallSite.lean),
   -- the call-site judgment over a predicate of the states it runs from
   -- (CertiLean/Runtime/Header/Inline/CallSiteFrom.lean), the call of lean_alloc_closure from
-  -- those states (CallSiteClosure.lean), level 3 at the runtime with lean_apply_1 over the
+  -- those states (CallSiteClosure.lean), total correctness at the runtime with lean_apply_1 over the
   -- dispatcher (CertiLean/Contract/Rows/ClaimApplication.lean), and their instances
   -- (tests/CertiLeanTest/Header/ApplicationTotal.lean)
   `CertiLean.Runtime.Header.Inline.FrameMemory.ofFunctionEntry,
@@ -9005,7 +9005,7 @@ def targets : Array Name := #[
   `CertiLeanTest.Header.OwnedApplication.exists_firstBlock,
   `CertiLeanTest.Header.OwnedApplication.runFunction_computes_some,
   -- a result relation for a fresh heap object of a stated layout, that freed storage
-  -- is never such a result, its outputs for the level-3 routes, the string layout of
+  -- is never such a result, its outputs for the total correctness routes, the string layout of
   -- lean_mk_string_unchecked and its instance on every generated literal, and the release of a
   -- string by mallocFree, the string model layer and its call-site lemma (a call of
   -- lean_mk_string_unchecked returns a fresh string) (CertiLean/Simulation/Claim/Fresh.lean, with
@@ -9218,7 +9218,7 @@ def targets : Array Name := #[
   -- the owned-call steps of a closure route (allocation, the code pointer, a pass of
   -- the closure to a callee, its count, shared and exclusive applications, calls, temporaries and
   -- branches at invariant states; CertiLean/Simulation/Header/Inline/CallSiteSteps.lean) and the
-  -- allowed externals of a closure root's level-(3) claim
+  -- allowed externals of a closure root's total correctness claim
   -- (CertiLean/Contract/Rows/ClaimApplication.lean)
   `CertiLean.Runtime.Header.Inline.CallsReturnOwned.weaken,
   `CertiLean.Runtime.Header.Inline.CallsReturnOwned.setTempAt,
@@ -9352,9 +9352,9 @@ def targets : Array Name := #[
   `CertiLean.CompCert.V318.Concrete.Runtime.ClosureConstruction.closureObject,
   `CertiLean.CompCert.V318.Concrete.Runtime.ClosureApplicationRuntimeLayer.applyCall_tower,
   `CertiLean.Tactic.Header.totalCorrect_of_computes_applyCalleesCheck_tower,
-  -- the closed checks of the level-(3) claims with the identifiers compared as
+  -- the closed checks of the total correctness claims with the identifiers compared as
   -- numbers (CertiLean/Contract/Runtime/CalledExternalsKey.lean), which `Calls.closedChecks`
-  -- (Tactic/Certify/Call/Graph.lean) gives the level-(3) theorems
+  -- (Tactic/Certify/Call/Graph.lean) gives the total correctness theorems
   `CertiLean.Source.Claim.callsClosedCheck_of_key,
   `CertiLean.Source.Claim.calledExternalsCheck_of_key,
   `CertiLean.Source.Claim.lookup_of_lookupKey,

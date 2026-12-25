@@ -14,18 +14,18 @@ The link of the binary64 operations to `Float` holds for the floats the bits rea
 bits: `inf + -inf` is a NaN, `FloatFormat.add` returns CompCert's x86-64 default NaN (sign bit set)
 and `Float.toBits` of the NaN of `Float` is the canonical NaN (sign bit clear), so results encoded
 as the `double` `Float.toBits c` (one value per result) are not what `lean_float_add` returns
-(`not_totalCorrect_add_toBits`: no level 3 with that encoding), while both bit patterns read as
-the same `Float` (`FloatRep`). The level-3 theorems of
+(`not_totalCorrect_add_toBits`: no total correctness with that encoding), while both bit patterns read as
+the same `Float` (`FloatRep`). The total correctness theorems of
 `lean_float_add` and `lean_float_decLt` are instantiated with the runtime of the closed theorems,
 `EndToEnd.dispatcher`. The comparisons on concrete bits: `-inf < inf`, and the default NaN is not
 `==` to itself (`Float.beq` is not reflexive), both through `Binary64.less_eq_lt` and
 `Binary64.equal_eq_beq`. `lean_float_negate` flips the sign bit of the canonical NaN, while the bits
 of the negation of its `Float` are the canonical NaN (`neg_bits_ne`); the floats agree
-(`Binary64.ofBits_neg`), and its level-3 theorem is instantiated with `EndToEnd.dispatcher`.
+(`Binary64.ofBits_neg`), and its total correctness theorem is instantiated with `EndToEnd.dispatcher`.
 The signed conversions to `double` at the parameter identifier `1` on the bits of `-1` (`255`,
 `65535`, `4294967295` and `18446744073709551615`) return the bits of `Int8.toFloat (-1)` to
 `Int64.toFloat (-1)`, which are the bits `13830554455654793216` of `-1.0`.
-The level-(3) theorems of `lean_float_add`, `lean_float_sub`, `lean_float_mul`, `lean_float_div`
+The total correctness theorems of `lean_float_add`, `lean_float_sub`, `lean_float_mul`, `lean_float_div`
 and `lean_float_negate` are the five rows of `@[header_total]`, and the attribute rejects four
 wrong rows (section `Rows`).
 -/
@@ -63,7 +63,7 @@ theorem add_floats_eq :
       Float.ofBits infBits + Float.ofBits negInfBits :=
   Binary64.ofBits_add infBits negInfBits
 
-/-- `lean_float_add` at level 3 at `Float.add` in every program with the runtime of the closed
+/-- `lean_float_add` with total correctness at `Float.add` in every program with the runtime of the closed
 theorems (`EndToEnd.dispatcher`), with the parameter identifiers `1` and `2`. -/
 theorem totalCorrect_add_dispatcher (program : CheckedProgram) :
     TotalCorrect
@@ -80,7 +80,7 @@ theorem toBitsValue_injective (c c' : Float)
   injection h with h
   rw [← ofBits_toBits c, ← ofBits_toBits c', h]
 
-/-- **Negative: `lean_float_add` is not level 3 for results encoded by `Float.toBits`.** On the
+/-- **Negative: `lean_float_add` is not total correctness for results encoded by `Float.toBits`.** On the
 bits of `inf` and `-inf` the call returns `Binary64.defaultNaN`, which is not the `Float.toBits` of
 `inf + -inf`, so the outputs need the relation `FloatRep`. -/
 theorem not_totalCorrect_add_toBits (program : CheckedProgram)
@@ -107,7 +107,7 @@ theorem not_totalCorrect_add_toBits (program : CheckedProgram)
   injection hrep with hbits
   exact add_bits_ne hbits
 
-/-- `lean_float_decLt` at level 3 at `Float.lt` in every program with the runtime of the closed
+/-- `lean_float_decLt` with total correctness at `Float.lt` in every program with the runtime of the closed
 theorems (`EndToEnd.dispatcher`), with the parameter identifiers `1` and `2`. -/
 theorem totalCorrect_lt_dispatcher (program : CheckedProgram) :
     TotalCorrect
@@ -148,7 +148,7 @@ theorem neg_floats_eq :
     Float.ofBits (FloatFormat.neg canonicalNaNBits) = -Float.ofBits canonicalNaNBits :=
   Binary64.ofBits_neg canonicalNaNBits
 
-/-- `lean_float_negate` at level 3 at `Float.neg` in every program with the runtime of the closed
+/-- `lean_float_negate` with total correctness at `Float.neg` in every program with the runtime of the closed
 theorems (`EndToEnd.dispatcher`), with the parameter identifier `1`. -/
 theorem totalCorrect_neg_dispatcher (program : CheckedProgram) :
     TotalCorrect
@@ -216,7 +216,7 @@ end Signed
 
 section Rows
 
-/-! The level-(3) header rows (`@[header_total]`): the five of `Tactic.Header.LeanFloat`, and the
+/-! The total correctness header rows (`@[header_total]`): the five of `Tactic.Header.LeanFloat`, and the
 attribute rejects a C function that is not the `@[extern]` name of the function, a conclusion whose
 function is not the function, a hypothesis that does not hold at distinct identifiers, and a
 theorem that is not a `TotalCorrect` statement; none of these is registered. -/

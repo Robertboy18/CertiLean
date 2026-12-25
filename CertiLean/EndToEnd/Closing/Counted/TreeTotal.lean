@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import CertiLean.EndToEnd.Closing.Counted.Trees
 import CertiLean.Source.Claim.Represent
 
-/-! # Level 3 for counted bodies on argument trees
+/-! # Total correctness for counted bodies on argument trees
 
 Given `CountedReachedRuns` for a counted body, an initial memory with a `GroundValueInitialWorld`
 for empty tables, tree parameters and buildable argument trees, `CountedReachedRuns.treeInputs`
@@ -49,7 +49,7 @@ def CountedReachedRuns.treeInputs :
       runs.treeRuns found signature pointers (trees a) (arity a) (builds a)
     exact ⟨⟨targets, memory, .stop⟩, state, args, allocation, layout, reached, typed, related, casts⟩
 
-/-- Level 3 for a counted body on buildable argument trees. A terminating source
+/-- Total correctness for a counted body on buildable argument trees. A terminating source
 execution with a transportable result suffices for every represented Clight call.
 The reached entry supplies the counts, even when the returned value aliases an input. -/
 theorem CountedReachedRuns.totalCorrect_of_trees

@@ -30,7 +30,7 @@ that includes the reference-count layer (`RefCountRuntimeLayer.Includes`), whose
   `countedDeleteRecursiveWith`: the same step under one further entry premise that survives the
   source erasure and the free of a block of no live object (`KeepsErase`, `KeepsFree`).
 
-All results are operational refinement statements for every program (claim level (1)).
+All results are operational refinement statements for every program (compiler IR → C refinement).
 -/
 
 namespace CertiLean

@@ -27,7 +27,7 @@ with the base context, declaration, body and lowering of an input, from one kern
 it at the generated callee of an input of the callee route or of the line route
 (`Tactic.Certify.Shaped`).
 
-The claim is `ShapedCallRefines` (claim level 1), as for the empty call table.
+The claim is `ShapedCallRefines` (compiler IR → C refinement), as for the empty call table.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -113,7 +113,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {projectionIds : ProjectionHeaderClight.Identifiers} {shapes : ShapeContext}
 
 /--
-**The claim of a body with object `cases` and calls of header-table functions (claim level 1).**
+**The claim of a body with object `cases` and calls of header-table functions (compiler IR → C refinement).**
 For the literal header `header` of the certificate, a list `links` of names and Clight functions
 in which each function is the function of the table body of its name over an injective naming, the
 table body of a narrow conversion `UInt8.toNat`, `UInt16.toNat` or `UInt32.toNat`, or the header's
@@ -174,7 +174,7 @@ namespace Input
 
 /--
 **The closing theorem of a body with object `cases` and calls of header-table functions (claim
-level 1).** `shapedCallRefines_of_validateShaped` with the call table `table` over the lookup of a
+compiler IR → C refinement).** `shapedCallRefines_of_validateShaped` with the call table `table` over the lookup of a
 list `links` of names and functions linked to the table bodies of their names or of their narrow
 conversions, or to the header's `lean_usize_to_nat` for `USize.toNat` and its alias `USize.toBitVec`
 (`linked`, `Header.ExternLink`), for a declaration that is not an extern of the source model

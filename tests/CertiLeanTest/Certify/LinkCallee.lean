@@ -10,7 +10,7 @@ import CertiLean.Tactic.Certify.Certify
 # The callee module of the linking tests
 
 `tagByte` is certified at home on the line route: `tagByte.certified.refines` states `CallRefines` of
-its declaration in the C file of this module, and `tagByte.certified.total` is level (3) in
+its declaration in the C file of this module, and `tagByte.certified.total` is total correctness in
 `GeneratedRuntime base` for every `base` with `GeneratedRuntime.ExcludesOn base`, with the result
 read from the final memory (`Tactic.Certify.calleeGeneratedTotal?`).
 `CertiLeanTest.Certify.LinkCaller` calls it from another module and turns this certificate into

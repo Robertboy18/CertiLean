@@ -32,7 +32,7 @@ transparent helpers of that header (and, for a projection, with its composite en
   check of the join route with call `let`s, `JoinCallStep.check` or `JoinDataStep.check`, and its
   soundness: an accepted `let` is a `JoinCallStep` or a `JoinDataStep`.
 
-Claim level (1), for every program, body, primitive set and invariant.
+Compiler IR → C refinement, for every program, body, primitive set and invariant.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -95,7 +95,7 @@ boxing facts of `primitives` (`boxing`), a `let` with `JoinDataStep` whose evalu
 `invariant` has the framed simulation under every join environment, execution continuation,
 Clight tail and lexical root, from that of its continuation. A projection is
 `LocatedRecursiveWith.projectionLet` and an unbox `LocatedRecursiveWith.unboxLet`, both at the
-header identifiers that the step's equation names. Claim level (1), for every program, body and
+header identifiers that the step's equation names. Compiler IR → C refinement, for every program, body and
 primitive set.
 -/
 theorem stepRecursive

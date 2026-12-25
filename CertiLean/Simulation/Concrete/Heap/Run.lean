@@ -54,7 +54,7 @@ every result relation:
   takes (`nonvoidEntries`), with or without void parameters; `CountedClightCallReturn.allArguments`
   gives it from all arguments.
 
-All results are operational refinement statements (claim level (1)).
+All results are operational refinement statements (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -1163,7 +1163,7 @@ theorem countedScalarSwitchSelectedRecursiveWith
             rootExtension rootFrame armExecution)
 
 /--
-**The counted switch on a byte, with the selected arm (claim level 1).**
+**The counted switch on a byte, with the selected arm (compiler IR → C refinement).**
 
 `framedScalarSwitchRecursive` (`Call/Framed.lean`) for the counted simulations: a `cases` on a
 `uint8_t` local that takes the general switch route has a counted simulation at headroom
@@ -1213,7 +1213,7 @@ theorem countedScalarSwitchSelectedRecursive
       armsFact)
 
 /--
-**The counted switch on a byte (claim level 1).**
+**The counted switch on a byte (compiler IR → C refinement).**
 
 `framedScalarSwitchRecursive` (`Call/Framed.lean`) for the counted simulations: a `cases` on a
 `uint8_t` local that takes the general switch route has a counted simulation at headroom
@@ -1587,7 +1587,7 @@ include callee recursive bound typed entryFact
 
 /--
 **The top-level call of a generated function whose body keeps the counts to the return (claim
-level (1)).**
+compiler IR → C refinement).**
 
 Let `callee` be a generated function whose body `callee.code` has a counted simulation called with
 `stop` from `headroom` to `finalHeadroom` and the fact `fact` (`CountedReturnRecursive`), for every
@@ -1637,7 +1637,7 @@ theorem CountedClightCallReturn.of_countedReturnRecursive
 
 /--
 **The internal call of a generated function whose body keeps the counts to the return (claim
-level (1)).** The `CountedClightCallRun` of `CountedClightCallReturn.of_countedReturnRecursive`
+compiler IR → C refinement).** The `CountedClightCallRun` of `CountedClightCallReturn.of_countedReturnRecursive`
 from all arguments (`CountedClightCallReturn.allArguments`), by `CountedClightCallReturn.callRun`.
 -/
 theorem CountedClightCallRun.of_countedReturnRecursive

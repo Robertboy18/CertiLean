@@ -22,7 +22,7 @@ of an input evaluated with the inline-closure header has.
   `CalleeEntryReady.joinDataRefine_profile` at that profile, whose runtime has the data layers
   (`DataRuntimeIncludes.dataRuntime`) and whose header certificates are all present.
 
-Claim level (1), for every such input, list of links and call table.
+Compiler IR → C refinement, for every such input, list of links and call table.
 -/
 
 namespace CertiLean.EndToEnd
@@ -43,7 +43,7 @@ variable {input : Input}
 
 /--
 **A body with join points, calls and projections refines under its closed calls at the
-inline-closure header (claim level 1).** For an input evaluated with the inline-closure header
+inline-closure header (compiler IR → C refinement).** For an input evaluated with the inline-closure header
 (`inline`) whose `CalleeEntryReady` holds, a list `links` of extern names with Clight functions
 (`Header.ExternLink`) and a call table `module` over `input.linkedFunctions links` in
 `input.headerProgram inline`, if the body has the facts `JoinStepsBody` with the `let`s of

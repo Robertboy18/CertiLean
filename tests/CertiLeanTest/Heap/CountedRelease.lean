@@ -91,7 +91,7 @@ field (mkPair x)` as Lean 4.35 emits it (`lean_dec_ref(x_9); return x_10;`, chec
   tie, its laws of a count write and of a release, the big number at every heap address that
   `x` reads, and the invariant after every reference decrement.
 
-The counted results are level (1) operational refinements.
+The counted results are compiler IR → C refinement operational refinements.
 -/
 
 open Lean Lean.Compiler.LCNF

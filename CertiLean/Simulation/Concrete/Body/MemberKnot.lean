@@ -45,7 +45,7 @@ open CertiLean.EmitC.Simulation
 open CertiLean.Simulation.Concrete.Heap
 
 /--
-**The call knot of the members (claim level 1).** Let no call of `primitives` answer a name that
+**The call knot of the members (compiler IR → C refinement).** Let no call of `primitives` answer a name that
 `table` maps (`notPrimitive`). Let, for every call relation `R` in the closed calls of `P` over
 `primitives` with the partial applications at the arities of `P` whose calls have the runs of
 `MemberCallsRunWith`, every run under the calls `R` of the body of a declaration `d` of `P` whose
@@ -126,7 +126,7 @@ theorem MemberCallsRunWith.closedCall {program : CheckedProgram} {runtime : Runt
       ⟨d, member, rfl, typedResult⟩
 
 /--
-**The member claim of a declaration from the runs of the closed calls (claim level 1).** Let the
+**The member claim of a declaration from the runs of the closed calls (compiler IR → C refinement).** Let the
 declarations of `P` have distinct names (`distinct`), and let the closed calls of `P` over
 `primitives` have the runs of `MemberCallsRunWith` (`runs`, from `MemberCallsRunWith.closedCall`).
 Then every declaration `d` of `P` with the body `body` whose name `table` maps to `function`
@@ -166,7 +166,7 @@ theorem MemberCallsRunWith.memberCallRefines {program : CheckedProgram}
   exact typed'
 
 /--
-**The member claims of a module from the call knot (claim level 1).** Let the declarations of
+**The member claims of a module from the call knot (compiler IR → C refinement).** Let the declarations of
 `P` have distinct names (`distinct`), let no call of `primitives` answer a name that `table` maps
 (`notPrimitive`), let every declaration of `P` whose name `table` maps have a body (`coded`), and
 let each mapped body run its function from `pre` to `post` under every call relation `R` in the

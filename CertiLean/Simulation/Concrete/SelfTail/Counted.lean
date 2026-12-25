@@ -1509,7 +1509,7 @@ include f checkedProgramInput baseContext_eq signature literal boxing primitiveS
 
 /--
 **The claim of a counted self tail recursive body with object `cases` and increments, at a call
-table (claim level (1)).** A body of the generated function of `f` certified by
+table (compiler IR → C refinement).** A body of the generated function of `f` certified by
 `CountedShapedReadyWith … true` (its `body` arms may make self tail calls) for the module
 `[f.callee.declaration]` over `primitives` with the partial applications at its arity and the
 function map `functions` of its call table, whose closed calls are counted runs at headroom 0

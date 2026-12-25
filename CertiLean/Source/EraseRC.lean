@@ -32,21 +32,21 @@ the guard of `Source.Guard` work on.
 * `sourceRunRC P f`: the closed run of `f` in `P` on `ghostRC Model.rt`. `sourceRunRC_imp` and
   `sourceRun_eraseRC_imp` relate it to `sourceRun P.eraseRC f`; `PartialCorrect.ofEraseRC` (level
   2) and `ReturnsCorrectly.ofEraseRC` (the existential form) move these claims of `Source.Claim`
-  from the erasure to `P`. Level 3 is
+  from the erasure to `P`. Total correctness is
   not stated at the source: it is about the executions of a transition system (`Claim.StepSystem`),
   and `sourceRun` and `sourceRunRC` are big-step relations.
 
 Scope: the source model `Model.rt` steps `dec` and `del` by the concrete reference effects
 (`Model.prims`, `Runtime.ReferenceDecrement`, `Runtime.DeleteObject`), but the claims here are about
 `ghostRC Model.rt`, where the reference-counting instructions keep the state; they say nothing about
-reference counts. Level 2 for a default-pipeline recording is therefore level 2 of its erasure, at
+reference counts. Partial correctness for a default-pipeline recording is therefore partial correctness of its erasure, at
 the source with reference counting treated as ghost. It is not composed with the bottom half, whose runtime counts
 references; the missing link is that the Clight run of the default-pipeline output, with counted
 `inc` and `dec`, refines the `ghostRC` source run on the returned value. Its parts so far are over
 the concrete runtime model `Runtime.model`, not `Model.rt`: the closed calls of a counted module
 step on Clight (`CountedModule.heapBoundary_of_closedCall`) and are closed calls of the erased
 module with the same result (`CountedModule.eraseRC_of_closedCall`), and counted call-free code
-has a `ghostRC` run with the same result (`CountErasable.ghost`); all three are level 1.
+has a `ghostRC` run with the same result (`CountErasable.ghost`); all three are compiler IR → C refinement.
 -/
 
 open Lean Lean.Compiler.LCNF CertiLean.Runtime
@@ -735,7 +735,7 @@ theorem closedCall_ghost_of_eraseRC {P : List (Decl .impure)}
 
 end Model
 
-/-! ## The claim levels -/
+/-! ## The kinds of proof -/
 
 namespace Claim
 
@@ -763,7 +763,7 @@ theorem sourceRun_eraseRC_imp {P : Program} (hP : P.rcScopedDecls = true) {f : N
 
 variable {I : Inputs A SourceCall} {O : Outputs SourceCall B (State × Value)}
 
-/-- Level 2 moves from the erasure of `P` to `P` with no-op reference counting. -/
+/-- Partial correctness moves from the erasure of `P` to `P` with no-op reference counting. -/
 theorem PartialCorrect.ofEraseRC {P : Program} {f : Name} {g : A → B}
     (h : PartialCorrect (sourceRun P.eraseRC f) I O g) : PartialCorrect (sourceRunRC P f) I O g :=
   fun a x hx y hy => h a x hx y (sourceRunRC_imp hy)

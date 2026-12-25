@@ -48,7 +48,7 @@ two:
   constructor (`DeleteObject.heap`).
 
 All results hold for every source state and memory related by the state relation of the
-generated function (claim level (1)): the releases on every heap where their worklist is
+generated function (compiler IR → C refinement): the releases on every heap where their worklist is
 `ReleaseKinds ... closures bigs scalars arrays thunks`, for all values of the flags (when `closures`
 holds, the release may free closures, and the closures of the heap are related to their blocks,
 `EmbeddedClosureHeapRelation` for some code map; when `bigs` holds, it may free big numbers, and

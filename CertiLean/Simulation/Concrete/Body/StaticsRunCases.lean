@@ -119,7 +119,7 @@ def TaggedStaticsCountedRefines (program : CheckedProgram) (runtime : Runtime.In
 
 /--
 **A generated function whose body passes `checkRunCases` beside statics and once cells refines it
-(claim level (1)).** Under the premises of `BodyProfile.checkRun_staticsCountedRefines` with
+(compiler IR → C refinement).** Under the premises of `BodyProfile.checkRun_staticsCountedRefines` with
 `checkRunCases` in place of `checkRun`, at a runtime with the object-tag layer `layer`, the function
 has `TaggedStaticsCountedRefines` from `headroom` to `finalHeadroom` at the direct context of
 `callee`, beside the once cells of `onces` with the values of `statics`: the body is

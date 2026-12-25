@@ -26,7 +26,7 @@ as a body of the shaped route does (`Closing/ShapedLinked.lean`), for example a 
   theorem `Closing.Input.countedShapedCallRefines_of_validateCountedShapedTails` with the call
   table over the lookup of `links`, by `SelfTailCallee.countedShapedCallRefinesWith`.
 
-Both hold for every program; the claim is `CountedShapedCallRefines` (claim level 1).
+Both hold for every program; the claim is `CountedShapedCallRefines` (compiler IR → C refinement).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -108,7 +108,7 @@ namespace Input
 
 /--
 **The closing theorem of a counted body with object `cases`, increments, self tail calls and calls
-of header-table functions (claim level 1).**
+of header-table functions (compiler IR → C refinement).**
 `countedShapedCallRefines_of_validateCountedShapedTails` with the call table `table` over the
 lookup of a list `links` of names and functions linked to the table bodies of their names or of
 their narrow conversions (`linked`, `Header.ExternLink`), for a declaration that is not an extern

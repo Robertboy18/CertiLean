@@ -8,7 +8,7 @@ import CertiLean.EndToEnd.Closing.Once
 /-!
 # Total correctness of the `Int` scaling wrappers at the dispatcher
 
-`Scale.WarmTotal` is the level-(3) form of `Scale.WarmReturns` at `EndToEnd.dispatcher`: in one
+`Scale.WarmTotal` is the total correctness form of `Scale.WarmReturns` at `EndToEnd.dispatcher`: in one
 warm memory of the form that `Scale.FromInitialized` states, chosen before any input, every
 execution of `fn` from an input in `op.inputs c` ends and returns the tagged word of `f x`
 (`TotalCorrect`). `Scale.total` proves it from `Scale.WarmReturns` (for the

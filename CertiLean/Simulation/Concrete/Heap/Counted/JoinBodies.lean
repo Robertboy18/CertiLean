@@ -117,7 +117,7 @@ simulation to a return (`CountedReturnRecursive`) from `headroom` to `finalHeadr
 continuation of `continuation`, followed by the lowered join points of every emitted lowering of the
 body, under every source join environment that extends `env`, with lexical entries anchored at
 `root`. It is the hypothesis `bodyRecursive` of `JumpStructuralEnvironment.countedJumpRecursive` at
-every source join environment that extends `env`. Claim level (1).
+every source join environment that extends `env`. Compiler IR → C refinement.
 -/
 def CountedJoinBodies
     (program : CheckedProgram)
@@ -168,7 +168,7 @@ lowering of the body, under every source join environment that extends `env`, wi
 anchored at `root`. It is the hypothesis `bodyRecursive` of
 `JumpStructuralEnvironment.countedJumpRecursiveWith` at every source join environment that extends
 `env`, and at `extra := fun _ _ _ => True` it is `CountedJoinBodies`
-(`CountedJoinBodies.withTrue_iff`). Claim level (1).
+(`CountedJoinBodies.withTrue_iff`). Compiler IR → C refinement.
 -/
 def CountedJoinBodiesWith
     (program : CheckedProgram)
@@ -315,7 +315,7 @@ counted simulation to a return at the entry premises `CountsReady headroom`, its
 `extra`, under every continuation with the call continuation of `continuation`, under every source
 join environment that extends `env` (`bodyRecursive`), then the join bodies of
 `env.insert declaration` hold. The body of `declaration` is simulated at `env`, which does not
-contain `declaration`, so no statement assumes the simulation it proves. Claim level (1).
+contain `declaration`, so no statement assumes the simulation it proves. Compiler IR → C refinement.
 -/
 theorem insert {continuation : ClightSemantics.Continuation (clightModel program runtime)}
     {root : Option LexicalRoot} {declaration : FunDecl .impure}
@@ -366,7 +366,7 @@ bodies, followed by every Clight tail, under every source join environment that 
 `JumpStructuralEnvironment.countedJumpRecursiveWith` at the body fact `bodyFact declaration`, whose
 selected join is the declaration of `env` (`JoinEnv.Extends.lookup`) with the simulation of its
 body from `bodies` at the body continuation, whose call continuation is that of the jump. Claim
-level (1), for every program, jump, fact, further entry premise and continuation.
+compiler IR → C refinement, for every program, jump, fact, further entry premise and continuation.
 -/
 theorem jump
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -434,7 +434,7 @@ environments that extend `env` at every continuation with the call continuation 
 (`bodyRecursive`), and its continuation `next` has it under the join bodies of
 `env.insert declaration` and the source join environments that extend `env.insert declaration`
 (`nextRecursive`): `CountedJoinBodiesWith.insert`, then `LocatedRecursiveWith.joinPoint` at the
-inserted source join environment (`JoinEnv.Extends.insert`). Claim level (1), for every program,
+inserted source join environment (`JoinEnv.Extends.insert`). Compiler IR → C refinement, for every program,
 declaration, fact, further entry premise and continuation.
 -/
 theorem joinPoint
@@ -549,7 +549,7 @@ variable of `declaration` (`fresh`), and its body has the counted simulation to 
 continuation with the call continuation of `continuation`, at its body fact, under every source join
 environment that extends `env` (`bodyRecursive`), then the join bodies of `env.insert declaration`
 hold. The body of `declaration` is simulated at `env`, which does not contain `declaration`, so no
-statement assumes the simulation it proves. Claim level (1).
+statement assumes the simulation it proves. Compiler IR → C refinement.
 -/
 theorem insert {continuation : ClightSemantics.Continuation (clightModel program runtime)}
     {root : Option LexicalRoot} {declaration : FunDecl .impure}
@@ -592,7 +592,7 @@ of the join bodies, followed by every Clight tail, under every source join envir
 `env`: `JumpStructuralEnvironment.countedJumpRecursive` at the body fact `bodyFact declaration`,
 whose selected join is the declaration of `env` (`JoinEnv.Extends.lookup`) with the simulation of
 its body from `bodies` at the body continuation, whose call continuation is that of the jump.
-Claim level (1), for every program, jump, fact and continuation.
+Compiler IR → C refinement, for every program, jump, fact and continuation.
 -/
 theorem jump
     {moduleName : Name} {declarationNames : Array Name} {output : String}
@@ -650,7 +650,7 @@ and its continuation `next` has it under the join bodies of `env.insert declarat
 join environments that extend `env.insert declaration` (`nextRecursive`): the join bodies grow by
 the declaration (`CountedJoinBodies.insert`), and `CountedLocatedRecursiveWith.joinPoint` moves the
 simulation of `next` at the inserted source join environment (`JoinEnv.Extends.insert`) to the
-declaration. Claim level (1), for every program, declaration, fact and continuation.
+declaration. Compiler IR → C refinement, for every program, declaration, fact and continuation.
 -/
 theorem joinPoint
     {root : Option LexicalRoot} {fact : Runtime.State → Prop}
@@ -710,7 +710,7 @@ simulation of a body that `CountedJoinBodies.insert` and `CountedJoinBodies.join
 lexical entries anchored at every root `root`: a certified body emits no join point
 (`emitJoinPoints_eq`), so the lowered join points are empty
 (`EmittedCodeLowering.clightJoins_eq_nil`), and `CountedLocatedRecursiveWith.anchor` anchors
-`simulation` at `root`. Claim level (1), for every program and body.
+`simulation` at `root`. Compiler IR → C refinement, for every program and body.
 -/
 theorem countedJoinBodyRecursive
     {moduleName : Name} {declarationNames : Array Name} {output : String}

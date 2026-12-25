@@ -14,7 +14,7 @@ ONE EXAMPLE of the premises of
 the module `[]` with no signatures, at the certificate of `CertiLean.EndToEnd.FirstExport`, over
 the closed calls of the modeled externs:
 
-* `emptyModule_callImages`: every closed call is at level 3 of the closed calls
+* `emptyModule_callImages`: every closed call is with total correctness of the closed calls
   (`Source.Model.prims_closeCallsAt_callImages`), the `images` premise.
 * `emptyModule_around`: the closed calls keep the fast-arm fact beside a reuse cell at no
   signatures (`CallContract.around` of the contract of `CoveredCallRuns` and the frame law
@@ -35,7 +35,7 @@ open CertiLean.Simulation.Concrete.Heap
 
 namespace CertiLeanTest.Heap.CoveredResetCalls
 
-/-- Every closed call of the module `[]` over the modeled externs is at level 3 of the closed
+/-- Every closed call of the module `[]` over the modeled externs is with total correctness of the closed
 calls, for every arities of the partial applications. -/
 theorem emptyModule_callImages (globals : GlobalInfo) :
     ∀ ⦃name : Name⦄ ⦃values : List CertiLean.Runtime.Value⦄

@@ -40,7 +40,7 @@ alone, independently of any specification.
   declaration by the denotation of its body with `semCall` itself as callee summary. Recursive
   calls are then proved by induction on the arguments, with no fuel.
 
-Claim level: these are statements about the source semantics (`Source.closedCall`), the top half
+Proof scope: these are statements about the source semantics (`Source.closedCall`), the top half
 of the RC-free model of `Source.DropRC`; nothing here is about the emitted C.
 -/
 

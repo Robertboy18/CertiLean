@@ -29,7 +29,7 @@ evaluation can check, and from the final Clight memory by the matching memory re
 * `Encoding B`: the image of each element of `B`, and that a Clight value holds the images of at
   most one element in a memory; `Represent.image E` and `MemRep.image projectionIds E` are its
   representations at the source and in memory, and `image_transports` the transport between
-  them (`Represent.Transports`, the read-back premise of level (3));
+  them (`Represent.Transports`, the read-back premise of total correctness);
 * instances: `Encoding.tagged` (an injective map to naturals below the small-`Nat` bound, boxed
   as `lean_box`), `Encoding.nat` (natural numbers below the bound), `Encoding.uint8`,
   `Encoding.uint16`, `Encoding.uint32` (boxed small scalars), `Encoding.char` (the code point,
@@ -37,7 +37,7 @@ evaluation can check, and from the final Clight memory by the matching memory re
   (`none` as `lean_box(0)`, `some a` as a constructor with tag `1` and one field) and
   `Encoding.prod` (a constructor with tag `0` and two fields).
 
-Claim level: none by itself; these are output representations of level (3).
+Proof scope: none by itself; these are output representations of total correctness.
 -/
 
 namespace CertiLean.Source.Claim

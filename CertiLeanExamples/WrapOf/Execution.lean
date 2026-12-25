@@ -44,7 +44,7 @@ holds that object at `0`). `wrapOfReturns_some_dispatcher` is it over the fixed 
 `dispatcher checked`; the statement of `wrapOfExecution_closed` there is an example in
 `CertiLeanTest.EndToEnd.DispatcherForms`.
 
-While `lake exe certify` proves `wrap` and `wrapOf` only at claim level (1)
+While `lake exe certify` proves `wrap` and `wrapOf` only by compiler IR → C refinement
 (`wrap.certified.refines`, `wrapOf.certified.refines`, fragment `line`), this module
 is the sole evidence for the readback of an object that a callee allocates, and for the readback
 of the boxed `UInt32` field of an allocated `Option.some` block.

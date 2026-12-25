@@ -26,11 +26,11 @@ and floor `0`.
 * `fieldOf_countedModule`: the module is a `CountedModule`.
 * `fieldOf_heapBoundary_of_closedCall`: `CountedModule.heapBoundary_of_closedCall` at `fieldOf`:
   from a caller whose `HeapBoundary` holds at `headroom`, the generated C function of `fieldOf`
-  returns to the caller's frame and the `HeapBoundary` holds again at `headroom` (claim level (1):
+  returns to the caller's frame and the `HeapBoundary` holds again at `headroom` (compiler IR → C refinement:
   the closed calls of `Source.closedCall` over `Runtime.model basePrimitives`).
 * `fieldOf_eraseRC_of_closedCall`: `CountedModule.eraseRC_of_closedCall` at `fieldOf`: a closed
   call of `fieldOf`, which calls `field`, is a closed call of the erased module with the same
-  result (claim level (1)); the unbox of `basePrimitives` is `UnboxEvaluation` by definition.
+  result (compiler IR → C refinement); the unbox of `basePrimitives` is `UnboxEvaluation` by definition.
 * `pairArguments m n`: the pair `(m, n)` of `UInt32` as arguments placed by a heap image
   (`ImageArguments`), and `fieldOf_heapBoundary_of_imageArguments`:
   `CountedModule.heapBoundary_of_imageArguments` at `fieldOf` on it, for every pair and every
@@ -38,7 +38,7 @@ and floor `0`.
   `pairArguments_casted`).
 * `fieldOf_returning_of_imageArguments`: `CountedModule.returning_of_imageArguments` at `fieldOf`
   on the same placed pairs: at every call continuation the generated C function of `fieldOf`
-  steps to a returning state with a value related to the closed call's result (claim level (1)).
+  steps to a returning state with a value related to the closed call's result (compiler IR → C refinement).
 -/
 
 namespace CertiLeanTest.Heap.FieldOf
@@ -257,7 +257,7 @@ theorem fieldOf_countedModule (runtime : Concrete.Runtime.Interface) :
         cases signature_eq
 
 /-- **The heap boundary across a closed call of `fieldOf`.** For every runtime interface, every
-closed call (`Source.closedCall` over `Runtime.model basePrimitives`, claim level (1)) of `fieldOf`
+closed call (`Source.closedCall` over `Runtime.model basePrimitives`, compiler IR → C refinement) of `fieldOf`
 in `fieldDeclarations` on typed arguments, and every caller state whose `HeapBoundary` holds at
 `headroom`, with the reserved blocks valid and the C arguments related and cast to the parameter
 types of the lowered `fieldOf`: the call of the generated C function of `fieldOf`, which calls the
@@ -308,7 +308,7 @@ theorem fieldOf_heapBoundary_of_closedCall (runtime : Concrete.Runtime.Interface
 
 /-- **The erased module across a closed call of `fieldOf`.** For every runtime interface (which
 fixes the counted module, not the statement), every closed call (`Source.closedCall` over
-`Runtime.model basePrimitives`, claim level (1)) of `fieldOf` in `fieldDeclarations` from `state`
+`Runtime.model basePrimitives`, compiler IR → C refinement) of `fieldOf` in `fieldDeclarations` from `state`
 to `finalState` with `result` is matched by a closed call of `fieldOf` in the erased module
 `fieldDeclarations.map Source.eraseRCDecl` from `state` with `result`, to a state that
 `finalState` is up to counts and freed objects (`State.CountErasure`). -/
@@ -354,7 +354,7 @@ theorem pairArguments_typed : ParametersTyped fieldOfDeclaration.params.toList [
       .nil
 
 /-- The pointer to the placed pair is fixed by the cast to the parameter type of the generated
-function of `fieldOf` (a helper, no claim level). -/
+function of `fieldOf` (a helper, no compilation claim). -/
 theorem pairArguments_casted (runtime : Concrete.Runtime.Interface) (m n : UInt32)
     (initialMemory : Memory.State) :
     ArgumentsCasted checked runtime ((pairArguments m n).image.target initialMemory).1
@@ -369,7 +369,7 @@ theorem pairArguments_casted (runtime : Concrete.Runtime.Interface) (m n : UInt3
             (.pointer initialMemory.nextBlock Offset.zero) from trivial))
       .nil
 
-/-- **`fieldOf` on a placed pair (claim level 1).** For every runtime interface, every pair
+/-- **`fieldOf` on a placed pair (compiler IR → C refinement).** For every runtime interface, every pair
 `(m, n)` of `UInt32` placed by `pairArguments m n` in any initial memory, and every headroom with
 `1 + headroom < 2 ^ 31`: some world carries the `HeapBoundary` of the source state of the pair in
 the placed memory, and every closed call (`Source.closedCall` over `Runtime.model basePrimitives`)
@@ -417,7 +417,7 @@ theorem fieldOf_heapBoundary_of_imageArguments (runtime : Concrete.Runtime.Inter
     (pairArguments m n) initialMemory room pairArguments_typed (ParametersAtLeast.zero _ _ _)
     (pairArguments_casted runtime m n initialMemory)
 
-/-- **`fieldOf` on a placed pair returns at the top level (claim level 1).** For every runtime
+/-- **`fieldOf` on a placed pair returns at the top level (compiler IR → C refinement).** For every runtime
 interface, every pair `(m, n)` of `UInt32` placed by `pairArguments m n` in any initial memory, and
 every headroom with `1 + headroom < 2 ^ 31`: some world carries the `HeapBoundary` of the source
 state of the pair in the placed memory, and every closed call (`Source.closedCall` over

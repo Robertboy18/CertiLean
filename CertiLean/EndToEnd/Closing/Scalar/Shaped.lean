@@ -41,7 +41,7 @@ it in the model of the closed calls of the declaration, or of a module of ready 
 `Header.closedCallsRefineAt_externLinks` is the refinement over the links under every invariant
 that a block-preserving call keeps, for every module none of whose names is a modeled extern.
 
-The claim is `ScalarShapedCallRefines` (claim level 1) of the input's Clight function, from typed
+The claim is `ScalarShapedCallRefines` (compiler IR → C refinement) of the input's Clight function, from typed
 arguments with the parameter shapes of the shape context and the parameter claims of the claim
 context,
 from every caller memory that relates the scalar and `size_t` areas of the constructor objects of
@@ -142,7 +142,7 @@ namespace Input
 
 /--
 **The closing theorem of a body with scalar and `size_t` field reads and calls of members (claim
-level 1), at `counted`.** For an input evaluated with the inline-closure header (`inline`), a module
+compiler IR → C refinement), at `counted`.** For an input evaluated with the inline-closure header (`inline`), a module
 `P` and calls of members `memberCalls` of `P` over the top-half primitives with the partial
 applications at the arities of `P` (`MemberCalls … counted`, or none), every generated callee over
 `input.headerProgram inline` and `input.headerRuntime inline` with the base context, declaration,
@@ -220,7 +220,7 @@ theorem scalarShapedCallRefines_of_memberCalls (input : Input)
     declaration_eq code_eq lowered_eq checked
 
 /--
-**The closing theorem of a call-free body with scalar and `size_t` field reads (claim level 1).**
+**The closing theorem of a call-free body with scalar and `size_t` field reads (compiler IR → C refinement).**
 For an input evaluated with the inline-closure header (`inline`), every generated callee over
 `input.headerProgram inline` and `input.headerRuntime inline` with the base context, declaration,
 body and lowering of the input, every shape context `shapes`, claim context `claims` and witness `witness` that
@@ -256,7 +256,7 @@ theorem scalarShapedCallRefines_of_validateScalarShaped (input : Input)
 
 /--
 **The closing theorem of a body with scalar and `size_t` field reads on the module route (claim
-level 1).** Let `input` be an input evaluated with the inline-closure header (`inline`), and
+compiler IR → C refinement).** Let `input` be an input evaluated with the inline-closure header (`inline`), and
 `members` inputs of C definitions whose certificates are that of `input`, each a `ReadyCallee` of
 the module `members.map Input.declaration` at the function map `moduleFunctions members` over
 `input.headerProgram inline` and `input.headerRuntime inline` (`callees`), none named by a modeled
@@ -354,7 +354,7 @@ theorem closedCallsRefineAt_links (input : Input) (inline : input.inlineClosure 
 
 /--
 **The closing theorem of a body with scalar and `size_t` field reads, calls of header-table
-functions and calls of members (claim level 1).** `scalarShapedCallRefines_of_memberCalls` with
+functions and calls of members (compiler IR → C refinement).** `scalarShapedCallRefines_of_memberCalls` with
 the call table `table` over the lookup of a list `links` of names and functions linked to the
 table bodies of their names or of their narrow conversions, or to the header's conversions of
 `USize` and `UInt64` (`linked`, `Header.ExternLink`), for a module `P` of which no declaration is
@@ -421,7 +421,7 @@ theorem scalarShapedCallRefines_of_memberCalls_linked (input : Input)
 
 /--
 **The closing theorem of a body with scalar and `size_t` field reads and calls of header-table
-functions (claim level 1).** `scalarShapedCallRefines_of_memberCalls_linked` at the module
+functions (compiler IR → C refinement).** `scalarShapedCallRefines_of_memberCalls_linked` at the module
 `[input.declaration]`, for a declaration that is not an extern of the source model
 (`notExtern`), with no calls of members: every witness that passes
 `BodyModule.validateScalarShaped` for the profile `BodyProfile.header`, the call table `table`

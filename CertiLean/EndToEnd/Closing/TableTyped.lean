@@ -28,7 +28,7 @@ restated claims from the shaped claims, for every program:
   `CountedShapedCallRefines.tableTyped` and `CountedShapedModuleCallRefines.tableTyped` prove them
   from the shaped claims under `TypeTable.Covers` (`ParametersOfTypes.shaped`).
 
-Claim level: (1), that of the shaped claims they come from, and on the counted forms under
+Proof scope: (1), that of the shaped claims they come from, and on the counted forms under
 `CountsReady` of the entry. Each is the shaped claim with its premise restated over a table, not
 a typing result: `table` and `types` are arbitrary. Certify's meta code makes them from the
 inductive types of the parameters, and no theorem says that the table is the typing of those
@@ -146,7 +146,7 @@ def CountedTableTypedModuleCallRefines
 interface, module and shape context: when the type indices `types` of `table` cover `shapes` at
 the parameters of `declaration` (`TypeTable.Covers`), `ShapedModuleCallRefines` gives
 `TableTypedModuleCallRefines` (`ParametersOfTypes.shaped`): the shaped claim with its premise
-restated over `table`, at claim level (1), not a typing result, and vacuous at the empty table. -/
+restated over `table`, by compiler IR → C refinement, not a typing result, and vacuous at the empty table. -/
 theorem ShapedModuleCallRefines.tableTyped {program : CheckedProgram}
     {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
     {primitives : Runtime.Primitives} {shapes : ShapeContext} {P : List (Decl .impure)}
@@ -178,7 +178,7 @@ theorem ShapedCallRefines.tableTyped {program : CheckedProgram} {runtime : Runti
 /-- **The table-typed counted claim from the counted shaped claim of one declaration**, for every
 program, runtime interface and shape context, under `TypeTable.Covers`
 (`ParametersOfTypes.shaped`): the counted shaped claim with its premise restated over `table`, at
-claim level (1), not a typing result, and vacuous at the empty table. -/
+compiler IR → C refinement, not a typing result, and vacuous at the empty table. -/
 theorem CountedShapedCallRefines.tableTyped {program : CheckedProgram}
     {runtime : Runtime.Interface} {projectionIds : ProjectionHeaderClight.Identifiers}
     {primitives : Runtime.Primitives} {shapes : ShapeContext} {function : Clight.Function}

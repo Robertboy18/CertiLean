@@ -38,7 +38,7 @@ argument is the NaN (`nan_add`, `add_nan` and the others). The facts about the c
 `Binary64` below (the masks, `model_add`, `model_neg`, the comparisons) are generated in the same
 way by `binary_word_theorems`, whose binary32 instances are in `Tactic.Header.LeanFloat32`.
 
-Level 3 at Lean's `Float` (`totalCorrect_add`, `totalCorrect_sub`, `totalCorrect_mul`,
+Total correctness at Lean's `Float` (`totalCorrect_add`, `totalCorrect_sub`, `totalCorrect_mul`,
 `totalCorrect_div`): for every program and runtime, every execution of
 `Source.Claim.clightSystem` from a call of the Clight body of `lean_float_add` (and the others) on
 two `double`s that read as `a` and `b`, with a call continuation, from every memory, ends, and
@@ -57,7 +57,7 @@ of the sign extension `Word32.cast .i8 .signed` of the bits of `a : Int8` is
 `(Int8.toFloat a).toBits` (`Binary64.ofWord32_signed_int8`, through `Binary64.signed_cast_i8`,
 and `ofWord32_signed_int16`, `ofWord32_signed_int32`, `ofWord64_signed_int64`). So:
 
-* `totalCorrect_beq`, `totalCorrect_lt`, `totalCorrect_le`: level 3 of `lean_float_beq`,
+* `totalCorrect_beq`, `totalCorrect_lt`, `totalCorrect_le`: total correctness of `lean_float_beq`,
   `lean_float_decLt` and `lean_float_decLe` at `Float.beq`, `Float.lt` and `Float.le` (which
   `Float.decLt` and `Float.decLe` decide by, `decide_lt`, `decide_le`), on two `double`s that read
   as the arguments, with the Boolean result as a `uint8_t`;
@@ -67,17 +67,17 @@ and `ofWord32_signed_int16`, `ofWord32_signed_int32`, `ofWord64_signed_int64`). 
   `Tactic.Header.Int8.computes_toFloat` to `Tactic.Header.Int64.computes_toFloat` on the bits) are
   header rows (`@[header_row]`, `Tactic.Header.Row`) of `Float.beq`, `Float.lt`, `Float.decLt`,
   `Float.le`, `Float.decLe`, `UInt8.toFloat` to `USize.toFloat` and `Int8.toFloat` to
-  `Int64.toFloat`, whose level-3 statements `Row.totalCorrect` (`Contract.Rows.Claim`) builds;
+  `Int64.toFloat`, whose total correctness statements `Row.totalCorrect` (`Contract.Rows.Claim`) builds;
   so is `Tactic.Header.ISize.computes_toFloat` of `ISize.toFloat`, under the premise
   `System.Platform.numBits = 64`: on the LP64 targets the body of `lean_isize_to_float` is that of
   `lean_int64_to_float`, and `ISize.toFloat a` is `Int64.toFloat a.toInt64`.
 
 `FloatFormat.neg`, the sign-bit flip of `lean_float_negate`, reads as the negation of the float its
 argument reads as (`Binary64.model_neg`, `Binary64.ofBits_neg`), for all bit patterns: flipping the
-sign field negates the unpacked float (`unpack_of_neg_sign`). So `totalCorrect_neg` is level 3 of
+sign field negates the unpacked float (`unpack_of_neg_sign`). So `totalCorrect_neg` is total correctness of
 `lean_float_negate` at `Float.neg` on a `double` that reads as the argument. The five theorems
 `totalCorrect_add`, `totalCorrect_sub`, `totalCorrect_mul`, `totalCorrect_div` and `totalCorrect_neg`
-are the level-(3) header rows (`@[header_total]`, `Contract.Rows.Claim`) of `Float.add`, `Float.sub`,
+are the total correctness header rows (`@[header_total]`, `Contract.Rows.Claim`) of `Float.add`, `Float.sub`,
 `Float.mul`, `Float.div` and `Float.neg`, by which the header route certifies these externs. Its result is not the
 bits `Float.toBits (-a)`: the negation of the canonical NaN has its sign bit set, and `-a` is then
 the canonical NaN; so `lean_float_negate` has no header row.
@@ -335,13 +335,13 @@ float_conversion_header_theorems
 
 end Rows
 
-/-! ## The header rows of the comparisons and level 3 at Lean's `Float`
+/-! ## The header rows of the comparisons and total correctness at Lean's `Float`
 
 `float_header_theorems` (`Contract.Rows.Generate.FloatHeader`) declares the header rows
 `Tactic.Header.Float.computes_beq_toBits` to `computes_decLe_toBits` of the comparisons on the bits
 `Float.toBits` of the arguments; `FloatRep` (a `double` represents the `Float` that `Float.ofBits`
 reads from its bits), `FloatPairRep`, `FloatArgRep` and their `floatRep_distinguishes`,
-`floatPairRep_covers` and `floatArgRep_covers`; the level-(3) header rows `totalCorrect_add`,
+`floatPairRep_covers` and `floatArgRep_covers`; the total correctness header rows `totalCorrect_add`,
 `totalCorrect_sub`, `totalCorrect_mul`, `totalCorrect_div` and `totalCorrect_neg` of `Float.add`, …,
 `Float.neg`; and `totalCorrect_beq`, `totalCorrect_lt`, `totalCorrect_le`, from the `Computes`
 theorems of `Tactic.Header.Float`. The binary32 instance is in `Tactic.Header.LeanFloat32`. -/

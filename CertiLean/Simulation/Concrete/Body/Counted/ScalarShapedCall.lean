@@ -16,7 +16,7 @@ whose memory relates the scalar and `size_t` areas of every constructor object o
 
 * `CountedScalarShapedReady … shapes code`: `CountedScalarShapedReadyAt` with no ground static, no
   once cell, the constructor claims, no self tail call and the leaves that pass the setter check.
-* `CountedScalarShapedCallRefines … shapes function declaration code`: the claim (claim level 1):
+* `CountedScalarShapedCallRefines … shapes function declaration code`: the claim (compiler IR → C refinement):
   every terminating run of `code` in the closed calls of `[declaration]` from typed and shaped
   arguments is a `CountedClightCallReturnAt` of `function` from `CountsReady 0` to `CountsReady 0`,
   from every caller memory with `ScalarHeapReady` at the caller's source state.

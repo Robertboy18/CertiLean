@@ -148,7 +148,7 @@ theorem CountedClightCallReturnAt.entries_of_joinedRecursiveWith
 
 /--
 **The top-level counted call of a callee whose body may declare join points, from caller worlds
-with a premise, at further entry premises (claim level (1)).** Let `callee` be a callee whose body
+with a premise, at further entry premises (compiler IR → C refinement).** Let `callee` be a callee whose body
 `callee.code` has a counted simulation called with `stop` from `headroom` to `finalHeadroom` with
 lexical entries anchored at the parameters and body of the callee, from the entry premises
 `CountsReady headroom`, `fact` and `extras`, for every caller world whose `reserved` blocks, world
@@ -227,7 +227,7 @@ theorem CountedClightCallReturnAt.of_joinedRecursiveWith
 
 /--
 **The top-level counted call of a callee whose body may declare join points, from caller worlds
-with a premise (claim level (1)).** Let `callee` be a callee whose body `callee.code` has a counted
+with a premise (compiler IR → C refinement).** Let `callee` be a callee whose body `callee.code` has a counted
 simulation called with `stop` from `headroom` to `finalHeadroom` and the fact `fact`
 (`CountedReturnRecursive`) with lexical entries anchored at the parameters and body of the callee,
 for every caller world whose `reserved` blocks, world `allocation` and memory `memory` satisfy

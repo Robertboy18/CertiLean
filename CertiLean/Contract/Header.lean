@@ -27,7 +27,7 @@ layers over `EndToEnd.dispatcherBase` at the generated-main projection identifie
   `BodyProfile.headerContract`, its instance at that runtime;
 * `EndToEnd.HeaderContractCallRefines`: `ContractCallRefinesTied` at those layers and identifiers;
 * `Closing.Input.CalleeEntryReady.headerContractCallRefines_linked`: the claim, from
-  `contractCallRefinesTied_linked` (claim level 1 under the contract scope);
+  `contractCallRefinesTied_linked` (compiler IR → C refinement under the contract scope);
 * `EndToEnd.HeaderContractOnceCallRefines`: the same at a body that reads closed terms through
   their once cells, `ContractOnceCallRefinesOver` at those layers and identifiers, an instance of
   `Closing.Input.CalleeEntryReady.contractOnceCallRefinesOver_linked`.
@@ -82,7 +82,7 @@ variable {input : Input}
 
 /--
 **The body of a declaration refines under its closed calls and the contracts at the
-generated-main projection identifiers (claim level 1 under the contract scope).**
+generated-main projection identifiers (compiler IR → C refinement under the contract scope).**
 
 `contractCallRefinesTied_linked` over the data runtime layers over `dispatcherBase` at the
 generated-main projection identifiers, whose `lean_is_scalar` layer is

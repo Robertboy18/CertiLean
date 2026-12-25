@@ -32,7 +32,7 @@ and covered module.
 image (`ImageArguments`) from any initial memory, whose owned arguments share no object, is
 matched by the call of the generated C function on the entries of the C arguments at the
 parameters that are not void, at every call continuation, in a world that carries the
-`HeapBoundary` of the source state of the image (claim level 1). It is
+`HeapBoundary` of the source state of the image (compiler IR → C refinement). It is
 `joinsCallReturn` at the entry facts of the image (`ImageArguments.entry`), for every program,
 runtime, covered module and image.
 -/
@@ -61,7 +61,7 @@ open CertiLean.EmitC.RuntimeRefinement in
 open CertiLean.CompCert.V318.Concrete.Laws in
 open CertiLean.Simulation.Concrete.Heap in
 /--
-**The top-level counted call of a callee whose body is `CoveredJoinsReady` (claim level (1)), for
+**The top-level counted call of a callee whose body is `CoveredJoinsReady` (compiler IR → C refinement), for
 all programs.** At every runtime with the object-tag layer `layer` and the header premises of
 `CoveredJoinsReady.countedReturnRecursive`, let `callee` be a callee whose body `callee.code` is
 `CoveredJoinsReadyWith … resetCalls` from `headroom` to `finalHeadroom` at the fact `fact`
@@ -434,7 +434,7 @@ its parameters that are not void and its body, and whose body is `CoveredJoinsRe
 resetCalls` with the calls of `signatures` at the covered fact of its owned parameters and `extra`,
 at every frame and headroom (`ready`), at every runtime with the object-tag layer `layer` and the
 header premises of `CoveredJoinsReady.countedReturnRecursive`, where, when its reset blocks may have
-call `let`s (`resetCalls = true`), the closed calls of `P` have the image laws at level 3 over
+call `let`s (`resetCalls = true`), the closed calls of `P` have the image laws with total correctness over
 themselves (`images`) and the frame law (`around`). Then every closed call of `P` of the name of
 `top` on arguments of the parameter types (`typed`), from a state at `Entry` for the owned arguments
 and a frame, in the heap scope, where binding the arguments gives a state of `extra` (`entryExtra`),
@@ -597,7 +597,7 @@ open CertiLean.Simulation.Concrete.Heap in
 open CertiLean.Source.Ownership.Invariant (ImageUnshared) in
 /--
 **A body whose object `cases` arms may declare reset blocks returns at the top level on placed
-arguments (claim level 1, all programs).** For a covered module `P` and a callee `top` at the
+arguments (compiler IR → C refinement, all programs).** For a covered module `P` and a callee `top` at the
 premises of `CoveredModule.joinsCallReturn` (with its `images` and `around`), whose body is
 `CoveredJoinsReadyWith … resetCalls` at the covered fact of its owned parameters and `extra`
 (`ready`): for arguments placed by a heap image (`ImageArguments`) of the parameter types (`typed`),

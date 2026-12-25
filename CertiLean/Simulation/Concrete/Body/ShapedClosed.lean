@@ -19,7 +19,7 @@ the body's own closed-call model, `Runtime.model (primitives.closeCalls [declara
 the claim with no call knot.
 
 `ShapedCallRefines program runtime projectionIds primitives shapes function declaration code` is
-the claim (level 1, refinement): every run of `code` from the binding of typed arguments that have
+the claim (compiler IR → C refinement, refinement): every run of `code` from the binding of typed arguments that have
 the parameter shapes `shapes` claims, in the model of the
 closed calls of `[declaration]` over `primitives`, gives a `ClightCallRun` of `function`. The
 shape and frontier premises are those of `HeapInvariant.bindParams_enter`: the source `cases`
@@ -87,7 +87,7 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
 
 /--
 **The call of a generated function whose body is certified with the empty call table, in the
-model of its closed calls (claim level 1).** When the body of `callee` is certified for the module
+model of its closed calls (compiler IR → C refinement).** When the body of `callee` is certified for the module
 `[callee.declaration]` over `primitives` with the partial applications at its arity and no mapped
 callee (`ready`), the arguments `arguments` have the generated parameter types
 (`typedArguments`) and the parameter shapes of `shapes` in the heap of `state` (`shaped`), and that
@@ -131,7 +131,7 @@ theorem closedCallRun
     execution
 
 /--
-**The claim of a call-free body with object `cases` (claim level 1).** A body of the generated
+**The claim of a call-free body with object `cases` (compiler IR → C refinement).** A body of the generated
 function `callee` certified for the module `[callee.declaration]` with the empty call table
 (`ready`) refines in the model of its closed calls: `ShapedCallRefines` of
 `callee.lowered.function`, by `closedCallRun`.

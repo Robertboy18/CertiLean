@@ -97,7 +97,7 @@ def tableTyped? (hooks : Module.Hooks) (f refinesName : Name) (declarationE : Ex
     (fun table types covers =>
       mkAppN (mkConst theoremName) (arguments ++ #[table, types, covers, mkConst refinesName]))
     fun typesName coversName =>
-      s!"The typed claim of `{f}` (`{typedHead}`, claim level 1): every terminating run of the \
+      s!"The typed claim of `{f}` (`{typedHead}`, compiler IR → C refinement): every terminating run of the \
         body `{ns ++ `code}` from arguments of the parameter types, those of the parameters of \
         `{typesName}` values of their types {typed.map (·.2)} of the type table \
         (`ParametersOfTypes`), is a {runText} of `{ns ++ `function}` whose result has the \

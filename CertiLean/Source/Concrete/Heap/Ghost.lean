@@ -43,7 +43,7 @@ instructions that ends in a return:
   closed call of the erased module `P.map Source.eraseRCDecl` with the same result; the callees
   call each other to any depth.
 
-Claim level (1): each result is an inclusion of source runs or closed calls, the counted one in
+Compiler IR → C refinement: each result is an inclusion of source runs or closed calls, the counted one in
 the ghost or erased one, with the same returned value.
 -/
 
@@ -328,7 +328,7 @@ inductive CountErasable : Code .impure → Prop where
   | ret (fvarId : FVarId) : CountErasable (.return fvarId)
 
 /--
-**Counted runs are ghost runs (claim level 1).** For every primitive set, every run of
+**Counted runs are ghost runs (compiler IR → C refinement).** For every primitive set, every run of
 count-erasable code in the counted model `Runtime.model primitives.withConcreteReferenceEffects`
 that returns `value` from `state` is matched, from every state `ghost` related to `state`
 (`State.CountErasure`), by a run of the same code under `Source.ghostRC` of that model that
@@ -384,7 +384,7 @@ theorem CountErasable.ghost {primitives : Primitives} {code : Code .impure}
       exact ⟨ghost, .return ((erasure.read _).symm.trans objectRead), erasure⟩
 
 /--
-**Counted runs are runs of the erasure (claim level 1).** For every primitive set, every run of
+**Counted runs are runs of the erasure (compiler IR → C refinement).** For every primitive set, every run of
 count-erasable code in `Runtime.model primitives.withConcreteReferenceEffects` from `state` that
 returns `value` is matched by a run of `Source.eraseRC code` in the same model, from `state` with
 the erased join points, that returns `value`; its final state agrees with the counted one up to
@@ -469,7 +469,7 @@ inductive CallErasable (primitives : Primitives) (calls : Name → Prop) : Code 
   | ret (fvarId : FVarId) : CallErasable primitives calls (.return fvarId)
 
 /--
-**Counted runs with calls are runs of the erasure from every related state (claim level 1).**
+**Counted runs with calls are runs of the erasure from every related state (compiler IR → C refinement).**
 Let `counted` and `erased` be call relations such that every call by `counted` of a name `f` with
 `calls f` from `state` is matched, from every state `ghost` related to `state`
 (`State.CountErasure`), by a call by `erased` from `ghost` with the same result to a state related
@@ -590,7 +590,7 @@ theorem CallErasable.eraseRC {primitives : Primitives} {calls : Name → Prop}
       exact .return ((erasure.read _).symm.trans objectRead)
 
 /--
-**Closed calls of call-erasable bodies are closed calls of the erased module (claim level 1).**
+**Closed calls of call-erasable bodies are closed calls of the erased module (compiler IR → C refinement).**
 Let `calls` be names that no primitive call of `primitives` answers, and let every declaration of
 `P` with such a name have a `CallErasable primitives calls` body. Every closed call of `P` over
 `model primitives` of a name `f` with `calls f`, from `state` to `final` with `result`, is

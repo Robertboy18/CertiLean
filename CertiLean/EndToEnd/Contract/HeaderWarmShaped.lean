@@ -328,7 +328,7 @@ theorem contractTableFunctions_declaration {links : List (Name × Clight.Functio
 /--
 **The warm contract claim of a shaped body that reads ground statics and once cells, at the
 inline-closure header, for every object check and every predicate with the laws of the counted
-simulation (claim level 1 under the contract scope).**
+simulation (compiler IR → C refinement under the contract scope).**
 
 For an input evaluated with the inline-closure header (`inline`), whose module passes
 `checkModule` at the shape signature `signature` (`moduleChecked`), which claims no result shape
@@ -452,7 +452,7 @@ theorem CalleeEntryReady.headerContractWarmShapedCallRefines_of
 
 /--
 **The warm contract claim of a shaped body that reads ground statics and once cells, at the
-inline-closure header and the constructor claims (claim level 1 under the contract scope).**
+inline-closure header and the constructor claims (compiler IR → C refinement under the contract scope).**
 
 `CalleeEntryReady.headerContractWarmShapedCallRefines_of` at `checkObjectCases`
 (`checkObjectCases_sound_claims`) and the tie of the framed ghost `MpzGhost.withWord entry
@@ -512,7 +512,7 @@ theorem CalleeEntryReady.headerContractWarmShapedCallRefines_linked
 
 /--
 **The warm contract claim of a shaped body that reads ground statics and once cells, at the
-inline-closure header and every claim other than `live` (claim level 1 under the contract
+inline-closure header and every claim other than `live` (compiler IR → C refinement under the contract
 scope).**
 
 `CalleeEntryReady.headerContractWarmShapedCallRefines_of` at `checkObjectCasesHeaders`

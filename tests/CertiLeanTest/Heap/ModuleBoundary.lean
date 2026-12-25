@@ -39,7 +39,7 @@ theorem firstExport_moduleKeepsShapes (primitives : CertiLean.Runtime.Primitives
     CallsKeepShapes (closedPrimitives primitives) (fun _ => some firstExportSignature) :=
   (firstExport_countedModule primitives).callsKeepShapes
 
-/-- **The heap boundary through a closed call of a counted module (claim level 1).** Some world
+/-- **The heap boundary through a closed call of a counted module (compiler IR → C refinement).** Some world
 and memory carry the `HeapBoundary` of `callerState` at headroom 15, from which the closed call
 of `firstExport` on the pair from `callerState` steps on Clight from every caller frame back to
 it, in a world extending the caller's, where the `HeapBoundary` holds at headroom 14 with the
