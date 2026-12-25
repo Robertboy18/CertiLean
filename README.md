@@ -182,17 +182,17 @@ On Lean 4.37.0 the [census](docs/COVERAGE.md) counts **11,470 eligible names**.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 9,841 (85.80%) | 3,120 of these rely on correct runs of closures passed as arguments |
+| Green | 9,859 (85.95%) | 3,124 of these rely on correct runs of closures passed as arguments |
 | Initializers | 45 | The proof requires the initializers of the function’s once cells to terminate |
 | Assumed | 115 | One or more registered assumptions |
-| Conditional | 496 | Other premises remain or the claim is unclassified |
+| Conditional | 478 | Other premises remain or the claim is unclassified |
 | Red | 973 | No certificate |
 | Missing | 0 | The name is missing from its module’s report |
 
-Of the 9,841 green functions, **842 have a Lean source → C proof** in this snapshot.
+Of the 9,859 green functions, **842 have a Lean source → C proof** in this snapshot.
 That distinction matters. A green result can tell us the C follows the compiler’s
 last intermediate program while leaving open whether that program computes the
-original definition. [4,992 green functions](docs/COVERAGE.md) also have memory
+original definition. [5,006 green functions](docs/COVERAGE.md) also have memory
 conditions, which can overlap with the callback conditions.
 
 For a call like `xs.map f`, the proof about the loop can rely on `f` working correctly.

@@ -8,15 +8,17 @@ now appear in their module reports and count toward that total.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 9,841 (85.80%) | 3,120 of these rely on correct runs of closures passed as arguments |
+| Green | 9,859 (85.95%) | 3,124 of these rely on correct runs of closures passed as arguments |
 | Initializers | 45 | The proof requires the initializers of the function’s once cells to terminate |
 | Assumed | 115 | One or more registered assumptions |
-| Conditional | 496 | Other premises remain or the claim is unclassified |
+| Conditional | 478 | Other premises remain or the claim is unclassified |
 | Red | 973 | No certificate |
 | Missing | 0 | The name is missing from its module’s report |
 
 The census produced reports for all 693 modules with source files. Three more modules in the list
-have no source file in Lean 4.37.0. Of the green functions, 4,992 list additional memory conditions.
+have no source file in Lean 4.37.0. The table is this full census with 259 functions measured
+again after certify began to list every hypothesis of a claim. Together these have every kind of
+claim in the table, and 18 of them moved from conditional to green. Of the green functions, 5,006 list additional memory conditions.
 The **Lean source → C** count overlaps the table. In this snapshot, all 842 such proofs
 are in the green group. Green alone does not identify the proof’s starting point. For
 example, a **compiler IR → C** proof starts after optimization. **Lean source → assembly**
