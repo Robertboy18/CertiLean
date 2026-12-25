@@ -160,19 +160,6 @@ class Build:
             f'<div class="stat {cls}"><div class="n">{n(key)}</div><div class="l">{label}</div></div>'
             for cls, key, label in tiles) + "</div>" + self.green_conditions())
 
-    def decide_block(self):
-        d, n = self.decide, self.site.num
-        source = "audit/decide/README.md" if d["source"].startswith("audit/") else "docs/COVERAGE.md"
-        text = (f"<p>On Lean’s own tests, <code>certified_decide</code> proved "
-                f"<strong>{n('decide:proved')} of {n('decide:goals')} eligible goals</strong> "
-                f"across {n('decide:files')} files. ")
-        if d["decide:open"]:
-            text += f"{n('decide:open')} eligible goals remain open. "
-        if d.get("decide:never"):
-            text += (f"The benchmark counts {n('decide:never')} more goals separately because "
-                     "Lean does not expose the equations they need. ")
-        return text + f'<a href="{self.blob(source)}">Inspect the benchmark</a>.</p>'
-
     def counts_row(self, prefix, head, extra=""):
         cells = "".join(f'<td class="num">{self.site.num(prefix + c)}</td>' for c, _ in COLUMNS)
         share = self.site.pct(prefix + "green", prefix + "names")
@@ -203,9 +190,7 @@ class Build:
     # Pages.
 
     def index(self):
-        blocks = {"decide": self.decide_block(), "date": esc(day(self.census_date)),
-                  "census": self.census_link(), "lean": esc(self.lean),
-                  "array-result": esc(self.label(self.names["Array.allDiff"].now))}
+        blocks = {"stats": self.stats()}
         body = self.fill((HERE / "pages/index.html").read_text(), blocks)
         self.add("index.html", "CertiLean", body)
 

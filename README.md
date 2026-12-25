@@ -1,16 +1,14 @@
 # CertiLean
 
-**When an AI writes a Lean program and proves it correct, what do we know about the code we run?**
+**Does the compiled program do what we proved in Lean?**
 
-Say an agent writes a sorting function in Lean. We ask it to prove that the output is
-ordered and that every element appears exactly as often as it did in the input.
-Lean’s kernel checks the proof. We can even export it and check it again with an
-[independent kernel](https://lean-lang.org/doc/reference/latest/External-Kernels/).
+An AI can spend hours searching for a proof. Once it finds one, anyone can check
+the proof with Lean’s kernel or an [independent implementation](https://lean-lang.org/doc/reference/latest/External-Kernels/)
+without repeating that search.
 
-Now we want to use that sort in an application. Lean optimizes the program, inserts
-reference counting operations and emits C. Somewhere along the way, a purely
-functional update might become an in-place write. How do we know the compiled
-sort still keeps both copies of `3` in `[3, 1, 3]`?
+But Lean is also a programming language. Suppose we prove that adding one to the
+largest `UInt32` gives zero. Lean compiles that addition into a call to
+`lean_uint32_add` in `lean.h`. What tells us the compiled call gives zero too?
 
 **CertiLean checks the C emitted by Lean’s own compiler, one function at a time.**
 For some functions we can prove that the compiled call in our C model terminates
@@ -18,81 +16,6 @@ and returns the Lean result on every represented input. For selected calls the
 proof extends to [x86-64 assembly](#down-to-assembly).
 
 [Website](https://robertboy18.github.io/CertiLean/) · [Try it](#a-small-example) · [Look up a function](https://robertboy18.github.io/CertiLean/names-A.html) · [Coverage](#how-far-does-it-get-on-init-and-std) · [Open problems](docs/ROADMAP.md)
-
-```mermaid
-flowchart TD
-    S[Lean definition and specification] --> T[Proof written by a person or an AI]
-    S --> L[Lean compiler]
-    T --> K[Lean kernel or independent checker]
-    K --> P[The definition meets the specification]
-    L --> C[Emitted C modeled in Clight]
-    S --> V[CertiLean level 3 proof]
-    C --> V
-    V --> Q[The compiled call computes the definition]
-    P --> R[The compiled call meets the specification]
-    Q --> R
-```
-
-The two proofs fit together when they refer to the same definition and inputs.
-Sorting is the motivating example here. [`addOne`](#a-small-example) below is a
-working example you can check today.
-
-## A little history
-
-In 1998, Pnueli, Siegel and Singerman proposed
-[translation validation](https://weizmann.esploro.exlibrisgroup.com/esploro/outputs/conferenceProceeding/Translation-validation/993262143603596).
-Given a compiler and a particular input, check whether the output preserves the
-meaning of that input. This is particularly useful when the compiler keeps changing.
-A new optimization can ship, and we can ask the same question of the next build.
-
-There’s also a beautiful alternative. Prove a theorem about the compiler itself.
-In 2006, Xavier Leroy described the [verified compiler back end](https://xavierleroy.org/bibrefs/Leroy-compcert-06.html)
-that formed part of CompCert. Today CertiLean uses both ideas. We validate
-individual Lean compilations and use a compiler correctness theorem through
-CompCert4Lean for supported assembly results.
-
-The title of the [2021 Lean 4 paper](https://lean-lang.org/papers/lean4.pdf)
-captures why this matters here. Lean is both a theorem prover **and a programming
-language**. You can write the algorithm, state its specification and prove it
-correct in the same language. You can also ship that algorithm as software.
-
-In 2024, [AlphaProof](https://deepmind.google/blog/ai-solves-imo-problems-at-silver-medal-level/)
-used Lean to solve problems from the International Mathematical Olympiad.
-That same year, Mario Carneiro described [Lean4Lean](https://arxiv.org/abs/2403.14064),
-an independent Lean typechecker written in Lean. Other checkers include [Nanoda](https://lean-lang.org/doc/reference/latest/External-Kernels/), written in Rust. These are two sides of what makes
-AI-assisted mathematics interesting. A model can search for a proof, and someone
-else can check the result without rerunning the search.
-
-For ordinary kernel-checked proofs, a bug in a compiled tactic that generates a
-bad proof term should simply lead to rejection. The situation changes when we
-**trust the result of a native computation** or **deploy the program itself**.
-Rechecking the proof about the source still leaves the compilation question open.
-
-[LeanExe](https://github.com/exaspec/leanexe) already explores verified compilation
-of a first-order subset of Lean to WebAssembly. The long-term goal here is to prove
-that **Lean’s production compiler preserves program behavior** for every accepted
-program in a precisely defined language. Today’s per-function certificates are
-steps toward that goal. [Compare the compilation pipelines](docs/COMPARISON.md).
-
-## What would this let us do?
-
-- **Ship verified software written in Lean.** For the sort above, combine the
-  source theorem with a proof that the compiled call returns the same list.
-  The ordering and multiplicity guarantees then follow for that call.
-- **Let agents optimize code and check the result.** Suppose an agent replaces
-  a list traversal with a mutable array loop. Prove the new implementation meets
-  the original specification, then validate the code the compiler emits for it.
-  Whether it runs faster is still a benchmark question. :)
-- **Carry numerical guarantees into applications.** A verified error bound for a
-  floating-point routine is especially useful if it also holds for the compiled
-  routine. That requires agreement on rounding, exceptional values and the
-  runtime operations the proof uses.
-- **Use computation inside proofs.** For a closed decision, prove that the
-  compiled computation agrees with Lean and returns `true`. The
-  [decision tactic](#what-does-certified_decide-prove) already does this for some goals.
-
-The first three are applications we’re working toward. General heap objects,
-external calls and the steps from assembly to a running binary still need work.
 
 ## A small example
 
@@ -105,7 +28,6 @@ cd CertiLean
 lake build
 ```
 
-Adding one to the largest `UInt32` wraps around to zero. Does the C do the same?
 Save this as `First.lean` in the repository root.
 
 ```lean
@@ -148,6 +70,63 @@ The input and output maps connect Lean values to machine words. The theorem work
 with any runtime interface because this example makes no external call.
 
 </details>
+
+## A little history
+
+In 1998, Pnueli, Siegel and Singerman proposed
+[translation validation](https://weizmann.esploro.exlibrisgroup.com/esploro/outputs/conferenceProceeding/Translation-validation/993262143603596).
+Given a compiler and a particular input, check whether the output preserves the
+meaning of that input. This is particularly useful when the compiler keeps changing.
+A new optimization can ship, and we can ask the same question of the next build.
+
+There’s also a beautiful alternative. Prove a theorem about the compiler itself.
+In 2006, Xavier Leroy described the [verified compiler back end](https://xavierleroy.org/bibrefs/Leroy-compcert-06.html)
+that formed part of CompCert. Today CertiLean uses both ideas. We validate
+individual Lean compilations and use a compiler correctness theorem through
+CompCert4Lean for supported assembly results.
+
+The title of the [2021 Lean 4 paper](https://lean-lang.org/papers/lean4.pdf)
+captures why this matters here. Lean is both a theorem prover **and a programming
+language**. You can write the algorithm, state its specification and prove it
+correct in the same language. You can also ship that algorithm as software.
+
+In 2024, [AlphaProof](https://deepmind.google/blog/ai-solves-imo-problems-at-silver-medal-level/)
+used Lean to solve problems from the International Mathematical Olympiad.
+That same year, Mario Carneiro described [Lean4Lean](https://arxiv.org/abs/2403.14064),
+an independent Lean typechecker written in Lean. Other checkers include [Nanoda](https://lean-lang.org/doc/reference/latest/External-Kernels/), written in Rust. These are two sides of what makes
+AI-assisted mathematics interesting. A model can search for a proof, and someone
+else can check the result without rerunning the search.
+
+For ordinary kernel-checked proofs, a bug in a compiled tactic that generates a
+bad proof term should simply lead to rejection. The situation changes when we
+**trust the result of a native computation** or **deploy the program itself**.
+Rechecking the proof about the source still leaves the compilation question open.
+
+[LeanExe](https://github.com/exaspec/leanexe) already explores verified compilation
+of a first-order subset of Lean to WebAssembly. The long-term goal here is to prove
+that **Lean’s production compiler preserves program behavior** for every accepted
+program in a precisely defined language. Today’s per-function certificates are
+steps toward that goal. [Compare the compilation pipelines](docs/COMPARISON.md).
+
+## What would this let us do?
+
+- **Ship verified software written in Lean.** A parser might come with a proof
+  that it rejects malformed input. If the compiled parser returns the same
+  result on every input, the rejection guarantee carries over too.
+- **Let agents optimize code and check the result.** Suppose an agent replaces
+  a list traversal with a mutable array loop. Prove the new implementation meets
+  the original specification, then validate the code the compiler emits for it.
+  Whether it runs faster is still a benchmark question. :)
+- **Carry numerical guarantees into applications.** A verified error bound for a
+  floating-point routine is especially useful if it also holds for the compiled
+  routine. That requires agreement on rounding, exceptional values and the
+  runtime operations the proof uses.
+- **Use computation inside proofs.** For a closed decision, prove that the
+  compiled computation agrees with Lean and returns `true`. The
+  [decision tactic](#what-does-certified_decide-prove) already does this for some goals.
+
+The first three are applications we’re working toward. General heap objects,
+external calls and the steps from assembly to a running binary still need work.
 
 ## How it works
 
@@ -216,32 +195,20 @@ to that set is still open. A proof about assembly needs the separate checks belo
 
 ## What does `certified_decide` prove?
 
-Suppose a proof needs the fact that the elements of one array are distinct.
-Here’s a case where you can try `certified_decide` in place of `native_decide`.
-
-| Tactic | How it proves a closed goal |
-| --- | --- |
-| `certified_decide` | Tries kernel evaluation first. If needed, it can certify the C emitted for the decision and prove that the result is true. |
-| `certified_decide +fast` | Stays in Lean. Uses reduction, symbolic evaluation and rewriting. |
+The `addOne` certificate covers every input. If all you need is the wraparound case,
+you can also prove it directly.
 
 ```lean
 import CertiLean
 
-example : #[0, 1, 2].allDiff = true := by
+example : (4294967295 : UInt32) + 1 = 0 := by
   certified_decide
 ```
 
-Now try a slightly different question. What do we know about the compiled
-implementation of `Array.allDiff` itself?
-
-```sh
-lake exe certify --json --blockers Init.Data.Array.Basic
-```
-
-In the [published census](https://robertboy18.github.io/CertiLean/#census),
-`Array.allDiff` is green. Its proof still has conditions on memory and on the
-callbacks the loop invokes. Proving the example above required neither a general
-proof about every array nor a proof about every possible equality test.
+This goal is small enough for kernel evaluation. Its proof alone says nothing about
+the C. For harder decisions, the default tactic can also certify the compiled
+decision and prove that it returns `true`. The `+fast` mode stays entirely in Lean,
+using evaluation and rewriting.
 
 Lean checks the proof when building the theorem. Checking every step of a loop
 can take longer than running it. The compiler erases proof arguments, so calling
