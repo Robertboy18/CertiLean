@@ -1,8 +1,8 @@
 <section class="hero">
 <p class="byline">Robert Joseph George · Caltech</p>
 <h1>CertiLean</h1>
-<p class="sub">Does the compiled program do what we proved in Lean?</p>
-<p id="kernels">Lean’s kernel can check a proof about a function. What happens when we compile that function and run it?</p>
+<p class="sub">Verifying Lean’s compiler in Lean</p>
+<p id="kernels">Our goal is to certify any Lean program, from the source you wrote down to the machine code that runs.</p>
 <p><strong>CertiLean checks the C emitted by Lean’s own compiler, one function at a time.</strong> For supported functions we can prove that the compiled call returns the Lean result on every represented input. For selected calls the proof reaches <a href="assembly.html">x86-64 assembly</a>.</p>
 <div class="buttons"><a class="btn primary" href="start.html">Check a function</a><a class="btn" href="names-A.html">Find a result</a><a class="btn" href="#what-does-certified_decide-prove">Try certified_decide</a></div>
 </section>
@@ -73,9 +73,11 @@ v___x_3_ = lean_uint32_add(v_x_1_, v___x_2_);
 <p>At <strong>{{num:src:replaced}} of {{num:src:uses}} uses</strong> of <code>native_decide</code>, the default tactic proved every sampled goal at that location. This count includes locations with excluded goals.</p></div>
 </div>
 <div class="buttons"><a class="btn primary" href="{{blob:audit/decide/native/results.md}}#replacement-by-project">Results by project</a><a class="btn" href="{{blob:audit/decide/native/results.md}}">Runs and timings</a><a class="btn" href="{{blob:audit/comparator/README.md}}">Check with Comparator</a></div>
+{{block:replacement}}
 <h3>How much does checking the proof cost?</h3>
 <p>On the same {{num:src:timed}} public goals solved by all three tactics, median CPU time was <strong>{{num:src:native_ms}} ms</strong> for <code>native_decide</code>, <strong>{{num:src:default_ms}} ms</strong> for <code>certified_decide</code> and <strong>{{num:src:fast_ms}} ms</strong> with <code>+fast</code>. These times include the tactic and kernel check. They exclude imports and <a href="{{blob:audit/decide/native/results.md}}#cost">failed attempts</a>.</p>
 <p class="source-note">The default and <code>+fast</code> runs measured revision <code>5e4f218745</code>. The default succeeded entirely through Lean proofs. In a separate run on earlier code, forcing the C route with <code>(share := 0)</code> proved {{num:src:compiled}} of the eligible goals.</p>
+{{block:timing}}
 <details><summary>How fast was the newer build?</summary>
 <p>In a <a href="{{blob:audit/decide/native/paired.md}}">separate timing run</a>, both certified modes proved {{num:src:paired_solved}} of {{num:src:paired_total}} public goals, including {{num:src:heldout_solved}} of {{num:src:heldout_total}} held-out goals. These goals use only standard library imports and come from files also used during development. Each proof stayed within Lean’s three standard axioms.</p>
 <p>Across the sample, median elapsed time was {{num:src:paired_native}} ms for <code>native_decide</code>, {{num:src:paired_default}} ms for <code>certified_decide</code> and {{num:src:paired_fast}} ms with <code>+fast</code>. The proofs used direct evaluation, symbolic evaluation or rewriting.</p>

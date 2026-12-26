@@ -193,6 +193,12 @@ def uses_of(ids, corpus, rows):
     return len(goals), sum(map(all, goals.values()))
 
 
+def timed_goals(ids, runs):
+    """Only compare CPU times when all three tactics solved the same goal."""
+    return [i for i in ids if all(proved(runs[m].get(i)) and cpu(runs[m][i]) > 0
+                                  for m in ("native", "certified", "fast"))]
+
+
 def by_project(listed, corpus, runs):
     """Compare the same successful goals for speed and all sampled uses for replacement."""
     goals = {g["id"]: g for g in corpus["goals"]}
@@ -206,7 +212,7 @@ def by_project(listed, corpus, runs):
     for name, ids in [("All projects", sample), *sorted(groups.items(), key=lambda pair: (-len(pair[1]), pair[0]))]:
         uses, whole = uses_of(ids, corpus, runs["certified"])
         eligible = [i for i in ids if i not in listed["no_proof"]]
-        timed = [i for i in eligible if all(proved(runs[m].get(i)) for m in methods)]
+        timed = timed_goals(eligible, runs)
         times = [f"{1000 * statistics.median(cpu(runs[m][i]) for i in timed):,.1f}" if timed else "—"
                  for m in methods]
         if name in groups:
@@ -303,6 +309,9 @@ def text(files, others, listed, corpus, controls, sources, sample):
         w("Times are median CPU milliseconds for the tactic and kernel check on the same goals solved by all "
           "three tactics. Imports and failures are excluded from these medians. See [Cost](#cost) for the "
           "cost of unsuccessful attempts.\n")
+        if timed_goals(groups["Public goals"], runs):
+            w("![Share of uses replaced by project](replacement.svg)\n")
+            w("![Cumulative share of matched proofs by CPU time](timing.svg)\n")
         out.extend(by_project(listed, corpus, runs))
     w("\n## Routes\n")
     w("The direct check, symbolic evaluation and rewriting prove the goal in Lean. The C routes prove it from "

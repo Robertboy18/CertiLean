@@ -853,7 +853,14 @@ def others(directory):
     return {m: load(directory / file, {}) for m, (file, _) in OTHERS.items()}
 
 
+def figures(directory):
+    import plots
+    return plots.render(results(directory), load(GOALS, {}), load(CORPUS, {}))
+
+
 def cmd_report(args):
+    for name, svg in figures(args.out).items():
+        (args.out / name).write_text(svg)
     (args.out / TABLE).write_text(report_text(args.out))
 
 
@@ -876,6 +883,10 @@ def cmd_check(args):
             problems.append(f"{method}: {stale} rows do not measure checkout {expected}")
     if not (args.out / TABLE).exists() or (args.out / TABLE).read_text() != report_text(args.out):
         problems.append("results.md is not the report of the results files")
+    for name, svg in figures(args.out).items():
+        path = args.out / name
+        if not path.exists() or path.read_text() != svg:
+            problems.append(f"{name} does not match the benchmark")
     readme = " ".join(README.read_text().replace("’", "'").split())
     for fact in report.facts(files, listed, load(CORPUS, {}), controls):
         if " ".join(fact.split()) not in readme:

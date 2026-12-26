@@ -1,37 +1,32 @@
-# CertiLean
+# CertiLean — Verifying Lean’s compiler in Lean
 
-**Does the compiled program do what we proved in Lean?**
+[Website](https://robertboy18.github.io/CertiLean/) · [Check your code](#certify-a-lean-function) · [Browse certificates](https://robertboy18.github.io/CertiLean/names-A.html) · [Coverage](#how-far-does-it-get-on-init-and-std) · [Contribute](CONTRIBUTING.md)
 
-An AI can spend hours searching for a proof. Once it finds one, anyone can check
-the proof with Lean’s kernel or an [independent implementation](https://lean-lang.org/doc/reference/latest/External-Kernels/)
-without repeating that search.
+**Our goal is to certify any Lean program, from the source you wrote down to the machine code that runs.**
 
-But Lean is also a programming language. Suppose we prove that adding one to the
-largest `UInt32` gives zero. Lean compiles that addition into a call to
-`lean_uint32_add` in `lean.h`. What tells us the compiled call gives zero too?
+Suppose you prove that a parser rejects malformed input. Does the compiled parser still reject it?
 
-**CertiLean checks the C emitted by Lean’s own compiler, one function at a time.**
-For some functions we can prove that the compiled call in our C model terminates
-and returns the Lean result on every represented input. For selected calls the
-proof extends to [x86-64 assembly](#lean-source--assembly).
+Lean’s kernel checks the proof about your definition. The compiler then turns that definition into
+a program with machine integers, memory reads, reference counts and calls into the runtime.
+An optimization can change all of that code without changing a line of your proof.
 
-**`certified_decide` replaces most uses of `native_decide` in our benchmark.** Change the name of
-the tactic, and Lean’s kernel checks the proof. We tried it on 350 goals that `native_decide` proves
-in the tests of Lean and Mathlib and in 31 other public projects. Two of them are false for their
-Lean definitions, and 36 compute with partial or opaque operations, for which Lean states no
-equation, so we know of no proof. `certified_decide` proves **290 of the other 312 (93%)**. 108 of
-the 312 come from the tests of Lean and Mathlib. It also proves 116 of the 116 goals that count in
-Lean’s own tests of `native_decide`, on which we developed it. No proof uses an axiom beyond Lean’s
-standard three.
+CertiLean checks the output of Lean’s own compiler, one function at a time. Write
+`certilean f` after a definition. CertiLean reads the compiler’s intermediate code, checks
+the emitted C and asks Lean’s kernel to check a theorem about the result. You can inspect
+the theorem, its assumptions and the code it covers.
 
-**None of these 372 proofs needed the C code.** 34 goals are in both groups and count once here. The
-kernel evaluated 223 of the decisions directly, 133 took symbolic evaluation and 16 took rewriting.
-The route through the C is for goals where evaluation in Lean finds nothing, and alone it proves 125
-of the 312 public goals. [How this works](#what-does-certified_decide-prove).
+* **Check a program.** Run [`lake exe certify`](#building-and-checking) on a Lean module.
+  See which functions have certificates, which still need hypotheses and what blocks the rest.
+* **Prove a result for every input.** For supported functions, the theorem connects your Lean
+  definition to the behavior of its compiled C on every represented input. Selected proofs
+  continue to [x86-64 assembly](#lean-source--assembly).
+* **Replace `native_decide`.** Try [`certified_decide`](#what-does-certified_decide-prove)
+  for a closed proposition. In the [public benchmark](audit/decide/native/results.md#replacement-by-project)
+  it proved every sampled goal at **284 of 344 uses** without trusting a native result.
 
-[Website](https://robertboy18.github.io/CertiLean/) · [Try it](#a-small-example) · [Look up a function](https://robertboy18.github.io/CertiLean/names-A.html) · [Coverage](#how-far-does-it-get-on-init-and-std) · [Open problems](docs/ROADMAP.md)
+![Share of sampled native_decide uses replaced in each project](audit/decide/native/replacement.svg)
 
-## A small example
+## Certify a Lean function
 
 The core library uses Lean 4.37.0 and has no Mathlib dependency.
 With [elan](https://github.com/leanprover/elan) installed, run
@@ -56,8 +51,8 @@ certilean addOne
 #print axioms addOne.certified.total
 ```
 
-Run `lake env lean First.lean`. The line with `by decide` settles the question about
-one input in Lean. The interesting line here is `certilean addOne`.
+Run `lake env lean First.lean`. The line with `by decide` checks one input in Lean.
+The command `certilean addOne` asks for a proof about the compiled function.
 
 If you [look at the C](https://robertboy18.github.io/CertiLean/#example), the addition
 has become a call to `lean_uint32_add` in `lean.h`. The theorem `addOne.certified.total`
@@ -196,7 +191,9 @@ the source model alone says nothing about the generated C or termination.
 
 ## How far does it get on Init and Std?
 
-On Lean 4.37.0 the [census](docs/COVERAGE.md) counts **11,470 names**.
+**Last full census · [50dd543de2](https://github.com/Robertboy18/CertiLean/commit/50dd543de2cf340fd535b349b015c86b933276e5) · Lean 4.37.0**
+
+The [census](docs/COVERAGE.md) counts **11,470 names**.
 [Look up a function](https://robertboy18.github.io/CertiLean/progress.html) to see its verdict.
 Another [247 names can never be proved](docs/COVERAGE.md#can-never-be-proved), because Lean 4.37
 generates no code for them.
@@ -239,6 +236,20 @@ for every monad often passes fewer, and the claim doesn’t cover that.
 needs the separate checks below.
 
 ## What does `certified_decide` prove?
+
+**`certified_decide` replaces most uses of `native_decide` in our benchmark.** Change the name of
+the tactic, and Lean’s kernel checks the proof. We tried it on 350 goals that `native_decide` proves
+in the tests of Lean and Mathlib and in 31 other public projects. Two of them are false for their
+Lean definitions, and 36 compute with partial or opaque operations, for which Lean states no
+equation, so we know of no proof. `certified_decide` proves **290 of the other 312 (93%)**. 108 of
+the 312 come from the tests of Lean and Mathlib. It also proves 116 of the 116 goals that count in
+Lean’s own tests of `native_decide`, on which we developed it. No proof uses an axiom beyond Lean’s
+standard three.
+
+**None of these 372 proofs needed the C code.** 34 goals are in both groups and count once here. The
+kernel evaluated 223 of the decisions directly, 133 took symbolic evaluation and 16 took rewriting.
+The route through the C is for goals where evaluation in Lean finds nothing, and alone it proves 125
+of the 312 public goals. [How this works](#what-does-certified_decide-prove).
 
 The `addOne` certificate covers every input. If all you need is the wraparound case,
 you can also prove it directly.
@@ -308,12 +319,22 @@ has to pass. On the 290 public goals all three tactics solved, median CPU time i
 checking was 13.3 ms with `native_decide` and 50.0 ms with either `certified_decide` or
 `certified_decide +fast`. These medians exclude imports and unsuccessful attempts.
 
+![Cumulative CPU times for the same 290 solved goals](audit/decide/native/timing.svg)
+
 These runs and the Comparator runs above are from earlier versions of the tactic’s code. [The
 results](audit/decide/native/results.md) name the code of each run.
 
-A [separate timing run](audit/decide/native/paired.md) checks the proof’s axioms and links
-each sampled goal to its source. Both certified modes proved all 25 held-out goals in that run.
-All eight JSON controls still stop at partial definitions.
+On [17e17baa96](https://github.com/Robertboy18/CertiLean/commit/17e17baa96112d2e29db2e6f5432a1d71f77a5bb)
+we timed [45 public goals from nine projects](audit/decide/native/paired.md) in fresh Lean processes.
+All three tactics solved all 45. The medians include the tactic and final kernel check and exclude imports.
+
+| Sample | `native_decide` | `certified_decide` | `certified_decide +fast` |
+| --- | ---: | ---: | ---: |
+| All 45 goals | 8.38 ms | 107.81 ms | 104.12 ms |
+| 25 held-out goals from the same files | 8.38 ms | 109.02 ms | 105.83 ms |
+
+The default tactic proved 29 goals by direct evaluation, 14 by symbolic evaluation and two by rewriting.
+Both certified modes stopped on all eight separate JSON controls at partial definitions.
 
 The [public goals](audit/decide/README.md#the-goals) stay in their files and keep the options there.
 We developed the tactic on the first 92, on some of the next 60 and on Lean’s own tests. The goals in the

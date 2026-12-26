@@ -202,6 +202,9 @@ class Build:
 
     def index(self):
         blocks = {"stats": self.stats(), "census": self.census_link()}
+        for name in ("replacement", "timing"):
+            svg = document(self.repo, self.commit, f"audit/decide/native/{name}.svg")
+            blocks[name] = f'<figure class="fig"><div class="scroll">{svg}</div></figure>'
         body = self.fill((HERE / "pages/index.html").read_text(), blocks)
         self.add("index.html", "CertiLean", body)
 

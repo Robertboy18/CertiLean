@@ -37,6 +37,10 @@ A use counts as replaced when the default tactic proves every sampled goal at th
 
 Times are median CPU milliseconds for the tactic and kernel check on the same goals solved by all three tactics. Imports and failures are excluded from these medians. See [Cost](#cost) for the cost of unsuccessful attempts.
 
+![Share of uses replaced by project](replacement.svg)
+
+![Cumulative share of matched proofs by CPU time](timing.svg)
+
 | Project | Uses replaced | Eligible goals | Default | +fast | Timed goals | Native ms | Default ms | +fast ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | All projects | 284 / 344 | 312 | 290 | 290 | 290 | 13.3 | 50.0 | 50.0 |
