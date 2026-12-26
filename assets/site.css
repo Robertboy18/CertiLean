@@ -220,12 +220,12 @@ ul.fns .why code { background: none; padding: 0; }
 .paths li div { margin-top: .3rem; font-weight: 550; }
 .paths li p { margin: .3rem 0; color: var(--muted); }
 .stat.unknown .n { color: var(--muted); }
-#paths { scroll-margin-top: 9rem; }
+main [id] { scroll-margin-top: 6rem; }
 @media (max-width: 900px) {
   header.site { position: static; }
   nav.top { flex-wrap: wrap; }
   nav.top a { padding: 4px 7px; font-size: 14px; }
-  #paths { scroll-margin-top: 1rem; }
+  main [id] { scroll-margin-top: 1rem; }
 }
 @media (max-width: 580px) {
   header.site .bar { position: relative; gap: 8px; padding: 12px 16px 8px; }
@@ -242,7 +242,6 @@ ul.fns .why code { background: none; padding: 0; }
   .tabs .labels { gap: 3px; }
   .tabs .labels label { font-size: 13px; padding: 7px 8px; }
 }
-#meta, #functions { scroll-margin-top: 6rem; }
 table.areas td.groups a { white-space: nowrap; }
 table.t td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tag { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; border-radius: 999px; padding: 1px 7px; background: #e6e9ec; color: #4a545e; white-space: nowrap; }
