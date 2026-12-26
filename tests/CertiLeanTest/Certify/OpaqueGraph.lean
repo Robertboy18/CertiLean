@@ -2,7 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 import CertiLean.Tactic.Certify.Built.Graph
-import CertiLeanCertify.Takes
+import CertiLeanCertify.Claim
 
 namespace CertiLeanTest.Certify.OpaqueGraph
 
@@ -19,11 +19,57 @@ example {codes : Name → Value} {start s : CertiLean.Runtime.State}
   .promise (.finished graph.extended value (.inr rfl))
     (CertiLean.Runtime.Heap.insert_self _ _ _) (.inl rfl)
 
-/-- An ordinary positive count cannot be used to release an external object. -/
-example (cls data : Nat) : ¬ (opaqueObject (.singleThreaded 1) .external
-    (.external cls data)).Released true true true true true := by
-  simp [CertiLean.Runtime.HeapObject.Released, opaqueObject, CertiLean.Runtime.Payload.Cascades,
-    CertiLean.Runtime.Payload.ScalarOf, CertiLean.Runtime.Payload.elements?]
+/-- **No source run frees an object that the runtime frees with other code**: a release that starts at
+the last reference, of one thread or shared, to a task, a promise or an external object whose finalizer
+may release Lean objects does not end. So a claim says nothing of such a run. -/
+theorem not_released {s t : CertiLean.Runtime.State} {a : Nat} {object : CertiLean.Runtime.HeapObject}
+    (found : s.heap a = some object) (last : object.header.references.Final)
+    (other : object.payload.synchronousChildren? = none) :
+    ¬ CertiLean.Runtime.SynchronousRelease [.heap a] s [] t := by
+  intro run
+  cases run with
+  | tail step _ =>
+    cases step with
+    | uncounted lookup single =>
+      cases found.symm.trans lookup
+      rw [single] at last
+      cases last
+    | nonfinal lookup decrement =>
+      cases found.symm.trans lookup
+      cases last.decrementNonfinal_eq_none.symm.trans decrement
+    | final lookup _ children =>
+      cases found.symm.trans lookup
+      cases other.symm.trans children
+
+/-- An event-loop handle, at a count of one thread or at an atomic one. -/
+example {s t : CertiLean.Runtime.State} {a cls data : Nat} {rc : CertiLean.Runtime.RefCount}
+    (class_ : ¬ CertiLean.Runtime.PlainClass cls) (last : rc.Final)
+    (found : s.heap a = some (opaqueObject rc .external (.external cls data))) :
+    ¬ CertiLean.Runtime.SynchronousRelease [.heap a] s [] t :=
+  not_released found last (by simp [opaqueObject, CertiLean.Runtime.Payload.synchronousChildren?, class_])
+
+/-- A finished task and a promise. -/
+example {s t : CertiLean.Runtime.State} {a b : Nat} {v : SourceValue} {rc : CertiLean.Runtime.RefCount}
+    (last : rc.Final) (found : s.heap a = some (opaqueObject rc .task (.task (.finished v))) ∨
+      s.heap a = some (opaqueObject rc .promise (.promise b))) :
+    ¬ CertiLean.Runtime.SynchronousRelease [.heap a] s [] t :=
+  found.elim (not_released · last rfl) (not_released · last rfl)
+
+/-- The tie allows an external object of any class at any count: a loop that frees one is only asked
+for at a plain class, a file or a lock. -/
+example (rc : CertiLean.Runtime.RefCount) (cls data : Nat) :
+    (opaqueObject rc .external (.external cls data)).Released true true true true true :=
+  .of_external rfl
+
+/-- The tie still excludes a counted closure with too many fixed arguments, at both kinds of count. -/
+example (rc : CertiLean.Runtime.RefCount) (counted : rc.count?.isSome) (f : Name) (n : Nat)
+    (args : List SourceValue) (long : 2 ^ 16 ≤ args.length) :
+    ¬ (⟨⟨rc, 245, 0⟩, .closure f n args⟩ : CertiLean.Runtime.HeapObject).Released true true true true true := by
+  obtain ⟨count, eq⟩ := Option.isSome_iff_exists.mp counted
+  intro held
+  rcases held count args eq rfl with ⟨_, _, _, h⟩ | ⟨_, _, _, _, h, fits⟩ | ⟨_, _, h⟩ |
+    ⟨_, _, ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, h, _⟩⟩ | ⟨_, h, _⟩ <;> cases h
+  omega
 
 opaque packaged : NonemptyType.{0} := ⟨Nat, inferInstance⟩
 
@@ -46,15 +92,123 @@ def TaskBranch : List Type → Type
 def branches (xs : List Type) (_ : Branch xs) : Unit := ()
 def taskBranches (xs : List Type) (_ : TaskBranch xs) : Unit := ()
 
+/-- The effects of a monad, as `Std.Do.PostShape` lists them. -/
+inductive Shape where
+  | pure
+  | arg (state : Type) (rest : Shape)
+  | except (error : Type) (rest : Shape)
+
+/-- A type by recursion on a shape, as `Std.Do.ExceptConds` is one. Its functions exist at run time: `ULift Prop` is
+no type former. -/
+def Conditions : Shape → Type
+  | .pure => Unit
+  | .arg _ rest => Conditions rest
+  | .except error rest => (error → ULift Prop) × Conditions rest
+
+/-- The same with a task at one constructor. -/
+def TaskConditions : Shape → Type
+  | .pure => Unit
+  | .arg _ rest => TaskConditions rest × Unit
+  | .except _ rest => Task Nat × TaskConditions rest
+
+def conditions (shape : Shape) (_ : (Nat → ULift Prop) × Conditions shape) : Unit := ()
+def taskConditions (shape : Shape) (_ : (Nat → ULift Prop) × TaskConditions shape) : Unit := ()
+
+/-- A type that needs both of its arguments. -/
+def Both (flag : Bool) (shape : Shape) : Type :=
+  match shape, flag with
+  | .pure, _ => Unit
+  | _, true => List Nat
+  | _, false => String
+
+def both (flag : Bool) (shape : Shape) (_ : Both flag shape) : Unit := ()
+
+/-- A type computed from a value of an indexed family. -/
+inductive Flag : Bool → Type where
+  | on : Flag true
+  | off : Flag false
+
+def AtFlag {b : Bool} : Flag b → Type
+  | .on => Nat
+  | .off => String
+
+def atFlag (b : Bool) (flag : Flag b) (_ : AtFlag flag) : Unit := ()
+
+/-- A type that no case analysis reduces. -/
+opaque unknown : Shape → Type
+
+def atUnknown (shape : Shape) (_ : unknown shape) : Unit := ()
+
 run_meta do
   if ← graphArguments ``hidden then throwError "ordinary graphs cannot place opaque inputs"
   unless ← extendedGraphArguments ``hidden do throwError "missing opaque layout"
   if ← extendedGraphArguments ``visible then throwError "a visible task was overlooked"
 
-  for name in [``indexedHidden, ``branches] do
-    if ← graphArguments name then throwError "unexpected ordinary graph for {name}"
-    unless ← extendedGraphArguments name do throwError "missing argument coverage for {name}"
-  for name in [``indexedVisible, ``taskBranches] do
-    if ← extendedGraphArguments name then throwError "overlooked task for {name}"
+  if ← graphArguments ``indexedHidden then throwError "ordinary graphs cannot place opaque inputs"
+  unless ← extendedGraphArguments ``indexedHidden do throwError "missing opaque layout"
+
+  -- A type computed from a value is searched at every constructor of the value.
+  for name in [``branches, ``conditions, ``both] do
+    unless (← graphArguments name) && (← extendedGraphArguments name) do
+      throwError "missing argument coverage for {name}"
+  for name in [``indexedVisible, ``taskBranches, ``taskConditions, ``atFlag, ``atUnknown] do
+    if (← graphArguments name) || (← extendedGraphArguments name) then
+      throwError "overlooked task for {name}"
+  -- What a function among the arguments holds stays a restriction of the claims at plain graphs.
+  for name in [``branches, ``conditions] do
+    unless (← takenBy name) == .objects true do throwError "{name} takes {repr (← takenBy name)}"
+  unless (← takenBy ``both) == .arrays do throwError "a string was overlooked"
+
+/-! ## A type inside an index -/
+
+/-- A type as a field of a value. -/
+structure Box where
+  carrier : Type
+
+/-- A family whose index holds a type, with a field of this type. The second constructor keeps the box an index: Lean
+makes a parameter of an index that is a variable in every constructor. -/
+inductive Boxed : Box → Type 1 where
+  | mk (box : Box) (content : box.carrier) : Boxed box
+  | unit : Boxed ⟨Unit⟩
+
+/-- The content of the argument is a task. The type of the field does not show it. -/
+def boxedTask (x : Boxed ⟨Task Unit⟩) : Boxed ⟨Task Unit⟩ := x
+
+/-- A family with the first one at its own index. -/
+inductive Nested : Box → Type 1 where
+  | mk (box : Box) (content : Boxed box) : Nested box
+  | unit : Nested ⟨Unit⟩
+
+def nestedTask (_ : Nested ⟨Task Unit⟩) : Unit := ()
+
+/-- The index of a family without such a field says nothing about its values. -/
+inductive Tagged : Box → Type 1 where
+  | task : Tagged ⟨Task Unit⟩
+  | number (n : Nat) : Tagged ⟨Unit⟩
+
+def taggedTask (_ : Tagged ⟨Task Unit⟩) : Unit := ()
+
+open CertiLean.Tactic.Certify in
+run_meta do
+  -- The answer is never that the argument holds no task.
+  for name in [``boxedTask, ``nestedTask] do
+    let found := [← Assumed.takes [``Task] name, ← Assumed.takes Assumed.unreachedTypes name, ← Assumed.graphTasks name]
+    unless found.all (· == .hidden) do throwError "{name} holds {repr found}"
+    unless (← takenBy name) == .objects true do throwError "{name} takes {repr (← takenBy name)}"
+  unless (← Assumed.takes Assumed.unreachedTypes ``taggedTask) == .nothing do throwError "a value of no constructor"
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean boxedTask
+
+-- The claim in the report is about callers whose hidden values hold no task.
+open CertiLean.Tactic.Certify in
+run_meta do
+  let env ← getEnv
+  let certified := ``boxedTask ++ `certified
+  let claim ← reportedClaim ``boxedTask (certified ++ `refines)
+    ((certificateSuffixes.map (certified ++ ·)).toArray.filter env.contains)
+  unless claim.domains == #[.reachedValues] do
+    throwError "{claim.reported} is reported with the domains {claim.domains.map (·.name)}"
 
 end CertiLeanTest.Certify.OpaqueGraph

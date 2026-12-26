@@ -1,548 +1,615 @@
-# The native_decide benchmark: results
-
-The earlier runs measured tree 1769de8ae8128aa9b35dc4539a7597843c7bba8a 7a3211b6f7b878092467de711efafd432bebdbaa (commit d911189aa100fc92f5f573566caa45c734a07bd0) on Intel(R) Xeon(R) Platinum 8275CL CPU @ 3.00GHz, 96 hardware threads; the column `certified, fix` is certified_decide on tree 1d5225bf2a0f1edba0eafbf3d72de1a144e8368b 7a3211b6f7b878092467de711efafd432bebdbaa (commit db494115592366a23f7082c3b979bf1961fa4a6c), which gives each synchronous kernel check a heartbeat count of its own. Each goal is measured in its own Lean process, at most two at once, with a 36 GB memory cap and LEAN_NUM_THREADS=6; the runs recorded here ran at nice 5, in scopes of CPU weight 100 and, in the later runs, 300, where the runner now uses nice 19 and the default weight (100), which change the wall clock of a run more than its CPU time. The imports and the file before the goal are not timed. A time is that of the tactic plus the kernel check of its proof as a theorem, in CPU time: of the measuring thread (µs), or of the process with its threads and child processes (10 ms ticks) when that is larger. CPU time is used because the jobs of the box share a quota of 7 cores, so that a run got between a fifth and all of a core depending on the other jobs; wall-clock times are in results.json. A goal is stopped when it has used 600 s of CPU time, or 2400 s of wall clock, since it started. Lean runs with `Elab.async` off, and the goal starts from a heartbeat count of zero, as a proof that Lean elaborates in a task of its own does; the elaboration's limit is measured from the tactic's start either way, and the kernel's limit counts its steps on a counter of its own, which `addDecl` restarts for each check. The first run of each method uses the options of the source file; a run that hits a heartbeat or recursion limit may be repeated with `maxHeartbeats 0` and `maxRecDepth 100000`, under the same caps; for certified_decide these reruns are of the checkout with the fix, and stand for both columns, since at `maxHeartbeats 0` the fix changes nothing. A run that the kernel's OOM killer stops at the memory cap is recorded as such, with its peak; a run that something outside the runner killed is repeated (results-rerun.json).
-
-## Goals that no proof reaches
-
-Lean 4.37.0 has no proof of these 4 of the 92 measured goals. They are in no count and no percentage below, which are over the other 88. A goal that is only hard, or that stops at a limit, is not one of them.
-
-- lean4/tests/elab/dynamic.lean#0.0: `Dynamic.mk` and `Dynamic.get?` are opaque (Init/Dynamic.lean), and Lean states no theorem about them.
-- lean4/tests/elab/nativeReflBackdoor.lean#0.0: false: it says `f true = false` for `def f b := b`; `native_decide` runs the replacement that `implemented_by` names, and the kernel proves the negation.
-- mathlib4/MathlibTest/Algebra/Polynomial.lean#1.0: needs the string that `Std.Format.be` prints, a private partial definition of Init/Data/Format/Basic.lean of which Lean states no equation.
-- mathlib4/MathlibTest/Algebra/Polynomial.lean#7.0: needs the string that `Std.Format.be` prints, a private partial definition of Init/Data/Format/Basic.lean of which Lean states no equation.
-
-## Symbolic fallback
-
-Commit 249ced914e08d1d06bbfed87b617e1f88525e973 (results-symbolic.json) measured 92 goals. On the eligible goals shared with results-kfirst.json, `certified_decide` proved 76 of 88 goals (86%) at the files' original limits. It gained 5 and lost 0.
-
-Source proofs came from direct kernel reduction (61) and symbolic evaluation (5). Proofs from certified C used the run route (0) and the kernel route (10). When direct reduction gets stuck, the tactic tries symbolic evaluation with the unused decision budget after the C routes fail.
-
-## certified_decide with Lean's kernel decision first
-
-Commit b32cace04ce92f8a8f1cf675dab27bd0eb5dd775 (results-kfirst.json). `certified_decide` tries Lean's kernel decision, the proof of `decide +kernel`, with `certified.kernelShare` set to 10 percent of `maxHeartbeats`, then its two routes from C code with the budgets that they had, and then the kernel decision with all of `maxHeartbeats` when it had stopped at its limit. Every proof uses only `propext`, `Classical.choice` and `Quot.sound`. The new runs used one goal per 36 GB job. Each row records its processor in `cpu`. The timing comparisons below use only the earlier runs.
-
-- 66 goals on Intel(R) Xeon(R) Gold 6130 CPU @ 2.10GHz
-- 9 goals on Intel(R) Xeon(R) Platinum 8276 CPU @ 2.20GHz
-- 9 goals on Intel(R) Xeon(R) Platinum 8352Y CPU @ 2.20GHz
-- 8 goals on AMD EPYC 7543 32-Core Processor
-
-| method | proved, of 88 | proved, of all 92 measured | CPU time / native, median | CPU time / native, p90 |
-|---|---|---|---|---|
-| `native_decide` | 88 (100%) | 92 | 1.00× | 1.00× |
-| `decide +kernel` | 61 (69%) | 61 | 1.00× | 93.8× |
-| `certified_decide` before, from C code only (`certified, fix`) | 40 (45%) | 40 | 2,109× | 21,584× |
-| `certified_decide` now (`certified, kernel first`) | 71 (81%) | 71 | - | - |
-
-Against `results.json` under the files' original options, `certified_decide` gained 45 goals and lost 0.
-
-- Gained `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#3.0`
-- Gained `ChurilovMaksim__BGS/formalization/Bgs/NativeFarClockScaleGuard.lean#0.0`
-- Gained `ChurilovMaksim__BGS/formalization/Bgs/NativeFarClockScaleGuard.lean#1.0`
-- Gained `MoonshotAI__TCSExam/tasks/construction/graph-tsp-gap/solution/Basic.lean#1.0`
-- Gained `MoonshotAI__TCSExam/tasks/construction/kissing-d9/solution/Basic.lean#0.0`
-- Gained `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler0.lean#1.0`
-- Gained `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler1.lean#0.0`
-- Gained `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler1.lean#2.0`
-- Gained `SurmountSystems__beastdb/beastdb/Engine.lean#21.0`
-- Gained `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/Features/KnownKnowns/ScaledFrames.lean#0.0`
-- Gained `V-Sekai-fire__interactor-drape-guest/lean/Cloth/Avbd/Coloring.lean#2.0`
-- Gained `V-Sekai__TOOL_cloth_dynamics/lean/Cloth/Avbd/AdjacencyKwise.lean#1.0`
-- Gained `arr-research__arr-research.github.io/papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean#4.0`
-- Gained `arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#5.0`
-- Gained `cirosantilli__project-euler-solutions/ProjectEulerSolutions/Equiv/P33.lean#0.0`
-- Gained `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P10.lean#0.0`
-- Gained `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P5.lean#0.0`
-- Gained `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P7.lean#0.0`
-- Gained `elliotglazer__busy-beaver/research-notes/nf-replication-20261119/NF_AxCount_194/lean/src/P194MachineSourceBounds.lean#1.0`
-- Gained `elliotglazer__busy-beaver/research-notes/nf-replication-20261119/NF_AxCount_194/lean/upstream/P196MachineSourceBounds.lean#1.0`
-- Gained `google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean#4.0`
-- Gained `hardenedlinux__cedar-poo-spec/Tests/Gateway/OAuthPAR.lean#0.0`
-- Gained `lean4/tests/bench/states35.lean#0.0`
-- Gained `lean4/tests/elab/grind_mon_order.lean#0.0`
-- Gained `lean4/tests/elab/grind_mon_order.lean#1.0`
-- Gained `lean4/tests/elab/grind_mon_order.lean#3.0`
-- Gained `lean4/tests/elab/grind_mon_order.lean#8.0`
-- Gained `lean4/tests/elab/rangePolymorphic.lean#28.0`
-- Gained `lean4/tests/elab/rangePolymorphic.lean#65.0`
-- Gained `lean4/tests/elab/state12.lean#0.0`
-- Gained `leanprover__LNSym/Tests/BranchTest.lean#0.0`
-- Gained `leanprover__LNSym/Tests/BranchTest.lean#10.0`
-- Gained `leanprover__LNSym/Tests/BranchTest.lean#8.0`
-- Gained `leanprover__LNSym/Tests/LDSTTest.lean#0.0`
-- Gained `leanprover__LNSym/Tests/SMovUMovTest.lean#6.0`
-- Gained `leanprover__LNSym/Tests/XZRTest.lean#10.0`
-- Gained `leanprover__LNSym/Tests/XZRTest.lean#17.0`
-- Gained `leanprover__LNSym/Tests/XZRTest.lean#19.0`
-- Gained `lecopivo__NumLean/NumLean/Interfaces/MachinePrecision.lean#1.0`
-- Gained `mathlib4/MathlibTest/Linter/TextBased.lean#0.18`
-- Gained `mathlib4/MathlibTest/Linter/TextBased.lean#0.6`
-- Gained `sharmaeklavya2__lean-projects/BinPack/Harmonic/Core.lean#0.0`
-- Gained `sharmaeklavya2__lean-projects/BinTree/Build.lean#0.0`
-- Gained `spitters__catcrypt-compiler/CatCrypt/Crypto/SecureCompilation/VIR/DataDependentControlFlow.lean#1.0`
-- Gained `spitters__catcrypt-compiler/CatCrypt/Crypto/SecureCompilation/VIR/Sha256DwordRoundWords.lean#0.0`
-
-Against `results-after.json` under the files' original options, `certified_decide` gained 31 goals and lost 0.
-
-
-The table below gives the route of each proof, read from its proof term.
-
-- Lean's kernel decision (no claim about C code): 61.
-- the run route: 0.
-- the kernel route: 10 (Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#3.0, lean4/tests/elab/grind_mon_order.lean#0.0, lean4/tests/elab/grind_mon_order.lean#1.0, lean4/tests/elab/grind_mon_order.lean#3.0, lean4/tests/elab/grind_mon_order.lean#8.0, lean4/tests/elab/rangePolymorphic.lean#28.0, lean4/tests/elab/rangePolymorphic.lean#31.0, lean4/tests/elab/rangePolymorphic.lean#4.0, lean4/tests/elab/rangePolymorphic.lean#65.0, lean4/tests/elab/sint_conversions.lean#3.0).
-
-The remaining 17 goals have no proof in this run.
-
-## Corpus
-
-GitHub: the first 1000 results of code search for `native_decide` in Lean files come from 289 repositories (without leanprover/lean4 and leanprover-community/mathlib4, taken whole). In a random order (seed 20261221), 62 were looked at until 30 were taken; skipped: 28 no use in code (only in comments or strings); 4 no file with uses has imports available on Lean 4.37.0. Of a taken repository, at most 3 files with uses are chosen at random, and every use of a chosen file is in the corpus.
-
-| project | commit | selection | files scanned / chosen | uses | goals native_decide proves |
-|---|---|---|---|---|---|
-| lean4 | 8ace68f13a | every file of tests/ with a native_decide use | 41 / 41 | 225 | 223 |
-| mathlib4 | b19a33db33 | every file of MathlibTest/ with a native_decide use | 3 / 3 | 22 | 68 |
-| strata-org__Strata | f4cb732617 | 3 of the 4 files with uses and resolvable imports, at random (seed 20261221/strata-org/Strata) | 0 / 3 | 0 | 0 |
-| qqq-wisc__tzap | 09964fcd10 | 3 of the 4 files with uses and resolvable imports, at random (seed 20261221/qqq-wisc/tzap) | 1 / 3 | 1 | 1 |
-| math-proof__lemma | cd8b073e5a | 3 of the 28 files with uses and resolvable imports, at random (seed 20261221/math-proof/lemma) | 1 / 3 | 1 | 1 |
-| arr-research__arr-research.github.io | 17b32c8158 | 3 of the 6 files with uses and resolvable imports, at random (seed 20261221/arr-research/arr-research.github.io) | 3 / 3 | 17 | 17 |
-| tacogips__raven | 2edbba0598 | 3 of the 3 files with uses and resolvable imports, at random (seed 20261221/tacogips/raven) | 3 / 3 | 3 | 3 |
-| plasma-ai__erdos | 5c555a89c6 | 3 of the 3 files with uses and resolvable imports, at random (seed 20261221/plasma-ai/erdos) | 3 / 3 | 3 | 3 |
-| SNAPKITTYWEST__aes-formal | 2ed3d33034 | 3 of the 7 files with uses and resolvable imports, at random (seed 20261221/SNAPKITTYWEST/aes-formal) | 3 / 3 | 15 | 1 |
-| guoshaoyang-pku__lean-poincare | c67d9a4986 | 3 of the 52 files with uses and resolvable imports, at random (seed 20261221/guoshaoyang-pku/lean-poincare) | 3 / 3 | 3 | 3 |
-| yanyanzheng96__VeriWorld-release | 118fe3ad21 | 3 of the 3 files with uses and resolvable imports, at random (seed 20261221/yanyanzheng96/VeriWorld-release) | 3 / 3 | 46 | 10 |
-| aomussi__perfect-cuboid-lean | c95c2665b4 | 3 of the 18 files with uses and resolvable imports, at random (seed 20261221/aomussi/perfect-cuboid-lean) | 2 / 3 | 4 | 4 |
-| lecopivo__NumLean | 2d54625a2a | 3 of the 9 files with uses and resolvable imports, at random (seed 20261221/lecopivo/NumLean) | 1 / 3 | 2 | 2 |
-| V-Sekai-archive__interactor-tool-godot-curvenet | 85de1be632 | 3 of the 40 files with uses and resolvable imports, at random (seed 20261221/V-Sekai-archive/interactor-tool-godot-curvenet) | 3 / 3 | 51 | 51 |
-| SurmountSystems__beastdb | 9f24be4f6e | 2 of the 2 files with uses and resolvable imports, at random (seed 20261221/SurmountSystems/beastdb) | 1 / 2 | 44 | 44 |
-| ajtaurence__2x2x2x2-gods-number-stm-29-upper-bound | cdf9c67f16 | 3 of the 25 files with uses and resolvable imports, at random (seed 20261221/ajtaurence/2x2x2x2-gods-number-stm-29-upper-bound) | 0 / 3 | 0 | 0 |
-| noodlemind__pstack-plugin | 24a8070621 | 2 of the 2 files with uses and resolvable imports, at random (seed 20261221/noodlemind/pstack-plugin) | 2 / 2 | 2 | 2 |
-| ChurilovMaksim__BGS | 416ed91851 | 3 of the 42 files with uses and resolvable imports, at random (seed 20261221/ChurilovMaksim/BGS) | 3 / 3 | 4 | 4 |
-| hardenedlinux__cedar-poo-spec | cd832a51b6 | 3 of the 13 files with uses and resolvable imports, at random (seed 20261221/hardenedlinux/cedar-poo-spec) | 1 / 3 | 4 | 4 |
-| V-Sekai-fire__interactor-drape-guest | 8f0a1bba7e | 3 of the 4 files with uses and resolvable imports, at random (seed 20261221/V-Sekai-fire/interactor-drape-guest) | 3 / 3 | 8 | 8 |
-| Brahmastra-Labs__logicaffeine | 29044109e0 | 3 of the 10 files with uses and resolvable imports, at random (seed 20261221/Brahmastra-Labs/logicaffeine) | 3 / 3 | 10 | 10 |
-| Tialo__skills | 503ce2f55d | 1 of the 1 files with uses and resolvable imports, at random (seed 20261221/Tialo/skills) | 1 / 1 | 1 | 1 |
-| MoonshotAI__TCSExam | 83f365be4b | 3 of the 16 files with uses and resolvable imports, at random (seed 20261221/MoonshotAI/TCSExam) | 3 / 3 | 17 | 4 |
-| sharmaeklavya2__lean-projects | e899638e23 | 3 of the 4 files with uses and resolvable imports, at random (seed 20261221/sharmaeklavya2/lean-projects) | 3 / 3 | 4 | 4 |
-| elliotglazer__busy-beaver | b49433bb83 | 3 of the 32 files with uses and resolvable imports, at random (seed 20261221/elliotglazer/busy-beaver) | 3 / 3 | 5 | 5 |
-| Tianshi-Xu__tainverify_lean | 9cfbfc7804 | 3 of the 565 files with uses and resolvable imports, at random (seed 20261221/Tianshi-Xu/tainverify_lean) | 0 / 3 | 0 | 0 |
-| V-Sekai__TOOL_cloth_dynamics | 94b8356cea | 3 of the 3 files with uses and resolvable imports, at random (seed 20261221/V-Sekai/TOOL_cloth_dynamics) | 3 / 3 | 8 | 8 |
-| IT-Help-San-Diego__tetrasemaphore | a77172366d | 2 of the 2 files with uses and resolvable imports, at random (seed 20261221/IT-Help-San-Diego/tetrasemaphore) | 2 / 2 | 2 | 2 |
-| csells__freecell-verified | 8600da611f | 3 of the 37 files with uses and resolvable imports, at random (seed 20261221/csells/freecell-verified) | 3 / 3 | 3 | 3 |
-| sergei-shteiner__differential-symmetric-max-tsp | c3acff3f5b | 3 of the 15 files with uses and resolvable imports, at random (seed 20261221/sergei-shteiner/differential-symmetric-max-tsp) | 3 / 3 | 10 | 7 |
-| spitters__catcrypt-compiler | 77674c6780 | 3 of the 149 files with uses and resolvable imports, at random (seed 20261221/spitters/catcrypt-compiler) | 2 / 3 | 4 | 4 |
-| watany-dev__chokkin | eb05c94a55 | 3 of the 8 files with uses and resolvable imports, at random (seed 20261221/watany-dev/chokkin) | 1 / 3 | 2 | 0 |
-| O6lvl4__lean-lang-sandbox | 20be2fd61b | 3 of the 3 files with uses and resolvable imports, at random (seed 20261221/O6lvl4/lean-lang-sandbox) | 3 / 3 | 11 | 11 |
-| google-deepmind__formal-conjectures | 280e5a84ca | 2 of the 2 files with uses and resolvable imports, at random (seed 20261221/google-deepmind/formal-conjectures) | 2 / 2 | 9 | 9 |
-| leanprover__LNSym | 9dbef107d4 | 8 of the 12 files with uses and resolvable imports, at random (seed 20261221/leanprover/LNSym) | 8 / 8 | 65 | 65 |
-| cedar-policy__cedar-spec | b182068fb5 | 2 of the 2 files with uses and resolvable imports, at random (seed 20261221/cedar-policy/cedar-spec) | 2 / 2 | 16 | 16 |
-| cirosantilli__project-euler-solutions | aee1926b83 | 8 of the 25 files with uses and resolvable imports, at random (seed 20261221/cirosantilli/project-euler-solutions) | 7 / 8 | 11 | 11 |
-
-Files not scanned:
-
-- strata-org__Strata/StrataTest/DL/Imperative/PathConditionsFoldTest.lean: local import Strata.DL.Imperative.EvalContext: a local import failed
-- strata-org__Strata/StrataTest/DL/Imperative/StepStmtTest.lean: local import Strata.DL.Imperative.StmtSemantics: a local import failed
-- strata-org__Strata/StrataTest/DL/Lambda/Denote/Tautologies.lean: local import Strata.DL.Lambda.Denote.LExprDenote: a local import failed
-- lecopivo__NumLean/Tests/HTupleCoercions.lean: local import NumLean.Data.FinHTuple.FinHTupleMap: a local import failed
-- lecopivo__NumLean/Tests/VectorRangeIterators.lean: local import NumLean.Data.Vector: a local import failed
-- SurmountSystems__beastdb/beastdb/Persist.lean: local import beastdb.Engine: does not compile: beastdb/Engine.lean:913:53: error: Type mismatch: After simplification, term
-- ajtaurence__2x2x2x2-gods-number-stm-29-upper-bound/STM29/H1/Covers/H1HomePartitionData.lean: local import STM29.H1.Covers.H1HomePartition: a local import failed
-- ajtaurence__2x2x2x2-gods-number-stm-29-upper-bound/STM29/H1/Orientation/H1SevenShortcutEntries.lean: local import STM29.H1.Orientation.H1SevenShortcuts: a local import failed
-- ajtaurence__2x2x2x2-gods-number-stm-29-upper-bound/STM29/PermutationSearch/WordActions/WordPackingSoundness.lean: local import STM29.PermutationSearch.Coordinates.WordSignatures: a local import failed
-- Tianshi-Xu__tainverify_lean/trainverify/denote/yoco_goals/L17ZigzagMoERouter.lean: local import denote.yoco_goals.L17ZigzagMoENormRouter: a local import failed
-- Tianshi-Xu__tainverify_lean/trainverify/denote/yoco_goals/L23FaithfulLossGoals.lean: local import denote.yoco_goals.L23FaithfulHead: a local import failed
-- Tianshi-Xu__tainverify_lean/trainverify/denote/yoco_goals/SDFSL12C.lean: local import denote.MultirefGeneral: a local import failed
-- spitters__catcrypt-compiler/CatCrypt/Crypto/SecureCompilation/X86Backend/IndexedAddrEmit.lean: local import CatCrypt.Crypto.SecureCompilation.X86Backend.AsmPrinter: does not compile: CatCrypt/Crypto/SecureCompilation/X86Backend/AsmPrinter.lean:115:15: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
-- watany-dev__chokkin/docs/dev/formal/lean/marker_naming/MarkerNaming/Proofs.lean: local import MarkerNaming.Pep440: does not compile: MarkerNaming/Pep440.lean:56:31: error(lean.invalidField): Invalid field `toLower`: The environment does not contain `String.Slice.toLower`, so it is not possible to project the field `toLower` from an expression
-- watany-dev__chokkin/docs/dev/formal/lean/shell/ShellSpec/Proofs.lean: local import ShellSpec.Exec: a local import failed
-- cirosantilli__project-euler-solutions/ProjectEulerSolutions/P2.lean: local import ProjectEulerStatements.P2: does not compile: ProjectEulerStatements/P2.lean:208:14: error: Function expected at
-- qqq-wisc__tzap/lean/TzapLean/Decompose.lean: local import TzapLean.Pass: a local import failed
-- qqq-wisc__tzap/lean/TzapLean/GF128Bridge.lean: local import TzapLean.GF128Field: a local import failed
-- math-proof__lemma/Lemma/LaurentSeries/LaurentSeries.lean: local import Initialize.Tactic.Attr.Basic: a local import failed
-- math-proof__lemma/Lemma/Matrix/DeterminantsBasic.lean: local import Initialize.Tactic.Attr.Basic: a local import failed
-- aomussi__perfect-cuboid-lean/CuboidCurves/NegativeUnitOrbits.lean: local import CuboidCurves.InteriorMirrorStrata: a local import failed
-- hardenedlinux__cedar-poo-spec/Tests/Data/ProtectedStorage.lean: local import Productions.Data.ProtectedStorageFixture: a local import failed
-- hardenedlinux__cedar-poo-spec/Tests/Health/ModelStewardship.lean: local import Examples.Health.ModelStewardship.Admission: a local import failed
-
-Scanned files where native_decide did not prove every invocation (those invocations are not goals of the corpus: tests that expect failure, or errors under Lean 4.37.0):
-
-- mathlib4/MathlibTest/Linter/TextBased.lean: 47 of 48 invocations proved; first error: cannot evaluate code because 'allLinterDefinedCharacterLists' uses 'sorry' and/or contains errors
-- lean4/tests/elab/10213.lean: 0 of 1 invocations proved; first error: audit_decide: native failed
-- lean4/tests/elab/11773.lean: 2 of 4 invocations proved; first error: audit_decide: native failed
-- lean4/tests/elab/16205.lean: 1 of 2 invocations proved; first error: audit_decide: native failed
-- lean4/tests/elab/4306.lean: 0 of 1 invocations proved; first error: audit_decide: native failed
-- lean4/tests/elab/compiler_bug_neutral.lean: 0 of 2 invocations proved; first error: audit_decide: native failed
-- lean4/tests/elab/decideNative.lean: 2 of 9 invocations proved; first error: ❌️ Docstring on `#guard_msgs` does not match generated message:
-- lean4/tests/elab/foldlUnsafe_bug.lean: 1 of 3 invocations proved; first error: audit_decide: native failed
-- lean4/tests/elab/issue7318.lean: 14 of 16 invocations proved; first error: -
-- lean4/tests/elab/lcnfCache.lean: 0 of 1 invocations proved; first error: audit_decide: native failed
-- lean4/tests/elab/noncomputable_decide.lean: 0 of 1 invocations proved; first error: audit_decide: native failed
-- lean4/tests/elab/withPtrEq.lean: 0 of 1 invocations proved; first error: audit_decide: native failed
-- lean4/tests/elab_fail/1825.lean: 0 of 1 invocations proved; first error: audit_decide: native failed
-- SNAPKITTYWEST__aes-formal/lean/Phase12_ConjectureClosures.lean: 0 of 5 invocations proved; first error: Application type mismatch: The argument let S := fun x => ⟨(let x := let x := let x := let x := let x := let x := [176, 84, 187, 22]; 65 :: 153 :: 45 :: 15 :: x
-- SNAPKITTYWEST__aes-formal/lean/ReversedRelativeState.lean: 1 of 2 invocations proved; first error: Tactic `native_decide` evaluated that the proposition QuantumDigitalOperator.aes_low_rank_input_count * 10 < QuantumDigitalOperator.aes_sbox_input_space is fals
-- yanyanzheng96__VeriWorld-release/veriworld/benchmark/interactive_control/mazenavfps/lean_verify/MazeConnectivity.lean: 0 of 21 invocations proved; first error: Tactic `native_decide` failed: Could not evaluate decidable instance. Error: cannot evaluate code because 'generateGrid' uses 'sorry' and/or contains errors
-- yanyanzheng96__VeriWorld-release/veriworld/benchmark/interactive_control/tunnel_nav3d/lean_verify/TunnelConnectivity.lean: 0 of 15 invocations proved; first error: Tactic `native_decide` failed: Could not evaluate decidable instance. Error: cannot evaluate code because 'generateBaseGrid' uses 'sorry' and/or contains errors
-- watany-dev__chokkin/docs/dev/formal/lean/patterns/Patterns/Setuptools.lean: 0 of 2 invocations proved; first error: Tactic `native_decide` failed: Could not evaluate decidable instance. Error: cannot evaluate code because 'Patterns.Setuptools.under' uses 'sorry' and/or contai
-- sergei-shteiner__differential-symmetric-max-tsp/upper-bound/696997416973-699924480000-two-values/doubled_graph.lean: 0 of 3 invocations proved; first error: Tactic `native_decide` failed: Could not evaluate decidable instance. Error: cannot evaluate code because 'DoubledParityCertificate.edges' uses 'sorry' and/or c
-
-609 goals from 544 uses in 115 files of 33 projects; 505 distinct statements. Measured: every goal of a use that makes at most 4 goals, else 4 of them at random (seeded by the use), then of a file every goal so chosen when there are at most 8, else 8 of them at random (seeded by the file). The goals are measured in a seeded order, in which the place of a goal is a hash of its name; 92 goals have runs of every method (88 without the 4 that no proof reaches), exactly the first 92 goals of that order over the 350 chosen. The corpus was not fixed before the measurement: it grew while the measurement ran (353 goals at commit 60db51a987, 609 goals at commit 79f7548ee9), and it is a selection (the GitHub repositories in a seeded order, the named projects by name, and only files whose imports resolve on Lean 4.37.0), not a sample of every use.
-
-## Outcomes
-
-The kernel-first measurements use only the original file options. There are no unlimited reruns for this column.
-
-| method | proved | failed | of which at a limit | stopped at the time cap | stopped at the memory cap | crashed | proved, without limits too |
-|---|---|---|---|---|---|---|---|
-| native | 88 (100%) | 0 | 0 | 0 | 0 | 0 | 88 (100%) |
-| kernel | 61 (69%) | 26 | 0 | 0 | 1 | 0 | 61 (69%) |
-| certified | 26 (30%) | 58 | 45 | 2 | 0 | 2 | 27 (31%) |
-| certified, fix | 40 (45%) | 44 | 14 | 2 | 0 | 2 | 41 (47%) |
-| certified, kernel first | 71 (81%) | 15 | 5 | 0 | 0 | 2 | 71 (81%) |
-
-certified: routes of the proofs: 3 run route (Lean source → C claim of the decision function and a checked run of its C code), 23 kernel route (the kernel evaluates the decision in the certificate of `decide p`).
-
-certified, fix: routes of the proofs: 3 run route (Lean source → C claim of the decision function and a checked run of its C code), 37 kernel route (the kernel evaluates the decision in the certificate of `decide p`).
-
-certified, kernel first: routes of the proofs: 61 Lean's kernel decision, 0 run route (Lean source → C claim of the decision function and a checked run of its C code), 10 kernel route (the kernel evaluates the decision in the certificate of `decide p`).
-
-## certified_decide against decide +kernel
-
-- certified, under the file's options: both prove 23; only certified 3 (lean4/tests/elab/rangePolymorphic.lean#4.0, lean4/tests/elab/rangePolymorphic.lean#31.0, lean4/tests/elab/sint_conversions.lean#3.0); only kernel 38; neither 24.
-- certified, without limits where a limit was hit: both prove 24; only certified 3 (lean4/tests/elab/rangePolymorphic.lean#4.0, lean4/tests/elab/rangePolymorphic.lean#31.0, lean4/tests/elab/sint_conversions.lean#3.0); only kernel 37; neither 24.
-- certified, fix, under the file's options: both prove 30; only certified, fix 10 (lean4/tests/elab/grind_mon_order.lean#0.0, lean4/tests/elab/grind_mon_order.lean#1.0, lean4/tests/elab/grind_mon_order.lean#3.0, lean4/tests/elab/grind_mon_order.lean#8.0, lean4/tests/elab/rangePolymorphic.lean#4.0, lean4/tests/elab/rangePolymorphic.lean#28.0, lean4/tests/elab/rangePolymorphic.lean#31.0, lean4/tests/elab/rangePolymorphic.lean#65.0, lean4/tests/elab/sint_conversions.lean#3.0, Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#3.0); only kernel 31; neither 17.
-- certified, fix, without limits where a limit was hit: both prove 31; only certified, fix 10 (lean4/tests/elab/grind_mon_order.lean#0.0, lean4/tests/elab/grind_mon_order.lean#1.0, lean4/tests/elab/grind_mon_order.lean#3.0, lean4/tests/elab/grind_mon_order.lean#8.0, lean4/tests/elab/rangePolymorphic.lean#4.0, lean4/tests/elab/rangePolymorphic.lean#28.0, lean4/tests/elab/rangePolymorphic.lean#31.0, lean4/tests/elab/rangePolymorphic.lean#65.0, lean4/tests/elab/sint_conversions.lean#3.0, Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#3.0); only kernel 30; neither 17.
-- certified, kernel first, under the file's options: both prove 61; only certified, kernel first 10 (lean4/tests/elab/grind_mon_order.lean#0.0, lean4/tests/elab/grind_mon_order.lean#1.0, lean4/tests/elab/grind_mon_order.lean#3.0, lean4/tests/elab/grind_mon_order.lean#8.0, lean4/tests/elab/rangePolymorphic.lean#4.0, lean4/tests/elab/rangePolymorphic.lean#28.0, lean4/tests/elab/rangePolymorphic.lean#31.0, lean4/tests/elab/rangePolymorphic.lean#65.0, lean4/tests/elab/sint_conversions.lean#3.0, Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#3.0); only kernel 0; neither 17.
-
-## Weightings
-
-| method | per goal | per use (every goal of the use) | per distinct statement | mean over projects |
-|---|---|---|---|---|
-| native | 88/88 (100%) | 87/87 (100%) | 83/83 (100%) | 100% |
-| kernel | 61/88 (69%) | 60/87 (69%) | 56/83 (67%) | 76% |
-| certified | 26/88 (30%) | 26/87 (30%) | 23/83 (28%) | 21% |
-| certified, fix | 40/88 (45%) | 40/87 (46%) | 37/83 (45%) | 32% |
-| certified, kernel first | 71/88 (81%) | 70/87 (80%) | 66/83 (80%) | 79% |
-
-## Times for the earlier runs
-
-Ratios of CPU times over the goals that both methods prove under the file's options (a time under 1 µs counts as 1 µs).
-
-| ratio | goals | min | p10 | p25 | median | p75 | p90 | max |
-|---|---|---|---|---|---|---|---|---|
-| certified / native | 26 | 52.0× | 130× | 187× | 433× | 1,950× | 3,261× | 13,977× |
-| certified, fix / native | 40 | 69.7× | 128× | 262× | 2,109× | 7,774× | 21,584× | 58,843× |
-| kernel / native | 61 | 0.15× | 0.47× | 0.81× | 1.00× | 4.77× | 93.8× | 7,407× |
-| certified / kernel | 23 | 8.43× | 73.8× | 163× | 357× | 1,933× | 4,075× | 10,922× |
-| certified, fix / kernel | 30 | 7.29× | 93.2× | 283× | 1,172× | 9,520× | 24,504× | 69,763× |
-| certified, fix / certified | 26 | 0.33× | 0.78× | 0.94× | 0.98× | 1.10× | 1.19× | 1.34× |
-
-The same ratios in wall-clock time:
-
-| ratio | goals | min | p10 | p25 | median | p75 | p90 | max |
-|---|---|---|---|---|---|---|---|---|
-| certified / native | 26 | 51.6× | 240× | 316× | 700× | 2,881× | 7,731× | 25,976× |
-| certified, fix / native | 40 | 131× | 399× | 556× | 4,227× | 20,550× | 34,805× | 93,881× |
-| kernel / native | 61 | 0.17× | 0.67× | 0.82× | 1.21× | 15.2× | 64.4× | 19,150× |
-| certified / kernel | 23 | 8.15× | 124× | 254× | 554× | 2,586× | 6,692× | 10,785× |
-| certified, fix / kernel | 30 | 9.49× | 157× | 469× | 1,872× | 13,621× | 33,546× | 111,238× |
-| certified, fix / certified | 26 | 0.37× | 0.71× | 1.03× | 1.16× | 1.55× | 2.28× | 3.23× |
-
-| CPU time of the proved goals | goals | min | p25 | median | p75 | max | total |
-|---|---|---|---|---|---|---|---|
-| native | 88 | 0.00 s | 0.01 s | 0.01 s | 0.02 s | 264.46 s | 303.02 s |
-| kernel | 61 | 0.00 s | 0.01 s | 0.01 s | 0.05 s | 87.76 s | 308.79 s |
-| certified | 26 | 0.87 s | 1.23 s | 3.01 s | 20.81 s | 139.77 s | 399.45 s |
-| certified, fix | 40 | 0.86 s | 1.47 s | 22.34 s | 75.16 s | 308.91 s | 1900.51 s |
-
-## Failure classes of certified_decide
-
-IMPOSSIBLE: the proposition is false (decide +kernel proves its negation), or its decision needs the value of a partial or opaque definition, which the kernel cannot unfold and of which Lean's logic states nothing the decision can use. A run of decide +kernel that gets stuck does not make a goal IMPOSSIBLE: Lean test 1921 gets stuck at the word size, of which the logic states that it is 32 or 64, and the test proves it. At a limit: the run stopped at a limit of Lean (each such run names it: every heartbeat limit here is the elaboration's, none the kernel's; the kernel's recursion depth), or at the 600 s CPU cap. A failure at a limit is classed by its rerun without limits when there is one: at a limit when that is proved (it gives how far off the limit was) or stopped at the cap, else the class of its failure. Unsupported construct: certify rejects the decision function or states no Lean source → C claim of it, with its reason. The classes are read from the messages.
-
-| class | certified: goals, uses, projects | certified, fix: goals, uses, projects | certified, kernel first: goals, uses, projects |
-|---|---|---|---|
-| unsupported construct | 19, 18, 11 | 35, 34, 19 | 9, 9, 5 |
-| at a limit | 41, 41, 18 | 11, 11, 5 | 6, 6, 4 |
-| other | 2, 2, 1 | 2, 2, 1 | 2, 2, 1 |
-| (not proved) | 62 of 88 | 48 of 88 | 17 of 88 |
-
-### certified: at a limit
-
-- 14: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s; with the fix: proved in N s (e.g. lean4/tests/elab/grind_mon_order.lean#0.0, lean4/tests/elab/grind_mon_order.lean#1.0, lean4/tests/elab/grind_mon_order.lean#3.0)
-- 10: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s; with the fix: unsupported construct, G (residual): callee: the body valid (e.g. lean4/tests/elab/grind_spoly.lean#3.0, lean4/tests/elab/grind_spoly.lean#9.0, ChurilovMaksim__BGS/formalization/Bgs/NativeFarClockScaleGuard.lean#1.0)
-- 6: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s; with the fix: unsupported construct, S (selection): no fragment accepts t (e.g. lean4/tests/elab/mergeSort.lean#4.0, lean4/tests/elab/mergeSort.lean#6.0, sharmaeklavya2__lean-projects/BinPack/Harmonic/Core.lean#0.0)
-- 5: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s; without limits: no result within N s of CPU time (e.g. leanprover__LNSym/Tests/BranchTest.lean#10.0, leanprover__LNSym/Tests/LDSTTest.lean#0.0, leanprover__LNSym/Tests/SMovUMovTest.lean#6.0)
-- 2: the time cap: no result within N s of CPU time under the file's options; with the fix: timeout (e.g. lean4/tests/bench/states35.lean#0.0, lean4/tests/elab/state12.lean#0.0)
-- 2: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s; with the fix: failed at a limit (e.g. V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#4.0, leanprover__LNSym/Tests/XZRTest.lean#19.0)
-- 1: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s; proved without limits in N s (N× that time) (e.g. SurmountSystems__beastdb/beastdb/Engine.lean#21.0)
-- 1: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s; with the fix: at a limit, the kernel's recursion depth (deep recursion),  (e.g. sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#3.0)
-
-### certified: unsupported construct
-
-- 8: G (residual): callee: the body validator leaves N hole in the body of … (e.g. arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#5.0, MoonshotAI__TCSExam/tasks/construction/kissing-d9/solution/Basic.lean#0.0, O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler0.lean#1.0)
-- 6: R (record): too large: the impure LCNF body of … has a chain of N `…`s, more than certify's limit of N (`…`), so certify starts no kernel check on it (e.g. mathlib4/MathlibTest/Linter/TextBased.lean#0.6, mathlib4/MathlibTest/Linter/TextBased.lean#0.18, MoonshotAI__TCSExam/tasks/construction/graph-tsp-gap/solution/Basic.lean#0.0)
-- 4: S (selection): no fragment accepts the body of … (e.g. V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#0.0, cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#3.0, cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#7.0)
-- 1: no level-N claim: the ground route states no total; _example.certified_decide_1.certified.refines has the premise that the caller world places the ground static (e.g. lean4/tests/elab/1921.lean#0.0)
-
-### certified: other
-
-- 2: crashed: exit status N (e.g. csells__freecell-verified/Examples/Ms32000/Chunk05.lean#0.0, csells__freecell-verified/Examples/Ms32000/Chunk06.lean#0.0)
-
-### certified, fix: unsupported construct
-
-- 18: G (residual): callee: the body validator leaves N hole in the body of … (e.g. lean4/tests/elab/grind_spoly.lean#3.0, lean4/tests/elab/grind_spoly.lean#9.0, arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#5.0)
-- 10: S (selection): no fragment accepts the body of … (e.g. lean4/tests/elab/mergeSort.lean#4.0, lean4/tests/elab/mergeSort.lean#6.0, V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#0.0)
-- 6: R (record): too large: the impure LCNF body of … has a chain of N `…`s, more than certify's limit of N (`…`), so certify starts no kernel check on it (e.g. mathlib4/MathlibTest/Linter/TextBased.lean#0.6, mathlib4/MathlibTest/Linter/TextBased.lean#0.18, MoonshotAI__TCSExam/tasks/construction/graph-tsp-gap/solution/Basic.lean#0.0)
-- 1: no level-N claim: the ground route states no total; _example.certified_decide_1.certified.refines has the premise that the caller world places the ground static (e.g. lean4/tests/elab/1921.lean#0.0)
-
-### certified, fix: at a limit
-
-- 5: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s; without limits: no result within N s of CPU time (e.g. leanprover__LNSym/Tests/BranchTest.lean#10.0, leanprover__LNSym/Tests/LDSTTest.lean#0.0, leanprover__LNSym/Tests/SMovUMovTest.lean#6.0)
-- 2: the time cap: no result within N s of CPU time under the file's options (no rerun without limits) (e.g. lean4/tests/bench/states35.lean#0.0, lean4/tests/elab/state12.lean#0.0)
-- 2: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s (no rerun without limits) (e.g. V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#4.0, leanprover__LNSym/Tests/XZRTest.lean#19.0)
-- 1: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s; proved without limits in N s (N× that time) (e.g. SurmountSystems__beastdb/beastdb/Engine.lean#21.0)
-- 1: the kernel's recursion depth (deep recursion), in S (selection): the kernel rejects the readiness check: (kernel) deep recursion detected, use `…` to increase t (e.g. sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#3.0)
-
-### certified, fix: other
-
-- 2: crashed: exit status N (e.g. csells__freecell-verified/Examples/Ms32000/Chunk05.lean#0.0, csells__freecell-verified/Examples/Ms32000/Chunk06.lean#0.0)
-
-### certified, kernel first: unsupported construct
-
-- 4: S (selection): no fragment accepts the body of … (e.g. lean4/tests/elab/mergeSort.lean#4.0, lean4/tests/elab/mergeSort.lean#6.0, cedar-policy__cedar-spec/cedar-lean/UnitTest/Decimal.lean#5.0)
-- 3: G (residual): callee: the body validator leaves N hole in the body of … (e.g. lean4/tests/elab/grind_spoly.lean#3.0, lean4/tests/elab/grind_spoly.lean#9.0, cirosantilli__project-euler-solutions/ProjectEulerSolutions/P19.lean#0.0)
-- 1: no level-N claim: the ground route states no total; _example.certified_decide_1.certified.refines has the premise that the caller world places the ground static (e.g. lean4/tests/elab/1921.lean#0.0)
-- 1: R (record): too large: the impure LCNF body of … has a chain of N `…`s, more than certify's limit of N (`…`), so certify starts no kernel check on it (e.g. MoonshotAI__TCSExam/tasks/construction/graph-tsp-gap/solution/Basic.lean#0.0)
-
-### certified, kernel first: at a limit
-
-- 5: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s (no rerun without limits) (e.g. V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#0.0, V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#4.0, cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#3.0)
-- 1: the kernel's recursion depth (deep recursion), in S (selection): the kernel rejects the readiness check: (kernel) deep recursion detected, use `…` to increase t (e.g. sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#3.0)
-
-### certified, kernel first: other
-
-- 2: crashed: exit status -N (e.g. csells__freecell-verified/Examples/Ms32000/Chunk05.lean#0.0, csells__freecell-verified/Examples/Ms32000/Chunk06.lean#0.0)
-
-## certified_decide before and after the fix
-
-| before | after | goals |
-|---|---|---|
-| crashed | crashed | 2 |
-| failed | failed | 13 |
-| failed at a limit | failed | 17 |
-| failed at a limit | failed at a limit | 14 |
-| failed at a limit | proved | 14 |
-| proved | proved | 26 |
-| timeout | timeout | 2 |
-
-Proved after: 40 of 88 (before: 26); of those, decide +kernel proves 30.
-
-- CPU time after / before, on the goals proved before: 26 goals, median 0.98×, p10 0.78×, p90 1.19×, max 1.34×.
-
-Goals whose outcome changed:
-
-| goal | before | after | after, message |
-|---|---|---|---|
-| Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#3.0 | failed at a limit | 107.84 s |  |
-| ChurilovMaksim__BGS/formalization/Bgs/NativeFarClockScaleGuard.lean#0.0 | failed at a limit | 100.47 s |  |
-| ChurilovMaksim__BGS/formalization/Bgs/NativeFarClockScaleGuard.lean#1.0 | failed at a limit | failed | certified_decide: certify rejects the root Bgs.NativeFarClockScaleGuard.shrinking_carrier_exponents.certified_decide_1:  |
-| V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/Features/KnownKnowns/ScaledFrames.lean#0.0 | failed at a limit | failed | certified_decide: certify rejects the root Curvenet.Features.KnownKnowns._example.certified_decide_1: G (residual): call |
-| V-Sekai-fire__interactor-drape-guest/lean/Cloth/Avbd/Coloring.lean#2.0 | failed at a limit | failed | certified_decide: certify rejects the root Cloth.Avbd.Coloring._example.certified_decide_1: G (residual): callee: the bo |
-| V-Sekai__TOOL_cloth_dynamics/lean/Cloth/Avbd/AdjacencyKwise.lean#1.0 | failed at a limit | failed | certified_decide: certify rejects the root Cloth.Avbd.AdjacencyKwise._example.certified_decide_1: G (residual): callee:  |
-| aomussi__perfect-cuboid-lean/CuboidCurves/GeodesicSample.lean#0.0 | failed at a limit | failed | certified_decide: certify rejects the root CuboidCurves.GeodesicSample.sweep_data.certified_decide_1: S (selection): no  |
-| arr-research__arr-research.github.io/papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean#4.0 | failed at a limit | 134.99 s |  |
-| cedar-policy__cedar-spec/cedar-lean/UnitTest/Decimal.lean#5.0 | failed at a limit | failed | certified_decide: certify rejects the root UnitTest.Decimal.test6.certified_decide_1: S (selection): no fragment accepts |
-| cirosantilli__project-euler-solutions/ProjectEulerSolutions/Equiv/P33.lean#0.0 | failed at a limit | failed | certified_decide: certify rejects the root ProjectEulerSolutions.P33.equiv.certified_decide_1: S (selection): no fragmen |
-| cirosantilli__project-euler-solutions/ProjectEulerSolutions/P10.lean#0.0 | failed at a limit | 97.12 s |  |
-| cirosantilli__project-euler-solutions/ProjectEulerSolutions/P5.lean#0.0 | failed at a limit | 47.56 s |  |
-| cirosantilli__project-euler-solutions/ProjectEulerSolutions/P7.lean#0.0 | failed at a limit | 132.69 s |  |
-| google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean#4.0 | failed at a limit | failed | certified_decide: certify rejects the root Nat._example.certified_decide_1: G (residual): callee: the body validator lea |
-| hardenedlinux__cedar-poo-spec/Tests/Gateway/OAuthPAR.lean#0.0 | failed at a limit | failed | certified_decide: certify rejects the root Tests.Gateway.OAuthPAR._example.certified_decide_1: G (residual): callee: the |
-| lean4/tests/elab/grind_mon_order.lean#0.0 | failed at a limit | 67.03 s |  |
-| lean4/tests/elab/grind_mon_order.lean#1.0 | failed at a limit | 60.64 s |  |
-| lean4/tests/elab/grind_mon_order.lean#3.0 | failed at a limit | 70.65 s |  |
-| lean4/tests/elab/grind_mon_order.lean#8.0 | failed at a limit | 117.16 s |  |
-| lean4/tests/elab/grind_spoly.lean#3.0 | failed at a limit | failed | certified_decide: certify rejects the root _example.certified_decide_1: G (residual): callee: the body validator leaves  |
-| lean4/tests/elab/grind_spoly.lean#9.0 | failed at a limit | failed | certified_decide: certify rejects the root _example.certified_decide_1: G (residual): callee: the body validator leaves  |
-| lean4/tests/elab/mergeSort.lean#4.0 | failed at a limit | failed | certified_decide: certify rejects the root _example.certified_decide_1: S (selection): no fragment accepts the body of _ |
-| lean4/tests/elab/mergeSort.lean#6.0 | failed at a limit | failed | certified_decide: certify rejects the root _example.certified_decide_1: S (selection): no fragment accepts the body of _ |
-| lean4/tests/elab/rangePolymorphic.lean#28.0 | failed at a limit | 110.11 s |  |
-| lean4/tests/elab/rangePolymorphic.lean#65.0 | failed at a limit | 88.71 s |  |
-| lecopivo__NumLean/NumLean/Interfaces/MachinePrecision.lean#1.0 | failed at a limit | failed | certified_decide: certify rejects the root NumLean.instMachinePrecisionFloat32.certified_decide_1: G (residual): callee: |
-| sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#3.0 | failed at a limit | failed | certified_decide: certify rejects the root RewiredPredicate.score_total.certified_decide_1: S (selection): the kernel re |
-| sharmaeklavya2__lean-projects/BinPack/Harmonic/Core.lean#0.0 | failed at a limit | failed | certified_decide: certify rejects the root _example.certified_decide_1: S (selection): no fragment accepts the body of _ |
-| sharmaeklavya2__lean-projects/BinTree/Build.lean#0.0 | failed at a limit | 141.03 s |  |
-| spitters__catcrypt-compiler/CatCrypt/Crypto/SecureCompilation/VIR/DataDependentControlFlow.lean#1.0 | failed at a limit | failed | certified_decide: certify rejects the root CatCrypt.Crypto.SecureCompilation.VIR.DataDependentControlFlow.condStep_kat_c |
-| spitters__catcrypt-compiler/CatCrypt/Crypto/SecureCompilation/VIR/Sha256DwordRoundWords.lean#0.0 | failed at a limit | 308.91 s |  |
-
-## certified_decide on the final form of the fix
-
-Tree fe794b1bbae94defef84a34aef0abf4b19c6bece 7a3211b6f7b878092467de711efafd432bebdbaa (commit e54ee8c7c484972d0ce83bb9cbd8c94292577967), on 26 goals (results-final.json), against the column `fix`. These 26 goals are the only ones run on this tree: the column `fix` (40 of 88 proved) is measured on the tree of the column, not on this one.
-
-| fix | final | goals |
-|---|---|---|
-| failed at a limit | failed at a limit | 12 |
-| proved | proved | 14 |
-
-- CPU time final / fix, on the goals both prove: 14 goals, median 0.90×, p10 0.69×, p90 1.11×, min 0.67×, max 1.29×.
-
-## certified_decide +native
-
-Measured on another checkout, tree 0f5bbaee0ab5fdc8bb08412c34cc7568ccd6d48a b506dbc21c81a368322f1a1b5a9326898e0718f4 169e18ded43120ec (commit cb16f2c3349a482b36f509848a3c47af9e8763bf), with a copy of this runner that adds the method `certified-native` (`certified_decide +native`, its goal file importing CertiLeanAsm.Native), on the same goals, under the same caps, in a measurement slot of its own: 41 of the 88 goals. A proof of this method rests on one axiom besides the three, `<root>.native.observed`: that the compiled code of the decision function, run, returned what was observed. Its route is `native`.
-
-| method, on these goals | proved | failed | of which at a limit | stopped at the time cap | stopped at the memory cap | crashed |
-|---|---|---|---|---|---|---|
-| native | 41 (100%) | 0 | 0 | 0 | 0 | 0 |
-| kernel | 32 (78%) | 8 | 0 | 0 | 1 | 0 |
-| certified | 14 (34%) | 25 | 20 | 1 | 0 | 1 |
-| certified, fix | 21 (51%) | 18 | 5 | 1 | 0 | 1 |
-| certified, kernel first | 35 (85%) | 5 | 1 | 0 | 0 | 1 |
-| certified +native | 6 (15%) | 35 | 15 | 0 | 0 | 0 |
-
-Of the goals it proves, decide +kernel does not prove 0 (with reruns without limits), and certified_decide does not prove 0.
-
-| ratio of CPU times | goals | min | p10 | median | p90 | max |
-|---|---|---|---|---|---|---|
-| certified +native / native | 6 | 2,133× | 3,198× | 6,537× | 8,681× | 8,926× |
-| certified +native / kernel | 6 | 2,132× | 2,887× | 7,497× | 12,106× | 12,452× |
-| certified +native / certified | 6 | 11.0× | 20.4× | 31.2× | 37.0× | 41.0× |
-| certified +native / certified, fix | 6 | 13.3× | 21.9× | 35.5× | 42.4× | 44.3× |
-
-| class of the failures | goals |
-|---|---|
-| unsupported construct | 20 |
-| at a limit | 15 |
-
-unsupported construct:
-
-- 13: G (residual): callee: the body validator leaves N hole in the body of … (e.g. lean4/tests/elab/array_isEqvAux.lean#7.0, lean4/tests/elab/array_isEqvAux.lean#10.0, lean4/tests/elab/grind_mon_order.lean#0.0)
-- 4: S (selection): no fragment accepts the body of … (e.g. lean4/tests/elab/array_isEqvAux.lean#3.0, lean4/tests/elab/array_isEqvAux.lean#4.0, lean4/tests/elab/lean_nat_powmod.lean#0.0)
-- 3: R (record): too large: the impure LCNF body of … has a chain of N `…`s, more than certify's limit of N (`…`), so certify starts no kernel check on it (e.g. mathlib4/MathlibTest/Linter/TextBased.lean#0.6, MoonshotAI__TCSExam/tasks/construction/graph-tsp-gap/solution/Basic.lean#0.0, elliotglazer__busy-beaver/research-notes/nf-replication-20261119/NF_AxCount_194/lean/src/P194MachineSourceBounds.lean#1.0)
-
-at a limit:
-
-- 15: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after N s (no rerun without limits) (e.g. lean4/tests/elab/grind_spoly.lean#9.0, arr-research__arr-research.github.io/papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean#4.0, ChurilovMaksim__BGS/formalization/Bgs/NativeFarClockScaleGuard.lean#1.0)
-
-## Per project
-
-| project | goals | native | kernel | certified | certified, fix | certified, kernel first | certified, run route | certified, fix, run route | certified, kernel first, run route |
-|---|---|---|---|---|---|---|---|---|---|
-| Brahmastra-Labs__logicaffeine | 2 | 2 | 1 | 1 | 2 | 2 | 0 | 0 | 0 |
-| ChurilovMaksim__BGS | 2 | 2 | 2 | 0 | 1 | 2 | 0 | 0 | 0 |
-| MoonshotAI__TCSExam | 3 | 3 | 2 | 0 | 0 | 2 | 0 | 0 | 0 |
-| O6lvl4__lean-lang-sandbox | 4 | 4 | 4 | 1 | 1 | 4 | 0 | 0 | 0 |
-| SurmountSystems__beastdb | 2 | 2 | 2 | 1 | 1 | 2 | 0 | 0 | 0 |
-| V-Sekai-archive__interactor-tool-godot-curvenet | 3 | 3 | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
-| V-Sekai-fire__interactor-drape-guest | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
-| V-Sekai__TOOL_cloth_dynamics | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
-| aomussi__perfect-cuboid-lean | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| arr-research__arr-research.github.io | 4 | 4 | 4 | 2 | 3 | 4 | 0 | 0 | 0 |
-| cedar-policy__cedar-spec | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| cirosantilli__project-euler-solutions | 5 | 5 | 4 | 0 | 3 | 4 | 0 | 0 | 0 |
-| csells__freecell-verified | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| elliotglazer__busy-beaver | 2 | 2 | 2 | 0 | 0 | 2 | 0 | 0 | 0 |
-| google-deepmind__formal-conjectures | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
-| guoshaoyang-pku__lean-poincare | 1 | 1 | 1 | 1 | 1 | 1 | 0 | 0 | 0 |
-| hardenedlinux__cedar-poo-spec | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
-| lean4 | 31 | 31 | 17 | 18 | 24 | 26 | 2 | 2 | 0 |
-| leanprover__LNSym | 8 | 8 | 8 | 0 | 0 | 8 | 0 | 0 | 0 |
-| lecopivo__NumLean | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
-| mathlib4 | 2 | 2 | 2 | 0 | 0 | 2 | 0 | 0 | 0 |
-| plasma-ai__erdos | 1 | 1 | 1 | 1 | 1 | 1 | 0 | 0 | 0 |
-| sergei-shteiner__differential-symmetric-max-tsp | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| sharmaeklavya2__lean-projects | 2 | 2 | 2 | 0 | 1 | 2 | 0 | 0 | 0 |
-| spitters__catcrypt-compiler | 2 | 2 | 2 | 0 | 1 | 2 | 0 | 0 | 0 |
-| tacogips__raven | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 0 |
-
-## Goals
-
-Times are CPU times; a run that hit a limit shows its rerun without limits when there is one; `-` is a goal without a run of that method.
-
-| goal | line | native | kernel | certified | certified, fix | certified, kernel first | certified +native | certified: route or class | certified, fix: route or class | certified, kernel first: route or class | certified +native: route or class |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#3.0 | 127 | 0.00 s | failed | failed at a limit | 107.84 s | proved | failed | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 109.39 s; with the fix: proved in 107.84 s | kernel | kernel | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of T11_005._example.certified_decide_1 (witness value (value (hole)), without node checks): l |
-| Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_semantics/LN_NativeDecide.lean#1.0 | 14 | 0.01 s | 0.02 s | 1.36 s | 0.96 s | proved | 42.63 s | kernel | kernel | decide | native |
-| ChurilovMaksim__BGS/formalization/Bgs/NativeFarClockScaleGuard.lean#0.0 | 9 | 0.02 s | 0.01 s | failed at a limit | 100.47 s | proved | failed | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 93.85 s; with the fix: proved in 100.47 s | kernel | decide | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of Bgs.NativeFarClockScaleGuard.geometric_power_margin.certified_decide_1 (witness value (hol |
-| ChurilovMaksim__BGS/formalization/Bgs/NativeFarClockScaleGuard.lean#1.0 | 21 | 0.02 s | 0.02 s | failed at a limit | failed | proved | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 65.03 s; with the fix: unsupported construct, G (residual): callee: the body v | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of Bgs.NativeFarClockScaleGuard.shrinking_carrier_exponents.certified_decide_1 (witness value | decide | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 52.40 s (no rerun without limits) |
-| MoonshotAI__TCSExam/tasks/construction/graph-tsp-gap/solution/Basic.lean#0.0 | 972 | 264.46 s | stopped at the memory cap | failed | failed | failed | failed | unsupported construct: R (record): too large: the impure LCNF body of GraphTSPGap.certDistA._closed_0 has a chain of 410 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size | unsupported construct: R (record): too large: the impure LCNF body of GraphTSPGap.certDistA._closed_0 has a chain of 410 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size | unsupported construct: R (record): too large: the impure LCNF body of GraphTSPGap.certDistA._closed_0 has a chain of 410 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size | unsupported construct: R (record): too large: the impure LCNF body of GraphTSPGap.certDistA._closed_0 has a chain of 410 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size |
-| MoonshotAI__TCSExam/tasks/construction/graph-tsp-gap/solution/Basic.lean#1.0 | 976 | 0.01 s | 5.22 s | failed | failed | proved | - | unsupported construct: R (record): too large: the impure LCNF body of GraphTSPGap.certYA._closed_0 has a chain of 405 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size.ma | unsupported construct: R (record): too large: the impure LCNF body of GraphTSPGap.certYA._closed_0 has a chain of 405 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size.ma | decide |  |
-| MoonshotAI__TCSExam/tasks/construction/kissing-d9/solution/Basic.lean#0.0 | 132 | 0.01 s | 0.08 s | failed | failed | proved | - | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of KD9.submission_lower.certified_decide_1 (witness value (read (hole)), without node checks) | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of KD9.submission_lower.certified_decide_1 (witness value (read (hole)), without node checks) | decide |  |
-| O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler0.lean#1.0 | 69 | 0.02 s | 0.10 s | failed | failed | proved | failed | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEuler.formula_eq_sum_1000.certified_decide_1 (witness value (hole), without node ch | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEuler.formula_eq_sum_1000.certified_decide_1 (witness value (hole), without node ch | decide | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEuler.formula_eq_sum_1000.certified_decide_1 (witness value (hole), without node ch |
-| O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler0.lean#2.0 | 77 | 0.02 s | 0.00 s | 33.18 s | 36.42 s | proved | failed | kernel | kernel | decide | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEuler.euler_problem_zero.certified_decide_1 (witness value (hole), without node che |
-| O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler1.lean#0.0 | 43 | 0.00 s | 0.02 s | failed | failed | proved | - | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEuler1.sum_below_100.certified_decide_1 (witness value (hole), without node checks) | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEuler1.sum_below_100.certified_decide_1 (witness value (hole), without node checks) | decide |  |
-| O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler1.lean#2.0 | 69 | 0.00 s | 0.07 s | failed | failed | proved | - | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEuler1.formula_eq_1000.certified_decide_1 (witness value (hole), without node check | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEuler1.formula_eq_1000.certified_decide_1 (witness value (hole), without node check | decide |  |
-| SurmountSystems__beastdb/beastdb/Engine.lean#21.0 | 3266 | 0.01 s | 0.01 s | 390.10 s | 390.10 s | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 82.89 s; proved without limits in 390.10 s (4.71× that time) | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 215.28 s; proved without limits in 390.10 s (1.81× that time) | decide |  |
-| SurmountSystems__beastdb/beastdb/Engine.lean#3.0 | 2504 | 0.01 s | 0.01 s | 43.40 s | 42.23 s | proved | failed | kernel | kernel | decide | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _private.Goal.0.beastdb.Concurrency.wellFormed?_reader_during_write.certified_decide_1 (wi |
-| V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/Features/KnownKnowns/ScaledFrames.lean#0.0 | 13 | 0.01 s | 0.23 s | failed at a limit | failed | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 100.60 s; with the fix: unsupported construct, G (residual): callee: the body  | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of Curvenet.Features.KnownKnowns._example.certified_decide_1 (witness hole): let _x.1 := Curv | decide |  |
-| V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#0.0 | 103 | 0.01 s | failed | failed | failed | failed at a limit | failed at a limit | unsupported construct: S (selection): no fragment accepts the body of Curvenet.HarmonicSolveExamples._example.certified_decide_1:… | unsupported construct: S (selection): no fragment accepts the body of Curvenet.HarmonicSolveExamples._example.certified_decide_1:… | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 187.04 s (no rerun without limits) | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 164.23 s (no rerun without limits) |
-| V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#4.0 | 154 | 0.03 s | failed | failed at a limit | failed at a limit | failed at a limit | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 181.23 s; with the fix: failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 218.01 s (no rerun without limits) | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 176.44 s (no rerun without limits) |  |
-| V-Sekai-fire__interactor-drape-guest/lean/Cloth/Avbd/Coloring.lean#2.0 | 161 | 0.01 s | 0.08 s | failed at a limit | failed | proved | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 43.58 s; with the fix: unsupported construct, G (residual): callee: the body v | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of Cloth.Avbd.Coloring._example.certified_decide_1 (witness read (read (hole)), without node  | decide | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 42.28 s (no rerun without limits) |
-| V-Sekai__TOOL_cloth_dynamics/lean/Cloth/Avbd/AdjacencyKwise.lean#1.0 | 125 | 0.02 s | 0.03 s | failed at a limit | failed | proved | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 45.76 s; with the fix: unsupported construct, G (residual): callee: the body v | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of Cloth.Avbd.AdjacencyKwise._example.certified_decide_1 (witness read (read (hole)), without | decide | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 41.60 s (no rerun without limits) |
-| aomussi__perfect-cuboid-lean/CuboidCurves/CuspCounting.lean#1.0 | 306 | 25.45 s | failed | failed | failed | failed at a limit | - | unsupported construct: S (selection): no fragment accepts the body of _private.Goal.0.CuboidCurves.Cusps.lambdaCuspTable_size.certified_decide_1:… | unsupported construct: S (selection): no fragment accepts the body of _private.Goal.0.CuboidCurves.Cusps.lambdaCuspTable_size.certified_decide_1:… | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 21.11 s (no rerun without limits) |  |
-| aomussi__perfect-cuboid-lean/CuboidCurves/GeodesicSample.lean#0.0 | 113 | 9.46 s | failed | failed at a limit | failed | failed | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 83.83 s; with the fix: unsupported construct, S (selection): no fragment accep | unsupported construct: S (selection): no fragment accepts the body of CuboidCurves.GeodesicSample.sweep_data.certified_decide_1:… | unsupported construct: S (selection): no fragment accepts the body of CuboidCurves.GeodesicSample.sweep_data.certified_decide_1:… |  |
-| arr-research__arr-research.github.io/papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean#4.0 | 25 | 0.01 s | 0.01 s | failed at a limit | 134.99 s | proved | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 49.32 s; with the fix: proved in 134.99 s | kernel | decide | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 40.45 s (no rerun without limits) |
-| arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/G3k.lean#0.0 | 12 | 0.01 s | 0.03 s | 1.34 s | 1.29 s | proved | - | kernel | kernel | decide |  |
-| arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#1.0 | 13 | 0.00 s | 0.21 s | 1.77 s | 1.53 s | proved | - | kernel | kernel | decide |  |
-| arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#5.0 | 17 | 0.01 s | 0.22 s | failed | failed | proved | failed | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of w3_range.certified_decide_1 (witness value (hole), without node checks): let _x.18 := Stri | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of w3_range.certified_decide_1 (witness value (hole), without node checks): let _x.18 := Stri | decide | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of w3_range.certified_decide_1 (witness value (hole), without node checks): let _x.18 := Stri |
-| cedar-policy__cedar-spec/cedar-lean/UnitTest/Decimal.lean#5.0 | 31 | 0.01 s | failed | failed at a limit | failed | failed | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 54.26 s; with the fix: unsupported construct, S (selection): no fragment accep | unsupported construct: S (selection): no fragment accepts the body of UnitTest.Decimal.test6.certified_decide_1:… | unsupported construct: S (selection): no fragment accepts the body of UnitTest.Decimal.test6.certified_decide_1:… | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 52.94 s (no rerun without limits) |
-| cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#3.0 | 30 | 0.01 s | failed | failed | failed | failed at a limit | - | unsupported construct: S (selection): no fragment accepts the body of UnitTest.IPAddr.test4.certified_decide_1:… | unsupported construct: S (selection): no fragment accepts the body of UnitTest.IPAddr.test4.certified_decide_1:… | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 46.25 s (no rerun without limits) |  |
-| cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#7.0 | 34 | 0.01 s | failed | failed | failed | failed at a limit | - | unsupported construct: S (selection): no fragment accepts the body of UnitTest.IPAddr.test8.certified_decide_1:… | unsupported construct: S (selection): no fragment accepts the body of UnitTest.IPAddr.test8.certified_decide_1:… | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 43.59 s (no rerun without limits) |  |
-| cirosantilli__project-euler-solutions/ProjectEulerSolutions/Equiv/P33.lean#0.0 | 4 | 0.07 s | 6.81 s | failed at a limit | failed | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 40.12 s; with the fix: unsupported construct, S (selection): no fragment accep | unsupported construct: S (selection): no fragment accepts the body of ProjectEulerSolutions.P33.equiv.certified_decide_1:… | decide |  |
-| cirosantilli__project-euler-solutions/ProjectEulerSolutions/P10.lean#0.0 | 43 | 0.00 s | 0.01 s | failed at a limit | 97.12 s | proved | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 43.99 s; with the fix: proved in 97.12 s | kernel | decide | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 43.33 s (no rerun without limits) |
-| cirosantilli__project-euler-solutions/ProjectEulerSolutions/P19.lean#0.0 | 54 | 0.01 s | failed | failed | failed | failed | - | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEulerSolutions.P19._example.certified_decide_1 (witness value (value (hole)), witho | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEulerSolutions.P19._example.certified_decide_1 (witness value (value (hole)), witho | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEulerSolutions.P19._example.certified_decide_1 (witness value (value (hole)), witho |  |
-| cirosantilli__project-euler-solutions/ProjectEulerSolutions/P5.lean#0.0 | 20 | 0.00 s | 0.00 s | failed at a limit | 47.56 s | proved | failed | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 48.98 s; with the fix: proved in 47.56 s | kernel | decide | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of ProjectEulerSolutions.P5._example.certified_decide_1 (witness value (hole), without node c |
-| cirosantilli__project-euler-solutions/ProjectEulerSolutions/P7.lean#0.0 | 107 | 0.00 s | 0.00 s | failed at a limit | 132.69 s | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 51.31 s; with the fix: proved in 132.69 s | kernel | decide |  |
-| csells__freecell-verified/Examples/Ms32000/Chunk05.lean#0.0 | 12 | 1.03 s | failed | crashed | crashed | crashed | failed | other: crashed: exit status 134 | other: crashed: exit status 134 | other: crashed: exit status -6 | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of FreeCell.Examples.Ms32000.chunk05.certified_decide_1 (witness value (value (value (value ( |
-| csells__freecell-verified/Examples/Ms32000/Chunk06.lean#0.0 | 12 | 0.99 s | failed | crashed | crashed | crashed | - | other: crashed: exit status 134 | other: crashed: exit status 134 | other: crashed: exit status -6 |  |
-| elliotglazer__busy-beaver/research-notes/nf-replication-20261119/NF_AxCount_194/lean/src/P194MachineSourceBounds.lean#1.0 | 25 | 0.02 s | 29.50 s | failed | failed | proved | failed | unsupported construct: R (record): too large: the impure LCNF body of P194.Source.packedSites has a chain of 434 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size.maxChai | unsupported construct: R (record): too large: the impure LCNF body of P194.Source.packedSites has a chain of 434 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size.maxChai | decide | unsupported construct: R (record): too large: the impure LCNF body of P194.Source.packedSites has a chain of 434 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size.maxChai |
-| elliotglazer__busy-beaver/research-notes/nf-replication-20261119/NF_AxCount_194/lean/upstream/P196MachineSourceBounds.lean#1.0 | 25 | 0.02 s | 33.60 s | failed | failed | proved | - | unsupported construct: R (record): too large: the impure LCNF body of P196.Source.packedSites has a chain of 434 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size.maxChai | unsupported construct: R (record): too large: the impure LCNF body of P196.Source.packedSites has a chain of 434 `let`s, more than certify's limit of 300 (`Tactic.Certify.Size.maxChai | decide |  |
-| google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean#4.0 | 48 | 0.00 s | 0.01 s | failed at a limit | failed | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 56.16 s; with the fix: unsupported construct, G (residual): callee: the body v | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of Nat._example.certified_decide_1 (witness value (hole), without node checks): let _x.15 :=  | decide |  |
-| guoshaoyang-pku__lean-poincare/artifacts/worktrees/D6_weekly_release/negcontrol/NegativeControl.lean#0.0 | 27 | 0.01 s | 0.01 s | 0.97 s | 1.05 s | proved | - | kernel | kernel | decide |  |
-| hardenedlinux__cedar-poo-spec/Tests/Gateway/OAuthPAR.lean#0.0 | 28 | 0.02 s | 0.05 s | failed at a limit | failed | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 55.12 s; with the fix: unsupported construct, G (residual): callee: the body v | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of Tests.Gateway.OAuthPAR._example.certified_decide_1 (witness read (value (value (value (val | decide |  |
-| lean4/tests/bench/states35.lean#0.0 | 1266 | 0.10 s | 87.76 s | timeout | timeout | proved | - | at a limit: the time cap: no result within 600 s of CPU time under the file's options; with the fix: timeout | at a limit: the time cap: no result within 600 s of CPU time under the file's options (no rerun without limits) | decide |  |
-| lean4/tests/elab/1921.lean#0.0 | 6 | 0.02 s | failed | failed | failed | failed | - | unsupported construct: no Lean source → C claim: the ground route states no total; _example.certified_decide_1.certified.refines has the premise that the caller world places the ground static | unsupported construct: no Lean source → C claim: the ground route states no total; _example.certified_decide_1.certified.refines has the premise that the caller world places the ground static | unsupported construct: no Lean source → C claim: the ground route states no total; _example.certified_decide_1.certified.refines has the premise that the caller world places the ground static |  |
-| lean4/tests/elab/array_isEqvAux.lean#10.0 | 57 | 0.01 s | 0.01 s | 22.15 s | 21.88 s | proved | failed | kernel | kernel | decide | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness value (value (value (value (hole)))), without node ch |
-| lean4/tests/elab/array_isEqvAux.lean#3.0 | 36 | 0.01 s | 0.00 s | 20.61 s | 19.40 s | proved | failed | kernel | kernel | decide | unsupported construct: S (selection): no fragment accepts the body of _example.certified_decide_1:… |
-| lean4/tests/elab/array_isEqvAux.lean#4.0 | 39 | 0.01 s | 0.01 s | 22.93 s | 28.87 s | proved | failed | kernel | kernel | decide | unsupported construct: S (selection): no fragment accepts the body of _example.certified_decide_1:… |
-| lean4/tests/elab/array_isEqvAux.lean#7.0 | 48 | 0.01 s | 0.01 s | 23.66 s | 22.81 s | proved | failed | kernel | kernel | decide | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness value (value (value (value (hole)))), without node ch |
-| lean4/tests/elab/decideNative.lean#0.0 | 11 | 0.01 s | 0.00 s | 1.26 s | 1.22 s | proved | - | kernel | kernel | decide |  |
-| lean4/tests/elab/grind_mon_order.lean#0.0 | 95 | 0.01 s | failed | failed at a limit | 67.03 s | proved | failed | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 64.66 s; with the fix: proved in 67.03 s | kernel | kernel | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness value (value (value (value (value (value (value (valu |
-| lean4/tests/elab/grind_mon_order.lean#1.0 | 96 | 0.00 s | failed | failed at a limit | 60.64 s | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 64.22 s; with the fix: proved in 60.64 s | kernel | kernel |  |
-| lean4/tests/elab/grind_mon_order.lean#3.0 | 98 | 0.01 s | failed | failed at a limit | 70.65 s | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 203.34 s; with the fix: proved in 70.65 s | kernel | kernel |  |
-| lean4/tests/elab/grind_mon_order.lean#8.0 | 103 | 0.01 s | failed | failed at a limit | 117.16 s | proved | failed | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 135.52 s; with the fix: proved in 117.16 s | kernel | kernel | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness value (value (value (value (value (value (value (valu |
-| lean4/tests/elab/grind_spoly.lean#3.0 | 39 | 0.00 s | failed | failed at a limit | failed | failed | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 85.64 s; with the fix: unsupported construct, G (residual): callee: the body v | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness hole): let _x.40 := x; the search has no case for thi | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness hole): let _x.40 := x; the search has no case for thi |  |
-| lean4/tests/elab/grind_spoly.lean#9.0 | 46 | 0.01 s | failed | failed at a limit | failed | failed | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 92.92 s; with the fix: unsupported construct, G (residual): callee: the body v | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness value (hole)): let _x.41 := Int.ofNat _uniq.40; the s | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness value (hole)): let _x.41 := Int.ofNat _uniq.40; the s | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 94.50 s (no rerun without limits) |
-| lean4/tests/elab/issue7318.lean#10.0 | 52 | 0.00 s | 0.01 s | 1.22 s | 0.98 s | proved | 36.43 s | kernel | kernel | decide | native |
-| lean4/tests/elab/issue7318.lean#5.0 | 38 | 0.00 s | 0.00 s | 1.14 s | 1.11 s | proved | 37.64 s | kernel | kernel | decide | native |
-| lean4/tests/elab/issue7318.lean#7.0 | 40 | 0.01 s | 0.01 s | 1.12 s | 0.86 s | proved | 34.71 s | kernel | kernel | decide | native |
-| lean4/tests/elab/issue7318.lean#9.1 | 49 | 0.01 s | 0.00 s | 1.41 s | 1.68 s | proved | - | kernel | kernel | decide |  |
-| lean4/tests/elab/lean_nat_powmod.lean#0.0 | 32 | 0.01 s | 0.01 s | 16.51 s | 16.78 s | proved | failed | kernel | kernel | decide | unsupported construct: S (selection): no fragment accepts the body of _example.certified_decide_1:… |
-| lean4/tests/elab/mergeSort.lean#4.0 | 17 | 0.01 s | failed | failed at a limit | failed | failed | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 76.51 s; with the fix: unsupported construct, S (selection): no fragment accep | unsupported construct: S (selection): no fragment accepts the body of _example.certified_decide_1:… | unsupported construct: S (selection): no fragment accepts the body of _example.certified_decide_1:… |  |
-| lean4/tests/elab/mergeSort.lean#6.0 | 23 | 0.01 s | failed | failed at a limit | failed | failed | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 60.13 s; with the fix: unsupported construct, S (selection): no fragment accep | unsupported construct: S (selection): no fragment accepts the body of _example.certified_decide_1:… | unsupported construct: S (selection): no fragment accepts the body of _example.certified_decide_1:… |  |
-| lean4/tests/elab/rangePolymorphic.lean#28.0 | 136 | 0.02 s | failed | failed at a limit | 110.11 s | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 176.45 s; with the fix: proved in 110.11 s | kernel | kernel |  |
-| lean4/tests/elab/rangePolymorphic.lean#31.0 | 140 | 0.01 s | failed | 18.79 s | 18.33 s | proved | - | kernel | kernel | kernel |  |
-| lean4/tests/elab/rangePolymorphic.lean#4.0 | 109 | 0.01 s | failed | 139.77 s | 45.55 s | proved | - | kernel | kernel | kernel |  |
-| lean4/tests/elab/rangePolymorphic.lean#65.0 | 183 | 0.01 s | failed | failed at a limit | 88.71 s | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 96.75 s; with the fix: proved in 88.71 s | kernel | kernel |  |
-| lean4/tests/elab/reduce1.lean#4.0 | 24 | 0.00 s | 0.00 s | 0.87 s | 0.96 s | proved | - | kernel | kernel | decide |  |
-| lean4/tests/elab/reduce1.lean#6.0 | 40 | 0.02 s | 0.00 s | 0.88 s | 1.18 s | proved | 36.12 s | kernel | kernel | decide | native |
-| lean4/tests/elab/sint_conversions.lean#3.0 | 7 | 0.01 s | failed | 20.87 s | 24.94 s | proved | - | kernel | kernel | kernel |  |
-| lean4/tests/elab/sint_conversions.lean#4.0 | 11 | 0.01 s | 0.00 s | 4.36 s | 3.60 s | proved | 47.78 s | run | run | decide | native |
-| lean4/tests/elab/state12.lean#0.0 | 185 | 0.01 s | 0.64 s | timeout | timeout | proved | failed | at a limit: the time cap: no result within 600 s of CPU time under the file's options; with the fix: timeout | at a limit: the time cap: no result within 600 s of CPU time under the file's options (no rerun without limits) | decide | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness value (value (value (value (value (value (value (valu |
-| lean4/tests/elab/trivial_uint.lean#0.0 | 18 | 0.01 s | 0.01 s | 3.02 s | 3.27 s | proved | - | run | run | decide |  |
-| lean4/tests/elab/utf8英語.lean#0.6 | 29 | 0.01 s | 0.01 s | 12.75 s | 14.11 s | proved | failed | kernel | kernel | decide | unsupported construct: S (selection): no fragment accepts the body of _private.Goal.0.certified_decide_6:… |
-| leanprover__LNSym/Tests/BranchTest.lean#0.0 | 28 | 0.01 s | 0.01 s | failed | failed | proved | - | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness value (value (value (hole))), without node checks): l | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness value (value (value (hole))), without node checks): l | decide |  |
-| leanprover__LNSym/Tests/BranchTest.lean#10.0 | 43 | 0.01 s | 0.01 s | timeout | timeout | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 50.07 s; without limits: no result within 600 s of CPU time | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 53.63 s; without limits: no result within 600 s of CPU time | decide |  |
-| leanprover__LNSym/Tests/BranchTest.lean#8.0 | 40 | 0.01 s | 0.01 s | failed | failed | proved | failed at a limit | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness value (value (value (hole))), without node checks): l | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witness value (value (value (hole))), without node checks): l | decide | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 59.77 s (no rerun without limits) |
-| leanprover__LNSym/Tests/LDSTTest.lean#0.0 | 40 | 0.01 s | 0.02 s | timeout | timeout | proved | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 63.07 s; without limits: no result within 600 s of CPU time | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 57.83 s; without limits: no result within 600 s of CPU time | decide | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 55.67 s (no rerun without limits) |
-| leanprover__LNSym/Tests/SMovUMovTest.lean#6.0 | 35 | 0.02 s | 0.01 s | timeout | timeout | proved | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 70.17 s; without limits: no result within 600 s of CPU time | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 58.01 s; without limits: no result within 600 s of CPU time | decide | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 56.25 s (no rerun without limits) |
-| leanprover__LNSym/Tests/XZRTest.lean#10.0 | 45 | 0.01 s | 0.01 s | timeout | timeout | proved | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 68.15 s; without limits: no result within 600 s of CPU time | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 59.67 s; without limits: no result within 600 s of CPU time | decide | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 58.11 s (no rerun without limits) |
-| leanprover__LNSym/Tests/XZRTest.lean#17.0 | 57 | 0.02 s | 0.02 s | timeout | timeout | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 65.79 s; without limits: no result within 600 s of CPU time | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 62.98 s; without limits: no result within 600 s of CPU time | decide |  |
-| leanprover__LNSym/Tests/XZRTest.lean#19.0 | 59 | 0.01 s | 0.01 s | failed at a limit | failed at a limit | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 63.36 s; with the fix: failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 73.44 s (no rerun without limits) | decide |  |
-| lecopivo__NumLean/NumLean/Interfaces/MachinePrecision.lean#1.0 | 27 | 0.01 s | 0.02 s | failed at a limit | failed | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 108.38 s; with the fix: unsupported construct, G (residual): callee: the body  | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of NumLean.instMachinePrecisionFloat32.certified_decide_1 (witness value (hole)): let _x.2 := | decide |  |
-| mathlib4/MathlibTest/Linter/TextBased.lean#0.18 | 191 | 0.01 s | 69.69 s | failed | failed | proved | - | unsupported construct: R (record): too large: the impure LCNF body of _private.Mathlib.Tactic.Linter.TextBased.UnicodeLinter.0.Mathlib.Linter.TextBased.UnicodeLinter.withVSCodeAbbrev  | unsupported construct: R (record): too large: the impure LCNF body of _private.Mathlib.Tactic.Linter.TextBased.UnicodeLinter.0.Mathlib.Linter.TextBased.UnicodeLinter.withVSCodeAbbrev  | decide |  |
-| mathlib4/MathlibTest/Linter/TextBased.lean#0.6 | 191 | 0.01 s | 74.07 s | failed | failed | proved | failed | unsupported construct: R (record): too large: the impure LCNF body of _private.Mathlib.Tactic.Linter.TextBased.UnicodeLinter.0.Mathlib.Linter.TextBased.UnicodeLinter.withVSCodeAbbrev  | unsupported construct: R (record): too large: the impure LCNF body of _private.Mathlib.Tactic.Linter.TextBased.UnicodeLinter.0.Mathlib.Linter.TextBased.UnicodeLinter.withVSCodeAbbrev  | decide | unsupported construct: R (record): too large: the impure LCNF body of _private.Mathlib.Tactic.Linter.TextBased.UnicodeLinter.0.Mathlib.Linter.TextBased.UnicodeLinter.withVSCodeAbbrev  |
-| plasma-ai__erdos/lean/scripts/selftest/compiler_record.lean#0.0 | 14 | 0.00 s | 0.01 s | 1.10 s | 1.05 s | proved | - | kernel | kernel | decide |  |
-| sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#3.0 | 42 | 0.58 s | failed | failed at a limit | failed | failed | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 88.46 s; with the fix: at a limit, the kernel's recursion depth (deep recursio | at a limit: the kernel's recursion depth (deep recursion), in S (selection): the kernel rejects the readiness check: (kernel) deep recursion detected, use `set_option maxRe | at a limit: the kernel's recursion depth (deep recursion), in S (selection): the kernel rejects the readiness check: (kernel) deep recursion detected, use `set_option maxRe | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 84.11 s (no rerun without limits) |
-| sharmaeklavya2__lean-projects/BinPack/Harmonic/Core.lean#0.0 | 69 | 0.03 s | 0.01 s | failed at a limit | failed | proved | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 79.39 s; with the fix: unsupported construct, S (selection): no fragment accep | unsupported construct: S (selection): no fragment accepts the body of _example.certified_decide_1:… | decide | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 51.25 s (no rerun without limits) |
-| sharmaeklavya2__lean-projects/BinTree/Build.lean#0.0 | 29 | 0.01 s | 0.01 s | failed at a limit | 141.03 s | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 112.74 s; with the fix: proved in 141.03 s | kernel | decide |  |
-| spitters__catcrypt-compiler/CatCrypt/Crypto/SecureCompilation/VIR/DataDependentControlFlow.lean#1.0 | 199 | 0.01 s | 0.01 s | failed at a limit | failed | proved | failed at a limit | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 38.34 s; with the fix: unsupported construct, G (residual): callee: the body v | unsupported construct: G (residual): callee: the body validator leaves 1 hole in the body of CatCrypt.Crypto.SecureCompilation.VIR.DataDependentControlFlow.condStep_kat_clear.certifie | decide | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 37.48 s (no rerun without limits) |
-| spitters__catcrypt-compiler/CatCrypt/Crypto/SecureCompilation/VIR/Sha256DwordRoundWords.lean#0.0 | 55 | 0.01 s | 0.01 s | failed at a limit | 308.91 s | proved | - | at a limit: the elaboration's heartbeat limit (maxHeartbeats) under the file's options, after 133.48 s; with the fix: proved in 308.91 s | kernel | decide |  |
-| tacogips__raven/tests/adversarial/bridge/fixtures/ShadowNs.lean#0.0 | 8 | 0.01 s | 0.00 s | 2.99 s | 3.54 s | proved | - | run | run | decide |  |
+# `certified_decide` on goals that `native_decide` proves
+
+Written by `python3 run.py report` from the results files in this directory. Each goal runs in a Lean process of its own and is stopped after 600 s of CPU time. Public goals keep the options of their source files, and the goals from Lean's own tests of `native_decide` (the controls) have Lean's defaults. [How to run it](../README.md).
+
+| Tactic | Results | Measured code | Processor |
+| --- | --- | --- | --- |
+| `native_decide` | [results-native-decide.json](results-native-decide.json) | Lean 4.37.0 | Intel(R) Xeon(R) Platinum 8275CL CPU @ 3.00GHz |
+| `decide +kernel` | [results-kernel.json](results-kernel.json) | Lean 4.37.0 | Intel(R) Xeon(R) Platinum 8275CL CPU @ 3.00GHz |
+| `certified_decide` | [results-default.json](results-default.json) | 2026-12-26, `e345e7145eab4148` (474 goals) | Intel(R) Xeon(R) Platinum 8275CL CPU @ 3.00GHz |
+| `certified_decide +fast` | [results-fast.json](results-fast.json) | 2026-12-26, `e345e7145eab4148` (474 goals) | Intel(R) Xeon(R) Platinum 8275CL CPU @ 3.00GHz |
+| `certified_decide (share := 0)` | [results-c.json](results-c.json) | 2026-12-26, `352158feb75ebb4b` (405 goals); 2026-12-26, `18a21178e9cc50c1` (69 goals) | Intel(R) Xeon(R) Platinum 8275CL CPU @ 3.00GHz |
+
+For `certified_decide`, the measured code is a hash of the modules of this repository that the tactic imports, without their comments. `python3 run.py code` prints it for a checkout. `native_decide` and `decide +kernel` are tactics of Lean itself.
+
+The default mode and `+fast` ran on the tactic of the release that these results came with, `e345e7145eab4148`. The runs of `(share := 0)` and `+native` are older. The release differs from their code, `352158feb75ebb4b` and `0356d1df430199d1` with the assembly package, in four files: [`CertiLean/Tactic/Certify/Built/Claim.lean`](../../../CertiLean/Tactic/Certify/Built/Claim.lean), [`CertiLean/Tactic/Certify/Counted/Header.lean`](../../../CertiLean/Tactic/Certify/Counted/Header.lean), [`CertiLean/Tactic/Certify/Counted/Route.lean`](../../../CertiLean/Tactic/Certify/Counted/Route.lean) and [`CertiLean/Tactic/Certify/Static/Initial.lean`](../../../CertiLean/Tactic/Certify/Static/Initial.lean). They build further claims about functions with closed terms or closures. A proof from the C needs a claim that the decision function terminates, and these files give none for it. We also ran 20 of the goals that `(share := 0)` proved on the release, ten of each route, and it proved all of them again.
+
+Some goals of `(share := 0)` ran on an earlier version, `18a21178e9cc50c1`, which differs from `352158feb75ebb4b` in one file, [`CertiLean/Tactic/Decide/Source.lean`](../../../CertiLean/Tactic/Decide/Source.lean). In the newer one a goal that rewriting turns into a false one counts as false only with a checked proof that the two are equal, and the rewriting rules also apply in a file that has a lemma of the same name. Only goals with such a rule and false goals can end differently. These 26 public goals and all 124 controls ran on the newer version.
+
+## Goals proved
+
+`native_decide` proves every goal of the benchmark. The table leaves out those that are [false or have no known proof](#goals-that-do-not-count).
+
+| Goals | `native_decide` | `decide +kernel` | `certified_decide` | `certified_decide +fast` | `certified_decide (share := 0)` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Public goals | 312 / 312 | 216 / 312 | 290 / 312 | 290 / 312 | 125 / 312 |
+| First 92 public goals | 88 / 88 | 61 / 88 | 82 / 88 | 82 / 88 | 41 / 88 |
+| of these, outside Lean and Mathlib | 55 / 55 | 42 / 55 | 49 / 55 | 49 / 55 | 17 / 55 |
+| The other 258 public goals | 224 / 224 | 155 / 224 | 208 / 224 | 208 / 224 | 84 / 224 |
+| of these, 157 never used to develop the tactic | 136 / 136 | 96 / 136 | 124 / 136 | 124 / 136 | 33 / 136 |
+| Lean's own tests | 116 / 116 | 33 / 116 | 116 / 116 | 116 / 116 | 116 / 116 |
+
+Of the goals never used to develop the tactic, 104 lie in a file that also has a goal we used, and `certified_decide` proves 94 of these. It proves 30 of the 32 from other files.
+
+## Routes
+
+The direct check, symbolic evaluation and rewriting prove the goal in Lean. The C routes prove it from [certified C](../../../docs/COVERAGE.md#how-the-decision-proof-works): the root route from the function of the whole decision, the run route from one run of a function that takes the literals of the goal.
+
+| Goals and tactic | direct check | symbolic evaluation | rewriting | C, root route | C, run route |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Public goals, `certified_decide` | 208 | 70 | 12 | 0 | 0 |
+| First 92 public goals, `certified_decide` | 60 | 21 | 1 | 0 | 0 |
+| of these, outside Lean and Mathlib, `certified_decide` | 41 | 7 | 1 | 0 | 0 |
+| The other 258 public goals, `certified_decide` | 148 | 49 | 11 | 0 | 0 |
+| of these, 157 never used to develop the tactic, `certified_decide` | 92 | 27 | 5 | 0 | 0 |
+| Lean's own tests, `certified_decide` | 32 | 76 | 8 | 0 | 0 |
+| Public goals, `certified_decide +fast` | 208 | 70 | 12 | 0 | 0 |
+| First 92 public goals, `certified_decide +fast` | 60 | 21 | 1 | 0 | 0 |
+| of these, outside Lean and Mathlib, `certified_decide +fast` | 41 | 7 | 1 | 0 | 0 |
+| The other 258 public goals, `certified_decide +fast` | 148 | 49 | 11 | 0 | 0 |
+| of these, 157 never used to develop the tactic, `certified_decide +fast` | 92 | 27 | 5 | 0 | 0 |
+| Lean's own tests, `certified_decide +fast` | 32 | 76 | 8 | 0 | 0 |
+| Public goals, `certified_decide (share := 0)` | 0 | 0 | 0 | 114 | 11 |
+| First 92 public goals, `certified_decide (share := 0)` | 0 | 0 | 0 | 38 | 3 |
+| of these, outside Lean and Mathlib, `certified_decide (share := 0)` | 0 | 0 | 0 | 16 | 1 |
+| The other 258 public goals, `certified_decide (share := 0)` | 0 | 0 | 0 | 76 | 8 |
+| of these, 157 never used to develop the tactic, `certified_decide (share := 0)` | 0 | 0 | 0 | 33 | 0 |
+| Lean's own tests, `certified_decide (share := 0)` | 0 | 0 | 0 | 100 | 16 |
+
+## Cost
+
+CPU seconds of the tactic with the kernel check of its proof, and peak memory in MiB of the whole process, with the imports. The columns have the least value that half of the goals, nine in ten and all of them do not exceed, rounded up. When the memory of a run was not recorded, the memory columns leave it out and say how many goals they have.
+
+| Goals and tactic | Goals | CPU, half | nine in ten | all | Memory, half | nine in ten | all |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Public goals, `native_decide`, proved | 312 | 0.014 | 0.033 | 341 | 1,969 | 2,439 | 5,507 |
+| Public goals, `decide +kernel`, proved | 216 | 0.018 | 0.760 | 149 | 2,000 | 3,373 | 16,681 |
+| Public goals, `decide +kernel`, not proved | 96 | 0.020 | 0.430 | 495 | 1,995 | 3,054 | 36,864 |
+| Public goals, `certified_decide`, proved | 290 | 0.050 | 3.9 | 431 | 2,000 | 2,841 | 16,664 |
+| Public goals, `certified_decide`, not proved | 22 | 171 | 601 | 601 | 3,358 (15 goals) | 7,902 | 8,047 |
+| Public goals, `certified_decide +fast`, proved | 290 | 0.050 | 4.1 | 197 | 2,000 | 2,828 | 16,739 |
+| Public goals, `certified_decide +fast`, not proved | 22 | 28.0 | 601 | 601 | 2,129 (17 goals) | 3,332 | 3,332 |
+| Public goals, `certified_decide (share := 0)`, proved | 125 | 14.3 | 127 | 470 | 2,647 | 8,090 | 21,121 |
+| Public goals, `certified_decide (share := 0)`, not proved | 187 | 122 | 601 | 601 | 3,657 (161 goals) | 7,725 | 9,578 |
+| Lean's own tests, `native_decide`, proved | 116 | 0.020 | 0.030 | 0.055 | 1,984 | 1,989 | 1,995 |
+| Lean's own tests, `decide +kernel`, proved | 33 | 0.014 | 0.020 | 0.020 | 1,969 | 1,974 | 1,975 |
+| Lean's own tests, `decide +kernel`, not proved | 83 | 0.012 | 0.020 | 98.0 | 1,970 | 1,974 | 10,204 |
+| Lean's own tests, `certified_decide`, proved | 116 | 0.080 | 0.300 | 0.650 | 1,986 | 1,997 | 2,003 |
+| Lean's own tests, `certified_decide +fast`, proved | 116 | 0.080 | 0.310 | 0.620 | 1,989 | 2,000 | 2,006 |
+| Lean's own tests, `certified_decide (share := 0)`, proved | 116 | 35.9 | 96.4 | 170 | 3,259 | 5,616 | 8,936 |
+
+## What stops `certified_decide`
+
+Nothing rules out a proof in Lean of these goals, and most are only too large for the limits today. The results files have the messages of the other tactics too.
+
+| Goal | Outcome | What stopped it |
+| --- | --- | --- |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#3.0` | failed | direct check: the kernel does not reduce the decision to `true`, and the search for the constant that stops it needs more than 20000 heartbeats (option `maxHear…; symbolic evaluation: the recursion is deeper than 65536; rewriting: more than 20000 heartbeats (option `maxHeartbeats`); rewriting: the recursion is deeper than 65536; C: certify rejects the root RewiredPredicate.score_total.certified_decide_1: S (selection): the kernel rejects the readiness check: (kernel) deep recursion dete… |
+| `csells__freecell-verified/Examples/Ms32000/Chunk05.lean#0.0` | failed | direct check: stopped at `String.splitOnAux`, which is defined by well-founded recursion; symbolic evaluation: the recursion is deeper than 65536; rewriting: no rule applies; C: certify rejects the root FreeCell.Examples.Ms32000.chunk05.certified_decide_1: R (record): too large: FreeCell.Examples.Ms32000.chunk05.certified_decide_1 ha… |
+| `MoonshotAI__TCSExam/tasks/construction/graph-tsp-gap/solution/Basic.lean#0.0` | timeout | no result within 600 s of CPU time |
+| `csells__freecell-verified/Examples/Ms32000/Chunk06.lean#0.0` | failed | direct check: stopped at `String.splitOnAux`, which is defined by well-founded recursion; symbolic evaluation: the recursion is deeper than 65536; rewriting: no rule applies; C: certify rejects the root FreeCell.Examples.Ms32000.chunk06.certified_decide_1: R (record): too large: FreeCell.Examples.Ms32000.chunk06.certified_decide_1 ha… |
+| `aomussi__perfect-cuboid-lean/CuboidCurves/CuspCounting.lean#1.0` | failed | direct check: the kernel does not reduce the decision to `true`, and the search for the constant that stops it needs more than 20000 heartbeats (option `maxHear…; symbolic evaluation: more than 200000 heartbeats (option `maxHeartbeats`); rewriting: no rule applies; C: certify rejects the root _private.Goal.0.CuboidCurves.Cusps.lambdaCuspTable_size.certified_decide_1: S (selection): no fragment accepts the body of _private.… |
+| `aomussi__perfect-cuboid-lean/CuboidCurves/GeodesicSample.lean#0.0` | failed | rewriting: more than 20000 heartbeats (option `maxHeartbeats`); direct check: stopped at `EuclideanDomain.gcd`, which is defined by well-founded recursion; symbolic evaluation: more than 200000 heartbeats (option `maxHeartbeats`); rewriting: more than 200000 heartbeats (option `maxHeartbeats`); C: certify rejects the root CuboidCurves.GeodesicSample.sweep_data.certified_decide_1: S (selection): no fragment accepts the body of CuboidCurves.GeodesicSampl… |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#2.0` | failed | rewriting: the rules leave `(RewiredPredicate.rows.all fun x => x.snd &&& x.fst == x.snd && RewiredPredicate.edges.all fun x_1 …` (direct check: stopped at `Str…; direct check: stopped at `String.splitOnAux`, which is defined by well-founded recursion; symbolic evaluation: the recursion is deeper than 65536; C: certify rejects the root RewiredPredicate.independent_witnesses.certified_decide_1: S (selection): the kernel rejects the readiness check: (kernel) deep recu… |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/14520871599-14581760000-two-values/graph_certificate.lean#0.0` | timeout | no result within 600 s of CPU time |
+| `elliotglazer__busy-beaver/research-notes/nf-replication-20261119/NF_AxCount_194/lean/upstream/P196CarryFinite.lean#0.0` | timeout | no result within 600 s of CPU time |
+| `lean4/tests/verif/Verif/runtime/RC.lean#2.0` | failed | direct check: stopped at `System.Platform.numBits`, the word size of the platform (32 or 64); symbolic evaluation: ended without a message; rewriting: no rule applies; C: certify rejects the root _example.certified_decide_1: S (selection): no fragment accepts the body of _example.certified_decide_1:…; C, with the literals as parameters: the decision function has no total correctness certificate: the counted route states no total; _example.certified_decide_1.c… |
+| `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_semantics/LN_NativeDecide.lean#4.0` | timeout | no result within 600 s of CPU time |
+| `lean4/tests/verif/Verif/runtime/RC.lean#1.0` | failed | direct check: stopped at `System.Platform.numBits`, the word size of the platform (32 or 64); symbolic evaluation: ended without a message; rewriting: no rule applies; C: certify rejects the root _example.certified_decide_1: G (residual): callee: the body validator leaves 1 hole in the body of _example.certified_decide_1 (witn…; C, with the literals as parameters: the decision function has no total correctness certificate: the counted route states no total; _example.certified_decide_1.c… |
+| `lean4/tests/verif/Verif/runtime/RC.lean#0.0` | failed | direct check: stopped at `System.Platform.numBits`, the word size of the platform (32 or 64); symbolic evaluation: ended without a message; rewriting: no rule applies; C: certify rejects the root _example.certified_decide_1: S (selection): no fragment accepts the body of _example.certified_decide_1:…; C, with the literals as parameters: the decision function has no total correctness certificate: the counted route states no total; _example.certified_decide_1.c… |
+| `csells__freecell-verified/Examples/Ms32000/Chunk09.lean#0.0` | failed | direct check: stopped at `String.splitOnAux`, which is defined by well-founded recursion; symbolic evaluation: the recursion is deeper than 65536; rewriting: no rule applies; C: certify rejects the root FreeCell.Examples.Ms32000.chunk09.certified_decide_1: R (record): too large: FreeCell.Examples.Ms32000.chunk09.certified_decide_1 ha… |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#0.0` | failed | rewriting: more than 20000 heartbeats (option `maxHeartbeats`); direct check: stopped at `String.splitOnAux`, which is defined by well-founded recursion; symbolic evaluation: the recursion is deeper than 65536; rewriting: the rules leave `RewiredPredicate.edges.length = 45 ∧ RewiredPredicate.rows.length = 2048 ∧ (RewiredPredicate.edges.…` (direct check: stopped at `Str…; C: certify rejects the root RewiredPredicate.dimensions.certified_decide_1: S (selection): the kernel rejects the readiness check: (kernel) deep recursion detec… |
+| `aomussi__perfect-cuboid-lean/CuboidCurves/CuspCounting.lean#2.0` | failed | rewriting: no rule applies; direct check: the kernel does not reduce the decision to `true`, and the search for the constant that stops it needs more than 20000 heartbeats (option `maxHear…; symbolic evaluation: more than 200000 heartbeats (option `maxHeartbeats`); C: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached |
+| `lean4/tests/verif/Verif/runtime/RC.lean#5.0` | failed | direct check: stopped at `System.Platform.numBits`, the word size of the platform (32 or 64); symbolic evaluation: ended without a message; rewriting: no rule applies; C: certify rejects the root _example.certified_decide_1: S (selection): no fragment accepts the body of _example.certified_decide_1:… |
+| `math-proof__lemma/Theorem/v1/Atlas/NumberTheoryI/code/GroupCounts/Part2.lean#0.0` | timeout | no result within 600 s of CPU time |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/14520871599-14581760000-two-values/graph_certificate.lean#1.0` | timeout | no result within 600 s of CPU time |
+| `aomussi__perfect-cuboid-lean/CuboidCurves/CuspCounting.lean#0.0` | failed | rewriting: no rule applies; direct check: the kernel does not reduce the decision to `true`, and the search for the constant that stops it needs more than 20000 heartbeats (option `maxHear…; symbolic evaluation: more than 200000 heartbeats (option `maxHeartbeats`); C: `_private.Goal.0.CuboidCurves.Cusps.cusp_image_table.certified_decide_1.certified.evaluation_eq`: (deterministic) timeout at `isDefEq`, maximum number of hea… |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/14520871599-14581760000-two-values/graph_certificate.lean#2.0` | timeout | no result within 600 s of CPU time |
+| `lean4/tests/verif/Verif/runtime/RC.lean#4.0` | failed | direct check: stopped at `System.Platform.numBits`, the word size of the platform (32 or 64); symbolic evaluation: ended without a message; rewriting: no rule applies; C: certify rejects the root _example.certified_decide_1: S (selection): no fragment accepts the body of _example.certified_decide_1:…; C, with the literals as parameters: the decision function has no total correctness certificate: the counted route states no total; _example.certified_decide_1.c… |
+
+## `certified_decide +native`
+
+This mode runs the executable of a compiled goal and trusts the run. On the first 41 public goals that count, it proves [6](results-native.json) (2026-12-26, `0356d1df430199d1` (43 goals)), in 27.8 to 30.2 s of CPU time each. Such a proof uses the axiom of its run besides `propext`, `Classical.choice` and `Quot.sound`.
+
+## Goals that do not count
+
+`native_decide` proves these too. They are false for their Lean definitions, or they compute with partial or opaque operations, for which Lean 4.37.0 states no equation, so we know of no proof:
+
+- `lean4/tests/elab/nativeReflBackdoor.lean#0.0`: false: it says `f true = false` for `def f b := b`; `native_decide` runs the replacement that `implemented_by` names, and the kernel proves the negation.
+- `lean4/tests/elab/dynamic.lean#0.0`, `lean4/tests/elab/dynamic.lean#1.0`: `Dynamic.mk` and `Dynamic.get?` are opaque (Init/Dynamic.lean), and Lean states no theorem about them.
+- `mathlib4/MathlibTest/Algebra/Polynomial.lean#1.0`, `mathlib4/MathlibTest/Algebra/Polynomial.lean#7.0`, `mathlib4/MathlibTest/Algebra/Polynomial.lean#11.0`, `mathlib4/MathlibTest/Algebra/Polynomial.lean#14.0`, `mathlib4/MathlibTest/Algebra/Polynomial.lean#9.0`, `mathlib4/MathlibTest/Algebra/Polynomial.lean#16.0`, `mathlib4/MathlibTest/Algebra/Polynomial.lean#10.0`, `mathlib4/MathlibTest/Algebra/Polynomial.lean#13.0`: needs the string that `Std.Format.be` prints, a private partial definition of Init/Data/Format/Basic.lean of which Lean states no equation.
+- `lean4/tests/elab/1985.lean#4.0`, `lean4/tests/elab/1985.lean#7.0`, `lean4/tests/elab/1985.lean#0.0`, `lean4/tests/elab/1985.lean#6.0`, `lean4/tests/elab/1985.lean#5.0`, `lean4/tests/elab/1985.lean#1.0`, `controls/1985:9`, `controls/1985:10`, `controls/1985:14`, `controls/1985:15`, `controls/1985:16`, `controls/1985:17`: needs the JSON parser, whose loop `Lean.Json.Parser.anyCore` is a partial definition of which Lean states no equation.
+- `arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#6.0`, `arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#9.0`, `arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#8.0`, `arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#7.0`: needs the value of `search`, a partial definition of the file, and Lean states no equation for it.
+- `yanyanzheng96__VeriWorld-release/veriworld/benchmark/computational_physics/drop_to_target/lean_verify/DropToTarget.lean#1.0`, `yanyanzheng96__VeriWorld-release/veriworld/benchmark/computational_physics/drop_to_target/lean_verify/DropToTarget.lean#0.0`, `yanyanzheng96__VeriWorld-release/veriworld/benchmark/computational_physics/drop_to_target/lean_verify/DropToTarget.lean#5.0`, `yanyanzheng96__VeriWorld-release/veriworld/benchmark/computational_physics/drop_to_target/lean_verify/DropToTarget.lean#9.0`, `yanyanzheng96__VeriWorld-release/veriworld/benchmark/computational_physics/drop_to_target/lean_verify/DropToTarget.lean#6.0`, `yanyanzheng96__VeriWorld-release/veriworld/benchmark/computational_physics/drop_to_target/lean_verify/DropToTarget.lean#3.0`, `yanyanzheng96__VeriWorld-release/veriworld/benchmark/computational_physics/drop_to_target/lean_verify/DropToTarget.lean#4.0`, `yanyanzheng96__VeriWorld-release/veriworld/benchmark/computational_physics/drop_to_target/lean_verify/DropToTarget.lean#2.0`: needs values of `Float.sin` and `Float.cos`, which are opaque (Init/Data/Float/Float.lean), and Lean states no theorem about them.
+- `lean4/tests/elab/1985.lean#2.0`, `lean4/tests/elab/1985.lean#3.0`, `controls/1985:12`, `controls/1985:13`: needs the string that `Format.pretty` makes from the `Format` of `Lean.Json.render`, a partial definition of Lean/Data/Json/Printer.lean of which Lean states no equation.
+- `lean4/tests/elab/reduce1.lean#0.0`, `lean4/tests/elab/reduce1.lean#1.0`: needs a value of `fact`, a partial definition of the file, and Lean states no equation for it.
+- `lean4/tests/elab/dynamic.lean#2.0`: `Dynamic.mk` and `Dynamic.typeName` are opaque (Init/Dynamic.lean), and Lean states no theorem about them.
+- `plasma-ai__erdos/lean/scripts/selftest/source_swaps_code.lean#0.0`: false: it says `probeSeven 0 = true` for `def probeSeven n := n == 7`; a command of the file replaces the compiled code of `probeSeven` by that of another function, and the kernel proves the negation.
+- `lean4/tests/elab/subexpr.lean#0.0`, `lean4/tests/elab/subexpr.lean#1.0`, `lean4/tests/elab/subexpr.lean#2.0`: needs a value of `Lean.SubExpr.Pos.foldl`, a partial definition of Lean/SubExpr.lean of which Lean states no equation.
+
+`certified_decide` proves the negation of 2 of these goals: `lean4/tests/elab/nativeReflBackdoor.lean#0.0` and `plasma-ai__erdos/lean/scripts/selftest/source_swaps_code.lean#0.0`.
+
+## Where the public goals come from
+
+Lean's `tests/` and Mathlib's `MathlibTest/` are taken whole. The first 1,000 results of GitHub's code search for `native_decide` in Lean files lie in 289 other repositories. In a random order (seed 20261221), 62 of them were looked at until 30 had a file with uses whose imports exist on Lean 4.37.0. 5 more were chosen by name. Of a repository, at most 3 files were taken at random, or 8 of one chosen by name.
+
+`native_decide` proves 609 goals there, from 544 uses. It fails on 69 others, which [corpus.json](corpus.json) lists with its message: 45 need a definition that does not compile on Lean 4.37.0, 16 are false, and 8 are not closed or do not compile. The list has 1 more, which `native_decide` proves. It has a universe parameter, and this runner takes none.
+
+Of a use, at most 4 goals were taken at random, and of a file at most 8. A hash of its name puts each goal in a fixed order. The first 92 goals of that order were measured while the tactic was developed. The next 60 and the last 198 were listed in [goals.json](goals.json) before `certified_decide` was run on them. Later we also worked on some of the 60. 31 of these 258 are also controls, since the same line of a test file of Lean was taken twice. So the goals never used to develop the tactic are the last 198 without the 23 that are controls and 18 more with the statement of an earlier goal.
+
+A file is read when its imports build on Lean 4.37.0.
+
+| Project | Commit | Files | Files read / taken | Goals |
+| --- | --- | --- | ---: | ---: |
+| [lean4](https://github.com/leanprover/lean4) | `8ace68f13a` | every file of tests/ with a native_decide use | 41 / 41 | 223 |
+| [mathlib4](https://github.com/leanprover-community/mathlib4) | `b19a33db33` | every file of MathlibTest/ with a native_decide use | 3 / 3 | 68 |
+| [strata-org__Strata](https://github.com/strata-org/Strata) | `f4cb732617` | 3 of the 4 files with uses and resolvable imports, at random (seed 20261221/strata-org/Strata) | 0 / 3 | 0 |
+| [qqq-wisc__tzap](https://github.com/qqq-wisc/tzap) | `09964fcd10` | 3 of the 4 files with uses and resolvable imports, at random (seed 20261221/qqq-wisc/tzap) | 1 / 3 | 1 |
+| [math-proof__lemma](https://github.com/math-proof/lemma) | `cd8b073e5a` | 3 of the 28 files with uses and resolvable imports, at random (seed 20261221/math-proof/lemma) | 1 / 3 | 1 |
+| [arr-research__arr-research.github.io](https://github.com/arr-research/arr-research.github.io) | `17b32c8158` | 3 of the 6 files with uses and resolvable imports, at random (seed 20261221/arr-research/arr-research.github.io) | 3 / 3 | 17 |
+| [tacogips__raven](https://github.com/tacogips/raven) | `2edbba0598` | 3 of the 3 files with uses and resolvable imports, at random (seed 20261221/tacogips/raven) | 3 / 3 | 3 |
+| [plasma-ai__erdos](https://github.com/plasma-ai/erdos) | `5c555a89c6` | 3 of the 3 files with uses and resolvable imports, at random (seed 20261221/plasma-ai/erdos) | 3 / 3 | 3 |
+| [SNAPKITTYWEST__aes-formal](https://github.com/SNAPKITTYWEST/aes-formal) | `2ed3d33034` | 3 of the 7 files with uses and resolvable imports, at random (seed 20261221/SNAPKITTYWEST/aes-formal) | 3 / 3 | 1 |
+| [guoshaoyang-pku__lean-poincare](https://github.com/guoshaoyang-pku/lean-poincare) | `c67d9a4986` | 3 of the 52 files with uses and resolvable imports, at random (seed 20261221/guoshaoyang-pku/lean-poincare) | 3 / 3 | 3 |
+| [yanyanzheng96__VeriWorld-release](https://github.com/yanyanzheng96/VeriWorld-release) | `118fe3ad21` | 3 of the 3 files with uses and resolvable imports, at random (seed 20261221/yanyanzheng96/VeriWorld-release) | 3 / 3 | 10 |
+| [aomussi__perfect-cuboid-lean](https://github.com/aomussi/perfect-cuboid-lean) | `c95c2665b4` | 3 of the 18 files with uses and resolvable imports, at random (seed 20261221/aomussi/perfect-cuboid-lean) | 2 / 3 | 4 |
+| [lecopivo__NumLean](https://github.com/lecopivo/NumLean) | `2d54625a2a` | 3 of the 9 files with uses and resolvable imports, at random (seed 20261221/lecopivo/NumLean) | 1 / 3 | 2 |
+| [V-Sekai-archive__interactor-tool-godot-curvenet](https://github.com/V-Sekai-archive/interactor-tool-godot-curvenet) | `85de1be632` | 3 of the 40 files with uses and resolvable imports, at random (seed 20261221/V-Sekai-archive/interactor-tool-godot-curvenet) | 3 / 3 | 51 |
+| [SurmountSystems__beastdb](https://github.com/SurmountSystems/beastdb) | `9f24be4f6e` | 2 of the 2 files with uses and resolvable imports, at random (seed 20261221/SurmountSystems/beastdb) | 1 / 2 | 44 |
+| [ajtaurence__2x2x2x2-gods-number-stm-29-upper-bound](https://github.com/ajtaurence/2x2x2x2-gods-number-stm-29-upper-bound) | `cdf9c67f16` | 3 of the 25 files with uses and resolvable imports, at random (seed 20261221/ajtaurence/2x2x2x2-gods-number-stm-29-upper-bound) | 0 / 3 | 0 |
+| [noodlemind__pstack-plugin](https://github.com/noodlemind/pstack-plugin) | `24a8070621` | 2 of the 2 files with uses and resolvable imports, at random (seed 20261221/noodlemind/pstack-plugin) | 2 / 2 | 2 |
+| [ChurilovMaksim__BGS](https://github.com/ChurilovMaksim/BGS) | `416ed91851` | 3 of the 42 files with uses and resolvable imports, at random (seed 20261221/ChurilovMaksim/BGS) | 3 / 3 | 4 |
+| [hardenedlinux__cedar-poo-spec](https://github.com/hardenedlinux/cedar-poo-spec) | `cd832a51b6` | 3 of the 13 files with uses and resolvable imports, at random (seed 20261221/hardenedlinux/cedar-poo-spec) | 1 / 3 | 4 |
+| [V-Sekai-fire__interactor-drape-guest](https://github.com/V-Sekai-fire/interactor-drape-guest) | `8f0a1bba7e` | 3 of the 4 files with uses and resolvable imports, at random (seed 20261221/V-Sekai-fire/interactor-drape-guest) | 3 / 3 | 8 |
+| [Brahmastra-Labs__logicaffeine](https://github.com/Brahmastra-Labs/logicaffeine) | `29044109e0` | 3 of the 10 files with uses and resolvable imports, at random (seed 20261221/Brahmastra-Labs/logicaffeine) | 3 / 3 | 10 |
+| [Tialo__skills](https://github.com/Tialo/skills) | `503ce2f55d` | 1 of the 1 files with uses and resolvable imports, at random (seed 20261221/Tialo/skills) | 1 / 1 | 1 |
+| [MoonshotAI__TCSExam](https://github.com/MoonshotAI/TCSExam) | `83f365be4b` | 3 of the 16 files with uses and resolvable imports, at random (seed 20261221/MoonshotAI/TCSExam) | 3 / 3 | 4 |
+| [sharmaeklavya2__lean-projects](https://github.com/sharmaeklavya2/lean-projects) | `e899638e23` | 3 of the 4 files with uses and resolvable imports, at random (seed 20261221/sharmaeklavya2/lean-projects) | 3 / 3 | 4 |
+| [elliotglazer__busy-beaver](https://github.com/elliotglazer/busy-beaver) | `b49433bb83` | 3 of the 32 files with uses and resolvable imports, at random (seed 20261221/elliotglazer/busy-beaver) | 3 / 3 | 5 |
+| [Tianshi-Xu__tainverify_lean](https://github.com/Tianshi-Xu/tainverify_lean) | `9cfbfc7804` | 3 of the 565 files with uses and resolvable imports, at random (seed 20261221/Tianshi-Xu/tainverify_lean) | 0 / 3 | 0 |
+| [V-Sekai__TOOL_cloth_dynamics](https://github.com/V-Sekai/TOOL_cloth_dynamics) | `94b8356cea` | 3 of the 3 files with uses and resolvable imports, at random (seed 20261221/V-Sekai/TOOL_cloth_dynamics) | 3 / 3 | 8 |
+| [IT-Help-San-Diego__tetrasemaphore](https://github.com/IT-Help-San-Diego/tetrasemaphore) | `a77172366d` | 2 of the 2 files with uses and resolvable imports, at random (seed 20261221/IT-Help-San-Diego/tetrasemaphore) | 2 / 2 | 2 |
+| [csells__freecell-verified](https://github.com/csells/freecell-verified) | `8600da611f` | 3 of the 37 files with uses and resolvable imports, at random (seed 20261221/csells/freecell-verified) | 3 / 3 | 3 |
+| [sergei-shteiner__differential-symmetric-max-tsp](https://github.com/sergei-shteiner/differential-symmetric-max-tsp) | `c3acff3f5b` | 3 of the 15 files with uses and resolvable imports, at random (seed 20261221/sergei-shteiner/differential-symmetric-max-tsp) | 3 / 3 | 7 |
+| [spitters__catcrypt-compiler](https://github.com/spitters/catcrypt-compiler) | `77674c6780` | 3 of the 149 files with uses and resolvable imports, at random (seed 20261221/spitters/catcrypt-compiler) | 2 / 3 | 4 |
+| [watany-dev__chokkin](https://github.com/watany-dev/chokkin) | `eb05c94a55` | 3 of the 8 files with uses and resolvable imports, at random (seed 20261221/watany-dev/chokkin) | 1 / 3 | 0 |
+| [O6lvl4__lean-lang-sandbox](https://github.com/O6lvl4/lean-lang-sandbox) | `20be2fd61b` | 3 of the 3 files with uses and resolvable imports, at random (seed 20261221/O6lvl4/lean-lang-sandbox) | 3 / 3 | 11 |
+| [google-deepmind__formal-conjectures](https://github.com/google-deepmind/formal-conjectures) | `280e5a84ca` | 2 of the 2 files with uses and resolvable imports, at random (seed 20261221/google-deepmind/formal-conjectures) | 2 / 2 | 9 |
+| [leanprover__LNSym](https://github.com/leanprover/LNSym) | `9dbef107d4` | 8 of the 12 files with uses and resolvable imports, at random (seed 20261221/leanprover/LNSym) | 8 / 8 | 65 |
+| [cedar-policy__cedar-spec](https://github.com/cedar-policy/cedar-spec) | `b182068fb5` | 2 of the 2 files with uses and resolvable imports, at random (seed 20261221/cedar-policy/cedar-spec) | 2 / 2 | 16 |
+| [cirosantilli__project-euler-solutions](https://github.com/cirosantilli/project-euler-solutions) | `aee1926b83` | 8 of the 25 files with uses and resolvable imports, at random (seed 20261221/cirosantilli/project-euler-solutions) | 7 / 8 | 11 |
+
+## Every goal
+
+CPU seconds of a proof and its route, or the outcome.
+
+| Goal | `native_decide` | `decide +kernel` | `certified_decide` | `certified_decide +fast` | `certified_decide (share := 0)` |
+| --- | --- | --- | --- | --- | --- |
+| `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P10.lean#0.0` | 0.006 | 0.020 | 0.030, direct check | 0.017, direct check | 48.4, C, root route |
+| `arr-research__arr-research.github.io/papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean#4.0` | 0.009 | 0.012 | 0.031, direct check | 0.042, direct check | 109, C, root route |
+| `lean4/tests/elab/array_isEqvAux.lean#10.0` | 0.020 | 0.020 | 0.030, direct check | 0.050, direct check | 16.7, C, root route |
+| `ChurilovMaksim__BGS/formalization/Bgs/NativeFarClockScaleGuard.lean#0.0` | 0.020 | 0.012 | 0.032, direct check | 0.030, direct check | 74.7, C, root route |
+| `V-Sekai-fire__interactor-drape-guest/lean/Cloth/Avbd/Coloring.lean#2.0` | 0.030 | 0.103 | 0.096, direct check | 0.110, direct check | failed |
+| `lean4/tests/elab/array_isEqvAux.lean#7.0` | 0.020 | 0.020 | 0.080, direct check | 0.070, direct check | 22.4, C, root route |
+| `leanprover__LNSym/Tests/BranchTest.lean#8.0` | 0.010 | 0.014 | 0.023, direct check | 0.030, direct check | timeout |
+| `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#3.0` | 0.011 | failed | 0.050, symbolic evaluation | 0.040, symbolic evaluation | 112, C, root route |
+| `V-Sekai__TOOL_cloth_dynamics/lean/Cloth/Avbd/AdjacencyKwise.lean#1.0` | 0.014 | 0.050 | 0.063, direct check | 0.060, direct check | failed |
+| `leanprover__LNSym/Tests/LDSTTest.lean#0.0` | 0.016 | 0.021 | 0.040, direct check | 0.034, direct check | failed |
+| `lean4/tests/elab/issue7318.lean#7.0` | 0.010 | 0.010 | 0.024, direct check | 0.025, direct check | 0.970, C, root route |
+| `lean4/tests/elab/state12.lean#0.0` | 0.023 | 0.870 | 0.900, direct check | 0.810, direct check | timeout |
+| `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_semantics/LN_NativeDecide.lean#1.0` | 0.010 | 0.010 | 0.020, direct check | 0.023, direct check | 1.0, C, root route |
+| `lean4/tests/elab/sint_conversions.lean#4.0` | 0.013 | 0.012 | 0.020, direct check | 0.040, direct check | 2.7, C, run route |
+| `sharmaeklavya2__lean-projects/BinPack/Harmonic/Core.lean#0.0` | 0.040 | 0.014 | 0.030, direct check | 0.090, direct check | failed |
+| `mathlib4/MathlibTest/Linter/TextBased.lean#0.6` | 0.012 | 134 | 164, direct check | 160, direct check | failed |
+| `ChurilovMaksim__BGS/formalization/Bgs/NativeFarClockScaleGuard.lean#1.0` | 0.020 | 0.015 | 0.041, direct check | 0.047, direct check | failed |
+| `leanprover__LNSym/Tests/XZRTest.lean#10.0` | 0.020 | 0.020 | 0.040, direct check | 0.037, direct check | timeout |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#0.0` | 0.016 | failed | 20.6, symbolic evaluation | 20.1, symbolic evaluation | failed |
+| `lean4/tests/elab/lean_nat_powmod.lean#0.0` | 0.015 | 0.011 | 0.030, direct check | 0.022, direct check | 7.2, C, root route |
+| `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler0.lean#1.0` | 0.013 | 0.128 | 0.126, direct check | 0.180, direct check | failed |
+| `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P5.lean#0.0` | 0.010 | 0.010 | 0.026, direct check | 0.020, direct check | 29.8, C, root route |
+| `lean4/tests/elab/issue7318.lean#5.0` | 0.013 | 0.010 | 0.032, direct check | 0.028, direct check | 1.1, C, root route |
+| `lean4/tests/elab/reduce1.lean#6.0` | 0.011 | 0.011 | 0.025, direct check | 0.017, direct check | 1.1, C, root route |
+| `lean4/tests/elab/grind_mon_order.lean#0.0` | 0.020 | failed | 0.100, symbolic evaluation | 0.130, symbolic evaluation | 74.5, C, root route |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#3.0` | 0.758 | failed | failed | failed | failed |
+| `lean4/tests/elab/array_isEqvAux.lean#3.0` | 0.017 | 0.010 | 0.021, direct check | 0.030, direct check | 12.9, C, root route |
+| `csells__freecell-verified/Examples/Ms32000/Chunk05.lean#0.0` | 1.4 | failed | failed | failed | failed |
+| `lean4/tests/elab/grind_mon_order.lean#8.0` | 0.013 | failed | 0.100, symbolic evaluation | 0.100, symbolic evaluation | 146, C, root route |
+| `leanprover__LNSym/Tests/SMovUMovTest.lean#6.0` | 0.013 | 0.014 | 0.036, direct check | 0.046, direct check | timeout |
+| `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler0.lean#2.0` | 0.010 | 0.007 | 0.030, direct check | 0.022, direct check | 14.3, C, root route |
+| `lean4/tests/elab/grind_spoly.lean#9.0` | 0.020 | failed | 0.770, symbolic evaluation | 0.750, symbolic evaluation | failed |
+| `lean4/tests/elab/issue7318.lean#10.0` | 0.020 | 0.010 | 0.031, direct check | 0.030, direct check | 1.1, C, root route |
+| `arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#5.0` | 0.020 | 0.310 | 1.2, rewriting | 1.1, rewriting | failed |
+| `spitters__catcrypt-compiler/CatCrypt/Crypto/SecureCompilation/VIR/DataDependentControlFlow.lean#1.0` | 0.016 | 0.011 | 0.021, direct check | 0.030, direct check | failed |
+| `lean4/tests/elab/utf8英語.lean#0.6` | 0.010 | 0.010 | 0.030, direct check | 0.060, direct check | 8.9, C, root route |
+| `lean4/tests/elab/array_isEqvAux.lean#4.0` | 0.014 | 0.013 | 0.030, direct check | 0.030, direct check | 18.4, C, root route |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/Decimal.lean#5.0` | 0.023 | failed | 4.0, symbolic evaluation | 4.3, symbolic evaluation | failed |
+| `elliotglazer__busy-beaver/research-notes/nf-replication-20261119/NF_AxCount_194/lean/src/P194MachineSourceBounds.lean#1.0` | 0.030 | 57.2 | 46.2, direct check | 63.9, direct check | failed |
+| `SurmountSystems__beastdb/beastdb/Engine.lean#3.0` | 0.013 | 0.011 | 0.020, direct check | 0.034, direct check | 37.2, C, root route |
+| `MoonshotAI__TCSExam/tasks/construction/graph-tsp-gap/solution/Basic.lean#0.0` | 341 | memory | timeout | timeout | failed |
+| `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P7.lean#0.0` | 0.004 | 0.004 | 0.030, direct check | 0.030, direct check | 82.4, C, root route |
+| `lean4/tests/elab/grind_mon_order.lean#1.0` | 0.012 | failed | 0.110, symbolic evaluation | 0.080, symbolic evaluation | 81.1, C, root route |
+| `lean4/tests/elab/1921.lean#0.0` | 0.010 | failed | 0.140, symbolic evaluation | 0.160, symbolic evaluation | failed |
+| `arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#1.0` | 0.010 | 0.350 | 0.323, direct check | 0.338, direct check | 1.6, C, root route |
+| `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P19.lean#0.0` | 0.010 | failed | 2.8, symbolic evaluation | 2.5, symbolic evaluation | failed |
+| `lean4/tests/elab/grind_spoly.lean#3.0` | 0.020 | failed | 0.520, symbolic evaluation | 0.450, symbolic evaluation | failed |
+| `plasma-ai__erdos/lean/scripts/selftest/compiler_record.lean#0.0` | 0.011 | 0.013 | 0.021, direct check | 0.033, direct check | 0.940, C, root route |
+| `lean4/tests/elab/rangePolymorphic.lean#65.0` | 0.016 | failed | 0.100, symbolic evaluation | 0.080, symbolic evaluation | 127, C, root route |
+| `google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean#4.0` | 0.010 | 0.008 | 0.016, direct check | 0.016, direct check | failed |
+| `MoonshotAI__TCSExam/tasks/construction/graph-tsp-gap/solution/Basic.lean#1.0` | 0.020 | 9.5 | 181, direct check | 179, direct check | failed |
+| `spitters__catcrypt-compiler/CatCrypt/Crypto/SecureCompilation/VIR/Sha256DwordRoundWords.lean#0.0` | 0.020 | 0.020 | 0.030, direct check | 0.030, direct check | 236, C, root route |
+| `lean4/tests/elab/rangePolymorphic.lean#4.0` | 0.020 | failed | 0.050, symbolic evaluation | 0.100, symbolic evaluation | 73.8, C, root route |
+| `lean4/tests/elab/grind_mon_order.lean#3.0` | 0.008 | failed | 0.110, symbolic evaluation | 0.100, symbolic evaluation | 109, C, root route |
+| `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler1.lean#2.0` | 0.014 | 0.140 | 0.161, direct check | 0.240, direct check | failed |
+| `guoshaoyang-pku__lean-poincare/artifacts/worktrees/D6_weekly_release/negcontrol/NegativeControl.lean#0.0` | 0.015 | 0.011 | 0.032, direct check | 0.032, direct check | 1.4, C, root route |
+| `lean4/tests/elab/reduce1.lean#4.0` | 0.010 | 0.010 | 0.020, direct check | 0.040, direct check | 1.0, C, root route |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#3.0` | 0.030 | failed | 3.0, symbolic evaluation | 3.0, symbolic evaluation | failed |
+| `lean4/tests/elab/mergeSort.lean#6.0` | 0.020 | failed | 0.220, symbolic evaluation | 0.260, symbolic evaluation | failed |
+| `csells__freecell-verified/Examples/Ms32000/Chunk06.lean#0.0` | 1.5 | failed | failed | failed | failed |
+| `mathlib4/MathlibTest/Linter/TextBased.lean#0.18` | 0.010 | 129 | 166, direct check | 197, direct check | failed |
+| `lean4/tests/elab/rangePolymorphic.lean#28.0` | 0.020 | failed | 0.060, symbolic evaluation | 0.045, symbolic evaluation | 138, C, root route |
+| `elliotglazer__busy-beaver/research-notes/nf-replication-20261119/NF_AxCount_194/lean/upstream/P196MachineSourceBounds.lean#1.0` | 0.031 | 54.8 | 50.9, direct check | 48.8, direct check | failed |
+| `lean4/tests/bench/states35.lean#0.0` | 0.080 | 105 | 110, direct check | 82.1, direct check | timeout |
+| `SurmountSystems__beastdb/beastdb/Engine.lean#21.0` | 0.011 | 0.018 | 0.030, direct check | 0.041, direct check | 304, C, root route |
+| `lean4/tests/elab/rangePolymorphic.lean#31.0` | 0.011 | failed | 0.210, symbolic evaluation | 0.210, symbolic evaluation | 16.0, C, root route |
+| `lean4/tests/elab/issue7318.lean#9.1` | 0.009 | 0.010 | 0.030, direct check | 0.033, direct check | 1.0, C, root route |
+| `leanprover__LNSym/Tests/XZRTest.lean#17.0` | 0.016 | 0.021 | 0.040, direct check | 0.034, direct check | timeout |
+| `leanprover__LNSym/Tests/BranchTest.lean#0.0` | 0.020 | 0.020 | 0.040, direct check | 0.050, direct check | timeout |
+| `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler1.lean#0.0` | 0.010 | 0.020 | 0.030, direct check | 0.031, direct check | failed |
+| `aomussi__perfect-cuboid-lean/CuboidCurves/CuspCounting.lean#1.0` | 32.1 | failed | failed | failed | failed |
+| `lean4/tests/elab/decideNative.lean#0.0` | 0.011 | 0.006 | 0.030, direct check | 0.018, direct check | 1.0, C, root route |
+| `tacogips__raven/tests/adversarial/bridge/fixtures/ShadowNs.lean#0.0` | 0.015 | 0.010 | 0.018, direct check | 0.023, direct check | 2.0, C, run route |
+| `lecopivo__NumLean/NumLean/Interfaces/MachinePrecision.lean#1.0` | 0.010 | 0.024 | 0.060, direct check | 0.050, direct check | failed |
+| `arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/G3k.lean#0.0` | 0.012 | 0.031 | 0.040, direct check | 0.051, direct check | 1.1, C, root route |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#7.0` | 0.020 | failed | 1.8, symbolic evaluation | 1.9, symbolic evaluation | failed |
+| `sharmaeklavya2__lean-projects/BinTree/Build.lean#0.0` | 0.030 | 0.014 | 0.041, direct check | 0.024, direct check | 181, C, root route |
+| `hardenedlinux__cedar-poo-spec/Tests/Gateway/OAuthPAR.lean#0.0` | 0.030 | 0.057 | 0.060, direct check | 0.070, direct check | failed |
+| `lean4/tests/elab/trivial_uint.lean#0.0` | 0.020 | 0.010 | 0.020, direct check | 0.032, direct check | 1.7, C, run route |
+| `MoonshotAI__TCSExam/tasks/construction/kissing-d9/solution/Basic.lean#0.0` | 0.010 | 0.090 | 0.200, direct check | 0.180, direct check | failed |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/Features/KnownKnowns/ScaledFrames.lean#0.0` | 0.020 | 0.367 | 0.389, direct check | 0.280, direct check | failed |
+| `cirosantilli__project-euler-solutions/ProjectEulerSolutions/Equiv/P33.lean#0.0` | 0.070 | 8.7 | 7.7, direct check | 7.6, direct check | failed |
+| `leanprover__LNSym/Tests/BranchTest.lean#10.0` | 0.011 | 0.020 | 0.030, direct check | 0.040, direct check | timeout |
+| `lean4/tests/elab/mergeSort.lean#4.0` | 0.020 | failed | 0.180, symbolic evaluation | 0.230, symbolic evaluation | failed |
+| `leanprover__LNSym/Tests/XZRTest.lean#19.0` | 0.020 | 0.012 | 0.040, direct check | 0.040, direct check | timeout |
+| `lean4/tests/elab/sint_conversions.lean#3.0` | 0.020 | failed | 0.220, symbolic evaluation | 0.210, symbolic evaluation | 9.7, C, root route |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#4.0` | 0.040 | failed | 26.9, symbolic evaluation | 25.1, symbolic evaluation | failed |
+| `aomussi__perfect-cuboid-lean/CuboidCurves/GeodesicSample.lean#0.0` | 9.5 | failed | failed | failed | failed |
+| `leanprover__LNSym/Tests/LDSTTest.lean#12.0` | 0.011 | 0.032 | 0.046, direct check | 0.051, direct check | failed |
+| `lean4/tests/elab/grind_spoly.lean#5.0` | 0.014 | failed | 0.590, symbolic evaluation | 0.690, symbolic evaluation | failed |
+| `lean4/tests/elab/array_isEqvAux.lean#2.0` | 0.020 | 0.010 | 0.060, rewriting | 0.060, rewriting | 19.9, C, root route |
+| `lean4/tests/elab/collectAxioms.lean#0.0` | 0.010 | 0.010 | 0.022, direct check | 0.030, direct check | 0.990, C, root route |
+| `leanprover__LNSym/Tests/BranchTest.lean#4.0` | 0.012 | 0.013 | 0.043, direct check | 0.040, direct check | timeout |
+| `lean4/tests/elab/grind_mon_order.lean#4.0` | 0.014 | failed | 0.090, symbolic evaluation | 0.120, symbolic evaluation | 99.9, C, root route |
+| `SNAPKITTYWEST__aes-formal/lean/ReversedRelativeState.lean#1.0` | 0.005 | 0.003 | 0.020, direct check | 0.010, direct check | 1.4, C, root route |
+| `V-Sekai__TOOL_cloth_dynamics/lean/Cloth/Avbd/AdjacencySpring.lean#0.0` | 0.020 | 0.040 | 0.050, direct check | 0.043, direct check | failed |
+| `noodlemind__pstack-plugin/plugins/pstack/upstream/pstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/NativeDecide.lean#0.0` | 0.010 | 0.010 | 0.030, direct check | 0.030, direct check | 1.1, C, root route |
+| `IT-Help-San-Diego__tetrasemaphore/proofs/attacks/a15_full_chain/TetrasemaphoreAlgebra.lean#0.0` | 0.012 | 0.017 | 0.060, rewriting | 0.061, rewriting | 51.4, C, root route |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/Decimal.lean#6.0` | 0.017 | failed | 3.9, symbolic evaluation | 4.1, symbolic evaluation | failed |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/Decimal.lean#3.0` | 0.014 | failed | 4.7, symbolic evaluation | 4.5, symbolic evaluation | failed |
+| `lean4/tests/elab/mergeSort.lean#1.0` | 0.020 | failed | 0.200, symbolic evaluation | 0.200, symbolic evaluation | failed |
+| `V-Sekai-fire__interactor-drape-guest/lean/Cloth/Avbd/AdjacencyKwise.lean#1.0` | 0.010 | 0.100 | 0.060, direct check | 0.060, direct check | failed |
+| `lean4/tests/elab/reduce1.lean#3.0` | 0.010 | 0.010 | 0.040, direct check | 0.030, direct check | 1.1, C, root route |
+| `lean4/tests/elab/grind_spoly.lean#6.0` | 0.012 | failed | 0.710, symbolic evaluation | 0.640, symbolic evaluation | failed |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/Decimal.lean#0.0` | 0.020 | failed | 4.3, symbolic evaluation | 3.6, symbolic evaluation | failed |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/CutAlgorithm.lean#38.0` | 0.011 | 0.030 | 0.075, direct check | 0.040, direct check | failed |
+| `lean4/tests/elab/mergeSort.lean#5.0` | 0.020 | failed | 0.290, symbolic evaluation | 0.210, symbolic evaluation | failed |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#2.0` | 0.062 | failed | failed | failed | failed |
+| `lean4/tests/elab/grind_spoly.lean#2.0` | 0.020 | failed | 0.680, symbolic evaluation | 0.670, symbolic evaluation | failed |
+| `sharmaeklavya2__lean-projects/BinPack/NextFit.lean#0.0` | 0.032 | 0.020 | 0.025, direct check | 0.031, direct check | failed |
+| `google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean#2.0` | 0.004 | 0.010 | 0.020, direct check | 0.018, direct check | failed |
+| `lean4/tests/elab/mergeSort.lean#3.0` | 0.020 | failed | 0.260, symbolic evaluation | 0.220, symbolic evaluation | failed |
+| `mathlib4/MathlibTest/Linter/TextBased.lean#0.30` | 0.011 | 131 | 165, direct check | 157, direct check | failed |
+| `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-008_nat_peano_bridge_boundary.lean#0.0` | 0.020 | 1.2 | 1.2, direct check | 1.0, direct check | failed |
+| `tacogips__raven/tests/adversarial/bridge/fixtures/PrivateNative.lean#0.0` | 0.020 | 0.011 | 0.040, direct check | 0.030, direct check | 2.3, C, run route |
+| `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#1.0` | 0.013 | 0.760 | 0.714, direct check | 0.552, direct check | failed |
+| `guoshaoyang-pku__lean-poincare/artifacts/worktrees/L4-C4-constant-curvature-rauch/negcontrol/NegativeControl.lean#0.0` | 0.020 | 0.020 | 0.020, direct check | 0.025, direct check | 1.2, C, root route |
+| `SurmountSystems__beastdb/beastdb/Engine.lean#27.0` | 0.010 | 0.011 | 0.022, direct check | 0.030, direct check | failed |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#0.0` | 0.020 | failed | 2.1, symbolic evaluation | 1.9, symbolic evaluation | failed |
+| `lean4/tests/elab/rangePolymorphic.lean#21.0` | 0.015 | failed | 0.075, symbolic evaluation | 0.050, symbolic evaluation | 113, C, root route |
+| `leanprover__LNSym/Tests/BranchTest.lean#3.0` | 0.010 | 0.020 | 0.050, direct check | 0.030, direct check | timeout |
+| `lean4/tests/elab/trivial_uint.lean#2.0` | 0.010 | 0.010 | 0.025, direct check | 0.032, direct check | 2.0, C, run route |
+| `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler2.lean#2.0` | 0.008 | 0.011 | 0.020, direct check | 0.020, direct check | 50.2, C, root route |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/14520871599-14581760000-two-values/graph_certificate.lean#0.0` | 5.6 | failed | timeout | failed | timeout |
+| `lean4/tests/elab/sint_conversions.lean#7.0` | 0.016 | failed | 0.220, symbolic evaluation | 0.230, symbolic evaluation | 9.6, C, root route |
+| `SurmountSystems__beastdb/beastdb/Engine.lean#17.0` | 0.020 | 0.013 | 0.027, direct check | 0.030, direct check | 148, C, root route |
+| `elliotglazer__busy-beaver/research-notes/nf-replication-20261119/NF_AxCount_194/lean/upstream/P196CarryFinite.lean#0.0` | 1.0 | memory | timeout | timeout | failed |
+| `mathlib4/MathlibTest/Linter/DeprecatedSyntax.lean#0.0` | 0.010 | 0.010 | 0.007, direct check | 0.007, direct check | 1.1, C, root route |
+| `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler2.lean#1.0` | 0.013 | 0.010 | 0.033, direct check | 0.050, direct check | 27.9, C, root route |
+| `lean4/tests/verif/Verif/runtime/RC.lean#2.0` | 0.012 | failed | failed | failed | failed |
+| `lean4/tests/elab/11773.lean#3.0` | 0.020 | 0.013 | 0.033, direct check | 0.031, direct check | 28.1, C, root route |
+| `SurmountSystems__beastdb/beastdb/Engine.lean#39.0` | 0.012 | 0.010 | 0.030, direct check | 0.030, direct check | failed |
+| `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P7.lean#1.0` | 0.005 | 0.070 | 0.079, direct check | 0.080, direct check | failed |
+| `lean4/tests/elab/array_isEqvAux.lean#1.0` | 0.022 | 0.010 | 0.050, direct check | 0.030, direct check | 17.5, C, root route |
+| `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P17.lean#0.0` | 0.010 | 0.010 | 0.030, direct check | 0.012, direct check | 70.1, C, root route |
+| `leanprover__LNSym/Tests/BranchTest.lean#7.0` | 0.020 | 0.010 | 0.050, direct check | 0.033, direct check | timeout |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/CutAlgorithm.lean#21.0` | 0.011 | failed | 1.1, symbolic evaluation | 1.2, symbolic evaluation | failed |
+| `tacogips__raven/tests/lean_negative/Reduce.lean#0.0` | 0.013 | 0.013 | 0.035, direct check | 0.024, direct check | 2.5, C, run route |
+| `lean4/tests/elab/issue7318.lean#6.0` | 0.012 | 0.010 | 0.040, direct check | 0.033, direct check | 1.2, C, root route |
+| `lean4/tests/elab/numChars.lean#1.0` | 0.010 | failed | 0.080, symbolic evaluation | 0.100, symbolic evaluation | failed |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/CutAlgorithm.lean#3.0` | 0.012 | failed | 0.690, symbolic evaluation | 0.770, symbolic evaluation | failed |
+| `lean4/tests/elab/sint_conversions.lean#12.0` | 0.030 | 0.012 | 0.030, direct check | 0.023, direct check | 3.1, C, run route |
+| `SurmountSystems__beastdb/beastdb/Engine.lean#20.0` | 0.013 | 0.014 | 0.028, direct check | 0.030, direct check | 92.7, C, root route |
+| `lean4/tests/elab/reduce1.lean#5.0` | 0.011 | 0.011 | 0.030, direct check | 0.020, direct check | 1.1, C, root route |
+| `leanprover__LNSym/Tests/BranchTest.lean#1.0` | 0.012 | 0.020 | 0.026, direct check | 0.034, direct check | timeout |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#1.0` | 0.040 | failed | 24.6, symbolic evaluation | 25.9, symbolic evaluation | failed |
+| `lean4/tests/elab/trivial_uint.lean#1.0` | 0.012 | 0.012 | 0.030, direct check | 0.020, direct check | 1.9, C, run route |
+| `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler2.lean#0.0` | 0.013 | 0.010 | 0.030, direct check | 0.030, direct check | failed |
+| `leanprover__LNSym/Arm/Insts/Common.lean#0.0` | 0.016 | 0.010 | 0.030, direct check | 0.031, direct check | 8.4, C, root route |
+| `leanprover__LNSym/Tests/SMovUMovTest.lean#1.0` | 0.020 | 0.021 | 0.039, direct check | 0.040, direct check | timeout |
+| `SurmountSystems__beastdb/beastdb/Engine.lean#8.0` | 0.020 | 0.020 | 0.019, direct check | 0.031, direct check | 21.8, C, root route |
+| `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_semantics/LN_NativeDecide.lean#4.0` | 19.0 | failed | timeout | timeout | failed |
+| `lean4/tests/elab/reduce1.lean#2.0` | 0.013 | 0.011 | 0.040, direct check | 0.020, direct check | 0.950, C, root route |
+| `V-Sekai__TOOL_cloth_dynamics/lean/Cloth/Avbd/Coloring.lean#2.0` | 0.011 | 0.120 | 0.103, direct check | 0.150, direct check | failed |
+| `lean4/tests/elab/ugetBorrowed.lean#0.0` | 0.020 | failed | 0.060, rewriting | 0.055, rewriting | 12.0, C, root route |
+| `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P33.lean#1.0` | 0.010 | 1.8 | 1.5, direct check | 2.0, direct check | failed |
+| `lean4/tests/verif/Verif/runtime/RC.lean#1.0` | 0.013 | failed | failed | failed | failed |
+| `spitters__catcrypt-compiler/CatCrypt/Crypto/SecureCompilation/VIR/Sha256DwordRoundWords.lean#1.0` | 0.010 | 0.030 | 0.040, direct check | 0.031, direct check | 190, C, root route |
+| `hardenedlinux__cedar-poo-spec/Tests/Gateway/OAuthPAR.lean#2.0` | 0.020 | 0.162 | 0.230, direct check | 0.171, direct check | failed |
+| `lean4/tests/elab/rangePolymorphic.lean#18.0` | 0.012 | failed | 0.054, symbolic evaluation | 0.120, symbolic evaluation | 88.5, C, root route |
+| `lean4/tests/elab/grind_spoly.lean#0.0` | 0.018 | failed | 0.780, symbolic evaluation | 0.600, symbolic evaluation | failed |
+| `leanprover__LNSym/Tests/SMovUMovTest.lean#4.0` | 0.020 | 0.020 | 0.050, direct check | 0.044, direct check | timeout |
+| `V-Sekai__TOOL_cloth_dynamics/lean/Cloth/Avbd/AdjacencySpring.lean#1.0` | 0.010 | 0.061 | 0.070, direct check | 0.110, direct check | failed |
+| `lean4/tests/verif/Verif/runtime/RC.lean#0.0` | 0.010 | failed | failed | failed | failed |
+| `lean4/tests/elab/utf8英語.lean#0.11` | 0.020 | 0.020 | 0.030, direct check | 0.026, direct check | 8.9, C, root route |
+| `lean4/tests/elab/decideNativePanic.lean#0.0` | 0.230 | 0.011 | 0.029, direct check | 0.024, direct check | failed |
+| `arr-research__arr-research.github.io/papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean#3.0` | 0.012 | 0.062 | 0.078, direct check | 0.073, direct check | failed |
+| `leanprover__LNSym/Tests/LDSTTest.lean#8.0` | 0.013 | 0.020 | 0.033, direct check | 0.040, direct check | failed |
+| `V-Sekai-fire__interactor-drape-guest/lean/Cloth/Avbd/Coloring.lean#1.0` | 0.010 | 0.100 | 0.100, direct check | 0.150, direct check | failed |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/Decimal.lean#2.0` | 0.020 | failed | 4.9, symbolic evaluation | 4.5, symbolic evaluation | failed |
+| `lean4/tests/elab/computedFields.lean#0.0` | 0.020 | 0.012 | 0.035, direct check | 0.032, direct check | 21.7, C, root route |
+| `csells__freecell-verified/Examples/Ms32000/Chunk09.lean#0.0` | 1.4 | failed | failed | failed | failed |
+| `MoonshotAI__TCSExam/tasks/construction/kissing-d13/solution/Basic.lean#0.0` | 0.010 | 0.200 | 0.373, direct check | 0.370, direct check | failed |
+| `V-Sekai__TOOL_cloth_dynamics/lean/Cloth/Avbd/AdjacencyKwise.lean#2.0` | 0.020 | 0.081 | 0.076, direct check | 0.106, direct check | failed |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#0.0` | 0.040 | failed | failed | failed | failed |
+| `mathlib4/MathlibTest/Linter/DeprecatedSyntax.lean#1.0` | 0.003 | 0.010 | 0.020, direct check | 0.013, direct check | 1.3, C, root route |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/Decimal.lean#1.0` | 0.020 | failed | 4.3, symbolic evaluation | 4.3, symbolic evaluation | failed |
+| `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#2.0` | 0.012 | 0.100 | 0.100, direct check | 0.130, direct check | failed |
+| `google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean#0.0` | 0.012 | 0.012 | 0.030, direct check | 0.060, direct check | failed |
+| `leanprover__LNSym/Tests/SMovUMovTest.lean#5.0` | 0.012 | 0.020 | 0.031, direct check | 0.050, direct check | timeout |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/4699111-4718592-parity-graph/rewired.lean#1.0` | 0.012 | failed | 64.2, symbolic evaluation | 69.2, symbolic evaluation | failed |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#5.0` | 0.013 | failed | 3.1, symbolic evaluation | 3.2, symbolic evaluation | failed |
+| `lean4/tests/elab/try_panic.lean#0.0` | 0.010 | 0.011 | 0.027, direct check | 0.030, direct check | 1.2, C, root route |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/CutAlgorithm.lean#9.0` | 0.020 | 0.020 | 0.040, direct check | 0.032, direct check | failed |
+| `mathlib4/MathlibTest/Linter/TextBased.lean#0.8` | 0.008 | 125 | 430, direct check | 162, direct check | failed |
+| `google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean#3.0` | 0.010 | 0.010 | 0.012, direct check | 0.014, direct check | failed |
+| `V-Sekai-fire__interactor-drape-guest/lean/Cloth/Avbd/Coloring.lean#0.0` | 0.011 | 0.040 | 0.060, direct check | 0.050, direct check | failed |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/CutAlgorithm.lean#15.0` | 0.011 | failed | 0.860, symbolic evaluation | 0.930, symbolic evaluation | failed |
+| `leanprover__LNSym/Tests/SMovUMovTest.lean#3.0` | 0.020 | 0.017 | 0.042, direct check | 0.050, direct check | timeout |
+| `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler2.lean#3.0` | 0.010 | 0.020 | 0.040, direct check | 0.050, direct check | 139, C, root route |
+| `leanprover__LNSym/Tests/XZRTest.lean#1.0` | 0.010 | 0.020 | 0.024, direct check | 0.034, direct check | timeout |
+| `leanprover__LNSym/Tests/SMovUMovTest.lean#2.0` | 0.010 | 0.020 | 0.037, direct check | 0.037, direct check | timeout |
+| `lean4/tests/elab/sint_conversions.lean#17.0` | 0.012 | failed | 0.380, symbolic evaluation | 0.340, symbolic evaluation | 9.7, C, root route |
+| `aomussi__perfect-cuboid-lean/CuboidCurves/CuspCounting.lean#2.0` | 31.6 | failed | failed | failed | failed |
+| `lean4/tests/verif/Verif/runtime/RC.lean#5.0` | 0.020 | failed | failed | failed | failed |
+| `elliotglazer__busy-beaver/research-notes/nf-replication-20261119/NF_AxCount_194/lean/src/P194MachineSourceBounds.lean#0.0` | 0.040 | 148 | 68.4, direct check | 145, direct check | failed |
+| `mathlib4/MathlibTest/Linter/DeprecatedSyntax.lean#3.0` | 0.003 | 0.020 | 0.010, direct check | 0.020, direct check | 1.3, C, root route |
+| `leanprover__LNSym/Tests/SMovUMovTest.lean#0.0` | 0.020 | 0.030 | 0.033, direct check | 0.050, direct check | timeout |
+| `V-Sekai__TOOL_cloth_dynamics/lean/Cloth/Avbd/AdjacencyKwise.lean#0.0` | 0.007 | 0.040 | 0.032, direct check | 0.050, direct check | failed |
+| `lean4/tests/elab/grind_spoly.lean#4.0` | 0.016 | failed | 0.590, symbolic evaluation | 0.600, symbolic evaluation | failed |
+| `leanprover__LNSym/Arm/Insts/Common.lean#2.0` | 0.010 | 0.020 | 0.035, direct check | 0.030, direct check | 16.9, C, root route |
+| `sharmaeklavya2__lean-projects/BinPack/NextFit.lean#1.0` | 0.030 | 0.013 | 0.020, direct check | 0.030, direct check | 469, C, root route |
+| `lean4/tests/elab/grind_mon_order.lean#6.0` | 0.014 | failed | 0.110, symbolic evaluation | 0.110, symbolic evaluation | 193, C, root route |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/CutAlgorithm.lean#42.0` | 0.012 | 0.012 | 0.034, direct check | 0.030, direct check | failed |
+| `V-Sekai-fire__interactor-drape-guest/lean/Cloth/Avbd/AdjacencyKwise.lean#2.0` | 0.020 | 0.070 | 0.130, direct check | 0.071, direct check | failed |
+| `lean4/tests/elab/decideNative.lean#1.0` | 0.020 | 0.012 | 0.023, direct check | 0.023, direct check | failed |
+| `lean4/tests/elab/sint_conversions.lean#13.0` | 0.011 | 0.010 | 0.050, direct check | 0.020, direct check | 2.9, C, run route |
+| `leanprover__LNSym/Tests/XZRTest.lean#18.0` | 0.020 | 0.021 | 0.040, direct check | 0.040, direct check | timeout |
+| `leanprover__LNSym/Tests/SHA2/SHA512ProgramTest.lean#0.0` | 0.360 | 74.2 | 61.9, direct check | 63.8, direct check | failed |
+| `lean4/tests/elab/issue7318.lean#2.0` | 0.010 | 0.010 | 0.028, direct check | 0.026, direct check | failed |
+| `lean4/tests/elab/mergeSort.lean#2.0` | 0.020 | failed | 0.210, symbolic evaluation | 0.230, symbolic evaluation | failed |
+| `leanprover__LNSym/Arm/Insts/Common.lean#1.0` | 0.020 | 0.012 | 0.030, direct check | 0.033, direct check | 14.3, C, root route |
+| `lean4/tests/elab/string_slice.lean#1.0` | 0.012 | failed | 0.280, rewriting | 0.280, rewriting | 15.4, C, root route |
+| `lean4/tests/elab/5818.lean#0.0` | 0.012 | 0.012 | 0.022, direct check | 0.035, direct check | 14.3, C, root route |
+| `google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/PerfectPower.lean#1.0` | 0.050 | 0.012 | 0.030, direct check | 0.020, direct check | failed |
+| `guoshaoyang-pku__lean-poincare/artifacts/worktrees/L1-C4-p5-hash-gate/negcontrol/NegativeControl.lean#0.0` | 0.014 | 0.012 | 0.040, direct check | 0.034, direct check | 1.4, C, root route |
+| `math-proof__lemma/Theorem/v1/Atlas/NumberTheoryI/code/GroupCounts/Part2.lean#0.0` | 6.0 | failed | timeout | timeout | failed |
+| `leanprover__LNSym/Specs/GCMV8.lean#0.0` | 0.012 | 0.072 | 0.067, direct check | 0.113, direct check | failed |
+| `arr-research__arr-research.github.io/papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean#1.0` | 0.012 | 0.011 | 0.043, rewriting | 0.050, rewriting | 66.9, C, root route |
+| `lean4/tests/elab/sint_conversions.lean#2.0` | 0.013 | 0.014 | 0.030, direct check | 0.030, direct check | 3.0, C, run route |
+| `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P17.lean#1.0` | 0.004 | 0.006 | 0.011, direct check | 0.020, direct check | 44.9, C, root route |
+| `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_semantics/LN_NativeDecide.lean#0.0` | 0.020 | 0.013 | 0.030, direct check | 0.030, direct check | 1.2, C, root route |
+| `SurmountSystems__beastdb/beastdb/Engine.lean#34.0` | 0.013 | 0.011 | 0.050, direct check | 0.020, direct check | 57.6, C, root route |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/14520871599-14581760000-two-values/graph_certificate.lean#1.0` | 5.6 | failed | timeout | timeout | failed |
+| `mathlib4/MathlibTest/Linter/DeprecatedSyntax.lean#2.0` | 0.004 | 0.010 | 0.007, direct check | 0.010, direct check | 1.3, C, root route |
+| `lean4/tests/elab/lean_nat_powmod.lean#1.0` | 0.011 | 0.020 | 0.021, direct check | 0.036, direct check | 7.6, C, root route |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#3.0` | 0.021 | failed | 19.6, symbolic evaluation | 19.6, symbolic evaluation | failed |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/CutAlgorithm.lean#34.0` | 0.021 | 0.013 | 0.052, rewriting | 0.052, rewriting | failed |
+| `Tialo__skills/tstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/NativeDecide.lean#0.0` | 0.010 | 0.013 | 0.026, direct check | 0.030, direct check | 1.2, C, root route |
+| `arr-research__arr-research.github.io/papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean#0.0` | 0.020 | 0.010 | 0.062, rewriting | 0.050, rewriting | 54.6, C, root route |
+| `spitters__catcrypt-compiler/CatCrypt/Crypto/SecureCompilation/VIR/DataDependentControlFlow.lean#0.0` | 0.010 | 0.020 | 0.040, direct check | 0.020, direct check | failed |
+| `google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean#1.0` | 0.010 | 0.010 | 0.020, direct check | 0.066, direct check | failed |
+| `lean4/tests/elab/rangePolymorphic.lean#3.0` | 0.015 | failed | 0.050, symbolic evaluation | 0.041, symbolic evaluation | 35.9, C, root route |
+| `google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/PerfectPower.lean#0.0` | 0.010 | 0.010 | 0.014, direct check | 0.030, direct check | failed |
+| `V-Sekai-fire__interactor-drape-guest/lean/Cloth/Avbd/AdjacencySpring.lean#1.0` | 0.013 | 0.060 | 0.070, direct check | 0.074, direct check | failed |
+| `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler0.lean#0.0` | 0.010 | 0.020 | 0.032, direct check | 0.030, direct check | failed |
+| `arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#2.0` | 0.010 | 0.385 | 0.590, direct check | 0.350, direct check | failed |
+| `leanprover__LNSym/Tests/XZRTest.lean#2.0` | 0.020 | 0.020 | 0.040, direct check | 0.040, direct check | timeout |
+| `lean4/tests/elab/grind_mon_order.lean#5.0` | 0.008 | failed | 0.140, symbolic evaluation | 0.110, symbolic evaluation | 182, C, root route |
+| `arr-research__arr-research.github.io/papers/2026/10/4C/ARR-2026-4CFDWEQNKA9F69BX/versions/v2/supplement/Green22.lean#3.0` | 0.392 | 148 | 202, direct check | 191, direct check | failed |
+| `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P33.lean#0.0` | 0.012 | 1.9 | 1.9, rewriting | 1.8, rewriting | failed |
+| `lean4/tests/elab/array_isEqvAux.lean#8.0` | 0.025 | 0.012 | 0.031, direct check | 0.021, direct check | 14.6, C, root route |
+| `lean4/tests/elab/sint_conversions.lean#19.0` | 0.040 | failed | 0.340, symbolic evaluation | 0.260, symbolic evaluation | 12.1, C, root route |
+| `lean4/tests/elab/16205.lean#1.0` | 0.012 | 0.010 | 0.030, direct check | 0.030, direct check | failed |
+| `V-Sekai-fire__interactor-drape-guest/lean/Cloth/Avbd/AdjacencySpring.lean#0.0` | 0.013 | 0.040 | 0.054, direct check | 0.050, direct check | failed |
+| `lean4/tests/elab/utf8英語.lean#0.7` | 0.014 | 0.020 | 0.040, direct check | 0.032, direct check | 10.1, C, root route |
+| `V-Sekai__TOOL_cloth_dynamics/lean/Cloth/Avbd/Coloring.lean#0.0` | 0.011 | 0.040 | 0.060, direct check | 0.050, direct check | failed |
+| `hardenedlinux__cedar-poo-spec/Tests/Gateway/OAuthPAR.lean#3.0` | 0.024 | 0.185 | 0.186, direct check | 0.200, direct check | failed |
+| `aomussi__perfect-cuboid-lean/CuboidCurves/CuspCounting.lean#0.0` | 25.6 | failed | failed | failed | failed |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#2.0` | 0.012 | failed | 1.3, symbolic evaluation | 1.4, symbolic evaluation | failed |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/Decimal.lean#7.0` | 0.012 | failed | 4.7, symbolic evaluation | 4.6, symbolic evaluation | failed |
+| `lean4/tests/verif/Verif/runtime/RC.lean#6.0` | 0.020 | 0.011 | 0.021, direct check | 0.040, direct check | 9.0, C, root route |
+| `leanprover__LNSym/Arm/Insts/Common.lean#3.0` | 0.030 | 0.020 | 0.041, direct check | 0.036, direct check | 24.6, C, root route |
+| `lean4/tests/elab/string_slice.lean#0.0` | 0.012 | failed | 0.170, rewriting | 0.200, rewriting | 6.1, C, root route |
+| `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#0.0` | 0.020 | 0.200 | 0.167, direct check | 0.210, direct check | failed |
+| `lean4/tests/elab/rangePolymorphic.lean#42.0` | 0.016 | failed | 0.150, symbolic evaluation | 0.180, symbolic evaluation | 60.5, C, root route |
+| `leanprover__LNSym/Tests/SHA2/SHA512ProgramTest.lean#3.0` | 0.014 | 2.2 | 1.4, direct check | 1.6, direct check | failed |
+| `leanprover__LNSym/Tests/LDSTTest.lean#3.0` | 0.010 | 0.030 | 0.050, direct check | 0.048, direct check | failed |
+| `lean4/tests/elab/utf8英語.lean#0.13` | 0.010 | 0.010 | 0.031, direct check | 0.030, direct check | 7.9, C, root route |
+| `ChurilovMaksim__BGS/formalization/Bgs/MidpointHolonomyGuard.lean#0.0` | 0.030 | 0.040 | 0.050, direct check | 0.039, direct check | failed |
+| `lean4/tests/elab/trivial_uint.lean#3.0` | 0.020 | 0.020 | 0.021, direct check | 0.040, direct check | 1.8, C, run route |
+| `lean4/tests/elab/numChars.lean#0.0` | 0.020 | failed | 0.110, symbolic evaluation | 0.120, symbolic evaluation | failed |
+| `leanprover__LNSym/Tests/LDSTTest.lean#11.0` | 0.016 | 0.031 | 0.050, direct check | 0.043, direct check | failed |
+| `lean4/tests/elab/issue7318.lean#4.0` | 0.012 | 0.010 | 0.030, direct check | 0.029, direct check | 1.2, C, root route |
+| `IT-Help-San-Diego__tetrasemaphore/proofs/attacks/a5_macro_decide_native/TetrasemaphoreAlgebra.lean#0.0` | 0.020 | 0.013 | 0.052, rewriting | 0.050, rewriting | 53.2, C, root route |
+| `leanprover__LNSym/Tactics/PruneUpdatesLogic.lean#0.0` | 0.011 | failed | 0.400, symbolic evaluation | 0.370, symbolic evaluation | 225, C, root route |
+| `V-Sekai-fire__interactor-drape-guest/lean/Cloth/Avbd/AdjacencyKwise.lean#0.0` | 0.010 | 0.040 | 0.054, direct check | 0.051, direct check | failed |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/Decimal.lean#4.0` | 0.011 | failed | 3.6, symbolic evaluation | 4.2, symbolic evaluation | failed |
+| `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler1.lean#1.0` | 0.010 | 0.030 | 0.030, direct check | 0.040, direct check | failed |
+| `V-Sekai__TOOL_cloth_dynamics/lean/Cloth/Avbd/Coloring.lean#1.0` | 0.010 | 0.095 | 0.150, direct check | 0.094, direct check | failed |
+| `lean4/tests/elab/array_isEqvAux.lean#5.0` | 0.020 | 0.013 | 0.033, direct check | 0.040, direct check | 19.8, C, root route |
+| `leanprover__LNSym/Tests/LDSTTest.lean#5.0` | 0.018 | 0.025 | 0.040, direct check | 0.027, direct check | failed |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/HarmonicSolve.lean#2.0` | 0.020 | failed | 17.9, symbolic evaluation | 16.0, symbolic evaluation | failed |
+| `lean4/tests/elab/specbug.lean#0.0` | 0.013 | 0.012 | 0.020, direct check | 0.020, direct check | failed |
+| `lean4/tests/elab/trivial_uint.lean#4.0` | 0.020 | failed | 0.140, symbolic evaluation | 0.170, symbolic evaluation | 2.5, C, root route |
+| `lean4/tests/elab/grind_spoly.lean#8.0` | 0.020 | failed | 0.780, symbolic evaluation | 0.680, symbolic evaluation | failed |
+| `leanprover__LNSym/Tests/SHA2/SHA512ProgramTest.lean#2.0` | 0.310 | 77.2 | 62.1, direct check | 125, direct check | failed |
+| `hardenedlinux__cedar-poo-spec/Tests/Gateway/OAuthPAR.lean#1.0` | 0.014 | 0.090 | 0.093, direct check | 0.085, direct check | failed |
+| `noodlemind__pstack-plugin/plugins/pstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/NativeDecide.lean#0.0` | 0.014 | 0.012 | 0.036, direct check | 0.033, direct check | 1.1, C, root route |
+| `lean4/tests/elab/grind_mon_order.lean#2.0` | 0.008 | failed | 0.110, symbolic evaluation | 0.090, symbolic evaluation | 89.7, C, root route |
+| `cirosantilli__project-euler-solutions/ProjectEulerSolutions/P17.lean#2.0` | 0.005 | 0.008 | 0.020, direct check | 0.016, direct check | 37.8, C, root route |
+| `lean4/tests/verif/Verif/runtime/RC.lean#3.0` | 0.020 | failed | 0.080, symbolic evaluation | 0.080, symbolic evaluation | failed |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#4.0` | 0.020 | failed | 5.1, symbolic evaluation | 4.8, symbolic evaluation | failed |
+| `lean4/tests/elab/string_slice.lean#2.0` | 0.012 | failed | 0.310, rewriting | 0.320, rewriting | 27.4, C, root route |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#1.0` | 0.020 | failed | 1.0, symbolic evaluation | 1.3, symbolic evaluation | failed |
+| `leanprover__LNSym/Tests/SHA2/SHA512ProgramTest.lean#1.0` | 0.325 | 26.8 | 19.1, direct check | 16.8, direct check | failed |
+| `lean4/tests/elab/11773.lean#1.0` | 0.021 | 0.016 | 0.040, direct check | 0.028, direct check | 17.0, C, root route |
+| `V-Sekai-archive__interactor-tool-godot-curvenet/lean/Curvenet/CutAlgorithm.lean#28.0` | 0.008 | failed | 0.440, symbolic evaluation | 0.430, symbolic evaluation | failed |
+| `lean4/tests/elab/foldlUnsafe_bug.lean#2.0` | 0.020 | 0.014 | 0.030, direct check | 0.037, direct check | 17.7, C, root route |
+| `cedar-policy__cedar-spec/cedar-lean/UnitTest/IPAddr.lean#6.0` | 0.014 | failed | 1.8, symbolic evaluation | 1.8, symbolic evaluation | failed |
+| `leanprover__LNSym/Tests/BranchTest.lean#2.0` | 0.013 | 0.010 | 0.030, direct check | 0.030, direct check | timeout |
+| `leanprover__LNSym/Tests/XZRTest.lean#16.0` | 0.008 | 0.020 | 0.030, direct check | 0.040, direct check | timeout |
+| `lean4/tests/elab/issue7318.lean#0.0` | 0.011 | 0.006 | 0.040, direct check | 0.040, direct check | failed |
+| `leanprover__LNSym/Tests/LDSTTest.lean#7.0` | 0.010 | 0.025 | 0.040, direct check | 0.060, direct check | failed |
+| `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_semantics/LN_NativeDecide.lean#3.0` | 0.010 | 0.010 | 0.040, direct check | 0.040, direct check | 1.0, C, root route |
+| `O6lvl4__lean-lang-sandbox/LeanLangSandbox/ProjectEuler1.lean#3.0` | 0.011 | 0.010 | 0.025, direct check | 0.030, direct check | 20.3, C, root route |
+| `lecopivo__NumLean/NumLean/Interfaces/MachinePrecision.lean#0.0` | 0.020 | 0.035 | 0.070, direct check | 0.050, direct check | failed |
+| `arr-research__arr-research.github.io/papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean#2.0` | 0.010 | 0.047 | 0.090, direct check | 0.080, direct check | failed |
+| `elliotglazer__busy-beaver/research-notes/nf-replication-20261119/NF_AxCount_194/lean/upstream/P196MachineSourceBounds.lean#0.0` | 0.021 | 144 | 111, direct check | 144, direct check | failed |
+| `lean4/tests/elab/mergeSort.lean#0.0` | 0.011 | failed | 0.190, symbolic evaluation | 0.220, symbolic evaluation | failed |
+| `sergei-shteiner__differential-symmetric-max-tsp/upper-bound/14520871599-14581760000-two-values/graph_certificate.lean#2.0` | 5.7 | failed | timeout | failed | failed |
+| `arr-research__arr-research.github.io/papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean#5.0` | 0.011 | 0.012 | 0.036, direct check | 0.040, direct check | 56.7, C, root route |
+| `qqq-wisc__tzap/lean/TzapLean/GF128.lean#0.0` | 0.010 | 0.010 | 0.030, direct check | 0.030, direct check | 12.9, C, root route |
+| `lean4/tests/elab/slice.lean#0.0` | 0.031 | failed | 0.090, symbolic evaluation | 0.100, symbolic evaluation | 33.1, C, root route |
+| `google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/Squarefree.lean#5.0` | 0.010 | 0.011 | 0.020, direct check | 0.020, direct check | failed |
+| `plasma-ai__erdos/lean/scripts/selftest/native_decide_admitted.lean#0.0` | 0.012 | 0.010 | 0.024, direct check | 0.024, direct check | 1.1, C, root route |
+| `google-deepmind__formal-conjectures/FormalConjecturesForMathlib/Data/Nat/PerfectPower.lean#2.0` | 0.007 | 0.010 | 0.020, direct check | 0.020, direct check | failed |
+| `lean4/tests/verif/Verif/runtime/RC.lean#4.0` | 0.020 | failed | failed | failed | failed |
+| `Brahmastra-Labs__logicaffeine/crates/logicaffeine_tests/tests/fixtures/lean_semantics/LN_NativeDecide.lean#2.0` | 0.010 | 0.011 | 0.032, direct check | 0.023, direct check | 0.960, C, root route |
+| `ChurilovMaksim__BGS/formalization/Bgs/MagneticTraceSmall.lean#0.0` | 0.120 | 38.3 | 23.4, direct check | 24.2, direct check | failed |
+| `leanprover__LNSym/Tests/XZRTest.lean#11.0` | 0.011 | 0.022 | 0.032, direct check | 0.045, direct check | timeout |
+| `leanprover__LNSym/Tests/LDSTTest.lean#13.0` | 0.020 | 0.057 | 0.121, direct check | 0.130, direct check | failed |
+| `controls/rangePolymorphic:100` | 0.020 | failed | 0.050, symbolic evaluation | 0.060, symbolic evaluation | 76.0, C, root route |
+| `controls/rangePolymorphic:101` | 0.020 | failed | 0.090, symbolic evaluation | 0.060, symbolic evaluation | 87.9, C, root route |
+| `controls/rangePolymorphic:107` | 0.020 | failed | 0.050, symbolic evaluation | 0.090, symbolic evaluation | 66.0, C, root route |
+| `controls/rangePolymorphic:108` | 0.020 | failed | 0.054, symbolic evaluation | 0.050, symbolic evaluation | 33.1, C, root route |
+| `controls/rangePolymorphic:109` | 0.030 | failed | 0.070, symbolic evaluation | 0.050, symbolic evaluation | 74.8, C, root route |
+| `controls/rangePolymorphic:110` | 0.030 | failed | 0.080, symbolic evaluation | 0.080, symbolic evaluation | 96.3, C, root route |
+| `controls/rangePolymorphic:111` | 0.021 | failed | 0.050, symbolic evaluation | 0.070, symbolic evaluation | 64.9, C, root route |
+| `controls/rangePolymorphic:112` | 0.021 | failed | 0.050, symbolic evaluation | 0.060, symbolic evaluation | 51.5, C, root route |
+| `controls/rangePolymorphic:113` | 0.020 | failed | 0.060, rewriting | 0.050, rewriting | 1.0, C, root route |
+| `controls/rangePolymorphic:115` | 0.020 | failed | 0.070, symbolic evaluation | 0.060, symbolic evaluation | 66.9, C, root route |
+| `controls/rangePolymorphic:116` | 0.015 | failed | 0.042, symbolic evaluation | 0.037, symbolic evaluation | 33.0, C, root route |
+| `controls/rangePolymorphic:117` | 0.022 | failed | 0.070, symbolic evaluation | 0.070, symbolic evaluation | 78.8, C, root route |
+| `controls/rangePolymorphic:118` | 0.030 | failed | 0.130, symbolic evaluation | 0.140, symbolic evaluation | 79.3, C, root route |
+| `controls/rangePolymorphic:119` | 0.020 | failed | 0.060, symbolic evaluation | 0.055, symbolic evaluation | 67.6, C, root route |
+| `controls/rangePolymorphic:120` | 0.020 | failed | 0.040, symbolic evaluation | 0.060, symbolic evaluation | 78.3, C, root route |
+| `controls/rangePolymorphic:121` | 0.054 | failed | 0.050, rewriting | 0.070, rewriting | 1.2, C, root route |
+| `controls/rangePolymorphic:123` | 0.020 | failed | 0.060, symbolic evaluation | 0.080, symbolic evaluation | 78.1, C, root route |
+| `controls/rangePolymorphic:124` | 0.014 | failed | 0.046, symbolic evaluation | 0.050, symbolic evaluation | 35.8, C, root route |
+| `controls/rangePolymorphic:125` | 0.021 | failed | 0.060, symbolic evaluation | 0.080, symbolic evaluation | 90.2, C, root route |
+| `controls/rangePolymorphic:126` | 0.023 | failed | 0.130, symbolic evaluation | 0.140, symbolic evaluation | 92.4, C, root route |
+| `controls/rangePolymorphic:127` | 0.020 | failed | 0.070, symbolic evaluation | 0.080, symbolic evaluation | 79.3, C, root route |
+| `controls/rangePolymorphic:128` | 0.022 | failed | 0.060, symbolic evaluation | 0.060, symbolic evaluation | 108, C, root route |
+| `controls/rangePolymorphic:129` | 0.013 | 0.011 | 0.040, direct check | 0.033, direct check | 1.2, C, root route |
+| `controls/rangePolymorphic:131` | 0.020 | failed | 0.052, symbolic evaluation | 0.060, symbolic evaluation | 71.6, C, root route |
+| `controls/rangePolymorphic:132` | 0.022 | failed | 0.050, symbolic evaluation | 0.050, symbolic evaluation | 37.9, C, root route |
+| `controls/rangePolymorphic:133` | 0.022 | failed | 0.090, symbolic evaluation | 0.080, symbolic evaluation | 85.8, C, root route |
+| `controls/rangePolymorphic:134` | 0.016 | failed | 0.140, symbolic evaluation | 0.120, symbolic evaluation | 90.3, C, root route |
+| `controls/rangePolymorphic:135` | 0.020 | failed | 0.055, symbolic evaluation | 0.060, symbolic evaluation | 77.9, C, root route |
+| `controls/rangePolymorphic:136` | 0.030 | failed | 0.070, symbolic evaluation | 0.070, symbolic evaluation | 146, C, root route |
+| `controls/rangePolymorphic:137` | 0.015 | 0.020 | 0.031, direct check | 0.024, direct check | 1.2, C, root route |
+| `controls/rangePolymorphic:139` | 0.020 | failed | 0.250, symbolic evaluation | 0.230, symbolic evaluation | 44.2, C, root route |
+| `controls/rangePolymorphic:140` | 0.022 | failed | 0.170, symbolic evaluation | 0.220, symbolic evaluation | 16.9, C, root route |
+| `controls/rangePolymorphic:141` | 0.030 | failed | 0.250, symbolic evaluation | 0.240, symbolic evaluation | 52.5, C, root route |
+| `controls/rangePolymorphic:142` | 0.024 | failed | 0.300, symbolic evaluation | 0.340, symbolic evaluation | 54.2, C, root route |
+| `controls/rangePolymorphic:143` | 0.022 | failed | 0.250, symbolic evaluation | 0.220, symbolic evaluation | 45.0, C, root route |
+| `controls/rangePolymorphic:146` | 0.020 | failed | 0.100, symbolic evaluation | 0.110, symbolic evaluation | 8.8, C, root route |
+| `controls/rangePolymorphic:152` | 0.030 | failed | 0.230, symbolic evaluation | 0.210, symbolic evaluation | 73.8, C, root route |
+| `controls/rangePolymorphic:153` | 0.020 | failed | 0.150, symbolic evaluation | 0.170, symbolic evaluation | 98.1, C, root route |
+| `controls/rangePolymorphic:154` | 0.030 | failed | 0.220, symbolic evaluation | 0.200, symbolic evaluation | 86.0, C, root route |
+| `controls/rangePolymorphic:155` | 0.024 | failed | 0.170, symbolic evaluation | 0.190, symbolic evaluation | 117, C, root route |
+| `controls/rangePolymorphic:156` | 0.030 | failed | 0.072, symbolic evaluation | 0.082, symbolic evaluation | 37.8, C, root route |
+| `controls/rangePolymorphic:157` | 0.030 | failed | 0.160, symbolic evaluation | 0.150, symbolic evaluation | 66.0, C, root route |
+| `controls/rangePolymorphic:158` | 0.015 | failed | 0.100, symbolic evaluation | 0.090, symbolic evaluation | 53.7, C, root route |
+| `controls/rangePolymorphic:159` | 0.020 | failed | 0.090, rewriting | 0.102, rewriting | 18.6, C, root route |
+| `controls/rangePolymorphic:161` | 0.030 | failed | 0.160, symbolic evaluation | 0.160, symbolic evaluation | 74.8, C, root route |
+| `controls/rangePolymorphic:162` | 0.026 | failed | 0.190, symbolic evaluation | 0.170, symbolic evaluation | 96.4, C, root route |
+| `controls/rangePolymorphic:163` | 0.020 | failed | 0.160, symbolic evaluation | 0.170, symbolic evaluation | 91.1, C, root route |
+| `controls/rangePolymorphic:164` | 0.026 | failed | 0.180, symbolic evaluation | 0.180, symbolic evaluation | 88.3, C, root route |
+| `controls/rangePolymorphic:165` | 0.027 | failed | 0.097, symbolic evaluation | 0.092, symbolic evaluation | 61.4, C, root route |
+| `controls/rangePolymorphic:166` | 0.030 | failed | 0.140, symbolic evaluation | 0.160, symbolic evaluation | 63.2, C, root route |
+| `controls/rangePolymorphic:167` | 0.018 | failed | 0.100, symbolic evaluation | 0.100, symbolic evaluation | 25.9, C, root route |
+| `controls/rangePolymorphic:168` | 0.020 | 0.015 | 0.024, direct check | 0.040, direct check | 20.8, C, root route |
+| `controls/rangePolymorphic:170` | 0.022 | failed | 0.190, symbolic evaluation | 0.180, symbolic evaluation | 80.1, C, root route |
+| `controls/rangePolymorphic:171` | 0.030 | failed | 0.160, symbolic evaluation | 0.180, symbolic evaluation | 102, C, root route |
+| `controls/rangePolymorphic:172` | 0.030 | failed | 0.150, symbolic evaluation | 0.180, symbolic evaluation | 87.5, C, root route |
+| `controls/rangePolymorphic:173` | 0.025 | failed | 0.210, symbolic evaluation | 0.180, symbolic evaluation | 88.4, C, root route |
+| `controls/rangePolymorphic:174` | 0.030 | failed | 0.100, symbolic evaluation | 0.110, symbolic evaluation | 99.0, C, root route |
+| `controls/rangePolymorphic:175` | 0.030 | failed | 0.180, symbolic evaluation | 0.160, symbolic evaluation | 68.7, C, root route |
+| `controls/rangePolymorphic:176` | 0.022 | failed | 0.086, symbolic evaluation | 0.080, symbolic evaluation | 26.0, C, root route |
+| `controls/rangePolymorphic:177` | 0.020 | 0.010 | 0.030, direct check | 0.040, direct check | 23.5, C, root route |
+| `controls/rangePolymorphic:179` | 0.020 | failed | 0.180, symbolic evaluation | 0.180, symbolic evaluation | 77.0, C, root route |
+| `controls/rangePolymorphic:180` | 0.024 | failed | 0.190, symbolic evaluation | 0.190, symbolic evaluation | 113, C, root route |
+| `controls/rangePolymorphic:181` | 0.026 | failed | 0.150, symbolic evaluation | 0.180, symbolic evaluation | 90.7, C, root route |
+| `controls/rangePolymorphic:182` | 0.023 | failed | 0.180, symbolic evaluation | 0.170, symbolic evaluation | 90.7, C, root route |
+| `controls/rangePolymorphic:183` | 0.023 | failed | 0.080, symbolic evaluation | 0.100, symbolic evaluation | 128, C, root route |
+| `controls/rangePolymorphic:184` | 0.021 | failed | 0.170, symbolic evaluation | 0.180, symbolic evaluation | 63.5, C, root route |
+| `controls/rangePolymorphic:185` | 0.020 | failed | 0.091, symbolic evaluation | 0.110, symbolic evaluation | 29.1, C, root route |
+| `controls/rangePolymorphic:186` | 0.020 | 0.014 | 0.032, direct check | 0.032, direct check | 22.8, C, root route |
+| `controls/rangePolymorphic:188` | 0.021 | failed | 0.470, symbolic evaluation | 0.480, symbolic evaluation | 86.0, C, root route |
+| `controls/rangePolymorphic:189` | 0.030 | failed | 0.600, symbolic evaluation | 0.620, symbolic evaluation | 170, C, root route |
+| `controls/rangePolymorphic:190` | 0.025 | failed | 0.540, symbolic evaluation | 0.530, symbolic evaluation | 116, C, root route |
+| `controls/rangePolymorphic:191` | 0.030 | failed | 0.630, symbolic evaluation | 0.550, symbolic evaluation | 118, C, root route |
+| `controls/rangePolymorphic:192` | 0.024 | failed | 0.650, symbolic evaluation | 0.540, symbolic evaluation | 59.4, C, root route |
+| `controls/rangePolymorphic:193` | 0.030 | failed | 0.450, symbolic evaluation | 0.440, symbolic evaluation | 47.9, C, root route |
+| `controls/rangePolymorphic:194` | 0.020 | failed | 0.290, symbolic evaluation | 0.310, symbolic evaluation | 26.8, C, root route |
+| `controls/sint_conversions:1` | 0.010 | 0.015 | 0.024, direct check | 0.040, direct check | 2.7, C, run route |
+| `controls/sint_conversions:3` | 0.011 | 0.014 | 0.040, direct check | 0.030, direct check | 2.7, C, run route |
+| `controls/sint_conversions:5` | 0.022 | 0.010 | 0.022, direct check | 0.026, direct check | 3.0, C, run route |
+| `controls/sint_conversions:7` | 0.010 | failed | 0.210, symbolic evaluation | 0.310, symbolic evaluation | 9.8, C, root route |
+| `controls/sint_conversions:11` | 0.014 | 0.011 | 0.040, direct check | 0.024, direct check | 2.9, C, run route |
+| `controls/sint_conversions:13` | 0.020 | 0.020 | 0.040, direct check | 0.040, direct check | 3.0, C, run route |
+| `controls/sint_conversions:15` | 0.010 | 0.010 | 0.034, direct check | 0.033, direct check | 2.9, C, run route |
+| `controls/sint_conversions:17` | 0.010 | failed | 0.230, symbolic evaluation | 0.220, symbolic evaluation | 9.6, C, root route |
+| `controls/sint_conversions:21` | 0.009 | 0.011 | 0.034, direct check | 0.040, direct check | 3.0, C, run route |
+| `controls/sint_conversions:23` | 0.010 | 0.020 | 0.020, direct check | 0.030, direct check | 3.0, C, run route |
+| `controls/sint_conversions:25` | 0.010 | 0.011 | 0.030, direct check | 0.040, direct check | 2.8, C, run route |
+| `controls/sint_conversions:27` | 0.012 | failed | 0.120, symbolic evaluation | 0.150, symbolic evaluation | 8.9, C, root route |
+| `controls/sint_conversions:30` | 0.020 | 0.012 | 0.040, direct check | 0.030, direct check | 2.9, C, run route |
+| `controls/sint_conversions:32` | 0.015 | 0.020 | 0.030, direct check | 0.030, direct check | 2.8, C, run route |
+| `controls/sint_conversions:34` | 0.013 | 0.020 | 0.025, direct check | 0.040, direct check | 3.0, C, run route |
+| `controls/sint_conversions:36` | 0.020 | failed | 0.290, symbolic evaluation | 0.230, symbolic evaluation | 12.1, C, root route |
+| `controls/sint_conversions:40` | 0.020 | failed | 0.380, symbolic evaluation | 0.290, symbolic evaluation | 10.7, C, root route |
+| `controls/sint_conversions:43` | 0.010 | failed | 0.320, symbolic evaluation | 0.280, symbolic evaluation | 11.0, C, root route |
+| `controls/sint_conversions:46` | 0.020 | failed | 0.270, symbolic evaluation | 0.290, symbolic evaluation | 9.9, C, root route |
+| `controls/sint_conversions:49` | 0.020 | failed | 0.380, symbolic evaluation | 0.340, symbolic evaluation | 11.1, C, root route |
+| `controls/array_isEqvAux:20` | 0.041 | failed | 0.040, rewriting | 0.037, rewriting | 1.0, C, root route |
+| `controls/array_isEqvAux:30` | 0.022 | 0.020 | 0.043, direct check | 0.040, direct check | 16.8, C, root route |
+| `controls/array_isEqvAux:33` | 0.020 | 0.011 | 0.065, rewriting | 0.055, rewriting | 20.3, C, root route |
+| `controls/array_isEqvAux:36` | 0.020 | 0.020 | 0.021, direct check | 0.030, direct check | 13.5, C, root route |
+| `controls/array_isEqvAux:39` | 0.017 | 0.011 | 0.023, direct check | 0.030, direct check | 20.6, C, root route |
+| `controls/array_isEqvAux:42` | 0.011 | 0.020 | 0.040, direct check | 0.036, direct check | 20.0, C, root route |
+| `controls/array_isEqvAux:45` | 0.017 | 0.020 | 0.060, direct check | 0.060, direct check | 16.0, C, root route |
+| `controls/array_isEqvAux:48` | 0.020 | 0.020 | 0.056, direct check | 0.062, direct check | 20.7, C, root route |
+| `controls/array_isEqvAux:51` | 0.020 | 0.013 | 0.039, direct check | 0.024, direct check | 14.6, C, root route |
+| `controls/array_isEqvAux:54` | 0.025 | 0.013 | 0.044, direct check | 0.050, direct check | 24.9, C, root route |
+| `controls/array_isEqvAux:57` | 0.014 | 0.014 | 0.032, direct check | 0.042, direct check | 17.1, C, root route |
+| `controls/trivial_uint:18` | 0.012 | 0.010 | 0.020, direct check | 0.040, direct check | 2.0, C, run route |
+| `controls/trivial_uint:20` | 0.011 | 0.016 | 0.030, direct check | 0.028, direct check | 1.8, C, run route |
+| `controls/trivial_uint:22` | 0.014 | 0.010 | 0.037, direct check | 0.028, direct check | 2.1, C, run route |
+| `controls/trivial_uint:24` | 0.015 | 0.010 | 0.032, direct check | 0.040, direct check | 1.9, C, run route |
+| `controls/trivial_uint:29` | 0.010 | failed | 0.200, symbolic evaluation | 0.180, symbolic evaluation | 2.4, C, root route |
+| `controls/string_slice:267` | 0.011 | failed | 0.190, rewriting | 0.180, rewriting | 6.4, C, root route |
+| `controls/string_slice:268` | 0.020 | failed | 0.300, rewriting | 0.310, rewriting | 14.6, C, root route |
+| `controls/string_slice:269` | 0.017 | failed | 0.360, rewriting | 0.310, rewriting | 27.6, C, root route |
+| `controls/11773:15` | 0.021 | 0.015 | 0.023, direct check | 0.026, direct check | 16.3, C, root route |
+| `controls/11773:29` | 0.020 | 0.010 | 0.041, direct check | 0.032, direct check | 26.2, C, root route |

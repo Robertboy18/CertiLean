@@ -383,7 +383,7 @@ end CertiLean
 
 This module layers semantic simulation and recursive-entry transport over the
 compiler-only `EmittedCodeLowering` certificate defined in
-`CodeDecomposition`.
+`ToClight/Code.lean`.
 -/
 
 namespace CertiLean.EmitC.Simulation

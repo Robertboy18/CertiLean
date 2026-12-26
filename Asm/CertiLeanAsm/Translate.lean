@@ -15,7 +15,7 @@ Total, structurally recursive functions from the Clight syntax of CertiLean
 CompCert4Lean (a port of CompCert 3.17), constructor for constructor.
 The functions are defined for all programs. Each is structurally recursive or not recursive, so
 the kernel can evaluate it; the check at the end evaluates `program` on a program with a composite
-(`CertiLean.Answer` evaluates it on `int main(void) { return 42; }`).
+(`CertiLeanAsm.Answer` evaluates it on `int main(void) { return 42; }`).
 Only definitions are given; no simulation is proved here.
 
 Representation:

@@ -29,7 +29,7 @@ For all agreeing memories, at every block, offset, chunk and permission:
 At every memory of ours, `rangePermission` is `hasPermission` at every offset of the range
 (`rangePermission_iff`).
 
-Stores, allocation and freeing are in `CertiLean.Memory.Store`.
+Stores, allocation and freeing are in `CertiLeanAsm.Memory.Store`.
 -/
 
 namespace CertiLean.Memory

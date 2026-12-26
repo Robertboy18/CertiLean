@@ -1225,13 +1225,15 @@ theorem CalleeEntryReady.contractCallRefinesAt_linked (ready : input.CalleeEntry
     · simp only [MpzGhost.ofHeap, mapped, ↓reduceDIte] at read
       cases read
 
-/-- A definition of the lowered file at `identifier` is a definition of the program, for example
+/-- A definition of the lowered file at `identifier` that no other file of a program replaces
+(`Kept`) is a definition of the program, for example
 the `lean_nat_big_*` runtime function and the compare function of a comparison
 (`Contract.NatComparison.Slice`), which certify finds by `List.lookup`. -/
 theorem lowered_mem {identifier : Clight.Ident} {definition : Clight.GlobDef}
-    (lookup : input.evaluation.lowered.definitions.lookup identifier = some definition) :
+    (lookup : input.evaluation.lowered.definitions.lookup identifier = some definition)
+    (kept : Kept (identifier, definition)) :
     (identifier, definition) ∈ input.program.input.definitions :=
-  input.mem_program (mem_of_lookup lookup)
+  input.mem_program (mem_of_lookup lookup) kept
 
 /-- A definition of the LP64 header at `identifier` is a definition of the program of an input
 with that header (`inlineClosure = false`, and not `filtered`: `Closing.Input.header`), for example
@@ -1246,7 +1248,7 @@ theorem header_mem {identifier : Clight.Ident} {definition : Clight.GlobDef}
     unfold Input.header
     rw [unfiltered, lp64]
     exact mem_of_lookup lookup
-  exact List.mem_append_left _ (List.mem_append_right _ member)
+  exact input.programCertificate.headerDefinition_mem member
 
 /-- A definition of the inline-closure header at `identifier` is a definition of the program of an
 input with that header (`inlineClosure = true`, and not `filtered`: `Closing.Input.header`), for
@@ -1263,7 +1265,7 @@ theorem inlineHeader_mem {identifier : Clight.Ident} {definition : Clight.GlobDe
     unfold Input.header
     rw [unfiltered, inline]
     exact mem_of_lookup lookup
-  exact List.mem_append_left _ (List.mem_append_right _ member)
+  exact input.programCertificate.headerDefinition_mem member
 
 end Input
 

@@ -5,7 +5,14 @@ import CertiLean.Source.Claim.RefCall
 import CertiLean.Contract.ThunkGet
 import CertiLean.Contract.Array.Held
 
-/-! # Single-threaded cells on LP64 -/
+/-!
+# Single-threaded cells on LP64
+
+The contracts of the C functions that allocate a thunk, a reference or a finished task, and of
+`lean_st_ref_get`, `lean_st_ref_swap`, `lean_st_ref_take` and `lean_st_ref_put` (Lean 4.37.0
+io.cpp:1527-1613) in the branch for a single-threaded reference. That branch loads and stores the
+word `m_value` (byte 8) of the reference and touches no other word of it.
+-/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract.RefCell
 
@@ -50,17 +57,54 @@ def Get (args : List Value) (m : Memory.State) (r : Value) (out : Memory.State) 
       (.int (UInt32.ofNat (CertiLean.Runtime.SpecialTag.encode .ref))) ∧
     m.load .int64 p 8 = some r ∧ IncrementWord m r out
 
+/-- **The write of a reference in place**: the block of the reference has a positive count, so the
+reference is neither persistent nor multi-threaded (`ref_maybe_mt`, io.cpp:1525), and the tag 253
+that the cast `lean_to_ref` asks for (lean.h:780). Its word `m_value` was `old`, and the call stores
+`new` there. Nothing else changes. -/
+def Replace (p : Block) (old new : Value) (m out : Memory.State) : Prop :=
+  (∃ rc, DecRef.CountAt m p Offset.zero rc ∧ 0 < rc.toInt) ∧
+    Memory.dereference ProjectionHeaderClight.signedIntType m p
+      Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
+      (.int (UInt32.ofNat (CertiLean.Runtime.SpecialTag.encode .ref))) ∧
+    m.load .int64 p 8 = some old ∧ m.store .int64 p 8 new = some out
+
+/-- Lean 4.37.0 io.cpp:1599-1605, the non-atomic branch of `lean_st_ref_swap`: it stores its second
+argument and returns the old value. With a null value it panics, and the contract has no such call. -/
+def Swap (args : List Value) (m : Memory.State) (r : Value) (out : Memory.State) : Prop :=
+  ∃ p v, args = [.pointer p Offset.zero, v] ∧ r ≠ .long 0 ∧ Replace p r v m out
+
+/-- Lean 4.37.0 io.cpp:1560-1565, the non-atomic branch of `lean_st_ref_take`: it returns the value
+and stores null. It asserts that the value is not null, and the contract has only such calls. -/
+def Take (args : List Value) (m : Memory.State) (r : Value) (out : Memory.State) : Prop :=
+  ∃ p, args = [.pointer p Offset.zero] ∧ r ≠ .long 0 ∧ Replace p r (.long 0) m out
+
+/-- Lean 4.37.0 io.cpp:1582-1587, the non-atomic branch of `lean_st_ref_put` on a reference whose
+value is null, as a `take` leaves it: it stores its second argument and returns `box(0)`. When the
+value is not null the C code first releases it, and the contract has no such call. -/
+def Put (args : List Value) (m : Memory.State) (r : Value) (out : Memory.State) : Prop :=
+  ∃ p v, args = [.pointer p Offset.zero, v] ∧ r = .long (taggedWord 0) ∧
+    Replace p (.long 0) v m out
+
+/-- `lean_st_ref_swap` and `lean_st_ref_put` take the reference and the new value, every other
+function takes one object. All return an object. -/
 def entry (op : RefOp) : Entry where
-  spec := ⟨op.symbol, [RuntimeHeaderClight.objectPointerType LP64ClightContext.context],
+  spec := ⟨op.symbol, match op with
+    | .swap | .put => [RuntimeHeaderClight.objectPointerType LP64ClightContext.context,
+        RuntimeHeaderClight.objectPointerType LP64ClightContext.context]
+    | _ => [RuntimeHeaderClight.objectPointerType LP64ClightContext.context],
     RuntimeHeaderClight.objectPointerType LP64ClightContext.context⟩
   rule _ := match op with
     | .make k => Make k
     | .get => Get
+    | .swap => Swap
+    | .take => Take
+    | .put => Put
 
 abbrev Word := Scalar.CanonicalFor
   (RuntimeHeaderClight.objectPointerType LP64ClightContext.context)
 
-/-- The new block has a writable count and the exact words used by reads and releases. -/
+/-- The new block has a writable count, a writable value and the exact words used by reads and
+releases. -/
 structure Made (k : CellKind) (v : Value) (m out : Memory.State) : Prop where
   call : Make k [v] m (.pointer m.nextBlock Offset.zero) out
   allocated : ObjectAllocationMemory m out
@@ -68,6 +112,7 @@ structure Made (k : CellKind) (v : Value) (m out : Memory.State) : Prop where
   writable : out.validAccess .int32 m.nextBlock 0 .writable = true
   held : SpecialHeader k.tag out m.nextBlock
   value : out.load .int64 m.nextBlock 8 = some (first k v)
+  written : out.validAccess .int64 m.nextBlock 8 .writable = true
   tail : k ≠ .ref → out.load .int64 m.nextBlock 16 = some (second k v)
 
 /-- Every canonical argument has a call in every memory. -/
@@ -96,11 +141,12 @@ theorem make_exists (k : CellKind) (m : Memory.State) {v : Value} (hv : Word v) 
   have read : d.load .int64 m.nextBlock 8 = some (first k v) := by
     have canonical : Word (first k v) := by cases k <;> first | exact hv | trivial
     rw [Memory.State.load_store_same val, Memory.decode_encode_of_canonical rfl canonical]
-  obtain ⟨out, last, frame, next, write, size, rc, packed, head, tail, perm⟩ :
+  obtain ⟨out, last, frame, next, access', size, rc, packed, head, tail, perm⟩ :
       ∃ out : Memory.State,
         (if k = .ref then out = d else d.store .int64 m.nextBlock 16 (second k v) = some out) ∧
         m.PreservesExistingBlocks out ∧ out.nextBlock = d.nextBlock ∧
-        out.validAccess .int32 m.nextBlock 0 .writable = d.validAccess .int32 m.nextBlock 0 .writable ∧
+        (∀ chunk position, out.validAccess chunk m.nextBlock position .writable =
+          d.validAccess chunk m.nextBlock position .writable) ∧
         out.load .int64 m.nextBlock (-8) = d.load .int64 m.nextBlock (-8) ∧
         out.load .int32 m.nextBlock 0 = d.load .int32 m.nextBlock 0 ∧
         out.load .int32 m.nextBlock 4 = d.load .int32 m.nextBlock 4 ∧
@@ -109,14 +155,14 @@ theorem make_exists (k : CellKind) (m : Memory.State) {v : Value} (hv : Word v) 
         out.rangePermission .current m.nextBlock (-8) (bytes k) .freeable =
           d.rangePermission .current m.nextBlock (-8) (bytes k) .freeable := by
     split
-    · exact ⟨d, rfl, kept, rfl, rfl, rfl, rfl, rfl, read, by grind, rfl⟩
+    · exact ⟨d, rfl, kept, rfl, fun _ _ => rfl, rfl, rfl, rfl, read, by grind, rfl⟩
     next ne =>
       obtain ⟨out, store⟩ := d.store_exists_of_validAccess .int64 m.nextBlock 16 (second k v) (by
         rw [Memory.State.validAccess_store val, Memory.State.validAccess_store tag,
           Memory.State.validAccess_store count]
         exact ready (by decide) (by cases k <;> first | decide | contradiction) (by decide))
       refine ⟨out, store, kept.store unused store, Memory.State.nextBlock_store store,
-        Memory.State.validAccess_store store _ _ _ _, ?_, ?_, ?_, ?_, fun _ => ?_,
+        fun _ _ => Memory.State.validAccess_store store _ _ _ _, ?_, ?_, ?_, ?_, fun _ => ?_,
         Memory.State.rangePermission_store store _ _ _ _ _⟩
       · exact Memory.State.load_store_other_same_block store (.inr (by decide))
       · exact Memory.State.load_store_other_same_block store (.inr (by decide))
@@ -129,12 +175,12 @@ theorem make_exists (k : CellKind) (m : Memory.State) {v : Value} (hv : Word v) 
   have valid : out.validBlock m.nextBlock := by
     simp [Memory.State.validBlock, next, FrontendHelpers.positiveSucc_toNat]
   refine ⟨out, ⟨_, _, _, _, _, rfl, rfl, alloc, count, tag, val, last⟩,
-    ⟨frame, valid, next⟩, ?_, ?_, ⟨?_, ?_, by cases k <;> trivial⟩, head, tail⟩
+    ⟨frame, valid, next⟩, ?_, ?_, ⟨?_, ?_, by cases k <;> trivial⟩, head, ?_, tail⟩
   · change out.load .int32 m.nextBlock 0 = _
     rw [rc, Memory.State.load_store_other_same_block val (.inr (by decide)),
       Memory.State.load_store_other_same_block tag (.inr (by decide))]
     exact DecRef.CountAt.of_store (offset := Offset.zero) (rc := 1) count
-  · rw [write, Memory.State.validAccess_store val, Memory.State.validAccess_store tag,
+  · rw [access', Memory.State.validAccess_store val, Memory.State.validAccess_store tag,
       Memory.State.validAccess_store count, access]
   · rw [Memory.State.load_store_other_same_block val (.inr (by decide)),
       Memory.State.load_store_same tag, Memory.decode_encode_of_canonical
@@ -150,5 +196,8 @@ theorem make_exists (k : CellKind) (m : Memory.State) {v : Value} (hv : Word v) 
         perm, Memory.State.rangePermission_store val, Memory.State.rangePermission_store tag,
         Memory.State.rangePermission_store count, Memory.State.rangePermission_store alloc]
       exact m.allocate_rangePermission _ _ _
+  · rw [access', Memory.State.validAccess_store val, Memory.State.validAccess_store tag,
+      Memory.State.validAccess_store count]
+    exact ready (by decide) (by simp [Memory.chunkSize]; omega) (by decide)
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract.RefCell

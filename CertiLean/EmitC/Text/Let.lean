@@ -118,7 +118,7 @@ theorem emitFullApplication_standardExtern_render
     (hresult : info.resultType = .ok resultType)
     (hassignment :
       Direct.assignment declaration
-          (Direct.runtimeCall cName resultType filtered) =
+          (Direct.externCall cName resultType filtered) =
         .ok statement)
     (hemitted :
       Direct.emitFullApplication
@@ -136,7 +136,7 @@ theorem emitFullApplication_standardExtern_render
   have hassignmentRender := assignment_render hassignment
   simp [Surface.Statement.renderAll, hassignmentRender,
     fullApplication,
-    Correspondence.runtimeCall_render]
+    Correspondence.externCall_render]
 
 /-- For an inline extern `pattern` with matching arity and an accepted inline expansion, the statements of
 `Direct.emitFullApplication` render as the assignment of `pattern` expanded on the rendered arguments. -/

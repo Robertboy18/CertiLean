@@ -160,7 +160,7 @@ theorem name_outside (kind : RuntimeTable) (op : kind.Op) :
     change RefOp at op
     cases op with
     | make k => cases k <;> decide +kernel
-    | get => decide +kernel
+    | get | swap | take | put => decide +kernel
   | stringWrites => change StringWriteOp at op; cases op <;> decide +kernel
   | freshBytes => change FreshBytesOp at op; cases op <;> decide +kernel
   | stringTests => change StringTestOp at op; cases op <;> decide +kernel

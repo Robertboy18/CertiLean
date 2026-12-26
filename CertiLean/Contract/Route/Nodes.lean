@@ -13,6 +13,7 @@ import CertiLean.Simulation.Concrete.Data.UnboxObject
 import CertiLean.Simulation.Concrete.Heap.Delete
 import CertiLean.Simulation.Concrete.Heap.Counted.Keeping
 import CertiLean.Simulation.Concrete.Heap.SetTag
+import CertiLean.Simulation.Concrete.Let.WordLet
 
 /-!
 # The steps of the counted route at the nodes outside the base route
@@ -36,6 +37,7 @@ the route (`KeepsRouteStep`, at both values of `scalars`).
 | `unboxObject` | `let y := unbox x` at `UInt64`, `USize`, `Float`, `Float32` | the type of `y` |
 | `scalarProjection` | `let y := sproj[n, k] x` | the type, `8 * n + k < 2 ^ 32`, `k` is aligned |
 | `usizeProjection` | `let y := uproj[i] x` | the type `usize`, and `i < 2 ^ 31` |
+| `wordLiteral` | `let y := n`, by `lean_uint64_to_nat` | `2 ^ 32 ≤ n < 2 ^ 63`, `y` is an object |
 
 Each also takes the facts of the module that its call needs: the declaration of the runtime
 function in the header, the layer of the runtime that defines its effect, and the byte order. The
@@ -43,9 +45,9 @@ theorems are the counted steps of the library at these premises (`countedSetTagR
 `ScalarSetters.countedScalarSetRecursiveStore`, `.countedUSizeSetRecursiveStore`,
 `countedDeleteRecursiveWith`, `LocatedRecursiveWith.scalarSwitchJoinsSelected`,
 `countedBoxLetRecursiveWith`, where `KeepsRouteStep.boxCall` carries the tie). The four reads
-are `LocatedRecursiveWith.letCallTo`, the step of every `let` that runs as a call; the two field
-reads and `unboxObject` also need the scalar areas of the constructor objects from the tie
-(`ScalarHeapReady`, the part `scalars` of the tie of the route).
+and the literal are `LocatedRecursiveWith.letCallTo`, the step of every `let` that runs as a call;
+the two field reads and `unboxObject` also need the scalar areas of the constructor objects from the
+tie (`ScalarHeapReady`, the part `scalars` of the tie of the route).
 
 All results are operational refinement statements (compiler IR → C refinement) for every program.
 -/
@@ -495,6 +497,32 @@ theorem usizeProjectionWith
 end Fields
 
 end Reads
+
+/-- A natural literal `let y := n` with `2 ^ 32 ≤ n < 2 ^ 63`, the call `lean_uint64_to_nat(n##ULL)`
+of the inline function of the header, in a program that has this function (`boundary`). The call
+returns the tagged word of `n` and allocates nothing, so the step needs no contract of the runtime
+library. -/
+theorem wordLiteralWith
+    (environment :
+      ErasedLetProgramEnvironment certified program runtime functionDeclaration directContext
+        lowered.function)
+    (boundary : WordProgramBoundary program)
+    (literalRefinement :
+      CertiLean.Runtime.LiteralRefinement primitives CertiLean.RuntimeLimits.lean64)
+    (target : directContext.target = LP64ClightContext.context.target)
+    (keepsInPlace : primitives.KeepsInPlace)
+    (keeps : KeepsRouteStep scalars projectionIds codes good)
+    {declaration : LetDecl .impure} {value : Nat}
+    (valueShape : declaration.value = .lit (.nat value))
+    (notSmall : ¬ value < UInt32.size) (small : value < 2 ^ 63)
+    (object : Direct.isObjectType declaration.type = true)
+    (nextRecursive : Simulates at executionContinuation before clightTail next) :
+    Simulates at executionContinuation before clightTail (.let declaration next) :=
+  LocatedRecursiveWith.letCallTo List.mem_cons_self (withCounts_keepsLetAssign keeps)
+    (fun _ _ _ checked evaluation => InPlaceAtWith.letStep checked keepsInPlace evaluation)
+    (fun located _ => LocatedEntryRelation.wordLetSimulation boundary literalRefinement target
+      valueShape notSmall small object located (environment.wordIdentifierAbsent located))
+    nextRecursive
 
 end ProjectionFacts
 

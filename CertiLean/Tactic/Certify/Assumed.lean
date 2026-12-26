@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Arguments
 import CertiLean.Tactic.Closing.ArrayArguments
+import CertiLean.Tactic.Certify.Answers
 import CertiLean.Tactic.Certify.Array.Header
 import CertiLean.Tactic.Certify.Decision
 import CertiLean.Tactic.Certify.DropsInitialClaim
@@ -203,16 +204,18 @@ def add? (name selected : Name) :
     TermElabM (Except String (Option (Name × KernelCost × Array Name))) := do
   let env ← getEnv
   let some info := env.find? selected | return .ok none
-  let some corollary := corollary? info.type | return .ok none
-  let result ← audited do
+  let claim := Answers.opened info.type
+  let some corollary := corollary? claim | return .ok none
+  let result ← audited <| Answers.scope do
     if env.contains name then
       throwError "{name} exists already; certify adds it as the claim {selected} under the \
         assumption on the arguments"
-    let array := (arrayHead? info.type).isSome
-    let proof ← if array then atConstantArrays (mkConst selected) else pure (mkConst selected)
+    let array := (arrayHead? claim).isSome
+    let selectedE ← Answers.constE selected
+    let proof ← if array then atConstantArrays selectedE else pure selectedE
     let value ← mkAppM corollary #[proof]
     mark name.getPrefix
-    let cost ← addTheorem name (← instantiateMVars (← inferType value)) value <|
+    let cost ← Answers.addTheorem name (← instantiateMVars (← inferType value)) value <|
       if array then
         s!"The run of `{selected}` from the objects that the arguments reach, by `{corollary}`, \
           under the assumption that each of them is the C object of `lean.h` in memory \
@@ -247,8 +250,8 @@ def isErasedType (type : Expr) : MetaM Bool := do
 inductive Holds where
   /-- None of them. -/
   | nothing
-  /-- None that the types show. A value of a type variable or a function value is among the values,
-  and its type does not say what it holds. -/
+  /-- None that the types show, but the values have a part whose type does not say what it holds
+  (`Search.hidden`). -/
   | hidden
   /-- One of them, or the search cannot tell. -/
   | something
@@ -256,22 +259,72 @@ inductive Holds where
 
 /-- The state of the search `holds`. -/
 structure Search where
-  /-- The inductive types visited so far, each at its parameters. -/
+  /-- The inductive types visited so far, each at its parameters, and the families of types that
+  `cases` visited, each as a function of the variable that it depends on. -/
   visited : Std.HashSet Expr := {}
-  /-- Whether the search met a type variable or a function type. -/
+  /-- Whether the search met a part whose type does not say what it holds: a value of a type
+  variable, a function value, or a field whose type is itself a field of a value, as
+  `content : box.carrier`. The type can then stand in an index (`Boxed ⟨Task Unit⟩`), where the
+  search does not see it. An opaque object of an extended graph is such a part too. -/
   hidden : Bool := false
 
-/-- The number of inductive types that `holds` visits before it gives up. -/
+/-- The number of types that `holds` visits before it gives up. -/
 def visitLimit : Nat := 256
+
+/-- Run `search` on the parts of the type `type` when the search has not visited it: a type seen
+before has no other part. The answer is `true`, it cannot tell, after `visitLimit` types. -/
+private def visitOnce (type : Expr) (search : StateT Search MetaM Bool) :
+    StateT Search MetaM Bool := do
+  if (← get).visited.contains type then return false
+  if visitLimit ≤ (← get).visited.size then return true
+  modify fun found => { found with visited := found.visited.insert type }
+  search
+
+/-- The free variable whose value the reduction of `e` needs next: the recursor or the projection at
+the head of `e`, once the definitions there are unfolded, stops at it. -/
+private partial def stuckAt? (e : Expr) : MetaM (Option FVarId) := do
+  let e ← whnfCore e
+  match e.getAppFn with
+  | .fvar free => return some free
+  | .proj _ _ value => stuckAt? value
+  | .const name _ =>
+      if let some (.recInfo info) := (← getEnv).find? name then
+        let some major := e.getAppArgs[info.getMajorIdx]? | return none
+        if ← isProof major then return none
+        return ← stuckAt? major
+      let some unfolded ← delta? e | return none
+      stuckAt? unfolded
+  | _ => return none
+
+/-- The search `descend` in a type `type` that does not reduce, since it is computed from a free
+variable of an inductive type, as `Std.Do.ExceptConds shape` is from `shape`: the search in the type
+at every constructor of the variable at which the reduction stops (`stuckAt?`). The type at all
+values of the variable is one type (`visitOnce`), so a recursive definition is searched once. The
+answer is `true`, it cannot tell, when the reduction stops at no variable, or at one of an indexed
+family. -/
+private def cases (descend : Expr → StateT Search MetaM Bool) (type : Expr) :
+    StateT Search MetaM Bool := do
+  let some free ← stuckAt? type | return true
+  let domain ← whnf (← inferType (.fvar free))
+  let .const name levels := domain.getAppFn | return true
+  let some (.inductInfo info) := (← getEnv).find? name | return true
+  unless info.numIndices == 0 do return true
+  visitOnce (← mkLambdaFVars #[.fvar free] type) do
+    info.ctors.anyM fun ctor => do
+      let head := mkAppN (.const ctor levels) domain.getAppArgs
+      forallTelescopeReducing (← inferType head) fun fields _ =>
+        descend (type.replaceFVarId free (mkAppN head fields))
 
 /-- Whether the type `type` shows that a value of it can hold a value of one of the types `kinds`:
 the type unfolds to one of them, or a field of one of its constructors has such a type, at any depth.
 A family such as `BVExpr w` is one type at all its indices, and each type is visited once. An index
 that is a type is searched as a field, since a constructor can have a field of it.
 
-What a value of a type variable or a function value holds is not in its type: the search passes over
-it and notes it (`Search.hidden`). The answer is `true` when the search cannot tell: at an opaque
-type, at a type that depends on a value and does not reduce, and after `visitLimit` types. So `false`
+The search passes over a part whose type does not say what it holds and notes it (`Search.hidden`).
+A type that is computed from a value is searched at every constructor of the value (`cases`). A type
+among the fields of that constructor is a type variable there, so a part of this type is noted,
+also when the value is an index of the family. The answer is `true` when the search cannot tell: at
+an opaque type, at any other type that does not reduce, and after `visitLimit` types. So `false`
 means that no value of the type holds one, but for what is noted.
 
 Only a graph with layouts for opaque objects can treat an unknown payload as
@@ -303,22 +356,19 @@ private def visit (opaqueGraphs : Bool) (kinds : List Name)
       -- Unboxed parameters occupy no heap block, even when their Lean constructors have fields.
       if DropsInitialClaim.scalarTypes.contains name then return false
       if name == ``Quot then return ← descend type.getAppArgs[0]!
-      let some (.inductInfo info) := (← getEnv).find? name | return true
+      let some (.inductInfo info) := (← getEnv).find? name | cases descend type
       let arguments := type.getAppArgs
       let parameters := arguments.extract 0 info.numParams
       for index in arguments.extract info.numParams do
         if ← isType index then
           if ← descend index then return true
         else if ← isTypeFormer index then return true
-      let visited := mkAppN type.getAppFn parameters
-      if (← get).visited.contains visited then return false
-      if visitLimit ≤ (← get).visited.size then return true
-      modify fun search => { search with visited := search.visited.insert visited }
-      info.ctors.anyM fun ctor => do
-        let fields ← instantiateForall (← inferType (.const ctor levels)) parameters
-        forallTelescopeReducing fields fun fields _ =>
-          fields.anyM fun field => do descend (← inferType field)
-  | _ => return true
+      visitOnce (mkAppN type.getAppFn parameters) do
+        info.ctors.anyM fun ctor => do
+          let fields ← instantiateForall (← inferType (.const ctor levels)) parameters
+          forallTelescopeReducing fields fun fields _ =>
+            fields.anyM fun field => do descend (← inferType field)
+  | _ => cases descend type
 
 /-- The ordinary search treats every opaque package as unresolved. -/
 partial def holds (kinds : List Name) (type : Expr) : StateT Search MetaM Bool :=
@@ -355,8 +405,8 @@ def graphTasks (function : Name) : MetaM Holds :=
 
 /-- Whether the function `function` takes a string, an array, a thunk, a task or a mutable
 reference, itself or in a field of an argument, or the search cannot tell (`takes unreachedTypes`):
-the claims at reached memories then say nothing of a call with one. What a value of a type variable
-or a function value holds is not counted here; the report states it as a domain of the claim. -/
+the claims at reached memories then say nothing of a call with one. What a hidden part holds
+(`Holds.hidden`) is not counted here; the report states it as a domain of the claim. -/
 def takesArrays (function : Name) : MetaM Bool :=
   return (← takes unreachedTypes function) == .something
 

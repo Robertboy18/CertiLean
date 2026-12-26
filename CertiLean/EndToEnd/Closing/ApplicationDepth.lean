@@ -49,6 +49,20 @@ theorem firstCall?_sequence {first second : Clight.Statement} {callee : Clight.E
   | skip => exact .inl ⟨rfl, found⟩
   | _ => exact .inr found
 
+/-- The first call of a statement with other local names is the one of the statement, renamed. -/
+theorem firstCall?_renameLocals (names : Clight.Renaming) (statement : Clight.Statement) :
+    firstCall? (statement.renameLocals names) =
+      (firstCall? statement).map (Clight.Expr.renameLocals names) := by
+  fun_induction firstCall? statement with
+  | case1 => rfl
+  | case2 _ body ih => exact ih
+  | case3 second ih => exact ih
+  | case4 first second notSkip ih =>
+      cases first with
+      | skip => exact (notSkip rfl).elim
+      | _ => exact ih
+  | case5 statement => cases statement <;> first | rfl | (exfalso; simp_all)
+
 /-- The states of a run that begins with the call of `callee`, up to the call: the statement, the
 `skip` before it, and the call of a function of `called`. -/
 inductive Calls (model : Model) (callee : Clight.Expr) (called : Clight.Fundef → Prop)
@@ -147,8 +161,9 @@ theorem contracts_not_apply {entries : List Contract.Entry}
   cases other
 
 /-- **No layer of the base runtime of the counted route has a rule for `lean_apply_n`**: neither the
-data layers nor the contracts, with those of the tables of standard externs when `externs` holds. -/
-theorem routeBase_not_apply {externs : Bool} {program : CheckedProgram} {ghost : MpzGhost}
+data layers nor the contracts, with those of the tables of standard externs when `externs` has them. -/
+theorem routeBase_not_apply {externs : Source.Model.Externs} {program : CheckedProgram}
+    {ghost : MpzGhost}
     {external : Clight.ExternalFunction} {arguments : List Concrete.Value}
     {memory finalMemory : Memory.State} {trace} {result : Concrete.Value}
     (payload : ApplyPayload external) :
@@ -164,9 +179,13 @@ theorem routeBase_not_apply {externs : Bool} {program : CheckedProgram} {ghost :
   · rintro (call | call)
     · exact data call
     · exact contracts_not_apply (by decide +kernel) payload call
-  · rintro ((call | call) | call)
+  · rename_i gives
+    rintro ((call | call) | call)
     · exact data call
-    · exact contracts_not_apply (by decide +kernel) payload call
+    · have names : ((routeTableEntries .none).map (·.external)).all
+          (fun external => !namesApply external) = true := by decide +kernel
+      rw [← map_external_routeTableEntries gives, List.all_map] at names
+      exact contracts_not_apply names payload call
     · exact contracts_not_apply (by decide +kernel) payload call
 
 /-! ## Functions that begin with an application -/
@@ -181,9 +200,29 @@ def AppliesFirst (program : CheckedProgram) (function : Clight.Function) : Prop 
         ClightSemantics.firstCall? function.body =
           some (.variable identifier (.function argumentTypes resultType convention))
 
+/-- A function that begins with an application does so with other local names, which are not the name
+of a definition of the program. -/
+theorem AppliesFirst.renameLocals {program : CheckedProgram} {function : Clight.Function}
+    (applies : AppliesFirst program function) {names : Clight.Renaming}
+    (fixed : names.Fixes program.input) : AppliesFirst program (function.renameLocals names) := by
+  obtain ⟨identifier, external, argumentTypes, resultType, convention, target, payload, first⟩ :=
+    applies
+  have same : names.to identifier = identifier := fixed _ target.member
+  refine ⟨identifier, external, argumentTypes, resultType, convention,
+    { target with absent := fun listed => target.absent ?_ }, payload, ?_⟩
+  · have listed : identifier ∈ ((function.parameters ++ function.variables).map Prod.fst).map
+        names.to := by
+      rw [← Clight.renameDeclarations_names, ← Clight.renameDeclarations_append]
+      exact listed
+    obtain ⟨original, present, equal⟩ := List.mem_map.mp listed
+    rwa [names.to_inj.mp (equal.trans same.symm)] at present
+  · show ClightSemantics.firstCall? (function.body.renameLocals names) = _
+    rw [ClightSemantics.firstCall?_renameLocals, first]
+    simp only [Option.map, Clight.Expr.renameLocals, same]
+
 /-- **At nesting depth 0 no call of a function that begins with an application returns.** -/
 theorem AppliesFirst.not_returning {program : CheckedProgram} {function : Clight.Function}
-    (applies : AppliesFirst program function) {externs : Bool} {ghost : MpzGhost}
+    (applies : AppliesFirst program function) {externs : Source.Model.Externs} {ghost : MpzGhost}
     {arguments : List Concrete.Value}
     {memory finalMemory : Memory.State} {continuation finalContinuation} {traces}
     {result : Concrete.Value} :
@@ -233,7 +272,8 @@ theorem AppliesFirst.not_returning {program : CheckedProgram} {function : Clight
 the tie of the route (`ready`) with some C arguments (`related`): at depth 0 the C function of the
 called name does not return. -/
 theorem AppliesFirst.not_foreignClosures {need : RouteConfig}
-    (tied : (need.drops || need.closures) = true) {externs : Bool} {program : CheckedProgram}
+    (tied : (need.drops || need.closures) = true) {externs : Source.Model.Externs}
+    {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers} {codes : Name → Concrete.Value}
     {built : List Name} {call : SourceCalls} {name : Name} {arguments : List SourceValue}
     {state finalState : CertiLean.Runtime.State} {result : SourceValue}
@@ -264,7 +304,8 @@ theorem AppliesFirst.not_foreignClosures {need : RouteConfig}
 an application**: a relation with one call of this function, from a state that some memory holds, does
 not meet `RouteForeignClosures`. The calls of the world at each depth meet
 `RouteForeignClosuresAt` (`World.closuresRun`). -/
-theorem World.not_foreignClosures {need : RouteConfig} {externs : Bool} {program : CheckedProgram}
+theorem World.not_foreignClosures {need : RouteConfig} {externs : Source.Model.Externs}
+    {program : CheckedProgram}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     (w : World need (externBase externs (routeBase program)) program projectionIds)
     {f : RouteFunction}
@@ -283,7 +324,7 @@ theorem World.not_foreignClosures {need : RouteConfig} {externs : Bool} {program
     {values : List Concrete.Value} (related : allocation.ArgumentsRelation arguments values) :
     ¬ RouteForeignClosures need (externBase externs (routeBase program)) program projectionIds codes
       built call :=
-  applies.not_foreignClosures w.tied outside called
-    ((w.certified member).closureCode codes named).found ready related
+  have ⟨_, fixed, code⟩ := (w.certified member).closureCode codes named
+  (applies.renameLocals fixed).not_foreignClosures w.tied outside called code.found ready related
 
 end CertiLean.EndToEnd

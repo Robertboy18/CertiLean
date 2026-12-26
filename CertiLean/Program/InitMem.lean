@@ -278,6 +278,33 @@ theorem assemble_findSymbol_of_mem_lowered
             (by simp only [List.map_append, List.mem_append]; exact .inr member))
       · cases assembled
 
+/-- A variable whose initializers have a positive size is not the declaration of a variable of
+another file. -/
+theorem isFinal_of_initDataListSize {own : Clight.Function → Bool}
+    {definition : Clight.GlobVar Clight.CType}
+    (positive : 0 < initDataListSize definition.initializers) :
+    (Clight.GlobDef.variable definition).isFinal own = true := by
+  unfold Clight.GlobDef.isFinal
+  cases given : definition.initializers with
+  | nil =>
+      rw [given] at positive
+      exact absurd positive (by decide)
+  | cons => rfl
+
+/-- Every name of a lowered definition has a symbol in the environment of the certified program. -/
+theorem _root_.CertiLean.EmitC.Program.Certificate.findSymbol_of_mem_lowered
+    {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
+    {resolved : Resolve.FunctionSection} {runtime : Resolve.RuntimeBoundary}
+    {context : ToClight.Context} {header : Program.HeaderBoundary} {main : Clight.Ident}
+    (certificate :
+      Program.Certificate moduleName declarationNames output resolved runtime context header main)
+    {identifier : Clight.Ident}
+    (member : identifier ∈ certificate.clight.lowered.definitions.map Prod.fst) :
+    ∃ block, (ofProgram certificate.program).findSymbol identifier = some block := by
+  obtain ⟨entry, lowered, rfl⟩ := List.mem_map.mp member
+  obtain ⟨_, defined, -⟩ := certificate.loweredDefinition_links lowered
+  exact ofDefinitions_findSymbol_of_name_mem _ _ _ (List.mem_map.mpr ⟨_, defined, rfl⟩)
+
 /--
 A lowering context whose explicit initializers are aligned discharges the exact Surface-global
 premise: the addresses they take name lowered definitions, which the assembled program defines.
@@ -466,15 +493,15 @@ theorem Certificate.initialMemoryReady_of_runtimeHeader
           context importedInitializationFunctions =
         .ok header)
     (contextAligned : ClightContextInitializersAligned context) :
-    InitialMemoryReady certificate.program :=
+    InitialMemoryReady certificate.unit :=
   assemble_initialMemoryReady_of_context
     context header certificate.surfaceUnit certificate.clight.lowered
-      certificate.strings main certificate.program
+      certificate.strings main certificate.unit
       (by
         simpa [Program.Certificate.surfaceUnit] using
           certificate.clight.lower_eq)
       (GeneratedMain.InlineRuntimeHeaderClight.build_initializersReady
-        (ofProgram certificate.program) context
+        (ofProgram certificate.unit) context
         importedInitializationFunctions header headerBuilt)
       contextAligned certificate.assemble_eq
 
@@ -498,7 +525,7 @@ theorem Certificate.lp64_initialMemoryReady
       GeneratedMain.InlineRuntimeHeaderClight.build
           LP64ClightContext.context importedInitializationFunctions =
         .ok header) :
-    InitialMemoryReady certificate.program :=
+    InitialMemoryReady certificate.unit :=
   certificate.initialMemoryReady_of_runtimeHeader
     importedInitializationFunctions headerBuilt lp64ClightContext_initializersAligned
 
@@ -523,8 +550,8 @@ theorem Certificate.lp64_initialMemory_exists
           LP64ClightContext.context importedInitializationFunctions =
         .ok header) :
     ∃ memory,
-      initialMemory certificate.program = some memory :=
-  initialMemory_exists certificate.program <|
+      initialMemory certificate.unit = some memory :=
+  initialMemory_exists certificate.unit <|
     certificate.lp64_initialMemoryReady
       importedInitializationFunctions headerBuilt
 
@@ -543,11 +570,11 @@ theorem Certificate.lp64_initialMemory_exists_withoutDefined
     (headerBuilt :
       GeneratedMain.InlineRuntimeHeaderClight.build LP64ClightContext.context
           importedInitializationFunctions = .ok header) :
-    ∃ memory, initialMemory certificate.program = some memory :=
-  initialMemory_exists certificate.program <|
+    ∃ memory, initialMemory certificate.unit = some memory :=
+  initialMemory_exists certificate.unit <|
     assemble_initialMemoryReady_of_context LP64ClightContext.context
       (header.withoutDefined lowered) certificate.surfaceUnit certificate.clight.lowered
-      certificate.strings main certificate.program
+      certificate.strings main certificate.unit
       (by simpa [Program.Certificate.surfaceUnit] using certificate.clight.lower_eq)
       (by
         intro entry member
@@ -604,7 +631,7 @@ theorem Certificate.lp64_initialMemoryReady
     (by
       simp [Certificate.program, adaptProgram, Certificate.wrapper])
     certificate.definitionNamesNodup
-    (executable.assembled.lp64_initialMemoryReady
+    (executable.program_eq_unit ▸ executable.assembled.lp64_initialMemoryReady
       importedInitializationFunctions headerBuilt)
 
 /--

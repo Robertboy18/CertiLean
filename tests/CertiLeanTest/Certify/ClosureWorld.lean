@@ -26,7 +26,8 @@ premise on closures.
   rule for `lean_apply_1`, with which the C body of `apply` begins (`apply_first`). The memory of the
   proof holds the closures of the run under the counts and the tie of the route (`Holds.ready`).
 
-`certilean_world` rejects a function whose module applies no closure.
+`certilean_world` rejects a function whose module applies no closure. `CertiLeanTest.Certify.WorldAudit`
+has the test of its audit.
 -/
 
 namespace CertiLeanTest.Certify.ClosureWorld
@@ -57,7 +58,7 @@ def skip (xs : List Nat) : List Nat := xs
 #guard_msgs (drop warning, all) in
 certilean relay
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world relay
 
@@ -169,10 +170,14 @@ theorem relay_code : relay.certified.input.code = relayCode := by kernel_rfl
 
 theorem apply_code : applyInput.code = applyCode := by kernel_rfl
 
-/-- The source model of the bodies of the world, where `applied` gives the calls of closures. -/
+/-- The source model of the body of the function `f`, where `applied` gives the calls of closures. -/
+noncomputable abbrev sourceOf (f : RouteFunction) (applied : SourceCalls) : RuntimeModel :=
+  Runtime.model ((f.primitives.withApplyClosure (MatchedApplyClosure applied)).closeCallsAt f.globals
+    f.P)
+
+/-- The source model of the bodies of the world. -/
 noncomputable abbrev source (applied : SourceCalls) : RuntimeModel :=
-  Runtime.model (((member applyInput).primitives.withApplyClosure
-    (MatchedApplyClosure applied)).closeCallsAt (.ofDecls declarations) declarations)
+  sourceOf (member applyInput) applied
 
 /-- The body of a function of the world runs from `arguments` and `state` to `result` and
 `finalState`, where `applied` gives the calls of closures. -/
@@ -194,26 +199,42 @@ theorem release_step {function : Name} {arity : Nat} (read : state.read x = some
   .decrement (rt := source applied) read
     (.genericHeap rfl (.tail (.final found .singleThreaded rfl) (.refl _ _))) run
 
-/-- The application of the last reference to a closure that misses the arguments `values`, whose
-result is returned, frees the closure and calls its function. -/
-theorem applies_last {function binder : Name} {fixedArgs values : List SourceValue}
+/-- The application of the last reference to a closure that misses the arguments `values` frees the
+closure and calls its function, and the rest `rest` of the body goes on with the result: in the body of
+any function `f`. -/
+theorem applies_then {f : RouteFunction} {function binder : Name} {fixedArgs values : List SourceValue}
+    {returned : SourceValue} {arguments : Array (Arg .impure)} {type : Expr} {rest : Code .impure}
+    {later : State} {final : ExecResult (sourceOf f applied)}
+    (read : state.read x = some (.heap address))
+    (evaluated : EvalArgs (sourceOf f applied) state arguments.toList values)
+    (found :
+      state.heap address =
+        some (.initialClosure function (fixedArgs.length + values.length) fixedArgs))
+    (nonempty : 0 < values.length) (bounded : fixedArgs.length + values.length ≤ 16)
+    (called : applied function (fixedArgs ++ values) (state.eraseObject address) later returned)
+    (run : Exec (sourceOf f applied) joins (later.write z returned) rest final) :
+    Exec (sourceOf f applied) joins state (.let ⟨z, binder, type, .fvar x arguments⟩ rest) final :=
+  .letStep (rt := sourceOf f applied)
+    (.closureApply read evaluated
+      (.inl ⟨address, _, function, fixedArgs, rfl, found, rfl, rfl, nonempty, bounded, called⟩)) run
+
+/-- `applies_then` when the body returns the result of the call. -/
+theorem applies_last {f : RouteFunction} {function binder : Name} {fixedArgs values : List SourceValue}
     {returned : SourceValue} {arguments : Array (Arg .impure)} {type : Expr}
     (read : state.read x = some (.heap address))
-    (evaluated : EvalArgs (source applied) state arguments.toList values)
+    (evaluated : EvalArgs (sourceOf f applied) state arguments.toList values)
     (found :
       state.heap address =
         some (.initialClosure function (fixedArgs.length + values.length) fixedArgs))
     (nonempty : 0 < values.length) (bounded : fixedArgs.length + values.length ≤ 16)
     (called :
       ∃ later, applied function (fixedArgs ++ values) (state.eraseObject address) later returned) :
-    ∃ later, Exec (source applied) joins state (.let ⟨z, binder, type, .fvar x arguments⟩ (.return z))
-      (.returned returned later) := by
+    ∃ later, Exec (sourceOf f applied) joins state
+      (.let ⟨z, binder, type, .fvar x arguments⟩ (.return z)) (.returned returned later) := by
   obtain ⟨later, called⟩ := called
-  exact ⟨_, .letStep (rt := source applied)
-    (.closureApply read evaluated
-      (.inl ⟨address, _, function, fixedArgs, rfl, found, rfl, rfl, nonempty, bounded, called⟩))
-    (.return
-      (show (later.write z returned).read z = some returned by simp [State.read, State.write]))⟩
+  exact ⟨_, applies_then read evaluated found nonempty bounded called
+    (.return (show (later.write z returned).read z = some returned by
+      simp [State.read, State.write]))⟩
 
 end Steps
 
@@ -244,8 +265,8 @@ theorem apply_relay {applied : SourceCalls} {state : State} (held : Holds state)
     ∃ later, Runs applied applyInput [.heap 2, .tagged 0] state later (.tagged 0) := by
   unfold Runs
   rw [apply_code]
-  obtain ⟨_, run⟩ := applies_last (applied := applied) (joins := .empty) (x := ⟨.num `_uniq 1⟩)
-    (z := ⟨.num `_uniq 3⟩) (binder := .num `_x 3) (type := .const `tobj [])
+  obtain ⟨_, run⟩ := applies_last (f := member applyInput) (applied := applied) (joins := .empty)
+    (x := ⟨.num `_uniq 1⟩) (z := ⟨.num `_uniq 3⟩) (binder := .num `_x 3) (type := .const `tobj [])
     (state := ((Source.Model.enter state).write ⟨.num `_uniq 1⟩ (.heap 2)).write ⟨.num `_uniq 2⟩
       (.tagged 0))
     (address := 2) (fixedArgs := [.heap 0, .heap 1]) (arguments := #[.fvar ⟨.num `_uniq 2⟩]) rfl
@@ -258,10 +279,14 @@ abbrev cell (head tail : SourceValue) : HeapObject :=
   .initialConstructor { name := ``List.cons, cidx := 1, size := 2, usize := 0, ssize := 0 }
     [head, tail]
 
+/-- The heap of the value `outer apply inner` alone, for a function `inner` with one parameter and a
+function `outer` with three: its closure at 2 captured the closures at 0 and 1. -/
+abbrev capturing (inner outer : Name) : State :=
+  (((State.empty.allocateClosure ``apply 2 []).1.allocateClosure inner 1 []).1.allocateClosure outer 3
+    [.heap 0, .heap 1]).1
+
 /-- The heap of `relay apply skip` alone. -/
-abbrev closures : State :=
-  (((State.empty.allocateClosure ``apply 2 []).1.allocateClosure ``skip 1 []).1.allocateClosure
-    ``relay 3 [.heap 0, .heap 1]).1
+abbrev closures : State := capturing ``skip ``relay
 
 /-- That heap, a second closure of `apply` at the address 3 and the list `[7, 8]` at the address 5. -/
 abbrev start : State :=
@@ -367,6 +392,48 @@ theorem apply_first : AppliesFirst relay.certified.program applyInput.function :
       relay.certified.input.inlineHeader_mem rfl (by kernel_rfl) rfl, by decide +kernel⟩,
     ⟨_, rfl⟩, by kernel_rfl⟩
 
+/-- **From every memory a later memory holds the value `outer apply inner`** (`capturing`), under the
+counts and the tie of the route. -/
+theorem capturing_ready {codes : Name → Concrete.Value} {strings : Prop} {inner outer : Name}
+    (applyCode : ∃ block offset, codes ``apply = .pointer block offset)
+    (innerCode : ∃ block offset, codes inner = .pointer block offset)
+    (outerCode : ∃ block offset, codes outer = .pointer block offset)
+    (memory : Concrete.Memory.State) :
+    ∃ (allocation : BlockAllocation) (later : Concrete.Memory.State),
+      TieReady projectionIds
+        (RouteTie need codes strings
+          (MpzGhost.withMalloc (BlockAllocation.entry memory.nextBlock) Heap.empty).headed
+          (BlockAllocation.entry memory.nextBlock))
+        allocation (capturing inner outer) later := by
+  obtain ⟨_, _, applyCode⟩ := applyCode
+  obtain ⟨_, _, innerCode⟩ := innerCode
+  obtain ⟨_, _, outerCode⟩ := outerCode
+  have framed := MpzGhost.withMalloc_framed (BlockAllocation.entry memory.nextBlock) Heap.empty
+  have keeps := (RouteTie.step (need := need) (code := codes) (strings := strings)
+    (projectionIds := projectionIds) (entry := BlockAllocation.entry memory.nextBlock)
+    framed.headed).closure
+  have no_objects : allObjectValues [] := by simp [allObjectValues]
+  obtain ⟨_, _, -, -, first⟩ := (RouteTie.ready_empty (projectionIds := projectionIds)
+    memory).exists_closure keeps (arity := 2) (fixedArgs := []) (targets := []) applyCode (by decide)
+      (by decide) rfl nofun no_objects
+  obtain ⟨world, _, -, -, second⟩ := first.exists_closure keeps
+    (arity := 1) (fixedArgs := []) (targets := []) innerCode (by decide) (by decide) rfl nofun
+      no_objects
+  have address : ∀ {address}, address < 2 → world.ValueRelation (.heap address)
+      (.pointer (world.embedding address) Concrete.Offset.zero) := fun below =>
+    EmbeddedValueRelation.heap_iff.mpr ⟨second.1.sourceNext_eq ▸ below, rfl⟩
+  obtain ⟨later, _, -, -, third⟩ := second.exists_closure keeps
+    (arity := 3) (fixedArgs := [.heap 0, .heap 1])
+    (targets := [.pointer (world.embedding 0) .zero, .pointer (world.embedding 1) .zero])
+    outerCode (by decide) (by decide) rfl
+    (fun index _ _ field lookup => by
+      match index with
+      | 0 => cases field; cases lookup; exact address Nat.zero_lt_two
+      | 1 => cases field; cases lookup; exact address Nat.one_lt_two
+      | _ + 2 => cases field)
+    (by simp [allObjectValues, Value.IsObject])
+  exact ⟨later, _, third⟩
+
 /-- **A memory holds the closures of the run**, under the counts and the tie of the route, with
 C arguments for the call of `apply`. -/
 theorem closures_ready {codes : Name → Concrete.Value} {strings : Prop}
@@ -378,33 +445,10 @@ theorem closures_ready {codes : Name → Concrete.Value} {strings : Prop}
       TieReady projectionIds
           (RouteTie need codes strings (MpzGhost.withMalloc entry Heap.empty).headed entry) allocation
           closures memory ∧
-        allocation.ArgumentsRelation [.heap 2, .tagged 0] values := by
-  obtain ⟨_, _, apply⟩ := apply
-  obtain ⟨_, _, skip⟩ := skip
-  obtain ⟨_, _, relay⟩ := relay
-  have framed := MpzGhost.withMalloc_framed (BlockAllocation.entry Memory.empty.nextBlock) Heap.empty
-  have keeps := (RouteTie.step (need := need) (code := codes) (strings := strings)
-    (projectionIds := projectionIds) (entry := BlockAllocation.entry Memory.empty.nextBlock) framed.headed).closure
-  have no_objects : allObjectValues [] := by simp [allObjectValues]
-  obtain ⟨_, _, -, -, first⟩ := (RouteTie.ready_empty (projectionIds := projectionIds)
-    Memory.empty).exists_closure keeps (arity := 2) (fixedArgs := []) (targets := []) apply (by decide) (by decide) rfl nofun no_objects
-  obtain ⟨world, _, -, -, second⟩ := first.exists_closure keeps
-    (arity := 1) (fixedArgs := []) (targets := []) skip (by decide) (by decide) rfl nofun no_objects
-  have address : ∀ {address}, address < 2 → world.ValueRelation (.heap address)
-      (.pointer (world.embedding address) Concrete.Offset.zero) := fun below =>
-    EmbeddedValueRelation.heap_iff.mpr ⟨second.1.sourceNext_eq ▸ below, rfl⟩
-  obtain ⟨later, _, -, -, third⟩ := second.exists_closure keeps
-    (arity := 3) (fixedArgs := [.heap 0, .heap 1])
-    (targets := [.pointer (world.embedding 0) .zero, .pointer (world.embedding 1) .zero])
-    relay (by decide) (by decide) rfl
-    (fun index _ _ field lookup => by
-      match index with
-      | 0 => cases field; cases lookup; exact address Nat.zero_lt_two
-      | 1 => cases field; cases lookup; exact address Nat.one_lt_two
-      | _ + 2 => cases field)
-    (by simp [allObjectValues, Value.IsObject])
-  exact ⟨_, later, _, _, third,
-    .cons (EmbeddedValueRelation.heap_iff.mpr ⟨third.1.sourceNext_eq ▸ Nat.lt_succ_self 2, rfl⟩)
+        allocation.ArgumentsRelation [.heap 2, .tagged 0] values :=
+  have ⟨allocation, memory, ready⟩ := capturing_ready apply skip relay Memory.empty
+  ⟨_, allocation, memory, _, ready,
+    .cons (EmbeddedValueRelation.heap_iff.mpr ⟨ready.1.sourceNext_eq ▸ Nat.lt_succ_self 2, rfl⟩)
       (.cons { representation := .tagged 0 (by decide), allocated := trivial } .nil)⟩
 
 /-- **No relation with the call `apply (relay apply skip) []` meets the premise at one relation for all
@@ -416,8 +460,8 @@ theorem fails_with {codes : Name → Concrete.Value}
     ¬ RouteForeignClosures need (routeBase relay.certified.program) relay.certified.program
       projectionIds codes [] call := by
   obtain ⟨_, _, _, _, ready, related⟩ := closures_ready
-    (((world.certified apply_mem).closureCode codes pointers).pointer) skip
-    (((world.certified relay_mem).closureCode codes pointers).pointer)
+    ((world.certified apply_mem).pointer pointers) skip
+    ((world.certified relay_mem).pointer pointers)
   exact world.not_foreignClosures apply_mem apply_first pointers List.not_mem_nil called ready related
 
 /-- **The calls of the world do not meet the premise at one relation for all depths**, at every depth

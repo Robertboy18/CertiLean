@@ -10,7 +10,7 @@ import CertiLeanExamples.Examples
 /-!
 # Checks given to `entry_witness` as compound terms
 
-`entry_witness` (`CertiLean.Entry`) elaborates a check `f` that is not an identifier where the
+`entry_witness` (`CertiLeanAsm.Entry`) elaborates a check `f` that is not an identifier where the
 command is written and reads its binder types from that elaborated term. Two tests, one example
 each, at the checked entry of `Examples.identity` with the argument `3 : UInt32`: the check
 `EntryCheck.check` in parentheses (`CertiLean.EntryParen`) and a function that applies it

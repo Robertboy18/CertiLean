@@ -45,11 +45,12 @@ callee runs from the arguments at the parameters that are not void, and the call
 refine from those arguments (`EntriesCallee.ofReady`). So `nowCall` is certified. This is one
 example: the check and its proof hold for every such call of every module.
 
-The negative: `nowCount` calls itself, not in tail position, and passes the world token. The line
-route takes a self call whose arguments are variables or erased values at parameters of the erased
-or the void type (`Closing.selfCallsCheck`), so `nowCount` passes S (selection); the member call of
-the body validator needs a caller other than the callee (`BodyModule.checkMemberCall`), so the
-validator leaves a hole at the self call and `nowCount` stays not certified at G (residual).
+`nowCount` calls itself, not in tail position, and passes the world token. The line route takes a
+self call whose arguments are variables or erased values at parameters of the erased or the void
+type (`Closing.selfCallsCheck`), so `nowCount` passes S (selection). The member call of the body
+validator needs a caller other than the callee (`BodyModule.checkMemberCall`), but the counted
+route has the self call. So `nowCount` is certified, with the claim
+`EndToEnd.HeaderRouteModuleCallRefines`.
 -/
 
 namespace CertiLean.Tactic.VoidParameterTests
@@ -97,9 +98,7 @@ partial def nowCount (more : Bool) (x : UInt8) : BaseIO UInt8 := do
     let y ← nowCount false x
     pure (y + 1)
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLean.Tactic.VoidParameterTests.nowCount (witness cases [leaf, value (hole)]): let _x.5 := CertiLean.Tactic.VoidParameterTests.nowCount _uniq.4 x.2 ◾; the residual CertiLean.Tactic.VoidParameterTests.nowCount.certified.residual is open: ∀ (hole : Lean.Compiler.LCNF.Code Lean.Compiler.LCNF.Purity.impure), hole ∈ nowCount.certified.holes → CompCert.V318.Concrete.Runtime.CalleeBodyReady nowCount.certified.input.programCertificate nowCount.certified.program (EndToEnd.dispatcher nowCount.certified.program) EndToEnd.dispatcherIds [nowCount.certified.declaration] (Source.Model.prims.withPartialApply (GlobalInfo.ofDecls [nowCount.certified.declaration])) (nowCount.certified.input.linkedFunctions nowCount.certified.links) (nowCount.certified.ready.callee nowCount.certified.program (EndToEnd.dispatcher nowCount.certified.program)) hole
--/
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean nowCount
 

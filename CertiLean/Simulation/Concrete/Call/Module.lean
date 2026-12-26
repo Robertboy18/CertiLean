@@ -58,11 +58,11 @@ The target side of one call:
   gives a `ClightCallRun` of the declaration's function from the caller state to `leave`, with
   the result of the generated type of the declaration's result type.
 
-`moduleCallRun_of_closedCall` ties the knot by induction over `Source.closedCall`
+`moduleCallRunWith_of_closedCall` ties the knot by induction over `Source.closedCall`
 (`Source.closedCall_induction`): if the typed primitive calls refine (`CallsRefine.of_eq_none`
 when they answer no name with a lowered function, `CallsRefine.or` over two maps joined) and every
 body refines, every typed closed call
-is a `ModuleCallRun`, with no further premise;
+is a `ModuleCallRunWith`, with no further premise;
 `callsRefine_closeCalls` states this for the calls of `Runtime.model (closeCalls P primitives)`.
 `ClightCallRunAt.resultTyped_of_relation` reads the result predicate of a run off one
 related caller state that satisfies the run's invariant; `ClightCallRunWhen.resultTyped_of_relation`
@@ -802,7 +802,7 @@ functions primitives.call`) and the bodies of the declarations of `P` refine at 
 arguments have the parameter types of the called declarations, `typedCalls`) is a
 `ModuleCallRunWith run`: it keeps the caller's local reads, and the function that `functions`
 maps the called name to satisfies `run` with a result of the generated type of the called
-declaration's result type. `moduleCallRun_of_closedCall` is the instance at `ClightCallRun`.
+declaration's result type.
 -/
 theorem moduleCallRunWith_of_closedCall
     {P : List (Decl .impure)}
@@ -841,39 +841,6 @@ theorem moduleCallRunWith_of_closedCall
           value function mapped arguments state entryState result bodyState (typed d member rfl)
           bound execution)⟩
 
-/--
-**The call knot.** If the typed primitive calls refine (`CallsRefine P functions
-primitives.call`: for instance none answers a name that `functions` maps, `CallsRefine.of_eq_none`,
-or the header-table externs over their header functions, `Header.callsRefine_prim`) and the bodies
-of the declarations of `P` refine (`BodiesRefine`), every typed closed call of `P` over
-`primitives.call` (a closed call whose arguments have the parameter types of the called
-declarations, `typedCalls`) is a `ModuleCallRun`: it keeps the caller's local reads, and the
-function that `functions` maps the called name to runs on Clight from the caller's memory back to
-the caller's frame with related result and memory, and the result has the generated type of the
-called declaration's result type. It is `moduleCallRunWith_of_closedCall` at `ClightCallRun`
-(`ClightCallRun.mono`).
--/
-theorem moduleCallRun_of_closedCall
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {P : List (Decl .impure)}
-    {primitives : Runtime.Primitives}
-    {functions : Name → Option Clight.Function}
-    (primitiveRuns : CallsRefine program runtime projectionIds P functions primitives.call)
-    (bodies : BodiesRefine program runtime projectionIds P primitives functions)
-    {name : Name} {arguments : List Runtime.Value} {state finalState : Runtime.State}
-    {result : Runtime.Value}
-    (call :
-      typedCalls P
-        (Source.closedCall (rt := Runtime.model primitives) P primitives.call
-          Source.Model.enter Source.Model.leave)
-        name arguments state finalState result) :
-    ModuleCallRun program runtime projectionIds P functions name arguments state finalState
-      result :=
-  moduleCallRunWith_of_closedCall (fun _ _ _ _ _ _ _ _ weaken run => run.mono weaken)
-    primitiveRuns bodies call
-
 /-- Under the hypotheses of `moduleCallRunWith_of_closedCall` for the primitives with the partial
 applications at the arities of `P`, the typed calls of the model of `closeCalls P primitives`
 refine at the run predicate `run`. -/
@@ -898,9 +865,9 @@ theorem callsRefineWith_closeCalls
       (primitives := primitives.withPartialApply (GlobalInfo.ofDecls P)) mono primitiveRuns bodies
       call
 
-/-- Under the hypotheses of `moduleCallRun_of_closedCall` for the primitives with the partial
-applications at the arities of `P`, the typed calls of the model of `closeCalls P primitives`
-refine: `callsRefineWith_closeCalls` at `ClightCallRun`. -/
+/-- Under the hypotheses of `moduleCallRunWith_of_closedCall` at `ClightCallRun` for the primitives
+with the partial applications at the arities of `P`, the typed calls of the model of
+`closeCalls P primitives` refine: `callsRefineWith_closeCalls` at `ClightCallRun`. -/
 theorem callsRefine_closeCalls
     {program : CheckedProgram}
     {runtime : Runtime.Interface}

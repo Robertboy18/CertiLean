@@ -74,8 +74,8 @@ run_cmd Elab.Command.liftCoreM do
         entry.warmTotal?.isNone && entry.listedPremises.map (·.1) == #["headerRow"] &&
         entry.statements?.map (·.size) == some 1 do
       throwError "{f} keeps a theorem about the definition of slow"
-    unless reasonHas entry "no level 3: implemented_by: the claims are about the code of" do
-      throwError "{f} has no reason for its missing level 3"
+    unless reasonHas entry "no total correctness claim: implemented_by: the claims are about the code of" do
+      throwError "{f} has no reason for its missing total correctness claim"
   let entry ← find ``opaqueConstant
   unless entry.verdict matches .certified _ && reasonHas entry "is an opaque constant" do
     throwError "opaqueConstant is not certified with the reason of an opaque constant"

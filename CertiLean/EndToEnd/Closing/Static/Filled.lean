@@ -56,6 +56,7 @@ theorem StaticPlan.codesAt_of_closureFree {plan : StaticPlan} (free : plan.closu
   rw [shape_eq] at here
   cases here
 
+attribute [local instance high] Utf8.Name.bytesDecEq Utf8.Name.bytesBEq in
 /-- The check that the once cells `cells` are apart from the closed terms `names`, each with its C
 name, and from the statics of the plan: no cell has the name of a closed term, and neither its slot
 nor its cell is the pointer global of a closed term or a static of the plan. -/
@@ -70,6 +71,7 @@ def StaticPlan.apartCheck (plan : StaticPlan) (items : List Surface.ExternalItem
       plan.positions.all fun position =>
         (globalDefinitionAt? items position).all fun definition => differs definition.name cell
 
+attribute [local instance high] Utf8.Name.bytesDecEq Utf8.Name.bytesBEq in
 /-- `apartCheck` is sound. -/
 theorem StaticPlan.of_apartCheck {plan : StaticPlan} {items : List Surface.ExternalItem}
     {names : List (Name × String)} {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}

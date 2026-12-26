@@ -123,10 +123,10 @@ theorem Payload.rename_eq_self {rename : Address → Address} {payload : Payload
   | ref value =>
     simp only [Payload.synchronousChildren?, Option.some.injEq] at hchildren
     subst hchildren
-    simp [Payload.rename, hfixed value (by simp)]
-  | promise | task | external | structArray | reserved =>
+    cases value <;> simp_all [Payload.rename]
+  | promise | task | structArray | reserved =>
     simp [Payload.synchronousChildren?] at hchildren
-  | scalarArray | string | mpz => rfl
+  | scalarArray | string | mpz | external => rfl
 
 /-- A renaming that fixes the synchronous children of an object fixes the object. -/
 theorem HeapObject.rename_eq_self {rename : Address → Address} {object : HeapObject}

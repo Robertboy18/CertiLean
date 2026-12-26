@@ -43,9 +43,10 @@ whose profile has no contract of the comparison: the contract module route at th
 The same route certifies a body that reads the last element by `xs[xs.size - 1]!` (`lastOf`, the
 body of `Array.back!`), whose read `Array.get!InternalBorrowed` (`lean_array_get_borrowed`) also
 takes the `Inhabited` default: its contract admits the reads below the size.
-A body that reads an element by `Array.getInternal` or
-`Array.uget`, which return it with one more reference, has a program that defines an owned read:
-the array route certifies it at `counted = true` (`pushGet`, `pushUget`), and so the body of
+A body that reads an element by `Array.getInternal`, `Array.uget` or
+`Array.get!Internal`, which return it with one more reference, has a program that defines an owned
+read: the array route certifies it at `counted = true` (`pushGet`, `pushUget`, `pushBang`), and so
+the body of
 `Array.swapAt`, which reads by `Array.getInternal`, writes by `Array.set` and returns the pair
 (`swapIn`; `vectorSwapIn` with the body of `Vector.swapAt`). A body that releases an
 array (`dec`) passes neither
@@ -58,9 +59,9 @@ element `n - 1` times (`lean_inc_ref_n`), at 1 to 65,537 copies; both claims hol
 The examples at the end check, by kernel evaluation, that the name lookup of the node finds
 `Array.mkEmpty`, `Array.push`, `Array.size`, `Array.getInternalBorrowed`, `Array.set`,
 `Array.usize`, `Array.ugetBorrowed`, `Array.uset`, `Array.get!InternalBorrowed`, `Array.pop` and
-`Array.swap`, `Thunk.get` and `Array.swapIfInBounds` and not `Array.get!Internal`, and that the
-profile
-of the callee route has no callees of the table, so its node rejects every `let`.
+`Array.swap`, `Thunk.get`, `Array.swapIfInBounds` and `Array.get!Internal` and not `Array.set!`,
+and that the profile of the callee route has no callees of the table, so its node rejects every
+`let`.
 -/
 
 namespace CertiLeanTest.Certify.ArrayCall
@@ -441,6 +442,25 @@ example : CertiLean.EndToEnd.CountedArrayCallRefines pushUget.certified.program
     pushUget.certified.function pushUget.certified.declaration pushUget.certified.code :=
   pushUget.certified.refines
 
+/-- The same with a default value: the compiler reads the element by `Array.get!Internal`
+(`lean_array_get`), which tests the index and returns the element with one more reference. -/
+def pushBang (xs : Array Nat) (i : Nat) : Array Nat := xs.push xs[i]!
+
+/--
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+---
+info: array: the array route states no total; CertiLeanTest.Certify.ArrayCall.pushBang.certified.refines holds at the source model with the `Array` calls under the array tie and the counts (`EndToEnd.CountedArrayCallRefines`), whose `Array.push` steps only in place (count one, size < capacity)
+-/
+#guard_msgs (drop warning, all) in
+certilean? pushBang
+
+/-- The claim of `pushBang`: the generated function, which calls the externals `lean_array_get` on
+the default value and `lean_array_push`, refines its body at the source model with the `Array`
+calls under the array tie and the counts, at every ghost. -/
+example : CertiLean.EndToEnd.CountedArrayCallRefines pushBang.certified.program
+    pushBang.certified.function pushBang.certified.declaration pushBang.certified.code :=
+  pushBang.certified.refines
+
 /-- A swap of an element of an array, with the body of `Array.swapAt`: the element is read by
 `Array.getInternal` (`lean_array_fget`), which returns it with one more reference, the array is
 written by `Array.set`, and the pair is a constructor. The type parameter and the proof are
@@ -498,7 +518,7 @@ info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sou
 certilean sizeOfPushed
 
 example := (sizeOfPushed.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- `n` copies of `false`: one call of `Array.replicate` on a boxed scalar element. -/
 def falses (n : Nat) : Array Bool := Array.replicate n false
@@ -616,8 +636,12 @@ example : CertiLean.Source.Model.ArrayOp.ofName? ``Thunk.get = some .thunkGet :=
 example : CertiLean.Source.Model.ArrayOp.ofName? ``Array.swapIfInBounds = some .swapIfInBounds := by
   decide +kernel
 
-/-- `Array.get!Internal` is outside the table: the `arrayCall` node finds no operation for it. -/
-example : CertiLean.Source.Model.ArrayOp.ofName? ``Array.get!Internal = none := by
+/-- The name lookup of the `arrayCall` node finds the operation of `Array.get!Internal`. -/
+example : CertiLean.Source.Model.ArrayOp.ofName? ``Array.get!Internal = some .getBang := by
+  decide +kernel
+
+/-- `Array.set!` is outside the table: the `arrayCall` node finds no operation for it. -/
+example : CertiLean.Source.Model.ArrayOp.ofName? ``Array.set! = none := by
   decide +kernel
 
 /-- The name of `single` is no name of an operation of the table: the premise `notArray` of

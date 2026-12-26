@@ -63,7 +63,7 @@ run_meta do
       unless info.value.getUsedConstants.contains used do
         throwError "the proof of {goal} does not use {used}"
     let .thmInfo total ← getConstInfo (root ++ `certified ++ `total)
-      | throwError "no level-3 claim of the root of {goal}"
+      | throwError "no total correctness claim of the root of {goal}"
     for used in [root ++ `certified ++ `computes,
         ``CertiLean.Tactic.Header.totalCorrect_of_computes_calledExternalsCheck,
         ``CertiLean.EndToEnd.functional_of_mem_dispatcherAllowed,
@@ -71,7 +71,7 @@ run_meta do
         ``CertiLean.Source.Claim.calledExternalsCheck_of_key,
         ``CertiLean.Source.Claim.lookup_of_lookupKey] do
       unless total.value.getUsedConstants.contains used do
-        throwError "the level-3 claim of the root of {goal} does not use {used}"
+        throwError "the total correctness claim of the root of {goal} does not use {used}"
     let .thmInfo computes ← getConstInfo (root ++ `certified ++ `computes)
       | throwError "no Computes theorem of the root of {goal}"
     for used in [``CertiLean.Tactic.Header.NatToInt.computes_natToInt_small,
@@ -82,7 +82,7 @@ run_meta do
         throwError "the Computes theorem of the root of {goal} does not use {used}"
     unless (← inferType (mkConst (root ++ `certified ++ `total))).getUsedConstants.contains
         ``CertiLean.EndToEnd.dispatcher do
-      throwError "the level-3 claim of the root of {goal} is not at the dispatcher"
+      throwError "the total correctness claim of the root of {goal} is not at the dispatcher"
 
 /-- The externals of the dispatcher, without big-number functions, are payload, release or
 big-number externals (`EndToEnd.functional_of_mem_dispatcherAllowed` at `bignums = []`). -/

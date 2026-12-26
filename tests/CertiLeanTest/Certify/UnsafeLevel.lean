@@ -61,7 +61,7 @@ def verdictText (f : Lean.Name) : Lean.Elab.Command.CommandElabM Unit := do
 
 -- `bump` is certified by compiler IR → C refinement, with no total correctness: it is unsafe.
 /--
-info: line: no level 3: unsafe: CertiLeanTest.Certify.UnsafeLevel.bump is an unsafe definition, which no theorem can name; its C code matches its impure LCNF only
+info: line: no total correctness claim: unsafe: CertiLeanTest.Certify.UnsafeLevel.bump is an unsafe definition, which no theorem can name; its C code matches its impure LCNF only
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictText ``bump
@@ -82,7 +82,7 @@ info: counted: the counted route states no total; CertiLeanTest.Certify.UnsafeLe
 
 -- The unsafe constructor of a computed-field type is certified by compiler IR → C refinement.
 /--
-info: line: no level 3: unsafe: CertiLeanTest.Certify.UnsafeLevel.Tag.anonymous._override is an unsafe definition, which no theorem can name; its C code matches its impure LCNF only
+info: line: no total correctness claim: unsafe: CertiLeanTest.Certify.UnsafeLevel.Tag.anonymous._override is an unsafe definition, which no theorem can name; its C code matches its impure LCNF only
 -/
 #guard_msgs (drop warning, all) in
 #eval verdictText `CertiLeanTest.Certify.UnsafeLevel.Tag.anonymous._override

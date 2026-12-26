@@ -24,9 +24,9 @@ with more than one constructor.
 * `kindBy` calls `getObjTagNat` on the result of a function that it applies, and `kindLater` in the
   body of each closure that it builds.
 
-A module with a call of `Int.natAbs` has its claim at `externs = true`, where the runtime has the
-contract of the slow path of `lean_int_to_nat`; a call of `getObjTagNat` alone leaves
-`externs = false`. The same map is used at every application depth, including when
+A module with a call of `Int.natAbs` has its claim for every relation `gives` at `externs = .tables gives`,
+where the runtime has the contract of the slow path of `lean_int_to_nat`; a call of `getObjTagNat` alone
+leaves `externs = .none`. The same map is used at every application depth, including when
 the partially applied function itself calls `Int.natAbs` (`offset`).
 -/
 
@@ -45,14 +45,15 @@ def magnitudes : List Int → List Nat
 #guard_msgs (drop warning, all) in
 certilean magnitudes
 
-example := (magnitudes.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (magnitudes.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
-/-- `magnitudes` at every reached memory: no premise on the arguments. -/
-example : ∃ runtime projectionIds model view,
+/-- `magnitudes` at every reached memory and for all answers of the foreign calls: no premise on the
+arguments. -/
+example (gives : CertiLean.Source.Model.ForeignAnswers) : ∃ runtime projectionIds model view,
     CountedReachedRuns magnitudes.certified.program runtime projectionIds model view
       magnitudes.certified.function magnitudes.certified.declaration magnitudes.certified.code
       (fun _ _ => True) :=
-  ⟨_, _, _, _, magnitudes.certified.refines_reached⟩
+  ⟨_, _, _, _, magnitudes.certified.refines_reached gives⟩
 
 /-- A type whose constructors have objects, so that the number of a constructor is read from the
 header of the object or from the boxed scalar. -/
@@ -70,7 +71,7 @@ def kinds : List Shape → List Nat
 #guard_msgs (drop warning, all) in
 certilean kinds
 
-example := (kinds.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ false)
+example := (kinds.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ .none)
 
 /-- The constructor number of a shape beside the head of a list. -/
 def kindOf (s : @& Shape) (x : List Nat) : List Nat :=
@@ -92,7 +93,7 @@ def weigh (xs : Array Nat) (i : Int) (s : Shape) (x : List Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean weigh
 
-example := (weigh.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (weigh.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-! ## Beside closed terms and closures -/
 
@@ -106,7 +107,7 @@ def orSmall (i : Int) (x : List Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean orSmall
 
-example := (orSmall.certified.refines_initial_cells :
+example := fun gives => (orSmall.certified.refines_initial_cells gives :
   CountedClosedCellRuns _ _ _ _ _ _ _ _ _ _ _ _ _ _)
 
 /-- `Int.natAbs` beside a big number, which a once cell holds. -/
@@ -119,8 +120,8 @@ def orLarge (i : Int) (x : List Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean orLarge
 
-example := fun value typed => (orLarge.certified.refines value typed :
-  HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ true)
+example := fun gives value typed => (orLarge.certified.refines gives value typed :
+  HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ (.tables gives))
 
 /-- The constructor number of the shape that `f` gives, in front of a list. -/
 def kindBy (f : Nat → Shape) (n : Nat) (x : List Nat) : List Nat :=
@@ -131,7 +132,7 @@ def kindBy (f : Nat → Shape) (n : Nat) (x : List Nat) : List Nat :=
 certilean kindBy
 
 example := (kindBy.certified.refines :
-  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ false)
+  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ .none)
 
 /-- The functions that add an entry of `x` and the constructor number of `s`. -/
 def kindLater (s : Shape) : List Nat → List (Nat → Nat)
@@ -143,7 +144,7 @@ def kindLater (s : Shape) : List Nat → List (Nat → Nat)
 certilean kindLater
 
 example := (kindLater.certified.refines :
-  HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ false)
+  HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ .none)
 
 /-! ## Absolute values beside closures -/
 
@@ -174,7 +175,7 @@ certilean_before_passes later
 certilean later
 
 example := (later.certified.refines :
-  HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ true)
+  ∀ gives, HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ (.tables gives))
 
 /-- An incoming closure supplies the integer. No local code accounts for its calls. -/
 def magnitudeBy (f : Nat → Int) (n : Nat) (xs : List Nat) : List Nat :=
@@ -185,7 +186,7 @@ def magnitudeBy (f : Nat → Int) (n : Nat) (xs : List Nat) : List Nat :=
 certilean magnitudeBy
 
 example := (magnitudeBy.certified.refines :
-  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ [] _ _ _ _ true)
+  ∀ gives, HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ [] _ _ _ _ (.tables gives))
 
 /-- Keep the application in a separate member so the closure escapes its builder. -/
 @[noinline] def invoke (f : Int → Nat) (i : Int) : Nat := f i
@@ -197,10 +198,10 @@ def offset (k i : Int) : Nat := invoke (fun x => (x - k).natAbs) i
 #guard_msgs (drop warning, all) in
 certilean offset
 
-example := (offset.certified.refines : HeaderRouteClosuresModuleCallRefines
-  _ _ _ _ _ _ _ _ [`CertiLeanTest.Certify.CountedNatAbs.offset._lam_0._boxed] _ _ _ _ true)
+example := (offset.certified.refines : ∀ gives, HeaderRouteClosuresModuleCallRefines
+  _ _ _ _ _ _ _ _ [`CertiLeanTest.Certify.CountedNatAbs.offset._lam_0._boxed] _ _ _ _ (.tables gives))
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world offset
 
@@ -212,8 +213,8 @@ def smallBy (f : Nat → Int) (n : Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean smallBy
 
-example := fun value typed => (smallBy.certified.refines value typed :
-  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ value _ [] _ _ _ _ true)
+example := fun gives value typed => (smallBy.certified.refines gives value typed :
+  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ value _ [] _ _ _ _ (.tables gives))
 
 /-- Once-cell reads and an incoming closure in the same body. -/
 def largeBy (f : Nat → Int) (n : Nat) : List Nat :=
@@ -223,19 +224,19 @@ def largeBy (f : Nat → Int) (n : Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean largeBy
 
-example := fun value typed => (largeBy.certified.refines value typed :
-  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ value _ [] _ _ _ _ true)
+example := fun gives value typed => (largeBy.certified.refines gives value typed :
+  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ value _ [] _ _ _ _ (.tables gives))
 
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete.Runtime in
 /-- At every depth the local closure needs no foreign runs. -/
-example (codes : Name → Concrete.Value)
+example (gives : CertiLean.Source.Model.ForeignAnswers) (codes : Name → Concrete.Value)
     (named : CodePointers offset.certified.program
       (offset.certified.input.resolved.context offset.certified.input.runtime) codes)
     (depth : Nat) :
     ∃ runtime projectionIds model view warm,
       CountedStaticReachedRunsAt codes offset.certified.program runtime projectionIds model view
         (fun _ => warm) offset.certified.function offset.certified.declaration offset.certified.code :=
-  ⟨_, _, _, _, _, offset.certified.refines_reached codes named _ depth fun below _ => .none below⟩
+  ⟨_, _, _, _, _, offset.certified.refines_reached gives codes named _ depth fun below _ => .none below⟩
 
 /-- The combined route still requires a verified call target for every other call. -/
 def measuredBy (f : Nat → Int) (xs : List Nat) : Nat := (f xs.length).natAbs

@@ -11,7 +11,7 @@ import CertiLeanAsm.IEEE.ToInt
 
 Facts about Lean's float model:
 * `toSF_inj`: two unpacked floats with the same Flocq specification float are equal when the
-  second is not the NaN (the injectivity behind `encode_sf` of `CertiLean.IEEE.Round`);
+  second is not the NaN (the injectivity behind `encode_sf` of `CertiLeanAsm.IEEE.Round`);
 * `round_exact`: Lean's `UnpackedFloat.round` to binary64 of `±m · 2 ^ e`, for `0 < m < 2 ^ 53`
   and `-1074 ≤ e + log₂ m - 52`, is exact: it is the finite float with the mantissa shifted left
   to `53` bits;
@@ -20,7 +20,7 @@ Facts about Lean's float model:
 
 By `finite32`, every finite single meets the bounds of `round_exact`, so Lean's rounding of a
 finite single to binary64 is exact: widening a single to a double (`ofSingle` of
-`CertiLean.IEEE.Round`) loses nothing.
+`CertiLeanAsm.IEEE.Round`) loses nothing.
 -/
 
 namespace CertiLean.IEEE

@@ -39,8 +39,8 @@ certilean addOne
 ```
 
 The theorems land under `addOne.certified` (`refines` for compiler IR → C, `total` for Lean source → C when it gets there). For a
-closed decidable goal, `by certified_decide` first lets Lean's kernel evaluate `decide p` and then proves it from the
-certified C of `decide p`; `(share := 0)` skips the kernel's evaluation. For the C code
+closed decidable goal, `by certified_decide` first looks for a proof in Lean (kernel evaluation, symbolic evaluation,
+rewriting) and then for one from the certified C of `decide p`; `(share := 0)` skips the first part. For the C code
 it tries Clight replay first when the root and a separate callee both allocate closures.
 Otherwise it starts with the ordinary total-correctness routes. Replay checks the linked
 program under a modeled runtime from the entry memory specified in both theorems.

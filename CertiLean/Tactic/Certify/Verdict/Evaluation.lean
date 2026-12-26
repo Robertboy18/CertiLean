@@ -57,7 +57,7 @@ def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (f ns : Name) (inli
       | some reason => do
         trace[CertiLean.kernel] "certilean {f}: K rejects ({rejection.reason}); the \
           rejection before K is kept"
-        reject "G (residual)" reason
+        throwThe Rejection { phase := "G (residual)", reason, timedOut := rejection.timedOut }
       | none => throwThe Rejection rejection
   let mut kernelHeartbeats : Array (String × Nat) := #[]
   let mut mark ← Mark.now
@@ -143,8 +143,8 @@ def checkEvaluation (spent : IO.Ref (Nat × Array StepCost)) (f ns : Name) (inli
   -- The interpreter runs the first two tests of `Evaluation.globalsCheck` on the evaluation,
   -- so that a program whose lowered globals repeat a name, or take a name of the CompCert
   -- helpers or of the header, is rejected with the names instead of a kernel type error.
-  -- A unit that defines the internal `lean_dec` (`ToClight.ofBitVecUnitDefinitions`), which the
-  -- LP64 header declares external, fails these tests. Under `Config.lp64` (the Clight1 header)
+  -- A unit that defines an internal `lean_dec`, which the LP64 header declares external, fails
+  -- these tests; the lowering itself adds none. Under `Config.lp64` (the Clight1 header)
   -- its input is the `filtered` input against the header without the declarations that the unit
   -- defines (`Closing.Input.ofDefinedChecks`) when the interpreter's
   -- `Evaluation.definedGlobalsTest` passes on the evaluation; the kernel checks the same test on

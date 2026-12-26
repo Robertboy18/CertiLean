@@ -19,8 +19,7 @@ that body; the counted runs of the block are in `CertiLean.Simulation.Concrete.H
 * `ResetPositions.write`: writing a local whose name is not that of `x` or of a local of `masked`
   keeps the field positions of a reset.
 * `ResetCellsFact.bindMove`: binding the value of an owned local `y` to the one parameter of a
-  join point moves the ownership of `y` to the parameter, at open reuse cells and pending values;
-  `CoveredFact.bindMove` is its case at no cell and no pending value.
+  join point moves the ownership of `y` to the parameter, at open reuse cells and pending values.
 * `ResetReuseEntry`: the fact at the entry of the body of `resetjp`: after the fast arm, the flag
   reads `0` and the token owns the reuse cell, whose fields at `indices` are the values of the
   locals `masked`; after the slow arm, the flag reads `1` and the locals `masked` and the other
@@ -45,9 +44,8 @@ that body; the counted runs of the block are in `CertiLean.Simulation.Concrete.H
   their place; `ResetCellsFact.allocateConstructor` is its case at constructor payloads.
 * `ResetReuseEntryHeldCells.naturalLet`: a `let` of a `Nat` literal below `UInt32.size` at the
   entry of the body of `resetjp` keeps `ResetReuseEntryHeldCells`, with the new local owned (by
-  `ResetReuseEntryHeldCells.writeOwned`: the literal is a tagged value, which owns no count);
-  `ResetReuseEntry.naturalLet` is its case at no open cell. `ResetReuseEntryHeldCells.perm`
-  reorders the owned locals.
+  `ResetReuseEntryHeldCells.writeOwned`: the literal is a tagged value, which owns no count).
+  `ResetReuseEntryHeldCells.perm` reorders the owned locals.
 * `ResetCellsFact.replaceObject`: replacing an object by one with the same header and the same
   synchronous children keeps `ResetCellsFact`; `ResetCellsFact.scalarSet` and
   `ResetCellsFact.usizeSet` are its cases at the scalar and machine-word stores.
@@ -148,26 +146,6 @@ theorem ResetCellsFact.bindMove {primitives : Runtime.Primitives}
     exact holds.owners
   · rw [roots]
     exact holds.live
-
-/-- **The move into a join parameter.** Binding the value of the owned local `y` to the one
-parameter `parameter` of a join point moves the ownership of `y` to the parameter, for every frame,
-list of other owned locals, list of values and pair of states, when no other owned local has the
-name of the parameter: the case of no open cell and no pending value of
-`ResetCellsFact.bindMove` (`ResetCellsFact.nil_iff`). -/
-theorem CoveredFact.bindMove {primitives : Runtime.Primitives}
-    {frame : List CertiLean.Runtime.Value} {owned : List FVarId} {y : FVarId}
-    {parameter : Param .impure} {arguments : Array (Arg .impure)}
-    {state boundState : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value}
-    (holds : CoveredFact frame (y :: owned) state)
-    (shape : arguments.toList = [.fvar y])
-    (fresh : ∀ other ∈ owned, other.name ≠ parameter.fvarId.name)
-    (evaluated : EvalArgs (Runtime.model primitives) state arguments.toList values)
-    (bound :
-      CertiLean.bindParams (Runtime.model primitives) [parameter] values state =
-        some boundState) :
-    CoveredFact frame (parameter.fvarId :: owned) boundState :=
-  ResetCellsFact.nil_iff.mp
-    (ResetCellsFact.bindMove (ResetCellsFact.nil_iff.mpr holds) shape fresh evaluated bound)
 
 /-- `ResetReuseEntryHeldCells context frame held masked indices size token flag cells state`: the
 fact at the entry of the reuse switch of a `resetjp` join point with the parameters `token` and
@@ -387,30 +365,6 @@ theorem ResetCellsFact.allocateConstructor {frame : List CertiLean.Runtime.Value
       ((state.allocateConstructor info (consumed.filterMap state.read)).1.write resultId
         (.heap state.next)) :=
   (holds.kindFact.allocate named fieldsPresent rfl rfl ⟨_, _, _, rfl⟩ fresh).cellsFact
-
-/-- **A constructor on the fast arm.** Allocating a constructor whose object fields are the values
-of the owned locals `consumed`, tagged values or present objects, and binding it to a new local
-`resultId` keeps the fast-arm fact at the reuse cell `cell` with no pending field, with `resultId`
-in the place of `consumed`, when an owned local `token` that stays reads `.heap cell`, for every
-frame, split of the owned locals, cell and state: `ResetCellsFact.allocateConstructor` at
-`[cell]`. -/
-theorem ResetCellFact.allocateConstructor {frame : List CertiLean.Runtime.Value}
-    {consumed kept : List FVarId} {cell : CertiLean.Runtime.Address}
-    {state : CertiLean.Runtime.State} {token resultId : FVarId}
-    (holds : ResetCellFact frame (consumed ++ kept) cell [] state)
-    (tokenKept : token ∈ kept) (tokenRead : state.read token = some (.heap cell))
-    (fieldsPresent : ∀ value ∈ consumed.filterMap state.read,
-      CertiLean.Source.Ownership.Invariant.PresentValue state value)
-    (info : CtorInfo) (fresh : ∀ other ∈ kept, other.name ≠ resultId.name) :
-    ResetCellFact frame (resultId :: kept) cell []
-      ((state.allocateConstructor info (consumed.filterMap state.read)).1.write resultId
-        (.heap state.next)) :=
-  ResetCellsFact.allocateConstructor (holds := holds)
-    (fun _ member => by
-      rw [List.mem_singleton.mp member]
-      exact List.mem_append_left _ (List.mem_filterMap.mpr ⟨token, tokenKept, tokenRead⟩))
-    fieldsPresent info fresh
-
 
 /-- **A constructor `let` on the fast arms of nested reset blocks.** A constructor `let y := ctor
 info xs` with a runtime field, whose arguments `xs` are the owned locals `consumed` of object type,
@@ -824,18 +778,6 @@ theorem ResetReuseEntry.constructorLet {primitives : Runtime.Primitives}
       (fun _ member => absurd member List.not_mem_nil)
       entry typed evaluation).perm List.perm_middle.symm)
 
-/-- Writing a local whose name no owned local has, with a value that is not a heap reference, keeps
-the fast-arm fact with the local owned in front, for every frame, list of owned locals, cell,
-pending fields, state and value: `ResetCellsFact.writeOwned` at `[cell]`. -/
-theorem ResetCellFact.writeOwned {frame : List CertiLean.Runtime.Value} {owned : List FVarId}
-    {cell : CertiLean.Runtime.Address} {pending : List CertiLean.Runtime.Value}
-    {state : CertiLean.Runtime.State} {localId : FVarId} {value : CertiLean.Runtime.Value}
-    (holds : ResetCellFact frame owned cell pending state)
-    (fresh : ∀ other ∈ owned, other.name ≠ localId.name)
-    (unheaped : ∀ address, value ≠ .heap address) :
-    ResetCellFact frame (localId :: owned) cell pending (state.write localId value) :=
-  ResetCellsFact.writeOwned (holds := holds) fresh unheaped
-
 /-- Writing a local whose name none of `held`, `masked`, `token` and `flag` has, with a value that
 is no heap reference and no unboxed scalar when the local has an object type (`valueBoxed`), keeps
 `ResetReuseEntryHeldCells` with the local owned in front of `held`, for every context, frame, lists
@@ -880,29 +822,6 @@ theorem ResetReuseEntryHeldCells.writeOwned {context : Direct.Context}
       covered.writeOwned (localId := localId) (value := value) fresh unheaped,
       boxed.write (localId := localId) (value := value) valueBoxed⟩
 
-/-- Writing a local whose name none of `masked ++ owned`, `token` and `flag` has, with a value that
-is no heap reference and no unboxed scalar when the local has an object type (`valueBoxed`), keeps
-`ResetReuseEntry` with the local owned in front of the other owned locals, for every context, frame,
-lists of locals, indices, size of the reuse cell, state and value: the case of no open cell of
-`ResetReuseEntryHeldCells.writeOwned` at the owned locals `masked ++ owned`. -/
-theorem ResetReuseEntry.writeOwned {directContext : Direct.Context}
-    {frame : List CertiLean.Runtime.Value} {owned masked : List FVarId} {indices : List Nat}
-    {size : Nat} {token flag localId : FVarId} {state : CertiLean.Runtime.State}
-    {value : CertiLean.Runtime.Value}
-    (entry : ResetReuseEntry directContext frame owned masked indices size token flag state)
-    (fresh : ∀ other ∈ masked ++ owned, other.name ≠ localId.name)
-    (tokenFresh : token.name ≠ localId.name) (flagFresh : flag.name ≠ localId.name)
-    (unheaped : ∀ address, value ≠ .heap address)
-    (valueBoxed : ∀ {scalar : CertiLean.Runtime.Scalar} {type : Expr},
-      value = .scalar scalar → directContext.localType localId = some type →
-        Direct.isObjectType type = false) :
-    ResetReuseEntry directContext frame (localId :: owned) masked indices size token flag
-      (state.write localId value) :=
-  id <|
-    ((ResetReuseEntryHeldCells.writeOwned entry fresh
-      (fun other member => fresh other (List.mem_append_left _ member)) tokenFresh flagFresh
-      unheaped valueBoxed).perm List.perm_middle.symm)
-
 /-- **A literal `let` at the entry of a reset block's body at open cells.** A `let y := n` of a
 `Nat` literal below `UInt32.size` keeps `ResetReuseEntryHeldCells` at the open reuse cells `cells`
 of enclosing reset blocks with `y` an owned local after the masked locals, when `y` has a name that
@@ -940,44 +859,17 @@ theorem ResetReuseEntryHeldCells.naturalLet {primitives : Runtime.Primitives}
   exact entry.writeOwned fresh (fun other member => fresh other (List.mem_append_left _ member))
     tokenFresh flagFresh nofun fun same _ => by cases same
 
-/-- **A literal `let` at the entry of a reset block's body.** A `let y := n` of a `Nat` literal
-below `UInt32.size` keeps `ResetReuseEntry` with `y` an owned local in front of the other owned
-locals, when `y` has a name that none of `masked ++ owned`, `token` and `flag` has, the literal step
-of the primitives is the concrete relation, for every frame, masked and owned locals, indices, size
-of the reuse cell and evaluation: the `let` keeps the state and binds the tagged value of `n`
-(`naturalImmediateSourceResult`), a value that is no heap reference and no unboxed scalar
-(`ResetReuseEntry.writeOwned`). -/
-theorem ResetReuseEntry.naturalLet {primitives : Runtime.Primitives}
-    {directContext : Direct.Context} {frame : List CertiLean.Runtime.Value}
-    {owned masked : List FVarId} {indices : List Nat} {size : Nat} {token flag : FVarId}
-    {declaration : LetDecl .impure} {literal : Nat}
-    (literalRefinement : CertiLean.Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    (valueShape : declaration.value = .lit (.nat literal)) (range : literal < UInt32.size)
-    (fresh : ∀ other ∈ masked ++ owned, other.name ≠ declaration.fvarId.name)
-    (tokenFresh : token.name ≠ declaration.fvarId.name)
-    (flagFresh : flag.name ≠ declaration.fvarId.name)
-    {state evaluatedState : CertiLean.Runtime.State} {value : CertiLean.Runtime.Value}
-    (entry : ResetReuseEntry directContext frame owned masked indices size token flag state)
-    (evaluation :
-      EvalLet (Runtime.model primitives) state declaration.type declaration.value evaluatedState
-        value) :
-    ResetReuseEntry directContext frame (declaration.fvarId :: owned) masked indices size
-      token flag ((Runtime.model primitives).write evaluatedState declaration.fvarId value) :=
-  id <|
-    (ResetReuseEntryHeldCells.naturalLet literalRefinement valueShape range fresh tokenFresh
-      flagFresh entry evaluation)
-
 /-- `ResetLets context token flag lets masked indices owned masked' indices' owned'`: the
 constructor and literal `let`s `lets` at the entry of the body of a `resetjp` join point with the
 parameters `token` and `flag`, from the masked locals `masked` (with the field indices `indices`)
 and the owned locals `owned` to `masked'`, `indices'` and `owned'`. Each constructor `let` meets the
 premises of `ResetReuseEntry.constructorLet`, each literal `let` (`natural`) binds a `Nat` literal
 below `UInt32.size` at an object type to a fresh local (the premises of
-`ResetReuseEntry.naturalLet`), each scalar literal `let` (`scalar`) binds an unboxed scalar literal
-(`uint8` to `usize`) to a fresh local of no object type, each boxed scalar `let` (`boxed`) binds a
-value that lowers to `lean_box(index)` with `index < 2 ^ 31` (`Clight1.BoxedScalarValue`: `◾` or a
-constructor without runtime fields) at an object type to a fresh local, and the next ones start
-from its lists, with its local owned. -/
+`ResetReuseEntryHeldCells.naturalLet`), each scalar literal `let` (`scalar`) binds an unboxed scalar
+literal (`uint8` to `usize`) to a fresh local of no object type, each boxed scalar `let` (`boxed`)
+binds a value that lowers to `lean_box(index)` with `index < 2 ^ 31` (`Clight1.BoxedScalarValue`:
+`◾` or a constructor without runtime fields) at an object type to a fresh local, and the next ones
+start from its lists, with its local owned. -/
 inductive ResetLets (context : Direct.Context) (token flag : FVarId) :
     List (LetDecl .impure) → List FVarId → List Nat → List FVarId → List FVarId → List Nat →
       List FVarId → Prop

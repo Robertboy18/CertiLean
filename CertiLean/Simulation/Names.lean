@@ -636,7 +636,7 @@ theorem generatedNameSeparation
     intro sourceName equality
     have firstCharacter :=
       congrArg (fun value : String => value.toList.head?) equality
-    simp [Direct.binderName, Mangle.name,
+    simp [Direct.binderName_eq, Mangle.name,
       runtimeNamePrefix] at firstCharacter
   argumentArray_ne := by
     intro equality
@@ -789,7 +789,7 @@ theorem generatedNameSeparation
       congrArg (fun value : String => value.toList.head?) equality
     cases objects <;>
       cases check <;>
-        simp [Direct.binderName, Mangle.name, operation,
+        simp [Direct.binderName_eq, Mangle.name, operation,
           singleOperation, knownLayoutOperation] at firstCharacter
   argumentArray_ne := by
     intro equality
@@ -1129,7 +1129,7 @@ theorem generatedNameSeparation :
     intro sourceName equality
     have firstCharacter :=
       congrArg (fun value : String => value.toList.head?) equality
-    simp [Direct.binderName, Mangle.name,
+    simp [Direct.binderName_eq, Mangle.name,
       USizeSetHeaderClight.name] at firstCharacter
   argumentArray_ne := by
     intro equality
@@ -1207,7 +1207,7 @@ theorem generatedNameSeparation :
     intro sourceName equality
     have firstCharacter :=
       congrArg (fun value : String => value.toList.head?) equality
-    simp [Direct.binderName, Mangle.name,
+    simp [Direct.binderName_eq, Mangle.name,
       UnreachableHeaderClight.name] at firstCharacter
   argumentArray_ne := by
     intro equality

@@ -28,12 +28,13 @@ theorem keepsBytes (framed : ghost.Framed) :
     have buf := made.buffer eq
     exact {
       released := fun _ => ReleasedObjects.Fresh.withContainers (containers := false) <|
-        .inr (.inr ⟨1, rfl, .inr (.inr (.inr (.inl ⟨rfl, .scalarArray,
-          .inr ⟨rfl, _, _, _, _, rfl⟩⟩)))⟩)
+        .of_cascades (.inr (.inr (.inr (.inl ⟨rfl, .scalarArray,
+          .inr (.inl ⟨rfl, _, _, _, _, rfl⟩)⟩))))
       scalarHeaders := by
-        rintro _ _ (⟨_, _, _, _, _, e⟩ | ⟨rfl, -⟩) -
+        rintro _ _ (⟨_, _, _, _, _, e⟩ | ⟨rfl, -⟩ | ⟨_, _, _, e, _⟩) -
         · cases e
         · exact header
+        · cases e
       others := fun _ _ _ => tag
       byteArrays := fun _ _ _ _ payload => by cases payload; exact held
       byteSpace := fun _ _ _ _ payload => by

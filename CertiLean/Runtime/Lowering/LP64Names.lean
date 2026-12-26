@@ -14,81 +14,90 @@ namespace CertiLean.EmitC.LP64ClightContext
 open CertiLean.CompCert.V318
 open CertiLean.EmitC
 
-/-- Append the low `count` bits of `value` to the binary digits of `identifier`, least significant bit first. -/
-def appendIdentifierBits :
-    Nat → Nat → Clight.Positive → Clight.Positive
-  | 0, _, identifier =>
-      identifier
-  | count + 1, value, identifier =>
-      appendIdentifierBits count (value / 2) <|
-        if value % 2 == 0 then
-          .bit0 identifier
-        else
-          .bit1 identifier
-
-/-- `appendIdentifierBits` of `first + second` bits is `first` bits of `value`, then `second` bits of the rest. -/
-theorem appendIdentifierBits_add (first second : Nat) :
-    ∀ (value : Nat) (identifier : Clight.Positive),
-      appendIdentifierBits (first + second) value identifier =
-        appendIdentifierBits second (value / 2 ^ first) (appendIdentifierBits first value identifier) := by
-  induction first with
-  | zero => intro value identifier; simp [appendIdentifierBits]
-  | succ first inductionHypothesis =>
-      intro value identifier
-      rw [Nat.add_right_comm, appendIdentifierBits, inductionHypothesis, appendIdentifierBits,
-        Nat.div_div_eq_div_mul, Nat.pow_succ, Nat.mul_comm]
-
-/-- Append the lowest bit of `value` to `identifier`. -/
+/-- Append one binary digit to `identifier`, as its new lowest digit: `0` when `value` is even and `1` when it is odd. The
+parity is tested by `Nat.beq` and `Nat.mod`, which the kernel computes on literals. -/
 def appendBit (value : Nat) (identifier : Clight.Positive) : Clight.Positive :=
-  if value % 2 == 0 then .bit0 identifier else .bit1 identifier
+  Bool.casesOn (motive := fun _ => Clight.Positive) (Nat.beq (Nat.mod value 2) 0) (.bit1 identifier) (.bit0 identifier)
 
-/-- The 21 bits of a code below `128` appended without recursion: its 7 bits, then 14 zero bits. A kernel evaluation
-of it takes fewer steps than one of `appendIdentifierBits 21`. -/
-def appendAscii (value : Nat) (identifier : Clight.Positive) : Clight.Positive :=
-  .bit0 <| .bit0 <| .bit0 <| .bit0 <| .bit0 <| .bit0 <| .bit0 <| .bit0 <| .bit0 <| .bit0 <| .bit0 <| .bit0 <| .bit0 <|
-    .bit0 <| appendBit (value / 64) <| appendBit (value / 32) <| appendBit (value / 16) <| appendBit (value / 8) <|
-      appendBit (value / 4) <| appendBit (value / 2) <| appendBit value identifier
+/-- `appendBit` doubles the number and adds the parity of `value`. -/
+theorem toNat_appendBit (value : Nat) (identifier : Clight.Positive) :
+    (appendBit value identifier).toNat = 2 * identifier.toNat + value % 2 := by
+  unfold appendBit
+  rcases Nat.mod_two_eq_zero_or_one value with parity | parity <;>
+    simp [show Nat.mod value 2 = value % 2 from rfl, parity, Clight.Positive.toNat]
 
-/-- Below `128`, `appendAscii` appends the same 21 bits as `appendIdentifierBits`. -/
-theorem appendAscii_eq (value : Nat) (identifier : Clight.Positive) (small : value < 128) :
-    appendAscii value identifier = appendIdentifierBits 21 value identifier := by
-  rw [show (21 : Nat) = 7 + 14 from rfl, appendIdentifierBits_add, Nat.div_eq_of_lt small]
-  simp only [appendIdentifierBits, appendAscii, appendBit, Nat.div_div_eq_div_mul]
-  rfl
+/-- Append the eight binary digits of `byte` to `identifier`, the highest first, so that the lowest digit of `byte` is the
+lowest of the result (`toNat_appendByte`). An evaluation up to the lowest digits computes no other digit, and the lowest
+digits are those in which two characters most often differ. -/
+def appendByte (identifier : Clight.Positive) (byte : UInt8) : Clight.Positive :=
+  appendBit byte.toNat <| appendBit (Nat.div byte.toNat 2) <| appendBit (Nat.div byte.toNat 4) <|
+    appendBit (Nat.div byte.toNat 8) <| appendBit (Nat.div byte.toNat 16) <| appendBit (Nat.div byte.toNat 32) <|
+      appendBit (Nat.div byte.toNat 64) <| appendBit (Nat.div byte.toNat 128) identifier
 
-/-- Append the 21-bit code `code` to `identifier`: by `appendAscii` below `128`, else by `appendIdentifierBits`. -/
-def appendCode (identifier : Clight.Positive) (code : Nat) : Clight.Positive :=
-  if code < 128 then appendAscii code identifier else appendIdentifierBits 21 code identifier
+/-- `appendByte` appends the byte as one digit in base 256. -/
+theorem toNat_appendByte (identifier : Clight.Positive) (byte : UInt8) :
+    (appendByte identifier byte).toNat = 256 * identifier.toNat + byte.toNat := by
+  have bound : byte.toNat < 256 := byte.toNat_lt
+  simp only [appendByte, toNat_appendBit, show ∀ divisor, Nat.div byte.toNat divisor = byte.toNat / divisor from
+    fun _ => rfl]
+  omega
 
-/-- `appendCode` appends the 21 bits of `code`. -/
-theorem appendCode_eq (identifier : Clight.Positive) (code : Nat) :
-    appendCode identifier code = appendIdentifierBits 21 code identifier := by
-  unfold appendCode
-  split
-  · exact appendAscii_eq code identifier ‹_›
-  · rfl
+/-- Equal results of `appendByte` have equal starting identifiers and equal bytes. -/
+theorem appendByte_injective {left right : Clight.Positive} {leftByte rightByte : UInt8}
+    (equality : appendByte left leftByte = appendByte right rightByte) : leftByte = rightByte ∧ left = right := by
+  have numbers := congrArg Clight.Positive.toNat equality
+  rw [toNat_appendByte, toNat_appendByte] at numbers
+  have leftBound : leftByte.toNat < 256 := leftByte.toNat_lt
+  have rightBound : rightByte.toNat < 256 := rightByte.toNat_lt
+  exact ⟨UInt8.toNat_inj.mp (by omega), Clight.Positive.toNat_injective (by omega)⟩
 
-/-- Append the 21-bit code point of `character` to `identifier` (`appendIdentifierCharacter_eq`). -/
-def appendIdentifierCharacter
-    (identifier : Clight.Positive)
-    (character : Char) : Clight.Positive :=
-  appendCode identifier character.toNat
+/-- Appending a byte never yields the identifier `1`. -/
+theorem appendByte_ne_one (identifier : Clight.Positive) (byte : UInt8) : appendByte identifier byte ≠ .one := by
+  intro equality
+  have numbers := congrArg Clight.Positive.toNat equality
+  rw [toNat_appendByte] at numbers
+  have positive := identifier.toNat_pos
+  simp only [Clight.Positive.toNat] at numbers
+  omega
 
-/-- `appendIdentifierCharacter` appends the 21 bits of the code point. -/
-theorem appendIdentifierCharacter_eq (identifier : Clight.Positive) (character : Char) :
-    appendIdentifierCharacter identifier character = appendIdentifierBits 21 character.toNat identifier :=
-  appendCode_eq identifier character.toNat
+/-- The bytes of a list appended to `1` in order determine the list. -/
+theorem foldl_appendByte_injective :
+    Function.Injective fun bytes : List UInt8 => bytes.foldl appendByte .one := by
+  have reversed : ∀ left right : List UInt8,
+      left.foldr (fun byte identifier => appendByte identifier byte) .one =
+        right.foldr (fun byte identifier => appendByte identifier byte) .one → left = right := by
+    intro left
+    induction left with
+    | nil =>
+        intro right equality
+        cases right with
+        | nil => rfl
+        | cons byte right => exact absurd equality.symm (appendByte_ne_one _ _)
+    | cons byte left inductionHypothesis =>
+        intro right equality
+        cases right with
+        | nil => exact absurd equality (appendByte_ne_one _ _)
+        | cons other right =>
+            obtain ⟨same, rest⟩ := appendByte_injective equality
+            rw [same, inductionHypothesis right rest]
+  intro left right equality
+  simp only [List.foldl_eq_foldr_reverse] at equality
+  exact List.reverse_inj.mp (reversed _ _ equality)
 
-/-- The LP64 Clight identifier of a source name: `bit0` of the 21-bit codes of its characters appended to `1` in
-order (`appendCode`). The codes are decoded from the UTF-8 bytes of the name by the structural `Utf8.codes`
-(`sourceIdentifier_eq_foldl` states the same with `String.toList`, whose decoder is well-founded). -/
+/-- Append the UTF-8 bytes of `character` to `identifier`. -/
+def appendIdentifierCharacter (identifier : Clight.Positive) (character : Char) : Clight.Positive :=
+  (String.utf8EncodeChar character).foldl appendByte identifier
+
+/-- The LP64 Clight identifier of a source name: `bit0` of the UTF-8 bytes of the name appended to `1` in order, eight
+binary digits for each byte (`appendByte`). `sourceIdentifier_eq_foldl` states the same with the characters of the
+name. -/
 def sourceIdentifier (name : String) : Clight.Positive :=
-  .bit0 <| (Utf8.codes (Utf8.bytes name)).foldl appendCode .one
+  .bit0 <| (Utf8.bytes name).foldl appendByte .one
 
 /-- `sourceIdentifier` appends the characters of the name with `appendIdentifierCharacter`. -/
 theorem sourceIdentifier_eq_foldl (name : String) :
     sourceIdentifier name = .bit0 (name.toList.foldl appendIdentifierCharacter .one) := by
-  rw [sourceIdentifier, Utf8.codes_bytes, List.foldl_map]
+  rw [sourceIdentifier, Utf8.bytes_eq_flatMap, List.foldl_flatMap]
   rfl
 
 /-- The LP64 Clight identifier of fresh temporary number `index`: `bit1` of `positiveAdvance .one index`. -/
@@ -103,188 +112,12 @@ theorem sourceIdentifier_ne_freshIdentifier
     sourceIdentifier name ≠ freshIdentifier index := by
   simp [sourceIdentifier, freshIdentifier]
 
-section LawfulBEqFirst
-
-/- `simp` closes `x == x` with `BEq.rfl`, whose `ReflBEq` instance for a decidable equality Lean finds through
-`EquivBEq.toReflBEq` and `Std.LawfulBEqOrd.equivBEq` first, and so names `Std.TransCmp`, `Std.LawfulOrderOrd` and
-four more Std order classes. The local instances below find it through `LawfulBEq.toReflBEq` and the decidable
-equality's `instLawfulBEq` instead. -/
-attribute [local instance high] LawfulBEq.toReflBEq instLawfulBEq instEquivBEqOfLawfulBEq
-
-/-- For values below `2 ^ count`, equal results of `appendIdentifierBits count` have equal values and equal starting
-identifiers. -/
-theorem appendIdentifierBits_injective
-    (count : Nat)
-    {leftValue rightValue : Nat}
-    {leftIdentifier rightIdentifier : Clight.Positive}
-    (leftBound : leftValue < 2 ^ count)
-    (rightBound : rightValue < 2 ^ count)
-    (equality :
-      appendIdentifierBits count leftValue leftIdentifier =
-        appendIdentifierBits count rightValue rightIdentifier) :
-    leftValue = rightValue ∧
-      leftIdentifier = rightIdentifier := by
-  induction count generalizing leftValue rightValue
-      leftIdentifier rightIdentifier with
-  | zero =>
-      simp only [Nat.pow_zero] at leftBound rightBound
-      have leftValue_eq : leftValue = 0 := by omega
-      have rightValue_eq : rightValue = 0 := by omega
-      subst leftValue
-      subst rightValue
-      exact ⟨rfl, equality⟩
-  | succ count inductionHypothesis =>
-      have leftQuotientBound :
-          leftValue / 2 < 2 ^ count := by
-        rw [Nat.pow_succ] at leftBound
-        omega
-      have rightQuotientBound :
-          rightValue / 2 < 2 ^ count := by
-        rw [Nat.pow_succ] at rightBound
-        omega
-      simp only [appendIdentifierBits] at equality
-      have recursiveEquality :=
-        inductionHypothesis leftQuotientBound rightQuotientBound equality
-      rcases recursiveEquality with
-        ⟨quotientsEqual, wrappedIdentifiersEqual⟩
-      by_cases leftEven : leftValue % 2 = 0
-      · by_cases rightEven : rightValue % 2 = 0
-        · simp [leftEven, rightEven] at wrappedIdentifiersEqual
-          exact
-            ⟨by omega, wrappedIdentifiersEqual⟩
-        · simp [leftEven, rightEven] at wrappedIdentifiersEqual
-      · by_cases rightEven : rightValue % 2 = 0
-        · simp [leftEven, rightEven] at wrappedIdentifiersEqual
-        · simp [leftEven, rightEven] at wrappedIdentifiersEqual
-          exact
-            ⟨by omega, wrappedIdentifiersEqual⟩
-
-end LawfulBEqFirst
-
-/-- Every character's code point is below `2 ^ 21`. -/
-theorem characterValue_lt (character : Char) :
-    character.toNat < 2 ^ 21 := by
-  have valid := character.valid
-  simp only [UInt32.isValidChar, Nat.isValidChar, Char.toNat_val] at valid
-  omega
-
-/-- Equal results of `appendIdentifierCharacter` have equal characters and equal starting identifiers. -/
-theorem appendIdentifierCharacter_injective
-    {leftCharacter rightCharacter : Char}
-    {leftIdentifier rightIdentifier : Clight.Positive}
-    (equality :
-      appendIdentifierCharacter leftIdentifier leftCharacter =
-        appendIdentifierCharacter rightIdentifier rightCharacter) :
-    leftCharacter = rightCharacter ∧
-      leftIdentifier = rightIdentifier := by
-  rw [appendIdentifierCharacter_eq, appendIdentifierCharacter_eq] at equality
-  have encoded :=
-    appendIdentifierBits_injective 21
-      (characterValue_lt leftCharacter)
-      (characterValue_lt rightCharacter)
-      equality
-  exact
-    ⟨Char.toNat_inj.mp encoded.1, encoded.2⟩
-
-/-- Appending at least one bit never yields the identifier `1`. -/
-theorem appendIdentifierBits_succ_ne_one
-    (count value : Nat)
-    (identifier : Clight.Positive) :
-    appendIdentifierBits (count + 1) value identifier ≠ .one := by
-  induction count generalizing value identifier with
-  | zero =>
-      simp only [appendIdentifierBits]
-      split <;> simp
-  | succ count inductionHypothesis =>
-      simpa [Nat.succ_eq_add_one, appendIdentifierBits] using
-        inductionHypothesis (value / 2) <|
-          if value % 2 == 0 then
-            .bit0 identifier
-          else
-            .bit1 identifier
-
-/-- Encode a character list as an identifier: the 21-bit codes of its characters appended to `1` from the last character
-to the first. -/
-def encodeIdentifierCharacters : List Char → Clight.Positive
-  | [] =>
-      .one
-  | character :: characters =>
-      appendIdentifierCharacter
-        (encodeIdentifierCharacters characters) character
-
-/-- `encodeIdentifierCharacters` is the right fold of `appendIdentifierCharacter` starting from `1`. -/
-theorem encodeIdentifierCharacters_eq_foldr
-    (characters : List Char) :
-    encodeIdentifierCharacters characters =
-      characters.foldr
-        (fun character identifier =>
-          appendIdentifierCharacter identifier character)
-        .one := by
-  induction characters with
-  | nil =>
-      rfl
-  | cons character characters inductionHypothesis =>
-      simp only [encodeIdentifierCharacters, List.foldr_cons,
-        inductionHypothesis]
-
-/-- The left fold of `appendIdentifierCharacter` from `1` over `characters` is `encodeIdentifierCharacters` of the
-reversed list. -/
-theorem foldl_appendIdentifierCharacter_eq_encode_reverse
-    (characters : List Char) :
-    characters.foldl appendIdentifierCharacter .one =
-      encodeIdentifierCharacters characters.reverse := by
-  rw [List.foldl_eq_foldr_reverse]
-  exact
-    (encodeIdentifierCharacters_eq_foldr characters.reverse).symm
-
-/-- `encodeIdentifierCharacters` is injective. -/
-theorem encodeIdentifierCharacters_injective :
-    Function.Injective encodeIdentifierCharacters := by
-  intro left right equality
-  induction left generalizing right with
-  | nil =>
-      cases right with
-      | nil =>
-          rfl
-      | cons character characters =>
-          simp only [encodeIdentifierCharacters, appendIdentifierCharacter_eq] at equality
-          exact False.elim <|
-            appendIdentifierBits_succ_ne_one 20 character.toNat
-              (encodeIdentifierCharacters characters) equality.symm
-  | cons leftCharacter leftCharacters inductionHypothesis =>
-      cases right with
-      | nil =>
-          simp only [encodeIdentifierCharacters, appendIdentifierCharacter_eq] at equality
-          exact False.elim <|
-            appendIdentifierBits_succ_ne_one 20 leftCharacter.toNat
-              (encodeIdentifierCharacters leftCharacters) equality
-      | cons rightCharacter rightCharacters =>
-          simp only [encodeIdentifierCharacters] at equality
-          have decoded :=
-            appendIdentifierCharacter_injective equality
-          cases decoded.1
-          have tailsEqual :=
-            inductionHypothesis decoded.2
-          cases tailsEqual
-          rfl
-
 /-- `sourceIdentifier` is injective. -/
 theorem sourceIdentifier_injective :
     Function.Injective sourceIdentifier := by
   intro left right equality
-  rw [sourceIdentifier_eq_foldl, sourceIdentifier_eq_foldl] at equality
-  injection equality with payloadEquality
-  have encodedReversesEqual :
-      encodeIdentifierCharacters left.toList.reverse =
-        encodeIdentifierCharacters right.toList.reverse := by
-    rw [← foldl_appendIdentifierCharacter_eq_encode_reverse]
-    rw [← foldl_appendIdentifierCharacter_eq_encode_reverse]
-    exact payloadEquality
-  have reversesEqual :=
-    encodeIdentifierCharacters_injective encodedReversesEqual
-  exact
-    String.toList_injective <|
-      List.reverse_inj.mp reversesEqual
+  injection equality with equality
+  exact Utf8.bytes_inj.mp (foldl_appendByte_injective equality)
 
 /-- `freshIdentifier` is injective. -/
 theorem freshIdentifier_injective :

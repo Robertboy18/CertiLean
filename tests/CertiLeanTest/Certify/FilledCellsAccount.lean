@@ -19,15 +19,18 @@ under, and its attempts share it.
 
 `allowance f` decides `f` as the linked retry of a publication does, with one shared allowance
 (`certified.sharedHeartbeats`), first without the step and then with it. The decision spends `C`
-heartbeats. Certify drops the result of a retry that spends its allowance `B` or more, so with `B`
-between `C` and `C + p`, where `p` is what `CountedRoute.fills` spends to look for once cells, the
-verdict is lost when the step is on the account of the decision, also for a function that reads no
-cell (`inc`). `B` is `C + p / 2` here. For `ofVar`, whose verdict gets the claim, the second
+heartbeats. The result is `kept` when the second one stays under the allowance `B`, else `dropped`. `B`
+is between `C` and `C + p`, where `p` is what `CountedRoute.fills` spends to look for once cells. So the
+second decision passes it when the step is on the account of the decision, also for a function that
+reads no cell (`inc`). `B` is `C + p / 2` here. For `ofVar`, whose verdict gets the claim, the second
 decision is on the account of the step (`Certified.cells?`), and the costs of the verdict name the
 same steps with and without it.
 
 Under `certified.cellsHeartbeats 1` the step passes its limit: the verdict has no claim from the
-filled once cells and is the one of the decision.
+filled once cells and is the one of the decision. Its costs name the step that added no claim, with
+the limit that stopped it (`StepCost.notAdded`), and both reports read it there. `leftOut f n` gives
+these steps of `f` under the limit of `n` thousand heartbeats, and the claims that the step proves and only a
+report asks for (`unrequestedReason`).
 -/
 
 namespace CertiLeanTest.Certify.FilledCellsAccount
@@ -73,6 +76,26 @@ def account (own outer : Nat) (x : TermElabM Unit) : TermElabM String := do
     discard <| withOptions counts <| withOwnHeartbeats (IO.addHeartbeats 7000 : TermElabM Unit)
   return [← account 10 0 (do spend 3; throwError "an error"), ← account 10 0 checked]
 
+/-- The most steps of one kernel check, in thousands, that Lean makes itself and that certify makes
+(`kernelStepLimit`), on an account of its own under the limit `own` thousand, in a context with the
+limit `outer` thousand where one check has at most `ceiling` thousand. -/
+def largest (own outer ceiling : Nat) : TermElabM (Nat × Nat) :=
+  withTheReader Core.Context ({ · with maxHeartbeats := 1000 * outer }) <|
+    withOptions (maxHeartbeats.set · ceiling) do
+      let ((lean, certify), _) ← withOwnAccount (1000 * own) (do
+        return (maxHeartbeats.get (← getOptions),
+          kernelStepLimit (← readThe Core.Context).initHeartbeats (← readThe Core.Context))
+        : TermElabM (Nat × Nat))
+      return (lean, certify)
+
+-- A large account does not give one check more than the ceiling around it, and a small one gives it
+-- less. With no ceiling the account alone bounds it.
+/-- info: [(200000, 200000), (200000, 200000), (6000, 1000), (4000000, 666666)] -/
+#guard_msgs in
+#eval show TermElabM _ from do
+  return [← largest 4000000 4000000 200000, ← largest 0 4000000 200000,
+    ← largest 6000 4000000 200000, ← largest 4000000 4000000 0]
+
 -- `ownAccountHeartbeats` counts a step that ends, and also one after which the work around it throws
 -- or that throws itself, so the cost of a step before a rejection is not lost.
 /-- info: (6, 3, 5) -/
@@ -106,13 +129,15 @@ def decided {α : Type} (action : DecisionM α) : TermElabM α := do
   | .ok a => return a
   | .error e => throwError "{e.phase}: {e.reason}"
 
-/-- The steps of a verdict that its costs name. -/
+/-- The steps of a verdict that its costs name, without the claims that it does not have (`StepCost.notAdded`):
+they cost nothing, and `leftOut` shows them. -/
 def steps (certified : Certified) : Array String × Array String :=
-  (certified.costs.map (·.step), certified.kernelHeartbeats.map (·.1))
+  ((certified.costs.map (·.step)).filter fun step => (step.splitOn StepCost.notAddedMark).length == 1,
+    certified.kernelHeartbeats.map (·.1))
 
 /-- What a retry of `f` under an allowance between the cost of its decision and that cost with the
 search for once cells keeps, and what the step for them is charged to (see the module docstring). -/
-elab "allowance " id:ident : command => liftTermElabM do
+elab "allowance " id:ident : command => liftTermElabM <| reusingChecks do
   let f ← realizeGlobalConstNoOverload id
   let (_, recording, certify) ← decided (prepareDeclaration f)
   let ready ← saveState
@@ -173,11 +198,54 @@ def limited (x : Nat) : Sum := .add 1 x (.num 0)
 set_option certified.cellsHeartbeats 1 in
 certilean limited
 
+/-- The steps that a decision of `f` leaves out when the step for more claims has `limit` thousand
+heartbeats, each with whether its reason is a limit of heartbeats. -/
+elab "leftOut " id:ident limit:num : command => liftTermElabM do
+  let f ← realizeGlobalConstNoOverload id
+  let (_, _, certify) ← decided (prepareDeclaration f)
+  let ready ← saveState
+  let certified ← withOptions (certified.cellsHeartbeats.set · limit.getNat) <|
+    decided (certify (.old (← IO.mkRef []) true))
+  restoreReusingChecks ready
+  let left := certified.costs.toList.filterMap fun cost => do
+    let (step, reason) ← cost.notAdded?
+    return (step, decide ((reason.splitOn "heartbeats").length > 1))
+  logInfo m!"{left}"
+
+/-- info: [(counted claims, true)] -/
+#guard_msgs in
+leftOut ofVar 1
+
+-- With the default limit the step adds its claims. The one that only a report asks for is named, with a reason
+-- that is no limit (`unrequestedReason`).
+/-- info: [(refines_reached, false)] -/
+#guard_msgs in
+leftOut ofVar 4000000
+
+-- Nothing of the first decision stays for the next one.
+/-- info: [] -/
+#guard_msgs in
+leftOut inc 4000000
+
 run_meta
   let env ← getEnv
   unless env.contains ``limited.certified.refines do throwError "the verdict is lost"
   for name in [`refines_initial_cells, `once_units, `initAt] do
     if env.constants.map₂.toList.any ((``limited ++ `certified ++ name).isPrefixOf ·.1) then
       throwError "{name} was added"
+
+/-! ## Whether a certificate has what a step adds -/
+
+theorem other.certified.refines_counted : True := trivial
+
+-- The step for the counted claims has no theorem of its name. A certificate has it with any of these claims,
+-- and every other step with the theorem of its name.
+/-- info: [true, false, true, false] -/
+#guard_msgs in
+run_meta
+  let has := hasStep (← getEnv)
+  logInfo m!"{[has `CertiLeanTest.Certify.FilledCellsAccount.other.certified "counted claims",
+    has (``limited ++ `certified) "counted claims", has (``limited ++ `certified) "refines",
+    has (``limited ++ `certified) "refines_initial_cells"]}"
 
 end CertiLeanTest.Certify.FilledCellsAccount

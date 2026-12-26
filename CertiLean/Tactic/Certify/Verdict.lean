@@ -149,7 +149,7 @@ produces for the declaration `f` of the current module is certified by the closi
   `BodyProfile.array` leaves a hole, or whose definitions are not the externals, is rejected in G
   with the reason; a body with increments that passes `ContractLine.checkCounted` instead
   (`ContractHeader.countedLine`), whose holes are such `let`s or increments, or whose program
-  defines an owned read (`Array.getInternal`, `Array.uget`), is searched at
+  defines an owned read (`Array.getInternal`, `Array.uget`, `Array.get!Internal`), is searched at
   `counted = true`, `body_ready` states `CalleeBodyReadyAt … true []` (`BodyModule.validateAt`)
   and `refines` states `EndToEnd.CountedArrayCallRefines` from
   `Closing.Input.CalleeEntryReady.countedArrayCallRefines`; at the inline-closure header

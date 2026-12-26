@@ -300,7 +300,7 @@ elab "certilean_eq_step " hP:term:max " [" ts:Lean.Parser.Tactic.simpLemma,* "]"
   if ctx.isSome then
     args := args.push ⟨(← `(Lean.Parser.Tactic.simpStar| *)).raw⟩
   for n in certileanEqSimps do
-    args := args.push ⟨(← `(Lean.Parser.Tactic.simpLemma| $(mkIdent n):ident)).raw⟩
+    args := args.push ⟨(← `(Lean.Parser.Tactic.simpLemma| $(mkCIdent n):ident)).raw⟩
   args := args.push ⟨(← `(Lean.Parser.Tactic.simpLemma| Program.semCall_prim $hP)).raw⟩
   args := args.push ⟨(← `(Lean.Parser.Tactic.simpLemma| ↓reduceIte)).raw⟩
   for t in ts.getElems do

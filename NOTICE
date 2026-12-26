@@ -61,6 +61,7 @@ each carries an SPDX header naming the CompCert sources it transcribes:
   CertiLean/CompCert/V318/Concrete/Memory/Locals.lean  (cfrontend/Clight.v)
   CertiLean/CompCert/V318/Concrete/Model.lean  (common/Globalenvs.v)
   CertiLean/CompCert/V318/Concrete/Value.lean  (common/Values.v, lib/Integers.v, cfrontend/Cop.v)
+  CertiLean/CompCert/V318/LinkOrder.lean  (common/Linking.v, cfrontend/Ctypes.v)
   CertiLean/CompCert/V318/Semantics/Eval.lean  (cfrontend/Clight.v)
   CertiLean/CompCert/V318/Semantics/Step.lean  (cfrontend/Clight.v)
   CertiLean/CompCert/V318/Semantics/Steps.lean  (cfrontend/Clight.v)

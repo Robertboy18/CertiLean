@@ -218,7 +218,7 @@ variable {codes : Name → Value} {globals : GlobalInfo} {need : RouteNeeds}
   {context : Direct.Context} {members : List Closing.Input}
   {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
-  {externs smallTags : Bool}
+  {externs : Source.Model.Externs} {smallTags : Bool}
 
 /-- **The claim of the counted route at every built memory**, from the claim under the tie, when the
 premise `warm` passes to later worlds. A held heap has all that the bodies ask of the caller

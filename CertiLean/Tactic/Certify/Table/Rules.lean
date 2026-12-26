@@ -155,7 +155,7 @@ noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.he
       (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.headerContractOver input inline globals
       ((DataRuntimeIncludes.dataRuntime _ _ _).lift _) with
-    tableCalls := some ⟨[.fixed kind], ⟨nodup⟩⟩ }
+    tableCalls := some ([.fixed kind], .all nodup) }
 
 /-- Every call of a module member runs with this table and its memory invariant. -/
 def RuntimeModuleRefines (kind : RuntimeTable) (inline : Bool) (program : CheckedProgram)

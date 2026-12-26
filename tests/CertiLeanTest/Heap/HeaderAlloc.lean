@@ -12,9 +12,9 @@ import CertiLean.Simulation.Concrete.HeapImage
 
 The premises of `Heap/HeaderAlloc.lean` hold together, from every memory: from the empty heap,
 the fresh big number of `Contract.mallocHeaded_allocates` gives the header relation of the heap
-that holds it, by `EmbeddedHeaderHeapRelation.allocateMpz` and by `EmbeddedHeaderHeapRelation.ofTies`
+that holds it, by `EmbeddedHeaderHeapRelation.allocate` and by `EmbeddedHeaderHeapRelation.ofTies`
 from the tie of the malloc ghost, and a fresh empty string of `stringAllocationMemory` after it
-gives the relation of the heap that holds both (`EmbeddedHeaderHeapRelation.allocateString`).
+gives the relation of the heap that holds both (`EmbeddedHeaderHeapRelation.allocate`).
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -54,11 +54,12 @@ example (ids : CertiLean.EmitC.ProjectionHeaderClight.Identifiers) (code : Lean.
       (memory := memory) (fun _ below => absurd below (Nat.not_lt_zero _)) (n : Int)
   have empty : EmbeddedHeaderHeapRelation entry.embedding
       CertiLean.Runtime.State.empty.heap memory := EmbeddedHeaderHeapRelation.empty
-  have one := empty.allocateMpz
+  obtain ⟨_, transition, read, _⟩ := allocates
+  have one := empty.allocate (object := CertiLean.Runtime.HeapObject.initialMPZ n)
     (fun _ _ lookup => by
       simp [CertiLean.Runtime.State.empty, CertiLean.Runtime.Heap.empty] at lookup)
-    rfl rfl allocates (object := CertiLean.Runtime.HeapObject.initialMPZ n) rfl
-  obtain ⟨_, transition, read, _⟩ := allocates
+    rfl rfl transition.preservesExistingBlocks
+    (.ofMpzHeader (MpzGhost.headed_mpzHeader read) transition.freshBlockValid)
   have block_eq : entry.extend.embedding 0 = memory.nextBlock := BlockAllocation.extend_new entry
   have ofTies : EmbeddedHeaderHeapRelation entry.extend.embedding
       (CertiLean.Runtime.State.empty.allocate
@@ -95,10 +96,11 @@ example (ids : CertiLean.EmitC.ProjectionHeaderClight.Identifiers) (code : Lean.
     exists_stringAllocationMemory (memory := finalMemory) (source := memory.nextBlock)
       (sourceOffset := 0) (byteCount := 0) (by decide) transition.freshBlockValid rfl 0
   refine ⟨finalMemory, stringMemory, ofTies, ?_⟩
-  exact one.allocateString
+  exact one.allocate
     (fun address object lookup => by
       obtain ⟨rfl, -⟩ := oneMpz_lookup lookup
       exact Nat.zero_lt_one)
-    rfl transition.nextBlock.symm allocated rfl
+    rfl transition.nextBlock.symm (stringAllocationMemory_preservesExistingBlocks allocated)
+    (.stringAllocation allocated)
 
 end CertiLean.CompCert.V318.Concrete.Runtime

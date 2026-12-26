@@ -30,7 +30,7 @@ definition (`LocatedRecursiveWith.fundefCallLet_of_lowering`) at an external def
   definition (`ExternalCallRunAt.fundefCallRunAt`), the `calls` premise of
   `fundefCallLet_of_lowering`. The resolution of `g`'s identifier to the external definition comes
   from the membership of the definition in the assembled program
-  (`ProgramGlobalEnvironment.resolveFunction`, in `LocatedEntryRelation.exists_letCall`).
+  (`ProgramGlobalEnvironment.resolveFunction`, in `LocatedEntryRelation.exists_presentLetCall`).
 * `LocatedRecursiveWith.importCallLet`: **every recursive simulation of the continuation extends
   to the `let`** under `ImportCallsRefine … P externals primitives.call`, when the arguments have
   the parameter types of every declaration of `P` named `g` and the result type of such a

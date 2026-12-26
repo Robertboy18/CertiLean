@@ -508,7 +508,7 @@ whose calls of the names of `signatures` are `CoveredCallRuns`, with the image l
 `LocatedEntryRelation.countedHeldDecCellsKeptRecursive`,
 `LocatedEntryRelation.countedHeldIncCellsKeptRecursive`,
 `LocatedEntryRelation.countedHeldProjectionIncCellsKeptRecursive`,
-`LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive` and
+`LocatedEntryRelation.countedHeldNaturalCellsKeptRecursiveWith` and
 `LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith` (a tagged box under the facts that
 its step carries). -/
 theorem LocatedEntryRelation.countedResetHeldCellsKeptRecursive
@@ -668,7 +668,7 @@ is `LocatedEntryRelation.countedScalarLiteralLetRecursive` with
 `ScalarSetters.countedScalarSetRecursiveWith` with `ResetReuseEntryHeldCells.scalarSet` and a
 machine-word set `ScalarSetters.countedUSizeSetRecursiveWith` with
 `ResetReuseEntryHeldCells.usizeSet`; a `Nat` literal `let` is
-`LocatedEntryRelation.countedHeldNaturalCellsKeptRecursive`, a tagged box
+`LocatedEntryRelation.countedHeldNaturalCellsKeptRecursiveWith`, a tagged box
 `LocatedEntryRelation.countedHeldTaggedBoxCellsKeptRecursiveWith` at the fact `True`, under the
 facts that its step carries, and a constructor `let` is
 `countedReferenceConstructorLetRecursiveScalar` with `ResetReuseEntryHeldCells.constructorLet` at

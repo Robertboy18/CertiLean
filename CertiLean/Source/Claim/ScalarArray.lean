@@ -8,8 +8,8 @@ import CertiLean.CompCert.V318.Concrete.Memory.Basic
 # Reading scalar arrays
 
 A scalar array stores bytes and counts elements. The byte and binary64 instances
-use the same size and indexed read steps. An index is either a tagged natural
-or an unsigned machine word. Only the bound proof is erased.
+use the same size and indexed read steps. A size and an index are either a tagged
+natural or an unsigned machine word. Only the bound proof is erased.
 -/
 
 namespace CertiLean.Source.Model
@@ -55,37 +55,21 @@ theorem length {k : ScalarKind} {bytes : List UInt8} {size : Nat}
       UInt64.ofNat (natOfBytes ((bytes.drop (8 * i)).take 8))).length = size
     rw [List.length_map, List.length_range, valid, width, Nat.mul_div_cancel_left _ (by decide : 0 < 8)]
 
-/-- Reading the size returns a natural that fits in a tagged object. -/
-def Size (k : ScalarKind) (vs : List Value) (s s' : State) (r : Value) : Prop :=
-  ∃ a o n c bytes, vs = [.heap a] ∧ s.heap a = some o ∧
-    o.payload = .scalarArray k.width n c bytes ∧ n < bound ∧ s' = s ∧ r = .tagged n
-
-/-- The header at the argument's address determines the size. -/
-theorem Size.unique {k : ScalarKind} {vs : List Value} {s s₁ s₂ : State} {r₁ r₂ : Value}
-    (one : k.Size vs s s₁ r₁) (two : k.Size vs s s₂ r₂) : s₁ = s₂ ∧ r₁ = r₂ := by
-  obtain ⟨a, o, _, _, _, rfl, found, payload, -, rfl, rfl⟩ := one
-  obtain ⟨a', _, _, _, _, same, found', payload', -, rfl, rfl⟩ := two
-  obtain rfl : a = a' := by simpa using same
-  obtain rfl := Option.some.inj (found.symm.trans found')
-  rw [payload] at payload'
-  cases payload'
-  exact ⟨rfl, rfl⟩
-
 end ScalarKind
 
-/-- `get` takes a borrowed natural and `uget` a raw `size_t`. -/
+/-- `get` takes and `size` returns a tagged natural, `uget` and `usize` a raw `size_t`. -/
 inductive ScalarIndex where
   | boxed
   | word
 
 namespace ScalarIndex
 
-/-- The first unrepresentable index on LP64. -/
+/-- The first number without this form on LP64. -/
 def limit : ScalarIndex → Nat
   | .boxed => bound
   | .word => UInt64.size
 
-/-- Impure argument before the erased proof. -/
+/-- The index argument, and the result of the size, in impure LCNF. -/
 def source : ScalarIndex → Nat → Value
   | .boxed, i => .tagged i
   | .word, i => .scalar (.usize (UInt64.ofNat i))
@@ -100,6 +84,24 @@ theorem injective {idx : ScalarIndex} {i j : Nat} (hi : i < idx.limit) (hj : j <
     rwa [UInt64.toNat_ofNat_of_lt' hi, UInt64.toNat_ofNat_of_lt' hj] at eq
 
 end ScalarIndex
+
+/-- Reading the size returns the element count in the form `form`, which has to hold it. -/
+def ScalarKind.Size (k : ScalarKind) (form : ScalarIndex) (vs : List Value) (s s' : State)
+    (r : Value) : Prop :=
+  ∃ a o n c bytes, vs = [.heap a] ∧ s.heap a = some o ∧
+    o.payload = .scalarArray k.width n c bytes ∧ n < form.limit ∧ s' = s ∧ r = form.source n
+
+/-- The header at the argument's address determines the size. -/
+theorem ScalarKind.Size.unique {k : ScalarKind} {form : ScalarIndex} {vs : List Value}
+    {s s₁ s₂ : State} {r₁ r₂ : Value} (one : k.Size form vs s s₁ r₁)
+    (two : k.Size form vs s s₂ r₂) : s₁ = s₂ ∧ r₁ = r₂ := by
+  obtain ⟨a, o, _, _, _, rfl, found, payload, -, rfl, rfl⟩ := one
+  obtain ⟨a', _, _, _, _, same, found', payload', -, rfl, rfl⟩ := two
+  obtain rfl : a = a' := by simpa using same
+  obtain rfl := Option.some.inj (found.symm.trans found')
+  rw [payload] at payload'
+  cases payload'
+  exact ⟨rfl, rfl⟩
 
 /-- An indexed read from a scalar array. The third value stands for the erased proof. -/
 def ScalarKind.Get (k : ScalarKind) (idx : ScalarIndex) (vs : List Value) (s s' : State)

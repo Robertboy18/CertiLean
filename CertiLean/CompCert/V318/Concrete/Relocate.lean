@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.CompCert.V318.Concrete.Memory.FreeOrder
 import CertiLean.CompCert.V318.Concrete.Model
+import CertiLean.CompCert.V318.Rename
 import CertiLean.CompCert.V318.Semantics.Steps
 
 /-!
@@ -36,32 +38,41 @@ the concrete memory of `Concrete/Memory/Basic.lean`:
   relocated results in `memory` (`Scalar.cast_relocate` and the others);
 * the allocation of the globals keeps it, for two global environments of which the second holds
   every symbol of the first at its renumbered block (`Global.allocateGlobals_relocate`);
-* `EvalRelocation blocks program program' ...` adds to it one composite environment, the symbols
-  of `program` at their renumbered blocks in `program'`, and the local variables and temporaries
-  renumbered by `blocks` (`EvalRelocation.refl` is its instance at the identity); under it the
-  Clight r-values, l-values and call arguments of `ClightSemantics` in `clightModel program`
-  evaluate in `clightModel program'` to the relocated values and the renumbered locations
+* `EvalRelocation blocks names program program' ...` adds to it one composite environment, the
+  symbols of `program` at their renumbered blocks in `program'`, and a frame of `program'` whose
+  local variables and temporaries are those of `program` under the names `names`
+  (`Clight.Renaming`), renumbered by `blocks` (`EvalRelocation.refl` is its instance at the
+  identity); under it the Clight r-values, l-values and call arguments of `ClightSemantics` in
+  `clightModel program`, with their local names renamed (`Clight.Expr.renameLocals`), evaluate in
+  `clightModel program'` to the relocated values and the renumbered locations
   (`EvalRelocation.expr`, `EvalRelocation.lvalue`, `EvalRelocation.exprList`);
-* `StateRelocation blocks program program' runtime` relates two Clight states at one control
-  point with renumbered frames (`FrameRelocation`: local variables at renumbered blocks, so
-  listed in one order by `FrameRelocation.elements`, and relocated temporaries), continuations
-  of the same statements with related caller frames (`ContinuationRelocation`), relocated values
-  and relocated memories. `StepRelocation` adds to the data of `EvalRelocation` the functions of
-  `program` at their renumbered blocks in `program'`, and asks that the external calls of the
-  runtime and the two function entries succeed on relocated arguments and memories with
-  relocated results (`StepRelocation.refl` is its instance at the identity). Under it every
-  Clight step and every finite run of `clightModel program` from a related state is a step or run
-  of `clightModel program'` with the same traces to a related state (`StepRelocation.step`,
-  `StepRelocation.steps`); the label search of a `goto` moves along (`findLabel_relocate`) and
-  so does the freeing of the local variables at a return (`FrameRelocation.blocksOfLocals`);
+* `StateRelocation blocks renamings program program' runtime` relates two Clight states at one
+  control point, each frame of the second with its local names renamed by a renaming of
+  `renamings`: renumbered frames (`FrameRelocation`: the local variables at renumbered blocks under
+  their new names, so the same list up to the order by `FrameRelocation.elements`, and relocated
+  temporaries), continuations of the renamed statements with related caller frames
+  (`ContinuationRelocation`), relocated values and relocated memories. `StepRelocation` adds to the
+  data of `EvalRelocation` the functions of `program` at their renumbered blocks in `program'`, each
+  with its local names renamed by one of `renamings`, and asks that the external calls of the
+  runtime and the two function entries succeed on relocated arguments and memories with relocated
+  results (`StepRelocation.refl` is its instance at the identity). Under it every Clight step and
+  every finite run of `clightModel program` from a related state is a step or run of
+  `clightModel program'` with the same traces to a related state (`StepRelocation.step`,
+  `StepRelocation.steps`); the label search of a `goto` moves along (`findLabel_relocate`) and so
+  does the freeing of the local variables at a return (`FrameRelocation.blocksOfLocals`), where the
+  order of the freed blocks can change (`Memory.State.freeList_perm`). `StepRelocation.returning`
+  is the case of a call that returns to the empty continuation when no block moves: the function
+  with other local names returns the same value in the same memory with the same traces;
 * the function entry of `clightModel` (`ClightSemantics.functionEntry1` with `allocator`) moves
   along a relocation between two programs with one composite environment: the local variables are
   allocated at the renumbered blocks and the parameters stored there (`functionEntry1_relocate`,
   from `allocateVariables_relocate` and `bindParameters_relocate`), so that
-  `StepRelocation.ofFunctionEntry1` builds a step relocation between these entries.
+  `StepRelocation.ofRenamed` builds a step relocation between these entries for functions with
+  renamed local names, and `StepRelocation.ofFunctionEntry1` for the same functions.
 
-The external calls stay a premise of `StepRelocation`: no theorem here relocates
-`runtime.externalCall`.
+A renaming must leave the names of the definitions of the program alone (`StepRelocation.fixes`),
+because a body names a global function or variable in the same way as a local one. The external
+calls stay a premise of `StepRelocation`: no theorem here relocates `runtime.externalCall`.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete
@@ -1116,47 +1127,55 @@ theorem assignLocation_relocate (relocates : memory.Relocates blocks relocated)
 end Memory
 
 /-- The data under which a Clight evaluation in the model of `program` moves along the block
-renumbering `blocks` into the model of `program'`: the two programs have one composite
-environment, `program'` holds every symbol of `program` at its renumbered block, and the local
-variables, the temporaries and the memory are renumbered by `blocks`
+renumbering `blocks` and the renaming `names` of the local names into the model of `program'`: the
+two programs have one composite environment, `program'` holds every symbol of `program` at its
+renumbered block, under a name that `names` leaves alone, and the local variables, the temporaries
+and the memory are renumbered by `blocks`, the variables and temporaries under their new names
 (instance: `EvalRelocation.refl`). -/
-structure EvalRelocation (blocks : Block → Block) (program program' : CheckedProgram)
+structure EvalRelocation (blocks : Block → Block) (names : Clight.Renaming)
+    (program program' : CheckedProgram)
     (locals relocatedLocals : ClightSemantics.LocalEnvironmentData Block)
     (temps relocatedTemps : Clight.Ident → Option Value) (memory relocated : Memory.State) :
     Prop where
   composites : program'.composites = program.composites
   symbols : ∀ identifier block,
     (Global.ofProgram program.input).findSymbol identifier = some block →
-      (Global.ofProgram program'.input).findSymbol identifier = some (blocks block)
+      (Global.ofProgram program'.input).findSymbol (names.to identifier) = some (blocks block)
   locals : ∀ identifier,
-    relocatedLocals identifier =
+    relocatedLocals (names.to identifier) =
       (locals identifier).map fun binding => (blocks binding.1, binding.2)
-  temps : ∀ identifier, relocatedTemps identifier = (temps identifier).map (Value.relocate blocks)
+  temps : ∀ identifier,
+    relocatedTemps (names.to identifier) = (temps identifier).map (Value.relocate blocks)
   memory : memory.Relocates blocks relocated
 
-/-- The identity renumbering relates every program, environment and memory to itself. -/
+/-- The identity renumbering and renaming relate every program, environment and memory to itself. -/
 theorem EvalRelocation.refl (program : CheckedProgram)
     (locals : ClightSemantics.LocalEnvironmentData Block) (temps : Clight.Ident → Option Value)
-    (memory : Memory.State) : EvalRelocation id program program locals locals temps temps memory
-      memory where
+    (memory : Memory.State) : EvalRelocation id .refl program program locals locals temps temps
+      memory memory where
   composites := rfl
   symbols _ _ found := found
-  locals identifier := by cases locals identifier <;> rfl
-  temps identifier := by cases temps identifier <;> simp [Value.relocate_id]
+  locals identifier := by
+    show locals identifier = _
+    cases locals identifier <;> rfl
+  temps identifier := by
+    show temps identifier = _
+    cases temps identifier <;> simp [Value.relocate_id]
   memory := Memory.State.Relocates.refl memory
 
 open ClightSemantics in
-/-- **A Clight r-value evaluates under relocation to the relocated value**: in the model of
+/-- **A renamed Clight r-value evaluates under relocation to the relocated value**: in the model of
 `program'`, with the renumbered environments and memory. -/
-theorem EvalRelocation.expr {blocks : Block → Block} {program program' : CheckedProgram}
+theorem EvalRelocation.expr {blocks : Block → Block} {names : Clight.Renaming}
+    {program program' : CheckedProgram}
     {runtime runtime' : Runtime.Interface} {locals relocatedLocals : LocalEnvironmentData Block}
     {temps relocatedTemps : Clight.Ident → Option Value} {memory relocated : Memory.State}
-    (relocation : EvalRelocation blocks program program' locals relocatedLocals temps
+    (relocation : EvalRelocation blocks names program program' locals relocatedLocals temps
       relocatedTemps memory relocated)
     {expression : Clight.Expr} {value : Value}
     (evaluation : EvalExpr (clightModel program runtime) locals temps memory expression value) :
-    EvalExpr (clightModel program' runtime') relocatedLocals relocatedTemps relocated expression
-      (Value.relocate blocks value) := by
+    EvalExpr (clightModel program' runtime') relocatedLocals relocatedTemps relocated
+      (expression.renameLocals names) (Value.relocate blocks value) := by
   change (clightModel program runtime).Value at value
   obtain ⟨input', composites', check'⟩ := program'
   obtain ⟨composites, symbols, localsMap, tempsMap, relocates⟩ := relocation
@@ -1166,7 +1185,7 @@ theorem EvalRelocation.expr {blocks : Block → Block} {program program' : Check
       (offset : (clightModel program runtime).Offset)
       (bitfield : (clightModel program runtime).Bitfield) _ =>
       EvalLValue (clightModel ⟨input', program.composites, check'⟩ runtime') relocatedLocals
-        relocatedTemps relocated expression (blocks block) offset bitfield) with
+        relocatedTemps relocated (expression.renameLocals names) (blocks block) offset bitfield) with
   | constInt => exact .constInt
   | constFloat => exact .constFloat
   | constSingle => exact .constSingle
@@ -1175,46 +1194,53 @@ theorem EvalRelocation.expr {blocks : Block → Block} {program program' : Check
   | addressOf _ location => exact .addressOf location
   | unary _ operation result =>
       refine .unary result ?_
+      rw [Clight.Expr.typeOf_renameLocals]
       show Scalar.unary _ _ _ _ _ = _
       exact (Scalar.unary_relocate relocates _ _ _).trans (congrArg (Option.map _) operation)
   | binary _ _ operation left right =>
       refine .binary left right ?_
+      rw [Clight.Expr.typeOf_renameLocals, Clight.Expr.typeOf_renameLocals]
       show Scalar.binary _ _ _ _ _ _ _ = _
       exact (Scalar.binary_relocate relocates _ _ _ _ _).trans (congrArg (Option.map _) operation)
   | cast _ operation result =>
       refine .cast result ?_
+      rw [Clight.Expr.typeOf_renameLocals]
       show Scalar.cast _ _ _ _ _ = _
       exact (Scalar.cast_relocate relocates _ _ _).trans (congrArg (Option.map _) operation)
   | sizeOf => exact .sizeOf
   | alignOf => exact .alignOf
   | lvalue _ dereferencing location =>
       refine .lvalue location ?_
+      rw [Clight.Expr.typeOf_renameLocals]
       show Memory.dereferenceLocation _ _ _ _ _ = _
       exact (Memory.dereferenceLocation_relocate relocates _ _ _ _).trans
         (congrArg (Option.map _) dereferencing)
   | «local» found => exact .local (by rw [localsMap, found]; rfl)
   | global absent found => exact .global (by rw [localsMap, absent]; rfl) (symbols _ _ found)
   | dereference _ pointer => exact .dereference pointer
-  | structField _ type field pointer => exact .structField pointer type field
-  | unionField _ type field pointer => exact .unionField pointer type field
+  | structField _ type field pointer =>
+      exact .structField pointer ((Clight.Expr.typeOf_renameLocals ..).trans type) field
+  | unionField _ type field pointer =>
+      exact .unionField pointer ((Clight.Expr.typeOf_renameLocals ..).trans type) field
 
 open ClightSemantics in
-/-- **A Clight l-value evaluates under relocation to the renumbered location.** -/
-theorem EvalRelocation.lvalue {blocks : Block → Block} {program program' : CheckedProgram}
+/-- **A renamed Clight l-value evaluates under relocation to the renumbered location.** -/
+theorem EvalRelocation.lvalue {blocks : Block → Block} {names : Clight.Renaming}
+    {program program' : CheckedProgram}
     {runtime runtime' : Runtime.Interface} {locals relocatedLocals : LocalEnvironmentData Block}
     {temps relocatedTemps : Clight.Ident → Option Value} {memory relocated : Memory.State}
-    (relocation : EvalRelocation blocks program program' locals relocatedLocals temps
+    (relocation : EvalRelocation blocks names program program' locals relocatedLocals temps
       relocatedTemps memory relocated)
     {expression : Clight.Expr} {block : Block} {offset : Offset} {bitfield : Bitfield}
     (evaluation : EvalLValue (clightModel program runtime) locals temps memory expression block
       offset bitfield) :
-    EvalLValue (clightModel program' runtime') relocatedLocals relocatedTemps relocated expression
-      (blocks block) offset bitfield := by
+    EvalLValue (clightModel program' runtime') relocatedLocals relocatedTemps relocated
+      (expression.renameLocals names) (blocks block) offset bitfield := by
   have pointers : ∀ {expression block offset},
       EvalExpr (clightModel program runtime) locals temps memory expression
           (Value.pointer block offset) →
         EvalExpr (clightModel program' runtime') relocatedLocals relocatedTemps relocated
-          expression (Value.pointer (blocks block) offset) := fun evaluation =>
+          (expression.renameLocals names) (Value.pointer (blocks block) offset) := fun evaluation =>
     relocation.expr evaluation
   change (clightModel program runtime).Block at block
   change (clightModel program runtime).Offset at offset
@@ -1226,21 +1252,24 @@ theorem EvalRelocation.lvalue {blocks : Block → Block} {program program' : Che
   | «local» found => exact .local (by rw [localsMap, found]; rfl)
   | global absent found => exact .global (by rw [localsMap, absent]; rfl) (symbols _ _ found)
   | dereference pointer => exact .dereference (pointers pointer)
-  | structField pointer type field => exact .structField (pointers pointer) type field
-  | unionField pointer type field => exact .unionField (pointers pointer) type field
+  | structField pointer type field =>
+      exact .structField (pointers pointer) ((Clight.Expr.typeOf_renameLocals ..).trans type) field
+  | unionField pointer type field =>
+      exact .unionField (pointers pointer) ((Clight.Expr.typeOf_renameLocals ..).trans type) field
 
 open ClightSemantics in
-/-- **Call arguments evaluate under relocation to the relocated values.** -/
-theorem EvalRelocation.exprList {blocks : Block → Block} {program program' : CheckedProgram}
+/-- **Renamed call arguments evaluate under relocation to the relocated values.** -/
+theorem EvalRelocation.exprList {blocks : Block → Block} {names : Clight.Renaming}
+    {program program' : CheckedProgram}
     {runtime runtime' : Runtime.Interface} {locals relocatedLocals : LocalEnvironmentData Block}
     {temps relocatedTemps : Clight.Ident → Option Value} {memory relocated : Memory.State}
-    (relocation : EvalRelocation blocks program program' locals relocatedLocals temps
+    (relocation : EvalRelocation blocks names program program' locals relocatedLocals temps
       relocatedTemps memory relocated)
     {expressions : List Clight.Expr} {types : List Clight.CType} {values : List Value}
     (evaluation : EvalExprList (clightModel program runtime) locals temps memory expressions types
       values) :
     EvalExprList (clightModel program' runtime') relocatedLocals relocatedTemps relocated
-      expressions types (values.map (Value.relocate blocks)) := by
+      (expressions.map (Clight.Expr.renameLocals names)) types (values.map (Value.relocate blocks)) := by
   change List (clightModel program runtime).Value at values
   induction evaluation with
   | nil => exact .nil
@@ -1251,220 +1280,295 @@ theorem EvalRelocation.exprList {blocks : Block → Block} {program program' : C
         show Scalar.cast (Memory.scalarContext program'.composites) =
           Scalar.cast (Memory.scalarContext program.composites)
         rw [relocation.composites]
-      rw [composites]
+      rw [composites, Clight.Expr.typeOf_renameLocals]
       exact (Scalar.cast_relocate relocation.memory _ _ _).trans
         (congrArg (Option.map _) casting)
 
 open ClightSemantics
 
-/-- Two frames of local variables and temporaries related by the block renumbering `blocks`: each
-local variable is bound to the renumbered block with the same type, and each temporary holds the
-relocated value (instance: `FrameRelocation.refl`). -/
-structure FrameRelocation (blocks : Block → Block)
+/-- Two frames of local variables and temporaries related by the block renumbering `blocks` and the
+renaming `names`: each local variable is bound under its new name to the renumbered block with the
+same type, and each temporary holds the relocated value under its new name (instance:
+`FrameRelocation.refl`). -/
+structure FrameRelocation (blocks : Block → Block) (names : Clight.Renaming)
     (locals relocatedLocals : LocalEnvironmentData Block)
     (temps relocatedTemps : Clight.Ident → Option Value) : Prop where
   locals : ∀ identifier,
-    relocatedLocals identifier =
+    relocatedLocals (names.to identifier) =
       (locals identifier).map fun binding => (blocks binding.1, binding.2)
-  temps : ∀ identifier, relocatedTemps identifier = (temps identifier).map (Value.relocate blocks)
+  temps : ∀ identifier,
+    relocatedTemps (names.to identifier) = (temps identifier).map (Value.relocate blocks)
 
-/-- The identity renumbering relates every frame to itself. -/
+/-- The identity renumbering and renaming relate every frame to itself. -/
 theorem FrameRelocation.refl (locals : LocalEnvironmentData Block)
-    (temps : Clight.Ident → Option Value) : FrameRelocation id locals locals temps temps where
-  locals identifier := by cases locals identifier <;> rfl
-  temps identifier := by cases temps identifier <;> simp [Value.relocate_id]
+    (temps : Clight.Ident → Option Value) :
+    FrameRelocation id .refl locals locals temps temps where
+  locals identifier := by
+    show locals identifier = _
+    cases locals identifier <;> rfl
+  temps identifier := by
+    show temps identifier = _
+    cases temps identifier <;> simp [Value.relocate_id]
 
-variable {blocks : Block → Block} {locals relocatedLocals : LocalEnvironmentData Block}
+variable {blocks : Block → Block} {names : Clight.Renaming}
+  {locals relocatedLocals : LocalEnvironmentData Block}
   {temps relocatedTemps : Clight.Ident → Option Value}
 
-/-- The local variables of a relocated frame are listed in the same order, at the renumbered
-blocks. -/
+/-- The local variables of a relocated frame are those of the frame at the renumbered blocks, under
+their new names. They are listed in the order of the new names. -/
 theorem FrameRelocation.elements
-    (frame : FrameRelocation blocks locals relocatedLocals temps relocatedTemps) :
-    relocatedLocals.elements =
-      locals.elements.map fun entry => (entry.1, blocks entry.2.1, entry.2.2) := by
-  have nodup : ∀ {entries : List (Clight.Ident × Block × Clight.CType)},
-      entries.Pairwise (fun left right => left.1.toNat < right.1.toNat) → entries.Nodup :=
-    fun ordered => ordered.imp fun {left right} less (same : left = right) => by
-      subst same
-      exact Nat.lt_irrefl _ less
-  have relocatedOrdered := relocatedLocals.elementsOrdered
-  have mappedOrdered : (locals.elements.map fun entry =>
-      (entry.1, blocks entry.2.1, entry.2.2)).Pairwise
-      (fun left right => left.1.toNat < right.1.toNat) :=
-    List.pairwise_map.mpr locals.elementsOrdered
-  refine List.Perm.eq_of_pairwise (le := fun left right => left.1.toNat < right.1.toNat)
-    (fun _ _ _ _ less greater => absurd (Nat.lt_trans less greater) (Nat.lt_irrefl _))
-    relocatedOrdered mappedOrdered
-    ((List.perm_ext_iff_of_nodup (nodup relocatedOrdered) (nodup mappedOrdered)).mpr ?_)
+    (frame : FrameRelocation blocks names locals relocatedLocals temps relocatedTemps) :
+    relocatedLocals.elements.Perm
+      (locals.elements.map fun entry =>
+        (names.to entry.1, blocks entry.2.1, entry.2.2)) := by
+  have distinct : ∀ {entries : List (Clight.Ident × Block × Clight.CType)},
+      entries.Pairwise (fun left right => left.1.toNat < right.1.toNat) →
+        entries.Pairwise fun left right => left.1 ≠ right.1 :=
+    fun ordered => ordered.imp fun less same => absurd less (by rw [same]; exact Nat.lt_irrefl _)
+  refine (List.perm_ext_iff_of_nodup
+    ((distinct relocatedLocals.elementsOrdered).imp fun other same =>
+      other (congrArg Prod.fst same))
+    (List.pairwise_map.mpr ((distinct locals.elementsOrdered).imp fun other same =>
+      other (names.to_inj.mp (congrArg Prod.fst same))))).mpr ?_
   rintro ⟨identifier, block, type⟩
   rw [relocatedLocals.elementsLookup, List.mem_map]
-  show relocatedLocals.lookup identifier = _ ↔ _
-  rw [frame.locals]
+  have located := frame.locals (names.of identifier)
+  rw [names.to_of] at located
+  show relocatedLocals identifier = _ ↔ _
+  rw [located]
   constructor
   · intro found
-    obtain ⟨⟨originalBlock, originalType⟩, located, same⟩ := Option.map_eq_some_iff.mp found
+    obtain ⟨⟨originalBlock, originalType⟩, present, same⟩ := Option.map_eq_some_iff.mp found
     simp only [Prod.mk.injEq] at same
     obtain ⟨rfl, rfl⟩ := same
-    exact ⟨(identifier, originalBlock, originalType), (locals.elementsLookup _ _).mpr located, rfl⟩
+    exact ⟨(names.of identifier, originalBlock, originalType),
+      (locals.elementsLookup _ _).mpr present, by rw [names.to_of]⟩
   · rintro ⟨⟨name, originalBlock, originalType⟩, member, same⟩
     simp only [Prod.mk.injEq] at same
     obtain ⟨rfl, rfl, rfl⟩ := same
-    show (locals.lookup name).map _ = _
-    rw [(locals.elementsLookup _ _).mp member]
+    show (locals.lookup (names.of (names.to name))).map _ = _
+    rw [names.of_to, (locals.elementsLookup _ _).mp member]
     rfl
 
-/-- The local blocks freed at a return from a relocated frame are the renumbered blocks. -/
+/-- The local blocks freed at a return from a relocated frame are the renumbered blocks, in the order
+of the new names. -/
 theorem FrameRelocation.blocksOfLocals
-    (frame : FrameRelocation blocks locals relocatedLocals temps relocatedTemps)
+    (frame : FrameRelocation blocks names locals relocatedLocals temps relocatedTemps)
     (composites : CompositeEnvironment) :
-    blocksOfLocals composites relocatedLocals =
-      (blocksOfLocals composites locals).map fun range => (blocks range.1, range.2) := by
-  rw [Concrete.blocksOfLocals, Concrete.blocksOfLocals, frame.elements, List.map_map,
-    List.map_map]
+    (blocksOfLocals composites relocatedLocals).Perm
+      ((blocksOfLocals composites locals).map fun range => (blocks range.1, range.2)) := by
+  rw [Concrete.blocksOfLocals, Concrete.blocksOfLocals, List.map_map]
+  refine (frame.elements.map _).trans (.of_eq ?_)
+  rw [List.map_map]
   rfl
 
-/-- Setting a temporary to a value and its relocated value keeps two frames related. -/
+/-- Setting a temporary to a value, and its new name to the relocated value, keeps two frames
+related. -/
 theorem FrameRelocation.set
-    (frame : FrameRelocation blocks locals relocatedLocals temps relocatedTemps)
+    (frame : FrameRelocation blocks names locals relocatedLocals temps relocatedTemps)
     (identifier : Clight.Ident) (value : Value) :
-    FrameRelocation blocks locals relocatedLocals
+    FrameRelocation blocks names locals relocatedLocals
       (fun query => if query = identifier then some value else temps query)
-      (fun query => if query = identifier then some (value.relocate blocks)
+      (fun query => if query = names.to identifier then some (value.relocate blocks)
         else relocatedTemps query) where
   locals := frame.locals
   temps query := by
     by_cases same : query = identifier
     · simp [same]
-    · simp only [same, ↓reduceIte]
+    · simp only [same, names.to_inj, ↓reduceIte]
       exact frame.temps query
 
-/-- Two continuations related by the block renumbering `blocks`: the same statements, with
-related caller frames. -/
-inductive ContinuationRelocation (blocks : Block → Block) (program program' : CheckedProgram)
-    (runtime : Runtime.Interface) :
-    Continuation (clightModel program runtime) → Continuation (clightModel program' runtime) →
-      Prop where
-  | stop : ContinuationRelocation blocks program program' runtime .stop .stop
-  | sequence (next : Clight.Statement) {continuation relocatedContinuation}
-      (rest : ContinuationRelocation blocks program program' runtime continuation
+/-- Two continuations related by the block renumbering `blocks`: the statements of the second are
+those of the first with the local names renamed, for the frame that runs by the index, and for each
+caller frame by a renaming of `renamings`. The caller frames are related. -/
+inductive ContinuationRelocation (blocks : Block → Block) (renamings : Clight.Renaming → Prop)
+    (program program' : CheckedProgram) (runtime : Runtime.Interface) :
+    Clight.Renaming → Continuation (clightModel program runtime) →
+      Continuation (clightModel program' runtime) → Prop where
+  | stop (names : Clight.Renaming) :
+      ContinuationRelocation blocks renamings program program' runtime names .stop .stop
+  | sequence {names : Clight.Renaming} (next : Clight.Statement)
+      {continuation relocatedContinuation}
+      (rest : ContinuationRelocation blocks renamings program program' runtime names continuation
         relocatedContinuation) :
-      ContinuationRelocation blocks program program' runtime (.sequence next continuation)
-        (.sequence next relocatedContinuation)
-  | loopBody (body increment : Clight.Statement) {continuation relocatedContinuation}
-      (rest : ContinuationRelocation blocks program program' runtime continuation
+      ContinuationRelocation blocks renamings program program' runtime names
+        (.sequence next continuation) (.sequence (next.renameLocals names) relocatedContinuation)
+  | loopBody {names : Clight.Renaming} (body increment : Clight.Statement)
+      {continuation relocatedContinuation}
+      (rest : ContinuationRelocation blocks renamings program program' runtime names continuation
         relocatedContinuation) :
-      ContinuationRelocation blocks program program' runtime (.loopBody body increment continuation)
-        (.loopBody body increment relocatedContinuation)
-  | loopIncrement (body increment : Clight.Statement) {continuation relocatedContinuation}
-      (rest : ContinuationRelocation blocks program program' runtime continuation
+      ContinuationRelocation blocks renamings program program' runtime names
+        (.loopBody body increment continuation)
+        (.loopBody (body.renameLocals names) (increment.renameLocals names) relocatedContinuation)
+  | loopIncrement {names : Clight.Renaming} (body increment : Clight.Statement)
+      {continuation relocatedContinuation}
+      (rest : ContinuationRelocation blocks renamings program program' runtime names continuation
         relocatedContinuation) :
-      ContinuationRelocation blocks program program' runtime
+      ContinuationRelocation blocks renamings program program' runtime names
         (.loopIncrement body increment continuation)
-        (.loopIncrement body increment relocatedContinuation)
-  | switch {continuation relocatedContinuation}
-      (rest : ContinuationRelocation blocks program program' runtime continuation
+        (.loopIncrement (body.renameLocals names) (increment.renameLocals names) relocatedContinuation)
+  | switch {names : Clight.Renaming} {continuation relocatedContinuation}
+      (rest : ContinuationRelocation blocks renamings program program' runtime names continuation
         relocatedContinuation) :
-      ContinuationRelocation blocks program program' runtime (.switch continuation)
+      ContinuationRelocation blocks renamings program program' runtime names (.switch continuation)
         (.switch relocatedContinuation)
-  | call (result : Option Clight.Ident) (function : Clight.Function)
+  | call (names : Clight.Renaming) {callerNames : Clight.Renaming}
+      (allowed : renamings callerNames) (result : Option Clight.Ident) (function : Clight.Function)
       {locals relocatedLocals : LocalEnvironmentData Block}
       {temps relocatedTemps : Clight.Ident → Option Value} {continuation relocatedContinuation}
-      (frame : FrameRelocation blocks locals relocatedLocals temps relocatedTemps)
-      (rest : ContinuationRelocation blocks program program' runtime continuation
-        relocatedContinuation) :
-      ContinuationRelocation blocks program program' runtime
+      (frame : FrameRelocation blocks callerNames locals relocatedLocals temps relocatedTemps)
+      (rest : ContinuationRelocation blocks renamings program program' runtime callerNames
+        continuation relocatedContinuation) :
+      ContinuationRelocation blocks renamings program program' runtime names
         (.call result function locals temps continuation)
-        (.call result function relocatedLocals relocatedTemps relocatedContinuation)
+        (.call (result.map callerNames.to) (function.renameLocals callerNames) relocatedLocals
+          relocatedTemps relocatedContinuation)
 
-variable {program program' : CheckedProgram} {runtime : Runtime.Interface}
+variable {renamings : Clight.Renaming → Prop} {program program' : CheckedProgram}
+  {runtime : Runtime.Interface}
 
-/-- Related continuations have related call continuations. -/
+/-- Related continuations have related call continuations, under every renaming for the frame that
+runs: a call continuation has only caller frames. -/
 theorem ContinuationRelocation.callContinuation
     {continuation : Continuation (clightModel program runtime)}
     {relocatedContinuation : Continuation (clightModel program' runtime)}
-    (related : ContinuationRelocation blocks program program' runtime continuation
-      relocatedContinuation) :
-    ContinuationRelocation blocks program program' runtime continuation.callContinuation
-      relocatedContinuation.callContinuation := by
+    (related : ContinuationRelocation blocks renamings program program' runtime names continuation
+      relocatedContinuation) (current : Clight.Renaming) :
+    ContinuationRelocation blocks renamings program program' runtime current
+      continuation.callContinuation relocatedContinuation.callContinuation := by
   induction related with
-  | stop => exact .stop
+  | stop => exact .stop _
   | sequence _ _ inductionHypothesis => exact inductionHypothesis
   | loopBody _ _ _ inductionHypothesis => exact inductionHypothesis
   | loopIncrement _ _ _ inductionHypothesis => exact inductionHypothesis
   | switch _ inductionHypothesis => exact inductionHypothesis
-  | call result function frame rest => exact .call result function frame rest
+  | call _ allowed result function frame rest => exact .call _ allowed result function frame rest
 
 /-- A continuation related to a call continuation is a call continuation. -/
 theorem ContinuationRelocation.isCall
     {continuation : Continuation (clightModel program runtime)}
     {relocatedContinuation : Continuation (clightModel program' runtime)}
-    (related : ContinuationRelocation blocks program program' runtime continuation
+    (related : ContinuationRelocation blocks renamings program program' runtime names continuation
       relocatedContinuation) (call : continuation.IsCall) : relocatedContinuation.IsCall := by
   cases related <;> first | exact trivial | exact call.elim
 
-/-- A label search in a statement under related continuations finds the same statement under
-related continuations. -/
-def LabelRelocation (blocks : Block → Block) (program program' : CheckedProgram)
-    (runtime : Runtime.Interface) :
+/-- The statement sequence of renamed `switch` cases is the renamed sequence. -/
+theorem sequenceOfLabeledStatements_renameLocals (names : Clight.Renaming) :
+    ∀ statements : Clight.LabeledStatements,
+      sequenceOfLabeledStatements (statements.renameLocals names) =
+        (sequenceOfLabeledStatements statements).renameLocals names
+  | .nil => rfl
+  | .cons _ statement tail =>
+      congrArg (Clight.Statement.sequence (statement.renameLocals names))
+        (sequenceOfLabeledStatements_renameLocals names tail)
+
+/-- A `switch` selects from renamed cases the renamed cases. -/
+theorem selectSwitch_renameLocals (names : Clight.Renaming) (value : Int)
+    (statements : Clight.LabeledStatements) :
+    selectSwitch value (statements.renameLocals names) =
+      (selectSwitch value statements).renameLocals names := by
+  have default : ∀ statements : Clight.LabeledStatements,
+      selectSwitchDefault (statements.renameLocals names) =
+        (selectSwitchDefault statements).renameLocals names := fun statements => by
+    induction statements using Clight.LabeledStatements.rec (motive_1 := fun _ => True) with
+    | nil => rfl
+    | cons label _ tail _ inductionHypothesis =>
+        cases label with
+        | none => rfl
+        | some => exact inductionHypothesis
+    | _ => trivial
+  have case : ∀ statements : Clight.LabeledStatements,
+      selectSwitchCase value (statements.renameLocals names) =
+        (selectSwitchCase value statements).map (Clight.LabeledStatements.renameLocals names) :=
+    fun statements => by
+      induction statements using Clight.LabeledStatements.rec (motive_1 := fun _ => True) with
+      | nil => rfl
+      | cons label _ tail _ inductionHypothesis =>
+          cases label with
+          | none => exact inductionHypothesis
+          | some candidate =>
+              show (if candidate = value then _ else _) =
+                Option.map _ (if candidate = value then _ else _)
+              by_cases same : candidate = value
+              · simp only [same, ↓reduceIte]
+                rfl
+              · simp only [same, ↓reduceIte]
+                exact inductionHypothesis
+      | _ => trivial
+  unfold selectSwitch
+  rw [case]
+  cases selectSwitchCase value statements with
+  | none => exact default statements
+  | some => rfl
+
+/-- A label search in a renamed statement under related continuations finds the renamed statement
+under related continuations. -/
+def LabelRelocation (blocks : Block → Block) (renamings : Clight.Renaming → Prop)
+    (program program' : CheckedProgram) (runtime : Runtime.Interface) (names : Clight.Renaming) :
     Option (Clight.Statement × Continuation (clightModel program runtime)) →
       Option (Clight.Statement × Continuation (clightModel program' runtime)) → Prop
   | none, none => True
-  | some found, some relocatedFound => found.1 = relocatedFound.1 ∧
-      ContinuationRelocation blocks program program' runtime found.2 relocatedFound.2
+  | some found, some relocatedFound => found.1.renameLocals names = relocatedFound.1 ∧
+      ContinuationRelocation blocks renamings program program' runtime names found.2
+        relocatedFound.2
   | _, _ => False
 
 mutual
 
-/-- **A label search under related continuations finds the same statement under related
-continuations.** -/
+/-- **The search of a renamed label in a renamed statement under related continuations finds the
+renamed statement under related continuations.** -/
 theorem findLabel_relocate (label : Clight.Ident) :
     (statement : Clight.Statement) → {continuation : Continuation (clightModel program runtime)} →
       {relocatedContinuation : Continuation (clightModel program' runtime)} →
-      ContinuationRelocation blocks program program' runtime continuation relocatedContinuation →
-      LabelRelocation blocks program program' runtime (findLabel label statement continuation)
-        (findLabel label statement relocatedContinuation)
+      ContinuationRelocation blocks renamings program program' runtime names continuation
+        relocatedContinuation →
+      LabelRelocation blocks renamings program program' runtime names
+        (findLabel label statement continuation)
+        (findLabel (names.to label) (statement.renameLocals names) relocatedContinuation)
   | .sequence first second, _, _, related => by
-      rw [findLabel, findLabel]
+      rw [Clight.Statement.renameLocals, findLabel, findLabel]
       have firstFound := findLabel_relocate label first (.sequence second related)
       revert firstFound
       cases findLabel label first (Continuation.sequence second _) <;>
-        cases findLabel label first (Continuation.sequence second _) <;>
+        cases findLabel (names.to label) (first.renameLocals names)
+          (Continuation.sequence (second.renameLocals names) _) <;>
         intro firstFound
       · exact findLabel_relocate label second related
       · exact firstFound.elim
       · exact firstFound.elim
       · exact firstFound
   | .ifThenElse _ thenBranch elseBranch, _, _, related => by
-      rw [findLabel, findLabel]
+      rw [Clight.Statement.renameLocals, findLabel, findLabel]
       have thenFound := findLabel_relocate label thenBranch related
       revert thenFound
-      cases findLabel label thenBranch _ <;> cases findLabel label thenBranch _ <;>
+      cases findLabel label thenBranch _ <;>
+        cases findLabel (names.to label) (thenBranch.renameLocals names) _ <;>
         intro thenFound
       · exact findLabel_relocate label elseBranch related
       · exact thenFound.elim
       · exact thenFound.elim
       · exact thenFound
   | .loop body increment, _, _, related => by
-      rw [findLabel, findLabel]
+      rw [Clight.Statement.renameLocals, findLabel, findLabel]
       have bodyFound := findLabel_relocate label body (.loopBody body increment related)
       revert bodyFound
       cases findLabel label body (Continuation.loopBody body increment _) <;>
-        cases findLabel label body (Continuation.loopBody body increment _) <;>
+        cases findLabel (names.to label) (body.renameLocals names)
+          (Continuation.loopBody (body.renameLocals names) (increment.renameLocals names) _) <;>
         intro bodyFound
       · exact findLabel_relocate label increment (.loopIncrement body increment related)
       · exact bodyFound.elim
       · exact bodyFound.elim
       · exact bodyFound
   | .switch _ statements, _, _, related => by
-      rw [findLabel, findLabel]
+      rw [Clight.Statement.renameLocals, findLabel, findLabel]
       exact findLabelInLabeled_relocate label statements (.switch related)
   | .label candidate body, _, _, related => by
-      rw [findLabel, findLabel]
+      rw [Clight.Statement.renameLocals, findLabel, findLabel]
       by_cases same : candidate = label
       · simp only [same, ↓reduceIte]
         exact ⟨rfl, related⟩
-      · simp only [same, ↓reduceIte]
+      · simp only [same, names.to_inj, ↓reduceIte]
         exact findLabel_relocate label body related
   | .skip, _, _, _ => trivial
   | .assign _ _, _, _, _ => trivial
@@ -1481,20 +1585,22 @@ theorem findLabelInLabeled_relocate (label : Clight.Ident) :
     (statements : Clight.LabeledStatements) →
       {continuation : Continuation (clightModel program runtime)} →
       {relocatedContinuation : Continuation (clightModel program' runtime)} →
-      ContinuationRelocation blocks program program' runtime continuation relocatedContinuation →
-      LabelRelocation blocks program program' runtime
+      ContinuationRelocation blocks renamings program program' runtime names continuation
+        relocatedContinuation →
+      LabelRelocation blocks renamings program program' runtime names
         (findLabelInLabeled label statements continuation)
-        (findLabelInLabeled label statements relocatedContinuation)
+        (findLabelInLabeled (names.to label) (statements.renameLocals names) relocatedContinuation)
   | .nil, _, _, _ => trivial
   | .cons _ statement tail, _, _, related => by
-      rw [findLabelInLabeled, findLabelInLabeled]
+      rw [Clight.LabeledStatements.renameLocals, findLabelInLabeled, findLabelInLabeled,
+        sequenceOfLabeledStatements_renameLocals]
       have found := findLabel_relocate label statement
         (.sequence (sequenceOfLabeledStatements tail) related)
       revert found
       cases findLabel label statement
           (Continuation.sequence (sequenceOfLabeledStatements tail) _) <;>
-        cases findLabel label statement
-          (Continuation.sequence (sequenceOfLabeledStatements tail) _) <;>
+        cases findLabel (names.to label) (statement.renameLocals names)
+          (Continuation.sequence ((sequenceOfLabeledStatements tail).renameLocals names) _) <;>
         intro found
       · exact findLabelInLabeled_relocate label tail related
       · exact found.elim
@@ -1508,12 +1614,13 @@ relocated search. -/
 theorem LabelRelocation.of_some
     {found : Option (Clight.Statement × Continuation (clightModel program runtime))}
     {relocatedFound : Option (Clight.Statement × Continuation (clightModel program' runtime))}
-    (related : LabelRelocation blocks program program' runtime found relocatedFound)
+    (related : LabelRelocation blocks renamings program program' runtime names found relocatedFound)
     {statement : Clight.Statement} {continuation : Continuation (clightModel program runtime)}
     (located : found = some (statement, continuation)) :
-    ∃ relocatedContinuation, relocatedFound = some (statement, relocatedContinuation) ∧
-      ContinuationRelocation blocks program program' runtime continuation
-        relocatedContinuation := by
+    ∃ relocatedContinuation,
+      relocatedFound = some (statement.renameLocals names, relocatedContinuation) ∧
+        ContinuationRelocation blocks renamings program program' runtime names continuation
+          relocatedContinuation := by
   subst located
   cases relocatedFound with
   | none => exact related.elim
@@ -1524,79 +1631,92 @@ theorem LabelRelocation.of_some
       subst same
       exact ⟨continuation', rfl, rest⟩
 
-/-- Setting an optional temporary to a value and its relocated value keeps two frames related. -/
+/-- Setting an optional temporary to a value, and its new name to the relocated value, keeps two
+frames related. -/
 theorem FrameRelocation.setOptionalTemp
-    (frame : FrameRelocation blocks locals relocatedLocals temps relocatedTemps)
+    (frame : FrameRelocation blocks names locals relocatedLocals temps relocatedTemps)
     (result : Option Clight.Ident) (value : Value) :
-    FrameRelocation blocks locals relocatedLocals
+    FrameRelocation blocks names locals relocatedLocals
       (setOptionalTemp (model := clightModel program runtime) result value temps)
-      (setOptionalTemp (model := clightModel program' runtime) result (value.relocate blocks)
-        relocatedTemps) := by
+      (setOptionalTemp (model := clightModel program' runtime) (result.map names.to)
+        (value.relocate blocks) relocatedTemps) := by
   cases result with
   | none => exact frame
   | some identifier => exact frame.set identifier value
 
-/-- Two Clight states related by the block renumbering `blocks`: the same control point, related
-frames and continuations, relocated values and relocated memories. -/
-inductive StateRelocation (blocks : Block → Block) (program program' : CheckedProgram)
-    (runtime : Runtime.Interface) :
+/-- Two Clight states related by the block renumbering `blocks`: the same control point of a function
+and of the function with its local names renamed by a member of `renamings`, related frames and
+continuations, relocated values and relocated memories. -/
+inductive StateRelocation (blocks : Block → Block) (renamings : Clight.Renaming → Prop)
+    (program program' : CheckedProgram) (runtime : Runtime.Interface) :
     State (clightModel program runtime) → State (clightModel program' runtime) → Prop where
-  | executing (function : Clight.Function) (statement : Clight.Statement)
-      {continuation relocatedContinuation}
+  | executing {names : Clight.Renaming} (allowed : renamings names) (function : Clight.Function)
+      (statement : Clight.Statement) {continuation relocatedContinuation}
       {locals relocatedLocals : LocalEnvironmentData Block}
       {temps relocatedTemps : Clight.Ident → Option Value} {memory relocated : Memory.State}
-      (frame : FrameRelocation blocks locals relocatedLocals temps relocatedTemps)
-      (rest : ContinuationRelocation blocks program program' runtime continuation
+      (frame : FrameRelocation blocks names locals relocatedLocals temps relocatedTemps)
+      (rest : ContinuationRelocation blocks renamings program program' runtime names continuation
         relocatedContinuation)
       (relocates : memory.Relocates blocks relocated) :
-      StateRelocation blocks program program' runtime
+      StateRelocation blocks renamings program program' runtime
         (.executing function statement continuation locals temps memory)
-        (.executing function statement relocatedContinuation relocatedLocals relocatedTemps
-          relocated)
-  | calling (function : Clight.Fundef) (arguments : List Value)
-      {continuation relocatedContinuation} {memory relocated : Memory.State}
-      (rest : ContinuationRelocation blocks program program' runtime continuation
+        (.executing (function.renameLocals names) (statement.renameLocals names) relocatedContinuation
+          relocatedLocals relocatedTemps relocated)
+  | calling {names : Clight.Renaming} (allowed : renamings names) (function : Clight.Fundef)
+      (arguments : List Value) {continuation relocatedContinuation}
+      {memory relocated : Memory.State}
+      (rest : ContinuationRelocation blocks renamings program program' runtime names continuation
         relocatedContinuation)
       (relocates : memory.Relocates blocks relocated) :
-      StateRelocation blocks program program' runtime
+      StateRelocation blocks renamings program program' runtime
         (.calling function arguments continuation memory)
-        (.calling function (arguments.map (Value.relocate blocks)) relocatedContinuation relocated)
-  | returning (value : Value) {continuation relocatedContinuation} {memory relocated : Memory.State}
-      (rest : ContinuationRelocation blocks program program' runtime continuation
+        (.calling (function.renameLocals names) (arguments.map (Value.relocate blocks))
+          relocatedContinuation relocated)
+  | returning {names : Clight.Renaming} (value : Value) {continuation relocatedContinuation}
+      {memory relocated : Memory.State}
+      (rest : ContinuationRelocation blocks renamings program program' runtime names continuation
         relocatedContinuation)
       (relocates : memory.Relocates blocks relocated) :
-      StateRelocation blocks program program' runtime (.returning value continuation memory)
+      StateRelocation blocks renamings program program' runtime
+        (.returning value continuation memory)
         (.returning (value.relocate blocks) relocatedContinuation relocated)
 
 /-- The data under which a Clight step in the model of `program` with the function entry
 `functionEntry` moves along the block renumbering `blocks` into the model of `program'` with
 `functionEntry'`, over one runtime: the two programs have one composite environment; `program'`
-holds every symbol of `program` at its renumbered block and every function of `program` at the
-renumbered block; the external calls of the runtime and the function entries succeed on relocated
-arguments and memories, with relocated results (instance: `StepRelocation.refl`). -/
+holds every symbol of `program` at its renumbered block, and at the renumbered block of every
+function of `program` this function with its local names renamed by a member of `renamings`. These
+renamings leave the names of the definitions of `program` alone, and without `renamings` they are the
+identity. The external calls of the runtime and the function entries succeed on relocated arguments
+and memories, with relocated results (instance: `StepRelocation.refl`). -/
 structure StepRelocation (blocks : Block → Block) (program program' : CheckedProgram)
     (runtime : Runtime.Interface) (functionEntry : FunctionEntry (clightModel program runtime))
-    (functionEntry' : FunctionEntry (clightModel program' runtime)) : Prop where
+    (functionEntry' : FunctionEntry (clightModel program' runtime))
+    (renamings : Clight.Renaming → Prop := fun names => names = .refl) : Prop where
   composites : program'.composites = program.composites
   symbols : ∀ identifier block,
     (Global.ofProgram program.input).findSymbol identifier = some block →
       (Global.ofProgram program'.input).findSymbol identifier = some (blocks block)
+  fixes : ∀ names, renamings names → names.Fixes program.input
   functions : ∀ block function,
     (Global.ofProgram program.input).findFunctionPointer block = some function →
-      (Global.ofProgram program'.input).findFunctionPointer (blocks block) = some function
+      ∃ names, renamings names ∧
+        (Global.ofProgram program'.input).findFunctionPointer (blocks block) =
+          some (function.renameLocals names)
   externalCall : ∀ external arguments memory trace result memory' relocated,
     runtime.externalCall external arguments memory trace result memory' →
       memory.Relocates blocks relocated →
         ∃ relocated', runtime.externalCall external (arguments.map (Value.relocate blocks))
           relocated trace (result.relocate blocks) relocated' ∧ memory'.Relocates blocks relocated'
-  functionEntry : ∀ function arguments memory locals temps memory' relocated,
-    functionEntry function arguments memory locals temps memory' →
-      memory.Relocates blocks relocated →
-        ∃ relocatedLocals relocatedTemps relocated',
-          functionEntry' function (arguments.map (Value.relocate blocks)) relocated relocatedLocals
-              relocatedTemps relocated' ∧
-            FrameRelocation blocks locals relocatedLocals temps relocatedTemps ∧
-            memory'.Relocates blocks relocated'
+  functionEntry : ∀ names, renamings names →
+    ∀ function arguments memory locals temps memory' relocated,
+      functionEntry function arguments memory locals temps memory' →
+        memory.Relocates blocks relocated →
+          ∃ relocatedLocals relocatedTemps relocated',
+            functionEntry' (function.renameLocals names) (arguments.map (Value.relocate blocks)) relocated
+                relocatedLocals relocatedTemps relocated' ∧
+              FrameRelocation blocks names locals relocatedLocals temps relocatedTemps ∧
+              memory'.Relocates blocks relocated'
 
 /-- Relocating values by the identity renumbering leaves them unchanged. -/
 theorem Value.map_relocate_id (values : List Value) : values.map (Value.relocate id) = values := by
@@ -1605,23 +1725,36 @@ theorem Value.map_relocate_id (values : List Value) : values.map (Value.relocate
   | cons value rest inductionHypothesis =>
       rw [List.map_cons, Value.relocate_id, inductionHypothesis]
 
+/-- An external call of the runtime moves along the identity renumbering to itself. -/
+theorem externalCall_relocate_id (runtime : Runtime.Interface) (external : Clight.ExternalFunction)
+    (arguments : List Value) (memory : Memory.State) (trace : runtime.Trace) (result : Value)
+    (memory' relocated : Memory.State)
+    (calling : runtime.externalCall external arguments memory trace result memory')
+    (relocates : memory.Relocates id relocated) :
+    ∃ relocated', runtime.externalCall external (arguments.map (Value.relocate id)) relocated trace
+      (result.relocate id) relocated' ∧ memory'.Relocates id relocated' := by
+  obtain rfl := relocates.eq_of_id
+  refine ⟨memory', ?_, Memory.State.Relocates.refl memory'⟩
+  rw [Value.relocate_id, Value.map_relocate_id]
+  exact calling
+
 /-- The identity renumbering relates every program, runtime and function entry to itself. -/
 theorem StepRelocation.refl (program : CheckedProgram) (runtime : Runtime.Interface)
     (functionEntry : FunctionEntry (clightModel program runtime)) :
     StepRelocation id program program runtime functionEntry functionEntry where
   composites := rfl
   symbols _ _ found := found
-  functions _ _ found := found
-  externalCall external arguments _ trace result memory' _ calling relocates := by
-    obtain rfl := relocates.eq_of_id
-    refine ⟨memory', ?_, Memory.State.Relocates.refl memory'⟩
-    rw [Value.relocate_id]
-    exact (congrArg (fun values => runtime.externalCall external values _ trace result memory')
-      (Value.map_relocate_id arguments)).mpr calling
-  functionEntry function arguments _ locals temps memory' _ entering relocates := by
+  fixes := by
+    rintro _ rfl
+    exact .refl _
+  functions _ function found := ⟨.refl, rfl, by rw [function.renameLocals_refl]; exact found⟩
+  externalCall := externalCall_relocate_id runtime
+  functionEntry := by
+    rintro _ rfl function arguments _ locals temps memory' _ entering relocates
     obtain rfl := relocates.eq_of_id
     refine ⟨locals, temps, memory', ?_, FrameRelocation.refl locals temps,
       Memory.State.Relocates.refl memory'⟩
+    rw [function.renameLocals_refl]
     exact (congrArg (fun values => functionEntry function values _ locals temps memory')
       (Value.map_relocate_id arguments)).mpr entering
 
@@ -1629,25 +1762,33 @@ theorem StepRelocation.refl (program : CheckedProgram) (runtime : Runtime.Interf
 theorem StepRelocation.evalRelocation
     {functionEntry : FunctionEntry (clightModel program runtime)}
     {functionEntry' : FunctionEntry (clightModel program' runtime)}
-    (relocation : StepRelocation blocks program program' runtime functionEntry functionEntry')
-    (frame : FrameRelocation blocks locals relocatedLocals temps relocatedTemps)
+    (relocation : StepRelocation blocks program program' runtime functionEntry functionEntry'
+      renamings) (allowed : renamings names)
+    (frame : FrameRelocation blocks names locals relocatedLocals temps relocatedTemps)
     {memory relocated : Memory.State} (relocates : memory.Relocates blocks relocated) :
-    EvalRelocation blocks program program' locals relocatedLocals temps relocatedTemps memory
+    EvalRelocation blocks names program program' locals relocatedLocals temps relocatedTemps memory
       relocated where
   composites := relocation.composites
-  symbols := relocation.symbols
+  symbols identifier block found := by
+    obtain ⟨entry, member, rfl⟩ := List.mem_map.mp
+      (Global.ofDefinitions_findSymbol_some_implies_name_mem _ _ identifier block found)
+    rw [relocation.fixes names allowed entry member]
+    exact relocation.symbols _ _ found
   locals := frame.locals
   temps := frame.temps
   memory := relocates
 
-/-- A relocated function pointer resolves to the same function. -/
+/-- A relocated function pointer resolves to the same function with its local names renamed. -/
 theorem StepRelocation.findFunction
     {functionEntry : FunctionEntry (clightModel program runtime)}
     {functionEntry' : FunctionEntry (clightModel program' runtime)}
-    (relocation : StepRelocation blocks program program' runtime functionEntry functionEntry')
+    (relocation : StepRelocation blocks program program' runtime functionEntry functionEntry'
+      renamings)
     {value : Value} {function : Clight.Fundef}
     (found : (Global.ofProgram program.input).findFunction value = some function) :
-    (Global.ofProgram program'.input).findFunction (value.relocate blocks) = some function := by
+    ∃ names, renamings names ∧
+      (Global.ofProgram program'.input).findFunction (value.relocate blocks) =
+        some (function.renameLocals names) := by
   cases value with
   | pointer block offset =>
       unfold Global.Environment.findFunction at found ⊢
@@ -1659,21 +1800,34 @@ theorem StepRelocation.findFunction
         cases found
   | _ => cases found
 
+/-- The type of a renamed definition is the type of the definition. -/
+@[simp]
+theorem fundefType_renameLocals (names : Clight.Renaming) (function : Clight.Fundef) :
+    fundefType (function.renameLocals names) = fundefType function := by
+  cases function with
+  | internal function =>
+      show Clight.CType.function ((Clight.renameDeclarations names function.parameters).map Prod.snd)
+        _ _ = _
+      rw [Clight.renameDeclarations_types]
+      rfl
+  | external => rfl
+
 /-- **A Clight step moves along a step relocation**: from a state related to the source, the model
 of `program'` with `functionEntry'` takes a step with the same trace to a state related to the
 target. -/
 theorem StepRelocation.step
     {functionEntry : FunctionEntry (clightModel program runtime)}
     {functionEntry' : FunctionEntry (clightModel program' runtime)}
-    (relocation : StepRelocation blocks program program' runtime functionEntry functionEntry')
+    (relocation : StepRelocation blocks program program' runtime functionEntry functionEntry'
+      renamings)
     {state target : State (clightModel program runtime)}
     {relocatedState : State (clightModel program' runtime)}
     {trace : (clightModel program runtime).Trace}
-    (related : StateRelocation blocks program program' runtime state relocatedState)
+    (related : StateRelocation blocks renamings program program' runtime state relocatedState)
     (step : Step (clightModel program runtime) functionEntry state trace target) :
     ∃ relocatedTarget, Step (clightModel program' runtime) functionEntry' relocatedState trace
         relocatedTarget ∧
-      StateRelocation blocks program program' runtime target relocatedTarget := by
+      StateRelocation blocks renamings program program' runtime target relocatedTarget := by
   have composites := relocation.composites
   have cast : ∀ {memory relocated : Memory.State} {value converted : Value}
       {source target : Clight.CType}, memory.Relocates blocks relocated →
@@ -1683,10 +1837,10 @@ theorem StepRelocation.step
     show Scalar.cast (Memory.scalarContext program'.composites) _ _ _ _ = _
     rw [composites]
     exact (Scalar.cast_relocate relocates _ _ _).trans (congrArg (Option.map _) casting)
-  have free : ∀ {memory relocated freed : Memory.State}
+  have free : ∀ {names : Clight.Renaming} {memory relocated freed : Memory.State}
       {locals relocatedLocals : LocalEnvironmentData Block}
       {temps relocatedTemps : Clight.Ident → Option Value},
-      FrameRelocation blocks locals relocatedLocals temps relocatedTemps →
+      FrameRelocation blocks names locals relocatedLocals temps relocatedTemps →
       memory.Relocates blocks relocated →
       (clightModel program runtime).freeLocals
           ((clightModel program runtime).blocksOfLocals locals) memory freed →
@@ -1697,155 +1851,180 @@ theorem StepRelocation.step
       obtain ⟨relocatedFreed, relocatedFreeing, freedRelocates⟩ := relocates.freeList freeing
       refine ⟨relocatedFreed, ?_, freedRelocates⟩
       show Memory.State.freeList _ (blocksOfLocals program'.composites _) = _
-      rw [composites, frame.blocksOfLocals]
-      exact relocatedFreeing
+      rw [composites]
+      exact Memory.State.freeList_perm (frame.blocksOfLocals program.composites).symm
+        relocatedFreeing
   cases step with
   | assign hlvalue hrvalue hcast hassign =>
       cases related with
-      | executing _ _ frame rest relocates =>
-          have evaluation := relocation.evalRelocation frame relocates
+      | executing allowed _ _ frame rest relocates =>
+          have evaluation := relocation.evalRelocation allowed frame relocates
           obtain ⟨assigned, assigning, assignedRelocates⟩ :=
             Memory.assignLocation_relocate relocates hassign
           refine ⟨_, .assign (evaluation.lvalue hlvalue) (evaluation.expr hrvalue)
-            (cast relocates hcast) ?_, .executing _ _ frame rest assignedRelocates⟩
+            (by
+              rw [Clight.Expr.typeOf_renameLocals, Clight.Expr.typeOf_renameLocals]
+              exact cast relocates hcast) ?_,
+            .executing allowed _ .skip frame rest assignedRelocates⟩
           show Memory.assignLocation program'.composites _ _ _ _ _ _ = _
-          rw [composites]
+          rw [composites, Clight.Expr.typeOf_renameLocals]
           exact assigning
   | setTemp heval =>
       cases related with
-      | executing _ _ frame rest relocates =>
-          exact ⟨_, .setTemp ((relocation.evalRelocation frame relocates).expr heval),
-            .executing _ _ (frame.set _ _) rest relocates⟩
+      | executing allowed _ _ frame rest relocates =>
+          exact ⟨_, .setTemp ((relocation.evalRelocation allowed frame relocates).expr heval),
+            .executing allowed _ .skip (frame.set _ _) rest relocates⟩
   | call hclassify hfunction harguments hfind htype =>
       cases related with
-      | executing _ _ frame rest relocates =>
-          have evaluation := relocation.evalRelocation frame relocates
-          exact ⟨_, .call hclassify (evaluation.expr hfunction) (evaluation.exprList harguments)
-            (relocation.findFunction hfind) htype,
-            .calling _ _ (.call _ _ frame rest) relocates⟩
+      | executing allowed _ _ frame rest relocates =>
+          have evaluation := relocation.evalRelocation allowed frame relocates
+          obtain ⟨names, called, found⟩ := relocation.findFunction hfind
+          exact ⟨_, .call (by rw [Clight.Expr.typeOf_renameLocals]; exact hclassify)
+            (evaluation.expr hfunction) (evaluation.exprList harguments) found
+            ((fundefType_renameLocals names _).trans htype),
+            .calling called _ _ (.call _ allowed _ _ frame rest) relocates⟩
   | builtin harguments hexternal =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           obtain ⟨relocated', calling, relocates'⟩ :=
             relocation.externalCall _ _ _ _ _ _ _ hexternal relocates
-          exact ⟨_, .builtin ((relocation.evalRelocation frame relocates).exprList harguments)
-            calling, .executing _ _ (frame.setOptionalTemp _ _) rest relocates'⟩
+          exact ⟨_, .builtin
+            ((relocation.evalRelocation allowed frame relocates).exprList harguments) calling,
+            .executing allowed _ .skip (frame.setOptionalTemp _ _) rest relocates'⟩
   | sequence =>
       cases related with
-      | executing _ _ frame rest relocates =>
-          exact ⟨_, .sequence, .executing _ _ frame (.sequence _ rest) relocates⟩
+      | executing allowed _ _ frame rest relocates =>
+          exact ⟨_, .sequence, .executing allowed _ _ frame (.sequence _ rest) relocates⟩
   | skipSequence =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           cases rest with
-          | sequence _ rest => exact ⟨_, .skipSequence, .executing _ _ frame rest relocates⟩
+          | sequence _ rest => exact ⟨_, .skipSequence, .executing allowed _ _ frame rest relocates⟩
   | continueSequence =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           cases rest with
-          | sequence _ rest => exact ⟨_, .continueSequence, .executing _ _ frame rest relocates⟩
+          | sequence _ rest =>
+              exact ⟨_, .continueSequence, .executing allowed _ .continue frame rest relocates⟩
   | breakSequence =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           cases rest with
-          | sequence _ rest => exact ⟨_, .breakSequence, .executing _ _ frame rest relocates⟩
-  | ifThenElse heval hbool =>
+          | sequence _ rest =>
+              exact ⟨_, .breakSequence, .executing allowed _ .break frame rest relocates⟩
+  | @ifThenElse _ _ _ _ _ decision _ thenBranch elseBranch _ heval hbool =>
       cases related with
-      | executing _ _ frame rest relocates =>
-          refine ⟨_, .ifThenElse ((relocation.evalRelocation frame relocates).expr heval) ?_,
-            .executing _ _ frame rest relocates⟩
-          show Scalar.boolValue (Memory.scalarContext program'.composites) _ _ _ = _
-          rw [composites]
-          exact (Scalar.boolValue_relocate relocates _ _).trans hbool
+      | @executing names allowed _ _ _ _ _ _ _ _ _ _ frame rest relocates =>
+          have branch :
+              (if decision = true then thenBranch.renameLocals names else elseBranch.renameLocals names) =
+                (if decision = true then thenBranch else elseBranch).renameLocals names := by
+            cases decision <;> rfl
+          refine ⟨_, .ifThenElse (decision := decision)
+            ((relocation.evalRelocation allowed frame relocates).expr heval) ?_, ?_⟩
+          · show Scalar.boolValue (Memory.scalarContext program'.composites) _ _ _ = _
+            rw [composites, Clight.Expr.typeOf_renameLocals]
+            exact (Scalar.boolValue_relocate relocates _ _).trans hbool
+          · rw [branch]
+            exact .executing allowed _ _ frame rest relocates
   | loop =>
       cases related with
-      | executing _ _ frame rest relocates =>
-          exact ⟨_, .loop, .executing _ _ frame (.loopBody _ _ rest) relocates⟩
+      | executing allowed _ _ frame rest relocates =>
+          exact ⟨_, .loop, .executing allowed _ _ frame (.loopBody _ _ rest) relocates⟩
   | skipLoopBody =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           cases rest with
           | loopBody _ _ rest =>
-              exact ⟨_, .skipLoopBody, .executing _ _ frame (.loopIncrement _ _ rest) relocates⟩
+              exact ⟨_, .skipLoopBody,
+                .executing allowed _ _ frame (.loopIncrement _ _ rest) relocates⟩
   | continueLoopBody =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           cases rest with
           | loopBody _ _ rest =>
               exact ⟨_, .continueLoopBody,
-                .executing _ _ frame (.loopIncrement _ _ rest) relocates⟩
+                .executing allowed _ _ frame (.loopIncrement _ _ rest) relocates⟩
   | breakLoopBody =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           cases rest with
-          | loopBody _ _ rest => exact ⟨_, .breakLoopBody, .executing _ _ frame rest relocates⟩
+          | loopBody _ _ rest =>
+              exact ⟨_, .breakLoopBody, .executing allowed _ .skip frame rest relocates⟩
   | skipLoopIncrement =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           cases rest with
           | loopIncrement _ _ rest =>
-              exact ⟨_, .skipLoopIncrement, .executing _ _ frame rest relocates⟩
+              exact ⟨_, .skipLoopIncrement,
+                .executing allowed _ (.loop _ _) frame rest relocates⟩
   | breakLoopIncrement =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           cases rest with
           | loopIncrement _ _ rest =>
-              exact ⟨_, .breakLoopIncrement, .executing _ _ frame rest relocates⟩
+              exact ⟨_, .breakLoopIncrement, .executing allowed _ .skip frame rest relocates⟩
   | returnNone hfree =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           obtain ⟨relocatedFreed, freeing, freedRelocates⟩ := free frame relocates hfree
-          exact ⟨_, .returnNone freeing, .returning _ rest.callContinuation freedRelocates⟩
+          exact ⟨_, .returnNone freeing,
+            .returning _ (rest.callContinuation .refl) freedRelocates⟩
   | returnSome heval hcast hfree =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           obtain ⟨relocatedFreed, freeing, freedRelocates⟩ := free frame relocates hfree
-          exact ⟨_, .returnSome ((relocation.evalRelocation frame relocates).expr heval)
-            (cast relocates hcast) freeing, .returning _ rest.callContinuation freedRelocates⟩
+          exact ⟨_, .returnSome ((relocation.evalRelocation allowed frame relocates).expr heval)
+            (by rw [Clight.Expr.typeOf_renameLocals]; exact cast relocates hcast) freeing,
+            .returning _ (rest.callContinuation .refl) freedRelocates⟩
   | skipCall hcall hfree =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           obtain ⟨relocatedFreed, freeing, freedRelocates⟩ := free frame relocates hfree
           exact ⟨_, .skipCall (rest.isCall hcall) freeing, .returning _ rest freedRelocates⟩
   | switch heval hargument =>
       cases related with
-      | executing _ _ frame rest relocates =>
-          exact ⟨_, .switch ((relocation.evalRelocation frame relocates).expr heval)
-            ((Scalar.switchArgument_relocate _ _).trans hargument),
-            .executing _ _ frame (.switch rest) relocates⟩
+      | @executing names allowed _ _ _ _ _ _ _ _ _ _ frame rest relocates =>
+          refine ⟨_, .switch ((relocation.evalRelocation allowed frame relocates).expr heval)
+            (by
+              rw [Clight.Expr.typeOf_renameLocals]
+              exact (Scalar.switchArgument_relocate _ _).trans hargument), ?_⟩
+          rw [selectSwitch_renameLocals, sequenceOfLabeledStatements_renameLocals]
+          exact .executing allowed _ _ frame (.switch rest) relocates
   | skipSwitch =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           cases rest with
-          | switch rest => exact ⟨_, .skipSwitch, .executing _ _ frame rest relocates⟩
+          | switch rest => exact ⟨_, .skipSwitch, .executing allowed _ .skip frame rest relocates⟩
   | breakSwitch =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           cases rest with
-          | switch rest => exact ⟨_, .breakSwitch, .executing _ _ frame rest relocates⟩
+          | switch rest => exact ⟨_, .breakSwitch, .executing allowed _ .skip frame rest relocates⟩
   | continueSwitch =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           cases rest with
-          | switch rest => exact ⟨_, .continueSwitch, .executing _ _ frame rest relocates⟩
+          | switch rest =>
+              exact ⟨_, .continueSwitch, .executing allowed _ .continue frame rest relocates⟩
   | label =>
       cases related with
-      | executing _ _ frame rest relocates => exact ⟨_, .label, .executing _ _ frame rest relocates⟩
+      | executing allowed _ _ frame rest relocates =>
+          exact ⟨_, .label, .executing allowed _ _ frame rest relocates⟩
   | goto hfind =>
       cases related with
-      | executing _ _ frame rest relocates =>
+      | executing allowed _ _ frame rest relocates =>
           obtain ⟨relocatedContinuation, relocatedFound, related'⟩ :=
-            (findLabel_relocate _ _ rest.callContinuation).of_some hfind
-          exact ⟨_, .goto relocatedFound, .executing _ _ frame related' relocates⟩
+            (findLabel_relocate _ _ (rest.callContinuation _)).of_some hfind
+          exact ⟨_, .goto relocatedFound, .executing allowed _ _ frame related' relocates⟩
   | internalFunction hentry =>
       cases related with
-      | calling _ _ rest relocates =>
+      | calling allowed _ _ rest relocates =>
           obtain ⟨relocatedLocals, relocatedTemps, relocated', entering, frame, relocates'⟩ :=
-            relocation.functionEntry _ _ _ _ _ _ _ hentry relocates
-          exact ⟨_, .internalFunction entering, .executing _ _ frame rest relocates'⟩
+            relocation.functionEntry _ allowed _ _ _ _ _ _ _ hentry relocates
+          exact ⟨_, .internalFunction entering, .executing allowed _ _ frame rest relocates'⟩
   | externalFunction hexternal =>
       cases related with
-      | calling _ _ rest relocates =>
+      | calling allowed _ _ rest relocates =>
           obtain ⟨relocated', calling, relocates'⟩ :=
             relocation.externalCall _ _ _ _ _ _ _ hexternal relocates
           exact ⟨_, .externalFunction calling, .returning _ rest relocates'⟩
@@ -1853,8 +2032,9 @@ theorem StepRelocation.step
       cases related with
       | returning _ rest relocates =>
           cases rest with
-          | call _ _ frame rest =>
-              exact ⟨_, .returnState, .executing _ _ (frame.setOptionalTemp _ _) rest relocates⟩
+          | call _ allowed _ _ frame rest =>
+              exact ⟨_, .returnState,
+                .executing allowed _ .skip (frame.setOptionalTemp _ _) rest relocates⟩
 
 /-- **A finite Clight execution moves along a step relocation**: from a state related to the
 source, the model of `program'` with `functionEntry'` runs with the same traces to a state related
@@ -1862,15 +2042,16 @@ to the target. -/
 theorem StepRelocation.steps
     {functionEntry : FunctionEntry (clightModel program runtime)}
     {functionEntry' : FunctionEntry (clightModel program' runtime)}
-    (relocation : StepRelocation blocks program program' runtime functionEntry functionEntry')
+    (relocation : StepRelocation blocks program program' runtime functionEntry functionEntry'
+      renamings)
     {state target : State (clightModel program runtime)}
     {relocatedState : State (clightModel program' runtime)}
     {traces : List (clightModel program runtime).Trace}
-    (related : StateRelocation blocks program program' runtime state relocatedState)
+    (related : StateRelocation blocks renamings program program' runtime state relocatedState)
     (steps : Steps (clightModel program runtime) functionEntry state traces target) :
     ∃ relocatedTarget, Steps (clightModel program' runtime) functionEntry' relocatedState traces
         relocatedTarget ∧
-      StateRelocation blocks program program' runtime target relocatedTarget := by
+      StateRelocation blocks renamings program program' runtime target relocatedTarget := by
   induction steps generalizing relocatedState with
   | refl => exact ⟨_, .refl _, related⟩
   | cons step _ inductionHypothesis =>
@@ -1878,32 +2059,67 @@ theorem StepRelocation.steps
       obtain ⟨relocatedTarget, relocatedSteps, targetRelated⟩ := inductionHypothesis middleRelated
       exact ⟨relocatedTarget, .cons relocatedStep relocatedSteps, targetRelated⟩
 
-/-- The undefined temporaries of a function are related to themselves by every renumbering. -/
+/-- **A call that returns to the empty continuation moves along a step relocation that keeps every
+block**: the function with its local names renamed by a member of `renamings` returns the same value
+from the same arguments and memory, in the same final memory and with the same traces. -/
+theorem StepRelocation.returning
+    {functionEntry : FunctionEntry (clightModel program runtime)}
+    {functionEntry' : FunctionEntry (clightModel program' runtime)}
+    (relocation : StepRelocation id program program' runtime functionEntry functionEntry' renamings)
+    (allowed : renamings names) {function : Clight.Fundef} {arguments : List Value}
+    {memory finalMemory : Memory.State} {value : Value}
+    {traces : List (clightModel program runtime).Trace}
+    (run : Steps (clightModel program runtime) functionEntry
+      (.calling function arguments .stop memory) traces (.returning value .stop finalMemory)) :
+    Steps (clightModel program' runtime) functionEntry'
+      (.calling (function.renameLocals names) arguments .stop memory) traces
+      (.returning value .stop finalMemory) := by
+  have related : StateRelocation id renamings program program' runtime
+      (.calling function arguments .stop memory)
+      (.calling (function.renameLocals names) arguments .stop memory) :=
+    (congrArg (fun values : List Value =>
+      StateRelocation id renamings program program' runtime
+        (.calling function arguments .stop memory)
+        (.calling (function.renameLocals names) values .stop memory))
+      (Value.map_relocate_id arguments)).mp
+      (.calling allowed function arguments (.stop names) (Memory.State.Relocates.refl memory))
+  obtain ⟨target, steps, related⟩ := relocation.steps related run
+  cases related with
+  | returning value rest relocates =>
+      cases rest
+      obtain rfl := relocates.eq_of_id
+      rw [Value.relocate_id] at steps
+      exact steps
+
+/-- The undefined temporaries of a renamed function are those of the function under their new names,
+and every renumbering leaves them as they are. -/
 theorem createUndefinedTemps_relocate (temporaries : List (Clight.Ident × Clight.CType))
     (identifier : Clight.Ident) :
-    createUndefinedTemps (clightModel program' runtime) temporaries identifier =
+    createUndefinedTemps (clightModel program' runtime)
+        (Clight.renameDeclarations names temporaries) (names.to identifier) =
       (createUndefinedTemps (clightModel program runtime) temporaries identifier).map
         (Value.relocate blocks) := by
   induction temporaries with
   | nil => rfl
   | cons entry rest inductionHypothesis =>
       obtain ⟨name, _⟩ := entry
-      show (if identifier = name then some Value.undefined else
-          createUndefinedTemps (clightModel program' runtime) rest identifier) =
+      show (if names.to identifier = names.to name then some Value.undefined else
+          createUndefinedTemps (clightModel program' runtime)
+            (Clight.renameDeclarations names rest) (names.to identifier)) =
         (if identifier = name then some Value.undefined else
           createUndefinedTemps (clightModel program runtime) rest identifier).map _
       by_cases same : identifier = name
       · simp only [same, ↓reduceIte]
         rfl
-      · simp only [same, ↓reduceIte]
+      · simp only [same, names.to_inj, ↓reduceIte]
         exact inductionHypothesis
 
-/-- **Storing the parameters of a function moves along a relocation**: into the renumbered blocks
-of the relocated memory, with the relocated values. -/
+/-- **Storing the parameters of a renamed function moves along a relocation**: into the renumbered
+blocks of the relocated memory, with the relocated values. -/
 theorem bindParameters_relocate (composites : program'.composites = program.composites)
     {locals : LocalEnvironment (clightModel program runtime)}
     {relocatedLocals : LocalEnvironment (clightModel program' runtime)}
-    (localsMap : ∀ identifier, relocatedLocals identifier =
+    (localsMap : ∀ identifier, relocatedLocals (names.to identifier) =
       (locals identifier).map fun binding => (blocks binding.1, binding.2)) :
     ∀ {memory : (clightModel program runtime).Memory} {relocated : Memory.State}
       {parameters : List (Clight.Ident × Clight.CType)}
@@ -1912,8 +2128,9 @@ theorem bindParameters_relocate (composites : program'.composites = program.comp
       memory.Relocates blocks relocated →
       BindParameters (clightModel program runtime) locals memory parameters values bound →
       ∃ relocatedBound,
-        BindParameters (clightModel program' runtime) relocatedLocals relocated parameters
-            (values.map (Value.relocate blocks)) relocatedBound ∧
+        BindParameters (clightModel program' runtime) relocatedLocals relocated
+            (Clight.renameDeclarations names parameters) (values.map (Value.relocate blocks))
+            relocatedBound ∧
           bound.Relocates blocks relocatedBound := by
   intro memory relocated parameters values bound relocates binding
   induction binding generalizing relocated with
@@ -1930,8 +2147,8 @@ theorem bindParameters_relocate (composites : program'.composites = program.comp
       rw [composites]
       exact relocatedAssigning
 
-/-- **Allocating the local variables of a function moves along a relocation**: at the renumbered
-blocks of the relocated memory. -/
+/-- **Allocating the local variables of a renamed function moves along a relocation**: at the
+renumbered blocks of the relocated memory. -/
 theorem allocateVariables_relocate (composites : program'.composites = program.composites) :
     ∀ {locals : LocalEnvironment (clightModel program runtime)}
       {relocatedLocals : LocalEnvironment (clightModel program' runtime)}
@@ -1939,15 +2156,16 @@ theorem allocateVariables_relocate (composites : program'.composites = program.c
       {variables : List (Clight.Ident × Clight.CType)}
       {allocatedLocals : LocalEnvironment (clightModel program runtime)}
       {allocated : (clightModel program runtime).Memory},
-      (∀ identifier, relocatedLocals identifier =
+      (∀ identifier, relocatedLocals (names.to identifier) =
         (locals identifier).map fun binding => (blocks binding.1, binding.2)) →
       memory.Relocates blocks relocated →
       AllocateVariables (clightModel program runtime) (allocator program runtime) locals memory
         variables allocatedLocals allocated →
       ∃ relocatedAllocatedLocals relocatedAllocated,
         AllocateVariables (clightModel program' runtime) (allocator program' runtime)
-            relocatedLocals relocated variables relocatedAllocatedLocals relocatedAllocated ∧
-          (∀ identifier, relocatedAllocatedLocals identifier =
+            relocatedLocals relocated (Clight.renameDeclarations names variables)
+            relocatedAllocatedLocals relocatedAllocated ∧
+          (∀ identifier, relocatedAllocatedLocals (names.to identifier) =
             (allocatedLocals identifier).map fun binding => (blocks binding.1, binding.2)) ∧
           allocated.Relocates blocks relocatedAllocated := by
   intro locals relocatedLocals memory relocated variables allocatedLocals allocated localsMap
@@ -1968,14 +2186,16 @@ theorem allocateVariables_relocate (composites : program'.composites = program.c
       dsimp only at blockSame allocatedRelocates
       obtain ⟨relocatedAllocatedLocals, relocatedAllocated, relocatedAllocating, allocatedMap,
           finalRelocates⟩ :=
-        inductionHypothesis (relocatedLocals := relocatedLocals.set identifier (blocks block, type))
+        inductionHypothesis
+          (relocatedLocals := relocatedLocals.set (names.to identifier) (blocks block, type))
           (fun query => by
-            show (if query = identifier then some (blocks block, type) else relocatedLocals query) =
+            show (if names.to query = names.to identifier then some (blocks block, type) else
+                relocatedLocals (names.to query)) =
               (if query = identifier then some (block, type) else locals query).map _
             by_cases same : query = identifier
             · simp only [same, ↓reduceIte]
               rfl
-            · simp only [same, ↓reduceIte]
+            · simp only [same, names.to_inj, ↓reduceIte]
               exact localsMap query)
           allocatedRelocates
       refine ⟨relocatedAllocatedLocals, relocatedAllocated, .cons _ _ _ _ _ _ _ _ _ ?_
@@ -1984,38 +2204,77 @@ theorem allocateVariables_relocate (composites : program'.composites = program.c
       rw [size]
       exact Prod.ext rfl blockSame
 
-/-- **The function entry of `clightModel` moves along a relocation**: from relocated arguments
-and a relocated memory, the entry in the model of a program with the same composite environment
-binds a related frame and ends in a relocated memory. -/
+/-- **The function entry of `clightModel` moves along a relocation and a renaming of the local
+names**: from relocated arguments and a relocated memory, the entry of the renamed function in the
+model of a program with the same composite environment binds a related frame and ends in a relocated
+memory. -/
 theorem functionEntry1_relocate (composites : program'.composites = program.composites)
+    (names : Clight.Renaming)
     {function : Clight.Function} {arguments : List Value} {memory relocated : Memory.State}
     {locals : LocalEnvironmentData Block} {temps : Clight.Ident → Option Value}
     {entered : Memory.State} (relocates : memory.Relocates blocks relocated)
     (entering : functionEntry1 (clightModel program runtime) (allocator program runtime) function
       arguments memory locals temps entered) :
     ∃ relocatedLocals relocatedTemps relocatedEntered,
-      functionEntry1 (clightModel program' runtime) (allocator program' runtime) function
-          (arguments.map (Value.relocate blocks)) relocated relocatedLocals relocatedTemps
-          relocatedEntered ∧
-        FrameRelocation blocks locals relocatedLocals temps relocatedTemps ∧
+      functionEntry1 (clightModel program' runtime) (allocator program' runtime)
+          (function.renameLocals names) (arguments.map (Value.relocate blocks)) relocated relocatedLocals
+          relocatedTemps relocatedEntered ∧
+        FrameRelocation blocks names locals relocatedLocals temps relocatedTemps ∧
         entered.Relocates blocks relocatedEntered := by
   obtain ⟨allocatedMemory, namesNodup, allocation, parameters, temporaries⟩ := entering
   obtain ⟨relocatedLocals, relocatedAllocated, relocatedAllocation, localsMap,
       allocatedRelocates⟩ :=
-    allocateVariables_relocate composites (relocatedLocals := emptyLocalEnvironment _)
-      (fun _ => rfl) relocates allocation
+    allocateVariables_relocate (names := names) composites
+      (relocatedLocals := emptyLocalEnvironment _) (fun _ => rfl) relocates allocation
   obtain ⟨relocatedEntered, relocatedParameters, enteredRelocates⟩ :=
-    bindParameters_relocate composites localsMap allocatedRelocates parameters
-  refine ⟨relocatedLocals, createUndefinedTemps _ function.temporaries, relocatedEntered,
-    .intro relocatedAllocated namesNodup relocatedAllocation relocatedParameters rfl,
-    ⟨localsMap, fun identifier => ?_⟩, enteredRelocates⟩
-  rw [temporaries]
-  exact createUndefinedTemps_relocate function.temporaries identifier
+    bindParameters_relocate (names := names) composites localsMap allocatedRelocates parameters
+  have joined : (function.renameLocals names).parameters ++ (function.renameLocals names).variables =
+      Clight.renameDeclarations names (function.parameters ++ function.variables) :=
+    Clight.renameDeclarations_append names _ _
+  refine ⟨relocatedLocals, createUndefinedTemps _ (function.renameLocals names).temporaries,
+    relocatedEntered, .intro relocatedAllocated ?_ (joined ▸ relocatedAllocation)
+      relocatedParameters rfl, ⟨localsMap, fun identifier => ?_⟩, enteredRelocates⟩
+  · rw [joined, Clight.renameDeclarations_names]
+    exact List.pairwise_map.mpr (namesNodup.imp fun other same => other (names.to_inj.mp same))
+  · rw [temporaries]
+    exact createUndefinedTemps_relocate function.temporaries identifier
 
+/-- **A step relocation between the function entries of `clightModel`, where the functions of
+`program` have other local names in `program'`**: from the composite environment, the symbols and the
+functions of `program` in `program'`, each with its local names renamed by a member of `renamings`,
+and the external calls of the runtime on relocated arguments and memories. The renamings leave the
+names of the definitions of `program` alone (`fixes`). -/
+theorem StepRelocation.ofRenamed (composites : program'.composites = program.composites)
+    (symbols : ∀ identifier block,
+      (Global.ofProgram program.input).findSymbol identifier = some block →
+        (Global.ofProgram program'.input).findSymbol identifier = some (blocks block))
+    (fixes : ∀ names, renamings names → names.Fixes program.input)
+    (functions : ∀ block function,
+      (Global.ofProgram program.input).findFunctionPointer block = some function →
+        ∃ names, renamings names ∧
+          (Global.ofProgram program'.input).findFunctionPointer (blocks block) =
+            some (function.renameLocals names))
+    (externalCall : ∀ external arguments memory trace result memory' relocated,
+      runtime.externalCall external arguments memory trace result memory' →
+        memory.Relocates blocks relocated →
+          ∃ relocated', runtime.externalCall external (arguments.map (Value.relocate blocks))
+            relocated trace (result.relocate blocks) relocated' ∧
+            memory'.Relocates blocks relocated') :
+    StepRelocation blocks program program' runtime
+      (functionEntry1 (clightModel program runtime) (allocator program runtime))
+      (functionEntry1 (clightModel program' runtime) (allocator program' runtime)) renamings where
+  composites := composites
+  symbols := symbols
+  fixes := fixes
+  functions := functions
+  externalCall := externalCall
+  functionEntry names _ _ _ _ _ _ _ _ entering relocates :=
+    functionEntry1_relocate composites names relocates entering
 
 /-- **A step relocation between the function entries of `clightModel`**: from the composite
 environment, the symbols and the functions of `program` in `program'`, and the external calls of
-the runtime on relocated arguments and memories. -/
+the runtime on relocated arguments and memories. `StepRelocation.ofRenamed` where no name
+changes. -/
 theorem StepRelocation.ofFunctionEntry1 (composites : program'.composites = program.composites)
     (symbols : ∀ identifier block,
       (Global.ofProgram program.input).findSymbol identifier = some block →
@@ -2031,12 +2290,10 @@ theorem StepRelocation.ofFunctionEntry1 (composites : program'.composites = prog
             memory'.Relocates blocks relocated') :
     StepRelocation blocks program program' runtime
       (functionEntry1 (clightModel program runtime) (allocator program runtime))
-      (functionEntry1 (clightModel program' runtime) (allocator program' runtime)) where
-  composites := composites
-  symbols := symbols
-  functions := functions
-  externalCall := externalCall
-  functionEntry _ _ _ _ _ _ _ entering relocates :=
-    functionEntry1_relocate composites relocates entering
+      (functionEntry1 (clightModel program' runtime) (allocator program' runtime)) :=
+  .ofRenamed composites symbols (fun _ same => same ▸ .refl _)
+    (fun block function found =>
+      ⟨.refl, rfl, by rw [function.renameLocals_refl]; exact functions block function found⟩)
+    externalCall
 
 end CertiLean.CompCert.V318.Concrete

@@ -584,7 +584,7 @@ covered fact (`CountedReturnRecursive`), for every program of `certified`, when 
 names of `signatures` are `CoveredCallRuns` (`runs`) and the count 1 has room for `headroom`
 (`bounded`), by the node rules `coveredDecCallRecursive`,
 `coveredDecKnownCallRecursive`, `coveredIncRecursive`, `coveredProjectionLetRecursive` and
-`coveredCallLetRecursive`. It is
+`coveredCallLetRecursiveAbove`. It is
 `CoveredRunReady.countedReturnRecursiveAbove` at the premise that always holds. -/
 theorem CoveredRunReady.countedReturnRecursive
     {returnType : Expr} {finalHeadroom : Nat} {frame : List CertiLean.Runtime.Value}

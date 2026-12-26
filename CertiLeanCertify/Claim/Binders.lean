@@ -40,11 +40,13 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 
 /-- The types with a value whatever their parameters are, so that a variable of one hides no
 hypothesis: the data of the source and target models that a claim holds for all of, with the program and the local
-names of the C function in a claim about a header function, the sets of calls, and the types of Lean that hold the
-arguments of a function. An encoding of any type is one: `Encoding.tagged` past
+names of the C function in a claim about a header function, the sets of calls, the relations between foreign calls and
+their answers (a claim holds for each of them, and `routeScope` says which runs that covers), and the types of Lean that
+hold the arguments of a function. An encoding of any type is one: `Encoding.tagged` past
 the small numbers, which no Clight value holds, encodes every type. -/
 def variableTypes : List Name := [
-  ``CheckedProgram, ``Clight.Ident, ``Interface, ``MpzGhost, ``SourceCalls, ``CertiLean.CompCert.V318.Concrete.Value,
+  ``CheckedProgram, ``Clight.Ident, ``Interface, ``MpzGhost, ``SourceCalls, ``CertiLean.Source.Model.ForeignAnswers,
+  ``CertiLean.CompCert.V318.Concrete.Value,
   ``CertiLean.CompCert.V318.Concrete.Memory.State, ``CertiLean.GlobalInfo, ``CertiLean.Runtime.State,
   ``CertiLean.Runtime.Value, ``SourceValue, ``CertiLean.Runtime.Address, ``SourceAddress,
   ``CertiLean.Source.Claim.Encoding,

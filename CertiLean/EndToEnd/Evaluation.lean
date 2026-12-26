@@ -488,11 +488,9 @@ its program is `Program.assembled` of the prelude and `e.lowered`.
 -/
 def programCertificate (valid : e.Valid cfg r) (facts : cfg.Facts) (checks : e.Checks facts r) :
     Program.Certificate r.moduleName r.declarationNames (e.output r)
-      valid.section r.runtime cfg.context facts.header cfg.main where
-  clight := valid.clightFile checks.render_eq
-  strings := strings e
-  program := Program.assembled facts.helpers facts.header e.lowered (strings e) cfg.main
-  assemble_eq := by
+      valid.section r.runtime cfg.context facts.header cfg.main :=
+  .ofUnit (valid.clightFile checks.render_eq) (strings e)
+    (Program.assembled facts.helpers facts.header e.lowered (strings e) cfg.main) <| by
     refine Program.assemble_eq_ok facts.helpers_eq ?_ checks.resolved
     have nodup := Program.nodup_of_prelude facts.prelude_nodup
       ((((Program.withoutRepeatedDeclarations_sublist facts.header.definitions

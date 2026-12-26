@@ -8,10 +8,11 @@ example : (BinTree.build [1, 2, 3, 4, 5, 6, 7]).height = 3 := by
   certified_decide
 ```
 
-On Lean 4.37.0, all six checkers accepted **122 proofs in each mode**.
-The two modes used identical challenges and axiom policies across 23 exports
-each. The default proofs included 84 compiler certificates. The `+fast` proofs
-stayed entirely in Lean.
+On Lean 4.37.0, all six checkers accepted [all **122 proofs**](results.json) by
+`certified_decide`, in 23 exports, and all 122 by `certified_decide +fast`. The proofs by `+fast` stay
+entirely in Lean. The results name the code of the tactic by a hash, and
+`python3 audit/decide/native/run.py code` prints the one of your checkout. The release has later
+changes, in files that these proofs do not need ([the list](../decide/native/results.md)).
 
 ## Try it
 
@@ -38,9 +39,8 @@ List the tasks with `bash audit/comparator/export.sh --list`.
 | `triples` | [Reject a sequence that fails the two-coordinate order](https://github.com/arr-research/arr-research.github.io/blob/17b32c8158f56c50292d57a7a2aed45ca90099b0/papers/2026/10/2H/ARR-2026-2HHHW35HE98QVA5B/supplement/lean/Gowers.lean#L25) | 1 |
 | `ack` | [Evaluate a nested recursive call to Ackermann](https://github.com/Brahmastra-Labs/logicaffeine/blob/29044109e0406e7fbcae486a645d0313e25ed6f5/crates/logicaffeine_tests/tests/fixtures/lean_conformance/cases/t11_adversarial/T11-005_normalize_fuel_exhaustion.lean#L127) | 1 |
 
-Both modes passed all six goals from these five projects. These are standalone
-excerpts. [The larger benchmark](../decide/native/results.md) measures the tactic
-in the context of the original projects.
+These are standalone excerpts. [The larger benchmark](../decide/native/results.md)
+measures the tactic in the files of the original projects.
 
 The other tasks group the [Lean test goals](../decide/README.md) by file, up to
 eight per export. Try `11773-0` for array and byte array folds. This suite includes
@@ -73,9 +73,7 @@ axioms are `propext`, `Classical.choice` and `Quot.sound`.
 Run this from the repository root. Each task has one independent challenge,
 which can also be checked with `lake check`.
 
-Start with `tree` for a quick check. In the full run, checking the eight
-default proofs in `rangePolymorphic-8` with all six checkers took about
-35 GiB of memory at peak.
+Start with `tree` for a quick check.
 
 ```bash
 set -euo pipefail

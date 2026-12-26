@@ -8,6 +8,7 @@ open Lean Lean.Compiler.LCNF
 open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC CertiLean.EmitC.Simulation
+open CellReplay.Stored
 
 /-- The compiled initializer at its slot, with the source semantics of its own
 partial applications. The claim may read only statics and previously filled cells. -/
@@ -55,7 +56,8 @@ theorem ready {input : Closing.Input} {own : List Closing.Input} {u : CellUnit}
     rw [module]
     exact List.forall_mem_map.mpr recorded
   exact ⟨fn, own, decl,
-    ⟨⟨init, List.mem_of_getElem? listed, input.mem_program (List.mem_of_getElem? defined)⟩,
+    ⟨⟨init, List.mem_of_getElem? listed, input.mem_program (List.mem_of_getElem? defined)
+        (.internal (Program.isModuleInitializer_of_parameters_eq_nil parameters.1))⟩,
       parameters.1, ⟨decl, inside _ member, same.1, same.2.2⟩, inside⟩,
     parameters.2, same.2.1, within, refines⟩
 
@@ -74,41 +76,45 @@ def Sequence (need : RouteConfig) (codes : Name → Value) (arities : CellUnit �
 
 /-- Each concrete source execution supplies the input to the corresponding Clight
 certificate. Its checked heap supplies the bounds for marking the resulting closure. -/
-theorem stagesFor {start : BlockAllocation} {heap : CertiLean.Runtime.Heap}
-    {state final : CertiLean.Runtime.State} {units : List CellUnit}
+theorem stagesFor {σ : Type} [CellReplay.Stored σ] {start : BlockAllocation}
+    {heap : CertiLean.Runtime.Heap} {state final : σ} {units : List CellUnit}
     {value : Name → SourceValue} {arities : CellUnit → GlobalInfo}
     (globals : ∀ id block, (Global.ofProgram program.input).findSymbol id = some block →
       block.toNat < start.targetNext.toNat)
-    {replay : CellReplay.Evaluator}
+    {replay : CellReplay.Evaluator σ}
     (sound : ∀ ⦃u stored s t v⦄, replay u stored s = some (t, v) →
-      Exec (CellReplay.machineAt u (arities u) stored) .empty s u.code (.returned v t) ∧
-        (∀ a, a < start.sourceNext → t.Persistent (.heap a)) ∧
-        ((∀ ⦃a o⦄, t.heap a = some o → a < t.next) → need.MarksFrom start.sourceNext [v] t))
+      Exec (CellReplay.machineAt u (arities u) stored) .empty (view s) u.code (.returned v (view t)) ∧
+        (∀ a, a < start.sourceNext → (view t).Persistent (.heap a)) ∧
+        ((∀ ⦃a o⦄, (view t).heap a = some o → a < (view t).next) →
+          need.MarksFrom start.sourceNext [v] (view t)))
     (runs : CellReplay.Replayed replay value units state final)
     (claims : Sequence need codes arities base program ids decls inits members pointers filled units) :
     CellStages need codes (RouteStrings program) (MpzGhost.withMalloc start heap) start start program
       (contractArrayRuntimeOver (base (MpzGhost.withMalloc start heap).headed)
         (MpzGhost.withMalloc start heap).headed) ids inits members pointers value filled units
-        state final := by
+        (view state) (view final) := by
   induction runs generalizing filled with
   | nil => exact rfl
   | @cons u rest s last marked t ran mark _ ih =>
     obtain ⟨⟨fn, own, decl, init, params, ty, ⟨ms, ps, cs⟩, claim⟩, tail⟩ := claims
     obtain ⟨name, named, defined⟩ := init.defined
     obtain ⟨executed, keptOld, allowed⟩ := sound ran
+    rw [view_enter] at executed
+    rw [view_leave] at mark
     refine ⟨_, _, mark, ?_, ih tail⟩
     intro reserved allocation memory extension _ held valid tables typed
-    have one := claim value (fun c inside => typed c (cs inside)) start heap [] s
-      (Source.Model.enter s) (value u.cell.1) last
+    have one := claim value (fun c inside => typed c (cs inside)) start heap [] (view s)
+      (Source.Model.enter (view s)) (value u.cell.1) (view last) (by rw [params]; exact .nil)
+      (by rw [params]; rfl) executed
     rw [params, ty] at one
     obtain ⟨target, middle, world, traces, returns, grown, kept, relation, ⟨counts, tied⟩,
       related, resultTyped⟩ :=
-      one .nil rfl executed reserved allocation memory [] fn
+      one reserved allocation memory [] fn
         (ClightSemantics.emptyLocalEnvironment _) (ClightSemantics.emptyTempEnvironment _)
         .stop .one held.relation ⟨held.counts, held.tied⟩ valid (tables.subset ms ps cs) .nil
         (by rw [init.parameters]; exact .nil)
-    have below : ∀ ⦃a o⦄, (Source.Model.leave s last).heap a = some o →
-        a < (Source.Model.leave s last).next := by
+    have below : ∀ ⦃a o⦄, (Source.Model.leave (view s) (view last)).heap a = some o →
+        a < (Source.Model.leave (view s) (view last)).next := by
       intro a o lookup
       rw [relation.sourceNext_eq]
       exact relation.heapAddressBelow lookup
@@ -117,26 +123,21 @@ theorem stagesFor {start : BlockAllocation} {heap : CertiLean.Runtime.Heap}
       (allowed below).markReady (extension.trans grown)
         (fun _ _ => relation.heapAddressBelow) globals, keptOld⟩
 
-/-- Closure builders supply the execution and marking checks at their own arities. -/
-theorem stages {start : BlockAllocation} {heap : CertiLean.Runtime.Heap}
-    {state final : CertiLean.Runtime.State} {units : List CellUnit}
+/-- A replay supplies the executions and the marking checks at the arities of each initializer. -/
+theorem stages {σ : Type} [CellReplay.Stored σ] {start : BlockAllocation}
+    {heap : CertiLean.Runtime.Heap} {state final : σ} {units : List CellUnit} {fuel : Nat}
     {value : Name → SourceValue} {arities : CellUnit → GlobalInfo}
     (all : need.MarksAll)
     (globals : ∀ id block, (Global.ofProgram program.input).findSymbol id = some block →
       block.toNat < start.targetNext.toNat)
-    (runs : CellReplay.Replayed (evaluate start.sourceNext arities) value units state final)
+    (runs : CellReplay.Replayed (replay start.sourceNext fuel arities) value units state final)
     (claims : Sequence need codes arities base program ids decls inits members pointers filled units) :
     CellStages need codes (RouteStrings program) (MpzGhost.withMalloc start heap) start start program
       (contractArrayRuntimeOver (base (MpzGhost.withMalloc start heap).headed)
         (MpzGhost.withMalloc start heap).headed) ids inits members pointers value filled units
-        state final := by
-  refine stagesFor globals ?_ runs claims
-  intro u stored s t v ran
-  obtain ⟨⟨_, _⟩, executed, check⟩ := Option.bind_eq_some_iff.mp ran
-  dsimp only at check
-  split at check <;> try contradiction
-  rename_i ok
-  cases check
-  exact ⟨run_sound executed, old ok, marks all ok⟩
+        (view state) (view final) :=
+  stagesFor globals (fun _ _ _ _ _ ran =>
+    let ⟨executed, kept, bounded⟩ := replay_sound ran
+    ⟨executed, kept, fun _ => marksOfWidths all bounded kept⟩) runs claims
 
 end CertiLean.EndToEnd.CellBuilder

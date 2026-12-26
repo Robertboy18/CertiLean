@@ -29,8 +29,15 @@ def linkCallee (g : Name) (source? : Option Environment := none) (closedTerms : 
 
 /-- Recompile reachable callees and report failures to the certification route. -/
 def linkCallees (root : Name) (limit : Nat := 64) (source? : Option Environment := none)
-    (closedTerms : Bool := false) : CoreM (Array Linked × Array (Name × String)) :=
-  linkCalleesWith hasHeader root limit source? closedTerms
+    (closedTerms : Bool := false) : CoreM (Array Linked × Array (Name × String)) := do
+  let links ← linkCalleesWith hasHeader root limit source? closedTerms
+  return (links.linked, links.unlinked)
+
+/-- Recompile reachable callees for a recording of at most `declarations` declarations. The recording has to leave the
+initializers of closed terms out when the result says so (`Links.cut`). -/
+def linkRecorded (root : Name) (limit : Nat) (source? : Option Environment) (closedTerms : Bool)
+    (declarations : Nat) : CoreM Links :=
+  linkCalleesWith hasHeader root limit source? closedTerms (some declarations)
 
 /-- An explicit request for imports must link at least one body. -/
 def linkRequired (root : Name) (limit : Nat) (source? : Option Environment := none) :

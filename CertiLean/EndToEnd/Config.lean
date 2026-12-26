@@ -41,7 +41,7 @@ def Certificate.withCheckedLayout
   input := certificate.program
   composites := okValue _ layout
   compositeCheck := by
-    rw [assemble_compositeTypes_eq _ _ _ _ _ _ certificate.assemble_eq]
+    rw [certificate.compositeTypes_eq]
     exact eq_okValue _ layout
 
 end CertiLean.EmitC.Program

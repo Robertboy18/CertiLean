@@ -102,7 +102,7 @@ def byteArrayReadEntry (symbol : String) (resultType : Clight.CType) (indexCount
 /-- The reading of `lean_byte_array_size`: at no index, the scalar object of the size, when the
 size is below the bound of the scalar objects; nothing elsewhere. -/
 def byteArraySizeRead (bytes : List UInt8) : List Nat → Option Value :=
-  ScalarArray.size .byte bytes
+  ScalarArray.size .byte .boxed bytes
 
 /-- The reading of `lean_byte_array_fget`: at one index, the byte there as a `uint8_t` (the `int`
 of its zero extension); nothing at an index at or past the size, nor at other index lists. -/

@@ -50,9 +50,10 @@ def copyPush (s : State) (a : Address) (v : Value) : Option (State × Value) := 
   else none
 
 /-- The old array and its elements survive the counted copy and the subsequent append. -/
-theorem copyPush_sound {p : Primitives} {s t : State} {a : Address} {v r : Value}
+theorem copyPush_sound {gives : ForeignAnswers} {p : Primitives} {s t : State} {a : Address}
+    {v r : Value}
     (ty : Value) (h : copyPush s a v = some (t, r)) :
-    p.withTables.call ``Array.push [ty, .heap a, v] s t r := by
+    (p.withTables gives).call ``Array.push [ty, .heap a, v] s t r := by
   obtain ⟨o, found, step⟩ := Option.bind_eq_some_iff.mp h
   split at step <;> try contradiction
   rename_i refs
@@ -91,9 +92,10 @@ def copyByte (s : State) (a : Address) (b : UInt8) : Option (State × Value) := 
   else none
 
 /-- Copying a persistent buffer consumes its reference without changing the old block. -/
-theorem copyByte_sound {p : Primitives} {s t : State} {a : Address} {b : UInt8} {v : Value}
+theorem copyByte_sound {gives : ForeignAnswers} {p : Primitives} {s t : State} {a : Address}
+    {b : UInt8} {v : Value}
     (h : copyByte s a b = some (t, v)) :
-    p.withTables.call ``ByteArray.push [.heap a, .scalar (.uint8 b)] s t v := by
+    (p.withTables gives).call ``ByteArray.push [.heap a, .scalar (.uint8 b)] s t v := by
   obtain ⟨o, found, step⟩ := Option.bind_eq_some_iff.mp h
   split at step <;> try contradiction
   rename_i refs

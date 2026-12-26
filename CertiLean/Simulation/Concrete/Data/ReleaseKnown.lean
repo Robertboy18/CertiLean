@@ -28,7 +28,7 @@ two:
   big numbers survive the erasure.
 * `GeneratedFunctionStateRelation.exists_heapRelease`: `lean_dec_ref` on the block of any heap
   object (`DecRefRuntimeLayer.Release`) against every source release of one pointer to it, when
-  the objects that the release may touch are of the kinds that the cascade frees
+  the objects that the release may free are of the kinds that the cascade frees
   (`ReleaseKinds`).
 * `GeneratedFunctionStateRelation.exists_knownDrops`: the loop of `lean_dec_ref_known` over the
   object fields of a constructor block (`RefCountRuntimeLayer.KnownDrops`) against the source
@@ -53,12 +53,13 @@ generated function (compiler IR → C refinement): the releases on every heap wh
 holds, the release may free closures, and the closures of the heap are related to their blocks,
 `EmbeddedClosureHeapRelation` for some code map; when `bigs` holds, it may free big numbers, and
 their blocks have the headers of big numbers, `MpzHeaders`; when `scalars` holds, it may free
-strings and scalar arrays, and their blocks have the headers of their kinds, `PayloadHeaders
-Payload.ScalarOf true`; when `arrays` holds, it may free arrays, and when `thunks` holds, thunks and
-references, and the blocks of the counted ones hold their headers and the words of their children,
-`ContainersHeld`),
+strings, scalar arrays, files and locks, and the blocks of those that are not persistent have
+the headers of their kinds, for a file and a lock with the word of a plain class
+at byte 8, `PayloadHeaders Payload.ScalarOf true`; when `arrays` holds, it may
+free arrays, and when `thunks` holds, thunks and references, and the blocks of those whose
+count is a number hold their headers and the words of their children, `ContainersHeld`),
 the deletion for every counted constructor. The kinds ask nothing of the counts: the source release
-ends, so an object that it pops is allocated and its count is not zero.
+ends, so an object that it pops is allocated.
 The releases also keep every entry premise of the stated `Keeps` classes (`KeepsDecrement`,
 `KeepsRelease`, `KeepsErase`, `KeepsFree`), so a simulation that carries such a premise survives
 them.
@@ -259,20 +260,21 @@ namespace GeneratedFunctionStateRelation
 
 /--
 `lean_dec_ref` on the block of a heap object against the source release of one pointer to it,
-when every object that the release may touch is of a kind that the cascade frees
-(`ReleaseKinds ... closures bigs scalars arrays thunks`: uncounted, stuck, or a single-threaded
-constructor, when `closures` holds a closure whose heap closures are related to their blocks, when
-`bigs` holds a big number whose heap big numbers have their headers, when `scalars` holds a string
-or a scalar array whose heap strings and scalar arrays have theirs, when `arrays` holds an array and
-when `thunks` holds a thunk or a reference, with the counted ones of the heap at their blocks,
-`ContainersHeld`). The counts have no premise: the release ends, so the object is allocated and its
-count is not zero (`ReleaseRuns.root`). From a memory related to `source` with `CountsReady
-headroom`, the effect of `lean_dec_ref` (`DecRefRuntimeLayer.Release`) exists, with no write for an
-uncounted object, the store of the decremented count above 1 and the cold release of
-`exists_coldRelease` at count
-1. Its final memory is related to `later` with `CountsReady headroom`, keeps every entry premise
-that is `KeepsDecrement` and `KeepsRelease`, agrees with `memory` on every local block and
-preserves every reserved family that holds the block of no live object of `source`.
+when every object that the release may free is of a kind that the cascade frees
+(`ReleaseKinds ... closures bigs scalars arrays thunks`: a constructor, when `closures` holds a
+closure whose heap closures are related to their blocks, when `bigs` holds a big number whose heap
+big numbers have their headers, when `scalars` holds a string, a scalar array or an external object
+of a plain class whose heap ones have theirs, when `arrays` holds an array and when `thunks` holds a
+thunk or a reference, with those of the heap whose count is a number at their blocks,
+`ContainersHeld`). The counts have no premise: the release ends, so the object
+is allocated (`ReleaseRuns.allocated`). From a memory related to `source` with
+`CountsReady headroom`, the effect of `lean_dec_ref` (`DecRefRuntimeLayer.Release`)
+exists: no write for an uncounted and for a stuck object, the store of the decremented
+count of an object with more references, and the cold release of `exists_coldRelease`
+at a final count, single-threaded or thread-shared. Its final memory is related
+to `later` with `CountsReady headroom`, keeps every entry premise that is `KeepsDecrement` and
+`KeepsRelease`, agrees with `memory` on every local block and preserves every reserved family that
+holds the block of no live object of `source`.
 -/
 theorem exists_heapRelease
     {ids : ProjectionHeaderClight.Identifiers}
@@ -303,60 +305,42 @@ theorem exists_heapRelease
         (∀ block, LocalBlock locals block → memory.AgreesAt finalMemory block) ∧
         ∀ reserved : Block → Prop, allocation.AvoidsLive source reserved →
           memory.PreservesReservedBlocks reserved finalMemory := by
-  obtain ⟨object, lookup, counted⟩ :=
-    CertiLean.Runtime.ReleaseRuns.root ⟨kinds, later, release.synchronousReleaseAny⟩
+  obtain ⟨object, lookup⟩ :=
+    CertiLean.Runtime.ReleaseRuns.allocated ⟨kinds, later, release.synchronousReleaseAny⟩
       (List.mem_singleton_self _)
   obtain ⟨⟨rc, count, encodes⟩, _, writable⟩ := counts _ _ lookup
-  rcases counted with uncounted | stuck | ⟨references, single, positive, _⟩
-  · rw [uncounted] at encodes
-    subst encodes
-    have kept := release.eq_of_decrementNonfinal_self lookup
-      (by rw [uncounted]; rfl) (by rw [uncounted]; intro final; cases final)
+  rcases encodes.decRef with ⟨-, last⟩ | ⟨references, rc', dropped, decrement, nextEncodes⟩
+  · obtain ⟨finalMemory, cold, finalRelation, finalCounts, keeps, agree, frame, _⟩ :=
+      exists_coldRelease relation counts lookup last kinds release closureHeap headers
+        scalarHeaders containers
+    have low : ¬ 1 < rc := by rcases last.encodes_eq encodes with rfl | rfl <;> decide
+    have nonzero : rc ≠ 0 := by rcases last.encodes_eq encodes with rfl | rfl <;> decide
+    exact ⟨finalMemory, .cold count low nonzero cold, finalRelation, finalCounts, keeps, agree,
+      frame⟩
+  have notFinal : ¬ object.header.references.Final := fun last =>
+    nomatch last.decrementNonfinal_eq_none.symm.trans decrement
+  by_cases same : rc' = rc
+  · subst same
+    obtain rfl := encodes.eq_of_decrementNonfinal decrement nextEncodes
+    have kept := release.eq_of_decrementNonfinal_self lookup decrement notFinal
     subst kept
-    exact ⟨memory, .persistent count, relation, counts, fun _ _ _ holds => holds,
-      fun _ _ => Memory.State.AgreesAt.refl _ _,
+    exact ⟨memory, .of_decRef count dropped (.inl ⟨rfl, rfl⟩), relation, counts,
+      fun _ _ _ holds => holds, fun _ _ => Memory.State.AgreesAt.refl _ _,
       fun reserved _ => Memory.State.PreservesReservedBlocks.refl reserved memory⟩
-  · rw [stuck] at encodes
-    have kept := release.eq_of_decrementNonfinal_self lookup
-      (by rw [stuck]; rfl) (by rw [stuck]; intro final; cases final)
-    subst kept
-    exact ⟨memory, .of_decRef count (CertiLean.Runtime.RcModel.decRef_of_isDropStopped encodes)
-        (.inl ⟨rfl, rfl⟩), relation, counts, fun _ _ _ holds => holds,
-      fun _ _ => Memory.State.AgreesAt.refl _ _,
-      fun reserved _ => Memory.State.PreservesReservedBlocks.refl reserved memory⟩
-  · rw [single] at encodes
-    have encoded := encodes.2
-    by_cases last : references = 1
-    · subst last
-      have one : rc = 1 := by
-        rw [CertiLean.Runtime.RcModel.toInt_eq_iff, Int32.toInt_one]
-        simpa using encoded
-      subst one
-      obtain ⟨finalMemory, cold, finalRelation, finalCounts, keeps, agree, frame, _⟩ :=
-        exists_coldRelease relation counts lookup single kinds release closureHeap headers
-          scalarHeaders containers
-      exact ⟨finalMemory, .cold count (by decide) (by decide) cold, finalRelation, finalCounts,
-        keeps, agree, frame⟩
-    · have countAbove : (1 : Int32) < rc := by
-        rw [Int32.lt_iff_toInt_lt]
-        simp only [Int32.reduceToInt]
-        omega
-      have notFinal : ¬ object.header.references.Final := by
-        rw [single]
-        intro final
-        cases final
-        exact last rfl
-      have step := release.decrementNonfinal_of_not_final lookup notFinal false none
-      obtain ⟨stored, store⟩ := DecRef.store_some (.int (rc - 1).toUInt32)
-        (writable (by rw [single]; nofun))
-      have effect : DecrementMemory memory _ stored :=
-        ⟨rc, rc - 1, count, CertiLean.Runtime.RcModel.decRef_of_one_lt countAbove, store⟩
-      obtain ⟨storedRelation, write⟩ := relation.decrement step effect
-      exact ⟨stored, .decrement_of_lt count countAbove store, storedRelation,
-        counts.decrement relation.runtime step effect,
-        fun _ keepsDecrement _ holds => keepsDecrement relation.runtime step effect holds,
-        fun block localBlock => write.agreesAt block localBlock,
-        fun reserved avoids => Memory.State.PreservesReservedBlocks.store (avoids lookup) store⟩
+  · have counted : object.header.references ≠ .uncounted := by
+      intro uncounted
+      rw [uncounted] at encodes
+      subst encodes
+      exact same (Option.some.inj (dropped.symm.trans CertiLean.Runtime.RcModel.decRef_zero))
+    have step := release.decrementNonfinal_of_not_final lookup notFinal false none
+    obtain ⟨stored, store⟩ := DecRef.store_some (.int rc'.toUInt32) (writable counted)
+    have effect : DecrementMemory memory _ stored := ⟨rc, rc', count, dropped, store⟩
+    obtain ⟨storedRelation, write⟩ := relation.decrement step effect
+    exact ⟨stored, .of_decRef count dropped (.inr ⟨same, store⟩), storedRelation,
+      counts.decrement relation.runtime step effect,
+      fun _ keepsDecrement _ holds => keepsDecrement relation.runtime step effect holds,
+      fun block localBlock => write.agreesAt block localBlock,
+      fun reserved avoids => Memory.State.PreservesReservedBlocks.store (avoids lookup) store⟩
 
 /--
 The loop of `lean_dec_ref_known` over the object fields of the constructor block `block`, from
@@ -366,7 +350,8 @@ word at byte `8 + 8 * position` of `block` is related to field `position` from `
 a memory related to `source` with `CountsReady headroom`, when the fields are
 `ReleaseKinds ... closures bigs scalars arrays thunks` (with the closures of the heap related to
 their blocks when `closures` holds, the big numbers with their headers when `bigs` holds, the
-strings and scalar arrays with theirs when `scalars` holds, and the arrays, thunks and references at
+strings, scalar arrays, files and locks that are not persistent with theirs when `scalars` holds, a
+file and a lock with the word of a plain class at byte 8, and the arrays, thunks and references at
 their blocks when `arrays` or `thunks` holds), the loop exists, and its final memory is related to
 the final state of the source release with `CountsReady headroom`, keeps every entry premise that is
 `KeepsDecrement` and `KeepsRelease`, agrees with `memory` on every local block and preserves every
@@ -601,7 +586,8 @@ theorem exists_constructorFree
 `address`, from a memory related to `source` with `CountsReady headroom`, when the field prefix
 is `ReleaseKinds ... closures bigs scalars arrays thunks` in the erased state (with the closures of
 the heap related to their blocks when `closures` holds, the big numbers with their headers when
-`bigs` holds, the strings and scalar arrays with theirs when `scalars` holds, and the arrays, thunks
+`bigs` holds, the strings, scalar arrays, files and locks that are not persistent with theirs when
+`scalars` holds, a file and a lock with the word of a plain class at byte 8, and the arrays, thunks
 and references at their blocks when `arrays` or `thunks` holds), the C finds the count 1, runs the
 loop `RefCountRuntimeLayer.KnownDrops` over the prefix, whose final memory still holds the block,
 and frees the block (`RefCountRuntimeLayer.ConstructorFree`). The final memory is related to the
@@ -703,10 +689,11 @@ theorem exists_knownExclusive
 /--
 `lean_dec_ref_known(o, n)` against the source decrement `dec x 1 c false (some n)` of a heap
 object (`ReferenceDecrement.knownShared` and `ReferenceDecrement.knownExclusive`), when every
-object that the release of the object may touch is of a kind that the cascade frees
+object that the release of the object may free is of a kind that the cascade frees
 (`ReleaseKinds ... closures bigs scalars arrays thunks`, with the closures of the heap related to
 their blocks when `closures` holds, the big numbers with their headers when `bigs` holds, the
-strings and scalar arrays with theirs when `scalars` holds, and the arrays, thunks and references at
+strings, scalar arrays, files and locks that are not persistent with theirs when `scalars` holds, a
+file and a lock with the word of a plain class at byte 8, and the arrays, thunks and references at
 their blocks when `arrays` or `thunks` holds). The counts have no premise. From a memory related to
 `source` with `CountsReady headroom`, the call of `lean_dec_ref_known` with the pointer to the block
 of the object and the 32-bit word `objects` is a reference-count call of the runtime

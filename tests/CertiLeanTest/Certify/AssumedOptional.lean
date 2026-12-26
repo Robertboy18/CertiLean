@@ -132,7 +132,13 @@ def isConsAt {α : Type} (xs : List α) : Bool :=
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
 ---
-info: [audit, assumed, not added: heartbeats] [propext, Classical.choice, Quot.sound]
+info: [audit,
+ assumed, not added: heartbeats,
+ held heaps, not added: heartbeats,
+ refines_reached, not added: the counted route proves it, but only `lake exe certify` adds it, when
+the claim of its report has a premise] [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 set_option certified.assumedHeartbeats 1 in

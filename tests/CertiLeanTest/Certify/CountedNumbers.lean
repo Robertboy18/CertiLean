@@ -18,7 +18,8 @@ reference-count steps. One function for each kind of operation:
 * `zerosOf` counts the trailing zeros of the head, which may be a big number;
 * `signedHead` puts the integer of a 64-bit word, which may be a big number, in the place of the
   head, and `signedHead8` that of an `Int8`;
-* `negHead` consumes the head: `Int.negSucc` releases its argument.
+* `negHead` consumes the head: `Int.negSucc` releases its argument;
+* `seeded` reads a closed word, which its initializer converts from a number.
 -/
 
 namespace CertiLeanTest.Certify.CountedNumbers
@@ -34,7 +35,7 @@ def mixAll (h : UInt64) : List Nat → UInt64
 #guard_msgs (drop warning, all) in
 certilean mixAll
 
-example := (mixAll.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (mixAll.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- The head of a list of numbers below `2 ^ 32` as a `USize`. -/
 def sizeOf32 (x : List Nat) (bound : ∀ y ∈ x, y < 4294967296) : USize :=
@@ -46,7 +47,7 @@ def sizeOf32 (x : List Nat) (bound : ∀ y ∈ x, y < 4294967296) : USize :=
 #guard_msgs (drop warning, all) in
 certilean sizeOf32
 
-example := (sizeOf32.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (sizeOf32.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- The character whose code is the head of a list of codes. -/
 def charOf (x : List Nat) (valid : ∀ y ∈ x, y.isValidChar) : Char :=
@@ -58,7 +59,7 @@ def charOf (x : List Nat) (valid : ∀ y ∈ x, y.isValidChar) : Char :=
 #guard_msgs (drop warning, all) in
 certilean charOf
 
-example := (charOf.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (charOf.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- The number of trailing zeros in place of the head. -/
 def zerosOf (x : List Nat) : List Nat :=
@@ -70,7 +71,7 @@ def zerosOf (x : List Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean zerosOf
 
-example := (zerosOf.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (zerosOf.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- The integer of a word in place of the head. -/
 def signedHead (w : Int64) (x : List Int) : List Int :=
@@ -82,7 +83,7 @@ def signedHead (w : Int64) (x : List Int) : List Int :=
 #guard_msgs (drop warning, all) in
 certilean signedHead
 
-example := (signedHead.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (signedHead.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- The integer of a word of 8 bits in place of the head. -/
 def signedHead8 (w : Int8) (x : List Int) : List Int :=
@@ -94,7 +95,7 @@ def signedHead8 (w : Int8) (x : List Int) : List Int :=
 #guard_msgs (drop warning, all) in
 certilean signedHead8
 
-example := (signedHead8.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (signedHead8.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- The negative successor of the head, which consumes the reference to it. -/
 def negHead (x : List Nat) : List Int :=
@@ -106,7 +107,25 @@ def negHead (x : List Nat) : List Int :=
 #guard_msgs (drop warning, all) in
 certilean negHead
 
-example := (negHead.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (negHead.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
+
+/-- The word of a number below `2 ^ 64`. -/
+@[noinline] def wordOf (n : Nat) (bound : n < 18446744073709551616) : UInt64 :=
+  UInt64.ofNatLT n bound
+
+/-- Mixes `h` with a closed word once for each cell. -/
+def seeded (h : UInt64) : List Nat → UInt64
+  | [] => h
+  | _ :: rest => seeded (mixHash h (wordOf 1723 (by decide))) rest
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean seeded
+
+-- The initializer runs in the initial memory, so no premise on the closed word is left.
+example := fun gives => (seeded.certified.refines_initial_cells gives :
+  CountedEvaluatedCellRuns _ _ _ _ _ _ _ (seeded.certified.once_units gives) _ _ _ _ _ _ _ _
+    (.tables gives))
 
 -- Only the boxed unit argument selects the target word-size contract.
 example (s : CertiLean.Runtime.State) :

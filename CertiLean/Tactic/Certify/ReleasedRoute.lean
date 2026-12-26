@@ -147,8 +147,7 @@ def refinesDoc (header arrays : Bool) (ns f declaration : Name) : String :=
     the parameter types is a run of the function at the headed ghost of `MpzGhost.withMalloc`. The \
     bodies release owned objects of any kind: the premise is on the caller's memory, not on the \
     arguments. It has the counts (`WithCounts 0`), the tie of the ghost (`MpzTied`), and \
-    {DropsInitialClaim.releasedTieText} (`ReleasedTie`){reads}. The claim excludes every \
-    multi-threaded count, and every counted task, promise and external object."
+    {DropsInitialClaim.releasedTieText} (`ReleasedTie`){reads}."
 
 /-- `f.certified.refines` as the claim `f.certified.released`, when the other claims of the route
 fail after it: its name with the kernel's heartbeats. -/

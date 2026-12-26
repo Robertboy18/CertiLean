@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # The covered read route at a void parameter
@@ -22,10 +23,11 @@ the C function from the Clight values of the arguments of the parameters that ar
 parameters (`voidParameterCheck`) takes it. The claim holds for every program the route takes;
 `eSome` is one example of it.
 
-The negative: `eSel` chooses between two closed terms on a `Bool`; the counted route takes it, and
-its claim `TaggedStaticsCountedRefines` relates the argument values of the C function to the
-arguments of all of the parameters, so `eSel` stays rejected in S (selection) at its void
-parameter.
+`eSel` chooses between two closed terms on a `Bool`. The claim `TaggedStaticsCountedRefines` relates
+the argument values of the C function to the arguments of all of the parameters, so certify does not
+take it at a void parameter (the pin of `certilean_before_passes`). The counted route certifies
+`eSel` with its own claim, `HeaderRouteTablesModuleCallRefines`, from the arguments of the parameters
+that are not void.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -67,6 +69,12 @@ def eSel (b : Bool) : BaseIO (Option (Except String Unit)) :=
 error: certilean: S (selection): voidParameter: CertiLeanTest.Heap.CoveredReadVoid.eSel has a void parameter, and the claim CertiLean.CompCert.V318.Concrete.Runtime.TaggedStaticsCountedRefines of the counted route relates the argument values of its C function to the arguments of all of its parameters
 -/
 #guard_msgs (substring := true, drop warning, all) in
+certilean_before_passes eSel
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean eSel
+example := fun value typed => (eSel.certified.refines value typed :
+  HeaderRouteTablesModuleCallRefines _ _ _ _ _ _ _ _ _ _)
 
 end CertiLeanTest.Heap.CoveredReadVoid

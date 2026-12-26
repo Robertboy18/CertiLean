@@ -17,7 +17,7 @@ a counted body carries survive each of these steps.
 * `TieHeld projectionIds reserved room good`: these facts, namely the state relation, the counts of
   the heap and the tie `good`.
 * `RouteTie.recount`: they survive a new count of an object, in the source heap and at the count
-  word of its block, when the new count is 0 or both counts are single-threaded.
+  word of its block, when the new count is 0 or the old one was a number, of one thread or shared.
 * `RouteTie.markPersistent`: every source run of `lean_mark_persistent` has a run of its walk on the
   memory, after which they hold. `RouteTie.markRun` is the form for any worklist.
 * `TieHeld.storeReserved`: they survive a store into a reserved block, for every tie that survives a
@@ -132,15 +132,16 @@ variable {need : RouteConfig} {code : Name → Value} {strings : Prop} {ghost : 
 
 /-- **The facts of a counted body survive a new count.** Let the object at `address` get the count
 `references`, and let the count word of its block get the encoding `rc` of `references`. The new
-count is 0 (the object becomes persistent), or the old and the new one are single-threaded, and it
-has room for `room` more references. Then the state relation, the counts and the tie hold again. A
-count that was 0 stays 0: the tie has no header of a persistent string or scalar array. -/
+count is 0 (the object becomes persistent), or the old one was a number, of one thread or shared
+(`RefCount.count?`), and the new one has room for `room` more references. Then the state relation, the
+counts and the tie hold again. A count that was 0 stays 0: the tie has no header of a persistent
+string, scalar array, file or lock. -/
 theorem RouteTie.recount (framed : ghost.Framed)
     (held : TieHeld projectionIds reserved room (RouteTie need code strings ghost entry) allocation
       state memory)
     (lookup : state.heap address = some object)
-    (recounts : references = .uncounted ∨ ∃ before after,
-      object.header.references = .singleThreaded before ∧ references = .singleThreaded after)
+    (recounts : references = .uncounted ∨
+      ∃ before, object.header.references.count? = some before)
     (encodes : references.Encodes rc) (fits : references.IncrementFits room)
     (store :
       memory.store .int32 (allocation.embedding address) 0 (.int rc.toUInt32) = some stored) :
@@ -151,19 +152,22 @@ theorem RouteTie.recount (framed : ghost.Framed)
   tied :=
     have still : references ≠ .uncounted → object.header.references ≠ .uncounted := by
       intro counted zero
-      rcases recounts with rfl | ⟨_, _, single, _⟩
+      rcases recounts with rfl | ⟨_, number⟩
       · exact counted rfl
-      · exact nomatch single.symm.trans zero
+      · rw [zero] at number
+        cases number
     { mpz := held.tied.mpz.of_readings (fun _ _ _ => framed.storeCount store _)
         (CertiLean.Runtime.State.payloads_replaceObject lookup _)
-      released := fun on => (held.tied.released on).recount held.relation lookup recounts store
+      released := fun on => (held.tied.released on).recount held.relation lookup (by
+        intro _ counted
+        rcases recounts with rfl | number
+        · cases counted
+        · exact number) store
       scalarHeaders := fun on other found kind later selected isCounted below => by
         rcases held.relation.replaceObject_cases lookup store later with ⟨rfl, rfl⟩ | ⟨old, agrees⟩
-        · refine (SpecialHeader.iff_of_storeCount store).mpr
-            (held.tied.scalarHeaders on _ _ kind lookup selected (fun _ zero => ?_) below)
-          rcases recounts with rfl | ⟨_, _, single, _⟩
-          · exact isCounted rfl rfl
-          · exact nomatch single.symm.trans zero
+        · exact (SpecialHeader.iff_of_storeCount store).mpr
+            (held.tied.scalarHeaders on _ _ kind lookup selected (fun _ => still (isCounted rfl))
+              below)
         · exact (SpecialHeader.iff_of_agreesAt agrees).mpr
             (held.tied.scalarHeaders on _ _ kind old selected isCounted below)
       closureHeap := fun on other found function arity fixedArgs later payload => by
@@ -196,7 +200,11 @@ theorem RouteTie.recount (framed : ghost.Framed)
           lookup store still
       arrayWrites := fun on =>
         PayloadPart.recount arrayWrites_reads (held.tied.arrayWrites on) held.relation lookup store
-          still }
+          still
+      externals := fun on => PayloadPart.recount externalHeld_reads (held.tied.externals on)
+        held.relation lookup store still
+      cellWrites := fun on => PayloadPart.recount refWrites_reads (held.tied.cellWrites on)
+        held.relation lookup store still }
 
 end Recount
 
@@ -254,9 +262,9 @@ def RouteNeeds.Marks (need : RouteNeeds) : CertiLean.Runtime.Payload → Prop
   | .scalarArray .. | .string .. => (need.drops || need.tags) = true
   | _ => True
 
-/-- **The walk of `lean_mark_persistent` from the worklist `sources` can mark every object that it
-visits**: a counted object that it visits (`MarkReach`) is not at the block of a global symbol of
-`input`, and the tie at `need` describes its block (`RouteNeeds.Marks`). -/
+/-- **What the walk of `lean_mark_persistent` from the worklist `sources` needs**: a counted object
+that it visits (`MarkReach`) is not at the block of a global symbol of `input`, and the tie at
+`need` describes its block if the walk has a rule for its kind (`RouteNeeds.Marks`). -/
 def RouteNeeds.MarkReady (need : RouteNeeds) (input : Clight.ProgramInput)
     (allocation : BlockAllocation) (sources : List SourceValue) (state : CertiLean.Runtime.State) :
     Prop :=
@@ -362,8 +370,8 @@ theorem marksBlock {address : SourceAddress} {object : CertiLean.Runtime.HeapObj
   | scalarArray elementBytes size capacity bytes =>
       rw [payload] at valid pushed marks
       cases pushed
-      exact scalar .scalarArray (.inr ⟨rfl, _, _, _, _, payload⟩) valid.1 (by decide) (by decide)
-        marks
+      exact scalar .scalarArray (.inr (.inl ⟨rfl, _, _, _, _, payload⟩)) valid.1 (by decide)
+        (by decide) marks
   | string size capacity utf8Length bytes =>
       rw [payload] at valid pushed marks
       cases pushed

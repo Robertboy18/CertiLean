@@ -17,7 +17,7 @@ program, hold together at one example: the entry of `CertiLeanTest.Certify.Calls
 and the fuel `4096`), the entry `certilean_entry`, the arguments `[.uint8 1, .uint8 5]` (the
 `Bool` `true` by its byte `1`), the result `.uint8 5` and the word `5`. The recording is
 `usePick.certified.record`, which `certilean usePick` adds in its module, a module of
-CertiLean's test library. `entry_witness` (`CertiLean.Entry`) generates the premises at the calls
+CertiLean's test library. `entry_witness` (`CertiLeanAsm.Entry`) generates the premises at the calls
 form (`type`, `check`, `headline`), each checked by the kernel, and `behaves`, `headlineCalls` at
 them (one example, not a family).
 -/

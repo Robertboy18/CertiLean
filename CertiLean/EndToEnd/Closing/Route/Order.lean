@@ -119,7 +119,7 @@ theorem Started.uniform {last : Memory.State}
   cases order <;> exact h
 
 /-- One initializer has a C execution for every source return at this world. -/
-def FirstCell (need : RouteConfig) (strings : Prop) (ghost : MpzGhost)
+def FirstCell (need : RouteConfig) (codes : Name → Value) (strings : Prop) (ghost : MpzGhost)
     (entry start : BlockAllocation) (program : CheckedProgram) (first : Runtime.Interface)
     (ids : ProjectionHeaderClight.Identifiers)
     (inits : List (Name × Clight.Ident)) (members : List Closing.Input)
@@ -131,7 +131,7 @@ def FirstCell (need : RouteConfig) (strings : Prop) (ghost : MpzGhost)
     (((Source.Model.routePrims u.externs u.smallTags).withWarmCells
       (Closing.tablesStored u.pointers u.cells value)).closeCalls u.calls)) .empty
       (Source.Model.enter state) u.code (.returned (value u.cell.1) last) →
-    CellStep need noCode strings ghost entry start program first ids inits members pointers
+    CellStep need codes strings ghost entry start program first ids inits members pointers
       value filled u state (Source.Model.leave state last) reserved allocation memory
 
 /-- The first initializer's source execution need only have a matching C call
@@ -146,7 +146,7 @@ def Begins (need : RouteConfig) (strings : Prop) (ghost : MpzGhost)
     (state : CertiLean.Runtime.State) (memory : Memory.State) (order : InitializerOrder) : Prop :=
   match order with
   | .fill u r =>
-      FirstCell need strings ghost entry start program first ids inits members pointers
+      FirstCell need noCode strings ghost entry start program first ids inits members pointers
         filled value reserved allocation state memory u ∧
       r.Ready (WithCounts 0 (RouteTie need noCode strings ghost.headed entry))
         program runtime ids decls inits members pointers (filled ++ [u.cell])
@@ -226,6 +226,23 @@ theorem Stages.launch {codes : Name → Value}
     exact ⟨mid, head.launch, tail⟩
   | _ => exact steps
 
+/-- The first call at the current world and the stages of the later calls launch the sequence, at
+every code map. -/
+theorem FirstCell.launch {codes : Name → Value} {boot : Runtime.Interface} {u : CellUnit}
+    {rest : InitializerOrder} {last marked : CertiLean.Runtime.State}
+    (first : FirstCell need codes strings ghost entry start program boot ids inits members pointers
+      filled value reserved allocation state memory u)
+    (source : Exec (CertiLean.Runtime.model
+      (((Source.Model.routePrims u.externs u.smallTags).withWarmCells
+        (Closing.tablesStored u.pointers u.cells value)).closeCalls u.calls)) .empty
+        (Source.Model.enter state) u.code (.returned (value u.cell.1) last))
+    (mark : CertiLean.Runtime.MarkCell (value u.cell.1) (Source.Model.leave state last) marked)
+    (later : Stages need codes strings ghost entry start program runtime ids inits members value
+      pointers (filled ++ [u.cell]) rest marked final) :
+    Launch need codes strings ghost entry start program boot runtime ids inits members value
+      pointers filled (.fill u rest) state final reserved allocation memory :=
+  ⟨marked, ⟨_, _, mark, first _ source, rfl⟩, later⟩
+
 /-- Closure-free initializer certificates provide the stages for every source run. -/
 theorem Ready.stages (all : need.MarksAll)
     (globals : ∀ id block, (Global.ofProgram program.input).findSymbol id =
@@ -264,7 +281,7 @@ theorem Begins.launch {boot : Runtime.Interface} (all : need.MarksAll)
     obtain ⟨first, rest⟩ := ready
     cases runs with
     | @cons _ _ _ _ marked _ source mark tail =>
-      exact ⟨marked, ⟨_, _, mark, first _ source, rfl⟩, rest.stages all globals tail⟩
+      exact first.launch source mark (rest.stages all globals tail)
   | _ => exact Ready.stages (decls := decls) all globals runs ready
 
 /-- Run the dependency order at a fixed code map, keeping the direct slots

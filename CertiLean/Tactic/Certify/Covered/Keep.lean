@@ -52,7 +52,7 @@ def keepCoveredRead (entry : Before Term.SavedState) (ns : Name) (first : Certif
       costs := first.costs.push cost
       kernelHeartbeats := first.kernelHeartbeats.push (cost.step, cost.kernel.heartbeats) })
     fun error => do
-      trace[CertiLean.kernel] "covered reads of {ns}: {error.toMessageData}"
+      claimFails reached error
       return none
   return extra.getD first
 

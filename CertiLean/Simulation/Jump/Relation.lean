@@ -19,8 +19,7 @@ constructor is a let value bound with `RuntimeModel.write`.
 source arguments were evaluated in the caller state. `JumpLocalMemoryBoundary` gives the
 CompCert separation obligations for sequential join assignments.
 `preserveFVarReadByDistinctAssignment` shows that an assignment preserves a captured
-local read when the generated C names differ, and
-`preserveLaterFVarRead` obtains that separation from whole-jump readiness.
+local read when the generated C names differ.
 -/
 
 namespace CertiLean.EmitC.RuntimeRefinement

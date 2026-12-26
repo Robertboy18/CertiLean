@@ -37,7 +37,7 @@ info: certilean: checked the C file with recompiled imports [Array.zipIdx._redAr
 #guard_msgs (drop warning, all) in
 certilean indexed with_imports
 
-example := (indexed.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (indexed.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 def appended (xs ys : Array Nat) := xs ++ ys
 
@@ -50,7 +50,7 @@ info: certilean: checked the C file with recompiled imports [Array.append._redAr
 #guard_msgs (drop warning, all) in
 certilean appended with_imports
 
-example := (appended.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (appended.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 -- Only the partially applied function calls the addition row.
 @[noinline] def useWord (f : UInt32 → UInt32) (x : UInt32) := f x

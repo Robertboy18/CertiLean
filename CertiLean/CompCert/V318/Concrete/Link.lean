@@ -10,6 +10,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.CompCert.V318.Concrete.Relocate
+import CertiLean.CompCert.V318.LinkOrder
 import CertiLean.CompCert.V318.TypeEq
 import CertiLean.Base.Utf8
 
@@ -116,13 +117,6 @@ namespace CertiLean.CompCert.V318.Clight
 /-- Whether a global definition is an internal function. -/
 def GlobDef.isInternal : GlobDef → Bool
   | .function (.internal _) => true
-  | _ => false
-
-/-- Whether a global definition is the declaration of an external function of kind `EF_external`
-(`ExternalFunction.external`), the declarations that CompCert links with an internal
-definition. -/
-def GlobDef.isExternalDeclaration : GlobDef → Bool
-  | .function (.external (.external _ _) _ _ _) => true
   | _ => false
 
 open Classical in
@@ -324,28 +318,6 @@ definition map of `definitions` (`definitionMap`, CompCert's `prog_defmap`), or 
 noncomputable def linkEntry (definitions : List (Ident × GlobDef)) (entry : Ident × GlobDef) :
     Ident × GlobDef :=
   (entry.1, ((definitionMap definitions entry.1).bind entry.2.link?).getD entry.2)
-
-/-- The global definition `definition` declares the internal function `function`: it is an
-external function of kind `EF_external` whose argument types are the parameter types of
-`function`, whose result type is its return type and whose calling convention is its calling
-convention. CompCert's `link_fundef` does not compare these types when it links such a declaration
-with an internal definition (it compares them only between two external declarations); a call
-through the declaration's type reaches the internal function only when they agree, since
-`Step.call` compares the type of the called function with the type of the call. -/
-def GlobDef.DeclaresFunction : GlobDef → Function → Prop
-  | .function (.external (.external _ _) arguments result convention), target =>
-      arguments = target.parameters.map Prod.snd ∧ result = target.returnType ∧
-        convention = target.callingConvention
-  | _, _ => False
-
-/-- A definition that declares a function is an `EF_external` declaration. -/
-theorem GlobDef.DeclaresFunction.isExternalDeclaration {definition : GlobDef}
-    {function : Function} (declares : definition.DeclaresFunction function) :
-    definition.isExternalDeclaration = true := by
-  unfold DeclaresFunction at declares
-  split at declares
-  · rfl
-  · exact declares.elim
 
 /-- `linkEntry` keeps the name of the entry. -/
 @[simp]

@@ -301,7 +301,7 @@ over the items of `Evaluation.fileUnit` at `Config.lp64`, whose context `LP64Cli
 `Config.lp64InlineClosure` shares) takes the body of the internal function `identifier`, as the
 text of `calledText`: `UIntHeaderClight.definitions` (`ToClight.headerBodies`), the comparisons
 of `ToClight.natCompareBodies`, the conversions of `ToClight.ofNatDefinitions`, the once reads of
-`ToClight.onceDefinitions` or the `ofBitVec` bodies and `lean_dec` of
+`ToClight.onceDefinitions` or the `ofBitVec` bodies of
 `ToClight.ofBitVecUnitDefinitions`; `ToClight.headerDefinitions` when none of them defines it. -/
 def loweredTable (evaluation : Evaluation) (identifier : CompCert.V318.Clight.Positive) : String :=
   let context := EmitC.LP64ClightContext.context

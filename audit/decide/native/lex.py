@@ -1,4 +1,5 @@
-"""Occurrences of `native_decide` (and `decide +native`) in Lean source outside comments and strings."""
+"""Lean source outside comments: the occurrences of `native_decide` (and `decide +native`), and a file without its
+comments."""
 
 import re
 
@@ -55,6 +56,35 @@ def code_mask(src):
         else:
             i += 1
     return mask
+
+
+# A comment or the start of one, or what can contain the look of one: a raw string, a string, a character (no prime of an
+# identifier) or a quoted identifier.
+TOKEN = re.compile(r"""--[^\n]*|/-|(?<![\w'!?])r(\#*)"|"(?:\\.|[^"\\])*"|(?<![\w'!?])'(?:\\[^']+|[^'\\])'|«[^»]*»""", re.S)
+BLOCK = re.compile(r"/-|-/")
+
+
+def without_comments(src):
+    """The lines of a file without comments, trailing blanks and empty lines. Two files with the same lines are the same
+    code."""
+    out, i = [], 0
+    while m := TOKEN.search(src, i):
+        out.append(src[i:m.start()])
+        i = m.end()
+        if m.group().startswith("--"):
+            continue
+        if m.group() == "/-":
+            depth = 1
+            while depth and (b := BLOCK.search(src, i)):
+                depth, i = depth + (1 if b.group() == "/-" else -1), b.end()
+            i = i if not depth else len(src)
+            continue
+        if m.group(1) is not None:  # a raw string ends at a quote with as many `#`
+            end = src.find('"' + m.group(1), i)
+            i = len(src) if end < 0 else end + 1 + len(m.group(1))
+        out.append(src[m.start():i])
+    out.append(src[i:])
+    return [line for line in map(str.rstrip, "".join(out).split("\n")) if line]
 
 
 PATTERN = re.compile(r"native_decide|decide\s*\+native\b|decide\s*\(\s*config\s*:=\s*\{\s*native\s*:=\s*true\s*\}\s*\)")

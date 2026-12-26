@@ -248,6 +248,11 @@ info: "#[] | EndToEnd.dispatcher at the initial memory | initial false | assumpt
 #guard_msgs in
 #eval claimText ``GroundTests.pickPair.certified.refines
 
+-- The claim of a constant is about the initial memory of its program, which holds no object of a caller.
+run_meta do
+  unless claimMemories (← getEnv) ``GroundTests.farewell.certified.groundRefines == .start do
+    throwError "unexpected memories"
+
 /--
 info: "#[] | EndToEnd.dispatcher with the assumed Array, String and Thunk contracts, at in-place pushes only, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ArrayCall.ArrayTie caller and StringCall.StringTie caller if ArrayCall.StringsDefined program and ThunkCall.ThunkTie caller if ArrayCall.ThunksDefined program | initial false | assumptions #[]"
 -/
@@ -674,7 +679,7 @@ info: "#[] | EndToEnd.natCallRuntime with the assumed big-number contracts and t
 #eval claimText ``CertiLeanTest.Certify.NatArith.powOf.certified.refines
 
 /--
-info: "#[] | EndToEnd.byteArrayCallRuntime with the assumed big-number contracts and the contracts of lean_byte_array_size, lean_byte_array_fget, lean_byte_array_uget, lean_string_validate_utf8, lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at every ghost of the route and the byte array tie | initial false | assumptions #[]"
+info: "#[] | EndToEnd.byteArrayCallRuntime with the assumed big-number contracts and the contracts of lean_byte_array_size, lean_sarray_size, lean_byte_array_fget, lean_byte_array_uget, lean_string_validate_utf8, lean_sarray_dec_eq and lean_byte_array_dec_lt, under the MPZ tie at every ghost of the route and the byte array tie | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLeanTest.Certify.ByteArrayRoute.byteAt.certified.refines

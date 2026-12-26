@@ -18,20 +18,26 @@ example (input reader : Closing.Input) (same : input.recording = reader.recordin
   apply input.of_checkedRecording reader same rfl ready
   rwa [Closing.Input.withEvaluation_eq]
 
-/-- With stronger switches, when the missing operations form a subset,
-the revised check never needs to consult the program's definitions. -/
+/-- At other switches and other excluded names the check never consults the program again: it asks for the
+refinements of the operations `present`, which are all that the program defines. -/
+example {need next : RouteConfig} {program : CertiLean.CompCert.V318.Concrete.CheckedProgram}
+    {excluded omitted : List Lean.Name} {present : List TableKey} (checked : TablesDefined need program excluded)
+    (functions : TableFunctions program present)
+    (supported : present.all (·.supported next omitted) = true) : TablesDefined next program omitted :=
+  checked.restrict next omitted (functions.missing next omitted supported)
+
+/-- A program without an operation of the tables needs no computation at all. -/
 example {need next : RouteConfig} {program : CertiLean.CompCert.V318.Concrete.CheckedProgram}
     {excluded omitted : List Lean.Name} (checked : TablesDefined need program excluded)
-    (subset : next.missing omitted ⊆ need.missing excluded) : TablesDefined next program omitted := by
-  apply checked.recheck
-  have empty : ((next.missing omitted).filter fun symbol =>
-      !(need.missing excluded).contains symbol) = [] := by
-    apply List.eq_nil_iff_forall_not_mem.mpr
-    intro symbol h
-    obtain ⟨listed, fresh⟩ := List.mem_filter.mp h
-    simp [subset listed] at fresh
-  rw [empty]
-  rfl
+    (functions : TableFunctions program []) : TablesDefined next program omitted :=
+  checked.restrict next omitted (functions.missing next omitted rfl)
+
+/-- The index of the names has every operation, so a module that declares one of them does not pass, and no
+other name of the same namespaces. -/
+example : (CertiLean.Runtime.Primitives.tableNames.all isTableName &&
+    [`Array, `Array.pushed, `push, `Array.push._redArg, .num `Array.push 0, .anonymous].all
+      (!isTableName ·)) = true := by
+  decide +kernel
 
 section
 open Lean Lean.Compiler.LCNF

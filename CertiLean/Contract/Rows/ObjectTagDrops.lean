@@ -31,7 +31,7 @@ theorem objectTagDropsSlice (input : EndToEnd.Closing.Input)
     Contract.ObjectTagNat.LinkedSlice input.program Program.GeneratedMainInlineHeader.identifiers
       EnumTag.boxIds LP64ClightContext.sourceIdentifier :=
   { EnumTag.input_slice input inline names with
-    wrapperMember := input.lowered_function_mem wrapper }
+    wrapperMember := input.lowered_function_mem wrapper rfl }
 
 /-- The existing counted-drops profile, extended by the exact object-tag primitive target.
 Its source inclusion is definitional: partial application does not change primitive calls. -/

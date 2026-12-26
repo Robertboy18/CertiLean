@@ -1,0 +1,110 @@
+Lean (version 4.37.0, x86_64-unknown-linux-gnu, commit 8ace68f13a4e75a6379035dc8cb6366221ca8c1d, Release)
+C types: 109 rows with 98 parameters, 0 without a definition, 2 that differ
+  Std.Internal.UV.System.osSetPriority (lean_uv_os_setpriority, uv/system.cpp:334): parameter 2 is uint64_t in the contract and int64_t in the runtime
+  Std.Internal.UV.TCP.Socket.listen (lean_uv_tcp_listen, uv/tcp.cpp:364): parameter 2 is uint32_t in the contract and int32_t in the runtime
+
+State: 21 variables of the runtime that a row can reach
+g_basemutex_external_class (global), 1 rows
+  Std.BaseMutex.new: lean_io_basemutex_new (mutex.cpp:25)
+g_baserecmutex_external_class (global), 1 rows
+  Std.BaseRecursiveMutex.new: lean_io_baserecmutex_new (mutex.cpp:85)
+g_basesharedmutex_external_class (global), 1 rows
+  Std.BaseSharedMutex.new: lean_io_basesharedmutex_new (mutex.cpp:114)
+g_condvar_external_class (global), 1 rows
+  Std.Condvar.new: lean_io_condvar_new (mutex.cpp:54)
+g_initializing (global), 1 rows
+  IO.initializing: lean_io_initializing (io.cpp:90)
+g_uv_udp_socket_external_class (global), 1 rows
+  Std.Internal.UV.UDP.Socket.new: lean_uv_udp_new > lean_uv_udp_socket_new (uv/udp.h:41)
+g_io_handle_external_class (global), 2 rows
+  IO.FS.createTempFile: lean_io_create_tempfile > io_wrap_handle (io.cpp:114)
+  IO.FS.Handle.mk: lean_io_prim_handle_mk > io_wrap_handle (io.cpp:114)
+g_uv_tcp_socket_external_class (global), 2 rows
+  Std.Internal.UV.TCP.Socket.new: lean_uv_tcp_new > lean_uv_tcp_socket_new (uv/tcp.h:47)
+  Std.Internal.UV.TCP.Socket.tryAccept: lean_uv_tcp_try_accept > lean_uv_tcp_new > lean_uv_tcp_socket_new (uv/tcp.h:47)
+lean_g_tls (thread-local), 2 rows
+  IO.getNumHeartbeats: lean_io_get_num_heartbeats > get_num_heartbeats (alloc.cpp:45)
+  IO.setNumHeartbeats: lean_io_set_heartbeats > set_heartbeats (alloc.cpp:33)
+g_heartbeat (thread-local), 4 rows
+  Std.Internal.UV.TCP.Socket.new: lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > reset_heartbeat (interrupt.cpp:30)
+  Std.Internal.UV.TCP.Socket.listen: lean_uv_tcp_listen > lean_promise_resolve > resolve > resolve_core > handle_finished > enqueue_core > run_task > reset_heartbeat (interrupt.cpp:30)
+  Std.Internal.UV.TCP.Socket.tryAccept: lean_uv_tcp_try_accept > lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > reset_heartbeat (interrupt.cpp:30)
+  Std.Internal.UV.UDP.Socket.new: lean_uv_udp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > reset_heartbeat (interrupt.cpp:30)
+g_panic_messages (global), 4 rows
+  Std.Internal.UV.TCP.Socket.new: lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > lean_panic > lean_panic_impl (object.cpp:187)
+  Std.Internal.UV.TCP.Socket.listen: lean_uv_tcp_listen > lean_promise_resolve > resolve > resolve_core > mark_mt > lean_mark_mt > lean_task_get > wait_for > lean_panic > lean_panic_impl (object.cpp:187)
+  Std.Internal.UV.TCP.Socket.tryAccept: lean_uv_tcp_try_accept > lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > lean_panic > lean_panic_impl (object.cpp:187)
+  Std.Internal.UV.UDP.Socket.new: lean_uv_udp_new > lean_mark_mt > lean_task_get > wait_for > lean_panic > lean_panic_impl (object.cpp:187)
+g_saved_stderr (global), 4 rows
+  Std.Net.interfaceAddresses: lean_uv_interface_addresses > lean_array_push > lean_copy_expand_array_nonlinear > lean_internal_panic (object.cpp:93)
+  Std.Internal.UV.System.cpuInfo: lean_uv_cpu_info > lean_array_push > lean_copy_expand_array_nonlinear > lean_internal_panic (object.cpp:93)
+  Std.Internal.UV.System.osGetGroup: lean_uv_os_get_group > lean_array_push > lean_copy_expand_array_nonlinear > lean_internal_panic (object.cpp:93)
+  Std.Internal.UV.System.osEnviron: lean_uv_os_environ > lean_array_push > lean_copy_expand_array_nonlinear > lean_internal_panic (object.cpp:93)
+g_stack_base (thread-local), 4 rows
+  Std.Internal.UV.TCP.Socket.new: lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.TCP.Socket.listen: lean_uv_tcp_listen > lean_promise_resolve > resolve > resolve_core > handle_finished > enqueue_core > spawn_dedicated_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.TCP.Socket.tryAccept: lean_uv_tcp_try_accept > lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.UDP.Socket.new: lean_uv_udp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+g_stack_info_init (thread-local), 4 rows
+  Std.Internal.UV.TCP.Socket.new: lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.TCP.Socket.listen: lean_uv_tcp_listen > lean_promise_resolve > resolve > resolve_core > handle_finished > enqueue_core > spawn_dedicated_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.TCP.Socket.tryAccept: lean_uv_tcp_try_accept > lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.UDP.Socket.new: lean_uv_udp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+g_stack_size (thread-local), 4 rows
+  Std.Internal.UV.TCP.Socket.new: lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.TCP.Socket.listen: lean_uv_tcp_listen > lean_promise_resolve > resolve > resolve_core > handle_finished > enqueue_core > spawn_dedicated_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.TCP.Socket.tryAccept: lean_uv_tcp_try_accept > lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.UDP.Socket.new: lean_uv_udp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+g_stack_threshold (thread-local), 4 rows
+  Std.Internal.UV.TCP.Socket.new: lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.TCP.Socket.listen: lean_uv_tcp_listen > lean_promise_resolve > resolve > resolve_core > handle_finished > enqueue_core > spawn_dedicated_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.TCP.Socket.tryAccept: lean_uv_tcp_try_accept > lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+  Std.Internal.UV.UDP.Socket.new: lean_uv_udp_new > lean_mark_mt > lean_task_get > wait_for > spawn_worker > save_stack_info (stackinfo.cpp:98)
+g_current_task_object (thread-local), 5 rows
+  IO.checkCanceled: lean_io_check_canceled > lean_io_check_canceled_core (object.cpp:1305)
+  Std.Internal.UV.TCP.Socket.new: lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for (object.cpp:1046)
+  Std.Internal.UV.TCP.Socket.listen: lean_uv_tcp_listen > lean_promise_resolve > resolve > resolve_core > mark_mt > lean_mark_mt > lean_task_get > wait_for (object.cpp:1046)
+  Std.Internal.UV.TCP.Socket.tryAccept: lean_uv_tcp_try_accept > lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for (object.cpp:1046)
+  Std.Internal.UV.UDP.Socket.new: lean_uv_udp_new > lean_mark_mt > lean_task_get > wait_for (object.cpp:1046)
+g_task_manager (global), 5 rows
+  IO.checkCanceled: lean_io_check_canceled > lean_io_check_canceled_core (object.cpp:1305)
+  Std.Internal.UV.TCP.Socket.new: lean_uv_tcp_new > lean_mark_mt > lean_task_get (object.cpp:1247)
+  Std.Internal.UV.TCP.Socket.listen: lean_uv_tcp_listen > lean_promise_resolve (object.cpp:1354)
+  Std.Internal.UV.TCP.Socket.tryAccept: lean_uv_tcp_try_accept > lean_uv_tcp_new > lean_mark_mt > lean_task_get (object.cpp:1247)
+  Std.Internal.UV.UDP.Socket.new: lean_uv_udp_new > lean_mark_mt > lean_task_get (object.cpp:1247)
+global_ev (global), 5 rows
+  Std.Internal.UV.Loop.configure: lean_uv_event_loop_configure (uv/event_loop.cpp:90)
+  Std.Internal.UV.Loop.alive: lean_uv_event_loop_alive (uv/event_loop.cpp:118)
+  Std.Internal.UV.TCP.Socket.new: lean_uv_tcp_new (uv/tcp.cpp:73)
+  Std.Internal.UV.TCP.Socket.tryAccept: lean_uv_tcp_try_accept > lean_uv_tcp_new (uv/tcp.cpp:73)
+  Std.Internal.UV.UDP.Socket.new: lean_uv_udp_new (uv/udp.cpp:57)
+g_exit_on_panic (global), 8 rows
+  Std.Net.interfaceAddresses: lean_uv_interface_addresses > lean_array_push > lean_copy_expand_array_nonlinear > lean_panic_print_backtrace > panic_eprintln (object.cpp:132)
+  Std.Internal.UV.System.cpuInfo: lean_uv_cpu_info > lean_array_push > lean_copy_expand_array_nonlinear > lean_panic_print_backtrace > panic_eprintln (object.cpp:132)
+  Std.Internal.UV.System.osGetGroup: lean_uv_os_get_group > lean_array_push > lean_copy_expand_array_nonlinear > lean_panic_print_backtrace > panic_eprintln (object.cpp:132)
+  Std.Internal.UV.System.osEnviron: lean_uv_os_environ > lean_array_push > lean_copy_expand_array_nonlinear > lean_panic_print_backtrace > panic_eprintln (object.cpp:132)
+  Std.Internal.UV.TCP.Socket.new: lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > lean_panic > lean_panic_impl (object.cpp:187)
+  Std.Internal.UV.TCP.Socket.listen: lean_uv_tcp_listen > lean_promise_resolve > resolve > resolve_core > mark_mt > lean_mark_mt > lean_task_get > wait_for > lean_panic > lean_panic_impl (object.cpp:187)
+  Std.Internal.UV.TCP.Socket.tryAccept: lean_uv_tcp_try_accept > lean_uv_tcp_new > lean_mark_mt > lean_task_get > wait_for > lean_panic > lean_panic_impl (object.cpp:187)
+  Std.Internal.UV.UDP.Socket.new: lean_uv_udp_new > lean_mark_mt > lean_task_get > wait_for > lean_panic > lean_panic_impl (object.cpp:187)
+errno (thread-local), 20 rows
+  IO.Prim.setAccessRights: lean_chmod (io.cpp:399)
+  IO.FS.createDir: lean_io_create_dir (io.cpp:1210)
+  IO.FS.removeDir: lean_io_remove_dir (io.cpp:1226)
+  IO.FS.rename: lean_io_rename (io.cpp:1238)
+  IO.FS.renameIfNew: lean_io_rename_if_new (io.cpp:1269)
+  IO.FS.createTempFile: lean_io_create_tempfile (io.cpp:1323)
+  IO.Process.getCurrentDir: lean_io_process_get_current_dir (process.cpp:59)
+  IO.Process.setCurrentDir: lean_io_process_set_current_dir (process.cpp:68)
+  IO.getRandomBytes: lean_io_get_random_bytes (io.cpp:885)
+  IO.FS.Handle.mk: lean_io_prim_handle_mk (io.cpp:412)
+  IO.FS.Handle.lock: lean_io_prim_handle_lock (io.cpp:509)
+  IO.FS.Handle.tryLock: lean_io_prim_handle_try_lock (io.cpp:519)
+  IO.FS.Handle.unlock: lean_io_prim_handle_unlock (io.cpp:533)
+  IO.FS.Handle.flush: lean_io_prim_handle_flush (io.cpp:573)
+  IO.FS.Handle.rewind: lean_io_prim_handle_rewind (io.cpp:583)
+  IO.FS.Handle.truncate: lean_io_prim_handle_truncate (io.cpp:593)
+  IO.FS.Handle.read: lean_io_prim_handle_read (io.cpp:607)
+  IO.FS.Handle.write: lean_io_prim_handle_write (io.cpp:632)
+  IO.FS.Handle.getLine: lean_io_prim_handle_get_line (io.cpp:658)
+  IO.FS.Handle.putStr: lean_io_prim_handle_put_str (io.cpp:684)

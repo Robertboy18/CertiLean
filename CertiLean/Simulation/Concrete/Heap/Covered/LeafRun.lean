@@ -28,7 +28,7 @@ locals and continuation:
   increment (`KeepsIncrementZero`), a decrement, a release, an erasure and a free
   (`KeepsDecrement`, `KeepsRelease`, `KeepsErase`, `KeepsFree`), a scalar store
   (`KeepsReplaceStore`) and target-only activity (`KeepsPreserveTarget`). The proof is an
-  induction on the body, one leaf step of `Heap/CoveredLeaf.lean` per construct.
+  induction on the body, one leaf step of `Heap/Covered/Leaf.lean` per construct.
 
 * `CountedClightCallReturnAbove above good`: the top-level form (continuation `stop`) of
   `CountedClightCallRunAbove above good`; it is one by `CountedClightCallReturnAbove.callRun`.

@@ -16,7 +16,7 @@ import CertiLean.Simulation.Concrete.Heap.Run.ObjTag
   the same locals at the same headroom. Linear in the nodes of the body.
 * `BodyProfile.checkRunCases`: `checkObjectCases` or `checkRun`.
 * `BodyProfile.checkRunCases_sound`: a body that passes `checkRunCases` is `RunCasesReady`
-  (`Heap/RunObjTag.lean`) at the fact `ConstructorsTagged` (`Body/CoveredCases.lean`), under which
+  (`Heap/Run/ObjTag.lean`) at the fact `ConstructorsTagged` (`Body/Covered/Cases.lean`), under which
   every local holds a constructor value: each `cases` of the tree is `RunCasesReady.objectCases`,
   and each leaf is `RunCasesReady.run` by `BodyProfile.checkRun_sound`.
 

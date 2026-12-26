@@ -315,22 +315,47 @@ theorem GeneratedCallee.decimal
 
 open CertiLean.EndToEnd
 
-/-- A decimal initializer can be the first call after the program globals
-have been initialized. Every result satisfies the usual counted mark rule. -/
-def DecimalStart (program : CheckedProgram) (inits : List (Name × Clight.Ident))
-    (u : CellUnit) : Prop :=
-  ∀ (need : RouteConfig) (strings : Prop) (ghost : MpzGhost)
-    (entry : BlockAllocation) (runtime : Runtime.Interface)
-    (ids : ProjectionHeaderClight.Identifiers) (members : List Closing.Input)
-    (pointers : List (Name × Clight.Ident)) (value : Name → SourceValue)
-    (reserved : Block → Prop) (state : CertiLean.Runtime.State) (memory : Memory.State),
-      ghost.Framed → ghost.headed.Route entry → need.MarksAll →
-      Global.initialMemory program.input = some memory →
-      (∀ id block, (Global.ofProgram program.input).findSymbol id = some block →
-        block.toNat < entry.targetNext.toNat) →
-      InitializerOrder.FirstCell need strings ghost entry entry program
-        (CstrToNatRuntimeLayer.extend runtime) ids inits members pointers [] value reserved
-        entry state memory u
+/-- The number that a decimal initializer returns is the only object that it allocates, and this
+object has no children. The publication of the number marks nothing else, so the heap before it may
+hold any closures. -/
+theorem decimal_marksFrom {need : RouteNeeds} {primitives : Runtime.Primitives}
+    (refines : Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
+    {d : LetDecl .impure} {n : Nat} {last : Runtime.State} {result : Runtime.Value}
+    (literal : d.value = .lit (.nat n)) (large : ¬ n < UInt64.size)
+    (execution : Exec (Runtime.model primitives) .empty (Source.Model.enter state)
+      (.let d (.return d.fvarId)) (.returned result last)) :
+    need.MarksFrom state.next [result] (Source.Model.leave state last) := by
+  obtain ⟨middle, value, step, returned⟩ := (Exec.let_iff _ _ _ _ _ _).mp execution
+  obtain ⟨_, read, same⟩ := (Exec.return_iff _ _ _ _ _).mp returned
+  rw [literal] at step
+  have allocated := refines _ _ _ _ step.literal_inv
+  cases same
+  have result_eq : some value = some result := by
+    refine Eq.trans ?_ read
+    exact ((CertiLean.Runtime.State.read_write middle d.fvarId d.fvarId value).trans (ite_eq_left rfl)).symm
+  cases result_eq
+  cases allocated with
+  | natImmediate small =>
+    exact absurd small (Nat.not_lt.mpr
+      (Nat.le_trans (by decide : Runtime.smallNatBound RuntimeLimits.lean64 ≤ UInt64.size)
+        (Nat.le_of_not_lt large)))
+  | natMPZ =>
+    let start := Source.Model.enter state
+    have found := start.allocate_lookup (Runtime.HeapObject.initialMPZ n)
+    have only : ∀ {a}, MarkReach (start.allocate (Runtime.HeapObject.initialMPZ n)).1.heap
+        [.heap start.next] a → a = start.next := by
+      intro a reach
+      induction reach with
+      | root member => exact Runtime.Value.heap.inj (List.mem_singleton.mp member)
+      | child _ lookup pushed member ih =>
+        subst ih
+        cases found.symm.trans lookup
+        cases pushed
+        cases member
+    intro a object reach lookup _
+    obtain rfl := only reach
+    cases found.symm.trans lookup
+    exact ⟨Nat.le_refl _, trivial⟩
 
 /-- Read the checked function body itself, including the identity of the local
 whose value the function returns. -/
@@ -339,6 +364,23 @@ def decimalBody : Code .impure → Bool
     | .lit (.nat n) => x == d.fvarId && decide (¬ n < UInt64.size) && Direct.isObjectType d.type
     | _ => false
   | _ => false
+
+/-- The initializer of `u` returns a decimal constant and can be the first call after the program
+globals have been initialized, at every code map. Every result satisfies the usual counted mark rule. -/
+def DecimalStart (program : CheckedProgram) (inits : List (Name × Clight.Ident))
+    (u : CellUnit) : Prop :=
+  decimalBody u.code = true ∧ ∀ (need : RouteConfig) (codes : Name → Value) (strings : Prop) (ghost : MpzGhost)
+    (entry : BlockAllocation) (runtime : Runtime.Interface)
+    (ids : ProjectionHeaderClight.Identifiers) (members : List Closing.Input)
+    (pointers : List (Name × Clight.Ident)) (value : Name → SourceValue)
+    (reserved : Block → Prop) (state : CertiLean.Runtime.State) (memory : Memory.State),
+      ghost.Framed → ghost.headed.Route entry →
+      Global.initialMemory program.input = some memory →
+      (∀ id block, (Global.ofProgram program.input).findSymbol id = some block →
+        block.toNat < entry.targetNext.toNat) →
+      InitializerOrder.FirstCell need codes strings ghost entry entry program
+        (CstrToNatRuntimeLayer.extend runtime) ids inits members pointers [] value reserved
+        entry state memory u
 
 /-- An accepted initializer assigns its literal to the returned local. -/
 theorem decimalBody_sound {code : Code .impure} (h : decimalBody code = true) :
@@ -351,14 +393,27 @@ theorem decimalBody_sound {code : Code .impure} (h : decimalBody code = true) :
   obtain ⟨⟨rfl, large⟩, obj⟩ := h
   exact ⟨_, _, rfl, by assumption, large, obj⟩
 
+/-- The body of a decimal initializer has the shape of the line route, so the entry facts that the
+counted route checks for every callee give the facts of its generated callee. -/
+theorem lineReady_of_decimalBody {input : Closing.Input} (ready : input.RouteCalleeReady)
+    (parameters : input.declaration.params.toList = [])
+    (check : decimalBody input.code = true) : input.LineCalleeReady := by
+  obtain ⟨d, n, body, literal, -, -⟩ := decimalBody_sound check
+  refine { ready.toCalleeEntryReady with body := ?_, selfCalls := ready.selfCalls }
+  have none : input.cParameters.map (·.fvarId) = [] := by
+    rw [input.cParameters_eq, parameters]
+    rfl
+  rw [none, body]
+  exact .letDecl rfl (by rw [literal]; rfl) (.return List.mem_cons_self)
+
 /-- Connect the checked program, the declaration and the initialization slot.
 The only external step is the call on its registered decimal string. -/
-theorem DecimalStart.checked (input : Closing.Input) (inits : List (Name × Clight.Ident))
+theorem DecimalStart.of_ready (input : Closing.Input) (inits : List (Name × Clight.Ident))
     (u : CellUnit) (init : Clight.Ident) (index : Nat)
     (listed : inits[0]? = some (u.cell.1, init))
     (defined : input.evaluation.lowered.definitions[index]? =
       some (init, .function (.internal input.function)))
-    (line : input.lineCalleeCheck = true)
+    (ready : input.LineCalleeReady)
     (parameters : input.function.parameters = [] ∧ input.declaration.params.toList = [])
     (same : input.declaration.name = u.cell.1 ∧ input.declaration.type = u.cell.2.1 ∧
       input.code = u.code ∧ u.calls = [input.declaration])
@@ -367,8 +422,8 @@ theorem DecimalStart.checked (input : Closing.Input) (inits : List (Name × Clig
       input.programCertificate.clight.lowered.stringTable.entries) :
     DecimalStart input.program inits u := by
   obtain ⟨d, n, body, literal, large, obj⟩ := decimalBody_sound check
-  have ready := input.of_lineCalleeCheck line
-  intro need names ghost first rt ids members pointers value reserved state m framed route all
+  refine ⟨same.2.2.1 ▸ check, ?_⟩
+  intro need codes names ghost first rt ids members pointers value reserved state m framed route
     initialized globals last source extension old held valid _ _
   let runtime := CstrToNatRuntimeLayer.extend rt
   let callee := ready.callee input.program runtime
@@ -382,7 +437,7 @@ theorem DecimalStart.checked (input : Closing.Input) (inits : List (Name × Clig
   obtain ⟨header⟩ := input.headerCertificates.2
   letI : ghost.headed.Route first := route
   have call := callee.decimal (certified := input.programCertificate)
-    (ids := ids) (need := need) (codes := noCode) (entry := first) (strings := names)
+    (ids := ids) (need := need) (codes := codes) (entry := first) (strings := names)
     (CstrToNatRuntimeLayer.includes_extend rt) ⟨rfl, rfl, callee.functionNames⟩
     header.external (fun _ _ _ _ h => h) (fun _ h => strings h)
     framed parameters.2 body literal large obj execution
@@ -394,8 +449,13 @@ theorem DecimalStart.checked (input : Closing.Input) (inits : List (Name × Clig
       (by change ArgumentsCasted _ _ _ (input.function.parameters.map Prod.snd) []
           rw [parameters.1]
           exact .nil)
-  have initial : TieHeld ids reserved 0 (RouteTie need noCode names ghost.headed first)
+  have initial : TieHeld ids reserved 0 (RouteTie need codes names ghost.headed first)
       world (Source.Model.leave state last) middle := ⟨relation, counts, tied⟩
+  have marks : need.MarksFrom first.sourceNext [value u.cell.1] (Source.Model.leave state last) := by
+    rw [← held.relation.sourceNext_eq]
+    change Exec _ _ _ input.code _ at execution
+    rw [body] at execution
+    exact decimal_marksFrom (fun _ _ _ _ h => h) literal large execution
   have free : DelFree u.code := by
     rw [← same.2.2.1, body]
     constructor
@@ -418,8 +478,28 @@ theorem DecimalStart.checked (input : Closing.Input) (inits : List (Name × Clig
   change GeneratedValueType _ input.declaration.type at resultTyped
   rw [same.2.1] at resultTyped
   exact ⟨init, input.function, target, middle, world, traces, List.mem_of_getElem? listed,
-    input.mem_program (List.mem_of_getElem? defined), returns, grown, kept, initial, related,
-    resultTyped, RouteTie.markReady initial all (extension.trans grown) stays globals _, stays⟩
+    input.mem_program (List.mem_of_getElem? defined)
+      (.internal (Program.isModuleInitializer_of_parameters_eq_nil parameters.1)),
+    returns, grown, kept, initial, related,
+    resultTyped, marks.markReady (extension.trans grown) (fun _ _ => relation.heapAddressBelow)
+      globals, stays⟩
+
+/-- `DecimalStart.of_ready` with the check of the line route on the initializer alone. -/
+theorem DecimalStart.checked (input : Closing.Input) (inits : List (Name × Clight.Ident))
+    (u : CellUnit) (init : Clight.Ident) (index : Nat)
+    (listed : inits[0]? = some (u.cell.1, init))
+    (defined : input.evaluation.lowered.definitions[index]? =
+      some (init, .function (.internal input.function)))
+    (line : input.lineCalleeCheck = true)
+    (parameters : input.function.parameters = [] ∧ input.declaration.params.toList = [])
+    (same : input.declaration.name = u.cell.1 ∧ input.declaration.type = u.cell.2.1 ∧
+      input.code = u.code ∧ u.calls = [input.declaration])
+    (check : decimalBody input.code = true)
+    (strings : input.lowered.stringTable.entries ⊆
+      input.programCertificate.clight.lowered.stringTable.entries) :
+    DecimalStart input.program inits u :=
+  .of_ready input inits u init index listed defined (input.of_lineCalleeCheck line) parameters same
+    check strings
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -430,17 +510,26 @@ open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC CertiLean.EmitC.Simulation
 
-/-- The first cell reads the initialized decimal byte array. The other
-calls use the ordinary runtime and see the heap that the first call left. -/
+/-- The first step fills a once cell whose initializer returns a natural number from `2 ^ 64` on
+(`decimalBody`). Its call has `lean_cstr_to_nat`, which reads the digits of that number from a string
+of the initial memory. The given runtime serves the later calls, on the memory that the first one left. -/
+def DecimalCalls : StartupCalls := fun program runtime inits value order memory last =>
+  match order with
+  | .fill u rest => decimalBody u.code = true ∧
+      (InitializerOrder.fill u rest).Started program (CstrToNatRuntimeLayer.extend runtime) runtime
+        inits value memory last
+  | _ => False
+
+/-- The runs of initializers in dependency order of which the first returns a decimal constant
+(`DecimalCalls`). -/
 def DecimalStarts (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
     (projectionIds : ProjectionHeaderClight.Identifiers) (items : List Surface.ExternalItem)
     (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
     (units : List CellUnit) (order : InitializerOrder) (inits : List (Name × Clight.Ident))
     (ownMembers : List Closing.Input) (ownPointers : List (Name × Clight.Ident))
     (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (after : AfterCells) : Prop :=
-  StartupRuns (fun p rt => InitializerOrder.Started p (CstrToNatRuntimeLayer.extend rt) rt)
-    base program projectionIds items plan names members units order inits ownMembers ownPointers
-    own after
+  StartupRuns DecimalCalls base program projectionIds items plan names members units order inits
+    ownMembers ownPointers own after
 
 /-- A first decimal cell followed by a ready sequence in dependency order. -/
 def DecimalReady (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
@@ -489,20 +578,17 @@ theorem AfterCells.FromTie.decimalStarts {after : AfterCells} {need : RouteConfi
     (runs : after.FromTie need input.program projectionIds own) :
     DecimalStarts base input.program projectionIds input.programCertificate.surfaceUnit.items
       plan names members units order inits ownMembers ownPointers own after := by
-  refine AfterCells.FromTie.startup (boot := CstrToNatRuntimeLayer.extend)
-    (calls := fun p rt => InitializerOrder.Started p (CstrToNatRuntimeLayer.extend rt) rt)
-    sound free reads table objectsChecked sequence checked disjoint defined distinctNames apart all
-    (fun _ _ _ _ h => h) ?_ within runs
-  intro w reserved m value initialized globals
-  let ghost := MpzGhost.withMalloc w plan.state.heap
-  specialize ready w plan.state.heap
   cases order with
-  | done | assign => exact False.elim ready
+  | done | assign => exact (ready (.entry .one) plan.state.heap).elim
   | fill u rest =>
-    obtain ⟨first, later⟩ := ready
-    exact ⟨first need (RouteStrings input.program) ghost w _ projectionIds members pointers value
-      reserved plan.state m (MpzGhost.withMalloc_framed _ _) (MpzGhost.mallocHeaded_route _ _)
-      all initialized globals, later⟩
+    refine AfterCells.FromTie.startup (boot := CstrToNatRuntimeLayer.extend) (calls := DecimalCalls)
+      sound free reads table objectsChecked sequence checked disjoint defined distinctNames apart all
+      (fun _ _ _ _ called => ⟨(ready (.entry .one) plan.state.heap).1.1, called⟩) ?_ within runs
+    intro w reserved m value initialized globals
+    obtain ⟨first, later⟩ := ready w plan.state.heap
+    exact ⟨first.2 need noCode (RouteStrings input.program) (MpzGhost.withMalloc w plan.state.heap) w _
+      projectionIds members pointers value reserved plan.state m (MpzGhost.withMalloc_framed _ _)
+      (MpzGhost.mallocHeaded_route _ _) initialized globals, later⟩
 
 section
 variable {base : MpzGhost → Runtime.Interface} {program : CheckedProgram}

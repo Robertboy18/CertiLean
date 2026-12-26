@@ -1,0 +1,528 @@
+/-
+Copyright (c) 2026 Robert Joseph George. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Robert Joseph George
+-/
+import CertiLeanCertify.Preparation
+import CertiLeanCertify.Report
+
+/-!
+# The claim over all worlds beside a certificate of another route
+
+certify decides a function by the first route that takes it, may add the claim of the counted route
+beside it, and then adds the claim over all worlds (`CertiLeanCertify.worldsClaim?`). A counted
+claim beside an earlier certificate has the same input, and some of its facts have other names. The
+command `check_worlds` runs these steps for one function and prints the claim that the last one
+starts from, and what the report says of the claim over all worlds.
+
+* `recover` bounds the tags that its `cases` reads, `tryCatchCopy` does not. The report of both says
+  that a callback has the domains of its own certificate (`WorldsClaim.callbacks`).
+* No route certifies `callsUnknown`. The body of `withUnknown` partially applies it, so the claim
+  leaves it out of the module and the report names it (`WorldsClaim.needs?`), and every closed world
+  with `withUnknown` has it too (`needs_unknown`).
+* `storedUnknown` applies its argument to a closure of `unknown` that captures nothing. Lean makes it
+  a closed term, so no body partially applies a function and the first list is empty. The report
+  names the function in a second list (`WorldsClaim.stored?`). A world without it is closed, but the
+  closed term holds a closure of none of its functions, so the claim says nothing about the calls in
+  a program there. The claim has a hypothesis on the type of the value of the closed term, and the
+  report has it as a premise (`hypothesesInWords`). The condition on the closed term stays in the
+  report as a domain, with the reason (`EveryWorldClaim.closedTermsText`).
+* `storedKnown` applies its argument to a closure of `known`. The certificate of `certilean` does
+  not have this function, so certify makes a second one that has it. The claim has then the closed
+  term as the program computes it, and the report says so with the premise.
+
+The last checks are on a claim that certify tries and cannot add, which both reports name with the
+error, on the rows of a module whose shared world fails as a whole, on the environment in which certify
+adds these claims, which has the modules with their theorems, and on a check that the kernel cannot
+evaluate, which is an error.
+-/
+
+namespace CertiLeanTest.Certify.WorldsBeside
+
+open Lean Elab Command CertiLean.Tactic CertiLean.Tactic.Certify CertiLeanCertify
+open CertiLean.CompCert.V318.Concrete CertiLean.CompCert.V318.Concrete.Runtime CertiLean.EndToEnd
+
+/-- Decides `f` as certify does, adds its claim over all worlds, and prints the claim that it comes
+from, the claim, the theorem that `f` can be a function of a world, the functions that a world for a
+caller has and that the certificate does not certify (`WorldsClaim.needs?`, `WorldsClaim.stored?`), the
+switches that its domains and scope depend on, and the hypotheses in front of its statement. A second
+message has the fields of the JSON for the claim over every closed world (`WorldsClaim.everyWorld`).
+With `lines` it prints the lines of the report too, and with `callbacks` those for this claim. -/
+elab "check_worlds " id:ident lines:(&" lines")? callbacks:(&" callbacks")? : command => do
+  let claim ← liftTermElabM do
+    let f ← realizeGlobalConstNoOverload id
+    let before ← getEnv
+    let action : DecisionM Certified := do
+      let (_, recording, _) ← prepareDeclaration f
+      certifyRecorded f recording (← constructorCounts f) (← optionParameter f)
+        (retry := retryConditional f)
+    let .ok _ ← action.run | throwError "rejected {f}"
+    let ns := f ++ `certified
+    let added := addedTheorems before (← getEnv)
+    let context : CertiLeanCertify.Context :=
+      { fileName := "WorldsBeside", fileMap := default, options := {} }
+    let .ok (worlds, checked) ← worldsClaim? context (← getEnv) f ns added
+      | throwError "no claim over all worlds of {f}"
+    setEnv checked
+    let short (name : Name) := name.replacePrefix f .anonymous
+    logInfo m!"{(closureClaim? checked ns added).map short}: {short worlds.claim}, member \
+      {worlds.member?.map short}, needs {worlds.needs?}, stored {worlds.stored?}, small tags \
+      {worlds.smallTags}, tables {worlds.externs}, stated {worlds.stated}"
+    logInfo (Json.mkObj worlds.callbackFields).compress
+    if callbacks.isSome then logInfo ("\n".intercalate worlds.callbackLines.toList)
+    if lines.isSome then logInfo ("\n".intercalate worlds.lines.toList)
+    return worlds.claim
+  Axioms.assertAxioms #[claim] Axioms.defaultAllowed
+
+/-- The answer of a service. -/
+inductive Answer where
+  | done (xs : List Nat)
+  | waiting (place : Nat)
+  | failed (message : String)
+
+/-- Applies the handler to an error. The `cases` has a default arm. The first route that takes the
+function is the counted one. -/
+def recover (x : Answer) (handler : String → List Nat) : List Nat :=
+  match x with
+  | .failed message => handler message
+  | _ => []
+
+/--
+info: some (certified.refines_counted): certified.refines_over_worlds, member some
+(certified.certified_in), needs some ([]), stored some ([]), small tags true, tables false, stated
+[]
+---
+info:
+{"callbacks":"certified","callbacksClaim":"CertiLeanTest.Certify.WorldsBeside.recover.certified.refines_over_every_world","callbacksDomain":"callbacks
+are closures of certified functions: every closure that the arguments, the closed terms of this
+function and the closed terms of the functions of the world reach, at any depth of fields and
+captured values and applied or not, is one of a function of one closed world of certified
+functions of the program, or of a function that the module of this function partially applies,
+which this certificate certifies. Certified is the function that a closure calls: the boxed
+version, for a function that has one","callbacksScope":"Every terminating source run of the
+function, in every program that contains the C file of this certificate and has an initial memory,
+for every world of certified functions of this program that has each function which the modules of
+its functions partially apply, also for the one without functions. The world need not have the
+functions which the module of this function partially applies, for this certificate certifies
+them. The other domains are those of the claim over all worlds. So are the premises, with one
+difference: the further calls of other functions have neither the name of a function of the world
+nor that of a function which the module of this function partially applies. A program contains the
+file when it has each definition of the file up to local names, with two exceptions. It may define
+what the file only declares, except functions of the Lean runtime. And a function of the form
+`lean_object* f(uint8_t builtin)` may have another body in the program: the function that
+initializes the module has this form, and the C function of a Lean declaration never has it. Up to
+local names: for each function one bijection of names renames all its parameters, local variables,
+temporaries and labels, and leaves the name of every definition of the whole program alone, also
+of those from other files. certify does not check that the C file which Lean writes for the whole
+module contains this file. The commands `certilean_module` and `certilean_in_module` prove it for
+the C file that Lean writes for the elaborated source of the module. No hypothesis on the runs of
+closures. Runtime: lean_apply_n at every nesting depth of closure calls, over the generated-main
+data runtime with the assumed big-number, Nat arithmetic, Int arithmetic, Array, String and Thunk
+contracts","closedTerms":"none","closedTermsText":"none in the module of this certificate"}
+---
+info:     worlds callbacks: certified:
+CertiLeanTest.Certify.WorldsBeside.recover.certified.refines_over_every_world
+    worlds callbacks domain: callbacks are closures of certified functions: every closure that the
+arguments, the closed terms of this function and the closed terms of the functions of the world
+reach, at any depth of fields and captured values and applied or not, is one of a function of one
+closed world of certified functions of the program, or of a function that the module of this
+function partially applies, which this certificate certifies. Certified is the function that a
+closure calls: the boxed version, for a function that has one
+    worlds callbacks scope: Every terminating source run of the function, in every program that
+contains the C file of this certificate and has an initial memory, for every world of certified
+functions of this program that has each function which the modules of its functions partially
+apply, also for the one without functions. The world need not have the functions which the module
+of this function partially applies, for this certificate certifies them. The other domains are
+those of the claim over all worlds. So are the premises, with one difference: the further calls of
+other functions have neither the name of a function of the world nor that of a function which the
+module of this function partially applies. A program contains the file when it has each definition
+of the file up to local names, with two exceptions. It may define what the file only declares,
+except functions of the Lean runtime. And a function of the form `lean_object* f(uint8_t builtin)`
+may have another body in the program: the function that initializes the module has this form, and
+the C function of a Lean declaration never has it. Up to local names: for each function one
+bijection of names renames all its parameters, local variables, temporaries and labels, and leaves
+the name of every definition of the whole program alone, also of those from other files. certify
+does not check that the C file which Lean writes for the whole module contains this file. The
+commands `certilean_module` and `certilean_in_module` prove it for the C file that Lean writes for
+the elaborated source of the module. No hypothesis on the runs of closures. Runtime: lean_apply_n
+at every nesting depth of closure calls, over the generated-main data runtime with the assumed
+big-number, Nat arithmetic, Int arithmetic, Array, String and Thunk contracts
+    worlds closed terms: none in the module of this certificate
+---
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+check_worlds recover callbacks
+
+/-- `EST.tryCatch`, declared as in its library module. An earlier route takes it, and the counted
+claim stands beside its certificate. -/
+@[always_inline, inline]
+def tryCatchCopy {ε σ α : Type} (x : EST ε σ α) (handle : ε → EST ε σ α) : EST ε σ α :=
+  fun s => match x s with
+  | .ok a s => .ok a s
+  | .error e s => handle e s
+
+/--
+info: some (certified.refines_counted): certified.refines_over_worlds, member none, needs some
+([]), stored some ([]), small tags false, tables false, stated []
+---
+info:
+{"callbacks":"certified","callbacksClaim":"CertiLeanTest.Certify.WorldsBeside.tryCatchCopy.certified.refines_over_every_world","callbacksDomain":"callbacks
+are closures of certified functions: every closure that the arguments, the closed terms of this
+function and the closed terms of the functions of the world reach, at any depth of fields and
+captured values and applied or not, is one of a function of one closed world of certified
+functions of the program, or of a function that the module of this function partially applies,
+which this certificate certifies. Certified is the function that a closure calls: the boxed
+version, for a function that has one","callbacksScope":"Every terminating source run of the
+function, in every program that contains the C file of this certificate and has an initial memory,
+for every world of certified functions of this program that has each function which the modules of
+its functions partially apply, also for the one without functions. The world need not have the
+functions which the module of this function partially applies, for this certificate certifies
+them. The other domains are those of the claim over all worlds. So are the premises, with one
+difference: the further calls of other functions have neither the name of a function of the world
+nor that of a function which the module of this function partially applies. A program contains the
+file when it has each definition of the file up to local names, with two exceptions. It may define
+what the file only declares, except functions of the Lean runtime. And a function of the form
+`lean_object* f(uint8_t builtin)` may have another body in the program: the function that
+initializes the module has this form, and the C function of a Lean declaration never has it. Up to
+local names: for each function one bijection of names renames all its parameters, local variables,
+temporaries and labels, and leaves the name of every definition of the whole program alone, also
+of those from other files. certify does not check that the C file which Lean writes for the whole
+module contains this file. The commands `certilean_module` and `certilean_in_module` prove it for
+the C file that Lean writes for the elaborated source of the module. No hypothesis on the runs of
+closures. Runtime: lean_apply_n at every nesting depth of closure calls, over the generated-main
+data runtime with the assumed big-number, Nat arithmetic, Int arithmetic, Array, String and Thunk
+contracts","closedTerms":"none","closedTermsText":"none in the module of this certificate"}
+---
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+check_worlds tryCatchCopy
+
+/-- A function in C with no contract. -/
+@[extern "certilean_test_unknown"] opaque unknown (xs : List Nat) : List Nat
+
+/-- Calls `unknown`, so no route certifies it. An exported function owns its parameters, so its
+closures call this C function and no boxed version. -/
+@[export certilean_test_calls_unknown] def callsUnknown (ys xs : List Nat) : List Nat :=
+  unknown (ys ++ xs)
+
+/-- Applies its argument to a closure of `callsUnknown` that captures `ys`. -/
+def withUnknown (f : (List Nat → List Nat) → List Nat) (ys : List Nat) : List Nat :=
+  f (callsUnknown ys)
+
+/--
+info: none: certified.worlds.refines_over_worlds, member some (certified.worlds.certified_in),
+needs some ([CertiLeanTest.Certify.WorldsBeside.callsUnknown]), stored some ([]), small tags
+false, tables false, stated []
+---
+info: {"callbacks":"the module partially applies functions that this certificate does not certify:
+CertiLeanTest.Certify.WorldsBeside.callsUnknown","callbacksClaim":null,"callbacksDomain":null,"callbacksScope":null,"closedTerms":null,"closedTermsText":null}
+---
+info:   worlds claim:
+CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.refines_over_worlds
+    worlds domain: callbacks are closures of certified functions: every closure that the
+arguments, the closed terms of this function and the closed terms of the functions of the world
+reach, at any depth of fields and captured values and applied or not, is one of a function of one
+closed world of certified functions of the program
+    worlds domain: applications are complete: the claim is silent on a run that applies a closure
+to fewer or to more arguments than it still needs, one of more than 16 arguments in all, or one
+shared between threads with a single reference left
+    worlds domain: callbacks run in the source models of their own certificates, so the domains of
+these certificates apply to their runs: when the certificate of a function of the world bounds the
+tags (a `cases` with a default arm is taken only on tags below 2 ^ 32), the claim is silent on a
+run in which a closure of this function reads a larger tag there
+    worlds premise: CodePointers for the program, at one code map for this function and all
+functions of the world
+    worlds premise: The closed terms of this function and of the functions of the world are stored
+in the memory of the caller, each with the value at which its function is certified. A condition
+`warm` on the memory and its reserved blocks, which the caller meets, gives this in every memory
+where it holds. It passes to every later memory that keeps the reserved blocks (WarmTransport) and
+holds with more reserved blocks too (WarmMono). The storage of these closed terms alone is such a
+condition
+    worlds premise: The source runs may have any further calls of other functions, but none with
+the name of a function of the world
+    worlds premise: WithCounts 0 and RouteTie at switches that extend those of the function
+    worlds premise: AllocationStateRelation and valid reserved blocks
+    worlds premise: Typed and bound source arguments with related, cast C arguments
+    worlds scope: Every terminating source run of the function, in every program that contains the
+C file of this certificate and has an initial memory, for every world of certified functions of
+this program that has each function which the modules of its functions and of this function
+partially apply. A program contains the file when it has each definition of the file up to local
+names, with two exceptions. It may define what the file only declares, except functions of the
+Lean runtime. And a function of the form `lean_object* f(uint8_t builtin)` may have another body
+in the program: the function that initializes the module has this form, and the C function of a
+Lean declaration never has it. Up to local names: for each function one bijection of names renames
+all its parameters, local variables, temporaries and labels, and leaves the name of every
+definition of the whole program alone, also of those from other files. certify does not check that
+the C file which Lean writes for the whole module contains this file. The commands
+`certilean_module` and `certilean_in_module` prove it for the C file that Lean writes for the
+elaborated source of the module. No hypothesis on the runs of closures. Runtime: lean_apply_n at
+every nesting depth of closure calls, over the generated-main data runtime with the assumed
+big-number, Nat arithmetic, Int arithmetic, Array, String and Thunk contracts
+    worlds needs: CertiLeanTest.Certify.WorldsBeside.callsUnknown
+    worlds member: CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.certified_in
+    worlds callbacks: the module partially applies functions that this certificate does not
+certify: CertiLeanTest.Certify.WorldsBeside.callsUnknown
+---
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+check_worlds withUnknown lines
+
+/-- **Every closed world with `withUnknown` has `callsUnknown`.** So there is no such world without a
+certificate of `callsUnknown`. -/
+theorem needs_unknown {program : CheckedProgram} {need : RouteConfig}
+    {externs : CertiLean.Source.Model.Externs} {world : HeaderWorld need program externs}
+    (closed : world.Closed)
+    (member : world.functions withUnknown.certified.worlds.route_function) :
+    world.Names ``callsUnknown :=
+  closed member _ (by decide +kernel)
+
+/-- Applies its argument to a closure of `unknown`, which captures nothing. -/
+def storedUnknown (f : (List Nat → List Nat) → List Nat) : List Nat := f unknown
+
+/--
+info: some (certified.refines): certified.refines_over_worlds, member some
+(certified.certified_in), needs some ([]), stored some
+([CertiLeanTest.Certify.WorldsBeside.unknown._boxed]), small tags false, tables false, stated
+[GeneratedValueType: the value of each closed term of this function has the type of its
+declaration]
+---
+info:
+{"callbacks":"certified","callbacksClaim":"CertiLeanTest.Certify.WorldsBeside.storedUnknown.certified.refines_over_every_world","callbacksDomain":"callbacks
+are closures of certified functions: every closure that the arguments, the closed terms of this
+function and the closed terms of the functions of the world reach, at any depth of fields and
+captured values and applied or not, is one of a function of one closed world of certified
+functions of the program, or of a function that the module of this function partially applies,
+which this certificate certifies. Certified is the function that a closure calls: the boxed
+version, for a function that has one","callbacksScope":"Every terminating source run of the
+function, in every program that contains the C file of this certificate and has an initial memory,
+for every world of certified functions of this program that has each function which the modules of
+its functions partially apply, also for the one without functions. The world need not have the
+functions which the module of this function partially applies, for this certificate certifies
+them. The other domains are those of the claim over all worlds. So are the premises, with one
+difference: the further calls of other functions have neither the name of a function of the world
+nor that of a function which the module of this function partially applies. A program contains the
+file when it has each definition of the file up to local names, with two exceptions. It may define
+what the file only declares, except functions of the Lean runtime. And a function of the form
+`lean_object* f(uint8_t builtin)` may have another body in the program: the function that
+initializes the module has this form, and the C function of a Lean declaration never has it. Up to
+local names: for each function one bijection of names renames all its parameters, local variables,
+temporaries and labels, and leaves the name of every definition of the whole program alone, also
+of those from other files. certify does not check that the C file which Lean writes for the whole
+module contains this file. The commands `certilean_module` and `certilean_in_module` prove it for
+the C file that Lean writes for the elaborated source of the module. No hypothesis on the runs of
+closures. Runtime: lean_apply_n at every nesting depth of closure calls, over the generated-main
+data runtime with the assumed big-number, Nat arithmetic, Int arithmetic, Array, String and Thunk
+contracts","closedTerms":"domain","closedTermsText":"domain: the closed terms of this function
+reach only closures of functions of the world and of functions that its module partially applies.
+There is no claim with the closed terms as the program computes them: this certificate does not
+certify CertiLeanTest.Certify.WorldsBeside.unknown._boxed, and the closed terms can hold closures
+of it. There is no certificate with the functions of all these closures: the counted route has no
+call target for `CertiLeanTest.Certify.WorldsBeside.unknown`"}
+---
+info:     worlds callbacks: certified:
+CertiLeanTest.Certify.WorldsBeside.storedUnknown.certified.refines_over_every_world
+    worlds callbacks domain: callbacks are closures of certified functions: every closure that the
+arguments, the closed terms of this function and the closed terms of the functions of the world
+reach, at any depth of fields and captured values and applied or not, is one of a function of one
+closed world of certified functions of the program, or of a function that the module of this
+function partially applies, which this certificate certifies. Certified is the function that a
+closure calls: the boxed version, for a function that has one
+    worlds callbacks scope: Every terminating source run of the function, in every program that
+contains the C file of this certificate and has an initial memory, for every world of certified
+functions of this program that has each function which the modules of its functions partially
+apply, also for the one without functions. The world need not have the functions which the module
+of this function partially applies, for this certificate certifies them. The other domains are
+those of the claim over all worlds. So are the premises, with one difference: the further calls of
+other functions have neither the name of a function of the world nor that of a function which the
+module of this function partially applies. A program contains the file when it has each definition
+of the file up to local names, with two exceptions. It may define what the file only declares,
+except functions of the Lean runtime. And a function of the form `lean_object* f(uint8_t builtin)`
+may have another body in the program: the function that initializes the module has this form, and
+the C function of a Lean declaration never has it. Up to local names: for each function one
+bijection of names renames all its parameters, local variables, temporaries and labels, and leaves
+the name of every definition of the whole program alone, also of those from other files. certify
+does not check that the C file which Lean writes for the whole module contains this file. The
+commands `certilean_module` and `certilean_in_module` prove it for the C file that Lean writes for
+the elaborated source of the module. No hypothesis on the runs of closures. Runtime: lean_apply_n
+at every nesting depth of closure calls, over the generated-main data runtime with the assumed
+big-number, Nat arithmetic, Int arithmetic, Array, String and Thunk contracts
+    worlds closed terms: domain: the closed terms of this function reach only closures of
+functions of the world and of functions that its module partially applies. There is no claim with
+the closed terms as the program computes them: this certificate does not certify
+CertiLeanTest.Certify.WorldsBeside.unknown._boxed, and the closed terms can hold closures of it.
+There is no certificate with the functions of all these closures: the counted route has no call
+target for `CertiLeanTest.Certify.WorldsBeside.unknown`
+---
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+check_worlds storedUnknown callbacks
+
+/-- Returns its argument. -/
+@[noinline] def known (xs : List Nat) : List Nat := xs
+
+/-- Applies its argument to a closure of `known`, which captures nothing. -/
+def storedKnown (f : (List Nat → List Nat) → List Nat) : List Nat := f known
+
+/--
+info: some (certified.refines): certified.worlds.refines_over_worlds, member some
+(certified.worlds.certified_in), needs some ([]), stored some ([]), small tags false, tables
+false, stated [GeneratedValueType: the value of each closed term of this function has the type of
+its declaration]
+---
+info:
+{"callbacks":"certified","callbacksClaim":"CertiLeanTest.Certify.WorldsBeside.storedKnown.certified.worlds.refines_over_every_caller","callbacksDomain":"callbacks
+are closures of certified functions: every closure that the arguments and the closed terms of the
+functions of the world reach, at any depth of fields and captured values and applied or not, is
+one of a function of one closed world of certified functions of the program, or of a function that
+the module of this function partially applies or of which its closed terms can hold closures,
+which this certificate certifies. Certified is the function that a closure calls: the boxed
+version, for a function that has one","callbacksScope":"Every terminating source run of the
+function, in every program that contains the C file of this certificate and has an initial memory,
+for every world of certified functions of this program that has each function which the modules of
+its functions partially apply, also for the one without functions. The world need not have the
+functions which the module of this function partially applies or of which its closed terms can
+hold closures, for this certificate certifies them. The other domains are those of the claim over
+all worlds. So are the premises, with two differences: the further calls of other functions have
+neither the name of a function of the world nor that of a function which the module of this
+function partially applies or of which its closed terms can hold closures. And the closed terms of
+this function have the contents that the program computes. A program contains the file when it has
+each definition of the file up to local names, with two exceptions. It may define what the file
+only declares, except functions of the Lean runtime. And a function of the form `lean_object*
+f(uint8_t builtin)` may have another body in the program: the function that initializes the module
+has this form, and the C function of a Lean declaration never has it. Up to local names: for each
+function one bijection of names renames all its parameters, local variables, temporaries and
+labels, and leaves the name of every definition of the whole program alone, also of those from
+other files. certify does not check that the C file which Lean writes for the whole module
+contains this file. The commands `certilean_module` and `certilean_in_module` prove it for the C
+file that Lean writes for the elaborated source of the module. No hypothesis on the runs of
+closures. Runtime: lean_apply_n at every nesting depth of closure calls, over the generated-main
+data runtime with the assumed big-number, Nat arithmetic, Int arithmetic, Array, String and Thunk
+contracts","closedTerms":"computed","closedTermsText":"premise: the closed terms of this function
+have in the heap of the caller the contents that the program computes. The static objects start as
+the C file lays them out. The initializer of each other closed term has an execution in the source
+model, after those of the closed terms that it reads, and returns its value. The premise compares
+the contents of the closed terms at the recorded states: each execution starts with those left by
+the start or by the execution before it, and the heap of the caller has the last ones. It says
+nothing about the steps between these states or about runs of callbacks. certify does not prove
+that all calls in the program keep the contents. It follows from this premise that every closure
+which they reach is one of a function that this certificate certifies"}
+---
+info:     worlds callbacks: certified:
+CertiLeanTest.Certify.WorldsBeside.storedKnown.certified.worlds.refines_over_every_caller
+    worlds callbacks domain: callbacks are closures of certified functions: every closure that the
+arguments and the closed terms of the functions of the world reach, at any depth of fields and
+captured values and applied or not, is one of a function of one closed world of certified
+functions of the program, or of a function that the module of this function partially applies or
+of which its closed terms can hold closures, which this certificate certifies. Certified is the
+function that a closure calls: the boxed version, for a function that has one
+    worlds callbacks scope: Every terminating source run of the function, in every program that
+contains the C file of this certificate and has an initial memory, for every world of certified
+functions of this program that has each function which the modules of its functions partially
+apply, also for the one without functions. The world need not have the functions which the module
+of this function partially applies or of which its closed terms can hold closures, for this
+certificate certifies them. The other domains are those of the claim over all worlds. So are the
+premises, with two differences: the further calls of other functions have neither the name of a
+function of the world nor that of a function which the module of this function partially applies
+or of which its closed terms can hold closures. And the closed terms of this function have the
+contents that the program computes. A program contains the file when it has each definition of the
+file up to local names, with two exceptions. It may define what the file only declares, except
+functions of the Lean runtime. And a function of the form `lean_object* f(uint8_t builtin)` may
+have another body in the program: the function that initializes the module has this form, and the
+C function of a Lean declaration never has it. Up to local names: for each function one bijection
+of names renames all its parameters, local variables, temporaries and labels, and leaves the name
+of every definition of the whole program alone, also of those from other files. certify does not
+check that the C file which Lean writes for the whole module contains this file. The commands
+`certilean_module` and `certilean_in_module` prove it for the C file that Lean writes for the
+elaborated source of the module. No hypothesis on the runs of closures. Runtime: lean_apply_n at
+every nesting depth of closure calls, over the generated-main data runtime with the assumed
+big-number, Nat arithmetic, Int arithmetic, Array, String and Thunk contracts
+    worlds closed terms: premise: the closed terms of this function have in the heap of the caller
+the contents that the program computes. The static objects start as the C file lays them out. The
+initializer of each other closed term has an execution in the source model, after those of the
+closed terms that it reads, and returns its value. The premise compares the contents of the closed
+terms at the recorded states: each execution starts with those left by the start or by the
+execution before it, and the heap of the caller has the last ones. It says nothing about the steps
+between these states or about runs of callbacks. certify does not prove that all calls in the
+program keep the contents. It follows from this premise that every closure which they reach is one
+of a function that this certificate certifies
+---
+info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+check_worlds storedKnown callbacks
+
+/-! ## A claim that fails -/
+
+-- The names of the second certificate of `withUnknown` are taken now, so another attempt fails. The text
+-- and the JSON of the report have the step and the error, beside the verdict that stands without the
+-- claim. A function whose claim assumes nothing about closures gets no attempt and no such line.
+/--
+info:   not added: claim over all worlds: (kernel) constant has already been declared 'CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.record'
+---
+info: [{"reason":"(kernel) constant has already been declared 'CertiLeanTest.Certify.WorldsBeside.withUnknown.certified.worlds.record'","step":"claim over all worlds"}]
+-/
+#guard_msgs in
+run_cmd liftTermElabM do
+  let context : CertiLeanCertify.Context :=
+    { fileName := "WorldsBeside", fileMap := default, options := {} }
+  let .error reason ← worldsClaim? context (← getEnv) ``withUnknown (``withUnknown ++ `certified) #[]
+    | throwError "the claim is added twice"
+  let entry : Entry := {
+    name := ``withUnknown, externs := #[], others := #[]
+    verdict := .certified {
+      fragment := "contract", refines := ``withUnknown.certified.refines, returns? := none
+      axioms := #[], kernelHeartbeats := #[], costs := #[] }
+    failedClaims := #[("claim over all worlds", reason)] }
+  logInfo ("\n".intercalate entry.notAddedLines.toList)
+  logInfo (← ofExcept ((entry.json false).getObjVal? "notAdded")).compress
+
+-- The shared world of a module can fail as a whole. Then each certified function with a hypothesis on the
+-- runs of closures has the step and the reason, after the claims that failed for it alone. A certified
+-- function without such a hypothesis, and one that is not certified, have no such line.
+/--
+info: closures:   not added: local world: first;   not added: shared world: K (kernel evaluation): limit
+no closures: ⏎
+not certified:
+-/
+#guard_msgs in
+run_cmd liftTermElabM do
+  let certified : Verdict := .certified {
+    fragment := "contract", refines := ``withUnknown.certified.refines, returns? := none
+    axioms := #[], kernelHeartbeats := #[], costs := #[] }
+  let rejected : Verdict := .rejected { phase := "S (selection)", reason := "no route", costs := #[] }
+  let some row := (← closureRunRows [("closures", ``withUnknown.certified.refines)] none)[0]?
+    | throwError "the claim has no hypothesis on the runs of closures"
+  let entry (verdict : Verdict) (closuresRun : Array ClosureRunRow) : Entry :=
+    { name := ``withUnknown, externs := #[], others := #[], verdict, closuresRun }
+  let failed := { entry certified #[row] with failedClaims := #[("local world", "first")] }
+  let lines (label : String) (entry : Entry) : String :=
+    let entry := entry.withoutSharedWorld "K (kernel evaluation): limit"
+    s!"{label}: {"; ".intercalate entry.notAddedLines.toList}"
+  logInfo ("\n".intercalate [lines "closures" failed, lines "no closures" (entry certified #[]),
+    lines "not certified" (entry rejected #[row])])
+
+/-! ## The environment of certify -/
+
+-- certify adds these claims in the environment `certifyingEnvironment`, which it imports itself. The
+-- generator of the claims is there, also for a module that imports nothing, and with it every
+-- theorem that it names: without the one of a claim no certificate would get this claim.
+run_cmd do
+  let certifying ← certifyingEnvironment (← mkEmptyEnvironment).header {}
+  let generator := `CertiLean.Tactic.Certify.Route.Everywhere
+  unless (certifying.getModuleIdx? generator).isSome do
+    throwError "the environment of certify does not have the module {generator}"
+
+-- A check with a constant that the environment does not have is an error and not a failed check.
+/--
+error: the kernel does not decide the check
+  missingCheck
+-/
+#guard_msgs in
+run_cmd liftTermElabM do
+  discard <| RouteWorld.kernelDecides (mkConst `missingCheck)
+
+end CertiLeanTest.Certify.WorldsBeside

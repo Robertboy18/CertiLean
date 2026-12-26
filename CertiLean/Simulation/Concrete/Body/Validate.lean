@@ -250,9 +250,10 @@ structure BodyProfile (program : CheckedProgram) (runtime : Runtime.Interface)
   /-- The identifiers and Clight definitions of the operations of the `Array` table in `program`
   (used by `arrayCall`). -/
   arrayCallees : Option (ArrayCallees program) := none
-  /-- The definition names of `program` are distinct; the profile has the calls of the table of
-  the exported `Nat` runtime functions (used by `arrayCall`, by `NatCallOp.checkCall`). -/
-  natCalls : Option (PLift ((program.input.definitions.map Prod.fst).Nodup)) := none
+  /-- The listing of `program` in which the calls of the table of the exported `Nat` runtime
+  functions are looked up; the profile has these calls (used by `arrayCall`, by
+  `NatCallOp.checkCall`). -/
+  natCalls : Option (Listing program) := none
   /-- A module `Q` at whose declarations every call of `primitives` with the calls of the `Array`
   table has the result type of its name (`ModuleResultTyped`) (used by `rowCall`). -/
   rowResults :
@@ -295,16 +296,16 @@ structure BodyProfile (program : CheckedProgram) (runtime : Runtime.Interface)
           (OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
             runtimeHeader))) :=
     none
-  /-- The definition names of `program` are distinct; the profile has the calls of the exact
-  quotients `Nat.divExact` and `Int.divExact` (used by `arrayCall`, by `ExactOp.checkCall`). -/
-  exactCalls : Option (PLift ((program.input.definitions.map Prod.fst).Nodup)) := none
+  /-- The listing of `program` in which the calls of the exact quotients `Nat.divExact` and
+  `Int.divExact` are looked up; the profile has these calls (used by `arrayCall`, by
+  `ExactOp.checkCall`). -/
+  exactCalls : Option (Listing program) := none
   /-- A defined primitive at its checked erased-extern presentation, used only with counts and
   drops. The target carries the semantic call proof. -/
   presentedPrimitive : Option (PresentedPrimitiveTarget program runtime projectionIds primitives) := none
-  /-- The runtime tables whose calls a body may have, and the proof that program definitions have
-  unique names. -/
-  tableCalls : Option (List Source.Model.CallFamily ×
-    PLift ((program.input.definitions.map Prod.fst).Nodup)) := none
+  /-- The runtime tables whose calls a body may have, and the listing of `program` in which their
+  C names are looked up. -/
+  tableCalls : Option (List Source.Model.CallFamily × Listing program) := none
   /-- A checked scalar wrapper using the external reference-count helper. -/
   mixedDec : Option (PLift (∃ ids : CtorReleaseHeaderClight.Identifiers,
     IsScalarRuntimeLayer.Includes runtime ∧ RefCountRuntimeLayer.Includes runtime ∧
@@ -494,7 +495,6 @@ section ByteComparisons
 attribute [local instance high] EmitC.Utf8.decEq
 attribute [-instance] String.instLinearOrderPackage
 
-attribute [local instance high] identifierEq in
 /-- The checks of a call of an ordinary global (`CallLet`) beyond those of every call mode: the
 reference mode, the parameters, the global designator and its type, the identifier of the C
 name, the parameter count and the result type of the declarations of `P`. The C names are
@@ -521,7 +521,6 @@ def CallTarget.checkOrdinary (target : CallTarget program functions) (P : List (
 
 end ByteComparisons
 
-attribute [local instance high] identifierEq in
 /-- The checks of a call of the standard extern `cName` (`ExternCallLet`) beyond those of every
 call mode: the profile's extern steps, the parameters, the result type of `info`, the
 identifier of `cName`, the parameter count, the emitted arguments and the function type, and the
@@ -545,8 +544,7 @@ def CallTarget.checkExtern
     match arguments.toList.mapM (Direct.emitArg directContext) with
     | .ok surfaceArguments =>
         match ToClight.ofType LP64ClightContext.context
-            (.function resultSurfaceType
-              (surfaceArguments.map fun argument => argument.typeOf.decayArgument)) with
+            (Direct.externFunctionType resultSurfaceType surfaceArguments) with
         | .ok functionType =>
             clightTypeBEq functionType (ClightSemantics.functionType target.function)
         | .error _ => false
@@ -571,7 +569,6 @@ section ByteComparisons
 
 attribute [local instance high] EmitC.Utf8.Name.bytesBEq
 
-attribute [local instance high] identifierEq in
 /-- The shared call check. The client must justify the argument setup accepted by
 `accept` separately, for the call mode found in the emitter's function table. -/
 def BodyModule.checkCallUsing (accept : Direct.FunctionInfo → List (Arg .impure) → Bool)
@@ -669,7 +666,6 @@ def checkCases (callee : JoinedCallee program runtime) (discriminant : FVarId)
       | false => isConstType ``UInt8 type
   | none => false
 
-attribute [local instance high] identifierEq in
 /-- `localAbsent identifier? function`: the identifier `identifier?` exists and is not a
 parameter or an automatic variable of `function`. -/
 def localAbsent (identifier? : Option Clight.Ident) (function : Clight.Function) : Bool :=
@@ -721,7 +717,7 @@ def BodyProfile.checkPap
 
 section ByteComparisons
 
-attribute [local instance high] EmitC.Utf8.Name.bytesBEq identifierEq
+attribute [local instance high] EmitC.Utf8.Name.bytesBEq
 
 /-- The check of a `let` of a ground read in a body of `callee`: the value is a closed constant
 `fap g #[]` at an object type; `g` is not the current function; the emitter's function table has
@@ -853,7 +849,6 @@ section ByteComparisons
 
 attribute [local instance high] EmitC.Utf8.Name.bytesBEq EmitC.Utf8.Name.bytesDecEq
 
-attribute [local instance high] identifierEq in
 /-- The check of a `let` of a once read in the Clight function `function` under the emitter
 context `context` against the once target `index` of `module`: the value is the closed term of the
 target applied to no argument, at the IR type of the target; it is not the current function; the
@@ -917,11 +912,11 @@ def BodyProfile.checkArrayCall
     ((match profile.arrayCallees with
       | some callees => callees.checkCall callee P declaration next
       | none => false) ||
-      profile.natCalls.isSome &&
-        Source.Model.NatCallOp.checkCall program callee P declaration next ||
-      profile.exactCalls.isSome &&
-        Source.Model.ExactOp.checkCall program callee P declaration next ||
-      checkFamilyCall (profile.tableCalls.map Prod.fst) callee P declaration next)
+      (profile.natCalls.any fun listing =>
+        Source.Model.NatCallOp.checkCall listing callee P declaration next) ||
+      (profile.exactCalls.any fun listing =>
+        Source.Model.ExactOp.checkCall listing callee P declaration next) ||
+      checkFamilyCall profile.tableCalls callee P declaration next)
 
 /-- Preserve the table-call check and also accept a proof-bearing presented target only
 for a counted body with checked drops. -/
@@ -1377,7 +1372,6 @@ theorem BodyModule.checkCallUsing_elim
           CallResultType.checkExtern P call.name declaration.type = true → motive) :
     motive := by
   unfold BodyModule.checkCallUsing at checked
-  rw [identifierEq_eq] at checked
   rw [EmitC.Utf8.Name.bytesBEq_eq] at checked
   split at checked
   · rename_i name arguments valueShape
@@ -1406,7 +1400,6 @@ theorem BodyModule.checkCallUsing_elim
             split at modeChecked
             · rename_i mode
               unfold CallTarget.checkOrdinary at modeChecked
-              rw [identifierEq_eq] at modeChecked
               simp only [Bool.and_eq_true, EmitC.Utf8.Expr.bytesIsVoid_eq] at modeChecked
               obtain ⟨⟨⟨⟨⟨⟨referenceMode, present⟩, global⟩, resolution⟩, count⟩, nonempty⟩,
                 resultType⟩ := modeChecked
@@ -1454,7 +1447,6 @@ theorem BodyModule.checkCallUsing_elim
               · cases global
             · rename_i cName mode
               unfold CallTarget.checkExtern at modeChecked
-              rw [identifierEq_eq] at modeChecked
               simp only [Bool.and_eq_true, Option.isSome_iff_exists] at modeChecked
               obtain ⟨⟨⟨⟨⟨⟨⟨⟨externCalls⟩, _⟩, present⟩, infoResult⟩, resolution⟩, count⟩,
                 resultType⟩, emission⟩ := modeChecked
@@ -1653,17 +1645,18 @@ theorem BodyProfile.checkArrayCall_sound
     BodyReadyWith certified program runtime projectionIds P primitives functions callee
       counted pointers cells tails drops applies (.let declaration next) := by
   unfold BodyProfile.checkArrayCall at checked
-  simp only [Bool.and_eq_true, Bool.or_eq_true, Option.isSome_iff_exists] at checked
+  simp only [Bool.and_eq_true, Bool.or_eq_true, Option.isSome_iff_exists,
+    Option.any_eq_true] at checked
   obtain ⟨⟨⟨externCalls⟩, _⟩,
-    ((arrayChecked | ⟨⟨⟨nodup⟩, _⟩, natChecked⟩) | ⟨⟨⟨nodup⟩, _⟩, exactChecked⟩) |
+    ((arrayChecked | ⟨listing, _, natChecked⟩) | ⟨listing, _, exactChecked⟩) |
       runtimeChecked⟩ := checked
   · split at arrayChecked
     · rename_i callees _
       exact ArrayCallees.checkCall_sound callees externCalls arrayChecked nextReady
     · cases arrayChecked
-  · exact Source.Model.NatCallOp.checkCall_sound nodup externCalls natChecked nextReady
-  · exact Source.Model.ExactOp.checkCall_sound nodup externCalls exactChecked nextReady
-  · exact checkFamilyCall_sound (selection := profile.tableCalls) externCalls runtimeChecked nextReady
+  · exact Source.Model.NatCallOp.checkCall_sound listing externCalls natChecked nextReady
+  · exact Source.Model.ExactOp.checkCall_sound listing externCalls exactChecked nextReady
+  · exact checkFamilyCall_sound externCalls runtimeChecked nextReady
 
 /-- The mode-aware extension reuses the table-call theorem or its exact semantic target. -/
 theorem BodyProfile.checkArrayCallWithPresented_sound
@@ -1728,7 +1721,6 @@ theorem not_mem_of_localAbsent {identifier? : Option Clight.Ident} {function : C
     identifier ∉ (function.parameters ++ function.variables).map Prod.fst := by
   subst identifier_eq
   unfold localAbsent at checked
-  rw [identifierEq_eq] at checked
   exact of_decide_eq_true checked
 
 /-- `papSourceCheck` is sound: an emitted C function `info` of `functionName` that passes the check,
@@ -2057,7 +2049,6 @@ theorem BodyModule.checkOnceReadAt_elim {module : BodyModule program functions}
       ∀ identifier ∈ [target.ids.once, target.slot, target.cell, target.init],
         identifier ∉ (function.parameters ++ function.variables).map Prod.fst := by
   unfold BodyModule.checkOnceReadAt at checked
-  rw [identifierEq_eq] at checked
   split at checked
   · rename_i target found
     split at checked

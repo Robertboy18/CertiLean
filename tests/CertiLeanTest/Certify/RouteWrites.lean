@@ -65,6 +65,8 @@ theorem tie (mpz : MpzTied ghost entry allocation state memory)
     byteOwner := nofun
     floatArrays := nofun
     arrayWrites := nofun
+    externals := nofun
+    cellWrites := nofun
     stringCaps := fun _ => nofun
     stringAreas := fun _ => nofun }
 
@@ -94,6 +96,8 @@ theorem fresh {object : CertiLean.Runtime.HeapObject} {block : Block} {container
     byteOwner := nofun
     floatArrays := nofun
     arrayWrites := nofun
+    externals := nofun
+    cellWrites := nofun
     stringCaps := fun _ => nofun
     stringAreas := fun _ => nofun }
 
@@ -118,6 +122,8 @@ theorem everyKind (projectionIds : ProjectionHeaderClight.Identifiers) :
   exact ⟨code, ghost, entry, allocation, state, memory, framed, route,
     ⟨relation, counts, { tied with
       arrayWrites := nofun
+      externals := nofun
+      cellWrites := nofun
       stringCaps := fun _ => nofun
       stringAreas := fun _ => nofun }⟩, objects⟩
 

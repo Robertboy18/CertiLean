@@ -14,8 +14,8 @@ The checks that the entry certificates evaluate (`EntryCheck.typeCheck`, the lex
 components by `String.decEq`, which is slow to evaluate by conversion (see `Utf8`). This module
 gives the same comparisons with the string components compared by their UTF-8 bytes:
 
-* `Name.bytesEq`, structural on the two names, with `Name.bytesEq_eq` (it is `Name.beq`) and
-  `Name.bytesEq_iff` (it decides equality);
+* `Name.bytesEq`, by recursion on the two names, with `Name.bytesEq_eq` (it is `Name.beq`, which compiled code runs)
+  and `Name.bytesEq_iff` (it decides equality);
 * `FVarId.bytesBEq`, the boolean equality of free variable identifiers by `Name.bytesEq`, with
   `FVarId.bytesBEq_eq` (it is the default `BEq FVarId`), `FVarId.contains_bytesBEq`
   (`List.contains` with it is `List.contains` with the default one) and the instance `FVarId.bytesLawfulBEq` (it is
@@ -45,21 +45,52 @@ namespace CertiLean.EmitC.Utf8
 
 open Lean
 
-set_option backward.match.sparseCases false in
-/-- The equality of two names, the string components compared by their UTF-8 bytes. -/
-def Name.bytesEq : Name → Name → Bool
-  | .anonymous, .anonymous => true
-  | .str left leftString, .str right rightString =>
-      equalBytes (bytes leftString) (bytes rightString) && Name.bytesEq left right
-  | .num left leftNumber, .num right rightNumber =>
-      decide (leftNumber = rightNumber) && Name.bytesEq left right
-  | _, _ => false
+/-- The equality of two names, the string components compared by their UTF-8 bytes and the numeric ones by `Nat.beq`, from
+the last component on, up to the first one in which they differ. It is written with recursors: a kernel evaluation takes
+three recursor steps for each pair of components besides the comparison of the components. -/
+noncomputable def Name.bytesEq : Name → Name → Bool :=
+  Name.rec (motive := fun _ => Name → Bool)
+    (Name.rec (motive := fun _ => Bool) true (fun _ _ _ => false) (fun _ _ _ => false))
+    (fun _ leftString next => Name.rec (motive := fun _ => Bool) false
+      (fun right rightString _ => Bool.rec (motive := fun _ => Bool) false (next right)
+        (equalBytes (bytes leftString) (bytes rightString)))
+      (fun _ _ _ => false))
+    (fun _ leftNumber next => Name.rec (motive := fun _ => Bool) false (fun _ _ _ => false)
+      (fun right rightNumber _ => Bool.rec (motive := fun _ => Bool) false (next right)
+        (Nat.beq leftNumber rightNumber)))
 
-/-- The byte comparison `Name.bytesEq` is `Name.beq`. -/
+/-- `Name.bytesEq` of two names that end in a string. -/
+theorem Name.bytesEq_str (left right : Name) (leftString rightString : String) :
+    Name.bytesEq (.str left leftString) (.str right rightString) =
+      (equalBytes (bytes leftString) (bytes rightString) && Name.bytesEq left right) := by
+  show Bool.rec (motive := fun _ => Bool) false (Name.bytesEq left right)
+    (equalBytes (bytes leftString) (bytes rightString)) = _
+  cases equalBytes (bytes leftString) (bytes rightString) <;> rfl
+
+/-- `Name.bytesEq` of two names that end in a number. -/
+theorem Name.bytesEq_num (left right : Name) (leftNumber rightNumber : Nat) :
+    Name.bytesEq (.num left leftNumber) (.num right rightNumber) =
+      (leftNumber == rightNumber && Name.bytesEq left right) := by
+  show Bool.rec (motive := fun _ => Bool) false (Name.bytesEq left right) (Nat.beq leftNumber rightNumber) = _
+  rw [natBeq_eq]
+  cases leftNumber == rightNumber <;> rfl
+
+/-- The byte comparison `Name.bytesEq` is `Name.beq`, which compiled code runs in its place. -/
+@[csimp]
 theorem Name.bytesEq_eq : Name.bytesEq = Name.beq := by
   funext left right
-  induction left generalizing right <;> cases right <;>
-    simp_all [Name.bytesEq, Name.beq, equalBytes_eq, decideBytes, bytes_inj, Bool.beq_eq_decide_eq]
+  induction left generalizing right with
+  | anonymous => cases right <;> rfl
+  | str left leftString same =>
+      cases right with
+      | anonymous | num => rfl
+      | str right rightString =>
+          rw [Name.bytesEq_str, same, Name.beq, equalBytes_eq, decideBytes, Bool.beq_eq_decide_eq]
+          simp only [bytes_inj]
+  | num left leftNumber same =>
+      cases right with
+      | anonymous | str => rfl
+      | num right rightNumber => rw [Name.bytesEq_num, same, Name.beq]
 
 /-- `Name.bytesEq` decides the equality of names. -/
 theorem Name.bytesEq_iff {left right : Name} : Name.bytesEq left right = true ↔ left = right := by
@@ -114,7 +145,9 @@ instance Name.bytesLawfulBEq : @LawfulBEq Name Name.bytesBEq := by
 /-- The decidable equality of names by `Name.bytesEq`, for a local instance. -/
 @[instance_reducible]
 def Name.bytesDecEq : DecidableEq Name := fun left right =>
-  decidable_of_iff (Name.bytesEq left right = true) Name.bytesEq_iff
+  match same : Name.bytesEq left right with
+  | true => isTrue (Name.bytesEq_iff.mp same)
+  | false => isFalse fun equal => Bool.false_ne_true (same.symm.trans (Name.bytesEq_iff.mpr equal))
 
 /-- The byte decision `Name.bytesDecEq` is the default decidable equality `Lean.Name.instDecidableEq` of names. -/
 theorem Name.bytesDecEq_eq : Name.bytesDecEq = Lean.Name.instDecidableEq := by

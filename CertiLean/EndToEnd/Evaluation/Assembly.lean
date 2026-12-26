@@ -95,11 +95,8 @@ private def Evaluation.Valid.certificateOfAssembly {cfg : Config} {r : Recording
     (strings : Program.StringGlobalOrder e.lowered.stringGlobals) (program : Concrete.CheckedProgram)
     (assembled : Program.assemble cfg.context header e.lowered strings cfg.main = .ok program.input) :
     Program.Certificate r.moduleName r.declarationNames (e.output r) valid.section r.runtime
-      cfg.context header cfg.main where
-  clight := valid.clightFile (EntryCheck.Render.render_eq_of_valid valid)
-  strings := strings
-  program := program.input
-  assemble_eq := assembled
+      cfg.context header cfg.main :=
+  .ofUnit (valid.clightFile (EntryCheck.Render.render_eq_of_valid valid)) strings program.input assembled
 
 /-- A valid evaluation certifies the exact checked input retained by the linker. -/
 def Config.Linked.certificate {cfg : Config} {r : Recording} {e : Evaluation}

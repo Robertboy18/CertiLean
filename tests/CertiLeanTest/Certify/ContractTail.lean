@@ -244,7 +244,7 @@ certilean countEq
 example := (countEq.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true)
 
 /-- Read `curr` into `prev` before overwriting `curr` with the next element.
 The emitter makes these assignments in order without a temporary. -/

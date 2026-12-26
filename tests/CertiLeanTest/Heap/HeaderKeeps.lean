@@ -17,7 +17,7 @@ at heaps of big numbers and strings). With the tie of a ghost with the frame law
 `lean_obj_tag` callee (`ObjectTagCalleeRuns.of_others`). Beside the tie of the headed ghost of
 the route (`MpzGhost.mallocHeaded_route`) it is an invariant of the calls of the exported `Nat`
 runtime functions (`CallInvariant.others`), so these calls refine under both
-(`natCallsRefineAtWith`). They hold for every program, runtime, ghost, invariant, list of entry
+(`natCallsRefineAt`). They hold for every program, runtime, ghost, invariant, list of entry
 premises and local.
 -/
 
@@ -102,7 +102,7 @@ example {entry : BlockAllocation} {entryHeap : CertiLean.Runtime.Heap}
         MpzTied (MpzGhost.withMalloc entry entryHeap).headed entry allocation state memory ∧
           OtherHeaders allocation.embedding state.heap memory)
       program base projectionIds P primitives directContext caller R :=
-  Tactic.Header.NatExternal.natCallsRefineAtWith
+  Tactic.Header.NatExternal.natCallsRefineAt
     (Tactic.Header.NatExternal.CallInvariant.mpzTied.others fun _ _ _ read =>
       MpzGhost.headed_mpzHeader read)
     includes defines closed

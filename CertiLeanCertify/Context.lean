@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
-import CertiLean.Base.Heartbeats.Basic
+import CertiLean.Tactic.Certify.CheckedDecl
 
 /-!
 # The elaboration context of `lake exe certify`
@@ -19,6 +19,8 @@ programs of the binary, not theorems: nothing here is proved.
 open Lean Elab
 
 namespace CertiLeanCertify
+
+open CertiLean.Tactic.Certify (stoppedAtOption)
 
 /-- Find the source file of `module` under the first matching root. -/
 def sourceOf (module : Name) (roots : List System.FilePath := [".", "tests"]) :
@@ -36,6 +38,8 @@ def enableInitializers : IO Unit :=
 structure Context where
   fileName : String
   fileMap : FileMap
+  /-- The options of each action. `maxHeartbeats` is the ceiling of one kernel check, in thousands
+  of its steps (`Arguments.kernelHeartbeats`). It does not grow with the limit of an action. -/
   options : Options
   /-- The limit of heartbeats of each action that `Context.run` runs, as `Core.Context.maxHeartbeats`
   (in heartbeats, not thousands); 0 is no limit. -/
@@ -45,6 +49,9 @@ structure Context where
   `maxHeartbeats`, and so do the attempts of a decision within an action
   (`certified.sharedHeartbeats`) and the kernel's checks. -/
   start : Option Nat := none
+  /-- When set, the certification of a large recording gets more than `maxHeartbeats`, by its size
+  and at most this many heartbeats (`Context.forSize`). -/
+  most? : Option Nat := none
 
 /-- The first words of the error by which `Context.run` passes on a runtime exception of its action
 (the limit `maxRecDepth` or `maxHeartbeats` reached, `Exception.isRuntime`), which `try`/`catch` in
@@ -52,37 +59,69 @@ structure Context where
 (`runtimeException?`). -/
 def runtimeExceptionMark : String := "runtime exception: "
 
-/-- The message of the runtime exception that `Context.run` passed on as `error`, or `none` when
-`error` is not one. -/
+/-- The first words of that error when it was a limit of heartbeats (`Certify.timedOut`), in place
+of `runtimeExceptionMark`. -/
+def timeoutMark : String := "timeout: "
+
+/-- Whether `error` is a limit of heartbeats that `Context.run` passed on. -/
+def isTimeout : IO.Error → Bool
+  | .userError text => text.startsWith timeoutMark
+  | _ => false
+
+/-- The message of the limit that `Context.run` passed on as `error`, or `none` when `error` is not
+one. -/
 def runtimeException? (error : IO.Error) : Option String :=
   match error with
-  | .userError text => (text.dropPrefix? runtimeExceptionMark).map (·.toString)
+  | .userError text =>
+      ((text.dropPrefix? timeoutMark) <|> text.dropPrefix? runtimeExceptionMark).map (·.toString)
   | _ => none
+
+/-- The ceiling of one kernel check in `context`, in thousands of its steps, 0 for none: the option
+`maxHeartbeats`, which `--kernel-heartbeats` sets. -/
+def Context.ceiling (context : Context) : Nat := Lean.maxHeartbeats.get context.options
+
+/-- `text` with the argument that sets the ceiling of one kernel check (`Context.ceiling`) where it says
+that a check stopped there (`Certify.stoppedAtOption`). A check can have had fewer steps under the limit
+of its action. Its text says so and stays: a larger ceiling would not help. The message of a check that
+certify does not name (`Certify.naming`) has no number, and is about the ceiling when the action has no
+limit. -/
+def Context.nameCeiling (context : Context) (text : String) : IO String := do
+  if context.ceiling == 0 then return text
+  let named := stoppedAtOption context.ceiling "--kernel-heartbeats"
+  let text := text.replace (stoppedAtOption context.ceiling) named
+  if context.maxHeartbeats != 0 then return text
+  let stopped ← (Kernel.Exception.deterministicTimeout.toMessageData {}).toString
+  let first :: rest := text.splitOn stopped | return text
+  return stopped.intercalate
+    (first :: rest.map fun rest => if rest.startsWith " after " then rest else named ++ rest)
 
 /-- Run `action` on `env` in a fresh elaboration context, under the limit of heartbeats
 `context.maxHeartbeats`, counted from `context.start` when it is set (and then under
 `certified.sharedHeartbeats`, so that a failed attempt of a decision counts toward the limit of the
 next one); the result and the new environment. Under a limit the kernel's checks count toward it
-(`certified.checkHeartbeats`), as the elaboration's allocations do, and none has more for its
-steps (the option `maxHeartbeats`) than what is left of the limit when `action` starts; those of
+(`certified.checkHeartbeats`), as the elaboration's allocations do, and none has more for its steps
+(the option `maxHeartbeats`) than what is left of the limit when `action` starts; those of
 `EndToEnd.withOwnHeartbeats` do not start once the limit is spent, have a share of what is left when
-they start (`EndToEnd.kernelStepLimit`), and are followed by a check of the limit.
-A runtime exception of `action` (`Exception.isRuntime`) is the error `runtimeExceptionMark` followed
-by its message (`runtimeException?`), every other exception the error of its message. With
-`context.start`, an action that would start with no heartbeats left does not run and is that error
-too. -/
+they start (`EndToEnd.kernelStepLimit`), and are followed by a check of the limit. A limit of
+heartbeats that stops `action` (`Certify.timedOut`) is the error `timeoutMark` followed by its
+message (`Context.nameCeiling`), any other runtime exception (`Exception.isRuntime`) that of
+`runtimeExceptionMark` (`runtimeException?` reads both), and every other exception the error of its
+message. With `context.start`, an action that would start with no heartbeats left does not run and
+is the error of a limit of heartbeats too. -/
 def Context.run {α : Type} (context : Context) (env : Environment)
     (action : Term.TermElabM α) : IO (α × Environment) := do
   if let some start := context.start then
     if context.maxHeartbeats != 0 && (← IO.getNumHeartbeats) - start ≥ context.maxHeartbeats then
-      throw <| IO.userError s!"{runtimeExceptionMark}the {context.maxHeartbeats / 1000} thousand \
+      throw <| IO.userError s!"{timeoutMark}the {context.maxHeartbeats / 1000} thousand \
         heartbeats shared since {start} are spent"
   let shared : Term.TermElabM α := match context.start with
     | some start => withTheReader Core.Context ({ · with initHeartbeats := start }) action
     | none => action
   let guarded : Term.TermElabM (Except String α) :=
     tryCatchRuntimeEx (.ok <$> shared) fun error => do
-      if error.isRuntime then return .error (← error.toMessageData.toString) else throw error
+      let mark ← if CertiLean.Tactic.Certify.timedOut error then pure timeoutMark
+        else if error.isRuntime then pure runtimeExceptionMark else throw error
+      return .error (mark ++ (← context.nameCeiling (← error.toMessageData.toString)))
   let now ← IO.getNumHeartbeats
   let spent := match context.start with
     | some start => now - start
@@ -101,6 +140,6 @@ def Context.run {α : Type} (context : Context) (env : Environment)
       maxHeartbeats := context.maxHeartbeats } { env }
   match value with
   | .ok value => return (value, state.env)
-  | .error message => throw <| IO.userError (runtimeExceptionMark ++ message)
+  | .error message => throw <| IO.userError message
 
 end CertiLeanCertify

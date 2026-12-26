@@ -169,7 +169,7 @@ theorem initFn_computes {runtime : Interface} :
     (fun _ => by header_exec [initFn]) (fun _ => by header_exec [initFn]) (.next ?_)))))
   refine .sequence (.sequence (.sequence (.next (.call (callee := pickFn)
     ⟨coldChar.certified.input.programCertificate.definitionNamesNodup,
-      coldChar.certified.input.lowered_function_mem pickFn_defined, by decide⟩
+      coldChar.certified.input.lowered_function_mem pickFn_defined (by decide), by decide⟩
     (fun _ => by header_exec [initFn, pickFn, evalArgs?, setVariable]) pickFn_computes
     (.next ?_)))))
   exact .assign (by simp [initFn]) rfl (fun _ => by header_exec [initFn])

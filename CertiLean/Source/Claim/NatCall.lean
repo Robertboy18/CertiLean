@@ -12,12 +12,14 @@ import CertiLean.Source.Forall2
 
 The primitives of the source model (`Source.Model.Prim`) are the functions whose C body is a
 `static inline` function of `lean.h` or a header row. `Nat.shiftLeft`, `Nat.pow`, `Nat.gcd`,
-`Nat.log2` and `Nat.powMod` are neither. The C file calls `lean_nat_pow`, `lean_nat_gcd`,
-`lean_nat_log2` and `lean_nat_powmod`, exported runtime functions (lean.h:1879-1883), and
+`Nat.log2`, `Nat.powMod` and `Nat.pred` are neither. The C file calls `lean_nat_pow`, `lean_nat_gcd`,
+`lean_nat_log2` and `lean_nat_powmod`, exported runtime functions (lean.h:1879-1883);
 `lean_nat_shiftl`, a `static inline` wrapper of `lean.h` (lean.h:1891-1908) that returns the
 shifted tagged number when the first argument is the tagged `0`, or when both arguments are tagged
 and the result is a tagged number, and otherwise calls the exported runtime function
-`lean_nat_big_shiftl` (lean.h:1877). None of the five is a header row: the checked program
+`lean_nat_big_shiftl` (lean.h:1877); and `lean_nat_pred`, a `static inline` function of `lean.h`
+(lean.h:3792-3794) that returns `lean_nat_sub` of its argument and the tagged `1`. None of the six
+is a header row: the checked program
 declares each as an external, called on every tuple of arguments. This module gives their
 source steps in a table outside `Source.primNames`, in the namespace of the model, as
 `ArrayCall.lean` does for the `Array` externs:
@@ -28,7 +30,8 @@ source steps in a table outside `Source.primNames`, in the namespace of the mode
   with `op.Guard ns`, the literal evaluation of `op.apply ns` (a tagged number below `2 ^ 63`, one
   fresh MPZ object from `2 ^ 63` on).
   The guards: `a = 0` or `b < 2 ^ 32` for `lean_nat_shiftl`, a base at most one or an exponent
-  below `2 ^ 32` for `lean_nat_pow`, every argument for `lean_nat_gcd` and `lean_nat_log2`, and a nonzero modulus
+  below `2 ^ 32` for `lean_nat_pow`, every argument for `lean_nat_gcd`, `lean_nat_log2` and
+  `lean_nat_pred`, and a nonzero modulus
   with an exponent below `2 ^ 32` for `lean_nat_powmod` (`Nat.powMod b e 0` is `b ^ e`, so the
   modulus `0` is left out). A guard is a sufficient domain of the model, not an exact description
   of the arguments on which the runtime function returns: the contract of the runtime function
@@ -64,19 +67,21 @@ open Lean CertiLean.Runtime
 
 namespace CertiLean.Source.Model
 
-/-- The `Nat` functions whose C function is an exported runtime function. -/
+/-- The `Nat` functions whose C function is an exported runtime function, or a function of `lean.h`
+that calls one, with no header row. -/
 inductive NatCallOp
   | shiftLeft
   | pow
   | gcd
   | log2
   | powMod
+  | pred
   deriving DecidableEq, Repr
 
 namespace NatCallOp
 
 /-- Every operation of the table. -/
-def all : List NatCallOp := [.shiftLeft, .pow, .gcd, .log2, .powMod]
+def all : List NatCallOp := [.shiftLeft, .pow, .gcd, .log2, .powMod, .pred]
 
 /-- Every operation is in `all`. -/
 theorem mem_all (op : NatCallOp) : op ∈ all := by
@@ -89,18 +94,20 @@ def name : NatCallOp → Name
   | .gcd => ``Nat.gcd
   | .log2 => ``Nat.log2
   | .powMod => ``Nat.powMod
+  | .pred => ``Nat.pred
 
-/-- The exported C function of each operation (its `@[extern]` name). -/
+/-- The C function of each operation (its `@[extern]` name). -/
 def symbol : NatCallOp → String
   | .shiftLeft => "lean_nat_shiftl"
   | .pow => "lean_nat_pow"
   | .gcd => "lean_nat_gcd"
   | .log2 => "lean_nat_log2"
   | .powMod => "lean_nat_powmod"
+  | .pred => "lean_nat_pred"
 
 /-- The number of arguments of each operation. -/
 def arity : NatCallOp → Nat
-  | .log2 => 1
+  | .log2 | .pred => 1
   | .powMod => 3
   | _ => 2
 
@@ -111,20 +118,22 @@ def apply : NatCallOp → List Nat → Nat
   | .gcd, [a, b] => a.gcd b
   | .log2, [a] => a.log2
   | .powMod, [b, e, m] => b.powMod e m
+  | .pred, [a] => a.pred
   | _, _ => 0
 
 /-- The guard of each operation, the numbers of the arguments on which the model gives its step:
 `a = 0` or `b < 2 ^ 32` for `lean_nat_shiftl`, `a ≤ 1` or `b < 2 ^ 32` for `lean_nat_pow`,
-every argument for `lean_nat_gcd` and `lean_nat_log2`, and a nonzero modulus with an exponent below
-`2 ^ 32` for `lean_nat_powmod`; never at another number of arguments. A sufficient domain, on which
-the trusted contract of the runtime function states its result, not an exact description of the
-arguments on which the runtime function returns. -/
+every argument for `lean_nat_gcd`, `lean_nat_log2` and `lean_nat_pred`, and a nonzero modulus with
+an exponent below `2 ^ 32` for `lean_nat_powmod`; never at another number of arguments. A sufficient
+domain, on which the trusted contract of the runtime function states its result, not an exact
+description of the arguments on which the runtime function returns. -/
 def Guard : NatCallOp → List Nat → Prop
   | .shiftLeft, [a, b] => a = 0 ∨ b < 2 ^ 32
   | .pow, [a, b] => a ≤ 1 ∨ b < 2 ^ 32
   | .gcd, [_, _] => True
   | .log2, [_] => True
   | .powMod, [_, e, m] => 0 < m ∧ e < 2 ^ 32
+  | .pred, [_] => True
   | _, _ => False
 
 /-- Every guard holds at ones. -/

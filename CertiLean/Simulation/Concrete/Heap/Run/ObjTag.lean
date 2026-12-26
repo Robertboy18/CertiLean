@@ -21,7 +21,7 @@ as an `if` or a `switch` on `lean_obj_tag`, on locals that hold a constructor va
   `finalHeadroom` (`CountedReturnRecursive`) at the fact of
   `LocalsRunReady.countedReturnRecursiveWith` and `extra`, at every runtime with the object-tag
   layer (`ObjectTagLayer`) whose `lean_obj_tag` is not shadowed by a local (`objectTagAbsent`).
-  Each `cases` is `countedObjectTagRecursive` (`Heap/CountedObjTag.lean`), and each run is
+  Each `cases` is `countedObjectTagRecursive` (`Heap/Counted/ObjTag.lean`), and each run is
   `LocalsRunReady.countedReturnRecursiveWith` at the weaker fact.
 
 Every program, owned and borrowed locals, headroom and fact `extra`.

@@ -8,7 +8,7 @@ import CertiLean.Simulation.Concrete.Heap.Counted.DecCascade
 /-!
 # Counted runs on owned locals
 
-Routes whose decrements are the counted releases of `Heap/CountedDecCascade.lean`
+Routes whose decrements are the counted releases of `Heap/Counted/DecCascade.lean`
 (`LocatedEntryRelation.countedDecLocalsRecursive`), and their entry from a heap image.
 
 * `LocalsRunReady`, `LocalsRunReady.countedReturnRecursive`: a route of projections,

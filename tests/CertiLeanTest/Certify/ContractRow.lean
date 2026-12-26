@@ -18,16 +18,14 @@ import CertiLean.Contract.Byte.ArrayPush
   `contract_rows%` from the contract rows of `lean_mk_empty_array_with_capacity`,
   `lean_array_push`, `lean_array_get_size`, `lean_string_utf8_byte_size`, `lean_string_dec_eq`,
   `lean_string_utf8_get`, `lean_string_utf8_extract_fast`, `lean_string_utf8_extract`,
-  `lean_array_fget_borrowed`, `lean_array_fset`, `lean_array_size`,
-  `lean_array_uget_borrowed`, `lean_array_uset`, `lean_string_utf8_next`, `lean_string_utf8_prev`,
-  `lean_mk_array`, `lean_string_get_byte_fast`, `lean_string_utf8_get_fast`,
-  `lean_array_get_borrowed`, `lean_string_utf8_next_fast`, `lean_string_utf8_at_end`,
+  `lean_array_fget_borrowed`, `lean_array_fget`, `lean_array_fset`, `lean_array_size`,
+  `lean_array_uget_borrowed`, `lean_array_uget`, `lean_array_uset`, `lean_string_utf8_next`,
+  `lean_string_utf8_prev`, `lean_mk_array`, `lean_string_get_byte_fast`, `lean_string_utf8_get_fast`,
+  `lean_array_get_borrowed`, `lean_array_get`, `lean_string_utf8_next_fast`, `lean_string_utf8_at_end`,
   `lean_string_length`, `lean_array_pop`, `lean_array_fswap`, `lean_array_swap`,
   `lean_string_memcmp`, `lean_string_memcmp_lt`, `lean_string_memcmp_compare` and
   `lean_thunk_get_own`, and the rows of one function
-  give its entry alone; with the rows of
-  `lean_array_fget` and `lean_array_uget` (the owned reads, which `arrayEntries` does not read),
-  the row of `lean_string_eq_cold` (a row
+  give its entry alone; with the row of `lean_string_eq_cold` (a row
   of no Lean function), the rows of `lean_byte_array_size`, `lean_byte_array_get`, `lean_byte_array_fget`,
   `lean_string_validate_utf8`, `lean_sarray_dec_eq`, `lean_byte_array_dec_lt` and
   `lean_byte_array_push` (those of `ByteArray.size`, `ByteArray.get!`, `ByteArray.get`, `ByteArray.validateUTF8`,
@@ -60,6 +58,7 @@ open CertiLean.Tactic.Certify.ArrayCall
 
 example : arrayEntries =
     [Contract.arrayEmptyEntry, Contract.arrayFgetEntry, Contract.arrayGetBangBorrowedEntry,
+      Contract.arrayGetBangEntry,
       Contract.arrayGetBorrowedEntry, Contract.arrayPopEntry, Contract.arrayPushEntry,
       Contract.arrayReplicateEntry, Contract.arraySetEntry, Contract.arraySizeEntry,
       Contract.arraySwapEntry, Contract.arraySwapIfInBoundsEntry,
@@ -104,6 +103,8 @@ example : contract_rows% [Array.uset] = [Contract.arrayUsetEntry] := rfl
 example : contract_rows% [Array.getInternal] = [Contract.arrayFgetEntry] := rfl
 
 example : contract_rows% [Array.uget] = [Contract.arrayUgetEntry] := rfl
+
+example : contract_rows% [Array.get!Internal] = [Contract.arrayGetBangEntry] := rfl
 
 example : contract_rows% [String.Pos.Raw.next] = [Contract.stringUtf8NextEntry] := rfl
 
@@ -160,6 +161,7 @@ example : contract_rows% = Contract.IntArith.family.entries ++
     (Contract.NatArith.family.entries ++ (Contract.NatCall.family.entries ++
       (Contract.NatComparison.all.map Contract.NatComparison.entry ++
         [Contract.arrayEmptyEntry, Contract.arrayFgetEntry, Contract.arrayGetBangBorrowedEntry,
+          Contract.arrayGetBangEntry,
           Contract.arrayGetBorrowedEntry, Contract.arrayPopEntry, Contract.arrayPushEntry,
           Contract.arrayReplicateEntry, Contract.arraySetEntry, Contract.arraySizeEntry,
           Contract.arraySwapEntry, Contract.arraySwapIfInBoundsEntry,
@@ -230,6 +232,9 @@ arrayGetOwned_model [Array.getInternal] []
 ---
 info: lean_array_uget
 arrayGetOwned_model [Array.uget] []
+---
+info: lean_array_get
+arrayGetBang_model [Array.get!Internal] []
 ---
 info: lean_array_pop
 arrayPop_model [Array.pop] []
@@ -338,7 +343,8 @@ lean_nat_pow
 lean_nat_gcd
 lean_nat_log2
 lean_nat_powmod
-domain_exists [Nat.shiftLeft, Nat.pow, Nat.gcd, Nat.log2, Nat.powMod] []
+lean_nat_pred
+domain_exists [Nat.shiftLeft, Nat.pow, Nat.gcd, Nat.log2, Nat.powMod, Nat.pred] []
 ---
 info: lean_byte_array_size
 byteArrayRead_model [ByteArray.size] []

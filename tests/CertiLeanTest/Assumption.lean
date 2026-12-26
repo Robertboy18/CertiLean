@@ -37,13 +37,13 @@ theorem usesLeSucc (h : ∀ n, LeSucc n) : LeSucc 3 := h 3
 #guard_msgs in
 #eval show CoreM (Array Name) from do
   let env ← getEnv
-  return CertiLean.Assumption.assumptionsIn env (env.find? ``usesLeSucc).get!.type
+  return CertiLean.Assumption.assumptionsIn env [(env.find? ``usesLeSucc).get!.type]
 
 /-- info: #[] -/
 #guard_msgs in
 #eval show CoreM (Array Name) from do
   let env ← getEnv
-  return CertiLean.Assumption.assumptionsIn env (env.find? ``leSucc_zero).get!.type.consumeMData.getAppArgs[0]!.consumeMData
+  return CertiLean.Assumption.assumptionsIn env [(env.find? ``leSucc_zero).get!.type.consumeMData.getAppArgs[0]!.consumeMData]
 
 /-- A claim predicate that states the assumption `LeSucc` in its definition. -/
 def LeSuccClaim (n : Nat) : Prop := (∀ m, LeSucc m) → n ≤ n + 1
@@ -63,7 +63,7 @@ def LeSuccBelow : Nat → Prop
 /-- The registered assumptions of the statement of `name` (`assumptionsIn`). -/
 def assumptionsOf (name : Name) : CoreM (Array Name) := do
   let env ← getEnv
-  return CertiLean.Assumption.assumptionsIn env (← getConstInfo name).type
+  return CertiLean.Assumption.assumptionsIn env [(← getConstInfo name).type]
 
 theorem usesLeSuccClaim : LeSuccClaim 3 := fun _ => Nat.le_succ 3
 
@@ -106,6 +106,17 @@ attribute [certilean_assumption allLe_zero] AllLe
 #guard_msgs in
 #eval show CoreM Bool from do
   return (CertiLean.Assumption.entries (← getEnv)).any (·.name == ``AllLe)
+
+-- Several statements have one walk through the definitions. The assumptions are in the order of the
+-- statements, and each is there once.
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let statements ← [``allLe_zero, ``usesNoAssumption, ``usesLeSuccClaims, ``usesLeSuccClaim].mapM
+    fun name => return (← getConstInfo name).type
+  for (statements, expected) in [(statements, #[``AllLe, ``LeSucc]),
+      (statements.reverse, #[``LeSucc, ``AllLe]), ([], #[])] do
+    let found := CertiLean.Assumption.assumptionsIn env statements
+    unless found == expected do throwError "expected {expected}, found {found}"
 
 /-- Every natural number is at most its successor (a test assumption whose witness reaches it only
 after its statement is reduced). -/

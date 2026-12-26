@@ -19,19 +19,19 @@ open CertiLean.CompCert.V318.Concrete.Runtime (CellUnit)
 
 /-- Evaluate an unshadowed platform query at a chosen value, respecting the
 priority of cached constants and local declarations. -/
-private def onFlag (q : PlatformFlag) (b : Bool) (u : CellUnit)
-    (stored : Name → Option Value) (fuel : Nat) : Closing.Pack.Handler :=
+private def onFlag {σ : Type} [Stored σ] (q : PlatformFlag) (b : Bool) (u : CellUnit)
+    (stored : Name → Option Value) (fuel : Nat) : Handler σ :=
   fun f vs s =>
-    if f = q.name ∧ u.externs ∧ (stored f).isNone ∧ (u.calls.find? (·.name == f)).isNone then
+    if f = q.name ∧ u.externs.on ∧ (stored f).isNone ∧ (u.calls.find? (·.name == f)).isNone then
       match vs with
-      | [.tagged 0] => some (s, .scalar (.uint8 b.toUInt8))
+      | [.tagged 0] => some (Stored.adopt s [] (Stored.view s), .scalar (.uint8 b.toUInt8))
       | _ => invoke u stored fuel f vs s
     else invoke u stored fuel f vs s
 
 /-- Substituting the actual answer recovers the ordinary evaluator, for all inputs. -/
-private theorem onFlag_eq (q : PlatformFlag) (u : CellUnit)
+private theorem onFlag_eq {σ : Type} [Stored σ] (q : PlatformFlag) (u : CellUnit)
     (stored : Name → Option Value) (fuel : Nat) :
-    onFlag q q.value u stored fuel = invoke u stored fuel := by
+    onFlag (σ := σ) q q.value u stored fuel = invoke u stored fuel := by
   funext f vs s
   unfold onFlag
   split
@@ -41,17 +41,17 @@ private theorem onFlag_eq (q : PlatformFlag) (u : CellUnit)
     · have unbound := Option.isNone_iff_eq_none.mp missing
       have noCall := Option.isNone_iff_eq_none.mp external
       unfold invoke
-      cases fuel <;> rw [invokeAt] <;> simp only [noCall, primitive, unbound, enabled] <;>
+      cases fuel <;> rw [invokeAt] <;> simp only [noCall, primitiveAt, primitive, unbound, enabled] <;>
         cases q <;> rfl
     · rfl
   · rfl
 
 /-- The same replay and publication checks as `fromPlan`, at one platform answer. -/
-def atFlag (q : PlatformFlag) (b : Bool) (plan : StaticPlan) (items : List Surface.ExternalItem)
+noncomputable def atFlag (q : PlatformFlag) (b : Bool) (plan : StaticPlan) (items : List Surface.ExternalItem)
     (names : List (Name × String)) (fuel : Nat) (units : List CellUnit) : Bool :=
   (runWith (fun u stored s =>
       body u stored (onFlag q b u stored (max fuel u.calls.length)) s u.code)
-    fuel (names.map Prod.fst) (plan.value items names) plan.state units).isSome
+    fuel (names.map Prod.fst) (plan.value items names) (Cached.ofState plan.state) units).isSome
 
 /-- A successful replay for both answers is a replay at the actual platform. -/
 theorem fromPlan_of_both (q : PlatformFlag) (plan : StaticPlan) (items : List Surface.ExternalItem)

@@ -21,26 +21,16 @@ are made on shaped arguments (`HeapInvariant.exec_shapedCalls`).
 * `ShapedCallee certified program runtime projectionIds P primitives functions signature d`: the
   declaration `d` of `P` compiled to a generated callee whose body `ShapedBodyReady` certifies at
   the parameter shapes `signature.locals d.name`;
-* `bodiesRefineShaped_of_members`: for every module `P` whose bodies pass `codeShapeOk` under
-  `signature`, with the concrete literal and boxing relations and shaped primitive calls, when
-  every declaration of `P` is an `EntriesCallee` or a `ShapedCallee`, the bodies of `P` refine on
-  shaped arguments (`BodiesRefineShapedWith`); `bodiesRefineShaped_except_of_members`: the same
-  for the declarations of `P` with a property, when each of those is an `EntriesCallee` or a
-  `ShapedCallee`;
 * `ShapedBodyReady.shapedModuleCallRefines_of_bodies`: a shaped body that passes `codeShapeOk`,
   over a module whose bodies refine on shaped arguments, refines under the closed calls of the
   module (`ShapedModuleCallRefines`);
-* `ShapedBodyReady.shapedModuleCallRefines_of_members`: its instance over a module with shaped
-  members whose primitive calls refine on shaped arguments. With every member an `EntriesCallee`,
-  this is the claim of `ShapedBodyReady.shapedModuleCallRefines` for a body that passes
-  `codeShapeOk`;
 * `ReadyCallee.entriesCallee`: a member whose body the body validator certifies
   (`ReadyCallee`) is an `EntriesCallee`; `Closing.Input.LineCalleeReady.shapedCallee`: a member on
   the line route whose body the shaped validator certifies is a `ShapedCallee`;
-* `ScalarShapedReady.moduleCallRefines_of_bodies` and
-  `ScalarShapedReady.moduleCallRefines_of_members`: the same for a body with scalar and `size_t`
-  field reads (`ScalarShapedReady`, claim `ScalarShapedCallRefines`) that passes the checker under
-  claims (`codeClaimShapeOk`), so that it may pass fields of claimed parameters to the members;
+* `ScalarShapedReady.moduleCallRefines_of_bodies`:
+  `ShapedBodyReady.shapedModuleCallRefines_of_bodies` for a body with scalar and `size_t` field
+  reads (`ScalarShapedReady`, claim `ScalarShapedCallRefines`) that passes the checker under claims
+  (`codeClaimShapeOk`), so that it may pass fields of claimed parameters to the members;
 * `Closing.Input.shapedModuleCallRefines_of_members` and
   `Closing.Input.scalarShapedModuleCallRefines_of_members`: the closing theorems of the module
   route over the top-half primitives, from the validators (`BodyModule.validateShaped`,
@@ -211,33 +201,6 @@ theorem bodiesRefineShaped_except_of_members
     exact ⟨ClightCallRun.allArguments (bindParams_length_eq_of_some bound)
       callee.parameters_length ran, .inl ⟨_, member, rfl, ran⟩⟩
 
-/--
-**The bodies of a module with shaped members refine on shaped arguments.** Let the bodies of the
-module `P` pass `codeShapeOk` under `signature` (`module`), with the concrete literal and boxing
-relations of `primitives` and shaped primitive calls (`primitiveCalls`), in the checked program
-`program` assembled from `certified` (`checkedProgramInput`). When every declaration of `P` is an
-`EntriesCallee` of `functions` or a `ShapedCallee` (`members`), the bodies of `P` refine on shaped
-arguments both from all the arguments and from the arguments that the C functions take
-(`BodiesRefineShapedWith` at `BothRun` of `ClightCallRun`), by
-`bodiesRefineShaped_except_of_members` at the property that always holds.
--/
-theorem bodiesRefineShaped_of_members
-    (checkedProgramInput : program.input = certified.program)
-    (literal : Runtime.LiteralRefinement primitives RuntimeLimits.lean64)
-    (boxing : Runtime.BoxingRefinement primitives)
-    (primitiveCalls : CallsShaped P signature primitives.call)
-    (module : ModuleShaped P signature)
-    (members :
-      ∀ d ∈ P,
-        EntriesCallee program runtime projectionIds P primitives functions d ⊕
-          ShapedCallee certified program runtime projectionIds P primitives functions signature
-            d) :
-    BodiesRefineShapedWith (BothRun (ClightCallRun program runtime projectionIds) P) P
-      signature primitives functions :=
-  fun R closedR refined d member =>
-    bodiesRefineShaped_except_of_members checkedProgramInput literal boxing primitiveCalls module
-      (fun _ => True) (fun d member _ => members d member) R closedR refined d member trivial
-
 namespace ShapedBodyReady
 
 variable {shapes : ShapeContext}
@@ -303,53 +266,6 @@ theorem shapedModuleCallRefines_of_bodies
     (SourceStateTyped.of_bindParams callee.parameterTypes typedArguments
       (SourceStateTyped.enter _ _) bound)
     restricted
-
-/--
-**A shaped body over a module with shaped members refines under the closed calls of the module
-(compiler IR → C refinement).** Let the bodies of the module `P` pass `codeShapeOk` under `signature`
-(`module`), with the concrete literal and boxing relations of `primitives` with the partial
-applications at the arities of `P` and shaped primitive calls (`primitiveCalls`), let every
-declaration of `P` be an `EntriesCallee` or a `ShapedCallee` of `functions` over those primitives
-(`members`), and let the calls of `primitives` on shaped arguments refine (`primitiveRuns`). When
-the body of the generated function `callee` is certified over the same module (`ready`,
-`ShapedBodyReady`) and passes `codeShapeOk` at its shape context (`checked`),
-`callee.lowered.function` refines the body in the model of the closed calls of `P`
-(`ShapedModuleCallRefines`): its run under the closed calls is a run under their calls on shaped
-arguments (`HeapInvariant.exec_shapedCalls`), which refine by the call knot on shaped arguments
-(`callsRefineShapedWith_closeCalls`). The declaration of `callee` need not be one of `P`.
--/
-theorem shapedModuleCallRefines_of_members
-    (callee : GeneratedCallee program runtime)
-    (checkedProgramInput : program.input = certified.program)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    (literal :
-      Runtime.LiteralRefinement (primitives.withPartialApply (GlobalInfo.ofDecls P))
-        RuntimeLimits.lean64)
-    (boxing : Runtime.BoxingRefinement (primitives.withPartialApply (GlobalInfo.ofDecls P)))
-    (primitiveCalls : CallsShaped P signature primitives.call)
-    (module : ModuleShaped P signature)
-    (members :
-      ∀ d ∈ P,
-        EntriesCallee program runtime projectionIds P
-            (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions d ⊕
-          ShapedCallee certified program runtime projectionIds P
-            (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions signature d)
-    (primitiveRuns :
-      CallsRefineShapedWith (BothRun (ClightCallRun program runtime projectionIds) P) P
-        signature functions primitives.call)
-    {resultShape : Option ObjectShape}
-    (checked : codeShapeOk P signature shapes resultShape callee.code = true)
-    (ready :
-      ShapedBodyReady certified program runtime projectionIds P
-        (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions callee shapes
-        callee.code) :
-    ShapedModuleCallRefines program runtime projectionIds primitives shapes P
-      callee.lowered.function callee.declaration callee.code :=
-  shapedModuleCallRefines_of_bodies callee checkedProgramInput baseContext_eq literal boxing
-    primitiveCalls module
-    (bodiesRefineShaped_of_members checkedProgramInput literal boxing primitiveCalls module
-      members)
-    primitiveRuns checked ready
 
 end ShapedBodyReady
 
@@ -431,42 +347,6 @@ theorem moduleCallRefines_of_bodies
     (SourceStateTyped.of_bindParams callee.parameterTypes typedArguments
       (SourceStateTyped.enter _ _) bound)
     (FieldInvariant.bindParams_enter shaped claimed below bound) restricted
-
-/-- **A body with scalar and `size_t` field reads over a module with shaped members refines under
-the closed calls of the module (compiler IR → C refinement).** `moduleCallRefines_of_bodies` over a module every
-declaration of which is an `EntriesCallee` or a `ShapedCallee` (`members`), whose bodies refine on
-shaped arguments by `bodiesRefineShaped_of_members`. -/
-theorem moduleCallRefines_of_members
-    (callee : GeneratedCallee program runtime)
-    (checkedProgramInput : program.input = certified.program)
-    (baseContext_eq : callee.baseContext = resolved.context runtimeBoundary)
-    (literal :
-      Runtime.LiteralRefinement (primitives.withPartialApply (GlobalInfo.ofDecls P))
-        RuntimeLimits.lean64)
-    (boxing : Runtime.BoxingRefinement (primitives.withPartialApply (GlobalInfo.ofDecls P)))
-    (primitiveCalls : CallsShaped P signature primitives.call)
-    (module : ModuleShaped P signature)
-    (members :
-      ∀ d ∈ P,
-        EntriesCallee program runtime projectionIds P
-            (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions d ⊕
-          ShapedCallee certified program runtime projectionIds P
-            (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions signature d)
-    (primitiveRuns :
-      CallsRefineShapedWith (BothRun (ClightCallRun program runtime projectionIds) P) P
-        signature functions primitives.call)
-    {resultShape : Option ObjectShape}
-    (checked : codeClaimShapeOk P signature shapes claims resultShape callee.code = true)
-    (ready :
-      ScalarShapedReady certified program runtime projectionIds P
-        (primitives.withPartialApply (GlobalInfo.ofDecls P)) functions callee shapes claims
-        callee.code) :
-    ScalarShapedCallRefines program runtime projectionIds primitives shapes claims P
-      callee.lowered.function callee.declaration callee.code :=
-  moduleCallRefines_of_bodies callee checkedProgramInput baseContext_eq literal boxing
-    primitiveCalls module
-    (bodiesRefineShaped_of_members checkedProgramInput literal boxing primitiveCalls module members)
-    primitiveRuns checked ready
 
 end ScalarShapedReady
 

@@ -816,7 +816,7 @@ theorem PresentValue.eraseObject {state : Runtime.State} {value : Runtime.Value}
 cells `cells` can start and keep going: objects lie below `next`, `state` covers `roots` and
 `worklist` outside `cells` (`State.CoversExcept`, in which the objects at `cells` contribute no
 edges), the roots own every reuse cell (`State.CellsOwnedBy`), every object outside `cells` has
-synchronous children (it is not a task, promise or external object) that are tagged values or
+synchronous children (it is no task, promise or handle of the event loop) that are tagged values or
 present objects, and so is every worklist entry. With no reuse cells it is the release of a state
 that covers `roots` and `worklist` (`ReleasableExcept.of_covers`). -/
 structure ReleasableExcept (state : Runtime.State) (cells : List Address)
@@ -1059,8 +1059,8 @@ inductive Final : List FVarId → Code .impure → Prop where
   | decrement {pending : List FVarId} {fvarId : FVarId} {check : Bool} {next : Code .impure}
       (hnext : Final pending next) : Final (fvarId :: pending) (.dec fvarId 1 check false none next)
 
-/-- Every object of `state` has synchronous children (it is not a task, promise or external
-object), and they are tagged values or objects present in `state`. -/
+/-- Every object of `state` has synchronous children (it is no task, promise or handle of the event
+loop), and they are tagged values or objects present in `state`. -/
 def ChildrenPresent (state : Runtime.State) : Prop :=
   ∀ address object, state.heap address = some object →
     ∃ children, object.payload.synchronousChildren? = some children ∧

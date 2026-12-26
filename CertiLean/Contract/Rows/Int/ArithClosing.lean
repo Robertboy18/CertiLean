@@ -408,14 +408,16 @@ theorem SliceCore.ofInput {input : Closing.Input} {kind : IntArithClight.Kind}
     SliceCore input.program kind :=
   have header := NatArithRun.mem_of_sliceHeaderDefinitions kept
   { namesNodup
-    isScalarMember := Closing.Input.lowered_mem isScalarLookup
-    scalarToInt64Member := Closing.Input.lowered_mem scalarToInt64Lookup
+    isScalarMember := Closing.Input.lowered_mem isScalarLookup (.contract (by decide))
+    scalarToInt64Member := Closing.Input.lowered_mem scalarToInt64Lookup (.inl rfl)
     unboxMember := ⟨_, header _ (.head _)⟩
-    int64ToIntMember := Closing.Input.lowered_mem int64ToIntLookup
+    int64ToIntMember := Closing.Input.lowered_mem int64ToIntLookup (.inl rfl)
     boxMember := by rw [lp64Identifiers_box]; exact header _ (.tail _ (.tail _ (.head _)))
-    bigInt64ToIntMember := Closing.Input.lowered_mem bigInt64ToIntLookup
-    bigMember := Closing.Input.lowered_mem bigLookup
-    scalarToIntMember := fun calls => Closing.Input.lowered_mem (scalarToIntLookup calls) }
+    bigInt64ToIntMember := Closing.Input.lowered_mem bigInt64ToIntLookup (.named (by decide))
+    bigMember := Closing.Input.lowered_mem bigLookup (.named
+      (by rcases kind with _ | (_ | _ | _) | (_ | _ | _ | _) <;> decide))
+    scalarToIntMember := fun calls =>
+      Closing.Input.lowered_mem (scalarToIntLookup calls) (.inl rfl) }
 
 /-- **The slice of a kind in the program of an input.** The premises of `SliceCore.ofInput`, for
 a kind whose calls build their results (`builds`), give the slice of `kind`, at the LP64 header

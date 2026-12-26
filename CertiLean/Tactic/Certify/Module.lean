@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 
 import CertiLean.EndToEnd.Closing.Counted.ModuleMembers
 import CertiLean.EndToEnd.Closing.Shaped.Self
+import CertiLean.EndToEnd.Closing.Words
 import CertiLean.Contract.FilteredInput
 import CertiLean.EndToEnd.Certify.CodeName
 
@@ -318,6 +319,23 @@ structure Context where
   link.2` (`Calls.externLinked`) that `Closing.moduleCallRefines_linked` and, on the counted
   route, `Closing.moduleEntryCountedRefines_linked` take. -/
   links? : Option (Expr × Expr) := none
+  /-- The proof of `Closing.wordsCheck` at the evaluation, when a body has a natural literal that is
+  a call of `lean_uint64_to_nat` (`wordLiteral`): the inputs of the counted route are then in the
+  program with this function (`Context.routeInput`). -/
+  words? : Option Expr := none
+
+/-- Whether the literal `value` is a call of `lean_uint64_to_nat` that returns a tagged word: it is
+`n` with `2 ^ 32 ≤ n < 2 ^ 63`. -/
+def wordLiteral (value : Nat) : Bool :=
+  UInt32.size ≤ value && value < 2 ^ 63
+
+/-- The input of the definition `j` for the counted route: `callsInputOf` at the inline-closure
+header, in the program of the C file and `lean_uint64_to_nat` when a body needs this function
+(`Closing.Input.withWords`). -/
+def Context.routeInput (context : Context) (j : Nat) : MetaM Expr := do
+  let input ← callsInputOf context.recordE context.evaluationE context.validE context.checksE j true
+  let some checked := context.words? | return input
+  return mkApp3 (mkConst ``Closing.Input.withWords) input (← mkEqRefl (mkConst ``Bool.true)) checked
 
 /-- A member of the module: its declaration name, its input and its readiness. -/
 structure Member where
@@ -574,8 +592,7 @@ def inputFiltered (inputE : Expr) : MetaM Bool := do
 /-- The profile `profileE`, stated at the header of `Config.lp64Facts`, at the header of the program
 certificate of the input `inputE` (`Closing.Input.header`): at a `filtered` input
 (`Closing.Input.filtered`, which Lean's reduction decides: the input `Closing.Input.ofDefinedChecks`
-of a unit whose lowered definitions define `lean_dec`, such as the internal `lean_dec` of the
-ofBitVec lowering), `BodyProfile.withoutDefined profileE` at `Closing.Input.definable`, with the
+of a unit whose lowered definitions define `lean_dec`), `BodyProfile.withoutDefined profileE` at `Closing.Input.definable`, with the
 freshness of `Closing.definableHeaderNames` by `decide`, with its type stated at
 `Closing.Input.header inputE` itself (an expected-type hint, which the kernel checks);
 `profileE` itself otherwise, where the header of the certificate is that of `Config.lp64Facts`.

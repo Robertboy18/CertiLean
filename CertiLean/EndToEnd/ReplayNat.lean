@@ -169,7 +169,7 @@ private def guardCall (fuel : Nat) : (op : Source.Model.NatCallOp) → (ns : Lis
     if h : a ≤ 1 ∨ b < 2^32 ∧ (a.log2 + 1) * b ≤ fuel then
       some ⟨h.imp_right And.left⟩
     else none
-  | .gcd, [_,_] | .log2, [_] => some ⟨trivial⟩
+  | .gcd, [_,_] | .log2, [_] | .pred, [_] => some ⟨trivial⟩
   | .powMod, [_,e,m] => if h : 0 < m ∧ e < 2^32 then some ⟨h⟩ else none
   | _, _ => none
 
@@ -425,6 +425,7 @@ private theorem guardCall_complete {op : Source.Model.NatCallOp} {ns}
   · exact ⟨0, fun _ _ => rfl⟩
   · exact ⟨0, fun _ _ => rfl⟩
   · exact ⟨0, fun _ _ => by rw [guardCall, dite_eq_left h]⟩
+  · exact ⟨0, fun _ _ => rfl⟩
   · contradiction
 
 /-- Every domain witness fixes the decoded result at all sufficiently large budgets. -/

@@ -11,7 +11,7 @@ import CertiLean.EndToEnd.Contract.HeaderWarmShapedInitial
 /-!
 # The warm module route with ground statics and once cells, at the initial memory
 
-`Closing.WarmModuleCallRefinesAt.valueInitialRuns` (Closing/WarmInitial.lean) discharges the
+`Closing.WarmModuleCallRefinesAt.valueInitialRuns` (Closing/Warm/Initial.lean) discharges the
 premise `Closing.TablesWarm` of the warm module route at the world of the initial memory whose
 objects are the string and constructor objects of the ground statics, when the module reads no
 once cell. This file does the same for a module that reads once cells too: the cells are cold at

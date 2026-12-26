@@ -142,46 +142,4 @@ theorem BodyModule.retainedFieldsOnDropsWithBase
   exact nextRecursive ready valid avoids below unreserved located ⟨counts, tied⟩ typed
     ⟨located.entry.invariant.state.runtime.sourceWellFormed.heapBelowNext, big⟩
 
-/-- Specialization to the primitives used for checking the body. -/
-theorem BodyModule.retainedFieldsOnDrops
-    (checkedProgramInput : program.input = certified.program)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        callee.directContext callee.lowered.function)
-    (compatibility : NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
-    (directTarget : callee.directContext.target = Surface.TargetModel.lp64)
-    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
-    {module : BodyModule program functions} {witness : BodyWitness}
-    {objectId : FVarId} {index arity : Nat} {fields : List (LetDecl .impure × Bool)}
-    {body next : Code .impure} {drops : List FVarId} {tails : Bool}
-    {returnType : Expr}
-    {headroom : Nat}
-    (parsed : Retaining.split? objectId body = some (fields, next))
-    (length : index + fields.length = arity)
-    (ordered : Retaining.check objectId index fields = true)
-    (checked : module.checkAtWith profile P callee true true (Retaining.witness witness fields)
-      body = true)
-    (holes : ∀ hole ∈ witness.holes next,
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        true module.statics module.cells tails true hole)
-    (keeps : DropsKeeps projectionIds extra)
-    (extraLet : KeepsLetAssign extra)
-    (nextRecursive : CalleeBodyReadyWith certified program runtime projectionIds P primitives
-      functions callee true module.statics module.cells tails true next →
-      LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
-        (some fun s => s.HeapBelowNext ∧ s.DropsBig drops)
-        program runtime primitives projectionIds callee.directContext callee.lowered
-        functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
-        sourceResult resultRelation next [] none [WithCounts headroom extra]) :
-    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩)
-      (some (Retaining objectId arity index drops)) program runtime primitives projectionIds
-      callee.directContext callee.lowered functionContinuation executionContinuation
-      targetLocals rootAllocation sourceJoins sourceResult resultRelation
-      body [] none [WithCounts (headroom + fields.length) extra] :=
-  BodyModule.retainedFieldsOnDropsWithBase (certified := certified)
-    checkedProgramInput functionNames compatibility directTarget
-    parsed length ordered checked holes keeps extraLet nextRecursive (fun h => h)
-
 end CertiLean.CompCert.V318.Concrete.Runtime

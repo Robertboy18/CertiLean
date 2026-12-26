@@ -24,7 +24,7 @@ definition leaves the cell warm with the slot holding the word of the closed ter
 * `MarkPersistentMemory input`: a finite sequence of 32-bit stores of 0 (the `m_rc` word at
   offset 0 of `lean_object`) into blocks that are not blocks of a global symbol of `input`, the
   memory effect of the walk of `lean_mark_persistent` (`MarkPersistentMemoryRun` of
-  `OnceMark.lean`); `MarkPersistentMemoryRun.markPersistentMemory`: every run of the walk has
+  `Once/Mark.lean`); `MarkPersistentMemoryRun.markPersistentMemory`: every run of the walk has
   such an effect.
 * `MarkPersistentMemory.agreesAt`: the effect keeps every block of a global symbol.
 * `OnceCellUnlocked memory cell`: the lock word of the cell (`tok->lock`, offset 4) loads 0 and is
@@ -152,7 +152,7 @@ definition leaves the cell warm with the slot holding the word of the closed ter
   (`InitSilent`).
 
 The relation of the memory after the walk to the source state after `MarkPersistent` is
-`MarkPersistentRun.memoryRun` and `AllocationStateRelation.coldStores` (`OnceMark.lean`); it passes
+`MarkPersistentRun.memoryRun` and `AllocationStateRelation.coldStores` (`Once/Mark.lean`); it passes
 the stores into the lock word by `AllocationStateRelation.storeReserved`.
 -/
 
@@ -957,7 +957,8 @@ def cellsDefinedCheck (definitions : List (Clight.Ident × Clight.GlobDef))
 **At program start every once cell is cold, by the kernel's check of the definitions.** When the
 definitions `definitions` pass `cellsDefinedCheck` for the cells of the table `statics` and chunks
 `chunk` at least as wide as the slot chunks of the stored values (`fits`), and every definition
-found in them by `List.lookup` is a definition of `input` (`lowered`; for a certify input,
+found in them by `List.lookup` that is neither a declaration nor a function of `own` is one of
+`input` (`lowered`; for a certify input,
 `Closing.Input.lowered_mem` gives it for the definitions of the lowered file), the table is cold or
 warm with every source cell empty in the initial memory of `input`, as in
 `coldOrWarm_initialMemory`.
@@ -965,7 +966,7 @@ warm with every source cell empty in the initial memory of `input`, as in
 theorem coldOrWarm_initialMemory_of_cellsDefinedCheck {input : Clight.ProgramInput}
     {statics : OnceStatics} {reserved : Block → Prop} {allocation : BlockAllocation}
     {memory : Memory.State} {definitions : List (Clight.Ident × Clight.GlobDef)}
-    {chunk : Name → Clight.MemoryChunk}
+    {chunk : Name → Clight.MemoryChunk} {own : Clight.Function → Bool}
     (memoryEquation : Global.initialMemory input = some memory)
     (namesNodup : (input.definitions.map Prod.fst).Nodup)
     (globalsReserved : ∀ identifier block,
@@ -973,7 +974,7 @@ theorem coldOrWarm_initialMemory_of_cellsDefinedCheck {input : Clight.ProgramInp
     (fits : ∀ entry ∈ statics.cells,
       Memory.chunkSize (slotChunk (statics.value entry.1)) ≤ Memory.chunkSize (chunk entry.1))
     (lowered : ∀ identifier definition, definitions.lookup identifier = some definition →
-      (identifier, definition) ∈ input.definitions)
+      definition.isFinal own = true → (identifier, definition) ∈ input.definitions)
     (checked : cellsDefinedCheck definitions statics.cells chunk = true) :
     statics.ColdOrWarm input (fun _ => none) reserved allocation memory := by
   refine coldOrWarm_initialMemory memoryEquation namesNodup globalsReserved fits ?_
@@ -986,14 +987,16 @@ theorem coldOrWarm_initialMemory_of_cellsDefinedCheck {input : Clight.ProgramInp
     · rename_i slotVariable slotLookup
       simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at slotChecked
       obtain ⟨⟨size, readonly⟩, volatile⟩ := slotChecked
-      exact ⟨slotVariable, lowered _ _ slotLookup, size, readonly, volatile⟩
+      exact ⟨slotVariable, lowered _ _ slotLookup (Global.isFinal_of_initDataListSize
+        (by rw [size]; cases chunk entry.1 <;> decide)), size, readonly, volatile⟩
     · cases slotChecked
   · split at cellChecked
     · rename_i cellVariable cellLookup
       simp only [Bool.and_eq_true, Bool.not_eq_true'] at cellChecked
       obtain ⟨⟨initializers, readonly⟩, volatile⟩ := cellChecked
-      exact ⟨cellVariable, lowered _ _ cellLookup,
-        eq_initializerData_of_isCellInitializer initializers, readonly, volatile⟩
+      have data := eq_initializerData_of_isCellInitializer initializers
+      exact ⟨cellVariable, lowered _ _ cellLookup (by unfold Clight.GlobDef.isFinal; rw [data]; rfl),
+        data, readonly, volatile⟩
     · cases cellChecked
 
 /-- A one-entry table that is warm in the reserved set `larger` is warm in every reserved set

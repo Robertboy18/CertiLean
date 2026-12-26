@@ -17,6 +17,11 @@ each kind: `Nat.land` (arithmetic over the contract of `lean_nat_big_land`), `Na
 `System.Platform.numBits = 64`) and `Lean.Internal.isStage0` (a constant of the build). A second
 `certilean Nat.land` is rejected.
 
+With `certified.callerHeaps` a row whose tie has a condition on the memory of the caller also gets
+the claim on every constructed caller graph, which has none. The tests take rows of four ties, and
+then check that every such row of the table has the claim. A tie that no instance of `OnGraphs`
+proves gives no such claim.
+
 Rejected as rows: a theorem that is not a claim, an extern with another C function, the claim of
 `Nat.add` for another extern with its C function, by the source step and, when the statement names
 the extern, by the C types, the claims of `Nat.add` and `Nat.modCore` for functions with their C
@@ -368,6 +373,81 @@ def otherParameters : List Tie := [
 #guard_msgs in
 #eval show MetaM _ from do
   (← elementsOf (mkConst ``otherParameters)).mapM fun tie => return tieText? (← getEnv) tie
+
+/-! ## The claims on constructed caller graphs -/
+
+set_option certified.callerHeaps true in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Nat.mod
+
+/-- The counts are those of the constructed memory. The big numbers are read by the ghost of the
+contracts. -/
+example : GraphRefines (Source.Model.Prim ``Nat.mod) (NatArith.code .mod) MpzTied :=
+  Nat.mod.certified.refines_graph
+
+set_option certified.callerHeaps true in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean FloatArray.uset
+
+/-- An array of doubles of a constructed memory can be written. -/
+example : GraphRefines
+    (.of (ScalarArray.setCalls (.float, .word)) (ScalarArray.Set .float .word)
+      (ScalarArray.Set.within (.float, .word)))
+    (ScalarArray.set .float .word) Untied :=
+  FloatArray.uset.certified.refines_graph
+
+set_option certified.callerHeaps true in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean Array.markLinear
+
+/-- The header word of an array of a constructed memory can be read and written. -/
+example : GraphRefines
+    (.of (Linear.markLinearCalls .array) (MarkLinear .array) (MarkLinear.within .array))
+    (Linear.markLinear .array) Untied :=
+  _root_.Array.markLinear.certified.refines_graph
+
+set_option certified.callerHeaps true in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+certilean ByteArray.beq
+
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms Nat.mod.certified.refines_graph FloatArray.uset.certified.refines_graph
+  _root_.Array.markLinear.certified.refines_graph ByteArray.beq.certified.refines_graph
+
+/-- Whether the claim `statement` of a row has a condition on the memory of its caller, and whether
+the construction of a caller graph proves its tie (`graphProof?`). -/
+def onGraphs (statement : Expr) : MetaM (Bool × Bool) := do
+  let conditions := (statement.getForallBody.getAppArgs[1]?.bind (tieText? (← getEnv))).map (·.1)
+  return (conditions.any (!·.isEmpty),
+    (← CertiLean.Tactic.Certify.graphProof? `claim statement).isSome)
+
+/-! No condition on the memory of the caller is left for a row of the table. -/
+
+run_meta do
+  let mut proved := 0
+  for row in rowExtension.getState (← getEnv) do
+    let some found ← inlineClaim? row.function | throwError "{row.function} has no claim"
+    let (conditional, built) ← onGraphs found.statement
+    if conditional then
+      unless built do throwError "{row.function} has no claim on constructed caller graphs"
+      proved := proved + 1
+  unless 50 ≤ proved do throwError "only {proved} rows have a condition on the memory of the caller"
+
+/-! A tie that no instance of `OnGraphs` proves has no such claim: here those of `otherParameters`
+and one with a condition that has no name. -/
+
+/-- info: [false, false, false, false, false] -/
+#guard_msgs in
+#eval show MetaM _ from do
+  let statement := (← getConstInfo ``unnamed).type
+  let ties := (← elementsOf (mkConst ``otherParameters)) ++ [mkConst ``Unnamed]
+  ties.mapM fun tie => return (← CertiLean.Tactic.Certify.graphProof? ``unnamed
+    (mkAppN statement.getAppFn (statement.getAppArgs.set! 1 tie))).isSome
 
 /-! ## The functions that a report names -/
 

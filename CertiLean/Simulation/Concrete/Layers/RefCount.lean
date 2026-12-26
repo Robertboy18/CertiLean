@@ -52,9 +52,12 @@ rule itself:
   same `dec` on each of its words that is not null, the closure of a thunk before its value, and
   frees the block; on a big number (`MpzRelease`) it releases the
   limbs, which lie outside the Clight memory, and frees the block; on a string or a scalar
-  array (`ScalarRelease`) it frees the block. A string, an array and a scalar array are freed with
+  array (`ScalarRelease`) it frees the block; on an external object whose class is plain
+  (`PlainClass`: a file or a lock) it closes the C object, which lies outside the Clight memory, and
+  frees the block (`ScalarRelease`). A string, an array and a scalar array are freed with
   `mi_free_size`, whose size the C computes from the capacity word of the object, so their rules
-  ask that the word is there and that the block has this size (`SizedBlock`).
+  ask that the word is there and that the block has this size, and the rule of an external object
+  asks that its class word names a plain class (`SizedBlock`).
 
 The worklist links that `set_next` writes into header bytes 0..5 of a
 pushed block, and the count write of a thread-shared `-1` root, land in
@@ -154,11 +157,13 @@ def IncrementMemory (memory : Memory.State) (block : Block) (n : USize)
 * `last`: a count of 1 pushes the block;
 * `neverFreed`: a count that is neither above 1 nor 1 and, read as unsigned, is at most
   `LEAN_RC_STICKY_DROP` (zero and the sticky counts, `lean_is_never_freed`) is skipped;
-* `threaded`: any other count, a live thread-shared one, becomes `rc + 1`
-  (`atomic_fetch_add`), and the block is pushed when `rc` was `-1`.
+* `threaded`: any other count but `-1`, a live thread-shared one, becomes `rc + 1`
+  (`atomic_fetch_add`);
+* `threadedLast`: a thread-shared count of `-1`, the last reference, pushes the block.
 
-A push links the worklist through header bytes 0..5 of the pushed block (`set_next`); those
-bytes are not written here, since the block is freed before the loop ends.  `FieldDrops` runs
+A push links the worklist through header bytes 0..5 of the pushed block (`set_next`), after the count
+0 that `atomic_fetch_add` leaves there when it was `-1`; those bytes are not written here, since the
+block is freed before the loop ends.  `FieldDrops` runs
 the rule only on a `fieldFresh` field (the worklist condition), so it never reads the count of a
 block whose header holds a link; `LinkedFieldDrop` is the rule with the links, and
 `LinkedFieldDrop.simulate` proves the two agree.
@@ -186,9 +191,12 @@ inductive FieldDrop (memory : Memory.State) (todo : List Block) :
       (notAbove : ¬ 1 < rc)
       (notOne : rc ≠ 1)
       (live : RcModel.LEAN_RC_STICKY_DROP.toUInt32 < rc.toUInt32)
+      (notLast : rc ≠ -1)
       (store : memory.store .int32 block 0 (.int (rc + 1).toUInt32) = some later) :
-      FieldDrop memory todo (.pointer block Offset.zero) later
-        (if rc = -1 then block :: todo else todo)
+      FieldDrop memory todo (.pointer block Offset.zero) later todo
+  | threadedLast {block : Block}
+      (count : DecRef.CountAt memory block Offset.zero (-1)) :
+      FieldDrop memory todo (.pointer block Offset.zero) memory (block :: todo)
 
 /--
 The old statement of the constructor `FieldDrop.shared`, with the hypothesis `1 < rc`
@@ -244,8 +252,8 @@ theorem FieldDrop.agreesAt {block : Block} {memory later : Memory.State}
     {todo laterTodo : List Block} {field : Value} (fresh : fieldFresh block todo field = true)
     (drop : FieldDrop memory todo field later laterTodo) : memory.AgreesAt later block := by
   cases drop with
-  | scalar | last | neverFreed => exact Memory.State.AgreesAt.refl _ _
-  | shared _ _ store | threaded _ _ _ _ store =>
+  | scalar | last | neverFreed | threadedLast => exact Memory.State.AgreesAt.refl _ _
+  | shared _ _ store | threaded _ _ _ _ _ store =>
       exact Memory.State.store_agreesAt_of_ne (fieldFresh_pointer.mp fresh).1.symm store
 
 /-- The drops of the words of `block` keep its contents and permissions. -/
@@ -268,8 +276,8 @@ block is freed by CompCert's `free` (`Memory.State.mallocFree`, `extcall_free_se
 size word at byte `-8` that `malloc` stored, below the header, which the `set_next` links do not
 write.  Big numbers are released by `MpzRelease`, closures by `ClosureRelease`, strings and
 scalar arrays by `ScalarRelease`, arrays by `ArrayRelease` and thunks and references by
-`CellRelease`; objects of the other kinds (tasks, promises at tag 244, external objects) have no
-rule.
+`CellRelease`, and external objects of a plain class by `ScalarRelease`; objects of the other kinds
+(tasks, promises at tag 244, external objects of other classes) have no rule.
 -/
 inductive ConstructorRelease (memory : Memory.State) (block : Block) (todo : List Block) :
     Memory.State → List Block → Prop
@@ -307,8 +315,27 @@ inductive MpzRelease (memory : Memory.State) (block : Block) : Memory.State → 
       MpzRelease memory block finalMemory
 
 /--
-`SizedBlock kind memory block`: the size that `lean_del_core` of Lean 4.37 `object.cpp` passes to
-`mi_free_size` when it frees an object of the special kind `kind` at `block` can be read from the
+The word `m_class` at byte 8 of an external object of the class `cls` (`lean_external_object`,
+`lean.h:361-364`): a pointer to the record that `lean_register_external_class`
+(`object.cpp:2965`) allocated for the class. No generated code reads the record.
+-/
+def classWord (cls : Nat) : Value :=
+  .pointer (FrontendHelpers.positiveAdvance .one cls) Offset.zero
+
+/-- The class that a word `m_class` names, 0 for a word that names none. -/
+def classOf : Value → Nat
+  | .pointer block _ => block.toNat - 1
+  | _ => 0
+
+/-- A class word names its class. -/
+theorem classOf_classWord (cls : Nat) : classOf (classWord cls) = cls := by
+  simp only [classOf, classWord, FrontendHelpers.positiveAdvance_toNat, Clight.Positive.toNat]
+  omega
+
+/--
+`SizedBlock kind memory block`: what `lean_del_core` of Lean 4.37 `object.cpp` reads to free an
+object of the special kind `kind` at `block`. For a string, an array and a scalar array it is the
+size that the C passes to `mi_free_size`: it can be read from the
 block, and it is the size of the block, the word at byte `-8` that `malloc` stored. The C computes
 the size in the 64-bit arithmetic of `size_t`:
 
@@ -320,9 +347,14 @@ the size in the 64-bit arithmetic of `size_t`:
   its top bit.
 
 The capacity is the 64-bit word at byte 16 of the block. A block of 16 bytes has no such word, and
-the C would read behind its end: the condition excludes it. It asks nothing of an object of another
-kind: `mi_free_size` gets the size of a closure from `m_num_fixed`, which `ClosureRelease` reads,
-and the other kinds are freed by `mi_free`, which takes no size.
+the C would read behind its end: the condition excludes it.
+
+For an external object it is the class: the C calls `m_class->m_finalize(m_data)`, so the word at
+byte 8 names a plain class (`PlainClass`), whose finalizer touches no block of the memory.
+
+It asks nothing of an object of another kind: `mi_free_size` gets the size of a closure from
+`m_num_fixed`, which `ClosureRelease` reads, and the other kinds are freed by `mi_free`, which takes
+no size.
 -/
 def SizedBlock (kind : SpecialTag) (memory : Memory.State) (block : Block) : Prop :=
   match kind with
@@ -336,10 +368,12 @@ def SizedBlock (kind : SpecialTag) (memory : Memory.State) (block : Block) : Pro
         memory.load .int64 block 16 = some (.long capacity) ∧
           memory.load .int64 block (-8) =
             some (.long (24 + (other &&& 0x7f).toUInt64 * capacity))
+  | .external => ∃ cls, PlainClass cls ∧ memory.load .int64 block 8 = some (classWord cls)
   | _ => True
 
-/-- `SizedBlock` reads the size word, the capacity word of a string, an array or a scalar array, and
-the field `m_other` of a scalar array, so it holds in every memory that keeps these reads. -/
+/-- `SizedBlock` reads the size word, the capacity word of a string, an array or a scalar array, the
+field `m_other` of a scalar array and the class word of an external object, so it holds in every
+memory that keeps these reads. -/
 theorem SizedBlock.of_eq {kind : SpecialTag} {memory later : Memory.State} {block : Block}
     (other : kind = .scalarArray → ∀ bits : UInt32,
       Memory.dereference ProjectionHeaderClight.signedIntType memory block
@@ -348,9 +382,13 @@ theorem SizedBlock.of_eq {kind : SpecialTag} {memory later : Memory.State} {bloc
           Layout.packedHeaderOffset (.bits .i32 .unsigned 16 8) (.int bits))
     (capacity : kind = .string ∨ kind = .array ∨ kind = .scalarArray →
       later.load .int64 block 16 = memory.load .int64 block 16)
+    (cls : kind = .external → later.load .int64 block 8 = memory.load .int64 block 8)
     (size : later.load .int64 block (-8) = memory.load .int64 block (-8))
     (sized : SizedBlock kind memory block) : SizedBlock kind later block := by
   cases kind with
+  | external =>
+      obtain ⟨name, plain, read⟩ := sized
+      exact ⟨name, plain, (cls rfl).trans read⟩
   | string | array =>
       obtain ⟨words, capacityRead, sizeRead⟩ := sized
       exact ⟨words, (capacity (by simp)).trans capacityRead, size.trans sizeRead⟩
@@ -368,7 +406,8 @@ theorem SizedBlock.of_agreesAt {kind : SpecialTag} {memory later : Memory.State}
     (fun _ _ read => by
       unfold Memory.dereference at read ⊢
       rwa [← agreement.dereferenceLocation])
-    (fun _ => (agreement.load _ _).symm) (agreement.load _ _).symm
+    (fun _ => (agreement.load _ _).symm) (fun _ => (agreement.load _ _).symm)
+    (agreement.load _ _).symm
 
 /--
 `lean_del_core` of Lean 4.37 `object.cpp` on a string (`m_tag` is `LeanString`, 249,
@@ -377,11 +416,15 @@ theorem SizedBlock.of_agreesAt {kind : SpecialTag} {memory later : Memory.State}
 `lean_del_core_other`, whose jump table entries for them (`lean_del_core_other.s:a73c-a744` for a
 string, `a856-a866` for a scalar array) compute the size of the block from its capacity word
 (`sized`) and call `mi_free_size` on the block (`a8d3`), and return the worklist unchanged (such an
-object names no object). The rule frees the block by CompCert's `free` (`Memory.State.mallocFree`).
+object names no object). An external object (`m_tag` is `LeanExternal`, 254,
+`SpecialTag.encode .external`) of a plain class (`sized`) is the same: `object.cpp:426-429` calls the
+finalizer of the class, which closes a C object outside the Clight memory and touches no block of it
+(`PlainClass`), and then `lean_free_small_object` on the block. The rule frees the block by
+CompCert's `free` (`Memory.State.mallocFree`).
 -/
 inductive ScalarRelease (memory : Memory.State) (block : Block) : Memory.State → Prop
   | intro {kind : SpecialTag} {finalMemory : Memory.State}
-      (scalarKind : kind = .string ∨ kind = .scalarArray)
+      (scalarKind : kind = .string ∨ kind = .scalarArray ∨ kind = .external)
       (tagRead :
         Memory.dereference ProjectionHeaderClight.signedIntType memory block
           Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8)
@@ -1031,19 +1074,73 @@ theorem FieldDrop.decRef {memory later : Memory.State} {todo laterTodo : List Bl
         decide
       · simp only [RcModel.decRef, RcModel.decRefCold_eq, GT.gt, notAbove, bne_iff_ne, ne_eq,
           zero, notOne, frozen, not_false_eq_true, ↓reduceIte]
-  | threaded read notAbove notOne live store =>
+  | threaded read notAbove notOne live notLast store =>
       cases DecRef.CountAt.unique count read
-      by_cases minus : rc = -1
-      · subst minus
-        exact .inl ⟨RcModel.decRef_neg_one, ite_eq_left rfl⟩
-      · have zero : rc ≠ 0 := by
+      have zero : rc ≠ 0 := by
+        rintro rfl
+        exact absurd live (by decide)
+      have notFrozen : ¬ rc.toUInt32 ≤ RcModel.LEAN_RC_STICKY_DROP.toUInt32 :=
+        fun frozen => absurd live (UInt32.not_lt.mpr frozen)
+      refine .inr ⟨rc + 1, ?_, rfl, DecRef.CountAt.of_store store⟩
+      simp only [RcModel.decRef, RcModel.decRefCold_eq, GT.gt, notAbove, bne_iff_ne, ne_eq,
+        zero, notOne, notFrozen, notLast, not_false_eq_true, ↓reduceIte]
+  | threadedLast read =>
+      cases DecRef.CountAt.unique count read
+      exact .inl ⟨RcModel.decRef_neg_one, rfl⟩
+
+/-- `dec` on the last reference to an object, single-threaded (count `1`) or thread-shared (count
+`-1`), pushes its block. -/
+theorem FieldDrop.of_last {memory : Memory.State} {todo : List Block} {block : Block} {rc : Int32}
+    (count : DecRef.CountAt memory block Offset.zero rc) (last : rc = 1 ∨ rc = -1) :
+    FieldDrop memory todo (.pointer block Offset.zero) memory (block :: todo) := by
+  rcases last with rfl | rfl
+  · exact .last count
+  · exact .threadedLast count
+
+/-- `dec` on an object with a count `rc` that a drop keeps (`RcModel.decRef rc = some rc'`) pushes
+nothing: it writes `rc'` into the count, or nothing when `rc' = rc`. -/
+theorem FieldDrop.of_decRef {memory later : Memory.State} {todo : List Block} {block : Block}
+    {rc rc' : Int32} (count : DecRef.CountAt memory block Offset.zero rc)
+    (dropped : RcModel.decRef rc = some rc')
+    (effect :
+      (rc' = rc ∧ later = memory) ∨
+        (rc' ≠ rc ∧ memory.store .int32 block 0 (.int rc'.toUInt32) = some later)) :
+    FieldDrop memory todo (.pointer block Offset.zero) later todo := by
+  by_cases above : 1 < rc
+  · rw [RcModel.decRef_of_one_lt above, Option.some.injEq] at dropped
+    subst dropped
+    rcases effect with ⟨same, -⟩ | ⟨-, stored⟩
+    · have values := congrArg Int32.toInt same
+      rw [RcModel.toInt_sub_one above] at values
+      omega
+    · exact .shared_of_lt count above stored
+  · by_cases one : rc = 1
+    · subst one
+      cases RcModel.decRef_one.symm.trans dropped
+    · by_cases frozen : rc.toUInt32 ≤ RcModel.LEAN_RC_STICKY_DROP.toUInt32
+      · have kept : RcModel.decRef rc = some rc := by
+          by_cases zero : rc = 0
+          · subst zero
+            decide
+          · simp only [RcModel.decRef, RcModel.decRefCold_eq, GT.gt, above, bne_iff_ne, ne_eq,
+              zero, one, frozen, not_false_eq_true, ↓reduceIte]
+        rcases effect with ⟨-, rfl⟩ | ⟨different, -⟩
+        · exact .neverFreed count above one frozen
+        · exact absurd (Option.some.inj (dropped.symm.trans kept)) different
+      · have live := UInt32.not_le.mp frozen
+        have zero : rc ≠ 0 := by
           rintro rfl
           exact absurd live (by decide)
-        have notFrozen : ¬ rc.toUInt32 ≤ RcModel.LEAN_RC_STICKY_DROP.toUInt32 :=
-          fun frozen => absurd live (UInt32.not_lt.mpr frozen)
-        refine .inr ⟨rc + 1, ?_, ite_eq_right minus, DecRef.CountAt.of_store store⟩
-        simp only [RcModel.decRef, RcModel.decRefCold_eq, GT.gt, notAbove, bne_iff_ne, ne_eq,
-          zero, notOne, notFrozen, minus, not_false_eq_true, ↓reduceIte]
+        have minus : rc ≠ -1 := by
+          rintro rfl
+          cases RcModel.decRef_neg_one.symm.trans dropped
+        have next : RcModel.decRef rc = some (rc + 1) := by
+          simp only [RcModel.decRef, RcModel.decRefCold_eq, GT.gt, above, bne_iff_ne, ne_eq,
+            zero, one, frozen, minus, not_false_eq_true, ↓reduceIte]
+        obtain rfl := Option.some.inj (dropped.symm.trans next)
+        rcases effect with ⟨same, -⟩ | ⟨-, stored⟩
+        · exact absurd (Int32.add_eq_left.mp same) (by decide)
+        · exact .threaded count above one live minus stored
 
 /-! ## An executable form of the cold release
 
@@ -1082,9 +1179,10 @@ def fieldDrop? (memory : Memory.State) (todo : List Block) :
                 (later, todo)
             else if rc = 1 then some (memory, block :: todo)
             else if rc.toUInt32 ≤ RcModel.LEAN_RC_STICKY_DROP.toUInt32 then some (memory, todo)
+            else if rc = -1 then some (memory, block :: todo)
             else
               (memory.store .int32 block 0 (.int (rc + 1).toUInt32)).map fun later =>
-                (later, if rc = -1 then block :: todo else todo)
+                (later, todo)
       else none
   | _ => none
 
@@ -1129,12 +1227,18 @@ theorem fieldDrop?_sound {memory later : Memory.State} {todo laterTodo : List Bl
               cases run
               exact .neverFreed count notAbove notOne frozen
             · rename_i live
-              cases stored : memory.store .int32 block 0 (.int (rc + 1).toUInt32) with
-              | none => rw [stored] at run; cases run
-              | some stored' =>
-                  rw [stored] at run
-                  cases run
-                  exact .threaded count notAbove notOne (UInt32.not_le.mp live) stored
+              split at run
+              · rename_i last
+                subst last
+                cases run
+                exact .threadedLast count
+              · rename_i notLast
+                cases stored : memory.store .int32 block 0 (.int (rc + 1).toUInt32) with
+                | none => rw [stored] at run; cases run
+                | some stored' =>
+                    rw [stored] at run
+                    cases run
+                    exact .threaded count notAbove notOne (UInt32.not_le.mp live) notLast stored
     · cases run
   · cases run
 

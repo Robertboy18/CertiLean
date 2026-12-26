@@ -264,10 +264,11 @@ the declarations, the context of the module, the input of `f` and `optional step
 optional work `action` until the verdict is complete and audited: it then runs, outside the local
 context of `finish`, with the claims it adds audited alone (`Assumed.audited`), and every error of it
 but an interrupt restores the environment and the costs so far, and is the reason of the step
-`step`. -/
+`step`. With `words` the inputs of the route are in the program of the C file and
+`lean_uint64_to_nat` (`Module.Context.words?`). -/
 def checkMembers (f ns : Name) (phase : String) (e : Evaluation) (members : List Nat)
     (finish : Module.Hooks → (String → TermElabM Unit → TermElabM Unit) → Module.Context → Expr →
-      TermElabM Unit) :
+      TermElabM Unit) (words : Bool := false) :
     DecisionM (Array Name × Array (String × Nat) × Array StepCost) := do
   let some i := members.head? | reject "S (selection)" s!"no definition of {f}"
   let spent ← IO.mkRef (0, #[])
@@ -294,11 +295,17 @@ def checkMembers (f ns : Name) (phase : String) (e : Evaluation) (members : List
         return kernel.heartbeats }
     let optional (step : String) (action : TermElabM Unit) : TermElabM Unit :=
       deferred.modify (·.push (step, action))
-    let definitions := mkApp (mkConst ``Evaluation.definitions) ctx.evaluationE
-    let lt ← mkDecideProof (← mkLt (mkRawNatLit i) (← mkAppM ``List.length #[definitions]))
-    hooks.addDefinition (ns ++ `input) (mkConst ``Closing.Input)
-      (mkAppN (mkConst ``Closing.Input.ofChecks)
-        #[ctx.recordE, ctx.evaluationE, mkConst ``Bool.true, ctx.validE, ctx.checksE, mkRawNatLit i, lt])
+    let ctx ← if words then do
+        let check (evaluation : Expr) := mkApp (mkConst ``Closing.wordsCheck) evaluation
+        discard <| hooks.addTheorem (ns ++ `words)
+          (← mkEq (check ctx.evaluationE) (mkConst ``Bool.true))
+          (mkApp4 (mkConst ``Closing.wordsCheck_of_evaluation_eq) ctx.evaluationE bits bitsEq
+            RunCheck.trueRefl)
+          s!"The C file of the recording of `{f}` has nothing else at the names of \
+            `lean_uint64_to_nat` and `lean_big_uint64_to_nat` of `lean.h` (`Closing.wordEntries`)."
+        pure { ctx with words? := some (mkConst (ns ++ `words)) }
+      else pure ctx
+    hooks.addDefinition (ns ++ `input) (mkConst ``Closing.Input) (← ctx.routeInput i)
       s!"Checked entry of {f}."
     let input := mkConst (ns ++ `input)
     for (suffix, proj) in [(`program, ``Closing.Input.program), (`function, ``Closing.Input.function),
@@ -323,7 +330,7 @@ def checkMembers (f ns : Name) (phase : String) (e : Evaluation) (members : List
     | .ok (_, used) =>
       axioms := axioms ++ used.filter (!axioms.contains ·)
       -- The hooks pushed the checks of the theorems; the rest is the elaboration and the audit.
-      let whole ← StepCost.since mark s!"{step}, elaboration and audit" []
+      let whole ← StepCost.since mark (step ++ StepCost.addedMark) []
       let checks := StepCost.total ((← spent.get).2.extract costs.2.size)
       let rest := { whole with
         milliseconds := whole.milliseconds - checks.milliseconds
@@ -331,7 +338,7 @@ def checkMembers (f ns : Name) (phase : String) (e : Evaluation) (members : List
       spent.modify fun (nodes, costs) => (nodes, costs.push rest)
     | .error reason =>
       spent.set costs; names.set added; beats.set kernel
-      let cost ← StepCost.since mark s!"{step}, not added: {reason}" []
+      let cost ← StepCost.since mark (step ++ StepCost.notAddedMark ++ reason) []
       spent.modify fun (nodes, costs) => (nodes, costs.push cost)
   return (axioms, ← beats.get, (← spent.get).2)
 

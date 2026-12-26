@@ -30,8 +30,8 @@ the recorded impure body, as in `CertiLeanTest.Heap.CoveredJoinsCheck`, with the
 certify takes `start`, `startSeven` and `walk` by the covered route with reset blocks
 (`CoveredJoinsRoute`): `f.certified.refines` is `CoveredJoinsEntryRefines` at budget 1 and the
 layouts of `Table` at `t`, from `Closing.Input.coveredJoinsEntryRefines`, which holds for every
-program; these three declarations are examples of it. `startFar` and `afterSize` stay rejected there.
-The counted route, one of the last passes, certifies `afterSize`.
+program; these three declarations are examples of it. `startFar` and `afterSize` stay rejected
+there. The counted route, one of the last passes, certifies both.
 -/
 
 open Lean Lean.Compiler.LCNF
@@ -131,7 +131,7 @@ example : CoveredJoinsEntryRefines
   walk.certified.refines
 
 -- `startFar`: the literal `UInt32.size` is not below `UInt32.size`, so `resetLets` stops at it and
--- the reset block is rejected; the other routes do not read reset blocks.
+-- the reset block is rejected. The counted route takes it.
 /--
 error: certilean: S (selection): callee: the validator route takes the bodies of the fragment
 casesLine after increments, field projections, UInt32 unboxes, partial applications and
@@ -140,7 +140,12 @@ constructors: join point resetjp.3 is not a let, a cases block on a byte or a re
 unreachable
 -/
 #guard_msgs (drop warning, all, whitespace := lax) in
+certilean_before_passes startFar
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean startFar
+example := (startFar.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 -- `afterSize`: the reset block's body computes `t.size + 1` before the reuse join point, and
 -- `resetLets` takes no addition. The counted route takes it.

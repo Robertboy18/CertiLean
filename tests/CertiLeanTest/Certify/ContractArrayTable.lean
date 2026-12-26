@@ -13,7 +13,7 @@ import CertiLeanTest.Certify.EarlierDecision
 
 The contract route at the reads of the `Array` table (`EndToEnd.ArrayContractCallRefines`) takes
 a body whose holes call operations of the table and functions of the contract registry: the
-comparisons, and the `ofNat`, `ofInt` and `ofBitVec` conversions (`Contract.callsRegistry`), and
+comparisons, and the `ofNat` and `ofInt` conversions (`Contract.callsRegistry`), and
 whose other calls are functions of `lean.h` with a header row, which its search takes as call
 targets (`Verdict.contractArrayOr` at the pass `Verdict.Last.arrays`, after the decision before
 the last passes rejects the body). These are examples of the route, whose theorem holds for
@@ -85,8 +85,8 @@ certilean_before_passes forcedPlus
 #guard_msgs (drop warning, all) in
 certilean forcedPlus
 example := (forcedPlus.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := false, scalars := false, arrays := true }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 end CertiLeanTest.Certify.ContractArrayTable

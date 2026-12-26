@@ -121,7 +121,7 @@ theorem GroundValueInitialWorld.routeTie {declarations : List (Lean.Compiler.LCN
     { mpz := ⟨.refl _, fun _ _ _ _ found payload => by
         obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> cases payload⟩
       released := fun _ => .of_releasedHeap (fun _ _ found => by
-        obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact .inl rfl) _ _
+        obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact .of_count?_eq_none rfl) _ _
       scalarHeaders := fun _ => world.payloadHeaders _
       closureHeap := fun _ => ready.2.2
       others := fun _ source object found other valid => by
@@ -164,6 +164,10 @@ theorem GroundValueInitialWorld.routeTie {declarations : List (Lean.Compiler.LCN
       stringAreas := fun _ _ _ _ found counted => by
         obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact absurd rfl (counted rfl)
       arrayWrites := fun _ _ _ found _ => by
+        obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact nofun
+      externals := fun _ _ _ found _ => by
+        obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact nofun
+      cellWrites := fun _ _ _ found _ => by
         obtain ⟨_, _, ⟨_, rfl⟩ | ⟨_, _, rfl⟩⟩ := held found <;> exact nofun }
 
 /-- **The tie is kept along reached memories.** When each world, source state and memory of
@@ -225,7 +229,7 @@ theorem ReachedFrom.routeTie
         RouteTie.keepsAllocation framed.headed relation rfl allocation.extend_extends
           preservation.frontierMonotone
           (fun _ _ found => preservation.agrees _ (relation.heapBlockValid found))
-          { released := fun _ => .inr (.inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩⟩)
+          { released := fun _ => .of_cascades (.inl ⟨_, _, _, rfl⟩)
             scalarHeap := nofun } tied⟩
   | setScalar reached step tied =>
       obtain ⟨ghost, entry, framed, tied⟩ := tied

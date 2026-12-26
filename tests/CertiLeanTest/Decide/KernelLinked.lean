@@ -8,7 +8,7 @@ import CertiLean.Tactic.Decide
 import CertiLeanTest.Decide.LinkedCallees
 
 /-!
-# Tests for `certified_decide` (kernel mode) with functions of another module
+# Tests for `certified_decide` (the root route) with functions of another module
 
 The goals of this file call the `@[noinline]` functions of `CertiLeanTest.Decide.LinkedCallees`,
 another module, which the C file of their roots declares as external functions.
@@ -23,7 +23,7 @@ whose root calls `flipAfter._redArg`, an auxiliary declaration that is not a con
 module route with the theorem `root.certified.callee.flipAfter._redArg.ready`. The goals with
 fixed-width integer literals, `¬isListedCode 209 = true` and `logTwo 8 = 3`, are proved on the run
 route, from the total correctness claim of their decision function and the checked run
-`root.certified.run`; the others on the kernel route, with the observation `root.observed`. Each
+`root.certified.run`; the others on the root route, with the observation `root.observed`. Each
 proof has the axioms `propext`, `Classical.choice` and `Quot.sound` only.
 
 The root of `twice flip true = true` calls the specialization `twice._at_.….flipFlip.spec_0`, an
@@ -129,7 +129,7 @@ info: 'CertiLean.Tactic.DecideTests.Linked.spec_fact' depends on axioms: [propex
 
 -- The total correctness claims of the roots are on the call route, with the `Computes` theorem of each
 -- linked function. The goals with fixed-width literals are proved by the run route (the claim of
--- the decision function and the checked run `root.certified.run`), the others by the kernel route
+-- the decision function and the checked run `root.certified.run`), the others by the root route
 -- (the claim of the root and the observation `root.observed`).
 run_meta do
   let cases : List (Name × List Name × Bool) :=
@@ -144,9 +144,9 @@ run_meta do
       unless info.value.getUsedConstants.contains used do
         throwError "the proof of {fact} does not use {used}"
     let .thmInfo total ← getConstInfo (root ++ `certified ++ `total)
-      | throwError "no level-3 claim of the root of {fact}"
+      | throwError "no total correctness claim of the root of {fact}"
     unless total.value.getUsedConstants.contains (root ++ `certified ++ `computes) do
-      throwError "the level-3 claim of the root of {fact} is not on the call route"
+      throwError "the total correctness claim of the root of {fact} is not on the call route"
     for callee in callees do
       let computes := root ++ `certified ++ `callee ++ callee ++ `computes
       unless (← getConstInfo computes) matches .thmInfo _ do
@@ -157,18 +157,22 @@ run_meta do
 run_meta do
   let root := ``redArg_fact ++ `certified_decide_1_1
   let .thmInfo total ← getConstInfo (root ++ `certified ++ `total)
-    | throwError "no level-3 claim of the root of {``redArg_fact}"
+    | throwError "no total correctness claim of the root of {``redArg_fact}"
   for used in [root ++ `certified ++ `ready,
       root ++ `certified ++ `callee ++ ``flipAfter ++ `_redArg ++ `ready] do
     unless total.value.getUsedConstants.contains used do
-      throwError "the level-3 claim of the root of {``redArg_fact} does not use {used}"
+      throwError "the total correctness claim of the root of {``redArg_fact} does not use {used}"
 
 /-- the body of CertiLean.Tactic.DecideTests.Linked.mixTwo has a call of lean_uint64_mix_hash -/
 #guard_msgs (substring := true) in
 example : mixTwo 1 = 3 := by certified_decide
 
 -- The compiled function returns this value; in Lean, `mixHash` has no equation.
-/-- closed replay of the root: certified_decide: incomplete source proof -/
+/--
+closed replay of the root: certified_decide: no rule applies
+  direct check: stopped at `mixHash`, an opaque constant
+  symbolic evaluation: stopped at `mixHash`, an opaque constant
+-/
 #guard_msgs (substring := true) in
 example : mixTwo 1 = 3904241366544532200 := by certified_decide
 
@@ -217,7 +221,7 @@ run_meta do
           throwError "{claim} is not on the closure route: it does not use {used}"
 
 /--
-error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests.Linked._example.certified_decide_1 returns false (the kernel checks its level-3 claim for the constant false)
+error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests.Linked._example.certified_decide_1 returns false (the kernel checks the total correctness claim for the constant false)
 -/
 #guard_msgs in
 example : isEven 3 = true := by certified_decide
@@ -247,7 +251,7 @@ run_meta do
           throwError "{claim} is not a replay claim: it does not use {used}"
 
 /--
-error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests.Linked._example.certified_decide_1 returns false
+error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests.Linked._example.certified_decide_1 returns false (the kernel checks the total correctness claim for the constant false)
 -/
 #guard_msgs in
 example : (flipTwice true && [1, 2, 3].all (· < 2)) = true := by certified_decide

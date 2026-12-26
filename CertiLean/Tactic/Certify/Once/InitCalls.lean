@@ -451,7 +451,7 @@ def Once.addInitialClosedClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
     addTheorem (ns ++ `refines_initial_closed) (← Core.betaReduce statement)
       (mkAppN (mkConst (ns ++ `refines_initial)) arguments) (Once.refinesClosedDoc ns f reads)
   attemptOr (withTheReader Core.Context bounded attempt) fun e => do
-    trace[CertiLean.kernel] "no {ns ++ `refines_initial_closed}: {e.toMessageData}"
+    claimFails (ns ++ `refines_initial_closed) e
     return {}
 
 /-- Whether the input `inputE` is evaluated with the inline-closure header

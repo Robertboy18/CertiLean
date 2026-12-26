@@ -24,6 +24,9 @@ for a given number of entries. The index functions:
 * `Name.index`, the UTF-8 bytes of the string components and the numeric components of a name
   folded into one number.
 
+The tree operations and `Name.index` are written with recursors, for a kernel evaluation, and compiled code runs the
+structural forms to which `insert_eq`, `bucket_eq` and `Name.index_eq` prove them equal.
+
 * `KeyTrie.lookup_bucket_ofList`: for every key type with a lawful boolean equality, every index
   function, every depth and every list, `List.lookup` of a key in its bucket is `List.lookup` in
   the whole list. The entries of a bucket keep their order in the list, so the first match is the
@@ -41,12 +44,34 @@ def FVarId.index (fvarId : FVarId) : Nat :=
   | .num _ k => k
   | _ => 0
 
-/-- The components of a name folded into one number from the root: a string component by its UTF-8
-bytes, `31 * n + b` for each byte `b`, a numeric component `k` as `31 * n + k`. -/
-def Name.index : Name → Nat
+/-- The components of a name folded into one number from the root: a string component by its UTF-8 bytes, from the last to
+the first, `31 * n + b` for each byte `b`, a numeric component `k` as `31 * n + k`. It is written with recursors and with
+`Nat.add` and `Nat.mul`, which the kernel computes on literals: an evaluation takes one recursor step for each component
+and each byte. -/
+noncomputable def Name.index : Name → Nat :=
+  Name.rec (motive := fun _ => Nat) 0
+    (fun _ s parent => List.rec (motive := fun _ => Nat) parent (fun b _ n => Nat.add (Nat.mul 31 n) b.toNat) (Utf8.bytes s))
+    (fun _ k parent => Nat.add (Nat.mul 31 parent) k)
+
+/-- `Name.index` by structural recursion: the form that compiled code runs (`Name.index_eq`). -/
+def Name.indexCompiled : Name → Nat
   | .anonymous => 0
-  | .str parent s => (Utf8.bytes s).foldl (fun n b => 31 * n + b.toNat) (Name.index parent)
-  | .num parent k => 31 * Name.index parent + k
+  | .str parent s => (Utf8.bytes s).foldr (fun b n => 31 * n + b.toNat) (Name.indexCompiled parent)
+  | .num parent k => 31 * Name.indexCompiled parent + k
+
+/-- Compiled code computes `Name.index` by `Name.indexCompiled`. -/
+@[csimp]
+theorem Name.index_eq : Name.index = Name.indexCompiled := by
+  funext name
+  induction name with
+  | anonymous => rfl
+  | str parent s same =>
+      rw [Name.indexCompiled, ← same]
+      show List.rec (motive := fun _ => Nat) (Name.index parent) (fun b _ n => Nat.add (Nat.mul 31 n) b.toNat) (Utf8.bytes s) = _
+      induction Utf8.bytes s with
+      | nil => rfl
+      | cons b rest inner => exact congrArg (fun n => 31 * n + b.toNat) inner
+  | num parent k same => exact congrArg (fun n => 31 * n + k) same
 
 /-- A binary tree whose leaves are association lists keyed by `κ`. -/
 inductive KeyTrie (κ α : Type) where
@@ -62,28 +87,90 @@ def empty : Nat → KeyTrie κ α
   | 0 => .leaf []
   | depth + 1 => .node (empty depth) (empty depth)
 
-/-- The depth of a tree for `count` entries: one level per binary digit of `count` beyond the
-third (`Nat.log2`, which the kernel computes on literals), and one leaf below eight entries. When
-the indices of the keys spread evenly over their low bits, a leaf holds four to eight entries on
-average at every count from four on; below four the one leaf holds them all, and keys whose
-indices agree in their low bits share a leaf at every depth. The depth is an empirical heuristic: one
-more level cost about as much in the kernel as a scan of about eight entries of a leaf. The lookup
-theorems hold at every depth. -/
+/-- The depth of a tree for `count` entries: one level per binary digit of `count` beyond the first (`Nat.log2`; the
+kernel has no case of its own for it and takes a few recursor steps for each binary digit). When the indices of the keys spread evenly over their low bits, a leaf holds one to two
+entries on average; keys whose indices agree in their low bits share a leaf at every depth. The depth is an empirical
+heuristic: in a kernel evaluation one more level costs a few steps, much less than one more entry of a leaf, and among
+the depths near this one it was the cheapest for lists of 12 to 640 names or free variables that are inserted and looked
+up once each. The lookup theorems hold at every depth. -/
 def depthFor (count : Nat) : Nat :=
-  count.log2 - 2
+  count.log2
 
-/-- Put an entry in front of the leaf reached by the bits of `key`, lowest first (`0` goes to the even
-subtree). -/
-def insert (key : Nat) (entry : κ × α) : KeyTrie κ α → KeyTrie κ α
+/-- Put an entry in front of the leaf reached by the bits of `key`, lowest first (`0` goes to the even subtree). It is
+written with recursors, `Nat.beq`, `Nat.mod` and `Nat.div`, which the kernel computes on literals: a kernel evaluation
+takes two recursor steps for each level. -/
+noncomputable def insert (key : Nat) (entry : κ × α) (trie : KeyTrie κ α) : KeyTrie κ α :=
+  KeyTrie.rec (motive := fun _ => Nat → KeyTrie κ α)
+    (fun entries _ => .leaf (entry :: entries))
+    (fun even odd insertEven insertOdd key => Bool.rec (motive := fun _ => KeyTrie κ α)
+      (.node even (insertOdd (Nat.div key 2))) (.node (insertEven (Nat.div key 2)) odd) (Nat.beq (Nat.mod key 2) 0))
+    trie key
+
+/-- The leaf reached by the bits of `key`, lowest first, written as `insert` is. -/
+noncomputable def bucket (key : Nat) (trie : KeyTrie κ α) : List (κ × α) :=
+  KeyTrie.rec (motive := fun _ => Nat → List (κ × α))
+    (fun entries _ => entries)
+    (fun _ _ bucketEven bucketOdd key => Bool.rec (motive := fun _ => List (κ × α))
+      (bucketOdd (Nat.div key 2)) (bucketEven (Nat.div key 2)) (Nat.beq (Nat.mod key 2) 0))
+    trie key
+
+/-- An insertion into a leaf puts the entry in front of its entries. -/
+theorem insert_leaf (key : Nat) (entry : κ × α) (entries : List (κ × α)) :
+    (leaf entries).insert key entry = .leaf (entry :: entries) :=
+  rfl
+
+/-- An insertion into a node goes on in the subtree of the lowest bit of the key. -/
+theorem insert_node (key : Nat) (entry : κ × α) (even odd : KeyTrie κ α) :
+    (node even odd).insert key entry =
+      if key % 2 = 0 then .node (even.insert (key / 2) entry) odd else .node even (odd.insert (key / 2) entry) := by
+  show Bool.rec (motive := fun _ => KeyTrie κ α) (.node even (odd.insert (key / 2) entry))
+    (.node (even.insert (key / 2) entry) odd) (Nat.beq (key % 2) 0) = _
+  rw [Utf8.natBeq_eq]
+  split
+  · next parity => rw [parity]; rfl
+  · next parity => rw [beq_false_of_ne parity]
+
+/-- The leaf of a key in a leaf holds its entries. -/
+theorem bucket_leaf (key : Nat) (entries : List (κ × α)) : (leaf entries).bucket key = entries :=
+  rfl
+
+/-- The leaf of a key in a node is its leaf in the subtree of the lowest bit of the key. -/
+theorem bucket_node (key : Nat) (even odd : KeyTrie κ α) :
+    (node even odd).bucket key = if key % 2 = 0 then even.bucket (key / 2) else odd.bucket (key / 2) := by
+  show Bool.rec (motive := fun _ => List (κ × α)) (odd.bucket (key / 2)) (even.bucket (key / 2))
+    (Nat.beq (key % 2) 0) = _
+  rw [Utf8.natBeq_eq]
+  split
+  · next parity => rw [parity]; rfl
+  · next parity => rw [beq_false_of_ne parity]
+
+/-- `insert` by structural recursion: the form that compiled code runs (`insert_eq`). -/
+def insertCompiled (key : Nat) (entry : κ × α) : KeyTrie κ α → KeyTrie κ α
   | .leaf entries => .leaf (entry :: entries)
   | .node even odd =>
-    if key % 2 = 0 then .node (insert (key / 2) entry even) odd
-    else .node even (insert (key / 2) entry odd)
+    if key % 2 = 0 then .node (insertCompiled (key / 2) entry even) odd
+    else .node even (insertCompiled (key / 2) entry odd)
 
-/-- The leaf reached by the bits of `key`, lowest first. -/
-def bucket (key : Nat) : KeyTrie κ α → List (κ × α)
+/-- Compiled code inserts by `insertCompiled`. -/
+@[csimp]
+theorem insert_eq : @insert = @insertCompiled := by
+  funext κ α key entry trie
+  induction trie generalizing key with
+  | leaf entries => rfl
+  | node even odd inEven inOdd => rw [insert_node, insertCompiled, inEven, inOdd]
+
+/-- `bucket` by structural recursion: the form that compiled code runs (`bucket_eq`). -/
+def bucketCompiled (key : Nat) : KeyTrie κ α → List (κ × α)
   | .leaf entries => entries
-  | .node even odd => if key % 2 = 0 then bucket (key / 2) even else bucket (key / 2) odd
+  | .node even odd => if key % 2 = 0 then bucketCompiled (key / 2) even else bucketCompiled (key / 2) odd
+
+/-- Compiled code looks a leaf up by `bucketCompiled`. -/
+@[csimp]
+theorem bucket_eq : @bucket = @bucketCompiled := by
+  funext κ α key trie
+  induction trie generalizing key with
+  | leaf entries => rfl
+  | node even odd inEven inOdd => rw [bucket_node, bucketCompiled, inEven, inOdd]
 
 /-- The entries of a list in the leaves of the tree of the given depth, each at the leaf of the
 `index` of its key, in the order of the list. -/
@@ -95,7 +182,7 @@ theorem bucket_empty (depth key : Nat) : (empty depth : KeyTrie κ α).bucket ke
   induction depth generalizing key with
   | zero => rfl
   | succ depth ih =>
-    unfold empty bucket
+    rw [empty, bucket_node]
     split <;> exact ih _
 
 variable [BEq κ]
@@ -108,7 +195,7 @@ theorem lookup_bucket_insert (k : κ) (entry : κ × α) :
         if k == entry.1 then some entry.2 else (trie.bucket key).lookup k
   | .leaf entries, key, position, _ => by
     obtain ⟨first, value⟩ := entry
-    simp only [insert, bucket, List.lookup]
+    simp only [insert_leaf, bucket_leaf, List.lookup]
     cases k == first <;> rfl
   | .node even odd, key, position, sameKey => by
     have halves : (k == entry.1) = true → position / 2 = key / 2 := fun same => by
@@ -116,7 +203,7 @@ theorem lookup_bucket_insert (k : κ) (entry : κ × α) :
     have sameParity : (k == entry.1) = true → (position % 2 = 0 ↔ key % 2 = 0) := fun same => by
       rw [sameKey same]
     by_cases positionEven : position % 2 = 0 <;> by_cases keyEven : key % 2 = 0 <;>
-      simp only [insert, bucket, positionEven, keyEven, ↓reduceIte]
+      simp only [insert_node, bucket_node, positionEven, keyEven, ↓reduceIte]
     · exact lookup_bucket_insert k entry even (key / 2) (position / 2) halves
     · cases same : k == entry.1
       · rfl

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EmitC.ModuleInitializer
 import CertiLean.EmitC.Resolve
 import CertiLean.Impure.Fuel
 import CertiLean.ToClight.Function
@@ -17,7 +18,9 @@ expression type. This module checks the exact emitted Surface-C translation
 unit and retains a matching callable occurrence for every `.pap` in every
 internalized body.
 
-An internal definition is always usable. A declaration is usable only when
+An internal definition is usable unless it initializes the module
+(`Surface.FunctionDefinition.InitializesModule`), which no partial application does: another file of
+the same module may define this function differently. A declaration is usable only when
 its name is not in `ToClight.definedFunctionNames` of the complete unit (no
 definition of the unit and no function of `ToClight.headerFunctionNames` has
 that name), matching the declaration-shadowing rule of checked Clight lowering.
@@ -51,7 +54,8 @@ inductive SurfaceOccurrence
       (argumentEmission :
         info.argumentTypes =
           .ok (definition.parameters.map (fun parameter =>
-            parameter.type))) :
+            parameter.type)))
+      (ordinary : ¬ definition.InitializesModule) :
       SurfaceOccurrence definitionNames info items
   | external
       {items : List Surface.ExternalItem}
@@ -129,9 +133,14 @@ private def checkSurfaceOccurrenceIn
               definition.parameters.map
                   (fun parameter => parameter.type) =
                 arguments then
-            some (.internal definition (sub _ (by simp)) name_eq
-              (by simpa [result_eq] using resultEmission)
-              (by simpa [arguments_eq] using argumentEmission))
+            if ordinary : definition.InitializesModule then
+              (checkSurfaceOccurrenceIn definitionNames info
+                resultEmission argumentEmission allItems items
+                (fun item' member => sub item' (List.mem_cons_of_mem _ member)))
+            else
+              some (.internal definition (sub _ (by simp)) name_eq
+                (by simpa [result_eq] using resultEmission)
+                (by simpa [arguments_eq] using argumentEmission) ordinary)
           else
             (checkSurfaceOccurrenceIn definitionNames info
               resultEmission argumentEmission allItems items

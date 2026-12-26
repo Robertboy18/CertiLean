@@ -10,16 +10,17 @@ import CertiLeanTest.Certify.Verdict
 /-!
 # The contract module route at the conversions of the registry
 
-A module whose bodies call the `ofNat`, `ofInt` or `ofBitVec` conversions of the contract
+A module whose bodies call the `ofNat` or `ofInt` conversions of the contract
 registry (`Contract.callsRegistry`) and functions of `lean.h` with a header row, but no
 comparison of the registry and no Nat arithmetic, is a candidate of the contract module route
 when the call route at the dispatcher may not take it (`ContractModule.candidate` at `registry`,
 `Verdict.routeFlagsWithRoots` at the pass `Verdict.Last.registry`), after the decision before the
 last passes rejects the body. These are examples of the route, whose theorems hold for every
 input that meets their premises: `plusWord` calls its member `scaled` and `USize.ofNat`,
-`sizeTwice` its member `sizeWord`, `Array.size` and `USize.ofNat` (at the reads of the `Array`
-table), and `bvPlus` its member `bvWord`, whose body calls `UInt32.ofBitVec`. Every other route
-leaves each to the residual at the call of its member.
+and `sizeTwice` its member `sizeWord`, `Array.size` and `USize.ofNat` (at the reads of the `Array`
+table). Every other route leaves each to the residual at the call of its member. `bvPlus` calls its
+member `bvWord`, whose body calls `UInt32.ofBitVec`. This conversion releases its argument with the
+`lean_dec` of the header, so the counted route certifies `bvPlus` before the last passes.
 -/
 
 namespace CertiLeanTest.Certify.ContractModuleConversions
@@ -62,7 +63,7 @@ certilean? sizeTwice
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]
 ---
-info: contract: the contract module route states no total; CertiLeanTest.Certify.ContractModuleConversions.bvPlus.certified.refines holds under the contracts of the registry comparisons
+info: contract: the counted route states no total; CertiLeanTest.Certify.ContractModuleConversions.bvPlus.certified.refines holds under the counts, the contracts of the registry comparisons and of the Nat and the `Int` arithmetic and the tie of the route (`EndToEnd.HeaderRouteModuleCallRefines`, with closed terms `EndToEnd.HeaderRouteTablesModuleCallRefines`, with closures `EndToEnd.HeaderRouteBuiltModuleCallRefines` or `EndToEnd.HeaderRouteClosuresModuleCallRefines`)
 -/
 #guard_msgs (drop warning, all) in
 certilean? bvPlus

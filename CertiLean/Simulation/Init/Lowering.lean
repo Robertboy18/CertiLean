@@ -110,7 +110,7 @@ theorem SelectedOccurrence.nonempty
     exact Or.inr (Or.inl initializationMember)
   obtain ⟨identifier, inputStringTable, loweredFunction, identifier_eq,
       lowering_eq, definitionMember⟩ :=
-    executable.assembled.surfaceAssembledFunction_mem surfaceMember
+    executable.assembled.unitFunction_mem surfaceMember
   exact ⟨{
     initializer
     identifier
@@ -121,7 +121,7 @@ theorem SelectedOccurrence.nonempty
     sections_eq
     identifier_eq
     lowering_eq
-    definitionMember
+    definitionMember := executable.program_eq_unit ▸ definitionMember
   }⟩
 
 /-- The selected module initializer of an executable certificate, chosen from `SelectedOccurrence.nonempty`. -/
@@ -215,7 +215,7 @@ theorem SelectedFlagOccurrence.nonempty
   exact ⟨{
     loweredDefinition
     lowering_eq
-    definitionMember
+    definitionMember := executable.program_eq_unit ▸ definitionMember
   }⟩
 
 /-- The initialization flag occurrence of the selected initializer, chosen from `SelectedFlagOccurrence.nonempty`. -/

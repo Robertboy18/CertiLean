@@ -9,7 +9,7 @@ import CertiLean.EndToEnd.Closing.Shaped.Members
 /-!
 # A member of a shaped module as the input
 
-The closing theorems of `Closing/ShapedMembers.lean` certify the body of the input by the shaped
+The closing theorems of `Closing/Shaped/Members.lean` certify the body of the input by the shaped
 validator over the module of its callees, so the input calls the members but is not one of them.
 A body that calls itself outside tail position, and maybe in tail position too, needs its own
 declaration in the module: its calls of itself are calls of a member, and its self tail calls

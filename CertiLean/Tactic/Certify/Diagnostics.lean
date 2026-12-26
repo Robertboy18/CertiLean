@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.EndToEnd.Certify.Total
+import CertiLean.ToClight.Identifier
 
 /-!
 # Texts and diagnostics of the selection phase
@@ -146,34 +147,12 @@ partial def casesLineRejection (directContext : EmitC.Direct.Context)
           casesLineRejection directContext names alternative.getCode
   | code => some s!"{codeText names code} is not a let, a cases block on a byte or a return"
 
-/-- The bits of `identifier` below its leading one, the most significant first. -/
-def identifierBits (identifier : CompCert.V318.Clight.Positive) (bits : List Bool := []) :
-    List Bool :=
-  match identifier with
-  | .one => bits
-  | .bit0 identifier => identifierBits identifier (false :: bits)
-  | .bit1 identifier => identifierBits identifier (true :: bits)
-
-/--
-The character codes of the groups of 21 bits of `bits`, each group with the lowest bit of its
-code first, as `EmitC.LP64ClightContext.appendIdentifierCharacter` appends them.
--/
-partial def identifierCodes : List Bool → List Nat
-  | [] => []
-  | bits =>
-      (bits.take 21).foldr (fun bit code => 2 * code + if bit then 1 else 0) 0 ::
-        identifierCodes (bits.drop 21)
-
 /--
 The name `name` with `EmitC.LP64ClightContext.sourceIdentifier name = identifier` when
-`identifier` has that form, and the number of `identifier` otherwise.
+`identifier` has that form (`Tactic.Quote.sourceName?`), and the number of `identifier` otherwise.
 -/
 def identifierText (identifier : CompCert.V318.Clight.Positive) : String :=
-  let bits := identifierBits identifier
-  if bits.getLast? == some false && (bits.length - 1) % 21 == 0 then
-    String.ofList ((identifierCodes bits.dropLast).map Char.ofNat)
-  else
-    toString (CompCert.V318.Clight.Positive.toNat identifier)
+  (Tactic.Quote.sourceName? identifier).getD (toString (CompCert.V318.Clight.Positive.toNat identifier))
 
 /-- Which tag condition of `CasesReady` a `cases` block fails in `globals`. -/
 def tagRejection (globals : GlobalInfo) (cases : Cases .impure) : String :=
@@ -488,11 +467,15 @@ def contractCallee? : Code .impure → Option Name
     | _ => none
   | _ => none
 
-/-- Whether a body has a `let` that `contractCallee?` names (a comparison of the contract registry,
-an `ofNat`, `ofInt` or `ofBitVec` extern, or another constant with the C function of one of them),
-in its spine (through count steps and scalar setters) or in an arm of one of its `cases` blocks. -/
+/-- Whether a body has a `let` that `contractCallee?` names, but no `ofBitVec` extern (a comparison of
+the contract registry, an `ofNat` or `ofInt` extern, or another constant with the C function of one of
+them), in its spine (through count steps and scalar setters) or in an arm of one of its `cases`
+blocks. The contract routes ask this for their passes at the conversions. Only the counted route takes a
+call of an `ofBitVec` extern. -/
 partial def callsRegistry : Code .impure → Bool
-  | code@(.let _ next) => (contractCallee? code).isSome || callsRegistry next
+  | code@(.let _ next) =>
+      (contractCallee? code).any
+        (fun name => !Source.Model.ofBitVecNames.contains (Source.canonical name)) || callsRegistry next
   | .cases cases => cases.alts.any fun alternative => callsRegistry alternative.getCode
   | .inc _ _ _ _ next _ | .dec _ _ _ _ _ next _ | .sset _ _ _ _ _ next _ | .uset _ _ _ next _ =>
       callsRegistry next

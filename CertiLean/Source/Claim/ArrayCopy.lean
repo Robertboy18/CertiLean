@@ -17,7 +17,7 @@ runtime also writes the other arrays: it copies the array first and then writes 
 (`lean_ensure_exclusive_array`, lean.h:1153, and `lean_array_push`, object.cpp:2862). And it gives
 up every element that it overwrites or drops (`lean_dec`, lean.h:1169-1202). This file gives the
 source steps of all these calls. Which arrays an operation copies, and with which capacity, is the
-`CopyRule` of its C function (`Contract/ArrayCopy.lean`).
+`CopyRule` of its C function (`Contract/Array/Copy.lean`).
 
 * `TakesElements`: how the copy gets the elements. An array with one reference is freed and its
   elements move into the copy; the elements of any other array get one reference more, and the array

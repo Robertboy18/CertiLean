@@ -27,11 +27,11 @@ and memory:
   their bounds `otherFit` and `fixedFit`, the array size is the 64-bit word at byte 8, a null word
   of a thunk or a reference is not a word that `dec` takes, the free is the function
   `Memory.State.mallocFree`, and no block is two of a constructor, a closure, an array, a thunk or
-  reference, a big number and a string or scalar array (`ConstructorRelease.not_mpz`,
-  `ConstructorRelease.not_closure`, `ClosureRelease.not_mpz`, `ConstructorRelease.not_scalar`,
-  `ClosureRelease.not_scalar`, `MpzRelease.not_scalar`, `ArrayRelease.not_scalar`,
-  `CellRelease.not_scalar`, and for the arrays, thunks and references the tag read of each step: the
-  tags differ);
+  reference, a big number and a string, scalar array or external object
+  (`ConstructorRelease.not_mpz`, `ConstructorRelease.not_closure`, `ClosureRelease.not_mpz`,
+  `ConstructorRelease.not_scalar`, `ClosureRelease.not_scalar`, `MpzRelease.not_scalar`,
+  `ArrayRelease.not_scalar`, `CellRelease.not_scalar`, and for the arrays, thunks and references the
+  tag read of each step: the tags differ);
 * `ColdRelease.functional`: the memory effect of `lean_dec_ref_cold` on a block is unique;
 * `DecRefRuntimeLayer.Release.functional`: the memory effect of `lean_dec_ref` (and of `lean_dec`
   on an object) on a block is unique;
@@ -118,6 +118,8 @@ theorem FieldDrop.functional {memory : Memory.State} {todo : List Block} {field 
       cases DecRef.CountAt.unique count count'; exact absurd (Int32.not_le.mp above) notAbove
     | threaded count' notAbove =>
       cases DecRef.CountAt.unique count count'; exact absurd (Int32.not_le.mp above) notAbove
+    | threadedLast count' =>
+      cases DecRef.CountAt.unique count count'; exact absurd above (by decide)
   | last count =>
     cases h' with
     | shared count' above' =>
@@ -127,6 +129,7 @@ theorem FieldDrop.functional {memory : Memory.State} {todo : List Block} {field 
       cases DecRef.CountAt.unique count count'; exact absurd rfl notOne
     | threaded count' _ notOne =>
       cases DecRef.CountAt.unique count count'; exact absurd rfl notOne
+    | threadedLast count' => exact absurd (DecRef.CountAt.unique count count') (by decide)
   | neverFreed count notAbove notOne frozen =>
     cases h' with
     | shared count' above' =>
@@ -135,16 +138,29 @@ theorem FieldDrop.functional {memory : Memory.State} {todo : List Block} {field 
     | neverFreed => exact ⟨rfl, rfl⟩
     | threaded count' _ _ live =>
       cases DecRef.CountAt.unique count count'; exact absurd frozen (UInt32.not_le.mpr live)
-  | threaded count notAbove notOne live store =>
+    | threadedLast count' =>
+      cases DecRef.CountAt.unique count count'; exact absurd frozen (by decide)
+  | threaded count notAbove notOne live notLast store =>
     cases h' with
     | shared count' above' =>
       cases DecRef.CountAt.unique count count'; exact absurd (Int32.not_le.mp above') notAbove
     | last count' => cases DecRef.CountAt.unique count count'; exact absurd rfl notOne
     | neverFreed count' _ _ frozen =>
       cases DecRef.CountAt.unique count count'; exact absurd frozen (UInt32.not_le.mpr live)
-    | threaded count' _ _ _ store' =>
+    | threaded count' _ _ _ _ store' =>
       cases DecRef.CountAt.unique count count'
       exact ⟨Option.some.inj (store.symm.trans store'), rfl⟩
+    | threadedLast count' => cases DecRef.CountAt.unique count count'; exact absurd rfl notLast
+  | threadedLast count =>
+    cases h' with
+    | shared count' above =>
+      cases DecRef.CountAt.unique count count'; exact absurd above (by decide)
+    | last count' => exact absurd (DecRef.CountAt.unique count count') (by decide)
+    | neverFreed count' _ _ frozen =>
+      cases DecRef.CountAt.unique count count'; exact absurd frozen (by decide)
+    | threaded count' _ _ _ notLast =>
+      cases DecRef.CountAt.unique count count'; exact absurd rfl notLast
+    | threadedLast => exact ⟨rfl, rfl⟩
 
 /-- **The field drops of a constructor are unique.** Two `FieldDrops` runs from the same memory
 and worklist reach the same memory and worklist (a runtime-model fact, no compilation claim). -/
@@ -318,7 +334,7 @@ theorem NullableDrops.functional {block : Block} {words : List Nat}
       obtain ⟨rfl, rfl⟩ := first.functional first'
       exact ih rest'
 
-/-- **`lean_del_core` on a string or a scalar array is unique.** The free is the function
+/-- **`lean_del_core` on an object of `ScalarRelease` is unique.** The free is the function
 `Memory.State.mallocFree` (a runtime-model fact, no compilation claim). -/
 theorem ScalarRelease.functional {memory : Memory.State} {block : Block}
     {finalMemory finalMemory' : Memory.State} (h : ScalarRelease memory block finalMemory)
@@ -329,20 +345,22 @@ theorem ScalarRelease.functional {memory : Memory.State} {block : Block}
   | intro _ _ _ freed' =>
   exact Option.some.inj (freed.symm.trans freed')
 
-/-- The tag that `lean_del_core` reads on a string or a scalar array: 249 or 248. -/
+/-- The tag that `lean_del_core` reads on a string, a scalar array or an external object: 249, 248
+or 254. -/
 theorem ScalarRelease.tag {memory : Memory.State} {block : Block} {finalMemory : Memory.State}
     (h : ScalarRelease memory block finalMemory) :
-    ∃ tag, (tag = 248 ∨ tag = 249) ∧
+    ∃ tag, (tag = 248 ∨ tag = 249 ∨ tag = 254) ∧
       Memory.dereference ProjectionHeaderClight.signedIntType memory block
         Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat tag)) := by
   cases h with
   | intro scalarKind tagRead _ _ =>
-  rcases scalarKind with rfl | rfl
-  · exact ⟨_, .inr rfl, tagRead⟩
+  rcases scalarKind with rfl | rfl | rfl
+  · exact ⟨_, .inr (.inl rfl), tagRead⟩
   · exact ⟨_, .inl rfl, tagRead⟩
+  · exact ⟨_, .inr (.inr rfl), tagRead⟩
 
-/-- A block is not both a constructor and a string or scalar array: the tag read is at most 243
-for one and 248 or 249 for the other. -/
+/-- A block is not both a constructor and an object of `ScalarRelease`: the tag read is at most
+243 for one and 248, 249 or 254 for the other. -/
 theorem ConstructorRelease.not_scalar {memory : Memory.State} {block : Block} {todo : List Block}
     {finalMemory finalMemory' : Memory.State} {laterTodo : List Block}
     (h : ConstructorRelease memory block todo finalMemory laterTodo)
@@ -353,12 +371,12 @@ theorem ConstructorRelease.not_scalar {memory : Memory.State} {block : Block} {t
   unfold Memory.dereference at tagRead tagRead'
   have fit : RuntimeLimits.lean64.maxCtorTag = 243 := rfl
   have same := ofNat_inj_of_lt (Nat.lt_of_le_of_lt tagFit (by rw [fit]; decide))
-    (by rcases scalarKind with rfl | rfl <;> decide)
+    (by rcases scalarKind with rfl | rfl | rfl <;> decide)
     (Value.int.inj (Option.some.inj (tagRead.symm.trans tagRead')))
   omega
 
-/-- A block is not both a closure and a string or scalar array: the tag read is 245 for one and
-248 or 249 for the other. -/
+/-- A block is not both a closure and an object of `ScalarRelease`: the tag read is 245 for one
+and 248, 249 or 254 for the other. -/
 theorem ClosureRelease.not_scalar {memory : Memory.State} {block : Block} {todo : List Block}
     {finalMemory finalMemory' : Memory.State} {laterTodo : List Block}
     (h : ClosureRelease memory block todo finalMemory laterTodo)
@@ -367,13 +385,13 @@ theorem ClosureRelease.not_scalar {memory : Memory.State} {block : Block} {todo 
   | intro tagRead _ _ _ _ =>
   obtain ⟨tag, scalarKind, tagRead'⟩ := h'.tag
   unfold Memory.dereference at tagRead tagRead'
-  have same := ofNat_inj_of_lt (by decide) (by rcases scalarKind with rfl | rfl <;> decide)
+  have same := ofNat_inj_of_lt (by decide) (by rcases scalarKind with rfl | rfl | rfl <;> decide)
     (Value.int.inj (Option.some.inj (tagRead.symm.trans tagRead')))
   simp only [SpecialTag.encode] at same
   omega
 
-/-- A block is not both a big number and a string or scalar array: the tag read is 250 for one
-and 248 or 249 for the other. -/
+/-- A block is not both a big number and an object of `ScalarRelease`: the tag read is 250 for
+one and 248, 249 or 254 for the other. -/
 theorem MpzRelease.not_scalar {memory : Memory.State} {block : Block}
     {finalMemory finalMemory' : Memory.State}
     (h : MpzRelease memory block finalMemory)
@@ -382,13 +400,13 @@ theorem MpzRelease.not_scalar {memory : Memory.State} {block : Block}
   | intro tagRead _ =>
   obtain ⟨tag, scalarKind, tagRead'⟩ := h'.tag
   unfold Memory.dereference at tagRead tagRead'
-  have same := ofNat_inj_of_lt (by decide) (by rcases scalarKind with rfl | rfl <;> decide)
+  have same := ofNat_inj_of_lt (by decide) (by rcases scalarKind with rfl | rfl | rfl <;> decide)
     (Value.int.inj (Option.some.inj (tagRead.symm.trans tagRead')))
   simp only [SpecialTag.encode] at same
   omega
 
-/-- A block is not both an array and a string or scalar array: the tag read is 246 for one and
-248 or 249 for the other. -/
+/-- A block is not both an array and an object of `ScalarRelease`: the tag read is 246 for one
+and 248, 249 or 254 for the other. -/
 theorem ArrayRelease.not_scalar {memory : Memory.State} {block : Block} {todo : List Block}
     {finalMemory finalMemory' : Memory.State} {laterTodo : List Block}
     (h : ArrayRelease memory block todo finalMemory laterTodo)
@@ -397,7 +415,7 @@ theorem ArrayRelease.not_scalar {memory : Memory.State} {block : Block} {todo : 
   | intro tagRead _ _ _ _ =>
   obtain ⟨tag, scalarKind, tagRead'⟩ := h'.tag
   unfold Memory.dereference at tagRead tagRead'
-  have same := ofNat_inj_of_lt (by decide) (by rcases scalarKind with rfl | rfl <;> decide)
+  have same := ofNat_inj_of_lt (by decide) (by rcases scalarKind with rfl | rfl | rfl <;> decide)
     (Value.int.inj (Option.some.inj (tagRead.symm.trans tagRead')))
   simp only [SpecialTag.encode] at same
   omega
@@ -452,8 +470,8 @@ private theorem CellRelease.tag {memory : Memory.State} {block : Block}
   cases h with
   | intro cell tagRead _ _ => exact ⟨_, tagRead, (CellRelease.kinds cell).imp And.left And.left⟩
 
-/-- A block is not both a thunk or reference and a string or scalar array: the tag read is 251 or
-253 for one and 248 or 249 for the other. -/
+/-- A block is not both a thunk or reference and an object of `ScalarRelease`: the tag read is
+251 or 253 for one and 248, 249 or 254 for the other. -/
 theorem CellRelease.not_scalar {memory : Memory.State} {block : Block} {todo : List Block}
     {finalMemory finalMemory' : Memory.State} {laterTodo : List Block}
     (h : CellRelease memory block todo finalMemory laterTodo)

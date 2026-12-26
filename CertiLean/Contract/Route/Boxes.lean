@@ -22,7 +22,7 @@ constructor object with tag `0`, no object field and the number in its scalar ar
 * `ScalarBoxingOutcome.HelperExecution.result`: the helper returns a tagged word, or it allocates
   the box of its argument.
 * `KeepsRouteStep.boxCall`: every tie with the step law of the route survives the call of the
-  helper of any of the seven types. `RouteStep.box` (`RouteNodes`) is the step of the node.
+  helper of any of the seven types. `Route/Nodes.lean` has the step of the node.
 
 All results hold for every program and every runtime with the layer of the box helpers.
 -/

@@ -43,10 +43,12 @@ structure RouteNeeds.Extends (more need : RouteNeeds) : Prop where
   writes : need.writes = true → more.writes = true
   stringWrites : need.stringWrites = true → more.stringWrites = true
   floats : need.floats = true → more.floats = true
+  handles : need.handles = true → more.handles = true
+  cells : need.cells = true → more.cells = true
 
 theorem RouteNeeds.all_extends (need : RouteNeeds) : RouteNeeds.all.Extends need :=
-  ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl,
-    fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl⟩
+  ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl,
+    fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl⟩
 
 /-- An occurrence of a let and its continuation, including join bodies and case arms. -/
 inductive LetIn (d : LetDecl .impure) (rest : Code .impure) : Code .impure → Prop where
@@ -151,6 +153,9 @@ theorem RouteBodyReady.mono
         (next (fun d rest h => cover d rest (.after rfl (chain.letIn h))))
   | boxedCall call header notTail params result value _ next =>
       exact .boxedCall call header notTail params result value (next (cover.next rfl))
+  | memberCall call found internal notTail params variables declared mask result value _ next =>
+      exact .memberCall call found internal notTail params variables declared mask result value
+        (next (cover.next rfl))
   | @letStep env d rest k ready restNotTail notTail value small _ next =>
       have later := next (cover.next rfl)
       by_cases simple : RouteWitness.smallCheck d.value = true
@@ -187,6 +192,8 @@ theorem RouteBodyReady.mono
   | unboxObject allowed ids cert members includes boxing little object shape typed _ next =>
       exact .unboxObject (le.scalars allowed) ids cert members includes boxing little object shape
         typed (next (cover.next rfl))
+  | wordLiteral boundary literals valueShape notSmall small object _ next =>
+      exact .wordLiteral boundary literals valueShape notSmall small object (next (cover.next rfl))
   | scalarProjection allowed projectionIds_eq certificate composites_eq getters littleEndian
       valueShape typed aligned fit _ next =>
       exact .scalarProjection (le.scalars allowed) projectionIds_eq certificate composites_eq getters

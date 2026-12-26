@@ -46,5 +46,5 @@
 <p><code>certified_decide +native</code> uses CompCert4Lean and runs the executable once. It takes that observed exit status as an additional axiom. The ordinary <a href="index.html#what-does-certified_decide-prove">decision tactic</a> needs no such observation.</p>
 <h2 id="meta">Optional route through Meta’s Lean CompCert</h2>
 <p><a href="{{blob:MetaAsm/CertiLeanMeta/Decision.lean}}"><code>Entry.computes</code></a> works with <a href="https://github.com/facebookresearch/lean-compcert">Meta’s port</a>. Supply a matching C entry, a proof that its behavior agrees with the CertiLean call, a runtime model satisfying the compiler’s conditions and evidence that compilation succeeds.</p>
-<p>For a closed decision, <code>certified_decide +complete</code> pairs the proposition with the proof that the assembly returns <code>1</code>. It requires a <code>MetaAsm.Entry</code> for the exact generated input. The repository currently ships no such instance. Generating this evidence is the next step.</p>
+<p>The repository ships no such evidence for a generated program yet. Generating it is the next step.</p>
 <p><a href="{{blob:Asm/README.md}}">Build Asm</a> · <a href="{{blob:Asm/PORTING.md}}">CompCert4Lean setup</a> · <a href="{{blob:MetaAsm/README.md}}">Build MetaAsm</a></p>

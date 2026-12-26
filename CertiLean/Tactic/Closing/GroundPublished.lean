@@ -66,7 +66,8 @@ theorem GroundImageReturns.of_checked (input : Closing.Input) (name : Name) (id 
     obtain ⟨slot, symbol, _, writable⟩ :=
       Global.initialMemory_validAccess_writable input.program.input initial id slotDef .int64
         size rfl ro vol input.programCertificate.definitionNamesNodup
-        (input.lowered_mem found) initialized
+        (input.lowered_mem found
+          (.inl (Global.isFinal_of_initDataListSize (by rw [size]; decide)))) initialized
     refine ⟨initial, initialized, ?_⟩
     intro image index wf live reserved placed target
     have valid : ∀ b, reserved b → initial.validBlock b :=

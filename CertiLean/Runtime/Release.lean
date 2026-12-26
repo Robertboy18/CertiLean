@@ -10,8 +10,8 @@ import CertiLean.Runtime.Model
 # Release, reset, reuse and deletion
 
 The runtime semantics of freeing objects. `Payload.synchronousChildren?` lists the owned
-children that `lean_del_core` releases synchronously, excluding tasks, promises and
-external objects, and `RefCount.Final`, `Heap.erase` and `State.eraseObject` describe
+children that `lean_del_core` releases synchronously, excluding tasks, promises and the
+external objects whose finalizer may release Lean objects (`PlainClass`), and `RefCount.Final`, `Heap.erase` and `State.eraseObject` describe
 final release. `SynchronousReleaseStep` and `SynchronousRelease` model the deletion
 worklist of `lean_dec_ref_cold` and preserve well-formedness and `HeapBelowNext`;
 `SynchronousRelease` also preserves the locals and `next`, and one step also preserves the
@@ -31,11 +31,23 @@ identity asks; no theorem of this module states the identity for it.
 namespace CertiLean.Runtime
 
 /--
+`PlainClass cls`: the finalizer of the external objects of the class `cls` gives back only what the
+class itself allocated, so their final release frees the block and releases no Lean object. In the
+Lean 4.37 runtime these are the files (`io_handle_finalizer`, `io.cpp:103`, which calls `fclose`)
+and the four kinds of locks (`mutex.cpp:16`, `45`, `76`, `105`, which call `delete`). A finalizer
+of another class may release Lean objects, as that of a timer does (`uv/timer.cpp:15`). The number
+of a class is a name that the model chooses: it gives the plain classes even numbers.
+-/
+def PlainClass (cls : Nat) : Prop := cls % 2 = 0
+
+instance (cls : Nat) : Decidable (PlainClass cls) := inferInstanceAs (Decidable (_ = _))
+
+/--
 Owned children released synchronously by `lean_del_core`.
 
-Tasks and promises require the task manager, while external objects invoke a
-foreign finalizer. Their release semantics are separate trace/concurrency
-obligations. Invalid ABI-only tags also have no synchronous release rule.
+Tasks and promises require the task manager, and the finalizer of an external object may release
+Lean objects unless its class is plain (`PlainClass`). Their release semantics are separate
+trace/concurrency obligations. Invalid ABI-only tags also have no synchronous release rule.
 -/
 def Payload.synchronousChildren? : Payload → Option (List Value)
   | .constructor objectFields _ _ => some objectFields
@@ -46,8 +58,9 @@ def Payload.synchronousChildren? : Payload → Option (List Value)
   | .mpz _ => some []
   | .thunk value closureValue =>
       some (value.toList ++ closureValue.toList)
-  | .ref value => some [value]
-  | .promise _ | .task _ | .external _ _ | .structArray | .reserved => none
+  | .ref value => some value.toList
+  | .external cls _ => if PlainClass cls then some [] else none
+  | .promise _ | .task _ | .structArray | .reserved => none
 
 /-- If every value of `value :: values` is an object value, so is every value of `values`. -/
 theorem allObjectValues_of_cons

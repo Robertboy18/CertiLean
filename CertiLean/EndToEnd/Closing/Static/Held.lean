@@ -653,8 +653,8 @@ theorem Certificate.groundObject_readable
     exact loweredMember
   obtain ⟨variableBlock, variableSymbol, -, permission⟩ :=
     initialMemory_hasPermission_variable
-      (Program.assemble_definitionNamesNodup _ _ _ _ _ _ certificate.assemble_eq)
-      (Program.assemble_loweredDefinition_mem _ _ _ _ _ _ variableMember certificate.assemble_eq)
+      certificate.definitionNamesNodup
+      (certificate.loweredDefinition_mem variableMember (isFinal_of_groundObject initializers_eq))
       initialized
   have same : LP64ClightContext.sourceIdentifier definition.name = lowered.1 :=
     Option.some.inj identifier_eq

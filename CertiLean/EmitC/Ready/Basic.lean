@@ -14,9 +14,8 @@ import CertiLean.Base.FieldInversions
 # Emission readiness
 
 The static predicates impure code must satisfy before the C emitter runs, beyond the
-scope, arity, layout and reference-count assumptions of `DeclReady`. `TypeReady`,
-`ScalarFieldReady` and `ClosedTermReady` place a type in the emitter's finite impure
-type table, and `CodeTypesReady` requires this of every type the
+scope, arity, layout and reference-count assumptions of `DeclReady`. `TypeReady` and
+`ScalarFieldReady` place a type in the emitter's finite impure type table, and `CodeTypesReady` requires this of every type the
 function-body emitter reads. `CallArgumentsReady` and `TailArgumentsReady` fix the
 erased and void representations of self-call arguments, with list lemmas, decision
 procedures and the transfer to tail-call triples; `CodeSelfCallsReady` and

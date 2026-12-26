@@ -31,7 +31,7 @@ The code of Lean 4.37 (`object.cpp:2862-2878`), without its assertions:
 
 `lean_copy_expand_array_nonlinear` first stops the program on an array that `Array.markLinear`
 marked, and then runs `lean_copy_expand_array`, whose memory effect is `ArrayCopies`
-(`Contract/ArrayCopy.lean`).
+(`Contract/Array/Copy.lean`).
 
 `lean_array_push(a, v)` writes in place only on an exclusive array with a free slot; that branch
 is `ArrayPushInPlace` (`arrayPushEntry`). On every other array it makes a copy with a free slot and

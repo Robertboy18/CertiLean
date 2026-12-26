@@ -343,18 +343,8 @@ theorem topDeclaration_name : topDeclaration.name = `CertiLean.EndToEnd.CallChai
 
 /-- The emitted function of `top`, the third definition of `evaluation`, as an input of the
 closing route. -/
-def topInput : Closing.Input where
-  recording := recording
-  evaluation := evaluation
-  inlineClosure := false
-  valid := valid
-  checks := checks.defined
-  filtered := false
-  kept _ := checks.withoutDefined_eq
-  clight1 := Bool.noConfusion
-  definable := checks.definesOnly _ _
-  index := 2
-  index_lt := by decide +kernel
+noncomputable def topInput : Closing.Input :=
+  .ofChecks recording evaluation false valid checks 2 (by decide +kernel)
 
 /-- The readiness of the line route for `topInput`, by one kernel evaluation of
 `lineCalleeCheck`. -/
@@ -383,9 +373,8 @@ kernel evaluation of `BodyModule.validate` over the call target `mid` and conclu
 theorem topReady {runtime : Concrete.Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers}
     {primitives : CertiLean.Runtime.Primitives} :
-    CalleeBodyReady topInput.programCertificate topInput.program runtime projectionIds
-      chainDeclarations primitives functions (topInputReady.callee topInput.program runtime)
-      topInput.code := by
+    CalleeBodyReady programCertificate checked runtime projectionIds chainDeclarations primitives
+      functions (topInputReady.callee checked runtime) topInput.code := by
   body_ready {} using
     { targets := [CallTarget.ofLookup `CertiLean.EndToEnd.CallChain.mid midIdentifier
         midLowered.function (by simp [functions]) lookup_mid
@@ -401,8 +390,12 @@ theorem topLookup : functions topInput.declaration.name = some topInput.function
 def topReadyCallee {runtime : Concrete.Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} :
     ReadyCallee programCertificate checked runtime projectionIds chainDeclarations chainPrimitives
-      functions topDeclaration :=
-  topInputReady.readyCallee topLookup topReady
+      functions topDeclaration where
+  callee := topInputReady.callee checked runtime
+  declaration_eq := rfl
+  baseContext_eq := rfl
+  functionLookup := topLookup
+  ready := topReady
 
 /-! ## The call of `top` in every runtime -/
 

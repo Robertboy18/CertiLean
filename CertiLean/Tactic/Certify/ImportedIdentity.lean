@@ -50,8 +50,9 @@ def codeDifference? (names : Array Name) (found stored : Name → Option IR.Decl
   difference? sameCode (names.flatMap fun n => #[n, Compiler.LCNF.mkBoxedName n]) found stored
 
 /-- The kernel type and value (opaque values included) of the declaration `n` of `env`; `none`
-when `env` has no declaration `n`. -/
+when `env` has no declaration `n`. `Environment.find?` does not see a constant that Lean added on
+demand while it elaborated the module, such as the splitter of a `match`; the kernel environment has it. -/
 def kernelDeclaration? (env : Environment) (n : Name) : Option (Expr × Option Expr) :=
-  (env.find? n).map fun c => (c.type, c.value? (allowOpaque := true))
+  (env.find? n <|> env.toKernelEnv.find? n).map fun c => (c.type, c.value? (allowOpaque := true))
 
 end CertiLean.Tactic.Certify.Imported

@@ -134,17 +134,15 @@ theorem ClosureEntryReached.payload_placed {program : CheckedProgram} {code : Na
   fun address object lookup => (reached.payload_fits address object lookup).imp_left
     fun ⟨_, _, _, payload, _⟩ => ⟨_, _, _, payload⟩
 
-/-- **A reached memory meets the tie of the releases** (`ReleasedTie`): every object is
-single-threaded of count 1 (`ClosureEntryReached.heap_singleThreaded_one`) and a closure or a
-constructor object (`ClosureEntryReached.payload_fits`), so there is no string and no scalar array,
-and the closures are related to their blocks (`ClosureEntryReached.ready`). For every program and
-code map. -/
+/-- **A reached memory meets the tie of the releases** (`ReleasedTie`): every object is a closure
+with fewer than `2 ^ 16` fixed arguments or a constructor object
+(`ClosureEntryReached.payload_fits`), so there is no string and no scalar array, and the closures are
+related to their blocks (`ClosureEntryReached.ready`). For every program and code map. -/
 theorem ClosureEntryReached.releasedTie {program : CheckedProgram} {code : Name → Value}
     {allocation : BlockAllocation} {state : CertiLean.Runtime.State} {memory : Memory.State}
     (reached : ClosureEntryReached program code allocation state memory) :
     ReleasedTie allocation state memory := by
-  refine ⟨.of_releasedHeap (fun address object lookup =>
-      .inr (.inr ⟨1, (reached.heap_singleThreaded_one address object lookup).1, ?_⟩)) _ _,
+  refine ⟨.of_releasedHeap (fun address object lookup => .of_cascades ?_) _ _,
     fun address object kind lookup selected _ _ => ?_,
     code, (reached.ready dispatcherIds).2.2⟩
   · rcases reached.payload_fits address object lookup with
@@ -154,7 +152,8 @@ theorem ClosureEntryReached.releasedTie {program : CheckedProgram} {code : Name 
   · rcases reached.payload_placed address object lookup with
       ⟨_, _, _, payload⟩ | ⟨_, _, _, payload⟩ <;>
     · rw [payload] at selected
-      rcases selected with ⟨_, _, _, _, _, same⟩ | ⟨_, _, _, _, _, same⟩ <;> cases same
+      rcases selected with ⟨_, _, _, _, _, same⟩ | ⟨_, _, _, _, _, same⟩ | ⟨_, _, _, same, _⟩ <;>
+        cases same
 
 /-- **Every ghost ties a reached source state.** At every world, source state and memory reached
 from the initial memory (`ClosureEntryReached`), every ghost meets `MpzTied` with the world as the
@@ -452,59 +451,10 @@ theorem CountedReachedRuns.of_repsNil {program : CheckedProgram}
 /-- `bigArgumentsFree P name`: no declaration of `P` named `name` with a body `code` has a
 parameter with the name of a local that `code` drops or passes to a call of `P`
 (`countedDecIds code ++ countedCallIds P code`): `bigArgumentsTyped` at no source type. Then
-`countedBigArguments P name` restricts no argument (`countedBigArguments_of_free`). It is linear in
-the bodies of `P` times the parameters. -/
+`countedBigArguments P name` restricts no argument. It is linear in the bodies of `P` times the
+parameters. -/
 def bigArgumentsFree (P : List (Decl .impure)) (name : Name) : Bool :=
   bigArgumentsTyped P name []
-
-/-- **Bodies that drop and pass no parameter restrict no argument.** When `bigArgumentsFree P
-name` holds, every list of values is `countedBigArguments P name` in every state
-(`countedBigArguments_of_typed` at no source type). For every module, name, values and state. -/
-theorem countedBigArguments_of_free {P : List (Decl .impure)} {name : Name}
-    (free : bigArgumentsFree P name = true) (values : List CertiLean.Runtime.Value)
-    (state : CertiLean.Runtime.State) : countedBigArguments P name values state :=
-  countedBigArguments_of_typed free fun _ member => nomatch member
-
-/-- **The claims at reached memories from values of the source types.** `CountedReachedRuns` under
-the premise `countedBigArguments P name` (`CountedReachedRuns.of_drops`,
-`CountedReachedRuns.of_array`) holds under the premise `SourceReps types` when
-`bigArgumentsTyped P name types` holds: a reached memory is related to its source state
-(`ClosureEntryReached.ready`), which is then below its heap frontier, so there values of their source types are
-`countedBigArguments P name` (`countedBigArguments_of_sourceReps`). For every program, runtime
-map, projection identifiers, model, argument map, module, name, source types, function and body. -/
-theorem CountedReachedRuns.of_sourceReps {program : CheckedProgram}
-    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {primitives : CertiLean.Runtime.Primitives}
-    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
-    {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
-    {P : List (Decl .impure)} {name : Name} {types : List CertiLean.Runtime.SourceType}
-    (runs : CountedReachedRuns program runtime projectionIds primitives entries function
-      declaration code (countedBigArguments P name))
-    (typed : bigArgumentsTyped P name types = true) :
-    CountedReachedRuns program runtime projectionIds primitives entries function declaration
-      code (CertiLean.Runtime.SourceReps types) :=
-  CountedReachedRuns.of_reps runs fun _ _ => countedBigArguments_of_sourceReps typed
-
-/-- **The claims at reached memories with no premise on free arguments.** `CountedReachedRuns`
-under the premise `countedBigArguments P name` (`CountedReachedRuns.of_drops`,
-`CountedReachedRuns.of_array`) holds with no premise on the arguments when `bigArgumentsFree P
-name` holds (`countedBigArguments_of_free`). For every program, runtime map, projection
-identifiers, model, argument map, module, name, function and body
-(`CountedReachedRuns.of_sourceReps` at no source type). -/
-theorem CountedReachedRuns.of_free {program : CheckedProgram}
-    {runtime : BlockAllocation → CertiLean.Runtime.Heap → Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {primitives : CertiLean.Runtime.Primitives}
-    {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
-    {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
-    {P : List (Decl .impure)} {name : Name}
-    (runs : CountedReachedRuns program runtime projectionIds primitives entries function
-      declaration code (countedBigArguments P name))
-    (free : bigArgumentsFree P name = true) :
-    CountedReachedRuns program runtime projectionIds primitives entries function declaration
-      code :=
-  CountedReachedRuns.of_repsNil (CountedReachedRuns.of_sourceReps runs free)
 
 /-- An instance of `bigArgumentsFree`: the empty module. -/
 example (name : Name) : bigArgumentsFree [] name = true := rfl

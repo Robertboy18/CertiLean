@@ -114,7 +114,7 @@ and audit the conjunction before returning its projection. There is no fallback.
 private def proveComplete (cfg : Config) (p inst : Expr) : TermElabM Expr := do
   let saved ← saveState
   try
-    let (root, proof, _) ← proveWithRoot cfg p inst
+    let (root, proof) ← proveWithRoot cfg p inst
     let ns := root ++ `certified
     let env ← getEnv
     unless env.contains (ns ++ `input) && env.contains (ns ++ `returnsValue) do
@@ -139,8 +139,9 @@ private def proveComplete (cfg : Config) (p inst : Expr) : TermElabM Expr := do
     saved.restore
     throw err
 
-/-- `certified_decide +complete`: require both the Clight proof of the kernel route and an
-assembly certificate supplied by a `CertiLean.MetaAsm.Entry` instance for the generated root.
+/-- `certified_decide +complete`: require both the Clight proof of the root route and an
+assembly certificate supplied by a `CertiLean.MetaAsm.Entry` instance for the generated root. The proof
+goes through the check of the finished term that every mode has (`closeGoal`).
 Without `+complete`, the elaborator of `CertiLean.Tactic.Decide` runs. With it, an error of this
 elaborator is reported as is (`no_fallback`). -/
 @[tactic certifiedDecide, no_fallback] def evalCompleteDecide : Tactic := fun stx => do
@@ -149,9 +150,9 @@ elaborator is reported as is (`no_fallback`). -/
   if cfg.fast then
     throwError "certified_decide: `+fast` makes no claim about C code, so `+complete` has no \
       certificate to extend"
-  closeMainGoalUsing `certified_decide fun expectedType _ => do
-    let (p, inst) ← goalProposition expectedType
-    proveComplete cfg p inst
+  if cfg.native then
+    throwError "certified_decide: `+native` goes with neither `+fast` nor `+complete`"
+  closeGoal fun p inst => return (← proveComplete cfg p inst, [])
 
 end CertiLean.Tactic.Decide
 

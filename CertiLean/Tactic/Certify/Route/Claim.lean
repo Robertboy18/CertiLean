@@ -10,6 +10,7 @@ import CertiLean.EndToEnd.Closing.CompleteReached
 import CertiLean.EndToEnd.Closing.Counted.StaticReached
 import CertiLean.EndToEnd.Closing.Scalar.Shaped
 import CertiLean.EndToEnd.Closing.Warm.Tables
+import CertiLean.EndToEnd.Closing.Words
 import CertiLean.Contract.Route.Check
 import CertiLean.Tactic.Certify.Route.Functions
 import CertiLean.Tactic.Certify.Route.Module
@@ -28,10 +29,6 @@ import CertiLean.Contract.Rows.ObjectTagDrops
 * `RouteTablesModuleCallRefinesOver need base`: the same for a module whose bodies read closed terms,
   from the callers whose memory has the statics placed and the once cells filled
   (`Closing.TablesWarm`).
-* `routeWarmModuleCallRefinesOver`: the claim holds for every module whose bodies are
-  `RouteBodyReady`, with calls of the functions of any map of the route (`RouteFunctions`), and with
-  reads of closed terms whose values a premise on the memory of the caller gives.
-  `routeModuleCallRefinesOver` and `routeTablesModuleCallRefinesOver` are the two claims.
 * `RouteWarmModuleCallRefinesAt.runFrom`: from the claim to the memories reached from any starts where
   the caller conditions and the tie hold, such as a memory whose once cells are filled.
 * `CountedReachedRuns.of_route`, `CountedStaticReachedRuns.of_route`: from the claims to the
@@ -47,7 +44,7 @@ import CertiLean.Contract.Rows.ObjectTagDrops
 
 All results are for every program and module. Every claim has two switches
 (`Source.Model.routePrims`), and a module that needs neither has its claim at `false` and `false`,
-over `Source.Model.prims`. At `externs = true` the source model has the calls of the tables of
+over `Source.Model.prims`. At `externs = .tables gives` the source model has the calls of the tables of
 standard externs (`Primitives.withTables`), and the runtime has their contracts (`externBase`). At
 `smallTags = true` a `cases` of the source model reads only tags below `2 ^ 32`
 (`Primitives.smallTags`), so that a default arm may be taken: the C code reads the tag of an object
@@ -72,13 +69,13 @@ the module `P`, from typed arguments, in the source model whose calls of a decla
 its body, is a `ClightCallRunAt` of `function` under the counts and the tie `RouteTie need` at the
 headed ghost of `MpzGhost.withMalloc entry entryHeap`, from the arguments of the parameters that are
 not void. The arguments have no premise but their types; what the bodies read of the memory is in
-the tie, one part for each kind of node in `need`. At `externs = true` the source model also has the
+the tie, one part for each kind of node in `need`. At `externs = .tables gives` the source model also has the
 calls of the tables of standard externs. At `smallTags = true` a `cases` of it reads only tags below
 `2 ^ 32`: the claim then says nothing about a run that takes a `cases` on a larger one. -/
 def RouteModuleCallRefinesOver (need : RouteConfig) (base : MpzGhost → Runtime.Interface)
     (program : CheckedProgram) (projectionIds : ProjectionHeaderClight.Identifiers)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
-    (code : Code .impure) (externs smallTags : Bool := false) : Prop :=
+    (code : Code .impure) (externs : Source.Model.Externs := .none) (smallTags : Bool := false) : Prop :=
   ∀ (codes : Name → Value) (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) arguments
     state entryState result bodyState,
     ParametersTyped declaration.params.toList arguments →
@@ -97,23 +94,22 @@ def RouteModuleCallRefinesOver (need : RouteConfig) (base : MpzGhost → Runtime
       (nonvoidEntries declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result
 
-/-- **The claim of the counted route from warm callers, at one code map** `codes` of the closures
-and the arities `globals` of the partial applications, over the source primitives `primitives` and
-the premise `warm` on the reserved blocks, the world and the memory of a caller: as
-`RouteModuleCallRefinesOver`, with the source runs over `primitives`, where `pap g ys` allocates a
-closure of `g` at the arity that `globals` gives (`closeCallsAt`), and with a Clight run from every
-memory that meets `warm` (`ClightCallRunAtWarm`). A body that builds or applies closures has the
-claim at the code pointers of its program (`CodePointers`). The predicate `strings` says when
-the caller must provide string and thunk representations. The default includes runtime tables. -/
-def RouteWarmModuleCallRefinesAt (codes : Name → Value) (globals : GlobalInfo) (need : RouteConfig)
+/-- **One call under the claim of the counted route from warm callers**: when the arguments are typed
+and bound and the body `code` of `declaration` terminates from `entryState`, the C function
+`function` has the run in every memory that meets `warm` (`ClightCallRunAtWarm`), under the counts
+and the tie at the headed ghost of `MpzGhost.withMalloc entry entryHeap`. The claims say this for all
+calls (`RouteWarmModuleCallRefinesAt`) or for those of some callers
+(`RouteWarmModuleCallRefinesFrom`). -/
+def RouteWarmCallRefines (codes : Name → Value) (globals : GlobalInfo) (need : RouteConfig)
     (base : MpzGhost → Runtime.Interface) (primitives : CertiLean.Runtime.Primitives)
     (warm : (Block → Prop) → BlockAllocation → Memory.State → Prop)
     (program : CheckedProgram) (projectionIds : ProjectionHeaderClight.Identifiers)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
-    (code : Code .impure) (strings : Prop := RouteStrings program) : Prop :=
-  ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) arguments state entryState result
-    bodyState,
-    ParametersTyped declaration.params.toList arguments →
+    (code : Code .impure) (strings : Prop) (entry : BlockAllocation)
+    (entryHeap : CertiLean.Runtime.Heap) (arguments : List SourceValue)
+    (state entryState : CertiLean.Runtime.State) (result : SourceValue)
+    (bodyState : CertiLean.Runtime.State) : Prop :=
+  ParametersTyped declaration.params.toList arguments →
     bindParams (CertiLean.Runtime.model (primitives.closeCallsAt globals P))
         declaration.params.toList arguments (Source.Model.enter state) = some entryState →
     Exec (CertiLean.Runtime.model (primitives.closeCallsAt globals P)) .empty
@@ -128,6 +124,25 @@ def RouteWarmModuleCallRefinesAt (codes : Name → Value) (globals : GlobalInfo)
       projectionIds function (GeneratedValueType · declaration.type)
       (nonvoidEntries declaration.params.toList arguments) state
       (Source.Model.leave state bodyState) result
+
+/-- **The claim of the counted route from warm callers, at one code map** `codes` of the closures
+and the arities `globals` of the partial applications, over the source primitives `primitives` and
+the premise `warm` on the reserved blocks, the world and the memory of a caller: as
+`RouteModuleCallRefinesOver`, with the source runs over `primitives`, where `pap g ys` allocates a
+closure of `g` at the arity that `globals` gives (`closeCallsAt`), and with a Clight run from every
+memory that meets `warm` (`ClightCallRunAtWarm`). A body that builds or applies closures has the
+claim at the code pointers of its program (`CodePointers`). The predicate `strings` says when
+the caller must provide string and thunk representations. The default includes runtime tables.
+`RouteWarmCallRefines` is what it says of one call. -/
+def RouteWarmModuleCallRefinesAt (codes : Name → Value) (globals : GlobalInfo) (need : RouteConfig)
+    (base : MpzGhost → Runtime.Interface) (primitives : CertiLean.Runtime.Primitives)
+    (warm : (Block → Prop) → BlockAllocation → Memory.State → Prop)
+    (program : CheckedProgram) (projectionIds : ProjectionHeaderClight.Identifiers)
+    (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
+    (code : Code .impure) (strings : Prop := RouteStrings program) : Prop :=
+  ∀ entry entryHeap arguments state entryState result bodyState,
+    RouteWarmCallRefines codes globals need base primitives warm program projectionIds P function
+      declaration code strings entry entryHeap arguments state entryState result bodyState
 
 /-- **The claim of the counted route from warm callers**: `RouteWarmModuleCallRefinesAt` at every
 code map of the closures, with the arities of the declarations of the module. -/
@@ -145,14 +160,14 @@ def RouteWarmModuleCallRefinesOver (need : RouteConfig) (base : MpzGhost → Run
 source primitives whose calls of the names of the table of statics `pointers` and of the table of once
 cells `cells` return their values `value`, from the callers whose memory has the statics placed at
 the direct context of every input of `members` and the cells filled with these values
-(`Closing.TablesWarm`). At `externs = true` the source primitives also have the calls of the tables
+(`Closing.TablesWarm`). At `externs = .tables gives` the source primitives also have the calls of the tables
 of standard externs, and at `smallTags = true` a `cases` reads only tags below `2 ^ 32`. -/
 def RouteTablesModuleCallRefinesOver (need : RouteConfig) (base : MpzGhost → Runtime.Interface)
     (program : CheckedProgram) (projectionIds : ProjectionHeaderClight.Identifiers)
     (members : List Closing.Input) (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (value : Name → SourceValue)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
-    (code : Code .impure) (externs smallTags : Bool := false) : Prop :=
+    (code : Code .impure) (externs : Source.Model.Externs := .none) (smallTags : Bool := false) : Prop :=
   RouteWarmModuleCallRefinesOver need base
     ((Source.Model.routePrims externs smallTags).withWarmCells
       (Closing.tablesStored pointers cells value))
@@ -175,7 +190,7 @@ theorem routeBase_intArith (program : CheckedProgram) (ghost : MpzGhost) :
 
 /-- The base runtime has the data layers at the generated-main projection identifiers, with and without
 the contracts of the tables. -/
-theorem externBase_data (externs : Bool) (program : CheckedProgram) (ghost : MpzGhost) :
+theorem externBase_data (externs : Source.Model.Externs) (program : CheckedProgram) (ghost : MpzGhost) :
     DataRuntimeIncludes (externBase externs (routeBase program) ghost) program
       Program.GeneratedMainInlineHeader.identifiers.projection :=
   externBase_of_lift
@@ -185,18 +200,18 @@ theorem externBase_data (externs : Bool) (program : CheckedProgram) (ghost : Mpz
     (fun _ => (DataRuntimeIncludes.dataRuntime _ _ _).lift _) ghost
 
 /-- The base runtime has the adapted `lean_is_scalar`, with and without the contracts of the tables. -/
-theorem externBase_isScalar (externs : Bool) (program : CheckedProgram) (ghost : MpzGhost) :
+theorem externBase_isScalar (externs : Source.Model.Externs) (program : CheckedProgram) (ghost : MpzGhost) :
     IsScalarRuntimeLayer.Includes (externBase externs (routeBase program) ghost) :=
   (externBase_data externs program ghost).isScalar
 
 /-- The base runtime has the reference counts, with and without the contracts of the tables. -/
-theorem externBase_refCount (externs : Bool) (program : CheckedProgram) (ghost : MpzGhost) :
+theorem externBase_refCount (externs : Source.Model.Externs) (program : CheckedProgram) (ghost : MpzGhost) :
     RefCountRuntimeLayer.Includes (externBase externs (routeBase program) ghost) :=
   (externBase_data externs program ghost).refCount
 
 /-- The base runtime has the contracts of the `Int` arithmetic, with and without those of the
 tables. -/
-theorem externBase_intArith (externs : Bool) (program : CheckedProgram) (ghost : MpzGhost) :
+theorem externBase_intArith (externs : Source.Model.Externs) (program : CheckedProgram) (ghost : MpzGhost) :
     ContractLayer.IncludesOf Contract.IntArith.family.entries
       (externBase externs (routeBase program) ghost) ghost :=
   externBase_of_lift
@@ -205,23 +220,23 @@ theorem externBase_intArith (externs : Bool) (program : CheckedProgram) (ghost :
     (fun added includes => includes.lift added) (routeBase_intArith program) ghost
 
 /-- `RouteModuleCallRefinesOver` at the base runtime `routeBase` and the generated-main projection
-identifiers: the claim at the inline-closure header. At `externs = true` the runtime also has the
+identifiers: the claim at the inline-closure header. At `externs = .tables gives` the runtime also has the
 contracts of the tables of standard externs (`externBase`). -/
 def HeaderRouteModuleCallRefines (need : RouteConfig) (program : CheckedProgram)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
-    (code : Code .impure) (externs smallTags : Bool := false) : Prop :=
+    (code : Code .impure) (externs : Source.Model.Externs := .none) (smallTags : Bool := false) : Prop :=
   RouteModuleCallRefinesOver need (externBase externs (routeBase program)) program
     Program.GeneratedMainInlineHeader.identifiers.projection P function declaration code externs
     smallTags
 
 /-- `RouteTablesModuleCallRefinesOver` at the base runtime `routeBase` and the generated-main projection
-identifiers: the claim with closed terms at the inline-closure header. At `externs = true` the
+identifiers: the claim with closed terms at the inline-closure header. At `externs = .tables gives` the
 runtime also has the contracts of the tables of standard externs (`externBase`). -/
 def HeaderRouteTablesModuleCallRefines (need : RouteConfig) (program : CheckedProgram)
     (members : List Closing.Input) (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (value : Name → SourceValue)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
-    (code : Code .impure) (externs smallTags : Bool := false) : Prop :=
+    (code : Code .impure) (externs : Source.Model.Externs := .none) (smallTags : Bool := false) : Prop :=
   RouteTablesModuleCallRefinesOver need (externBase externs (routeBase program)) program
     Program.GeneratedMainInlineHeader.identifiers.projection members pointers cells value P function
     declaration code externs smallTags
@@ -325,31 +340,37 @@ noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteProfile.w
     {primitives : CertiLean.Runtime.Primitives} {ghost : MpzGhost}
     (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
     (members : UnboxMembers program) (externs : Bool)
-    (contracts : externs = true → ContractLayer.IncludesOf routeTableEntries runtime ghost) :
+    (contracts : externs = true →
+      ContractLayer.IncludesOf Contract.objectUnboxEntries runtime ghost) :
     RouteProfile program runtime projectionIds runtimeHeader primitives :=
-  if on : externs then
-    { profile with objectUnboxes := some ⟨members, ghost, (contracts on).mono fun _ found =>
-        objectUnbox_mem_routeTableEntries found⟩ }
+  if on : externs then { profile with objectUnboxes := some ⟨members, ghost, contracts on⟩ }
   else profile
 
+/-- The definitions of the C file of an input as a listing of its program: the validator looks up the
+C names of the tables of standard externs in the file, also when the program is a larger one. -/
+noncomputable def Closing.Input.listing (input : Closing.Input) : Listing input.program :=
+  ⟨input.file.definitions, fun _ listed _ member => input.contains.mem member (.table listed rfl),
+    input.contains.nodup⟩
+
 /-- The profile with the calls of the tables of standard externs when `externs = true`: those of the
-`Array` table, of the exported `Nat` functions, of the exact quotients and of every runtime table. The
-refinement of these calls asks more of the program (`TablesDefined`), which the profile does not
-check; in particular the program defines no operation without a refinement. -/
+`Array` table, of the exported `Nat` functions, of the exact quotients and of every runtime table,
+their C names looked up in `listing`. The refinement of these calls asks more of the program
+(`TablesDefined`), which the profile does not check; in particular the C file declares no operation
+without a refinement. -/
 noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteProfile.withExterns
     {program : CheckedProgram} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
     {primitives : CertiLean.Runtime.Primitives}
     (profile : RouteProfile program runtime projectionIds runtimeHeader primitives)
-    (externs : Bool) (definitionNamesNodup : (program.input.definitions.map Prod.fst).Nodup) :
+    (externs : Bool) (listing : Listing program) :
     RouteProfile program runtime projectionIds runtimeHeader primitives :=
   match externs with
   | true =>
     { profile with
-      arrayCallees := some (ArrayCallees.ofNodup program definitionNamesNodup)
-      natCalls := some ⟨definitionNamesNodup⟩
-      exactCalls := some ⟨definitionNamesNodup⟩
-      tableCalls := some (Source.Model.CallFamily.kinds, ⟨definitionNamesNodup⟩) }
+      arrayCallees := some (.ofListing listing)
+      natCalls := some listing
+      exactCalls := some listing
+      tableCalls := some (Source.Model.CallFamily.kinds, listing) }
   | false => profile
 
 /-- The profile over the source primitives with the bound on the tags of a `cases` at `small = true`
@@ -395,22 +416,32 @@ noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteProfile.w
         projectionIds ((Source.Model.primsAt smallTags).withPartialApply globals)
         (fun _ _ _ _ step => step) }
 
+/-- The profile with the natural literals `n`, `2 ^ 32 ≤ n < 2 ^ 63`, in the program of an input
+that has the function `lean_uint64_to_nat` of `lean.h`, which they call. -/
+noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteProfile.withWords
+    {input : Closing.Input} (words : input.DefinesWords) {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {runtimeHeader : Program.HeaderBoundary}
+    {primitives : CertiLean.Runtime.Primitives}
+    (profile : RouteProfile input.program runtime projectionIds runtimeHeader primitives) :
+    RouteProfile input.program runtime projectionIds runtimeHeader primitives :=
+  { profile with words := some words.boundary }
+
 /-- The profile of the check of the counted route at the members of `HeaderRouteModuleCallRefines`:
-`RouteProfile.headerAt` at their runtime, with the calls of the tables when `externs = true` and
+`RouteProfile.headerAt` at their runtime, with the calls of the tables at `externs = .tables gives` and
 with the bound on the tags of a `cases` when `smallTags = true`. -/
 noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteProfile.header
     (input : Closing.Input) (inline : input.inlineClosure = true) (globals : GlobalInfo)
     (ghost : MpzGhost)
     (definitionNamesNodup : (input.program.input.definitions.map Prod.fst).Nodup)
-    (externs smallTags : Bool := false) :
+    (externs : Source.Model.Externs := .none) (smallTags : Bool := false) :
     RouteProfile input.program
       (contractArrayRuntimeOver (externBase externs (routeBase input.program) ghost) ghost)
       Program.GeneratedMainInlineHeader.identifiers.projection input.header
       ((Source.Model.primsAt smallTags).withPartialApply globals) :=
   (((RouteProfile.headerAt input inline globals
-    ((externBase_data externs input.program ghost).lift _) definitionNamesNodup).withExterns externs
-      definitionNamesNodup).withUnboxes (ghost := ghost) (input.unboxMembers inline) externs
-        (by intro on; subst externs; exact (externBase_contracts _ _).lift _)).atSmallTags smallTags
+    ((externBase_data externs input.program ghost).lift _) definitionNamesNodup).withExterns externs.on
+      input.listing).withUnboxes (ghost := ghost) (input.unboxMembers inline) externs.on
+        (fun on => (externBase_unboxes on _ _).lift _)).atSmallTags smallTags
 
 namespace Closing.Input
 
@@ -479,9 +510,9 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
     {members : List Input} {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     {projectionIds : ProjectionHeaderClight.Identifiers} {need : RouteConfig}
-    {externs smallTags : Bool}
+    {externs : Source.Model.Externs} {smallTags : Bool}
     {excluded : List Name}
-    (tables : externs = true → ExternsReady need input.program base (input :: members) excluded)
+    (tables : externs.on = true → ExternsUnit externs.gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (nodups : (members.map fun member => member.declaration.name).Nodup)
     (recorded :
@@ -492,7 +523,7 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
     (inPlace : CertiLean.Runtime.declsInPlaceWith fieldReads (members.map Input.declaration) = true)
     {functions : Name → Option Clight.Function}
     (map :
-      RouteFunctions need externs input.program base projectionIds (members.map Input.declaration)
+      RouteFunctions need externs.on input.program base projectionIds (members.map Input.declaration)
         functions)
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} (value : Name → SourceValue)
@@ -591,11 +622,12 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
     intro name arguments state finalState result function found call
     rw [CertiLean.Runtime.Primitives.withWarmCells_call_other (other found)] at call
     cases externs with
-    | false => exact call
-    | true =>
+    | none => exact call
+    | tables =>
       exact CertiLean.Runtime.Primitives.call_of_notMem_tableNames
         (fun listed => nomatch found.symm.trans (map.outside rfl _ listed)) call
-  refine RouteBodyReady.moduleCallRunOnWith (certified := input.programCertificate)
+  refine RouteBodyReady.moduleCallRunOnWith (gives := externs.gives)
+    (certified := input.programCertificate)
     (RouteTie.step (projectionIds := projectionIds) framed.headed)
     (fun on _ _ _ held => held.releasedTie on) (fun _ _ _ _ held => held.mpzHeaders)
     (fun on _ _ _ held => held.others on) (fun on _ _ _ held => held.scalarHeap on) rfl
@@ -617,11 +649,12 @@ theorem routeWarmModuleCallRefinesAtWith {codes : Name → Value} {globals : Glo
       (CertiLean.Runtime.Primitives.withWarmCells_call_other
         (primitives := Source.Model.primsAt smallTags) (other found)).symm ▸ prims found call)
     (map.refines codes entry entryHeap)
-    (fun R closedR directContext caller => by
+    (fun R closedR directContext caller sameTable => by
       cases externs with
-      | false => exact TablesRefineAt.of_closedCall (fun _ _ _ _ _ call => call) closedR
-      | true =>
-        exact RouteTie.tablesRefineAt framed (tables rfl).defined ((isScalar _).lift _)
+      | none => exact TablesRefineAt.of_closedCall (fun _ _ _ _ _ call => call) closedR
+      | tables =>
+        exact RouteTie.tablesRefineAt framed (sameTable ▸ (tables rfl).defined)
+          ((isScalar _).lift _)
           (union.mono fun _ found => List.mem_append_left _ (List.mem_append_left _
             (Contract.mem_layerRegistry_of_mem_registry found)))
           (union.mono fun _ found => List.mem_append_left _ (List.mem_append_right _ found))
@@ -642,9 +675,9 @@ theorem routeWarmModuleCallRefinesOverWith
     {members : List Input} {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     {projectionIds : ProjectionHeaderClight.Identifiers} {need : RouteConfig}
-    {externs smallTags : Bool}
+    {externs : Source.Model.Externs} {smallTags : Bool}
     {excluded : List Name}
-    (tables : externs = true → ExternsReady need input.program base (input :: members) excluded)
+    (tables : externs.on = true → ExternsUnit externs.gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (nodups : (members.map fun member => member.declaration.name).Nodup)
     (recorded :
@@ -655,7 +688,7 @@ theorem routeWarmModuleCallRefinesOverWith
     (inPlace : CertiLean.Runtime.declsInPlaceWith fieldReads (members.map Input.declaration) = true)
     {functions : Name → Option Clight.Function}
     (map :
-      RouteFunctions need externs input.program base projectionIds (members.map Input.declaration)
+      RouteFunctions need externs.on input.program base projectionIds (members.map Input.declaration)
         functions)
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} (value : Name → SourceValue)
@@ -709,18 +742,18 @@ theorem routeWarmModuleCallRefinesOverWith
 
 /--
 **The members of a module on the counted route refine.** The premises are those of
-`routeWarmModuleCallRefinesOver` without closed terms: every declaration of the module has a callee
-whose body is `RouteBodyReady` over the function map (`callees`). Then the function that the map
-gives the name of a declaration refines its body (`RouteModuleCallRefinesOver need`). It holds for
-every program.
+`routeWarmModuleCallRefinesOverWith` without closed terms: every declaration of the module has a
+callee whose body is `RouteBodyReady` over the function map (`callees`). Then the function that the
+map gives the name of a declaration refines its body (`RouteModuleCallRefinesOver need`). It holds
+for every program.
 -/
 theorem routeModuleCallRefinesOverWith
     {members : List Input} {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     {projectionIds : ProjectionHeaderClight.Identifiers} {need : RouteConfig}
-    {externs smallTags : Bool}
+    {externs : Source.Model.Externs} {smallTags : Bool}
     {excluded : List Name}
-    (tables : externs = true → ExternsReady need input.program base (input :: members) excluded)
+    (tables : externs.on = true → ExternsUnit externs.gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (nodups : (members.map fun member => member.declaration.name).Nodup)
     (recorded :
@@ -731,7 +764,7 @@ theorem routeModuleCallRefinesOverWith
     (inPlace : CertiLean.Runtime.declsInPlaceWith fieldReads (members.map Input.declaration) = true)
     {functions : Name → Option Clight.Function}
     (map :
-      RouteFunctions need externs input.program base projectionIds (members.map Input.declaration)
+      RouteFunctions need externs.on input.program base projectionIds (members.map Input.declaration)
         functions)
     {checked : List (Decl .impure)}
     (callees :
@@ -786,9 +819,9 @@ theorem routeTablesModuleCallRefinesAtWith {codes : Name → Value} {globals : G
     {members : List Input} {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     {projectionIds : ProjectionHeaderClight.Identifiers} {need : RouteConfig}
-    {externs smallTags : Bool}
+    {externs : Source.Model.Externs} {smallTags : Bool}
     {excluded : List Name}
-    (tables : externs = true → ExternsReady need input.program base (input :: members) excluded)
+    (tables : externs.on = true → ExternsUnit externs.gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (nodups : (members.map fun member => member.declaration.name).Nodup)
     (recorded :
@@ -799,7 +832,7 @@ theorem routeTablesModuleCallRefinesAtWith {codes : Name → Value} {globals : G
     (inPlace : CertiLean.Runtime.declsInPlaceWith fieldReads (members.map Input.declaration) = true)
     {functions : Name → Option Clight.Function}
     (map :
-      RouteFunctions need externs input.program base projectionIds (members.map Input.declaration)
+      RouteFunctions need externs.on input.program base projectionIds (members.map Input.declaration)
         functions)
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
@@ -904,9 +937,9 @@ theorem routeTablesModuleCallRefinesOverWith
     {members : List Input} {base : MpzGhost → Runtime.Interface}
     (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
     {projectionIds : ProjectionHeaderClight.Identifiers} {need : RouteConfig}
-    {externs smallTags : Bool}
+    {externs : Source.Model.Externs} {smallTags : Bool}
     {excluded : List Name}
-    (tables : externs = true → ExternsReady need input.program base (input :: members) excluded)
+    (tables : externs.on = true → ExternsUnit externs.gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (nodups : (members.map fun member => member.declaration.name).Nodup)
     (recorded :
@@ -917,7 +950,7 @@ theorem routeTablesModuleCallRefinesOverWith
     (inPlace : CertiLean.Runtime.declsInPlaceWith fieldReads (members.map Input.declaration) = true)
     {functions : Name → Option Clight.Function}
     (map :
-      RouteFunctions need externs input.program base projectionIds (members.map Input.declaration)
+      RouteFunctions need externs.on input.program base projectionIds (members.map Input.declaration)
         functions)
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
@@ -972,10 +1005,6 @@ open scoped CertiLean.Runtime.InPlaceAt
 theorem routeWarmModuleCallRefinesAt : in_place_type% routeWarmModuleCallRefinesAtWith :=
   @routeWarmModuleCallRefinesAtWith false
 
-@[inherit_doc routeWarmModuleCallRefinesOverWith]
-theorem routeWarmModuleCallRefinesOver : in_place_type% routeWarmModuleCallRefinesOverWith :=
-  @routeWarmModuleCallRefinesOverWith false
-
 @[inherit_doc routeModuleCallRefinesOverWith]
 theorem routeModuleCallRefinesOver : in_place_type% routeModuleCallRefinesOverWith :=
   @routeModuleCallRefinesOverWith false
@@ -998,113 +1027,6 @@ as evidence that their objects are constructors. -/
 theorem routeTablesModuleCallRefinesOverFields : type_of% (@routeTablesModuleCallRefinesOverWith true) :=
   @routeTablesModuleCallRefinesOverWith true
 
-/-- `routeTablesModuleCallRefinesAt` over the function map of the module with the comparisons of the
-registry, the conversions and the Nat and the `Int` arithmetic of `lean.h`
-(`CalleeEntryReady.routeFunctions`), which the claims about closures use. -/
-theorem CalleeEntryReady.routeTablesModuleCallRefinesAt_linked {codes : Name → Value}
-    {globals : GlobalInfo} (ready : input.CalleeEntryReady) {members : List Input}
-    (links : List (Name × Clight.Function))
-    (linked : ∀ link ∈ links, Header.ExternLink link.1 link.2)
-    {base : MpzGhost → Runtime.Interface}
-    (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
-    (intContracts :
-      ∀ ghost, ContractLayer.IncludesOf Contract.IntArith.family.entries (base ghost) ghost)
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {selection : ContractSelection} (sliced : selection.Slices input.program)
-    {intSelected : Bool} {intIds : NatToIntClight.Identifiers}
-    (intSliced : intSelected = true → Contract.IntOfNat.Slice input.program intIds)
-    {natSelected : List NatArithClight.Kind}
-    (natSliced : ∀ kind ∈ natSelected, NatArithRun.Slice input.program kind)
-    {arithSelected : List IntArithClight.Kind}
-    (arithSliced : ∀ kind ∈ arithSelected, IntArithRun.SliceCore input.program kind)
-    {need : RouteConfig} {externs smallTags : Bool}
-    {excluded : List Name}
-    (tables : externs = true → ExternsReady need input.program base (input :: members) excluded)
-    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
-    (nodups : (members.map fun member => member.declaration.name).Nodup)
-    (recorded :
-      ∀ member ∈ members, member.declaration ∈ input.resolved.internalized.declarations.toList)
-    (entries :
-      joinEntries (input.resolved.context input.runtime).closureMaxArgs
-        (members.map Input.declaration) = true)
-    (inPlace : CertiLean.Runtime.declsInPlace (members.map Input.declaration) = true)
-    {pointers : List (Name × Clight.Ident)}
-    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
-    (undeclared :
-      ∀ d ∈ members.map Input.declaration,
-        (∀ entry ∈ pointers, d.name ≠ entry.1) ∧ ∀ entry ∈ cells, d.name ≠ entry.1)
-    (value : Name → SourceValue)
-    (valueTyped : ∀ entry ∈ cells, GeneratedValueType (value entry.1) entry.2.1)
-    {applyClosure :
-      CertiLean.Runtime.Value → List CertiLean.Runtime.Value → CertiLean.Runtime.State →
-        CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
-    (keepsInPlace :
-      (((Source.Model.routePrims externs smallTags).withWarmCells
-        (tablesStored pointers cells value)).withApplyClosure applyClosure).KeepsInPlace)
-    {closures : Bool} {checked : List (Decl .impure)}
-    (callees :
-      ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
-        ∀ d ∈ members.map Input.declaration,
-          ∃ callee : JoinedCallee input.program
-              (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-                (MpzGhost.withMalloc entry entryHeap).headed),
-            callee.declaration = d ∧ callee.baseContext = input.resolved.context input.runtime ∧
-            input.contractModuleTableFunctionsNatInt members links selection intSelected intIds
-                natSelected arithSelected pointers cells d.name = some callee.lowered.function ∧
-            (∃ holder ∈ members, callee.directContext = holder.directContext) ∧
-            (∀ pointer ∈ pointers, ∀ info cName,
-              Direct.requireFunction callee.directContext pointer.1 = .ok info →
-                info.callMode ≠ .standardExtern cName) ∧
-            (∀ cellEntry ∈ cells, ∀ info cName,
-              Direct.requireFunction callee.directContext cellEntry.1 = .ok info →
-                info.callMode ≠ .standardExtern cName) ∧
-            RouteBodyReady input.programCertificate input.program
-              (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-                (MpzGhost.withMalloc entry entryHeap).headed)
-              projectionIds (members.map Input.declaration)
-              ((Source.Model.primsAt smallTags).withPartialApply globals)
-              (input.contractModuleTableFunctionsNatInt members links selection intSelected intIds
-                natSelected arithSelected pointers cells)
-              callee pointers cells true (joinsOf d) need.drops need.tags need.scalars
-              closures excluded checked JoinEnv.empty callee.code)
-    (closureNodes :
-      closures = true → ∀ (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap),
-        ∀ callee : JoinedCallee input.program
-            (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-              (MpzGhost.withMalloc entry entryHeap).headed),
-          callee.declaration ∈ members.map Input.declaration →
-          callee.baseContext = input.resolved.context input.runtime →
-          ∀ (reserved : Block → Prop) (rootMemory : Memory.State)
-            (targetLocals :
-              ClightSemantics.LocalEnvironment
-                (clightModel input.program
-                  (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-                    (MpzGhost.withMalloc entry entryHeap).headed)))
-            (rootAllocation : BlockAllocation),
-            ClosureNodes input.program
-              (contractArrayRuntimeOver (base (MpzGhost.withMalloc entry entryHeap).headed)
-                (MpzGhost.withMalloc entry entryHeap).headed)
-              projectionIds callee.directContext codes applyClosure 0
-              (RouteTie need codes (RouteStrings input.program)
-                (MpzGhost.withMalloc entry entryHeap).headed entry)
-              (RootFrame.WarmWithin (TablesWarm members input.program.input pointers cells value)
-                reserved rootMemory callee.declaration.type targetLocals rootAllocation))
-    {declaration : Decl .impure} (member : declaration ∈ members.map Input.declaration)
-    {code : Code .impure} (isCode : declaration.value = .code code) {function : Clight.Function}
-    (mapped :
-      input.contractModuleTableFunctionsNatInt members links selection intSelected intIds natSelected
-        arithSelected pointers cells declaration.name = some function) :
-    RouteWarmModuleCallRefinesAt codes globals need base
-      (((Source.Model.routePrims externs smallTags).withWarmCells
-        (tablesStored pointers cells value)).withApplyClosure applyClosure)
-      (TablesWarm members input.program.input pointers cells value) input.program projectionIds
-      (members.map Input.declaration) function declaration code :=
-  routeTablesModuleCallRefinesAt isScalar tables notExtern nodups recorded entries inPlace
-    (ready.routeFunctions links linked isScalar intContracts sliced intSliced natSliced arithSliced
-      tables notExtern pointers cells)
-    (contractModuleTableFunctionsNatInt_unmapped _ _ _ _ _ _ _ _ _) undeclared value valueTyped
-    keepsInPlace callees closureNodes member isCode mapped
-
 end Closing.Input
 
 /-! ## The claim at the reached memories -/
@@ -1112,14 +1034,14 @@ end Closing.Input
 /-- **The claims of the counted route at reached memories.** `RouteModuleCallRefinesOver need base`
 gives `CountedReachedRuns` at the runtime map `contractArrayRuntimeOver (base ghost) ghost` of the
 headed ghost of `MpzGhost.withMalloc`, in the model `Source.Model.prims.closeCalls P`, at
-`externs = true` with the calls of the tables of standard externs, from the arguments of the
+`externs = .tables gives` with the calls of the tables of standard externs, from the arguments of the
 parameters that are not void, with no premise on them, and from every reached memory, where every
 part of the tie is derived (`CountedReachedRun.of_routeTie`). For every base runtime, program,
 projection identifiers, module, function and body. -/
 theorem CountedReachedRuns.of_route {need : RouteConfig} {base : MpzGhost → Runtime.Interface}
     {program : CheckedProgram} {projectionIds : ProjectionHeaderClight.Identifiers}
     {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
-    {code : Code .impure} {externs smallTags : Bool} (noScalars : need.scalars = false)
+    {code : Code .impure} {externs : Source.Model.Externs} {smallTags : Bool} (noScalars : need.scalars = false)
     (refines : RouteModuleCallRefinesOver need base program projectionIds P function declaration
       code externs smallTags) :
     CountedReachedRuns program
@@ -1290,7 +1212,7 @@ theorem CountedRunsFrom.of_route
     {members : List Closing.Input} {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
     {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
-    {code : Code .impure} {externs smallTags : Bool} (noScalars : need.scalars = false)
+    {code : Code .impure} {externs : Source.Model.Externs} {smallTags : Bool} (noScalars : need.scalars = false)
     (ready : ∀ {codeMap reserved allocation state memory},
       start codeMap reserved allocation state memory →
         ClosureCallerReady projectionIds codeMap allocation state memory reserved ∧
@@ -1353,7 +1275,7 @@ memory meets. -/
 theorem RouteModuleCallRefinesOver.warm {need : RouteConfig} {base : MpzGhost → Runtime.Interface}
     {program : CheckedProgram} {projectionIds : ProjectionHeaderClight.Identifiers}
     {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
-    {code : Code .impure} {externs smallTags : Bool}
+    {code : Code .impure} {externs : Source.Model.Externs} {smallTags : Bool}
     (refines : RouteModuleCallRefinesOver need base program projectionIds P function declaration
       code externs smallTags) :
     RouteWarmModuleCallRefinesOver need base (Source.Model.routePrims externs smallTags)
@@ -1401,7 +1323,7 @@ theorem CountedStaticReachedRuns.of_route {need : RouteConfig} {base : MpzGhost 
     {members : List Closing.Input} {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
     {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
-    {code : Code .impure} {externs smallTags : Bool} (noScalars : need.scalars = false)
+    {code : Code .impure} {externs : Source.Model.Externs} {smallTags : Bool} (noScalars : need.scalars = false)
     (refines : RouteTablesModuleCallRefinesOver need base program projectionIds members pointers
       cells value P function declaration code externs smallTags) :
     CountedStaticReachedRuns program

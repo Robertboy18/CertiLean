@@ -28,8 +28,8 @@ assembler file for a static ELF64 executable, the way CompCert's own `TargetPrin
   one ends with a signal, never with an exit status;
 - a variable is its initial data in `.rodata` (read-only) or `.data`, 16-byte aligned, at least
   one byte;
-- `_start` calls `prog_main` and exits with the low byte of `%eax`, the result of `main`, as the
-  exit status (the system call `exit`).
+- `_start` calls `prog_main` and ends with the system call `exit`. The exit status is the low byte
+  of `%eax`, the result of `main`, exclusive or `statusMask`.
 
 The text is not checked against the program: the printer is trusted, as CompCert's printer and
 expansion are. An addressing mode with a symbol and a base or an index register is an absolute
@@ -369,12 +369,17 @@ def global (id : ident) : globdef fundef Unit → PrintM (Array String)
     return #[if v.gvar_readonly then "\t.section .rodata" else "\t.data", "\t.balign 16",
       symbol id ++ ":"] ++ (if lines.isEmpty then #["\t.space 1"] else lines)
 
+/-- The exit status of a program whose `main` returns `0`, the answer `false`: 40. With `1`, the
+answer `true`, it is 41. A tool or a shell that fails usually ends with 1, 2, 126, 127 or 255, and a
+process that the signal `n` ends gives `128 + n`, so none of these reads as an answer. -/
+def statusMask : UInt32 := 40
+
 /-- The GNU assembler text of the program `p`: `_start`, its global definitions, and the
 read-only constants of its instructions. -/
 def text (p : program) : String :=
   let (body, s) := (p.prog_defs.foldlM (fun acc (id, g) => return acc ++ (← global id g)) #[]).run {}
   let start := #["\t.text", "\t.globl _start", "_start:", s!"\tcall\t{symbol p.prog_main}",
-    "\tmovl\t%eax, %edi", "\tmovl\t$60, %eax", "\tsyscall"]
+    "\tmovl\t%eax, %edi", s!"\txorl\t${statusMask}, %edi", "\tmovl\t$60, %eax", "\tsyscall"]
   let constants := if s.constants.isEmpty then #[] else #["\t.section .rodata"] ++ s.constants
   "\n".intercalate (start ++ body ++ constants ++ #["\t.section .note.GNU-stack,\"\",@progbits", ""]).toList
 

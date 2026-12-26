@@ -311,14 +311,15 @@ theorem CellReady.of_route {base : MpzGhost → Runtime.Interface} {first : Clos
     exact List.forall_mem_map.mpr recorded
   have delFree := DelFree.of_bodies free
   refine ⟨function, ownMembers,
-    ⟨⟨init, List.mem_of_getElem? listed, first.mem_program (List.mem_of_getElem? defined)⟩,
+    ⟨⟨init, List.mem_of_getElem? listed, first.mem_program (List.mem_of_getElem? defined)
+        (.internal (Program.isModuleInitializer_of_parameters_eq_nil parameters.1))⟩,
       parameters.1, ⟨declaration, inside _ member, same.1, same.2.2⟩, inside⟩, within,
     ⟨delFree declaration member unit.code same.2.2, delFree⟩,
     fun value typed state result last execution => ?_⟩
   have run := refines value typed noCode entry entryHeap [] state (Source.Model.enter state) result
-    last
+    last (by rw [parameters.2]; exact .nil) (by rw [parameters.2]; rfl) execution
   rw [parameters.2, same.2.1] at run
-  exact run .nil rfl execution
+  exact run
 
 /-- A statement about a function after the initializers of its once cells: about the values of the
 closed terms, the reserved blocks, and the world, the source state and the memory that the
@@ -339,7 +340,7 @@ def AfterCells.tables (base : MpzGhost → Runtime.Interface) (program : Checked
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (P : List (Decl .impure))
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
-    (externs smallTags scalars : Bool) : AfterCells := fun value reserved world state memory =>
+    (externs : Source.Model.Externs) (smallTags scalars : Bool) : AfterCells := fun value reserved world state memory =>
   (scalars = true → ScalarHeapReady world state memory) ∧
     ∀ codes : Name → Value,
       RunsAfterAt scalars codes (GlobalInfo.ofDecls P) base
@@ -375,7 +376,7 @@ theorem RouteTablesModuleCallRefinesOver.fromTie {need : RouteConfig}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {P : List (Decl .impure)}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
-    {externs smallTags scalars : Bool} (reads : need.scalars = scalars)
+    {externs : Source.Model.Externs} {smallTags scalars : Bool} (reads : need.scalars = scalars)
     (closures : (need.drops || need.closures) = true)
     (refines : ∀ value : Name → SourceValue,
       (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) →
@@ -473,7 +474,7 @@ def EvaluatedCellRuns (base : MpzGhost → Runtime.Interface) (program : Checked
   module `P` that builds no closure, whose function then refines from every memory reached from the
   filled one (`AfterCells.tables`), with no premise on the memory or on the arguments.
 
-At `externs = true` the source model of `P` has the calls of the tables of standard externs, and at
+At `externs = .tables gives` the source model of `P` has the calls of the tables of standard externs, and at
 `smallTags = true` a `cases` of it reads only tags below `2 ^ 32`. Each initializer has its own
 switches (`CellUnit.externs`, `CellUnit.smallTags`). At `scalars = true`, for a function whose
 module or whose initializers read a scalar field or compare names, the memories reached from the
@@ -486,7 +487,7 @@ def CountedFilledCellRuns (base : MpzGhost → Runtime.Interface) (program : Che
     (ownPointers : List (Name × Clight.Ident))
     (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (P : List (Decl .impure))
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
-    (externs smallTags scalars : Bool := false) : Prop :=
+    (externs : Source.Model.Externs := .none) (smallTags scalars : Bool := false) : Prop :=
   FilledCellRuns base program projectionIds declarations strings members pointers units inits
     ownMembers ownPointers own
     (.tables base program projectionIds ownMembers ownPointers own P function declaration code
@@ -504,7 +505,7 @@ def CountedEvaluatedCellRuns (base : MpzGhost → Runtime.Interface) (program : 
     (ownPointers : List (Name × Clight.Ident))
     (own : List (Name × Expr × Clight.Ident × Clight.Ident)) (P : List (Decl .impure))
     (function : Clight.Function) (declaration : Decl .impure) (code : Code .impure)
-    (externs smallTags scalars : Bool := false) : Prop :=
+    (externs : Source.Model.Externs := .none) (smallTags scalars : Bool := false) : Prop :=
   EvaluatedCellRuns base program projectionIds declarations strings members pointers units inits
     ownMembers ownPointers own
     (.tables base program projectionIds ownMembers ownPointers own P function declaration code
@@ -525,6 +526,8 @@ def _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.filled (scalars :
   arrays := true
   bytes := true
   writes := true
+  handles := true
+  cells := true
 
 /-- At the switches `RouteNeeds.filled` the walk can mark every object but a closure. -/
 theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.RouteNeeds.filled_marksAll

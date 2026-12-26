@@ -300,8 +300,8 @@ info: #[`Exists, `CertiLean.EndToEnd.ArrayCallRefines, `CertiLean.EndToEnd.Array
   `CertiLean.EndToEnd.CountedIntArithCallRefines, `CertiLean.EndToEnd.CountedNatAbsCallRefines,
   `CertiLean.EndToEnd.CountedNatArithCallRefines, `CertiLean.EndToEnd.CountedNatArithModuleCallRefines,
   `CertiLean.EndToEnd.CountedNatArithOnceModuleCallRefines, `CertiLean.EndToEnd.CountedNestedCellRuns,
-  `CertiLean.EndToEnd.CoveredContractCallRefines, `CertiLean.EndToEnd.DecimalRuns,
-  `CertiLean.EndToEnd.EntryCountedRefines, `CertiLean.EndToEnd.EvaluatedConstantRuns,
+  `CertiLean.EndToEnd.CoveredContractCallRefines, `CertiLean.EndToEnd.DecimalBuilderRuns,
+  `CertiLean.EndToEnd.DecimalRuns, `CertiLean.EndToEnd.EntryCountedRefines, `CertiLean.EndToEnd.EvaluatedConstantRuns,
   `CertiLean.EndToEnd.EvaluatedOrderedRuns, `CertiLean.EndToEnd.EvaluatedStaticRuns,
   `CertiLean.EndToEnd.GroundCallRefines, `CertiLean.EndToEnd.GroundConstructorInitialRuns,
   `CertiLean.EndToEnd.GroundInitialRefines, `CertiLean.EndToEnd.GroundStringInitialRefines,
@@ -380,11 +380,13 @@ open Lean Meta CertiLean.EndToEnd in
 run_meta do
   for f in [`smallCountAgain, `bigWordAgain, `addBigWord, `addBigWordSucc] do
     let proof := `CertiLean.Tactic.ConstantReadTests ++ f ++ `certified.refines_initial_cells
-    unless (← getConstInfo proof).type.isAppOf ``EvaluatedOrderedRuns do
-      throwError "missing initializer replay for {f}"
-    let call ← mkAppM ``And.left #[mkConst proof]
-    unless (← inferType call).isAppOf ``OrderedRuns do
-      throwError "missing ordered call for {f}"
+    -- The claim holds for all answers of foreign calls.
+    forallTelescope (← getConstInfo proof).type fun answers claim => do
+      unless claim.isAppOf ``EvaluatedOrderedRuns do
+        throwError "missing initializer replay for {f}"
+      let call ← mkAppM ``And.left #[mkAppN (mkConst proof) answers]
+      unless (← inferType call).isAppOf ``OrderedRuns do
+        throwError "missing ordered call for {f}"
 
 /-- info: #[] -/
 #guard_msgs in
@@ -541,13 +543,13 @@ info: "#[] | generated-main data runtime with the assumed big-number contracts, 
 #eval claimText ``CertiLean.Tactic.CountedCallerTests.pickIfLe.certified.refines
 
 /--
-info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, at heaps of single-threaded constructor objects and closures only: no array, string or big number object and no multi-threaded count, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ReleasedTie caller (every counted string and scalar array has its header at its block, its capacity can be read, and the block has the size computed from it; every object is uncounted, stuck, or a single-threaded constructor object, closure, big number, string, scalar array, object array, thunk or reference, the last three with their children at their blocks and an object array in a block of the size computed from its capacity: no multi-threaded count and no counted task, promise or external object) | initial false | assumptions #[]"
+info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, at heaps of single-threaded constructor objects and closures only: no array, string or big number object and no multi-threaded count, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ReleasedTie caller (every counted string and scalar array has its header at its block, its capacity can be read, and the block has the size computed from it; every counted file or lock has its header and its class at its block; every counted object array, thunk and reference has its header and its children at its block, an object array of fewer than 2^64 elements in a block of the size computed from its capacity, and every counted closure has fewer than 2^16 fixed arguments; the source model has no last release of a task, a promise or an event-loop handle, so the claim says nothing about a run that makes one, and it is about one thread, so it says nothing about a run in which another thread changes a count that this one changes) | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.FieldsModuleTests.secondZeroLeast.certified.refines
 
 /--
-info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, at heaps of single-threaded constructor objects and closures only: no array, string or big number object and no multi-threaded count, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ReleasedTie caller (every counted string and scalar array has its header at its block, its capacity can be read, and the block has the size computed from it; every object is uncounted, stuck, or a single-threaded constructor object, closure, big number, string, scalar array, object array, thunk or reference, the last three with their children at their blocks and an object array in a block of the size computed from its capacity: no multi-threaded count and no counted task, promise or external object) | initial false | assumptions #[]"
+info: "#[] | generated-main data runtime with the assumed big-number, Nat arithmetic, Array, String and Thunk contracts, at in-place pushes only, at heaps of single-threaded constructor objects and closures only: no array, string or big number object and no multi-threaded count, from every memory reached from the initial memory by emitted closure placements and constructor objects (ClosureEntryReached; the initial memory of every closing input is one, ClosureEntryReached.of_found at Closing.Input.emptyInitialWorld); from any other memory, under CountsReady entry and ReleasedTie caller (every counted string and scalar array has its header at its block, its capacity can be read, and the block has the size computed from it; every counted file or lock has its header and its class at its block; every counted object array, thunk and reference has its header and its children at its block, an object array of fewer than 2^64 elements in a block of the size computed from its capacity, and every counted closure has fewer than 2^16 fixed arguments; the source model has no last release of a task, a promise or an event-loop handle, so the claim says nothing about a run that makes one, and it is about one thread, so it says nothing about a run in which another thread changes a count that this one changes) | initial false | assumptions #[]"
 -/
 #guard_msgs in
 #eval claimText ``CertiLean.Tactic.FieldsModuleTests.firstSuccZero.certified.refines

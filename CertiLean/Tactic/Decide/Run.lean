@@ -6,8 +6,8 @@ Authors: Robert Joseph George
 
 import CertiLean.Contract.ReplayHeap
 import CertiLean.Tactic.Certify.Declaration
-import CertiLean.Tactic.Decide.Failure
 import CertiLean.Tactic.Decide.Link
+import CertiLean.Tactic.Decide.Source
 
 /-!
 # The decision function of a goal and a checked run of its C code
@@ -16,13 +16,15 @@ For a closed goal `p`, the decision function `g` takes the fixed-width integer l
 parameters: `g xs := decide (P xs)` with `P lits` equal to `p` as terms. `certify` gives total correctness
 for `g` over every input (`g.certified.total`: the C function computes `g`). The replay checker
 proposes a run of that C function on the encoded literals, and the kernel checks the equation
-`Replay.checkRounds … = some (f, out true)` by evaluating the Clight program.
-`EndToEnd.Replay.of_checkRounds` combines the claim and the run into `p`. `g lits = decide p`
-holds by unfolding `g`, so the kernel never evaluates `decide p`.
+`Replay.checkRounds … = some (f, out b)` by evaluating the Clight program.
+`EndToEnd.Replay.decide_eq_of_checkRounds` combines the claim and the run into `decide p = b`, and
+`EndToEnd.Replay.of_checkRounds` into `p` when `b` is `true`. `g lits = decide p` holds by unfolding
+`g`, so the kernel never evaluates `decide p`.
 
 `runProof` returns a `Failure` when `p` has no literal, `certify` gives `g` no total correctness claim, or
-the run fails (stuck, out of rounds, no Boolean result, rejected by the kernel); `certified_decide`
-then takes the kernel route. A run that returns `false` refutes `p`.
+the run fails (stuck, out of rounds, no Boolean result, rejected by the kernel). A run that returns
+`false` refutes `p`. `certified_decide` takes this route after the root route, and before it with
+`(share := 0)`.
 -/
 
 namespace CertiLean.Tactic.Decide
@@ -31,6 +33,11 @@ open Lean Meta Elab
 open CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.Tactic.Certify
+
+/-- An error for a proposition with universe parameters: a root has none, so it has no C code. -/
+def requireMonomorphic (p : Expr) : MetaM Unit := do
+  if p.hasLevelParam then
+    throwError "certified_decide: the proposition is universe polymorphic:{indentExpr p}"
 
 /-- The auxiliary definition `<decl>.certified_decide_<n> := value`, compiled at once (not
 postponed, so that `certify` finds its impure LCNF body) and without closed-term extraction. -/
@@ -69,7 +76,7 @@ def atRuntime (total : Expr) : MetaM Expr := do
       runtime.isAppOfArity ``CompCert.V318.Concrete.Runtime.GeneratedRuntime 3 &&
         runtime.getAppArgs[0]! == xs[0]!)
   let some (program, generated) := system?
-    | throwError "certified_decide: unexpected level-3 claim {type}"
+    | throwError "certified_decide: unexpected total correctness claim {type}"
   unless generated do return mkApp total (mkApp (mkConst ``EndToEnd.dispatcher) program)
   let atEmpty := mkApp total (mkConst ``CompCert.V318.Concrete.Runtime.Interface.empty)
   if let .forallE _ premise _ _ := (← inferType atEmpty) then
@@ -111,12 +118,6 @@ def decisionFunction? (p inst : Expr) (lits : Array Expr) : MetaM (Option Expr) 
     let body := decision.replace fun e => (lits.findIdx? (· == e)).map (xs[·]!)
     let value ← mkLambdaFVars xs body
     return if ← isTypeCorrect value then some value else none
-
-/-- The input tuple of the claim of `certify`: the single argument, or the arguments nested to
-the right. -/
-private def tuple (lits : Array Expr) : MetaM Expr := do
-  let some last := lits.back? | return mkConst ``Unit.unit
-  lits.pop.foldrM (fun x rest => mkAppM ``Prod.mk #[x, rest]) last
 
 private unsafe def evalValueUnsafe (e : Expr) : MetaM Concrete.Value :=
   evalExpr Concrete.Value (mkConst ``Concrete.Value) e
@@ -164,10 +165,11 @@ def replayValue {r : Concrete.Runtime.Interface} (p : Concrete.CheckedProgram)
 /-- A proof of `p` from the total correctness claim of its decision function and a kernel-checked run of
 the C function on the literals of `p` (`Replay.of_checkRounds`), or why there is none. `links`
 bounds the imported functions linked into the C file, `rounds` the replay rounds and `fuel` the
-runtime operations of the heap handler. A run that returns `false` refutes `p`. -/
+runtime operations of the heap handler. A run that returns `false` refutes `p` (`refutation`), by
+`Replay.decide_eq_of_checkRounds`. -/
 def runProof (p inst : Expr) (links rounds fuel : Nat) : TermElabM (Except Failure Expr) := do
   let lits := literalsOf p
-  if lits.isEmpty then return .error .noLiterals
+  let some last := lits.back? | return .error .noLiterals
   let some value ← decisionFunction? p inst lits | return .error .notAbstractable
   let g ← try addRoot value catch e => return .error (.compile e.toMessageData)
   let (linked, _) ← linkCallees g links
@@ -188,7 +190,8 @@ def runProof (p inst : Expr) (links rounds fuel : Nat) : TermElabM (Except Failu
     let #[programE, _, functionE] := system.getAppArgs | return .error (.claimShape claimType)
     let enc := inputs.appArg!
     let out := outputs.getArg! 3
-    let a ← tuple lits
+    -- The input of the claim: the literal, or the literals nested to the right.
+    let a ← lits.pop.foldrM (fun x rest => mkAppM ``Prod.mk #[x, rest]) last
     unless ← isDefEq (← inferType a) (inputs.getArg! 0) do return .error (.claimShape claimType)
     let ns := g ++ `certified
     let (program, id) ← match ← interpreterProgram ns g with
@@ -213,15 +216,16 @@ def runProof (p inst : Expr) (links rounds fuel : Nat) : TermElabM (Except Failu
       discard <| addCallsTheorem runName (← mkEq lhs rhs) (← mkEqRefl rhs)
         s!"The kernel's replay of the C function of `{g}` on the literals of the goal."
     catch e => return .error (.error m!"the kernel rejects the run: {e.toMessageData}")
-    unless result do
-      throwError (MessageData.tagged `CertiLean.refuted m!"certified_decide: the proposition is \
-        false: the C function of its decision function {g}, certified at level 3, returns false \
-        on its literals (the kernel checks the run `{runName}`)")
-    let hr ← mkEqRefl (mkApp2 (mkConst ``Decidable.decide) p inst)
-    return .ok (mkAppN (mkConst ``Replay.of_checkRounds)
-      #[programE, system.getArg! 1, inputs.getArg! 0, functionE, enc, out, outputs.getArg! 4,
-        claimType.appArg!, p, inst, claim, a, hr, start, handlerE, idE, mkNatLit rounds,
-        mkConst runName])
+    let decision := mkApp2 (mkConst ``Decidable.decide) p inst
+    let claimed := #[programE, system.getArg! 1, inputs.getArg! 0, functionE, enc, out,
+      outputs.getArg! 4, claimType.appArg!, p, inst, claim, a, ← mkEqRefl decision]
+    let run := #[start, handlerE, idE, mkNatLit rounds, mkConst runName]
+    if result then return .ok (mkAppN (mkConst ``Replay.of_checkRounds) (claimed ++ run))
+    let eq := mkAppN (mkConst ``Replay.decide_eq_of_checkRounds)
+      (claimed ++ #[mkConst ``Bool.false] ++ run)
+    return .error (← refutation decision eq m!"the C function of its decision function {g}, \
+      certified with total correctness, returns false on its literals (the kernel checks the run \
+      `{runName}`)")
   finally
     unlinkCallees linked
 

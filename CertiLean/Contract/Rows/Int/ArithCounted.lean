@@ -106,21 +106,6 @@ theorem clightCallRunAt_withCountsRoute {op : Source.Model.IntOp}
       (object := CertiLean.Source.Model.intObject i) room rfl rfl allocates) step
     typed
 
-/-- `clightCallRunAt_withCountsRoute` at the ghost `MpzGhost.withWord entry entryHeap`
-(the instance `MpzGhost.withWord_route entry entryHeap`). -/
-theorem clightCallRunAt_withCounts {op : Source.Model.IntOp} (kept : ∀ vs, op.retained? vs = none)
-    {function : Clight.Function} {entry : BlockAllocation} {entryHeap : CertiLean.Runtime.Heap}
-    (returns : ReturnsEval program runtime (MpzGhost.withWord entry entryHeap) op function)
-    {headroom : Nat} (room : 1 + headroom < 2 ^ 31)
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {resultTyped : CertiLean.Runtime.Value → Prop} {vs : List CertiLean.Runtime.Value}
-    {result : CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
-    (step : Source.Model.Prim op.name vs state finalState result)
-    (typed : resultTyped result) :
-    ClightCallRunAt (WithCounts headroom (MpzTied (MpzGhost.withWord entry entryHeap) entry))
-      program runtime projectionIds function resultTyped vs state finalState result :=
-  clightCallRunAt_withCountsRoute kept returns room step typed
-
 /--
 **A call of an operation of `Contract.IntArith` that may retain its first argument refines its
 source step under the counts of the heap.** For every operation `op` and every function that
@@ -170,28 +155,6 @@ theorem withCountsCallRunAt_retainingRoute (op : Contract.IntArith) {function : 
           (NatRemainder.MpzCounted.of_countsReady both.2 both.1) extension body kept agrees).1⟩)
     step typed
 
-/-- `withCountsCallRunAt_retainingRoute` at the ghost `MpzGhost.withWord entry entryHeap`
-(the instance `MpzGhost.withWord_route entry entryHeap`). -/
-theorem withCountsCallRunAt_retaining (op : Contract.IntArith) {function : Clight.Function}
-    {entry : BlockAllocation} {entryHeap : CertiLean.Runtime.Heap}
-    (returns : ∀ ⦃x y : Value⦄ ⦃a b : Int⦄ (memory : Memory.State), op.effect x y = .built →
-      (∀ later : Memory.State, memory.PreservesExistingBlocks later →
-        Contract.IntArith.family.Admits (MpzGhost.withWord entry entryHeap) later ∧
-          (MpzGhost.withWord entry entryHeap).intOf later x = some a ∧
-          (MpzGhost.withWord entry entryHeap).intOf later y = some b) →
-        CallReturnsInt program runtime (MpzGhost.withWord entry entryHeap) function [x, y] memory
-          (op.apply a b))
-    (retains : IntRemainder.IntRetainsApply program runtime (MpzGhost.withWord entry entryHeap)
-      function)
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {resultTyped : CertiLean.Runtime.Value → Prop} {va vb result : CertiLean.Runtime.Value}
-    {state finalState : CertiLean.Runtime.State}
-    (step : Source.Model.Prim op.intOp.name [va, vb] state finalState result)
-    (typed : resultTyped result) :
-    ClightCallRunAt (WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)) program
-      runtime projectionIds function resultTyped [va, vb] state finalState result :=
-  withCountsCallRunAt_retainingRoute op returns retains step typed
-
 /--
 **A call of a kind refines its source step under the counts of the heap, from the program
 facts.** In every program with the program facts of `kind` (`SliceCore`), at every runtime that
@@ -235,23 +198,6 @@ theorem SliceCore.withCountsCallRunAtRoute {kind : Kind} (slice : SliceCore prog
   · exact clightCallRunAt_withCountsRoute (retained?_intOp kind builds)
       (Slice.returnsEval { toSliceCore := slice, builds } isScalar layer contracts framed)
       (by decide) step typed
-
-/-- `SliceCore.withCountsCallRunAtRoute` at the ghost `MpzGhost.withWord entry entryHeap`
-(the instance `MpzGhost.withWord_route entry entryHeap`). -/
-theorem SliceCore.withCountsCallRunAt {kind : Kind} (slice : SliceCore program kind)
-    (isScalar : IsScalarRuntimeLayer.Includes runtime) {entry : BlockAllocation}
-    {entryHeap : CertiLean.Runtime.Heap}
-    (layer : ContractLayer.Includes runtime (MpzGhost.withWord entry entryHeap))
-    (contracts : ContractLayer.IncludesOf Contract.IntArith.family.entries runtime
-      (MpzGhost.withWord entry entryHeap))
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {resultTyped : CertiLean.Runtime.Value → Prop} {vs : List CertiLean.Runtime.Value}
-    {result : CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
-    (step : Source.Model.Prim (intOp kind).name vs state finalState result)
-    (typed : resultTyped result) :
-    ClightCallRunAt (WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)) program
-      runtime projectionIds (lp64Function kind) resultTyped vs state finalState result :=
-  slice.withCountsCallRunAtRoute isScalar layer contracts step typed
 
 /--
 **The calls of a selection refine under the counts of the heap.** For every list `selected` of

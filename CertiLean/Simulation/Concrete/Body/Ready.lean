@@ -971,26 +971,27 @@ inductive BodyReadyWith
         counted pointers cells tails drops applies (.let declaration next)
   /-- A standard extern with the C name, erased-argument mask and result type of
   the selected runtime operation. Its name must be absent from both the module and
-  the primitive calls. The table supplies the actual source step. -/
+  the primitive calls. The table supplies the actual source step. The certificate does not depend on
+  the answers of the foreign calls: the result has the type of the `let` for every relation `gives`. -/
   | runtimeCall
       {declaration : LetDecl .impure}
       {next : Code .impure}
       (row : Source.Model.FamilyOp)
       (call : ErasedExternCallLet program callee.directContext callee.lowered.function declaration)
-      (named : call.name = row.kind.table.name row.op)
-      (symbol : call.cName = row.kind.table.symbol row.op)
+      (named : call.name = row.kind.name row.op)
+      (symbol : call.cName = row.kind.symbol row.op)
       (notTail : Direct.isTailCall callee.directContext (.let declaration next) = false)
       (outside : ∀ d ∈ P, d.name ≠ call.name)
       (stuck :
         ∀ arguments state finalState result,
           ¬ primitives.call call.name arguments state finalState result)
-      (dropped : call.parameters.map DroppedParameter = row.kind.table.dropped row.op)
+      (dropped : call.parameters.map DroppedParameter = row.kind.dropped row.op)
       (variables :
         ∀ argument ∈ presentEntries DroppedParameter call.parameters call.arguments.toList,
           argument ≠ .erased)
       (resultTyped :
-        ∀ arguments state finalState result,
-          row.kind.table.Step row.op arguments state finalState result →
+        ∀ gives arguments state finalState result,
+          row.kind.Step gives row.op arguments state finalState result →
             GeneratedValueType result declaration.type)
       (nextReady :
         BodyReadyWith certified program runtime projectionIds P primitives functions callee

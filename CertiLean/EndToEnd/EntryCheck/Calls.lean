@@ -702,11 +702,13 @@ theorem eq_of_computes_of_returnsAt {program : CheckedProgram}
     steps steps').2.1
 
 /-- The internal function that the definitions `definitions` give at `identifier`
-(`List.lookup`), and `none` at an external function, a variable or no definition. -/
+(`List.lookup`), and `none` at the initializer of a module, an external function, a variable or no
+definition. -/
 def loweredFunction (definitions : List (Clight.Ident × Clight.GlobDef))
     (identifier : Clight.Ident) : Option Clight.Function :=
   match definitions.lookup identifier with
-  | some (.function (.internal function)) => some function
+  | some (.function (.internal function)) =>
+      if Program.isModuleInitializer function then none else some function
   | _ => none
 
 /-- A function that `loweredFunction` gives at `identifier` is the internal function that the
@@ -717,8 +719,24 @@ theorem lookup_of_loweredFunction {definitions : List (Clight.Ident × Clight.Gl
     definitions.lookup identifier = some (.function (.internal function)) := by
   unfold loweredFunction at h
   split at h
-  · next found => cases h; exact found
+  · next found =>
+    split at h
+    · cases h
+    · cases h; exact found
   · cases h
+
+/-- The program of an input has the functions that `loweredFunction` gives. -/
+theorem loweredFunction_mem {input : Closing.Input} {identifier : Clight.Ident}
+    {function : Clight.Function}
+    (found : loweredFunction input.evaluation.lowered.definitions identifier = some function) :
+    (identifier, .function (.internal function)) ∈ input.program.input.definitions := by
+  refine input.lowered_function_mem (lookup_of_loweredFunction found) ?_
+  unfold loweredFunction at found
+  split at found
+  · split at found
+    · cases found
+    · next ordinary => cases found; exact Bool.eq_false_iff.mpr ordinary
+  · cases found
 
 /-! ## The check -/
 
@@ -763,8 +781,7 @@ theorem inputCheckAt_sound {entry temp : Clight.Ident}
   have namesNodup := Program.Certificate.definitionNamesNodup input.programCertificate
   have computes : Computes input.program runtime input.function (arguments.map scalarValue)
       (scalarValue result) :=
-    callRun_sound (fun found => input.lowered_function_mem (lookup_of_loweredFunction found))
-      namesNodup (of_decide_eq_true ran)
+    callRun_sound loweredFunction_mem namesNodup (of_decide_eq_true ran)
   cases CheckedProgram.eq_of_input (right := entryProgram input.program entry
     (callEntry input.identifier temp input.function arguments)) programInput
   exact entryProgram_runs_atCalls_of_cast (ReturnsAt.of_computes computes).atCalls
@@ -875,8 +892,7 @@ theorem eq_of_callRun_of_returns {input : Closing.Input}
     w = scalarValue result :=
   eq_of_computes_of_returnsAt (ClightSemantics.CallsClosed.of_callFree callFree) rfl
     (callRun_sound (runtime := Runtime.Interface.empty)
-      (fun found => input.lowered_function_mem (lookup_of_loweredFunction found))
-      (Program.Certificate.definitionNamesNodup input.programCertificate) ran)
+      loweredFunction_mem (Program.Certificate.definitionNamesNodup input.programCertificate) ran)
     (returns_iff_forall_returnsAt.1 returns Runtime.Interface.empty)
 
 /-- **One value at a call-free body, from `EntryCheck.check`.** When `EntryCheck.check` holds at a
@@ -2042,8 +2058,7 @@ theorem eq_of_callRun_of_closedCheck {input : Closing.Input}
     w = scalarValue result :=
   eq_of_computes_of_closedCheck closed
     (callRun_sound (runtime := Runtime.Interface.empty)
-      (fun found => input.lowered_function_mem (lookup_of_loweredFunction found))
-      (Program.Certificate.definitionNamesNodup input.programCertificate) ran)
+      loweredFunction_mem (Program.Certificate.definitionNamesNodup input.programCertificate) ran)
     (returns_iff_forall_returnsAt.1 returns Runtime.Interface.empty)
 
 /-- **`EntryCheck.check`, the closure check and a run of `callRun` give `check`.** When

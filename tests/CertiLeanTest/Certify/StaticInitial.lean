@@ -22,6 +22,8 @@ the arguments. certify adds it as `f.certified.refines_initial_statics` beside t
 * `adders` builds closures and reads a static one;
 * `applied` applies closures and reads a string. Its claim keeps the premise
   `RouteForeignClosuresAt` on the calls of these closures, at each nesting depth;
+* `labelled` and `results` read a string and call `Array.push`, a function of the tables of standard externs.
+  Their claims hold for every relation between the foreign calls and their answers;
 * `insert` reads a once cell. It has the claim from filled cells and none of this form.
 
 The report reads this claim in place of the one from reached memories, which has the premise that
@@ -73,6 +75,17 @@ def applied (x : Nat) : List (Nat → Nat) → List (Nat × String)
   | [] => []
   | f :: fs => (f x, "step") :: applied x fs
 
+/-- The numbers of a list, each with a closed label. `Array.push` is a function of the tables of standard
+externs, so the claims of this module hold for every relation between the foreign calls and their answers. -/
+def labelled : List Nat → Array (Nat × String) → Array (Nat × String)
+  | [], found => found
+  | n :: ns, found => labelled ns (found.push (n, "step"))
+
+/-- The same in a module that applies closures: the results at `x`, each with a closed label. -/
+def results (x : Nat) : List (Nat → Nat) → Array (Nat × String) → Array (Nat × String)
+  | [], found => found
+  | f :: fs, found => results x fs (found.push (f x, "step"))
+
 /-- Each element twice at the head of a list. -/
 @[noinline] def again (x : List Bool) : List Bool :=
   match x with
@@ -101,6 +114,20 @@ certilean applied
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms applied.certified.refines_graph
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option certified.callerHeaps true in
+certilean labelled
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+set_option certified.callerHeaps true in
+certilean results
+
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms labelled.certified.refines_graph results.certified.refines_graph
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
@@ -188,6 +215,26 @@ run_meta
         throwError "{f}: {suffix} is {if expected then "missing" else "there"}"
   unless others.isEmpty do throwError "no owner: {others}"
 
+/-! ## Static objects beside calls of the tables -/
+
+open CertiLeanCertify in
+-- Each claim of these two modules holds for every relation of answers, those that certify adds after the
+-- first one too. The claim from the initialized graphs has no premise but the one on the closures of the
+-- caller, and the report states it.
+run_meta
+  let env ← getEnv
+  for (f, calls) in [(``labelled, #[]), (``results, #[nestedClosuresPremise])] do
+    let ns := f ++ `certified
+    for suffix in [`refines, `refines_reached, `refines_built, `refines_initial_statics,
+        `refines_graph] do
+      let some info := env.find? (ns ++ suffix) | throwError "{f}: {suffix} is missing"
+      unless Answers.quantified info.type do throwError "{f}: {suffix} is about one relation"
+    unless (claimReport env (ns ++ `refines_graph)).1 == some calls do
+      throwError "{f}: the graph claim has the premises {(claimReport env (ns ++ `refines_graph)).1}"
+    let claim ← reportedClaim f (ns ++ `refines) (← certificates f)
+    unless claim.reported == ns ++ `refines_graph && claim.premises? == some calls do
+      throwError "{f}: the report reads {claim.reported} with the premises {claim.premises?}"
+
 /-! ## Reports -/
 
 open CertiLeanCertify in
@@ -249,8 +296,7 @@ run_meta
   -- numbers from the caller and arrays hidden in the closures' environments. The graphs exclude neither.
   let claim ← reportedClaim ``applied ``applied.certified.refines (← certificates ``applied)
   let statics := ``applied.certified.refines_initial_statics
-  let ((_, scope), memories?) := claimReportWithReached env statics
-  let restricted ← domainsAt ``applied (← takenBy ``applied) statics scope memories?
+  let restricted ← domainsAt ``applied (← takenBy ``applied) statics
   unless claim.domains.isEmpty && restricted == #[.reachedNumbers, .reachedValues] do
     throwError "applied: the domains {claim.domains.map (·.name)} and {restricted.map (·.name)}"
   -- A function with a once cell has no such claim.
@@ -297,5 +343,19 @@ run_cmd Elab.Command.liftTermElabM do
     throwError "unexpected static world premises"
 
 #assert_axioms applied.localWorld.static_runs applied.localWorld.graph_runs applied.localWorld.held_runs
+
+-- The same when the claims hold for every relation of answers.
+run_cmd Elab.Command.liftTermElabM do
+  let ns := ``results ++ `localWorld
+  discard <| RouteWorld.localClaims ``results ns ``results.certified.refines
+  RouteWorld.callerClaim ns ``results.certified.refines_graph true
+  RouteWorld.callerClaim ns ``results.certified.refines_built false
+  RouteWorld.staticClaim ns ``results.certified.refines_initial_statics
+  let env ← getEnv
+  for suffix in [`graph_runs, `static_runs] do
+    unless (CertiLeanCertify.claimReport env (ns ++ suffix)).1 == some #[] do
+      throwError "{suffix}: {(CertiLeanCertify.claimReport env (ns ++ suffix)).1}"
+
+#assert_axioms results.localWorld.static_runs results.localWorld.graph_runs results.localWorld.held_runs
 
 end CertiLeanTest.Certify.StaticInitial

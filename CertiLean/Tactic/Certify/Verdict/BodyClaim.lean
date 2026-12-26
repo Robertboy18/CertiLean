@@ -55,7 +55,7 @@ private def groundCaller? (stated : Stated) (ready : BodyReady) (staticsE : Expr
         program's world and the memory keeps the initialized blocks. Fresh blocks can hold \
         arbitrary caller objects. The original startup claim is `{refinesName}`."
     return some (name, kernel)) fun error => do
-      trace[CertiLean.kernel] "no caller claim for {ns}: {error.toMessageData}"
+      claimFails (ns ++ `refines_caller) error
       return none
 
 /-- The claim `f.certified.refines` over the body certificate `ready`, with the reason for no `total` that its

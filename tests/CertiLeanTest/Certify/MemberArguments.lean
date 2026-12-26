@@ -139,7 +139,7 @@ certilean Status.nextMissing
 example := (Status.nextMissing.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true)
 
 /-- Whether a list is empty: an object `cases` on the parameter. -/
 def listEmpty (xs : List Nat) : Bool :=

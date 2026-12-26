@@ -25,23 +25,31 @@ tagged `Nat` `n` with `n < 2 ^ 63` (`smallNatBound lean64`, the domain of the so
 * `decScalar_callSteps`: the call of the Clight1 `lean_dec` on a tagged word runs its scalar path
   (`DecRef.exists_decScalarExecution`) from every caller frame back to the caller, with the
   caller's temporaries, at every runtime that includes the adapted `lean_is_scalar`.
-* `OfBitVecSlice program kind ids mk decIds`: the program facts the body needs: those of
+* `MkSlice program kind ids mk dec`: the program facts the body needs: those of
   `lean_uintN_of_nat` (`Contract.OfNat.Slice`), `mk.ofNat` the Clight1 `lean_uintN_of_nat` of
-  `kind`, `mk.dec` the Clight1 `lean_dec` over `decIds` with its `lean_is_scalar`, and the
-  variable `r` apart from the parameter and the two functions.
-  `ofBitVecSlice_ofBitVecSlicesProgram`: a concrete program with the slices of the five kinds.
-* `ofBitVec_callReturn`: the call on the tagged word of `n` returns `resultValue kind n` to every
-  caller frame. `ofBitVecCallRunAt`: **the call refines the source step**
+  `kind`, `mk.dec` the function `dec` at the type of `lean_dec`, and the variable `r` apart from the
+  parameter and the two functions. `mkSlice_mkSlicesProgram`: a concrete program with the slices of
+  the five kinds at every `dec` of that type.
+* `ReturnsOnTagged program runtime dec`: a call of `dec` on a tagged word returns to every caller
+  frame, with every block of the memory kept. Two functions meet it: the external `lean_dec` of
+  `lean.h` under the rules of the reference counts (`externalDec`, `returnsOnTagged_external`), and
+  the Clight1 `lean_dec` over `decIds` with its `lean_is_scalar`
+  (`OfBitVecSlice.returnsOnTagged`, the program facts being `OfBitVecSlice program kind ids mk
+  decIds`; `ofBitVecSlice_ofBitVecSlicesProgram` is a concrete program with them).
+* `mk_callReturn`: under both, the call on the tagged word of `n` returns `resultValue kind n` to
+  every caller frame. `mkCallRunAt`: **the call refines the source step**
   `Source.Model.Prim.uintOfBitVec` under every invariant that a call keeping the state and every
   existing block keeps, such as `MpzTied` at a ghost with the frame law
-  (`MpzTied.of_preservesExistingBlocks`). `callsRefineAt_ofBitVec`: the typed calls of the modeled
+  (`MpzTied.of_preservesExistingBlocks`). `callsRefineAt_mk`: the typed calls of the modeled
   externs refine on the call route over `ofBitVecFunctions`, under every such invariant.
+  `callsRefineAt_external` is that theorem at the external `lean_dec`; `ofBitVec_callReturn`,
+  `ofBitVecCallRunAt` and `callsRefineAt_ofBitVec` are the three at the Clight1 `lean_dec`.
 
 On a tagged `n`, `lean_dec` only tests `lean_is_scalar`. A `UInt64.ofBitVec` or `USize.ofBitVec`
 on a natural number of `2 ^ 63` or more passes an MPZ object: `lean_uintN_of_nat` then calls
 `lean_uintN_of_big_nat` and `lean_dec` calls `lean_dec_ref` on the heap. Neither is modeled, and
-nothing is claimed for that branch. These are compiler IR → C refinement results (operational refinement): some
-run of the call returns the related result, under the contract of `lean_unbox`.
+nothing is claimed for that branch. These are compiler IR → C refinement results (operational
+refinement): some run of the call returns the related result, under the contract of `lean_unbox`.
 -/
 
 namespace CertiLean.EmitC.OfNatClight
@@ -215,6 +223,62 @@ theorem decScalar_callSteps (isScalar : IsScalarRuntimeLayer.Includes runtime)
 end Concrete
 
 /-- The program facts of `lean_uintN_of_nat_mk` of `kind` in the checked program `program` at the
+identifiers `ids` of `lean_uintN_of_nat` and `mk` of its body, when `lean_dec` is the function
+`dec`: those of `lean_uintN_of_nat` (`Contract.OfNat.Slice`); `mk.ofNat` is the Clight1
+`lean_uintN_of_nat` of `kind` over `ids`; `mk.dec` is `dec`, of the type `void (lean_object *)`;
+neither function is the parameter `ids.argument` or the variable `mk.result`, which are distinct.
+`lean_uintN_of_big_nat` is not needed: the theorems run the scalar path of the conversion only. -/
+structure MkSlice (program : CheckedProgram) (kind : Source.ScalarKind) (ids : Identifiers)
+    (mk : MkIdentifiers) (dec : Clight.Fundef) : Prop
+    extends Contract.OfNat.Slice program ids where
+  ofNatMember :
+    (mk.ofNat, .function (.internal
+      (clight1OfNatFunction (clightKind kind) NatComparison.objectPointer ids))) ∈
+      program.input.definitions
+  decMember : (mk.dec, .function dec) ∈ program.input.definitions
+  decType : ClightSemantics.fundefType dec = OfNatClight.decType NatComparison.objectPointer
+  ofNat_not_mem : mk.ofNat ∉ [ids.argument, mk.result]
+  dec_not_mem : mk.dec ∉ [ids.argument, mk.result]
+  argument_ne_result : ids.argument ≠ mk.result
+
+/-- The call of the function `dec` on a tagged word returns: from every memory, on the word of every
+number, the call without a result from every caller frame runs back to the caller, which executes
+`skip` with its own temporaries, in a memory that preserves every block; the traces do not depend
+on the caller frame. `lean_dec` is such a function: its Clight1 body
+(`OfBitVecSlice.returnsOnTagged`) and the external function of the header
+(`returnsOnTagged_external`). -/
+def ReturnsOnTagged (program : CheckedProgram) (runtime : Runtime.Interface)
+    (dec : Clight.Fundef) : Prop :=
+  ∀ (memory : Memory.State) (payload : Nat),
+    ∃ finalMemory : Memory.State, memory.PreservesExistingBlocks finalMemory ∧
+      ∃ traces, ∀ (caller : Clight.Function)
+        (callerLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+        (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
+        (continuation : ClightSemantics.Continuation (clightModel program runtime)),
+        ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+          (.calling dec [.long (taggedWord payload)]
+            (.call none caller callerLocals callerTemps continuation) memory)
+          traces
+          (.executing caller .skip continuation callerLocals callerTemps finalMemory)
+
+/-- The external function `lean_dec` that the headers declare
+(`OwnershipDecrementHeaderClight.decSpec`), under `LP64ClightContext.context`. -/
+def externalDec : Clight.Fundef :=
+  RuntimeHeaderClight.externalFundef LP64ClightContext.context
+    (OwnershipDecrementHeaderClight.decSpec LP64ClightContext.context)
+
+/-- The call of the external `lean_dec` returns on a tagged word at every runtime with the rules of
+the reference counts (`RefCountRuntimeLayer.Call.taggedDec`: `lean_dec` does nothing on a scalar,
+`lean.h:750`). -/
+theorem returnsOnTagged_external {program : CheckedProgram} {runtime : Runtime.Interface}
+    (refCounts : RefCountRuntimeLayer.Includes runtime) :
+    ReturnsOnTagged program runtime externalDec := fun memory payload =>
+  ⟨memory, .refl memory, _, fun _ _ _ _ =>
+    .cons (.externalFunction
+        (refCounts.call (.taggedDec (IsScalarRuntimeLayer.taggedWord_odd payload))))
+      (.cons .returnState (.refl _))⟩
+
+/-- The program facts of `lean_uintN_of_nat_mk` of `kind` in the checked program `program` at the
 identifiers `ids` of `lean_uintN_of_nat`, `mk` of its body and `decIds` of `lean_dec`: those of
 `lean_uintN_of_nat` (`Contract.OfNat.Slice`); `mk.ofNat` is the Clight1 `lean_uintN_of_nat` of
 `kind` over `ids`; `mk.dec` is the Clight1 `lean_dec` over `decIds`, whose `decIds.isScalar` is the
@@ -250,6 +314,29 @@ theorem decFunction_type (decIds : CtorReleaseHeaderClight.Identifiers) :
         (.internal (GeneratedMain.DataRuntimeHeaderClight.decFunction decIds)) =
       OfNatClight.decType decIds.projection.objectPointerType :=
   rfl
+
+/-- The slice with the Clight1 `lean_dec` is the slice at that function. -/
+theorem OfBitVecSlice.toMkSlice {program : CheckedProgram} {kind : Source.ScalarKind}
+    {ids : Identifiers} {mk : MkIdentifiers} {decIds : CtorReleaseHeaderClight.Identifiers}
+    (slice : OfBitVecSlice program kind ids mk decIds) :
+    MkSlice program kind ids mk
+      (.internal (GeneratedMain.DataRuntimeHeaderClight.decFunction decIds)) :=
+  { slice with decType := by rw [decFunction_type, slice.decPointer] }
+
+/-- The call of the Clight1 `lean_dec` of a slice returns on a tagged word at every runtime with the
+adapted `lean_is_scalar` (`decScalar_callSteps`). -/
+theorem OfBitVecSlice.returnsOnTagged {program : CheckedProgram} {runtime : Runtime.Interface}
+    {kind : Source.ScalarKind} {ids : Identifiers} {mk : MkIdentifiers}
+    {decIds : CtorReleaseHeaderClight.Identifiers}
+    (slice : OfBitVecSlice program kind ids mk decIds)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) :
+    ReturnsOnTagged program runtime
+      (.internal (GeneratedMain.DataRuntimeHeaderClight.decFunction decIds)) :=
+  fun memory payload =>
+  let ⟨finalMemory, preservation, run⟩ :=
+    decScalar_callSteps isScalar slice.namesNodup slice.decIsScalarMember
+      slice.decCallTemporary_ne_objectParameter slice.decIsScalar_ne_objectParameter memory payload
+  ⟨finalMemory, preservation, _, run⟩
 
 /-- The identifier of the function `lean_uintN_of_nat_mk` of `kind` in `ofBitVecSlicesProgram`:
 `21` to `25`. -/
@@ -322,12 +409,12 @@ def decIdentifiers : CtorReleaseHeaderClight.Identifiers where
   secondCallTemporary := .one
 
 /-- A checked program with the slices of `lean_uintN_of_nat_mk` of every kind at
-`OfNatClight.sliceIdentifiers`, `mkIdentifiers` and `decIdentifiers`: `lean_is_scalar` at `1`,
-`lean_unbox` at `2`, the Clight1 `lean_dec` at `decIdentifier`, the five functions
-`lean_uintN_of_nat` at `functionIdentifier` and the five functions `lean_uintN_of_nat_mk` at
-`mkFunctionIdentifier` (`lean_uintN_of_big_nat` and `lean_dec_ref`, which the large branches
-call, are not declared), and no composite type. -/
-def ofBitVecSlicesProgram : CheckedProgram where
+`OfNatClight.sliceIdentifiers` and `mkIdentifiers`: `lean_is_scalar` at `1`, `lean_unbox` at `2`,
+the function `dec` for `lean_dec` at `decIdentifier`, the five functions `lean_uintN_of_nat` at
+`functionIdentifier` and the five functions `lean_uintN_of_nat_mk` at `mkFunctionIdentifier`
+(`lean_uintN_of_big_nat` and `lean_dec_ref`, which the large branches call, are not declared), and
+no composite type. -/
+def mkSlicesProgram (dec : Clight.Fundef) : CheckedProgram where
   input :=
     { compositeTypes := []
       definitions :=
@@ -335,9 +422,7 @@ def ofBitVecSlicesProgram : CheckedProgram where
             .function (AdaptedHeader.isScalarFundef NatComparison.objectPointer)) ::
           (OfNatClight.sliceIdentifiers.unbox, .function
             (RuntimeHeaderClight.externalFundef LP64ClightContext.context unboxEntry.spec)) ::
-          (decIdentifier,
-            .function (.internal (GeneratedMain.DataRuntimeHeaderClight.decFunction
-              decIdentifiers))) ::
+          (decIdentifier, .function dec) ::
           (kinds.map fun kind =>
             (functionIdentifier kind, .function (.internal
               (clight1OfNatFunction (clightKind kind) NatComparison.objectPointer
@@ -354,6 +439,34 @@ def ofBitVecSlicesProgram : CheckedProgram where
 /-- Every kind is in `kinds`. -/
 theorem mem_kinds (kind : Source.ScalarKind) : kind ∈ kinds := by
   cases kind <;> simp [kinds]
+
+/-- `mkSlicesProgram dec` has the slice of `lean_uintN_of_nat_mk` of every kind at
+`OfNatClight.sliceIdentifiers`, `mkIdentifiers kind` and `dec`, for every function `dec` of the type
+`void (lean_object *)`, such as the external `lean_dec` (`externalDec`). -/
+theorem mkSlice_mkSlicesProgram {dec : Clight.Fundef}
+    (decType : ClightSemantics.fundefType dec = OfNatClight.decType NatComparison.objectPointer)
+    (kind : Source.ScalarKind) :
+    MkSlice (mkSlicesProgram dec) kind OfNatClight.sliceIdentifiers (mkIdentifiers kind) dec where
+  namesNodup := by
+    show (List.map Prod.fst (_ :: _ :: _ :: _)).Nodup
+    simp only [List.map_cons]
+    decide
+  isScalarMember := .head _
+  unboxMember := .external (.tail _ (.head _))
+  isScalar_not_mem := by decide
+  unbox_not_mem := by decide
+  ofNatMember :=
+    .tail _ (.tail _ (.tail _ (List.mem_append_left _
+      (List.mem_map.2 ⟨kind, mem_kinds kind, rfl⟩))))
+  decMember := .tail _ (.tail _ (.head _))
+  decType
+  ofNat_not_mem := by cases kind <;> decide
+  dec_not_mem := by cases kind <;> decide
+  argument_ne_result := by cases kind <;> decide
+
+/-- `mkSlicesProgram` with the Clight1 `lean_dec` over `decIdentifiers`. -/
+abbrev ofBitVecSlicesProgram : CheckedProgram :=
+  mkSlicesProgram (.internal (GeneratedMain.DataRuntimeHeaderClight.decFunction decIdentifiers))
 
 /-- `ofBitVecSlicesProgram` has the slice of `lean_uintN_of_nat_mk` of every kind at
 `OfNatClight.sliceIdentifiers`, `mkIdentifiers kind` and `decIdentifiers`. -/
@@ -383,17 +496,18 @@ variable {program : CheckedProgram} {runtime : Runtime.Interface} {kind : Source
   {ids : Identifiers} {mk : MkIdentifiers} {decIds : CtorReleaseHeaderClight.Identifiers}
 
 /--
-The call of the Clight1 `lean_uintN_of_nat_mk` of `kind` in the concrete model under the slice, on
-the tagged word of `n < 2 ^ 63`, at a runtime that includes the adapted `lean_is_scalar` and the
-contracts at `ghost`: from `memory`, the call from every caller frame runs back to the caller,
+The call of the Clight1 `lean_uintN_of_nat_mk` of `kind` in the concrete model under the slice at
+the function `dec` (`MkSlice`), which returns on tagged words (`released`), on the tagged word of
+`n < 2 ^ 63`, at a runtime that includes the adapted `lean_is_scalar` and the contracts at `ghost`:
+from `memory`, the call from every caller frame runs back to the caller,
 which executes `skip` with `resultValue kind n` (`n` modulo the width of `kind`) in the
 temporary, in a memory that preserves every block of `memory`. The body calls `lean_uintN_of_nat`
 (`Contract.OfNat.ofNat_callReturn`), stores its result in the variable `r`, a block that `memory`
-does not have, calls `lean_dec` on the tagged word, which runs its scalar path
-(`decScalar_callSteps`) and keeps the parameter and `r`, and returns `r`. The traces do not depend
-on the caller frame.
+does not have, calls `lean_dec` on the tagged word, which returns and keeps the parameter and `r`
+(`released`), and returns `r`. The traces do not depend on the caller frame.
 -/
-theorem ofBitVec_callReturn (slice : OfBitVecSlice program kind ids mk decIds)
+theorem mk_callReturn {dec : Clight.Fundef} (slice : MkSlice program kind ids mk dec)
+    (released : ReturnsOnTagged program runtime dec)
     (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
     (contracts : ContractLayer.Includes runtime ghost) {n : Nat}
     (small : n < 2 ^ 63) (memory : Memory.State) :
@@ -456,24 +570,16 @@ theorem ofBitVec_callReturn (slice : OfBitVecSlice program kind ids mk decIds)
       lookup := innerRead.lookup
       dereference := (Laws.assignmentSeparation program runtime).preservesOtherDereference
         different assignment innerRead.dereference }
-  obtain ⟨decMemory, decPreservation, decRun⟩ :=
-    decScalar_callSteps isScalar slice.namesNodup slice.decIsScalarMember
-      slice.decCallTemporary_ne_objectParameter slice.decIsScalar_ne_objectParameter
-      storedMemory n
+  obtain ⟨decMemory, decPreservation, _, decRun⟩ := released storedMemory n
   let decFunction :=
     (Laws.globalEnvironment program runtime storedMemory).resolveFunctionMember
       slice.namesNodup slice.decMember locals (entry.localAbsent slice.dec_not_mem)
-  have decType_eq :
-      ClightSemantics.fundefType
-          (.internal (GeneratedMain.DataRuntimeHeaderClight.decFunction decIds)) =
-        OfNatClight.decType NatComparison.objectPointer := by
-    rw [decFunction_type, slice.decPointer]
   have evalDec : ∀ later : ClightSemantics.TempEnvironment (clightModel program runtime),
       ClightSemantics.EvalExpr (clightModel program runtime) locals later storedMemory
         (.variable mk.dec (OfNatClight.decType NatComparison.objectPointer))
         decFunction.value := by
     intro later
-    rw [← decType_eq]
+    rw [← slice.decType]
     exact decFunction.evaluation later
   have storedValid : storedMemory.validBlock resultBlock :=
     (Memory.LocalAllocationInvariant.assign (runtime := runtime) invariant assignment).blockValid
@@ -499,9 +605,31 @@ theorem ofBitVec_callReturn (slice : OfBitVecSlice program kind ids mk decIds)
     (fun _ => read.evaluation) rfl rfl ofNatFunction.evaluation ofNatFunction.findFunction rfl
     (fun temps continuation => innerRun _ _ _ temps continuation) resultLookup
     (casted innerMemory) assignment (fun _ => argumentRead.evaluation) rfl rfl evalDec
-    decFunction.findFunction decType_eq
+    decFunction.findFunction slice.decType
     (fun temps continuation => decRun _ locals temps continuation)
     (fun _ => resultRead.evaluation) (casted decMemory) freeLocals⟩
+
+/-- `mk_callReturn` with the Clight1 `lean_dec` over the identifiers `decIds` (`OfBitVecSlice`),
+which returns on tagged words (`OfBitVecSlice.returnsOnTagged`). -/
+theorem ofBitVec_callReturn (slice : OfBitVecSlice program kind ids mk decIds)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
+    (contracts : ContractLayer.Includes runtime ghost) {n : Nat}
+    (small : n < 2 ^ 63) (memory : Memory.State) :
+    ∃ finalMemory : Memory.State, memory.PreservesExistingBlocks finalMemory ∧
+      ∃ traces, ∀ (caller : Clight.Function) (target : Clight.Ident)
+        (callerLocals : ClightSemantics.LocalEnvironment (clightModel program runtime))
+        (callerTemps : ClightSemantics.TempEnvironment (clightModel program runtime))
+        (continuation : ClightSemantics.Continuation (clightModel program runtime)),
+        ClightSemantics.Steps (clightModel program runtime) (Clight1FunctionEntry program runtime)
+          (.calling
+            (.internal (clight1OfNatMkFunction (clightKind kind) NatComparison.objectPointer
+              ids.argument mk))
+            [.long (taggedWord n)]
+            (.call (some target) caller callerLocals callerTemps continuation) memory)
+          traces
+          (.executing caller .skip continuation callerLocals
+            (callerTemps.set target (resultValue kind n)) finalMemory) :=
+  mk_callReturn slice.toMkSlice (slice.returnsOnTagged isScalar) isScalar contracts small memory
 
 end Concrete
 
@@ -512,19 +640,21 @@ variable {program : CheckedProgram} {runtime : Runtime.Interface} {kind : Source
 
 /--
 **`lean_uintN_of_nat_mk` refines the source `ofBitVec` externs under every invariant their calls
-keep.** Under the slice of `lean_uintN_of_nat_mk` of `kind` (`OfBitVecSlice`), at a runtime that
-includes the adapted `lean_is_scalar` and the contracts at a ghost `ghost` (every ghost: the call
-reads no MPZ object), a source step of the `ofBitVec` extern `name` of `kind`
-(`ScalarKind.ofBitVecName`: `UInt8.ofBitVec`, …, `USize.ofBitVec`) from `state` to `finalState`
-with the result `result` has a `ClightCallRunAt good` of the Clight1 `lean_uintN_of_nat_mk` of
-`kind`, for every invariant `good` of the world, the source state and the memory that a call
-keeping the state and every existing block keeps (`keeps`), such as `MpzTied ghost entry` at a
-ghost with the frame law (`MpzTied.of_preservesExistingBlocks`). The source step takes a tagged
-`n < 2 ^ 63` (`Source.Model.Prim.uintOfBitVec`), so neither `lean_uintN_of_big_nat` nor `lean_dec_ref` runs.
+keep.** Under the slice of `lean_uintN_of_nat_mk` of `kind` at the function `dec` (`MkSlice`), which
+returns on tagged words (`released`), at a runtime that includes the adapted `lean_is_scalar` and
+the contracts at a ghost `ghost` (every ghost: the call reads no MPZ object), a source step of the
+`ofBitVec` extern `name` of `kind` (`ScalarKind.ofBitVecName`: `UInt8.ofBitVec`, …,
+`USize.ofBitVec`) from `state` to `finalState` with the result `result` has a `ClightCallRunAt good`
+of the Clight1 `lean_uintN_of_nat_mk` of `kind`, for every invariant `good` of the world, the source
+state and the memory that a call keeping the state and every existing block keeps (`keeps`), such as
+`MpzTied ghost entry` at a ghost with the frame law (`MpzTied.of_preservesExistingBlocks`). The
+source step takes a tagged `n < 2 ^ 63` (`Source.Model.Prim.uintOfBitVec`), so
+`lean_uintN_of_big_nat` does not run and `lean_dec` releases nothing.
 -/
-theorem ofBitVecCallRunAt
+theorem mkCallRunAt
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
-    (slice : OfBitVecSlice program kind ids mk decIds)
+    {dec : Clight.Fundef} (slice : MkSlice program kind ids mk dec)
+    (released : ReturnsOnTagged program runtime dec)
     (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
     (contracts : ContractLayer.Includes runtime ghost)
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -544,8 +674,33 @@ theorem ofBitVecCallRunAt
       resultTyped arguments state finalState result := by
   obtain ⟨n, small, rfl, rfl, rfl⟩ := Source.Model.Prim.uintOfBitVec_inv named step
   exact Contract.OfNat.callRunAt_of_tagged (resultValue_related · kind n)
-    (ofBitVec_callReturn slice isScalar contracts
+    (mk_callReturn slice released isScalar contracts
       (by rw [← CertiLean.Runtime.smallNatBound_lean64]; exact small)) keeps typed
+
+/-- `mkCallRunAt` with the Clight1 `lean_dec` over the identifiers `decIds` (`OfBitVecSlice`), which
+returns on tagged words (`OfBitVecSlice.returnsOnTagged`). -/
+theorem ofBitVecCallRunAt
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (slice : OfBitVecSlice program kind ids mk decIds)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
+    (contracts : ContractLayer.Includes runtime ghost)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    {resultTyped : CertiLean.Runtime.Value → Prop}
+    {name : Lean.Name} {arguments : List CertiLean.Runtime.Value}
+    {result : CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
+    (keeps : ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+      ⦃memory laterMemory : Memory.State⦄,
+      AllocationStateRelation projectionIds reserved allocation state memory →
+        good allocation state memory → allocation.Extends laterAllocation →
+          memory.PreservesExistingBlocks laterMemory → good laterAllocation state laterMemory)
+    (named : kind.ofBitVecName = name)
+    (step : Source.Model.Prim name arguments state finalState result)
+    (typed : resultTyped result) :
+    ClightCallRunAt good program runtime projectionIds
+      (clight1OfNatMkFunction (clightKind kind) NatComparison.objectPointer ids.argument mk)
+      resultTyped arguments state finalState result :=
+  mkCallRunAt slice.toMkSlice (slice.returnsOnTagged isScalar) isScalar contracts keeps named step
+    typed
 
 /-- The kind whose `ofBitVec` extern (`UInt8.ofBitVec`, …, `USize.ofBitVec`) is the canonical name
 of `name`, if any. -/
@@ -571,25 +726,26 @@ def ofBitVecFunctions (selected : Source.ScalarKind → Bool) (ids : Source.Scal
 
 /--
 **The `ofBitVec` externs refine on the call route under every invariant their calls keep.** For
-identifiers `ids kind` and `mk kind` of every kind of `selected` and the identifiers `decIds` of
-`lean_dec` under the slice of `lean_uintN_of_nat_mk` of `program` (`OfBitVecSlice`), at a runtime
-that includes the adapted `lean_is_scalar` and the contracts at a ghost `ghost` (every ghost),
-every module `P` that declares no name whose canonical name is an `ofBitVec` extern
-(`undeclared`), and every invariant `good` that a call keeping the state and every existing block
-keeps (`keeps`), the typed calls of the modeled externs (`Source.Model.prim`) refine over
+identifiers `ids kind` and `mk kind` of every kind of `selected` under the slice of
+`lean_uintN_of_nat_mk` of `program` at the function `dec` (`MkSlice`), which returns on tagged words
+(`released`), at a runtime that includes the adapted `lean_is_scalar` and the contracts at a ghost
+`ghost` (every ghost), every module `P` that declares no name whose canonical name is an `ofBitVec`
+extern (`undeclared`), and every invariant `good` that a call keeping the state and every existing
+block keeps (`keeps`), the typed calls of the modeled externs (`Source.Model.prim`) refine over
 `ofBitVecFunctions selected ids mk` under `good` (`CallsRefineAt good`): a call of
 `UInt8.ofBitVec`, …, `USize.ofBitVec`, or of another constant with its C function
-(`Source.Model.Prim.toCanonical`), keeps the state, and `ofBitVecCallRunAt` runs it on Clight.
+(`Source.Model.Prim.toCanonical`), keeps the state, and `mkCallRunAt` runs it on Clight.
 Instance: `good := MpzTied ghost entry` at a ghost with the frame law
 (`MpzTied.of_preservesExistingBlocks`), the call premise of
 `CalleeBodyReady.framedLocatedRecursive_mpzTied`.
 -/
-theorem callsRefineAt_ofBitVec {selected : Source.ScalarKind → Bool}
+theorem callsRefineAt_mk {selected : Source.ScalarKind → Bool}
     {ids : Source.ScalarKind → Identifiers} {mk : Source.ScalarKind → MkIdentifiers}
-    {decIds : CtorReleaseHeaderClight.Identifiers}
+    {dec : Clight.Fundef}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (slices : ∀ kind : Source.ScalarKind, selected kind = true →
-      OfBitVecSlice program kind (ids kind) (mk kind) decIds)
+      MkSlice program kind (ids kind) (mk kind) dec)
+    (released : ReturnsOnTagged program runtime dec)
     (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
     (contracts : ContractLayer.Includes runtime ghost)
     {projectionIds : ProjectionHeaderClight.Identifiers}
@@ -611,10 +767,63 @@ theorem callsRefineAt_ofBitVec {selected : Source.ScalarKind → Bool}
     rw [named]
     exact Source.Model.Prim.toCanonical call
   obtain ⟨_, _, rfl, rfl, _⟩ := Source.Model.Prim.uintOfBitVec_inv rfl step
-  refine ⟨fun _ => rfl, ofBitVecCallRunAt (slices kind chosen) isScalar contracts
+  refine ⟨fun _ => rfl, mkCallRunAt (slices kind chosen) released isScalar contracts
     (fun _ _ _ _ _ relation => keeps relation) rfl step ?_⟩
   rintro ⟨d, member, declared⟩
   exact (undeclared d member kind (by rw [declared]; exact named.symm)).elim
+
+/-- `callsRefineAt_mk` with the Clight1 `lean_dec` over the identifiers `decIds`
+(`OfBitVecSlice`), which returns on tagged words when a kind is selected
+(`OfBitVecSlice.returnsOnTagged`). -/
+theorem callsRefineAt_ofBitVec {selected : Source.ScalarKind → Bool}
+    {ids : Source.ScalarKind → Identifiers} {mk : Source.ScalarKind → MkIdentifiers}
+    {decIds : CtorReleaseHeaderClight.Identifiers}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (slices : ∀ kind : Source.ScalarKind, selected kind = true →
+      OfBitVecSlice program kind (ids kind) (mk kind) decIds)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
+    (contracts : ContractLayer.Includes runtime ghost)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (keeps : ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+      ⦃state : CertiLean.Runtime.State⦄ ⦃memory laterMemory : Memory.State⦄,
+      AllocationStateRelation projectionIds reserved allocation state memory →
+        good allocation state memory → allocation.Extends laterAllocation →
+          memory.PreservesExistingBlocks laterMemory → good laterAllocation state laterMemory)
+    {P : List (Lean.Compiler.LCNF.Decl .impure)}
+    (undeclared : ∀ d ∈ P, ∀ kind : Source.ScalarKind,
+      Source.canonical d.name ≠ kind.ofBitVecName) :
+    CallsRefineAt good program runtime projectionIds P (ofBitVecFunctions selected ids mk)
+      Source.Model.prim := by
+  by_cases some : ∃ kind, selected kind = true
+  · obtain ⟨kind, chosen⟩ := some
+    exact callsRefineAt_mk (fun kind chosen => (slices kind chosen).toMkSlice)
+      ((slices kind chosen).returnsOnTagged isScalar) isScalar contracts keeps undeclared
+  · intro name arguments state finalState result _ function mapped
+    obtain ⟨kind, found, rfl⟩ := Option.map_eq_some_iff.1 mapped
+    exact absurd ⟨kind, (Option.filter_eq_some_iff.1 found).2⟩ some
+
+/-- `callsRefineAt_mk` with the external `lean_dec` of the header (`externalDec`), at a runtime that
+also has the rules of the reference counts (`refCounts`). -/
+theorem callsRefineAt_external {selected : Source.ScalarKind → Bool}
+    {ids : Source.ScalarKind → Identifiers} {mk : Source.ScalarKind → MkIdentifiers}
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    (slices : ∀ kind : Source.ScalarKind, selected kind = true →
+      MkSlice program kind (ids kind) (mk kind) externalDec)
+    (refCounts : RefCountRuntimeLayer.Includes runtime)
+    (isScalar : IsScalarRuntimeLayer.Includes runtime) {ghost : MpzGhost}
+    (contracts : ContractLayer.Includes runtime ghost)
+    {projectionIds : ProjectionHeaderClight.Identifiers}
+    (keeps : ∀ ⦃reserved : Block → Prop⦄ ⦃allocation laterAllocation : BlockAllocation⦄
+      ⦃state : CertiLean.Runtime.State⦄ ⦃memory laterMemory : Memory.State⦄,
+      AllocationStateRelation projectionIds reserved allocation state memory →
+        good allocation state memory → allocation.Extends laterAllocation →
+          memory.PreservesExistingBlocks laterMemory → good laterAllocation state laterMemory)
+    {P : List (Lean.Compiler.LCNF.Decl .impure)}
+    (undeclared : ∀ d ∈ P, ∀ kind : Source.ScalarKind,
+      Source.canonical d.name ≠ kind.ofBitVecName) :
+    CallsRefineAt good program runtime projectionIds P (ofBitVecFunctions selected ids mk)
+      Source.Model.prim :=
+  callsRefineAt_mk slices (returnsOnTagged_external refCounts) isScalar contracts keeps undeclared
 
 end Refinement
 

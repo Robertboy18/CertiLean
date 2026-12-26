@@ -351,21 +351,27 @@ theorem read_of_rep (d : NumberDomain) {ghost : MpzGhost} {allocation : BlockAll
 end NumberDomain
 
 /--
-One contract: the C symbol, argument types and result type of a runtime function (`spec`), and
-the calls it admits (`rule ghost arguments memory result finalMemory`), read through the ghost
-reading of MPZ objects.
+One contract: the C symbol, argument types and result type of a runtime function (`spec`), the
+calls it admits (`rule ghost arguments memory result finalMemory`), read through the ghost
+reading of MPZ objects, and the calling convention of its declaration.
 -/
 structure Entry where
   /-- The C symbol and signature, as `RuntimeHeaderClight.externalSpecs` states its entries. -/
   spec : RuntimeHeaderClight.ExternalSpec
   /-- The calls the contract admits: arguments, memory, result and final memory. -/
   rule : MpzGhost → List Value → Memory.State → Value → Memory.State → Prop
+  /-- The convention of a prototype, or of a declaration `T f();`. -/
+  convention : Clight.CallingConvention := Clight.defaultCallingConvention
 
-/-- The Clight external of an entry, as `RuntimeHeaderClight.externalFundef` declares it. -/
+/-- The Clight external of an entry. With a prototype it is that of
+`RuntimeHeaderClight.externalFundef`. -/
 def Entry.external (entry : Entry) : Clight.ExternalFunction :=
   ToClight.externalFunction LP64ClightContext.context entry.spec.name
-    (ToClight.externalSignature entry.spec.arguments entry.spec.result
-      Clight.defaultCallingConvention)
+    (ToClight.externalSignature entry.spec.arguments entry.spec.result entry.convention)
+
+/-- The definition of an entry in a program that declares it. -/
+def Entry.fundef (entry : Entry) : Clight.Fundef :=
+  .external entry.external entry.spec.arguments entry.spec.result entry.convention
 
 /--
 The comparisons whose slow paths call the runtime, one family over the number domain

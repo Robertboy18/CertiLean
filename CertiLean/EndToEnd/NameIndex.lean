@@ -11,7 +11,7 @@ import CertiLean.EndToEnd.Closing
 `Closing.Input.namesCheck` and `Closing.Input.localNamesCheck` decide that a list of names has no
 duplicate through numbers: `natNodupCheck` of the `Clight.Positive.toNat` of the Clight identifiers
 and of the `stringNat` of the C names of the local table. Those numbers are as large as the names
-are long (`sourceIdentifier` appends 21 bits per character; `stringNat` is a base-256 number with
+are long (`sourceIdentifier` appends eight bits per byte; `stringNat` is a base-256 number with
 one digit per byte), which is no cost for Lean's kernel (GMP) but is for a computation over unary
 naturals. This module
 decides the same two facts over the names themselves (`decide` of `List.Nodup`: binary

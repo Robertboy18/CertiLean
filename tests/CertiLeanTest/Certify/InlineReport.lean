@@ -39,7 +39,6 @@ open Lean Meta CertiLeanCertify
 
 certilean ByteArray.set!
 certilean ByteArray.get!
-certilean Array.markLinear
 certilean UInt8.ofNatLT
 certilean Char.ofNatAux
 certilean Float.toFloat32

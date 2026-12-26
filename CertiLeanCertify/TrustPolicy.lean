@@ -14,7 +14,7 @@ trusted external C functions and the trusted `@[csimp]` theorems of the module (
 `CertiLeanCertify.Main`). A certified function's certificates are proved from the axioms
 `propext`, `Classical.choice` and `Quot.sound` only (phase A), but its C code is what Lean's
 compiler emitted, and a `@[csimp]` axiom, a `@[csimp]` theorem proved from another axiom, or one
-that the kernel rejects, changes that code whatever its statement says: the certificate is then
+that does not pass the kernel, changes that code whatever its statement says: the certificate is then
 about code the
 Lean definition does not describe.
 
@@ -34,8 +34,8 @@ open Lean
 The names of the trusted base of a run beyond `propext`, `Classical.choice` and `Quot.sound`
 (`CertiLean.Tactic.Axioms.defaultAllowed`): the other trusted axioms, among them every
 `@[csimp]` axiom the module had in force while it compiled its functions, then the trusted
-`@[csimp]` theorems of the module (`untrustedCsimp` in `CertiLeanCertify.Main`: axioms, theorems
-that depend on an axiom other than the three, and theorems that the kernel rejects when certify
+`@[csimp]` theorems of the module (`untrustedCsimp` in `CertiLeanCertify.TrustedBase`: axioms, theorems
+that depend on an axiom other than the three, and theorems that do not pass the kernel when certify
 checks them again), each once, in the order of the report.
 -/
 structure TrustPolicy where

@@ -18,9 +18,11 @@ def appendBytes (dst : ByteArray) (i j n : Nat) (precise : Bool) (xs : List Nat)
 set_option certified.callerHeaps true in
 certilean appendBytes
 
-/-- A general code map suffices. No table or storage hypothesis remains. -/
-example (codes : Lean.Name → CertiLean.CompCert.V318.Concrete.Value) :=
-  (appendBytes.certified.refines_graph codes :
+/-- A general code map suffices, for all answers of foreign calls. No table or storage hypothesis
+remains. -/
+example (gives : CertiLean.Source.Model.ForeignAnswers)
+    (codes : Lean.Name → CertiLean.CompCert.V318.Concrete.Value) :=
+  (appendBytes.certified.refines_graph gives codes :
     StaticGraphRuns _ appendBytes.certified.input appendBytes.certified.static_plan _ _ _ _ _ _)
 
 /-- info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound] -/

@@ -29,8 +29,7 @@ frame and no invariant. `LocatedRecursiveWith.returnLocal`,
 `unreachable` terminal, which reaches the call of the noreturn `lean_internal_panic_unreachable`.
 These steps hold at every root frame and invariant, the `let` steps when the `let` preserves the
 invariant (`LetPreservesWith`); the terminals hold with lexical entries anchored at every root.
-`LocatedRecursive.anchor` moves every recursion from unanchored located entries to anchored ones,
-through `LocatedEntryRelation.unanchored`.
+A located entry anchored at a root is an unanchored one (`LocatedEntryRelation.unanchored`).
 `LocatedEntryRelation.straightLineRecursive` builds the recursive
 generated-body simulation of a straight-line body from them by induction on
 the certificate. Each `let` is one exact world-indexed edge: the boxed-scalar
@@ -354,38 +353,6 @@ theorem LocatedEntryRelation.unanchored
       loweringState targetLocals targetTemps allocation targetMemory sourceJoins
       sourceState code clightTail :=
   { located with entry := located.entry.unanchored }
-
-/--
-A recursive simulation of `code` from unanchored located entries is one from
-located entries anchored at any root `root`, under the same continuations,
-result and Clight tail.
--/
-theorem LocatedRecursive.anchor
-    {program : CheckedProgram}
-    {runtime : Runtime.Interface}
-    {primitives : Runtime.Primitives}
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {directContext : Direct.Context}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation executionContinuation :
-      ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals :
-      ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation}
-    {sourceJoins : JoinEnv}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {code : Code .impure}
-    {clightTail : List Clight.Statement}
-    (recursive :
-      LocatedRecursive program runtime primitives projectionIds directContext
-        lowered functionContinuation executionContinuation targetLocals
-        rootAllocation sourceJoins sourceResult code clightTail)
-    (root : Option LexicalRoot) :
-    LocatedRecursive program runtime primitives projectionIds directContext
-      lowered functionContinuation executionContinuation targetLocals rootAllocation
-      sourceJoins sourceResult code clightTail root := by
-  intro _ _ _ _ _ located
-  exact recursive located.unanchored
 
 namespace LocatedRecursiveWith
 

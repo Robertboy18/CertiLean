@@ -3,16 +3,20 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.CompCert.V318.PositiveNumber
 import CertiLean.Simulation.Concrete.Body.Check
-import CertiLean.Simulation.Concrete.Body.Identifier
 
 /-!
 # The checks of a call of the `Array` table and of the exported `Nat` runtime functions
 
+* `Listing program`: a list of definitions, in which the checks look up the C names of the tables that
+  a body calls: `program` has each of those that it has at such a name. `Listing.all` has
+  all definitions of the program; a C file that a larger program contains is a listing of that
+  program, so the kernel evaluates the checks at the file.
 * `ArrayCallees program`: the identifiers of the C names of the operations of the `Array` table
   (`Source.Model.ArrayOp`) and the Clight definitions of `program` at them, where it has one;
-  `ArrayCallees.ofNodup` computes them (`functionAt`, by the numbers of the identifiers) in every
-  program with distinct definition names.
+  `ArrayCallees.ofListing` computes them (`functionAt`, by the numbers of the identifiers) in a
+  listing, `ArrayCallees.ofNodup` in every program with distinct definition names.
 * `checkExternCall callee P declaration next name arguments identifier definition symbol dropped
   resultScalar`: a Boolean function, evaluated by the kernel and linear in the parameters, the
   arguments and `P`. The `let` is the full application `name arguments` that the emitter calls as
@@ -30,17 +34,17 @@ import CertiLean.Simulation.Concrete.Body.Identifier
   extern steps (`Source.Model.Prim`).
 * `ArrayOp.generatedValueType`: the result of every step of the table has the generated value type
   of every result type of its operation (`ArrayOp.ResultType`).
-* `NatCallOp.checkCall program callee P declaration next`: the `let` calls the name of an
+* `NatCallOp.checkCall listing callee P declaration next`: the `let` calls the name of an
   operation `op` of the table of the exported `Nat` runtime functions (`Source.Model.NatCallOp`,
-  `NatCallOp.ofName?`), `program` defines a function at the identifier of `op.symbol` in the LP64
+  `NatCallOp.ofName?`), `listing` has a function at the identifier of `op.symbol` in the LP64
   context (`functionAt`), and the `let` passes `checkExternCall` at that function, at `op.symbol`,
   with no dropped parameter and a result that emits to `lean_object *`.
 * `NatCallOp.generatedValueType`: the result of every step of that table has the generated value
   type of every type that emits to `lean_object *`: a tagged value or the address of a fresh
   `mpz` object.
-* `NatCallOp.checkCall_sound`: in a program with distinct definition names, at every primitives
-  whose calls are modeled extern steps, a checked `let` before a certified body is certified, by
-  the constructor `natCall` of `CalleeBodyReadyWith`.
+* `NatCallOp.checkCall_sound`: at every primitives whose calls are modeled extern steps, a
+  checked `let` before a certified body is certified, by the constructor `natCall` of
+  `CalleeBodyReadyWith`.
 
 The body validator calls `ArrayCallees.checkCall` at its `arrayCall` node when its profile has the
 callees (`BodyProfile.arrayCallees`, `BodyProfile.checkArrayCall`), and `NatCallOp.checkCall` there
@@ -56,6 +60,23 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
+
+/-- Definitions in which the body validator looks up the C names of the tables of standard externs
+that a body calls (`functionAt`). What they have at such a name is a definition of `program`
+(`member`), whose definition names are distinct. The list need not have every definition of the
+program, and at other names it may have a declaration that another file of the program resolves: the
+kernel evaluates the lookups at a C file, also when the program that contains it is a variable. -/
+structure Listing (program : CheckedProgram) : Type where
+  definitions : List (Clight.Ident × Clight.GlobDef)
+  member : ∀ symbol ∈ CertiLean.Runtime.Primitives.tableSymbols, ∀ definition,
+    (LP64ClightContext.sourceIdentifier symbol, definition) ∈ definitions →
+      (LP64ClightContext.sourceIdentifier symbol, definition) ∈ program.input.definitions
+  nodup : (program.input.definitions.map Prod.fst).Nodup
+
+/-- The listing of all definitions of a program with distinct definition names. -/
+def Listing.all {program : CheckedProgram}
+    (nodup : (program.input.definitions.map Prod.fst).Nodup) : Listing program :=
+  ⟨program.input.definitions, fun _ _ _ member => member, nodup⟩
 
 /-- The callees of the `Array` table in `program`: at every operation `op`, the identifier of its
 C name `op.symbol` (`resolution`) and the Clight definition of `program` at it, `none` when
@@ -112,17 +133,23 @@ theorem functionAt_of_mem {definitions : List (Clight.Ident × Clight.GlobDef)}
         rw [skip]
         exact inductionHypothesis nodup.2 inRest
 
+/-- The callees of the `Array` table in a listing of a program: the identifier of each C name in
+the LP64 context and the function that the listing has there (`functionAt`). -/
+def ArrayCallees.ofListing {program : CheckedProgram} (listing : Listing program) :
+    ArrayCallees program where
+  identifier op := LP64ClightContext.sourceIdentifier op.symbol
+  fundef op := functionAt listing.definitions (LP64ClightContext.sourceIdentifier op.symbol)
+  resolution _ := rfl
+  member {op _} found := listing.member _ op.symbol_mem_tableSymbols _ (mem_of_functionAt found)
+  definitionNamesNodup := listing.nodup
+
 /-- The callees of the `Array` table in a program with distinct definition names: the identifier
 of each C name in the LP64 context and the function the program defines there
 (`functionAt`). -/
 def ArrayCallees.ofNodup (program : CheckedProgram)
     (definitionNamesNodup : (program.input.definitions.map Prod.fst).Nodup) :
-    ArrayCallees program where
-  identifier op := LP64ClightContext.sourceIdentifier op.symbol
-  fundef op := functionAt program.input.definitions (LP64ClightContext.sourceIdentifier op.symbol)
-  resolution _ := rfl
-  member found := mem_of_functionAt found
-  definitionNamesNodup := definitionNamesNodup
+    ArrayCallees program :=
+  .ofListing (.all definitionNamesNodup)
 
 /-- The result types of a standard extern at the type `type` of a `let`: the scalar type
 `resultScalar` itself when there is one, and a type that emits to `lean_object *` otherwise. -/
@@ -193,7 +220,7 @@ theorem _root_.CertiLean.Source.Model.ArrayOp.generatedValueType
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, allocated⟩ := step
       obtain ⟨-, rfl⟩ := Prod.mk.inj allocated
       exact .heap _ _ (emission rfl)
-  | getBorrowed | ugetBorrowed | getInternal | uget | getBangBorrowed =>
+  | getBorrowed | ugetBorrowed | getInternal | uget | getBangBorrowed | getBang =>
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, object, -⟩ := step
       cases result with
       | tagged => exact .tagged _ _ (emission rfl)
@@ -266,7 +293,6 @@ def _root_.CertiLean.Source.Model.ArrayOp.ofName? (name : Name) :
     Option Source.Model.ArrayOp :=
   Source.Model.ArrayOp.all.find? fun op => op.name == name
 
-attribute [local instance high] identifierEq in
 /-- The check of a `let` of the full application `name arguments` of a standard extern, followed
 by `next`, at the Clight definition `definition` at `identifier`: `definition` has a function
 type; the type of the `let` emits to a C type translating to the result type of that definition,
@@ -318,9 +344,8 @@ def checkExternCall {program : CheckedProgram} {runtime : Runtime.Interface}
                     match arguments.toList.mapM (Direct.emitArg callee.directContext) with
                     | .ok surfaceArguments =>
                         match ToClight.ofType LP64ClightContext.context
-                            (.function resultSurfaceType
-                              ((presentBy dropped surfaceArguments).map
-                                fun argument => argument.typeOf.decayArgument)) with
+                            (Direct.externFunctionType resultSurfaceType
+                              (presentBy dropped surfaceArguments)) with
                         | .ok functionType =>
                             clightTypeBEq functionType
                               (.function parameterTypes resultType convention)
@@ -402,7 +427,6 @@ theorem checkExternCall_sound {declaration : LetDecl .impure} {next : Code .impu
           argument ≠ .erased) ∧
         ExternResultType resultScalar declaration.type := by
   unfold checkExternCall at checked
-  rw [identifierEq_eq] at checked
   rw [EmitC.Utf8.Name.bytesBEq_eq, EmitC.Utf8.decEq_eq] at checked
   split at checked
   · rename_i parameterTypes resultType convention fundefTyped
@@ -558,17 +582,18 @@ def _root_.CertiLean.Source.Model.NatCallOp.ofName? (name : Name) :
 
 /-- The check of a `let` of a call of an operation `op` of the table of the exported `Nat`
 runtime functions, followed by `next`: the value is the full application of `op.name`
-(`NatCallOp.ofName?`), `program` defines a function at the identifier of `op.symbol` in the LP64
+(`NatCallOp.ofName?`), `listing` has a function at the identifier of `op.symbol` in the LP64
 context (`functionAt`), and the `let` passes `checkExternCall` at that function, at the C name
 `op.symbol`, with no dropped parameter and a result that emits to `lean_object *`. -/
-def _root_.CertiLean.Source.Model.NatCallOp.checkCall (program : CheckedProgram)
+def _root_.CertiLean.Source.Model.NatCallOp.checkCall {program : CheckedProgram}
+    (listing : Listing program)
     {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
     (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
   match declaration.value with
   | .fap name arguments =>
       match Source.Model.NatCallOp.ofName? name with
       | some op =>
-          match functionAt program.input.definitions
+          match functionAt listing.definitions
               (LP64ClightContext.sourceIdentifier op.symbol) with
           | some definition =>
               checkExternCall callee P declaration next name arguments
@@ -617,21 +642,19 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
   {tails drops applies : Bool}
 
-/-- **`NatCallOp.checkCall` is sound.** In a program with distinct definition names, at every
-primitives whose calls are modeled extern steps (`externCalls`), a `let` that passes
-`NatCallOp.checkCall` before a certified body is certified by the constructor `natCall` of
-`CalleeBodyReadyWith`: the call is an `ErasedExternCallLet` of the function of the program at the
-C name of the operation (`checkExternCall_sound`), it drops no parameter, its name has no call in
-the primitives (`NatCallOp.name_not_mem`), and the result of every step of the operation has the
-type of the `let` (`NatCallOp.generatedValueType`). -/
-theorem _root_.CertiLean.Source.Model.NatCallOp.checkCall_sound
-    (definitionNamesNodup : (program.input.definitions.map Prod.fst).Nodup)
+/-- **`NatCallOp.checkCall` is sound.** At every primitives whose calls are modeled extern steps
+(`externCalls`), a `let` that passes `NatCallOp.checkCall` before a certified body is certified by
+the constructor `natCall` of `CalleeBodyReadyWith`: the call is an `ErasedExternCallLet` of the
+function of the program at the C name of the operation (`checkExternCall_sound`), it drops no
+parameter, its name has no call in the primitives (`NatCallOp.name_not_mem`), and the result of
+every step of the operation has the type of the `let` (`NatCallOp.generatedValueType`). -/
+theorem _root_.CertiLean.Source.Model.NatCallOp.checkCall_sound (listing : Listing program)
     {declaration : LetDecl .impure} {next : Code .impure}
     (externCalls :
       ∀ name arguments state finalState result,
         primitives.call name arguments state finalState result →
           Source.Model.Prim name arguments state finalState result)
-    (checked : Source.Model.NatCallOp.checkCall program callee P declaration next = true)
+    (checked : Source.Model.NatCallOp.checkCall listing callee P declaration next = true)
     (nextReady :
       BodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells tails drops applies next) :
@@ -645,8 +668,9 @@ theorem _root_.CertiLean.Source.Model.NatCallOp.checkCall_sound
       split at checked
       · rename_i definition defined
         obtain ⟨call, named, symbol, notTail, outside, dropped, variables, typed⟩ :=
-          checkExternCall_sound valueShape (mem_of_functionAt defined) definitionNamesNodup rfl
-            checked
+          checkExternCall_sound valueShape
+            (listing.member _ op.symbol_mem_tableSymbols _ (mem_of_functionAt defined))
+            listing.nodup rfl checked
         have opName : call.name = op.name :=
           named.trans (Source.Model.NatCallOp.name_of_ofName? found).symm
         refine .natCall op call opName symbol notTail outside

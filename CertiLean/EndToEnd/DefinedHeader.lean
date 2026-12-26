@@ -10,8 +10,8 @@ import CertiLean.Runtime.Header.Inline.OfBitVecUnit
 /-!
 # Certificates against the header without the declarations a unit defines
 
-A lowered unit can define, as an internal function, a function that the header declares external.
-The `UIntN.ofBitVec` unit is one: it needs an internal `lean_dec`, and the LP64 header declares
+A unit can define, as an internal function, a function that the header declares external.
+`OfNatClight.ofBitVecUnit` is one: it defines `lean_dec`, and the LP64 header declares
 `lean_dec` external. `Program.assemble` then fails with `duplicateGlobalIdentifier`. So
 `Evaluation.Checks` does not hold for such a unit: its `disjoint` field fails for `lean_dec`.
 `Program.HeaderBoundary.withoutDefined` drops those declarations from the header. This module
@@ -107,6 +107,7 @@ theorem Certificate.mem_or_defined
       Certificate moduleName declarationNames output resolved runtime context
         (header.withoutDefined lowered) main)
     (lowered_eq : certificate.clight.lowered.definitions = lowered)
+    (same : ∀ function, certificate.own function = false)
     {definition : Clight.Ident × Clight.GlobDef} (member : definition ∈ header.definitions) :
     definition ∈ certificate.program.definitions ∨
       ∃ external arguments result convention function,
@@ -121,7 +122,7 @@ theorem Certificate.mem_or_defined
         exists_of_definesDeclaration kept
       rw [← lowered_eq] at internal
       exact .inr ⟨external, arguments, result, convention, function, entry_eq,
-        assemble_loweredDefinition_mem context _ _ _ main _ internal certificate.assemble_eq,
+        certificate.loweredDefinition_mem internal (Clight.GlobDef.isFinal_internal (same function)),
         types⟩
 
 end CertiLean.EmitC.Program
@@ -218,11 +219,9 @@ def definedCertificate (valid : e.Valid cfg r) (facts : cfg.Facts)
     (checks : e.DefinedChecks facts r) {header : Program.HeaderBoundary}
     (header_eq : facts.header.withoutDefined e.lowered.definitions = header) :
     Program.Certificate r.moduleName r.declarationNames (e.output r)
-      valid.section r.runtime cfg.context header cfg.main where
-  clight := valid.clightFile checks.render_eq
-  strings := strings e
-  program := Program.assembled facts.helpers header e.lowered (strings e) cfg.main
-  assemble_eq := by
+      valid.section r.runtime cfg.context header cfg.main :=
+  .ofUnit (valid.clightFile checks.render_eq) (strings e)
+    (Program.assembled facts.helpers header e.lowered (strings e) cfg.main) <| by
     subst header_eq
     refine Program.assemble_eq_ok facts.helpers_eq ?_ checks.resolved
     have nodup := Program.nodup_of_prelude
@@ -265,7 +264,7 @@ theorem mem_definedProgram (valid : e.Valid cfg r) (facts : cfg.Facts)
             (valid.definedProgram facts checks rfl).input.definitions ∧
           function.parameters.map Prod.snd = arguments ∧ function.returnType = result ∧
           function.callingConvention = convention :=
-  (valid.definedCertificate facts checks rfl).mem_or_defined rfl member
+  (valid.definedCertificate facts checks rfl).mem_or_defined rfl (fun _ => rfl) member
 
 end Evaluation.Valid
 

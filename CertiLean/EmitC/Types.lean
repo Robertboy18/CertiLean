@@ -400,6 +400,12 @@ arguments followed by `;` and a newline. -/
       call name (arguments.map Surface.Expr.render) ++ ";\n" := by
   simp [Surface.Statement.render, runtimeCall_render]
 
+/-- `Direct.externCall name result arguments` renders as `call name` of the rendered arguments. -/
+@[simp] theorem externCall_render (name : String) (result : Surface.CType) (arguments : List Surface.Expr) :
+    (Direct.externCall name result arguments).render =
+      call name (arguments.map Surface.Expr.render) := by
+  simp [Direct.externCall, Direct.externFunction, call, Surface.Expr.render]
+
 /-- `Direct.runtimeCallWithPrototype name result parameterTypes arguments` renders as `call name` of the rendered
 arguments, independently of `result` and `parameterTypes`. -/
 @[simp] theorem runtimeCallWithPrototype_render

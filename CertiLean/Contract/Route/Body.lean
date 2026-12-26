@@ -211,6 +211,8 @@ declarations whose calls the module proves itself and `excluded` the names that 
   call of a function of the module, a linked function or a runtime contract. At `scalars = true` a
   constructor has no `size_t` field and fewer than eight scalar bytes (`small`);
 * `boxedCall`: an ordinary call with the certified header for erased arguments;
+* `memberCall`: an ordinary call of a function of the module that is no tail call. C has no argument
+  for a void parameter of it. The function may be the caller itself, which `letStep` excludes;
 * `persistentInc`, `inc`, `dec`: an increment, and at `drops = true` a decrement of one reference;
 * `decKnown`: at `drops = true`, a decrement of one reference to an object with `objects` object
   fields, `lean_dec_ref_known`;
@@ -218,6 +220,8 @@ declarations whose calls the module proves itself and `excluded` the names that 
 * `box`, `unbox`: a boxing `let y := box x` of a value of any of the seven boxed types, and the read
   `let y := unbox x` of a boxed `UInt8`, `UInt16` or `UInt32`;
 * `unboxObject`: a read of a heap box through the scalar heap relation and the unbox contracts;
+* `wordLiteral`: a natural literal `n`, `2 ^ 32 ≤ n < 2 ^ 63`, the call `lean_uint64_to_nat`, in a
+  program that has this inline function of the header;
 * `scalarProjection`, `usizeProjection`: at `scalars = true`, the read of a scalar or a `size_t`
   field of a constructor object;
 * `pap`: at `closures = true`, a partial application `let y := pap f xs` that has a certificate of
@@ -326,6 +330,27 @@ inductive RouteBodyReady
           pointers cells tails joins drops tags scalars closures excluded checked env next) :
       RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
         cells tails joins drops tags scalars closures excluded checked env (.let declaration next)
+  | memberCall {env : JoinEnv} {declaration : LetDecl .impure} {next : Code .impure}
+      (call : OrdinaryCallLet program callee.directContext callee.lowered.function declaration)
+      {function : Clight.Function} (found : functions call.name = some function)
+      (internal : call.fundef = .internal function)
+      (notTail : Direct.isTailCall callee.directContext (.let declaration next) = false)
+      (parameterTypes :
+        CallParameterTypes.checkModule callee.directContext P call.name call.arguments.toList = true)
+      (variables :
+        ∀ argument ∈ nonvoidEntries call.parameters call.arguments.toList, argument ≠ .erased)
+      (declared : ∃ d ∈ P, d.name = call.name)
+      (mask :
+        ∀ d ∈ P, d.name = call.name →
+          d.params.toList.map (fun parameter => parameter.type.isVoid) =
+            call.parameters.map fun parameter => parameter.type.isVoid)
+      (resultType : CallResultType.checkModule P call.name declaration.type = true)
+      (value : ContractLine.checkValue excluded checked declaration.value = true)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags scalars closures excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags scalars closures excluded checked env (.let declaration next)
   | persistentInc {env : JoinEnv} {objectId : FVarId} {count : Nat} {check : Bool}
       {next : Code .impure}
       (nextReady :
@@ -423,6 +448,19 @@ inductive RouteBodyReady
       (object : taggedBoxType? type.expr = false)
       (valueShape : declaration.value = .unbox valueId)
       (typed : declaration.type = type.expr)
+      (nextReady :
+        RouteBodyReady certified program runtime projectionIds P primitives functions callee
+          pointers cells tails joins drops tags scalars closures excluded checked env next) :
+      RouteBodyReady certified program runtime projectionIds P primitives functions callee pointers
+        cells tails joins drops tags scalars closures excluded checked env (.let declaration next)
+  | wordLiteral {env : JoinEnv} {declaration : LetDecl .impure} {next : Code .impure} {value : Nat}
+      (boundary : WordProgramBoundary program)
+      (literalRefinement :
+        CertiLean.Runtime.LiteralRefinement primitives CertiLean.RuntimeLimits.lean64)
+      (valueShape : declaration.value = .lit (.nat value))
+      (notSmall : ¬ value < UInt32.size)
+      (small : value < 2 ^ 63)
+      (object : Direct.isObjectType declaration.type = true)
       (nextReady :
         RouteBodyReady certified program runtime projectionIds P primitives functions callee
           pointers cells tails joins drops tags scalars closures excluded checked env next) :
@@ -671,6 +709,12 @@ theorem RouteBodyReady.map
       CertiLean.Runtime.BoxingRefinement other := by
     rw [same]
     exact ⟨steps.box, steps.unbox⟩
+  have literal
+      (steps : CertiLean.Runtime.LiteralRefinement primitives
+        CertiLean.RuntimeLimits.lean64) :
+      CertiLean.Runtime.LiteralRefinement other CertiLean.RuntimeLimits.lean64 := by
+    rw [same]
+    exact steps
   have small (on : primitives.smallTags = true) : other.smallTags = true := by
     rw [same]
     exact on
@@ -688,6 +732,8 @@ theorem RouteBodyReady.map
       exact .letStep (node ready) restNotTail notTail value small next
   | boxedCall call header notTail params result value _ next =>
       exact .boxedCall call header notTail params result value next
+  | memberCall call found internal notTail params variables declared mask result value _ next =>
+      exact .memberCall call found internal notTail params variables declared mask result value next
   | persistentInc _ next => exact .persistentInc next
   | inc ready _ next => exact .inc (node ready) next
   | dec allowed ready _ next => exact .dec allowed (node ready) next
@@ -701,6 +747,8 @@ theorem RouteBodyReady.map
   | unboxObject allowed ids cert members includes boxing little object shape typed _ next =>
       exact .unboxObject allowed ids cert members includes (boxed boxing) (order little)
         object shape typed next
+  | wordLiteral boundary literals valueShape notSmall small object _ next =>
+      exact .wordLiteral boundary (literal literals) valueShape notSmall small object next
   | scalarProjection allowed projectionIds_eq certificate composites_eq getters littleEndian
       valueShape typed aligned fit _ next =>
       exact .scalarProjection allowed projectionIds_eq certificate composites_eq getters
@@ -956,7 +1004,7 @@ so a switch cannot jump back to a join requiring the earlier tie. Every closure 
 every decrement uses the original tie. Each run supplies its own checked table exclusions.
 A path returning without a switch uses `forget` at the return. The ordinary simulation
 below specializes both ties to the same predicate and needs no extra syntax check. -/
-theorem RouteBodyReady.recursivePhased {fieldReads : Bool}
+theorem RouteBodyReady.recursivePhased {fieldReads : Bool} {gives : Source.Model.ForeignAnswers}
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -992,8 +1040,8 @@ theorem RouteBodyReady.recursivePhased {fieldReads : Bool}
     (uniform : split = false → before = excluded)
     (forget : ∀ ⦃a s m⦄, ties false a s m → ties true a s m)
     (run : ∀ late : Bool,
-      CountedRun certified program runtime projectionIds P primitives functions callee R (ties late)
-        (fun _ _ _ => True) within pointers cells checked reserved rootMemory returnType
+      CountedRun gives certified program runtime projectionIds P primitives functions callee R
+        (ties late) (fun _ _ _ => True) within pointers cells checked reserved rootMemory returnType
         targetLocals rootAllocation staticValue cellValue (if late then excluded else before))
     {codes : Name → Value}
     (keeps : ∀ late : Bool, KeepsRouteStep scalars projectionIds codes (ties late))
@@ -1143,6 +1191,22 @@ theorem RouteBodyReady.recursivePhased {fieldReads : Bool}
         exact ⟨fun _ _ _ guarded evaluation =>
           CertiLean.Runtime.InPlaceAtWith.letStep guarded keepsInPlace evaluation,
             fun _ _ _ _ _ _ _ => trivial⟩
+  | memberCall call found internal notTail params variables declared mask result value _
+      nextRecursive =>
+      rcases safe.step uniform value with ⟨localValue, safeNext⟩ | ⟨rfl, on, top, safeNext⟩
+      · refine (run late).memberStep call found internal notTail params variables declared mask result
+          localValue ?_
+          (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
+        exact ⟨fun _ _ _ guarded evaluation =>
+          CertiLean.Runtime.InPlaceAtWith.letStep guarded keepsInPlace evaluation,
+            fun _ _ _ _ _ _ _ => trivial⟩
+      · obtain rfl := scope top
+        refine RouteSuffix.weaken forget ((run true).memberStep call found internal notTail params
+          variables declared mask result value ?_ (nextRecursive (fun _ => on) scope safeNext
+            returnsReady.letDecl_next same JoinBodies.empty grows))
+        exact ⟨fun _ _ _ guarded evaluation =>
+          CertiLean.Runtime.InPlaceAtWith.letStep guarded keepsInPlace evaluation,
+            fun _ _ _ _ _ _ _ => trivial⟩
   | persistentInc _ nextRecursive =>
       exact LocatedRecursiveWith.persistentInc_entryPremise
         ((nextRecursive active scope safe returnsReady.increment_next same bodies grows).mono_holds
@@ -1222,6 +1286,15 @@ theorem RouteBodyReady.recursivePhased {fieldReads : Bool}
       exact RouteStep.unboxObjectWith (primitives := { primitives with call := R })
         ids cert callee.functionNames keepsInPlace (keeps late) members includes
         ⟨boxing.box, boxing.unbox⟩ little (scalarHeap late allowed) object shape typed
+        (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
+  | wordLiteral boundary literals valueShape notSmall small object _ nextRecursive =>
+      have safeNext := safe.letNext (by rw [valueShape]; rfl)
+      have directTarget : callee.directContext.target = LP64ClightContext.context.target := by
+        rw [callee.context_eq, (run false).baseContext_eq]
+        exact certified.clight.source.envelope.functionSection.directTarget_eq
+      exact RouteStep.wordLiteralWith (primitives := { primitives with call := R })
+        environment boundary literals directTarget keepsInPlace (keeps late) valueShape
+        notSmall small object
         (nextRecursive active scope safeNext returnsReady.letDecl_next same bodies grows)
   | scalarProjection allowed projectionIds_eq certificate composites_eq getters littleEndian
       valueShape typed aligned fit _ nextRecursive =>
@@ -1417,7 +1490,7 @@ rest only when its flag is set:
 
 An `unreach` has no run to a returned value. Nothing is asked of the counts or the locals.
 -/
-theorem RouteBodyReady.recursiveWith {fieldReads : Bool}
+theorem RouteBodyReady.recursiveWith {fieldReads : Bool} {gives : Source.Model.ForeignAnswers}
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1449,7 +1522,7 @@ theorem RouteBodyReady.recursiveWith {fieldReads : Bool}
     {rootAllocation : BlockAllocation}
     {staticValue cellValue : Name → SourceValue}
     (run :
-      CountedRun certified program runtime projectionIds P primitives functions callee R good
+      CountedRun gives certified program runtime projectionIds P primitives functions callee R good
         (fun _ _ _ => True) within pointers cells checked reserved rootMemory returnType
         targetLocals rootAllocation staticValue cellValue excluded)
     {codes : Name → Value}

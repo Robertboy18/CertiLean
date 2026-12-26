@@ -956,61 +956,9 @@ def GroundInitialRefines (program : CheckedProgram) (pointers : List (Name × Cl
           ((GroundStatics.mk pointers address).PointerBlock program.input) allocation memory
           function declaration code
 
-/-- An LP64 complete-program certificate with the header of `Config.lp64WithFacts inlineClosure`
-has an initial memory: by `Program.Certificate.lp64Clight1_initialMemory_exists` for the Clight1
-header and `Program.Certificate.lp64_initialMemory_exists` for the inline-closure header. -/
-theorem Config.lp64WithFacts_initialMemory_exists (inlineClosure : Bool)
-    {moduleName : Name}
-    {declarationNames : Array Name}
-    {output : String}
-    {resolved : Resolve.FunctionSection}
-    {runtime : Resolve.RuntimeBoundary}
-    {main : Clight.Ident}
-    (certificate :
-      Program.Certificate moduleName declarationNames output resolved runtime
-        LP64ClightContext.context (Config.lp64WithFacts inlineClosure).header main) :
-    ∃ memory, Global.initialMemory certificate.program = some memory := by
-  cases inlineClosure with
-  | false =>
-      exact certificate.lp64Clight1_initialMemory_exists [] (Config.lp64WithFacts false).header_eq
-  | true =>
-      exact certificate.lp64_initialMemory_exists [] (Config.lp64WithFacts true).header_eq
-
 namespace Closing.Input
 
 variable {input : Input}
-
-/-- The program of every input has an initial memory: by
-`Config.lp64WithFacts_initialMemory_exists` when the input is not `filtered`, and otherwise (at
-the Clight1 header, `Closing.Input.clight1`) as every definition of `input.header` is one of the
-header (`Closing.Input.mem_of_mem_header`), which is initializer-ready
-(`Clight1.RuntimeHeader.build_initializersReady`). -/
-theorem initialMemory_exists (input : Input) :
-    ∃ memory, Global.initialMemory input.program.input = some memory := by
-  cases filtered : input.filtered with
-  | false =>
-      obtain ⟨memory, initial⟩ := Config.lp64WithFacts_initialMemory_exists input.inlineClosure
-        (input.valid.definedCertificate (Config.lp64WithFacts input.inlineClosure) input.checks
-          (input.kept filtered))
-      refine ⟨memory, ?_⟩
-      show Global.initialMemory (Program.assembled _ input.header _ _ _) = some memory
-      rw [input.header_of_unfiltered filtered]
-      exact initial
-  | true =>
-      have built : Clight1.RuntimeHeader.build LP64ClightContext.context [] =
-          .ok (Config.lp64WithFacts input.inlineClosure).header := by
-        rw [input.clight1 filtered]
-        exact (Config.lp64WithFacts false).header_eq
-      exact Global.initialMemory_exists input.programCertificate.program <|
-        Global.assemble_initialMemoryReady_of_context LP64ClightContext.context input.header
-          input.programCertificate.surfaceUnit input.programCertificate.clight.lowered
-          input.programCertificate.strings Config.lp64.main input.programCertificate.program
-          (by
-            simpa [Program.Certificate.surfaceUnit] using
-              input.programCertificate.clight.lower_eq)
-          (fun entry member => Clight1.RuntimeHeader.build_initializersReady _ _ _ _ built entry
-            (input.mem_of_mem_header member))
-          Global.lp64ClightContext_initializersAligned input.programCertificate.assemble_eq
 
 /-- The check of the pointer globals of the ground statics `names` (each name with the C name of
 its pointer global) of `input`: no two have the same name, and the pointer global of each holds

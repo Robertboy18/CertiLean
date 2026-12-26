@@ -57,7 +57,7 @@ theorem exclusiveHeader (tied : RouteTie need code strings ghost entry allocatio
     (payload : object.payload = .array size capacity elements)
     (single : object.header.references = .singleThreaded count) :
     SpecialHeader .array memory (allocation.embedding address) := by
-  have held := (tied.released drops).2 address object lookup ⟨count, single⟩
+  have held := (tied.released drops).2 address object lookup ⟨count, by rw [single]; rfl⟩
   rw [payload] at held
   exact held.1
 
@@ -195,12 +195,13 @@ theorem arrayCallee_callRunAt (framed : ghost.Framed) {program : CheckedProgram}
         includes making (step.step (ArrayOp.copyRule?_of_makesString making)) typed
 
 /-- **The calls of the `Array` table refine at the tie of a counted body**, on arrays with any number
-of references: at every runtime with the contracts of the table and of the writes, for every program
-whose definitions at the C names of the operations are the external functions of their contracts
+of references: at every program and every runtime with the contracts of the table and of the writes,
+for the calls of the C functions of a `unit` whose definitions at the C names of the operations are
+the external functions of their contracts
 (`defines`) and that defines no operation outside `need.hasArrayCall` (`others`), and every call
 relation within the closed calls over the primitives with the table (`ArrayOp.countedTable`). The tie
-has its strings when the program defines an operation on them (`used`). -/
-theorem arrayCallsRefineAt (framed : ghost.Framed) {program : CheckedProgram}
+has its strings when `unit` defines an operation on them (`used`). -/
+theorem arrayCallsRefineAt (framed : ghost.Framed) {unit program : CheckedProgram}
     {runtime : Runtime.Interface} {ids : ProjectionHeaderClight.Identifiers} {numbers : MpzGhost}
     {directContext : Direct.Context} {caller : Clight.Function} {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives}
@@ -211,12 +212,12 @@ theorem arrayCallsRefineAt (framed : ghost.Framed) {program : CheckedProgram}
     (defines :
       ∀ (op : ArrayOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier op.symbol = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions → fundef = callee op)
+          (identifier, .function fundef) ∈ unit.input.definitions → fundef = callee op)
     (others :
       ∀ op, need.hasArrayCall op = false → ∀ (identifier : Clight.Ident) (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier op.symbol = some identifier →
-          (identifier, .function fundef) ∉ program.input.definitions)
-    (used : StringsDefined program → strings)
+          (identifier, .function fundef) ∉ unit.input.definitions)
+    (used : StringsDefined unit → strings)
     (closed :
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := CertiLean.Runtime.model primitives) P
@@ -224,7 +225,7 @@ theorem arrayCallsRefineAt (framed : ghost.Framed) {program : CheckedProgram}
           name arguments state finalState result) :
     TableCallsRefineAt ArrayOp.countedTable
       (WithCounts 0 (RouteTie need code strings ghost.headed entry)) program runtime ids P primitives
-      directContext caller R :=
+      directContext caller R (definitions := unit.input.definitions) :=
   TableCallsRefineAt.of_runs (q := primitives) callee calleeParameters callee_typed
     (fun _ _ _ _ _ step => ArrayOp.CountedStep.reads step) (fun _ _ _ _ _ => id) defines closed
     fun op identifier fundef named member _ _ _ _ _ step typed => by

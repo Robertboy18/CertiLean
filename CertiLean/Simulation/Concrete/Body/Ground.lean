@@ -662,7 +662,7 @@ theorem _root_.CertiLean.EmitC.Program.Certificate.pointerTarget?_load
           cases identifier_eq
           exact ⟨block, targetBlock, symbol, valid, targetSymbol,
             Global.initialMemory_findSymbol_validBlock
-              (Program.assemble_definitionNamesNodup _ _ _ _ _ _ certificate.assemble_eq)
+              certificate.definitionNamesNodup
               initialized targetSymbol, load⟩
         · cases read
       · cases read

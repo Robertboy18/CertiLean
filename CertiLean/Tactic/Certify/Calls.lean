@@ -321,7 +321,7 @@ def bodyNodes (evaluation : Evaluation) (input : Expr) (rowsOf : String → Meta
         identifier, function, row
         identifiers := definition.names.map LP64ClightContext.sourceIdentifier
         member := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
-          #[input, quote identifier, quote function, found] }
+          #[input, quote identifier, quote function, found, ← mkEqRefl (mkConst ``Bool.false)] }
   return nodes.toList
 
 /-- The header nodes (`bodyNodes`) of the symbols with a header row in `rows` whose function is, or
@@ -389,7 +389,7 @@ def conversionNodes (evaluation : Evaluation) (scope : List Nat) (input : Expr) 
                  computes := ``CompCert.V318.Concrete.Runtime.Clight1Literal.callsRefine_uintToNat }
         identifiers := definition.names.map LP64ClightContext.sourceIdentifier
         member := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
-          #[input, quote identifier, quote function, found] }
+          #[input, quote identifier, quote function, found, ← mkEqRefl (mkConst ``Bool.false)] }
   let symbol := LiteralInlineClight.usizeToNatName
   let identifier := LP64ClightContext.sourceIdentifier symbol
   for caller in externCallers evaluation scope symbol do
@@ -421,7 +421,7 @@ def conversionNodes (evaluation : Evaluation) (scope : List Nat) (input : Expr) 
                  computes := ``CompCert.V318.Concrete.Runtime.Clight1Literal.callsRefine_uint64ToNat }
         identifiers := definition.names.map LP64ClightContext.sourceIdentifier
         member := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
-          #[input, quote identifier, quote function, found] }
+          #[input, quote identifier, quote function, found, ← mkEqRefl (mkConst ``Bool.false)] }
   return nodes.toList
 
 /-- Header rows and conversions called by the bodies in `scope`. A counted module can

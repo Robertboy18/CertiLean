@@ -27,7 +27,7 @@ generated local shadows (`LiteralFunctionNames.cstrToNatGeneratedNameSeparation`
 Every entry of the final string table of a complete-program certificate has its string global in
 the assembled program (`Program.Certificate.finalStringGlobal_mem`), which gives the string-global
 obligation of every function whose string table lies in the final one. The string-address
-obligation follows from an initial memory of the program and the `__stringlit_N` names of the
+obligation follows from an initial memory of the program and the `__stringlit_` names of the
 table's identifiers (`ErasedLetProgramEnvironment.literalStringAddressAvailable`). Every identifier
 of the final string table has such a name (`ToClight.lowerTranslationUnit_stringNames`), so
 `LocatedRecursiveWith.decimalNaturalLetOfFinal` needs only the containment of the function's table in
@@ -48,31 +48,31 @@ theorem cstrToNatGeneratedNameSeparation :
   generatedNameSeparation LiteralHeaderClight.cstrToNatName (by decide)
 
 /--
-The identifier names `__stringlit_N` of generated string globals are separated from the generated
+The names of generated string globals (`ToClight.stringSymbol`) are separated from the generated
 local-name families: binder names begin with `v`, the other local names with `_` and a letter.
 -/
-theorem stringGlobalNameSeparation (index : Nat) :
-    GeneratedFunctionNameSeparation ("__stringlit_" ++ toString index) where
+theorem stringGlobalNameSeparation (value : String) :
+    GeneratedFunctionNameSeparation (ToClight.stringSymbol value) where
   binder_ne := by
     intro name equality
     have firstCharacter :=
       congrArg (fun value : String => value.toList.head?) equality
-    simp [Direct.binderName, Mangle.name] at firstCharacter
+    simp [ToClight.stringSymbol, Direct.binderName_eq, Mangle.name] at firstCharacter
   argumentArray_ne := by
     intro equality
     have secondCharacter :=
       congrArg (fun value : String => value.toList.tail.head?) equality
-    simp at secondCharacter
+    simp [ToClight.stringSymbol] at secondCharacter
   temporary_ne := by
     intro temporary equality
     have secondCharacter :=
       congrArg (fun value : String => value.toList.tail.head?) equality
-    simp at secondCharacter
+    simp [ToClight.stringSymbol] at secondCharacter
   boxedArguments_ne := by
     intro equality
     have secondCharacter :=
       congrArg (fun value : String => value.toList.tail.head?) equality
-    simp at secondCharacter
+    simp [ToClight.stringSymbol] at secondCharacter
 
 end CertiLean.EmitC.LiteralFunctionNames
 
@@ -158,6 +158,9 @@ theorem Certificate.finalStringGlobal_mem
         value identifier member with inherited | generated
     · simp at inherited
     · exact generated
+  refine certificate.links.mem_of_isFinal ?_
+    ((Concrete.Global.stringGlobal_byteGlobal context identifier value).isFinal
+      (by simp [Concrete.Global.generatedStringBytes]))
   have assembled := certificate.assemble_eq
   unfold assemble at assembled
   cases helpersResult : helperDefinitions context with
@@ -451,8 +454,7 @@ theorem literalStringGlobalAvailable
 
 /--
 The string-address obligation of a function of an erased-let environment: every entry of its
-string table whose identifier is the resolved name `__stringlit_N` of some index `N` (`named`), and
-whose string global is in the program (`stringGlobal`), evaluates to the address of the global's
+string table whose identifier is the resolved name of its literal (`named`), and whose string global is in the program (`stringGlobal`), evaluates to the address of the global's
 block at every function-entry local environment, when the program has an initial memory
 (`initialized`). No local of the function has that identifier
 (`LiteralFunctionNames.stringGlobalNameSeparation`).
@@ -471,18 +473,15 @@ theorem literalStringAddressAvailable
     (named :
       ∀ {value : String} {identifier : Clight.Ident},
         (value, identifier) ∈ functionStringTable.entries →
-          ∃ index : Nat,
-            LP64ClightContext.context.identifier
-                ("__stringlit_" ++ toString index) = some identifier) :
+          LP64ClightContext.context.identifier (ToClight.stringSymbol value) = some identifier) :
     LiteralStringAddressAvailable (clightModel program runtime)
       LP64ClightContext.context function functionStringTable := by
   intro locals temps memory value identifier member allocation
-  obtain ⟨index, identifier_eq⟩ := named member
   have localAbsent : locals identifier = none :=
     allocation.elim (·.localAbsent
       (environment.functionNames.runtimeIdentifierAbsent
-        ("__stringlit_" ++ toString index) identifier
-        (LiteralFunctionNames.stringGlobalNameSeparation index) identifier_eq))
+        (ToClight.stringSymbol value) identifier
+        (LiteralFunctionNames.stringGlobalNameSeparation value) (named member)))
   obtain ⟨block, symbol, -, -⟩ :=
     Global.initialMemory_generatedStringReadback program.input
       LP64ClightContext.context initialMemory identifier value
@@ -555,7 +554,7 @@ program from the runtime header `header` (`ErasedLetProgramEnvironment.cstrResol
 `stringGlobal` and `stringAddress` give the string globals of the function's string table
 (`ErasedLetProgramEnvironment.literalStringGlobalAvailable` gives them when the table is in the
 final one) and their addresses (`ErasedLetProgramEnvironment.literalStringAddressAvailable` gives
-them from an initial memory and the `__stringlit_N` names), and `literalRefinement` that every
+them from an initial memory and the names of the literals), and `literalRefinement` that every
 literal step of the primitive set is a step of the concrete literal relation. The definition names
 are distinct by the certificate (`ErasedLetProgramEnvironment.namesNodup`). The call preserves every
 existing block, the assignment writes the destination local, whose block is not reserved, and the
@@ -618,7 +617,7 @@ theorem decimalNaturalLet
 function's string table in the final string table of the certificate (`finalMember`). The string
 globals come from `ErasedLetProgramEnvironment.literalStringGlobalAvailable`, and the addresses
 from `ErasedLetProgramEnvironment.literalStringAddressAvailable` at the initial memory of the entry
-premise `FrameReady`, since every identifier of the final table is a resolved name `__stringlit_N`
+premise `FrameReady`, since every identifier of the final table is the resolved name of its literal
 (`ToClight.lowerTranslationUnit_stringNames`).
 -/
 theorem decimalNaturalLetOfFinal

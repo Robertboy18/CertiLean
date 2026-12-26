@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Route.Tie
 import CertiLean.Tactic.Certify.Byte.ArrayReads
 import CertiLean.Contract.Rows.DivExactCalls
+import CertiLean.Contract.Rows.Within
 import CertiLean.Contract.Rows.Nat.Abs
 import CertiLean.Contract.Rows.Nat.ArithCountedModule
 
@@ -20,13 +21,13 @@ tie:
 
 | table | theorem |
 |---|---|
-| the exported `Nat` functions | `NatExternal.natCallsRefineAtWith` at `TableKeeps.callInvariant` |
+| the exported `Nat` functions | `NatExternal.natCallsRefineAt` at `TableKeeps.callInvariant` |
 | the Nat arithmetic of `lean.h` | `CalleeEntryReady.natArithPrimitivesRefineAtTable` |
 | the exact quotients of `Nat` and `Int` | `TableKeeps.exactCallsRefineAt` |
 | the reads of byte arrays | `ByteArrayCall.byteArrayCallsRefineAt` |
 
 The last one changes no big number, so it needs only the tie that it reads (`PayloadTie
-ByteArrayHeld`). The calls of the `Array` table are in `RouteArrays.lean`.
+ByteArrayHeld`). The calls of the `Array` table are in `Route/Arrays.lean`.
 
 * `RouteTie.tableKeeps`: the tie of a counted body has these laws at a headed ghost, at every
   `need`. A headed ghost gives the header of a new big number, so the header tags (`OtherHeaders`)
@@ -243,7 +244,7 @@ theorem withCounts_keeps (laws : TableKeeps ghost entry good)
     KeepsJumpUp.keepsPreserveTarget laws.jump relation extension preserved held.2⟩
 
 /-- **The calls of the exported `Nat` functions keep the counts and the tie**: the premise of
-`NatExternal.natCallsRefineAtWith`. -/
+`NatExternal.natCallsRefineAt`. -/
 theorem callInvariant (laws : TableKeeps ghost entry good)
     (projectionIds : ProjectionHeaderClight.Identifiers) :
     NatExternal.CallInvariant projectionIds ghost entry (WithCounts 0 good) where
@@ -261,7 +262,7 @@ theorem RouteTie.Fresh.bigNumber {need : RouteConfig} {code : Name → Value} {s
     {ghost : MpzGhost} {allocation : BlockAllocation} {value : Int} {memory : Memory.State}
     {block : Block} (reading : ghost.headed.mpzOf memory block = some value) :
     RouteTie.Fresh need code strings ghost.headed allocation (intObject value) memory block where
-  released := fun _ => .inr (.inr ⟨1, rfl, .inr (.inr (.inl ⟨rfl, _, rfl⟩))⟩)
+  released := fun _ => .of_cascades (.inr (.inr (.inl ⟨rfl, _, rfl⟩)))
   mpz := fun _ payload => by cases payload; exact reading
   others := fun _ _ valid =>
     HeaderTagRelation.ofMpzHeader (MpzGhost.headed_mpzHeader reading) valid
@@ -281,14 +282,17 @@ theorem RouteTie.tableKeeps {need : RouteConfig} {code : Name → Value} {string
 /-! ## The tables -/
 
 /-- **The calls of the exact quotients refine under the counts and every tie with the laws of the
-tables**, at every ghost of the route. In every program with `DivExact.Slices`, at a runtime with
+tables**, at every ghost of the route. In every program that contains (`contains`) a `unit` with
+`DivExact.Slices`, at a runtime with
 the adapted `lean_is_scalar`, the contracts of the layer and those of both families at `ghost`, the
-calls of `Source.Model.ExactOp.table` refine under `WithCounts 0 good`, at every call relation `R`
+calls of `Source.Model.ExactOp.table` whose C function is one of `unit` refine under
+`WithCounts 0 good`, at every call relation `R`
 within the closed calls over primitives `q` with the table (`closed`), where `q` has no call of a
 name of the table that `primitives` has none of (`lift`). `DivExact.Slices.refine` is the same at
 the ghost `MpzGhost.withWord` and its tie alone. -/
-theorem TableKeeps.exactCallsRefineAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    (slices : DivExact.Slices program) (isScalar : IsScalarRuntimeLayer.Includes runtime)
+theorem TableKeeps.exactCallsRefineAt {unit program : CheckedProgram}
+    (contains : program.input.Contains unit.input) {runtime : Runtime.Interface}
+    (slices : DivExact.Slices unit) (isScalar : IsScalarRuntimeLayer.Includes runtime)
     {ghost : MpzGhost} {entry : BlockAllocation} [route : ghost.Route entry]
     (layer : ContractLayer.Includes runtime ghost)
     (natContracts : ContractLayer.IncludesOf Contract.NatDivExact.family.entries runtime ghost)
@@ -308,13 +312,13 @@ theorem TableKeeps.exactCallsRefineAt {program : CheckedProgram} {runtime : Runt
           (q.withTable Source.Model.ExactOp.table).call Source.Model.enter Source.Model.leave
           name arguments state finalState result) :
     TableCallsRefineAt Source.Model.ExactOp.table (WithCounts 0 good) program runtime projectionIds
-      P primitives directContext caller R :=
+      P primitives directContext caller R (definitions := unit.input.definitions) :=
   TableCallsRefineAt.of_runs (fun op => .internal (DivExact.lp64Function op))
     (fun op => (DivExact.lp64Function op).parameters.map Prod.snd) (fun _ => ⟨_, _, rfl⟩)
     (fun _ _ _ _ _ step => Source.Model.ExactOp.Step.reads step) lift
     (fun op id f h mem => (slices op id f h mem).1) closed
     fun op id f h mem => fun step typed => by
-      have slice := (slices op id f h mem).2
+      have slice := (slices op id f h mem).2.within contains
       cases op with
       | nat =>
         obtain ⟨a, b, va, vb, p, rfl, ha, hb, dvd, evaluation⟩ := step

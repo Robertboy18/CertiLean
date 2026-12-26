@@ -66,8 +66,8 @@ def tableClaim? (env : Environment) (name : Name) (args : Array Expr) (bytes : S
       form #[] "EndToEnd.ipRuntime with the IPv4 and IPv6 parser and printer contracts, \
         under the address and string representations"
   | `CertiLean.EndToEnd.FloatCallRefines =>
-      form #[] "EndToEnd.floatCallRuntime with the contracts of lean_float_array_size, \
-        lean_float_array_fget and lean_float_array_uget on binary64 payloads, under the MPZ tie \
+      form #[] "EndToEnd.floatCallRuntime with the contracts of lean_sarray_size, \
+        lean_float_array_size, lean_float_array_fget and lean_float_array_uget on binary64 payloads, under the MPZ tie \
         at every ghost of the route and the scalar array tie"
   | `CertiLean.EndToEnd.ScalarExportRefines =>
       form #[] "EndToEnd.scalarExportRuntime with the contracts of lean_float_to_bits, \

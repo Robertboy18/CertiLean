@@ -10,6 +10,7 @@ import CertiLean.Simulation.Concrete.Call.ExternLink
 import CertiLean.Simulation.Concrete.Call.Let
 import CertiLean.Simulation.Concrete.UnsignedToNat
 import CertiLean.Contract.Rows.Table
+import CertiLean.ToClight.SelectionBytes
 
 /-!
 # Tests for the source rows of the header table
@@ -70,13 +71,19 @@ def symbolStatement (name : Name) (symbol : String) : MetaM Expr := do
   let symbols ← mkAppM ``Option.map #[mkConst ``CertiLean.Source.Row.symbol, found]
   mkEq symbols (← mkAppM ``Option.some #[toExpr symbol])
 
+/-- `run` at a naming `ident : String → Clight.Ident` of the C names. -/
+def withNaming {α : Type} (run : Expr → MetaM α) : MetaM α := do
+  withLocalDeclD `ident (← mkArrow (mkConst ``String) (mkConst ``Clight.Ident)) run
+
+/-- The statement `headerFunctions ident name = UIntHeaderClight.function? symbol ident`. -/
+def bodyStatementAt (ident : Expr) (name : Name) (symbol : String) : MetaM Expr :=
+  mkEq (mkAppN (mkConst ``headerFunctions) #[ident, toExpr name])
+    (mkAppN (mkConst ``UIntHeaderClight.function?) #[toExpr symbol, ident])
+
 /-- The statement `∀ ident, headerFunctions ident name = UIntHeaderClight.function? symbol ident`
 over the namings `ident : String → Clight.Ident` of the C names. -/
-def bodyStatement (name : Name) (symbol : String) : MetaM Expr := do
-  withLocalDeclD `ident (← mkArrow (mkConst ``String) (mkConst ``Clight.Ident)) fun ident => do
-    let table := mkAppN (mkConst ``headerFunctions) #[ident, toExpr name]
-    let lookup := mkAppN (mkConst ``UIntHeaderClight.function?) #[toExpr symbol, ident]
-    mkForallFVars #[ident] (← mkEq table lookup)
+def bodyStatement (name : Name) (symbol : String) : MetaM Expr :=
+  withNaming fun ident => do mkForallFVars #[ident] (← bodyStatementAt ident name symbol)
 
 /-- The theorem `name` of the statement `type`, an equation under binders, proved by `rfl`. -/
 def reflTheorem (name : Name) (type : Expr) : MetaM Declaration := do
@@ -84,6 +91,24 @@ def reflTheorem (name : Name) (type : Expr) : MetaM Declaration := do
     let some (_, left, _) := equation.eq? | throwError "not an equation"
     mkLambdaFVars xs (← mkEqRefl left)
   return .thmDecl { name, levelParams := [], type, value }
+
+/-- Adds the theorems `equations` for all values of `variables`, each by `rfl`. The kernel checks them in one
+theorem `pack`, their conjunction, so they share what it has evaluated of the tables. -/
+def addPack (pack : Name) (variables : Array Expr) (equations : Array (Name × Expr)) : MetaM Unit := do
+  let add (name : Name) (type value : Expr) : MetaM Unit := do
+    addDecl <| .thmDecl { name, levelParams := [], type := ← mkForallFVars variables type,
+                          value := ← mkLambdaFVars variables value }
+  let proofs ← equations.mapM fun (_, equation) => do
+    let some (_, left, _) := equation.eq? | throwError "not an equation"
+    return (equation, ← mkEqRefl left)
+  let (type, value) := proofs.pop.foldr (init := proofs.back!) fun (left, proof) (right, rest) =>
+    (mkAnd left right, mkApp4 (mkConst ``And.intro) left right proof rest)
+  add pack type value
+  let mut rest := mkAppN (mkConst pack) variables
+  for (name, equation) in equations.pop do
+    add name equation (.proj ``And 0 rest)
+    rest := .proj ``And 1 rest
+  add equations.back!.1 equations.back!.2 rest
 
 /-- The header rows on unboxed integers, `Bool`s and floats. -/
 def scalarRows : MetaM (Array Row) :=
@@ -110,9 +135,15 @@ run_meta do
       unless (← getConstInfo row.name) matches .opaqueInfo _ do
         throwError "{row.name} ({row.symbol}) has no header row"
       opaques := opaques.push row.name
-    let base := `CertiLeanTest.Header.Rows ++ row.name
-    addDecl (← reflTheorem (base ++ `symbol) (← symbolStatement row.name row.symbol))
-    addDecl (← reflTheorem (base ++ `body) (← bodyStatement row.name row.symbol))
+  let table := CertiLean.Source.rowTable.toArray
+  for i in [0:table.size:16] do
+    let pack := `CertiLeanTest.Header.Rows.pack |>.appendIndexAfter (i / 16 + 1)
+    let equations (kind : Name) (statement : Name → String → MetaM Expr) :=
+      (table.extract i (i + 16)).mapM fun row => return (`CertiLeanTest.Header.Rows ++ row.name ++ kind,
+        ← statement row.name row.symbol)
+    addPack (pack ++ `symbols) #[] (← equations `symbol symbolStatement)
+    withNaming fun ident => do
+      addPack (pack ++ `bodies) #[ident] (← equations `body (bodyStatementAt ident))
   IO.println s!"{CertiLean.Source.rowTable.length} source rows, the symbol and the table body of \
     each checked by the kernel"
   IO.println s!"{stated} of the function and the symbol of a header row, {total} of a level-(3) \
@@ -136,6 +167,25 @@ run_meta do
     match Kernel.Environment.addDecl (← getEnv).toKernelEnv (← getOptions) declaration with
     | .ok _ => IO.println "accepted"
     | .error _ => IO.println "rejected"
+
+-- A pack is rejected when one of its rows is wrong, whichever that is.
+/--
+info: accepted
+rejected
+rejected
+-/
+#guard_msgs in
+run_meta withOptions (Elab.async.set · false) do
+  for symbols in [["lean_uint8_add", "lean_uint8_sub"], ["lean_uint8_sub", "lean_uint8_sub"],
+      ["lean_uint8_add", "lean_uint8_add"]] do
+    let equations ← ([``UInt8.add, ``UInt8.sub].zip symbols).toArray.mapM fun (name, symbol) =>
+      return (`CertiLeanTest.Header.Rows.trial ++ name, ← symbolStatement name symbol)
+    let before ← getEnv
+    try
+      addPack `CertiLeanTest.Header.Rows.trial #[] equations
+      IO.println "accepted"
+    catch _ => IO.println "rejected"
+    setEnv before
 
 /-- `UInt8.decEq` has the source row of `lean_uint8_dec_eq`. -/
 example : (CertiLean.Source.rowOf? ``UInt8.decEq).map (·.symbol) = some "lean_uint8_dec_eq" := rfl

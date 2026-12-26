@@ -16,8 +16,10 @@ import CertiLean.Tactic.Axioms
   instances of `literal_exists`, which covers every literal length.
 * `literal_size`: from the empty state, `#[1, 2]` (tagged values) runs, and `Array.size` of the
   result steps to the tagged 2.
-* `getBang_no_call`: `Array.get!Internal` is outside both tables, so it has no call at
+* `setBang_no_call`: `Array.set!` is outside both tables, so it has no call at
   `prims.withArrayCalls`: a body that calls it has no source run (a pin of what is still outside).
+* `getBang_outside_no_step`: a read with a default value (`Array.get!Internal`) at an index that is
+  not below the size has no step: the C function prints a message there.
 * `push_shared_no_step`: a push on an array whose count is not the single-threaded 1 has no
   step (the copying branch of `lean_array_push` is outside the source model).
 * `memory_literal_two`: in memory, from `Memory.empty`, the model of
@@ -64,11 +66,23 @@ theorem literal_size (t : Value) :
 
 attribute [local instance high] CertiLean.EmitC.Utf8.Name.bytesDecEq
   CertiLean.EmitC.Utf8.Name.bytesBEq in
-/-- **`Array.get!Internal` has no call.** It is neither in `Source.primNames` nor in the `Array`
-table. -/
-theorem getBang_no_call {vs : List Value} {s s' : State} {r : Value} :
-    ¬ prims.withArrayCalls.call ``Array.get!Internal vs s s' r :=
+/-- **`Array.set!` has no call.** It is neither in `Source.primNames` nor in the `Array` table. -/
+theorem setBang_no_call {vs : List Value} {s s' : State} {r : Value} :
+    ¬ prims.withArrayCalls.call ``Array.set! vs s s' r :=
   not_call_withArrayCalls_prims (by decide +kernel) (by decide +kernel)
+
+/-- **A read with a default value at an index that is not below the size has no step.** -/
+theorem getBang_outside_no_step {t d r : Value} {a : Address} {s s' : State} {o : HeapObject}
+    {n c i : Nat} {elements : List Value} (found : s.heap a = some o)
+    (payload : o.payload = .array n c elements) (outside : n ≤ i) :
+    ¬ ArrayOp.getBang.Step [t, d, .heap a, .tagged i] s s' r := by
+  rintro ⟨_, a', o', n', _, _, i', _, same, found', payload', below, -⟩
+  obtain ⟨-, -, rfl, rfl⟩ : _ ∧ _ ∧ a = a' ∧ i = i' := by simpa using same
+  rw [found] at found'
+  cases found'
+  rw [payload] at payload'
+  cases payload'
+  omega
 
 /-- **A push on a shared array has no step.** -/
 theorem push_shared_no_step {t v r : Value} {a : Address} {s s' : State} {o : HeapObject}
@@ -103,10 +117,11 @@ theorem memory_literal_two :
   ⟨allocated, finalMemory, equation, pushes, holds, valid⟩
 
 /--
-info: #assert_axioms: checked 17, all within [propext, Classical.choice, Quot.sound]
+info: #assert_axioms: checked 18, all within [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#assert_axioms literal_one literal_two literal_size getBang_no_call push_shared_no_step
+#assert_axioms literal_one literal_two literal_size setBang_no_call getBang_outside_no_step
+  push_shared_no_step
   ArrayOp.Step.frame ArrayOp.Step.wellFormed ArrayOp.Step.unique ArrayOp.push_rep
   ArrayOp.size_rep ArrayRep.unique call_withArrayCalls_prims
   CertiLean.CompCert.V318.Concrete.Runtime.Contract.ArrayPushInPlace.result_rep

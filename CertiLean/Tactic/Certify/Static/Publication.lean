@@ -24,35 +24,38 @@ private inductive ForwardedValue where
   | array (body : Lean.Compiler.LCNF.Code .impure) (i j n k : Nat)
   | tagged (body : Lean.Compiler.LCNF.Code .impure) (i n : Nat)
 
-/-- Check the two-member module under a namespace local to the reader. -/
-private def certifyForwarder (root : Name) (j : Nat) (evaluation : Evaluation)
-    (recording : Recording) (recordE evaluationE validE checksE : Expr) :
-    TermElabM (Expr × Expr × ForwardedValue × Name × Nat) := do
+/-- What the initializer `j` forwards, with the index of its helper. -/
+private def forwardedValue (evaluation : Evaluation) (j : Nat) : TermElabM (Nat × ForwardedValue) := do
   let some [_, k] := Module.members? evaluation j | throwError "expected one helper"
   let some helper := evaluation.definitions[k]? | throwError "missing helper"
   let some code := WarmModule.codeAt evaluation j | throwError "no initializer body"
   unless Closing.forwardErased? code == some helper.declaration.name do
     throwError "the initializer does not forward the helper result"
   let some body := WarmModule.codeAt evaluation k | throwError "no helper body"
-  let result ← match (Statics.staticReads evaluation.functions body).toList with
-    | [(name, symbol)] => do
-      unless readReturn? body == some name do throwError "the helper does not return the static"
-      let items := (evaluation.fileUnit Config.lp64).items
-      let fuel := items.length + 1
-      unless (EmitC.ToClight.pointerGroundValue? items fuel symbol).isSome do
-        throwError "no ground value for the static"
-      pure (ForwardedValue.pointer name symbol fuel)
-    | [] => do
-      let [read] := codeReads evaluation.functions body | throwError "expected one cell"
-      unless readReturn? body == some read.name do throwError "the helper does not return the cell"
-      let some i := evaluation.definitions.findIdx? (·.declaration.name == read.name)
-        | throwError "missing inner initializer"
-      if let some n := intLiteralAt? evaluation i then
-        pure (ForwardedValue.tagged body i n)
-      else if let some (j, n, k) := replicatedRecord? evaluation i then
-        pure (ForwardedValue.array body i j n k)
-      else throwError "unsupported inner initializer"
-    | _ => throwError "expected one static"
+  match (Statics.staticReads evaluation.functions body).toList with
+  | [(name, symbol)] => do
+    unless readReturn? body == some name do throwError "the helper does not return the static"
+    let items := (evaluation.fileUnit Config.lp64).items
+    let fuel := items.length + 1
+    unless (EmitC.ToClight.pointerGroundValue? items fuel symbol).isSome do
+      throwError "no ground value for the static"
+    return (k, .pointer name symbol fuel)
+  | [] => do
+    let [read] := codeReads evaluation.functions body | throwError "expected one cell"
+    unless readReturn? body == some read.name do throwError "the helper does not return the cell"
+    let some i := evaluation.definitions.findIdx? (·.declaration.name == read.name)
+      | throwError "missing inner initializer"
+    if let some n := intLiteralAt? evaluation i then return (k, .tagged body i n)
+    if let some (r, n, m) := replicatedRecord? evaluation i then return (k, .array body i r n m)
+    throwError "unsupported inner initializer"
+  | _ => throwError "expected one static"
+
+/-- Check the two-member module of the initializer `j` and its helper `k`, which forwards `result`,
+under a namespace local to the reader. -/
+private def certifyForwarder (root : Name) (j k : Nat) (result : ForwardedValue)
+    (evaluation : Evaluation) (recording : Recording) (recordE evaluationE validE checksE : Expr) :
+    TermElabM (Expr × Expr × Name × Nat) := do
+  let some helper := evaluation.definitions[k]? | throwError "missing helper"
   let inline ← inputInline (mkConst (root ++ `input))
   unless inline == (result matches .tagged ..) do
     throwError "the forwarded value requires a different header"
@@ -60,7 +63,7 @@ private def certifyForwarder (root : Name) (j : Nat) (evaluation : Evaluation)
   let (inputE, refined, cost) ← certifyInitializer f evaluation recording recordE evaluationE
     validE checksE j [k] inline
   let helperE := mkConst (f ++ `certified ++ `callee ++ helper.declaration.name ++ `input)
-  return (inputE, helperE, result, refined, cost)
+  return (inputE, helperE, refined, cost)
 
 /-- Search only straight-line object builders ending in a pointer.
 The kernel checks every instruction and the table in the resulting proof. -/
@@ -74,10 +77,12 @@ private partial def packsCells (seen : Bool) : Code .impure → Bool
   | .inc _ _ _ true k => packsCells seen k
   | _ => false
 
-/-- Instantiate the cold read with its own initializer. The equations for the code shapes,
+/-- The theorem on the publication of the cell `cell`, by the form of its initializer, and the work that
+adds it: it instantiates the cold read with its own initializer. The equations for the code shapes,
 table checks and the shared program are all checked by kernel reduction. -/
-def addStaticPublication (root : Name) (evaluation : Evaluation) (recording : Recording)
-    (recordE evaluationE validE checksE : Expr) (cell : Name) : TermElabM (Name × KernelCost) := do
+def staticPublication (root : Name) (evaluation : Evaluation) (recording : Recording)
+    (recordE evaluationE validE checksE : Expr) (cell : Name) :
+    TermElabM (Name × TermElabM KernelCost) := do
   let cold := root ++ `refines_cold
   let some (.thmInfo {value, ..}) := (← getEnv).find? cold | throwError "no cold reader"
   let some j := evaluation.definitions.findIdx? (·.declaration.name == cell)
@@ -94,58 +99,60 @@ def addStaticPublication (root : Name) (evaluation : Evaluation) (recording : Re
         (·.replaceFVars #[xs[3]!, xs[4]!] #[function, defined])
       return parts
   if let some (n, immediate) := directArray? evaluation j then
-    let (input, refined, cost) ← certifyInitializer (root ++ `arrayInit) evaluation recording
-      recordE evaluationE validE checksE j (array := true)
-    let kernel ← addDirectArrayPublication root (← partsOf input) input refined n immediate
-    return (root ++ `refines_published_array,
-      { kernel with heartbeats := cost + kernel.heartbeats })
+    return (root ++ `refines_published_array, do
+      let (input, refined, cost) ← certifyInitializer (root ++ `arrayInit) evaluation recording
+        recordE evaluationE validE checksE j (array := true)
+      let kernel ← addDirectArrayPublication root (← partsOf input) input refined n immediate
+      return { kernel with heartbeats := cost + kernel.heartbeats })
   if let some (a, n, k) := replicatedRecord? evaluation j then
-    let kernel ← addArrayPublication root evaluation recording recordE evaluationE validE checksE
-      partsOf j a n k
-    return (root ++ `refines_published_array, kernel)
+    return (root ++ `refines_published_array, addArrayPublication root evaluation recording recordE
+      evaluationE validE checksE partsOf j a n k)
   if (WarmModule.codeAt evaluation j).any (packsCells false) then
-    let f := root ++ `pack
-    let (init, refined, cost) ← certifyInitializer f evaluation recording
-      recordE evaluationE validE checksE j
-    let parts ← partsOf init
-    let head := mkConst ``Closing.Pack.Returns.of_checked
-    let mut args := #[parts[0]!, parts[5]!, init,
-      mkConst (f ++ `certified ++ `tables_statics), mkConst (f ++ `certified ++ `tables_cells)]
-    for _ in [:9] do
-      args := args.push (← mkEqRefl (← nextBinder head args).appArg!)
-    let exec ← forallTelescope (← nextBinder head args) fun params _ => do
-      mkLambdaFVars params (← mkEqRefl (mkConst ``Bool.true))
-    let proof := mkAppN head (args ++ #[exec, mkConst refined, mkConst (root ++ `refines)])
     let name := root ++ `refines_packed
-    let claim ← addTheorem name (← inferType proof) proof
-      "From the earlier persistent cells, build the object, publish it and return its address."
-    return (name, { claim with heartbeats := cost + claim.heartbeats })
-  let (init, helper, result, refined, cost) ←
-    certifyForwarder root j evaluation recording recordE evaluationE validE checksE
-  match result with
-  | .array code i j n k =>
-    let kernel ← addArrayPublication root evaluation recording recordE evaluationE validE checksE
-      partsOf i j n k (some (init, helper, refined, code))
-    return (root ++ `refines_published_array,
-      { kernel with heartbeats := cost + kernel.heartbeats })
-  | .tagged code i n =>
-    let kernel ← addTaggedPublication root evaluation recordE evaluationE validE checksE
-      (← partsOf init) init helper refined code i n
-    return (root ++ `refines_published_tagged,
-      { kernel with heartbeats := cost + kernel.heartbeats })
-  | .pointer name symbol fuel =>
-    let parts ← partsOf init
-    let head := mkConst ``Closing.Input.ObjectColdRead.staticPublication
-    let mut args := #[parts[0]!, parts[5]!, parts[6]!, parts[7]!, toExpr name, toExpr symbol,
-      toExpr fuel, init, helper]
-    for _ in [0:14] do
-      args := args.push (← mkEqRefl (← nextBinder head args).appArg!)
-    let proof := mkAppN head (args ++ #[mkConst refined, mkConst (root ++ `refines)])
-    let claim ← addTheorem (root ++ `refines_published_static) (← inferType proof) proof
-      s!"The initializer of `{cell}` runs from program entry and returns the ground pointer \
-        `{symbol}`. Publication stores this pointer in the slot, marks it persistent and \
-        releases the cell. The reader runs from that warm memory."
-    return (root ++ `refines_published_static, { claim with heartbeats := cost + claim.heartbeats })
+    return (name, do
+      let f := root ++ `pack
+      let (init, refined, cost) ← certifyInitializer f evaluation recording
+        recordE evaluationE validE checksE j
+      let parts ← partsOf init
+      let head := mkConst ``Closing.Pack.Returns.of_checked
+      let mut args := #[parts[0]!, parts[5]!, init,
+        mkConst (f ++ `certified ++ `tables_statics), mkConst (f ++ `certified ++ `tables_cells)]
+      for _ in [:9] do
+        args := args.push (← mkEqRefl (← nextBinder head args).appArg!)
+      let exec ← forallTelescope (← nextBinder head args) fun params _ => do
+        mkLambdaFVars params (← mkEqRefl (mkConst ``Bool.true))
+      let proof := mkAppN head (args ++ #[exec, mkConst refined, mkConst (root ++ `refines)])
+      let claim ← addTheorem name (← inferType proof) proof
+        "From the earlier persistent cells, build the object, publish it and return its address."
+      return { claim with heartbeats := cost + claim.heartbeats })
+  let (k, result) ← forwardedValue evaluation j
+  let name := root ++ match result with
+    | .array .. => `refines_published_array
+    | .tagged .. => `refines_published_tagged
+    | .pointer .. => `refines_published_static
+  return (name, do
+    let (init, helper, refined, cost) ←
+      certifyForwarder root j k result evaluation recording recordE evaluationE validE checksE
+    let kernel ← match result with
+      | .array code i j n k =>
+        addArrayPublication root evaluation recording recordE evaluationE validE checksE
+          partsOf i j n k (some (init, helper, refined, code))
+      | .tagged code i n =>
+        addTaggedPublication root evaluation recordE evaluationE validE checksE
+          (← partsOf init) init helper refined code i n
+      | .pointer static symbol fuel => do
+        let parts ← partsOf init
+        let head := mkConst ``Closing.Input.ObjectColdRead.staticPublication
+        let mut args := #[parts[0]!, parts[5]!, parts[6]!, parts[7]!, toExpr static, toExpr symbol,
+          toExpr fuel, init, helper]
+        for _ in [0:14] do
+          args := args.push (← mkEqRefl (← nextBinder head args).appArg!)
+        let proof := mkAppN head (args ++ #[mkConst refined, mkConst (root ++ `refines)])
+        addTheorem name (← inferType proof) proof
+          s!"The initializer of `{cell}` runs from program entry and returns the ground pointer \
+            `{symbol}`. Publication stores this pointer in the slot, marks it persistent and \
+            releases the cell. The reader runs from that warm memory."
+    return { kernel with heartbeats := cost + kernel.heartbeats })
 
 /-- The node of the constant `f` itself, the caller at the end of a publication order. A constant
 with parameters has none. -/
@@ -184,7 +191,8 @@ route proved nothing, it gets seven eighths of what remains when it starts, leav
 the caller's final checks. On an order with no push whose single-stage claim is proved, it gets only
 what the single-stage route left of its half, so that the caller keeps half of the budget. So no
 chain takes from the single-stage claim or from the checks that follow it. A route that does not fit
-or whose kernel check fails adds nothing: neither declarations nor messages. Both respect the original
+or whose kernel check fails adds nothing: neither declarations nor messages. When a limit stops it, that
+is recorded for the theorem that it would add (`claimFails`). Both respect the original
 command limit and run under the recursion limit `recordingRecDepth` of the recording they read, since
 the depth of the kernel's checks grows with the declarations of the file. -/
 def staticPublications (root f : Name) (evaluation : Evaluation) (recording : Recording)
@@ -192,23 +200,21 @@ def staticPublications (root f : Name) (evaluation : Evaluation) (recording : Re
     TermElabM (Array (Name × KernelCost)) := do
   if cell?.isSome && !objectCold (← getEnv) (root ++ `refines_cold) then return #[]
   let core ← readThe Core.Context
-  let attempt (share : Nat → Nat) (action : TermElabM (Name × KernelCost)) :
+  let attempt (share : Nat → Nat) (claim : Name) (action : TermElabM KernelCost) :
       TermElabM (Option (Name × KernelCost)) := do
-    let now ← IO.getNumHeartbeats
-    let used := now - core.initHeartbeats
-    if core.maxHeartbeats != 0 && share (core.maxHeartbeats - used) == 0 then return none
-    let bounded := boundedHeartbeats now share
+    let bounded := boundedHeartbeats (← IO.getNumHeartbeats) share
     -- Synchronously, so that a rejected definition fails the attempt.
     let checked := withOptions (fun o => maxRecDepth.set (Elab.async.set o false) recordingRecDepth)
       action
-    attemptOr (some <$> withTheReader Core.Context bounded checked) fun e => do
-      trace[CertiLean.kernel] "no publication for {f}: {e.toMessageData}"
-      return none
+    attempt? ((claim, ·) <$> withTheReader Core.Context bounded checked) (claimFails claim ·)
   let budget := core.maxHeartbeats - ((← IO.getNumHeartbeats) - core.initHeartbeats)
-  let single ← match cell? with
+  let publication? : Option (Name × TermElabM KernelCost) ← match cell? with
     | some cell =>
-      attempt (· / 2)
-        (addStaticPublication root evaluation recording recordE evaluationE validE checksE cell)
+      attempt? (staticPublication root evaluation recording recordE evaluationE validE checksE cell)
+        fun e => do trace[CertiLean.kernel] "no publication of the cell {cell} alone: {e.toMessageData}"
+    | none => pure none
+  let single ← match publication? with
+    | some (claim, action) => attempt (· / 2) claim action
     | none => pure none
   -- The chain also needs a body for every helper and a ground value for every static it reads,
   -- such as a constant of another module that the linker compiled into this file.
@@ -224,7 +230,8 @@ def staticPublications (root f : Name) (evaluation : Evaluation) (recording : Re
   let some (caller, nodes) := path? | return single.toArray
   let share : Nat → Nat := if single.isSome && !nodes.any (·.kind matches .push ..) then
     (· - (budget - budget / 2)) else (· * 7 / 8)
-  let chain ← attempt share (certifyChain root evaluation recording nodes.toArray caller)
+  let chain ← attempt share (root ++ `refines_published_chain) do
+    return (← certifyChain root evaluation recording nodes.toArray caller).2
   return single.toArray ++ chain.toArray
 
 /-- Request the absent helper of a forwarder or of the constructors of the publication order of

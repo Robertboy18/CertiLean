@@ -21,7 +21,7 @@ theorem FilledCellRuns.replayFrom {base : MpzGhost → Runtime.Interface} {progr
     {own : List (Name × Expr × Clight.Ident × Clight.Ident)} {after : AfterCells}
     (claim : FilledCellRuns base program projectionIds declarations strings members pointers units
       inits ownMembers ownPointers own after)
-    (fuel : Nat) (checked : ∀ value state,
+    (fuel : Nat) (checked : ∀ (value : Name → SourceValue) (state : CertiLean.Runtime.State),
       (CellReplay.run fuel (pointers.map Prod.fst) value state units).isSome = true) :
     EvaluatedCellRuns base program projectionIds declarations strings members pointers units inits
       ownMembers ownPointers own after := by

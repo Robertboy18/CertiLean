@@ -139,7 +139,7 @@ theorem ArgumentGraph.place {s pointers} (graph : ArgumentGraph pointers s)
     refine ⟨a, m', kept.store fresh store, held.recount found ?_ ?_ ?_ store⟩
     · split
       · exact .inl rfl
-      · exact .inr ⟨before, n, single, rfl⟩
+      · exact .inr ⟨before, by rw [single]; rfl⟩
     · split
       · subst n; rfl
       · exact ⟨by omega, Int32.toInt_ofNat_of_lt (by omega)⟩

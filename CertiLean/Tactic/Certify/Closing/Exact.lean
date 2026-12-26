@@ -241,7 +241,7 @@ noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.ex
       Config.lp64Facts.header (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.contractOver program globals
       (((dataRuntimeIncludes_dispatcher program).lift _).lift _) with
-    exactCalls := some ⟨definitionNamesNodup⟩ }
+    exactCalls := some (.all definitionNamesNodup) }
 
 /-- The profile `BodyProfile.dispatcher program globals` at `exactCallRuntime program entry
 entryHeap` (`BodyProfile.contractOver` with the data layers of the dispatcher lifted twice,

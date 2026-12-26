@@ -28,13 +28,10 @@ CompCert value semantics; no pointer-to-integer arithmetic is evaluated.
 The truth tests generated code applies to the helper's result are computed
 by the stock semantics as well (`boolValue_one`, `boolValue_zero`).
 
-`objectTagHeapCallee` and `objectTagTaggedCallee` are the complete heap and
-scalar executions of `lean_obj_tag` in this model under CompCert's
-`function_entry2`, for any program containing the header slice
-(`ObjectTagSlice`). `pointerTagBody` and `taggedFrames` prove the
-`lean_ptr_tag` body and the entry frames from stock CompCert 3.18 semantics.
-The only assumption in these executions is the `lean_is_scalar` transition
-`Call` of the adapted header.
+`pointerTagBody` and `taggedFrames` prove the `lean_ptr_tag` body and the entry
+frames of `lean_obj_tag` from stock CompCert 3.18 semantics, for any program
+containing the header slice (`ObjectTagSlice`). The only assumption is the
+`lean_is_scalar` transition `Call` of the adapted header.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IsScalarRuntimeLayer
@@ -493,99 +490,6 @@ def taggedFrames
     · rfl
   unboxParameter := by simp [ClightSemantics.TempEnvironment.set]
   unboxFreeLocals := rfl
-
-/--
-The heap branch of `lean_obj_tag` in the concrete CompCert 3.18 model with
-the adapted header and `function_entry2`, on a heap object pointer
-`Vptr block 0` whose `m_tag` bitfield holds `tag`. It returns `tag` with
-memory unchanged.
-
-Every step is a stock CompCert 3.18 fact proved here except the
-`lean_is_scalar` call, which is the assumed external transition
-`IsScalarRuntimeLayer.Call.heap` of the adapted header.
--/
-def objectTagHeapCallee
-    (program : CheckedProgram)
-    (base : Runtime.Interface)
-    {ids : Identifiers}
-    (slice : ObjectTagSlice program ids)
-    {callerLocals :
-      ClightSemantics.LocalEnvironment (clightModel program (extend base))}
-    {callerTemps :
-      ClightSemantics.TempEnvironment (clightModel program (extend base))}
-    {memory : Memory.State}
-    {block : Block}
-    {tag : Nat}
-    (tagRead :
-      Memory.dereference signedIntType memory block (Offset.ofInt 4)
-        (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat tag)))
-    (result : Clight.Ident) :
-    RuntimeRefinement.InternalCalleeExecution
-      (clightModel program (extend base))
-      (Clight2FunctionEntry program (extend base))
-      (objectTagFunction ids) (.pointer block Offset.zero)
-      (.int (UInt32.ofNat tag)) result callerLocals callerTemps memory
-      memory :=
-  let globalEnvironment :=
-    (Laws.globalEnvironment program (extend base) memory)
-      |>.toProgramGlobalEnvironment slice.namesNodup
-  let helpers :
-      ConcreteHeapHelperExecutions (clightModel program (extend base))
-        (Clight2FunctionEntry program (extend base)) ids
-        (ClightSemantics.emptyLocalEnvironment _)
-        (objectTagEntryTemps program (extend base) ids
-          (.pointer block Offset.zero))
-        memory (.pointer block Offset.zero) (.int (UInt32.ofNat 0))
-        (.int (UInt32.ofNat tag)) := {
-    objectParameter :=
-      objectTagEntryTemps_parameter program (extend base) ids _
-    isScalarTemporary_ne_parameter :=
-      Ne.symm slice.parameter_ne_isScalarTemporary
-    argumentCast := rfl
-    classifyIsScalar := rfl
-    isScalarResolution :=
-      globalEnvironment.isScalarResolution slice.certificate _ rfl
-    pointerTagResolution :=
-      globalEnvironment.pointerTagResolution slice.certificate _ rfl
-    scalarTest := heap_external block
-    pointerTagBody := pointerTagBody slice (extend base) tagRead
-  }
-  helpers.callee (slice.objectTagEntry (extend base) memory _)
-    (boolValue_zero program (extend base) memory)
-    (cast_uint8_uint32 program (extend base) memory _) rfl result
-
-/--
-The scalar branch of `lean_obj_tag` in the concrete CompCert 3.18 model with
-the adapted header and `function_entry2`, on the tagged word of a payload
-below `2^32`. It returns the payload with memory unchanged.
-
-Every step is a stock CompCert 3.18 fact proved here (`taggedFrames`,
-`taggedOperators`) except the `lean_is_scalar` call, which is the assumed
-external transition `IsScalarRuntimeLayer.Call.tagged` of the adapted header.
--/
-def objectTagTaggedCallee
-    (program : CheckedProgram)
-    (base : Runtime.Interface)
-    {ids : Identifiers}
-    (slice : ObjectTagSlice program ids)
-    {payload : Nat}
-    (memory : Memory.State)
-    (payload_lt_uint32 : payload < UInt32.size)
-    (result : Clight.Ident)
-    (callerLocals :
-      ClightSemantics.LocalEnvironment (clightModel program (extend base)))
-    (callerTemps :
-      ClightSemantics.TempEnvironment (clightModel program (extend base))) :
-    RuntimeRefinement.InternalCalleeExecution
-      (clightModel program (extend base))
-      (Clight2FunctionEntry program (extend base))
-      (objectTagFunction ids)
-      (taggedScalarObjectValue (clightModel program (extend base)) payload)
-      (taggedScalarResultValue (clightModel program (extend base)) payload)
-      result callerLocals callerTemps memory memory :=
-  (taggedFrames slice base payload memory).callee
-    (taggedOperators program base ids memory payload_lt_uint32)
-    result callerLocals callerTemps
 
 end ObjectTag
 

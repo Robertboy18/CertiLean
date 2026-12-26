@@ -550,7 +550,7 @@ def Once.addObjectNestedClaim (configName : Name) (evaluation : Evaluation)
         (Once.refinesObjectNestedDoc ns f (cells.map (·.name)) (leaves.map (·.name)))
       return add (add kernel cellKernel) claimKernel
   attemptOr (withTheReader Core.Context bounded attempt) fun e => do
-    trace[CertiLean.kernel] "no {ns ++ `refines_initial_nested}: {e.toMessageData}"
+    claimFails (ns ++ `refines_initial_nested) e
     return {}
 
 end CertiLean.Tactic.Certify

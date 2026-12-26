@@ -16,18 +16,18 @@ local, so a nonpersistent `dec` of an owned local runs at every count, the final
 and unlike `OwnedLocalsReady` (`LocalsRunReady`) it is kept across calls.
 
 * `CallContract signature objects call`, `OwnedLocalsCovered.call_frame` and
-  `OwnedLocalsCovered.returned` (`Heap/CallContract.lean`): the ownership contract of a call in
+  `OwnedLocalsCovered.returned` (`Heap/Call/Contract.lean`): the ownership contract of a call in
   the heap scope, the frame of a call under it, and `Entry` at the `return` of an owned local.
-* `OwnedLocalsCovered.writeOwned` and `writeOwnedShared` (`Heap/CoveredShare.lean`): a new local
+* `OwnedLocalsCovered.writeOwned` and `writeOwnedShared` (`Heap/Covered/Share.lean`): a new local
   whose value is not a heap reference is an owned local, any number of times, since it owns no
   address.
 * `LocatedEntryRelation.coveredDecCallRecursive`, `.coveredDecKnownCallRecursive`,
-  `.coveredIncRecursive`, `.coveredProjectionLetRecursive` and `.coveredCallLetRecursive`: the
+  `.coveredIncRecursive`, `.coveredProjectionLetRecursive` and `.coveredCallLetRecursiveAbove`: the
   node rules of `countedDecCallRecursive`, `countedDecKnownCallRecursiveWith` (at `True`),
   `countedIncRecursive`, `countedProjectionLetRecursive` and `countedCallLetRecursive` at
   `CoveredFact`, whose inputs are the steps of `Heap/CoveredLocals.lean`,
   `OwnedLocalsCovered.decrementKnown` and `OwnedLocalsCovered.call_frame`.
-* `CoveredFact`, its keep lemmas and `coveredArguments` (`Heap/CoveredFact.lean`): the covered
+* `CoveredFact`, its keep lemmas and `coveredArguments` (`Heap/Covered/Fact.lean`): the covered
   fact, the stores and the `dec` that keep it, and the argument premise of the call rule for
   variable arguments that are owned locals or locals whose heap values are allocated.
 * `scalarLiteralLet_unheaped`, `unboxLet_unheaped`, `naturalLet_unheaped`: the `let` of an
@@ -53,8 +53,7 @@ and unlike `OwnedLocalsReady` (`LocalsRunReady`) it is kept across calls.
   `CoveredCallRuns.above` and `CoveredRunReady.countedReturnRecursiveAbove`: the call rule and the
   soundness of `CoveredRunReady` when the callees run only from caller worlds of a premise `above`
   (`CountedClightCallRunAbove`), which holds at every world and memory reached from the root;
-  `coveredCallLetRecursive` and `CoveredRunReady.countedReturnRecursive` are their instances at the
-  premise that always holds.
+  `CoveredRunReady.countedReturnRecursive` is the soundness at the premise that always holds.
 * `CoveredRunReady.returnsAt`: the source half of a covered call, for all programs, at every
   payload kind `kind` of every constructor payload that the release cascade frees: a run of a
   `CoveredRunReady` body from `OwnedLocalsCovered`, `ChildrenPresent`, `State.KindHeap kind`,

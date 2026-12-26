@@ -35,7 +35,7 @@ open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.CompCert.V318.Concrete.Laws
 open CertiLean.EmitC
 open CertiLean.Runtime (State HeapObject)
-open CertiLean.Source.Model (ArrayOp arrayObject intObject)
+open CertiLean.Source.Model (ArrayOp ForeignAnswers arrayObject intObject)
 
 /-- Puts the entry of `xs` at `i` in place of the head of a list. -/
 def headAt (xs : Array Nat) (i : Nat) (x : List Nat) : List Nat :=
@@ -80,25 +80,28 @@ def shared (count : Nat) : HeapObject := entries.withReferences (.singleThreaded
 /-- The cell of the list `[head]`. -/
 def cell (head : Nat) : HeapObject := constructorWith cons [.tagged head, .tagged 0] [] []
 
-/-- The source primitives of the claim of `headAt`: the calls of the tables are among them. -/
-noncomputable abbrev model : CertiLean.Runtime.Primitives :=
-  (Source.Model.prims.withTablesIf true).closeCalls
+/-- The source primitives of the claim of `headAt`: the calls of the tables are among them, with any
+relation `gives` of the answers of the foreign calls. -/
+noncomputable abbrev model (gives : ForeignAnswers) : CertiLean.Runtime.Primitives :=
+  (Source.Model.prims.withTablesIf (.tables gives)).closeCalls
     (List.map Closing.Input.declaration [headAt.certified.input])
 
 /-- A step of an operation of the `Array` table is a call of the source model of the claim. -/
-theorem array_call {op : ArrayOp} {arguments : List CertiLean.Runtime.Value} {state later : State}
-    {result : CertiLean.Runtime.Value} (step : op.Step arguments state later result) :
-    (CertiLean.Runtime.model model).call op.name arguments state later result :=
+theorem array_call {gives : ForeignAnswers} {op : ArrayOp} {arguments : List CertiLean.Runtime.Value}
+    {state later : State} {result : CertiLean.Runtime.Value}
+    (step : op.Step arguments state later result) :
+    (CertiLean.Runtime.model (model gives)).call op.name arguments state later result :=
   Source.closedCall_prim (.inl (.inl (.inl (.inr ⟨op, rfl, .of_step step⟩))))
 
 /-- The run of the body of `headAt` on `#[5, 7]` with any count, `0` and an owned cell `[1]` ends
 with the same cell, which holds `5`. -/
-theorem head_exec {state : State} {xs x : CertiLean.Runtime.Address} {count : Nat}
+theorem head_exec {gives : ForeignAnswers} {state : State} {xs x : CertiLean.Runtime.Address}
+    {count : Nat}
     (array : state.heap xs = some (shared count)) (list : state.heap x = some (cell 1)) :
     ∃ entryState bodyState,
-      bindParams (CertiLean.Runtime.model model) headAt.certified.declaration.params.toList
+      bindParams (CertiLean.Runtime.model (model gives)) headAt.certified.declaration.params.toList
           [.heap xs, .tagged 0, .heap x] (Source.Model.enter state) = some entryState ∧
-      Exec (CertiLean.Runtime.model model) .empty entryState headAt.certified.code
+      Exec (CertiLean.Runtime.model (model gives)) .empty entryState headAt.certified.code
         (.returned (.heap x) bodyState) ∧
       Source.Model.leave state bodyState = state.replaceObject x (cell 5) := by
   have small : ∀ {n : Nat}, n < 2 ^ 63 → ∀ state, Source.Model.NatRep state n (.tagged n) :=
@@ -113,7 +116,7 @@ theorem head_exec {state : State} {xs x : CertiLean.Runtime.Address} {count : Na
       (array_call (op := .size)
         ⟨_, _, _, _, _, _, rfl, array, rfl, by decide, rfl, rfl⟩)) ?_
     refine .letStep (.fullApply (.cons (.fvar rfl) (.cons (.fvar rfl) .nil))
-      (Source.closedCall_prim (CertiLean.Runtime.Primitives.withTablesIf_of_call true
+      (Source.closedCall_prim (CertiLean.Runtime.Primitives.withTablesIf_of_call (.tables gives)
         (Source.Model.natDecLt_contract (small (by decide) _) (small (by decide) _))))) ?_
     refine .cases rfl rfl rfl ?_
     -- The cell is not shared: its fields are taken and it goes to the first join point.
@@ -140,14 +143,15 @@ theorem head_exec {state : State} {xs x : CertiLean.Runtime.Address} {count : Na
   · rfl
 
 /-- The parts of the objects that the claim of `headAt` asks. -/
-abbrev need : RouteNeeds := ⟨true, false, true, false, true, false, false, false, false⟩
+abbrev need : RouteNeeds :=
+  ⟨true, false, true, false, true, false, false, false, false, false, false⟩
 
 /-- The runtime interface of the claim of `headAt` at the world `entry` and the heap `entryHeap` of
-its caller. -/
-noncomputable abbrev runtime (entry : BlockAllocation) (entryHeap : CertiLean.Runtime.Heap) :
-    Concrete.Runtime.Interface :=
+its caller, with the answers `gives` of the foreign calls. -/
+noncomputable abbrev runtime (gives : ForeignAnswers) (entry : BlockAllocation)
+    (entryHeap : CertiLean.Runtime.Heap) : Concrete.Runtime.Interface :=
   contractArrayRuntimeOver
-    (externBase true (routeBase headAt.certified.program)
+    (externBase (.tables gives) (routeBase headAt.certified.program)
       (MpzGhost.withMalloc entry entryHeap).headed)
     (MpzGhost.withMalloc entry entryHeap).headed
 
@@ -156,7 +160,7 @@ references.** From the initial memory of the program of `headAt` a caller makes 
 gives it `count` references, and makes the cell `[1]`. The call of the C function `headAt` on the
 array, `0` and the cell runs back to the caller, from every caller frame, and returns the same cell,
 with `5` in place of `1`. The heap is held after the call too, in the parts that the claim asks. -/
-theorem head_run (codes : Name → Value) {count : Nat} (positive : 0 < count)
+theorem head_run (gives : ForeignAnswers) (codes : Name → Value) {count : Nat} (positive : 0 < count)
     (bound : count < 2 ^ 31) :
     ∃ (state : State) (xs x : CertiLean.Runtime.Address) (allocation : BlockAllocation)
       (memory : Memory.State) (targets : List Value),
@@ -164,8 +168,8 @@ theorem head_run (codes : Name → Value) {count : Nat} (positive : 0 < count)
       HeapHeld .all codes True (fun _ => False) allocation state memory ∧
       allocation.ArgumentsRelation [.heap xs, .tagged 0, .heap x] targets ∧
       ∀ caller locals temps continuation temporary, ∃ word finalMemory finalAllocation traces,
-        ClightSemantics.Steps (clightModel headAt.certified.program (runtime allocation state.heap))
-          (Clight1FunctionEntry headAt.certified.program (runtime allocation state.heap))
+        ClightSemantics.Steps (clightModel headAt.certified.program (runtime gives allocation state.heap))
+          (Clight1FunctionEntry headAt.certified.program (runtime gives allocation state.heap))
           (.calling (.internal headAt.certified.function) targets
             (.call (some temporary) caller locals temps continuation) memory)
           traces
@@ -211,7 +215,7 @@ theorem head_run (codes : Name → Value) {count : Nat} (positive : 0 < count)
       GroundStatics.initialSourceOf]
   obtain ⟨typed, targets, related, casts⟩ := treeArguments
     (program := headAt.certified.program) (memory := memory)
-    (runtime := runtime first.extend.extend state.heap)
+    (runtime := runtime gives first.extend.extend state.heap)
     (ps := headAt.certified.declaration.params.toList)
     (types := headAt.certified.function.parameters.map Prod.snd)
     (args := [.heap first.sourceNext, .tagged 0, .heap (first.sourceNext + 1)]) rfl rfl (by
@@ -225,7 +229,7 @@ theorem head_run (codes : Name → Value) {count : Nat} (positive : 0 < count)
   refine ⟨state, _, _, _, memory, targets, array, list, held, related, ?_⟩
   intro caller locals temps continuation temporary
   obtain ⟨word, finalMemory, finalAllocation, traces, steps, -, -, final, value, -⟩ :=
-    headAt.certified.refines_built codes _ _ _ _ _ typed entered execution _ _ _ _
+    headAt.certified.refines_built gives codes _ _ _ _ _ typed entered execution _ _ _ _
       ⟨held.of_all, trivial⟩ related casts caller locals temps continuation temporary
   rw [left] at final
   exact ⟨word, finalMemory, finalAllocation, traces, steps, value, final.1⟩

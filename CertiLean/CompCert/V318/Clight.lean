@@ -38,7 +38,53 @@ inductive Positive where
   | one
   | bit0 (rest : Positive)
   | bit1 (rest : Positive)
-  deriving Repr, DecidableEq
+  deriving Repr
+
+/-- Whether two positive identifiers have the same bits, by structural recursion: the form that compiled code runs
+(`Positive.sameBits_eq`). -/
+def Positive.sameBitsCompiled : Positive → Positive → Bool
+  | .one, .one => true
+  | .bit0 left, .bit0 right => sameBitsCompiled left right
+  | .bit1 left, .bit1 right => sameBitsCompiled left right
+  | _, _ => false
+
+/-- Whether two positive identifiers have the same bits, from the lowest bit on, up to the first bit in which they differ.
+It is written with the recursor: a kernel evaluation takes two recursor steps for each bit that it compares, and does
+not compute the bits after the first difference. -/
+noncomputable def Positive.sameBits (left : Positive) : Positive → Bool :=
+  Positive.rec (motive := fun _ => Positive → Bool)
+    (Positive.rec (motive := fun _ => Bool) true (fun _ _ => false) (fun _ _ => false))
+    (fun _ next => Positive.rec (motive := fun _ => Bool) false (fun rest _ => next rest) (fun _ _ => false))
+    (fun _ next => Positive.rec (motive := fun _ => Bool) false (fun _ _ => false) (fun rest _ => next rest)) left
+
+/-- Compiled code compares the bits by `Positive.sameBitsCompiled`. -/
+@[csimp]
+theorem Positive.sameBits_eq : @Positive.sameBits = @Positive.sameBitsCompiled := by
+  funext left right
+  induction left generalizing right with
+  | one => cases right <;> rfl
+  | bit0 left same | bit1 left same =>
+      cases right with
+      | one => rfl
+      | bit0 right | bit1 right => first | exact same right | rfl
+
+/-- `Positive.sameBits` decides the equality of positive identifiers. -/
+theorem Positive.sameBits_iff {left right : Positive} : left.sameBits right = true ↔ left = right := by
+  induction left generalizing right with
+  | one => cases right <;> simp [Positive.sameBits]
+  | bit0 left same | bit1 left same =>
+      cases right with
+      | one => simp [Positive.sameBits]
+      | bit0 right | bit1 right =>
+          first
+            | exact (same (right := right)).trans (by simp)
+            | simp [Positive.sameBits]
+
+/-- The equality of positive identifiers, decided by `Positive.sameBits`. -/
+instance : DecidableEq Positive := fun left right =>
+  match same : left.sameBits right with
+  | true => isTrue (Positive.sameBits_iff.mp same)
+  | false => isFalse fun equal => Bool.false_ne_true (same.symm.trans (Positive.sameBits_iff.mpr equal))
 
 /-- The natural-number value of a positive identifier. -/
 def Positive.toNat : Positive → Nat

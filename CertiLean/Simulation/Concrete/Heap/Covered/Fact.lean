@@ -173,7 +173,7 @@ theorem read_of_mem_evalArgs {primitives : Runtime.Primitives}
       · obtain ⟨other, otherMember, read⟩ := read_of_mem_evalArgs tail candidate member
         exact ⟨other, List.mem_cons_of_mem _ otherMember, read⟩
 
-/-- The `arguments` premise of `coveredCallLetRecursive` from the syntax of the call: the
+/-- The `arguments` premise of `coveredCallLetRecursiveAbove` from the syntax of the call: the
 arguments are the variables `ids`, the owned ones are `consumed`, and every argument is an owned
 local, so its value is a token of `OwnedLocalsCovered` and is allocated, or a local whose heap
 value is allocated at `state` (`live`), such as a local that is not owned and is passed at a
@@ -200,7 +200,7 @@ theorem coveredArguments_of_owned {primitives : Runtime.Primitives}
       (List.mem_append_left _ (List.mem_filterMap.mpr ⟨id, ownedMember, read⟩))
   · exact allocated address read
 
-/-- The `arguments` premise of `coveredCallLetRecursive` from the syntax of the call, at the
+/-- The `arguments` premise of `coveredCallLetRecursiveAbove` from the syntax of the call, at the
 covered fact: `coveredArguments_of_owned`. -/
 theorem coveredArguments {primitives : Runtime.Primitives} {frame : List CertiLean.Runtime.Value}
     {owned consumed : List FVarId} {flags : List Bool} {ids : List FVarId}

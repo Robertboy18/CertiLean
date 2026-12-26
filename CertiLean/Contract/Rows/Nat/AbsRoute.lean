@@ -35,8 +35,6 @@ every invariant (all programs, not one example):
 * `returns_of_withCounts`: the premise `returns` of `clightCallRunAt` for the Clight1
   `lean_nat_abs` at `WithCounts 0` of every such tie that gives `MpzTied`, at every count of the
   argument;
-* `callsRefineAt_counted`: the call route holds on the Clight1 `lean_nat_abs` at the invariant
-  `WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)` of the counted route.
 -/
 
 namespace CertiLean.Tactic.Header.NatAbs
@@ -584,60 +582,5 @@ theorem callsRefineAt_countedRoute {ids : NatAbsClight.Identifiers}
   callsRefineAt (fun step typed => clightCallRunAt_countedRoute slice isScalar refCounts bigTarget
     boxTarget compareSlice lessTarget incTarget negTarget negSignature toNatTarget compareContracts
     contracts negReturns step typed) undeclared
-
-/--
-**`Int.natAbs` refines on the counted call route.** With the premises of
-`clightCallRunAt_countedRoute`, in every module `P` that declares no name whose canonical name is
-`Int.natAbs` (`undeclared`), the typed calls of the modeled externs refine over `functions` of the
-Clight1 `lean_nat_abs` at `WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)`, at
-every count of the argument: `callsRefineAt_countedRoute` at the ghost of the route
-`MpzGhost.withWord entry entryHeap` (`MpzGhost.withWord_route`).
--/
-theorem callsRefineAt_counted {ids : NatAbsClight.Identifiers}
-    (slice : Contract.NatAbs.Slice program ids)
-    (isScalar : IsScalarRuntimeLayer.Includes runtime)
-    (refCounts : RefCountRuntimeLayer.Includes runtime)
-    (bigTarget : ExternalTarget program
-      (NatAbsClight.toNatFunction Contract.NatComparison.objectPointer ids)
-      ids.big (Contract.NatAbs.family.entry .bigIntToNat).external
-      [Contract.NatComparison.objectPointer] Contract.NatComparison.objectPointer
-      Clight.defaultCallingConvention)
-    {boxIds : InitializationHeaderClight.Identifiers}
-    (boxTarget : CallTarget program (NatAbsClight.function Contract.NatComparison.objectPointer ids)
-      ids.box (Clight1.InitializationHeader.boxFunction LP64ClightContext.context boxIds))
-    {compareIds : NatCompareClight.Identifiers}
-    (compareSlice : Contract.NatComparison.intLt.Slice program compareIds)
-    (lessTarget : CallTarget program
-      (NatAbsClight.function Contract.NatComparison.objectPointer ids) ids.intLt
-      (NatCompareClight.clight1CompareFunction Contract.NatComparison.intLt.fastPath
-        Contract.NatComparison.intLt.operation Contract.NatComparison.objectPointer compareIds))
-    (incTarget : ExternalTarget program
-      (NatAbsClight.function Contract.NatComparison.objectPointer ids) ids.inc
-      (RefCountRuntimeLayer.unaryExternal LP64ClightContext.context "lean_inc")
-      [Contract.NatComparison.objectPointer] .void Clight.defaultCallingConvention)
-    {negFunction : Clight.Function}
-    (negTarget : CallTarget program
-      (NatAbsClight.function Contract.NatComparison.objectPointer ids) ids.intNeg negFunction)
-    (negSignature : ClightSemantics.fundefType (.internal negFunction) =
-      .function [Contract.NatComparison.objectPointer] Contract.NatComparison.objectPointer
-        Clight.defaultCallingConvention)
-    (toNatTarget : CallTarget program
-      (NatAbsClight.function Contract.NatComparison.objectPointer ids) ids.toNat
-      (NatAbsClight.toNatFunction Contract.NatComparison.objectPointer ids))
-    {entry : BlockAllocation} {entryHeap : CertiLean.Runtime.Heap}
-    (compareContracts : ContractLayer.Includes runtime (MpzGhost.withWord entry entryHeap))
-    (contracts : ContractLayer.IncludesOf Contract.NatAbs.family.entries runtime
-      (MpzGhost.withWord entry entryHeap))
-    (negReturns : IntArithRun.ReturnsEval program runtime (MpzGhost.withWord entry entryHeap)
-      (IntArithRun.intOp .neg) negFunction)
-    {projectionIds : ProjectionHeaderClight.Identifiers}
-    {P : List (Lean.Compiler.LCNF.Decl .impure)}
-    (undeclared : ∀ d ∈ P, Source.canonical d.name ≠ ``Int.natAbs) :
-    CallsRefineAt (WithCounts 0 (MpzTied (MpzGhost.withWord entry entryHeap) entry)) program
-      runtime projectionIds P
-      (functions (NatAbsClight.function Contract.NatComparison.objectPointer ids))
-      Source.Model.prim :=
-  callsRefineAt_countedRoute slice isScalar refCounts bigTarget boxTarget compareSlice lessTarget
-    incTarget negTarget negSignature toNatTarget compareContracts contracts negReturns undeclared
 
 end CertiLean.Tactic.Header.NatAbs

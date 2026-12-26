@@ -295,11 +295,30 @@ def certificateText : Name → String
   | `computes => "the computation"
   | suffix => s!"the generated statement `{suffix}`"
 
-/-- `e` with every sections constant of `env` (`isSectionsName`) replaced by its value. -/
+/-- The parts below `f.certified` that hold a second certificate of `f`: that of a second decision
+(`again`) and the one for the claims over all worlds (`worlds`). -/
+def secondParts : List String := ["again", "worlds"]
+
+/-- The names `f.certified.p` of the certificate of `f` that has the constant `ns.suffix`, for `ns` =
+`f.certified`, and the name of the constant there: a second certificate is below `ns` in one of the
+`secondParts`. -/
+def certificateScope (ns : Name) : Name → Name × Name
+  | suffix@(.str (.str .anonymous part) last) =>
+      if secondParts.contains part then (.str ns part, .str .anonymous last) else (ns, suffix)
+  | suffix => (ns, suffix)
+
+/-- Whether `name` is the sections constant of a certificate: `g.certified.sections`
+(`isSectionsName`), or that of a second one, such as `g.certified.again.sections`. -/
+def ofSections : Name → Bool
+  | name@(.str (.str scope part) "sections") =>
+      isSectionsName name || secondParts.contains part && isSectionsName (.str scope "sections")
+  | name => isSectionsName name
+
+/-- `e` with every sections constant of `env` (`ofSections`) replaced by its value. -/
 def unfoldSections (env : Environment) (e : Expr) : Expr :=
   e.replace fun
     | .const name [] =>
-        if isSectionsName name then
+        if ofSections name then
           match env.find? name with
           | some (.defnInfo definition) => some definition.value
           | _ => none
@@ -370,9 +389,10 @@ theorem named like a certificate that the certification of `f` does not produce,
 `f.certified.total` for a function without one, rejects), and the two must be the same
 constant (`sameConstant`: a theorem states the generated statement, a definition has the
 generated value), except that the constants of the sections that certification shares among
-the functions of a module are compared up to the sharing (`sharedAgrees`); every constant
-its statement and, for a definition, its value depend on, other than sections constants,
-must agree with `generated` (`constantDisagreement`), and its axioms must lie within
+the functions of a module are compared up to the sharing (`sharedAgrees`), also those of a
+second certificate of `f` (`certificateScope`); every constant its statement and, for a definition,
+its value depend on, other than sections constants, must agree with `generated`
+(`constantDisagreement`), and its axioms must lie within
 `propext`, `Classical.choice` and `Quot.sound`. The result is `verdict` with the axioms of
 `existing` added.
 -/
@@ -395,21 +415,22 @@ def checkCertificate (f : Name) (existing : Array Name) (generated : Environment
       reject phase s!"{user} exists but is private"
     let some info := env.find? name | reject phase s!"{user} is not a constant of the module"
     let suffix := certificateSuffix ns name
-    let shared := suffix == `sections || suffix == `sections_eq || suffix == `sections_render
-    let some expected := generated.find? (if shared then ns ++ `sections_eq else name)
+    let (scope, last) := certificateScope ns suffix
+    let shared := last == `sections || last == `sections_eq || last == `sections_render
+    let some expected := generated.find? (if shared then scope ++ `sections_eq else name)
       | reject phase s!"{user} is named like a certificate of {f}, but certify does not \
           generate it"
-    let isTheorem := if shared then suffix != `sections else expected matches .thmInfo _
+    let isTheorem := if shared then last != `sections else expected matches .thmInfo _
     let what := if isTheorem then s!"does not state {certificateText suffix} of {f}'s recording"
       else s!"is not the definition certify generates for {f}'s recording"
-    unless if shared then sharedAgrees env generated ns suffix info expected
+    unless if shared then sharedAgrees env generated scope last info expected
         else sameConstant info expected do
       reject phase s!"{user} exists but {what}"
     let used := (match info with
       | .thmInfo _ => info.type.getUsedConstants
       | _ => info.type.getUsedConstants ++
           ((info.value? (allowOpaque := true)).map Expr.getUsedConstants).getD #[]).filter
-      (!isSectionsName ·)
+      (!ofSections ·)
     if let some reason ← inPhase phase (constantDisagreement generated ns used.toList {}) then
       reject phase s!"{user} exists but {what}: {reason}"
     let found ← inPhase phase (collectAxioms name)

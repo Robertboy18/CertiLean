@@ -80,6 +80,9 @@ theorem RouteTie.of_objects {need : RouteConfig} {code : Lean.Name → Value} {s
     (objects source object found).stringAreas drops writing (counted rfl)
   arrayWrites := fun on source object found counted =>
     (objects source object found).arrayWrites on (counted rfl)
+  externals := fun on source object found _ => (objects source object found).externals on
+  cellWrites := fun on source object found counted =>
+    (objects source object found).cellWrites on (counted rfl)
 
 end CertiLean.CompCert.V318.Concrete.Runtime
 
@@ -103,7 +106,7 @@ theorem StaticHeld.fresh {codes : Name → Value} {allocation : BlockAllocation}
   cases held with
   | string text holds cap =>
     exact
-      { released := fun _ => .inl rfl
+      { released := fun _ => .of_count?_eq_none rfl
         scalarHeaders := fun _ _ _ counted => absurd rfl counted
         stringCaps := fun _ _ _ _ _ _ payload => by cases payload; exact cap
         stringAreas := fun _ _ counted => absurd rfl counted
@@ -113,11 +116,11 @@ theorem StaticHeld.fresh {codes : Name → Value} {allocation : BlockAllocation}
           exact ⟨text, rfl, CertiLean.Source.Claim.stringRep_object holds⟩, nofun⟩⟩ }
   | constructor represented scalars =>
     exact
-      { released := fun _ => .inl rfl
+      { released := fun _ => .of_count?_eq_none rfl
         scalarHeap := fun _ _ _ _ payload => by cases payload; exact scalars }
   | array values held related tag =>
     exact
-      { released := fun _ => .inl rfl
+      { released := fun _ => .of_count?_eq_none rfl
         others := fun _ _ _ => tag
         reads := fun _ => ⟨fun _ _ _ payload => by
           cases payload
@@ -125,12 +128,12 @@ theorem StaticHeld.fresh {codes : Name → Value} {allocation : BlockAllocation}
         arrayWrites := fun _ counted => absurd rfl counted }
   | closure related =>
     exact
-      { released := fun _ => .inl rfl
+      { released := fun _ => .of_count?_eq_none rfl
         closureHeap := fun _ _ _ _ payload => by cases payload; exact related
         others := fun _ _ _ => related.headerTag (by decide) }
   | byteArray held tag =>
     exact
-      { released := fun _ => .inl rfl
+      { released := fun _ => .of_count?_eq_none rfl
         scalarHeaders := fun _ _ _ counted => absurd rfl counted
         others := fun _ _ _ => tag
         byteSpace := fun on => absurd on Bool.false_ne_true

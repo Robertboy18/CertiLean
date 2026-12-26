@@ -39,9 +39,9 @@ blocks included), `cmp_ptr_val`, and `sem_cmp_val` (our `compare` is `sem_cmp` a
 comparison `comparison c`, pointer cases included). `sem_binary_val` collects all sixteen binary
 operators: if our `Scalar.binary` gives `r`, then `sem_binary_operation` gives `val r`.
 
-The floating-point operations are CompCert4Lean's, for every bit pattern and word, by the
-theorems of `CertiLean.IEEE`: truth values, arithmetic, negation, absolute value, comparisons and
-the conversions to integers; and, in `CertiLean.IEEE.Round`, the conversions of `int` and `long` to
+The floating-point operations are CompCert4Lean's, for every bit pattern and word, by the theorems
+of `CertiLeanAsm.IEEE`: truth values, arithmetic, negation, absolute value, comparisons and the
+conversions to integers; and, in `CertiLeanAsm.IEEE.Round`, the conversions of `int` and `long` to
 doubles and singles, of doubles to singles and of singles to doubles.
 -/
 

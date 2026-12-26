@@ -38,7 +38,7 @@ the callee's `CountedClightCallRun`:
 * `ParametersAtLeast.of_evalArgs`: variable arguments whose floors meet the callee's floors
   (`CountsAtLeast`) meet them as values (`ParametersAtLeast`);
 * `CountedCallees.countedClightCallRun_of_closedCall`: a closed call of a counted callee
-  (`Heap/ModuleCall.lean`) on typed arguments that meet its floor is a `CountedClightCallRun` from
+  (`Heap/Module/Call.lean`) on typed arguments that meet its floor is a `CountedClightCallRun` from
   `headroom + cost` to `headroom` that keeps the caller's reads;
 * `LocatedEntryRelation.countedCalleeLetRecursive`: the counted call `let` of a
   counted callee in the closed-call semantics of the module.

@@ -939,7 +939,7 @@ theorem countedCheckedDecCascadeRecursiveOver
       ∀ {source : Runtime.State}, fact source →
         ∃ address object, source.read objectId = some (.heap address) ∧
           source.heap address = some object ∧
-            object.header.references = .singleThreaded 1 ∧
+            object.header.references.Final ∧
               CertiLean.Runtime.ReleaseKinds source [.heap address] closures bigs scalars
                 containers containers)
     (transport :
@@ -991,7 +991,7 @@ theorem countedCheckedDecCascadeRecursiveOver
     sourceExecution
   obtain ⟨value, laterState, valueRead, decrementStep, nextExecution⟩ :=
     (Exec.decrement_iff _ _ _ _ _ _ _ _ _ _).mp sourceExecution
-  obtain ⟨address, object, heapRead, lookup, single, kinds⟩ := ready holds
+  obtain ⟨address, object, heapRead, lookup, last, kinds⟩ := ready holds
   obtain rfl : value = .heap address := Option.some.inj (valueRead.symm.trans heapRead)
   have synchronous :
       CertiLean.Runtime.SynchronousRelease [.heap address] sourceState [] laterState := by
@@ -1034,17 +1034,14 @@ theorem countedCheckedDecCascadeRecursiveOver
       read.sourceBinding read.sourceName read.sourceSurfaceType read.sourceBindingLookup
   have relation := located.entry.invariant.state
   obtain ⟨cascadeMemory, _, cascadeRelation, cascadeCounts, keeps, agree, frame, _, cold⟩ :=
-    GeneratedFunctionStateRelation.exists_coldRelease relation counts lookup single
+    GeneratedFunctionStateRelation.exists_coldRelease relation counts lookup last
       kinds synchronous (fun freed => closureHeap freed extraHolds)
       (fun big => bigHeaders big relation.runtime holds extraHolds)
       (fun scalar => scalarHeaders scalar extraHolds)
       fun held => containersHeld (by simpa using held) relation.runtime holds extraHolds
   obtain ⟨⟨rc, count, encodes⟩, _, _⟩ := counts _ _ lookup
-  rw [single] at encodes
-  have one : rc = 1 := by
-    rw [CertiLean.Runtime.RcModel.toInt_eq_iff, Int32.toInt_one]
-    simpa using encodes.2
-  subst one
+  have low : ¬ 1 < rc := by rcases last.encodes_eq encodes with rfl | rfl <;> decide
+  have nonzero : rc ≠ 0 := by rcases last.encodes_eq encodes with rfl | rfl <;> decide
   have cascadeNext : cascadeMemory.nextBlock = targetMemory.nextBlock :=
     cascadeRelation.runtime.targetNext_eq.trans relation.runtime.targetNext_eq.symm
   have run : DecRef.PointerRun program (IsScalarRuntimeLayer.extend base) ids
@@ -1052,7 +1049,7 @@ theorem countedCheckedDecCascadeRecursiveOver
     cases route with
     | external _ helper =>
       exact helper.released (IsScalarRuntimeLayer.includes_extend base) includes
-        (relation.runtime.heapBlockValid lookup) count (by decide) (by decide) cascadeNext cold
+        (relation.runtime.heapBlockValid lookup) count low nonzero cascadeNext cold
     | internal release objectLayout =>
       have decRefMember :
           (ids.decRef,
@@ -1089,7 +1086,7 @@ theorem countedCheckedDecCascadeRecursiveOver
           (LP64ClightContext.sourceIdentifiersInjective.identifiers_ne (by decide)
             release.isScalarIdentifier_eq release.objectParameterIdentifier_eq)
           (fun _ => IsScalarRuntimeLayer.heap_external _) (relation.runtime.heapBlockValid lookup)
-          count (by decide) (by decide) cascadeNext cold
+          count low nonzero cascadeNext cold
       exact fun locals temps => ⟨finalMemory, ⟨execution.callee locals temps⟩, preservation⟩
   obtain ⟨finalMemory, ⟨callee⟩, preservation⟩ := run targetLocals targetTemps
   obtain ⟨laterAllocation, extension, _, laterRelation⟩ :=
@@ -1217,10 +1214,9 @@ theorem countedCheckedDecFreeingRecursiveOver
             source.read objectId = some (.heap address) → source.heap address = some object →
               object.header.references.Final →
                 (∃ heapFields, Freeable allocation source memory heapFields address object) ∨
-                  object.header.references = .singleThreaded 1 ∧
-                    ReleaseKindsAt allocation source memory [.heap address] closures bigs scalars
-                        containers ∧
-                      (bigs = true → MpzHeaders allocation source memory))
+                  ReleaseKindsAt allocation source memory [.heap address] closures bigs scalars
+                      containers ∧
+                    (bigs = true → MpzHeaders allocation source memory))
     (transport :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
         fact source → source.read objectId = some value →
@@ -1254,7 +1250,7 @@ theorem countedCheckedDecFreeingRecursiveOver
   let cascades : Runtime.State → Prop := fun source =>
     ∃ address object, source.read objectId = some (.heap address) ∧
       source.heap address = some object ∧
-        object.header.references = .singleThreaded 1 ∧
+        object.header.references.Final ∧
           CertiLean.Runtime.ReleaseKinds source [.heap address] closures bigs scalars containers
               containers ∧
             ¬ (∃ objectFields usizeFields scalarBytes,
@@ -1267,12 +1263,12 @@ theorem countedCheckedDecFreeingRecursiveOver
         fact source ∧ cascades source → extra allocation source memory →
           (bigs = true → MpzHeaders allocation source memory) ∧
             (containers = true → ContainersHeld allocation source memory) :=
-    fun relation ⟨holds, _, _, read, lookup, single, _, notKept, notBig⟩ extraHolds =>
-      (heapCase relation holds extraHolds read lookup (single ▸ .singleThreaded)).elim
+    fun relation ⟨holds, _, _, read, lookup, last, _, notKept, notBig⟩ extraHolds =>
+      (heapCase relation holds extraHolds read lookup last).elim
         (fun ⟨_, freeable⟩ => freeable.elim
           (fun ⟨_, _, _, payload, kept, _⟩ => absurd ⟨_, _, _, payload, kept⟩ notKept)
           fun freed => absurd freed.1 notBig)
-        fun cascade => ⟨cascade.2.2, fun held => cascade.2.1.kinds.2 (by simp [held])⟩
+        fun cascade => ⟨cascade.2, fun held => cascade.1.kinds.2 (by simp [held])⟩
   CountedLocatedRecursiveWith.of_casesWith (rest := [extra])
     (first := fun source => fact source ∧ ¬ cascades source)
     (second := fun source => fact source ∧ cascades source)
@@ -1285,7 +1281,7 @@ theorem countedCheckedDecFreeingRecursiveOver
       functionNames
       (fun {_ _ source _ _ object} relation holds extraHolds read lookup final =>
         (heapCase relation holds.1 extraHolds read lookup final).elim id
-          fun ⟨single, released, headers⟩ => by
+          fun ⟨released, headers⟩ => by
             by_cases kept : ∃ objectFields usizeFields scalarBytes,
                 object.payload = .constructor objectFields usizeFields scalarBytes ∧
                   CertiLean.Runtime.KeptFields source objectFields
@@ -1294,16 +1290,16 @@ theorem countedCheckedDecFreeingRecursiveOver
             by_cases big : ∃ value, object.payload = .mpz value
             · obtain ⟨value, payload⟩ := big
               exact ⟨0, .inr ⟨⟨value, payload⟩,
-                headers (released.kinds.1.bigs_of_mpz lookup single payload) _ _ value lookup
+                headers (released.kinds.1.bigs_of_mpz lookup final payload) _ _ value lookup
                   payload (relation.heapAddressBelow lookup)⟩⟩
-            exact absurd ⟨_, _, read, lookup, single, released.kinds.1, kept, big⟩ holds.2)
+            exact absurd ⟨_, _, read, lookup, final, released.kinds.1, kept, big⟩ holds.2)
       (fun holds read decrement => transport holds.1 read decrement)
       extraDecrement extraRelease extraPreserve nextRecursive)
     (countedCheckedDecCascadeRecursiveOver (fact := fun source => fact source ∧ cascades source)
       decrementRefinement checkedProgramInput route includes namesNodup
       functionNames
-      (fun ⟨_, address, object, read, lookup, single, kinds, _⟩ =>
-        ⟨address, object, read, lookup, single, kinds⟩)
+      (fun ⟨_, address, object, read, lookup, last, kinds, _⟩ =>
+        ⟨address, object, read, lookup, last, kinds⟩)
       (fun holds read decrement => transport holds.1 read decrement)
       extraDecrement extraRelease extraPreserve closureHeap nextRecursive
       (fun big _ _ _ _ relation holds extraHolds => (read relation holds extraHolds).1 big)
@@ -1317,7 +1313,7 @@ continuation `next` under `CountsReady headroom`, `nextFact` and `extra` to one 
 `CountsReady headroom`, `fact` and `extra`, when at every entry with `fact` and `extra` (`heapCase`;
 `DecrementFreesAt.freeable` gives it) an object of a final count that `x` reads is either one that
 the final `lean_dec` frees alone (`Freeable`: a constructor whose object fields stay alive, or a
-big number with its header; `countedCheckedDecFreeableRecursiveOver`), or an object of single-threaded count 1
+big number with its header; `countedCheckedDecFreeableRecursiveOver`), or an object
 whose worklist `[.heap address]` is `ReleaseKindsAt ... closures bigs scalars containers` (at
 `bigs = true` with the headers of the big numbers, `MpzHeaders`, and at `containers = true` with the
 words of the arrays, thunks and references, `ContainersHeld`, asked in this case only; with
@@ -1388,10 +1384,9 @@ theorem countedCheckedDecFreeingRecursiveWith
             source.read objectId = some (.heap address) → source.heap address = some object →
               object.header.references.Final →
                 (∃ heapFields, Freeable allocation source memory heapFields address object) ∨
-                  object.header.references = .singleThreaded 1 ∧
-                    ReleaseKindsAt allocation source memory [.heap address] closures bigs scalars
-                        containers ∧
-                      (bigs = true → MpzHeaders allocation source memory))
+                  ReleaseKindsAt allocation source memory [.heap address] closures bigs scalars
+                      containers ∧
+                    (bigs = true → MpzHeaders allocation source memory))
     (transport :
       ∀ {source later : Runtime.State} {value : Runtime.Value},
         fact source → source.read objectId = some value →

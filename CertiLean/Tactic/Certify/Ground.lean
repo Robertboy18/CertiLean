@@ -476,9 +476,8 @@ def certifyGround (recordName : Name) (recording : Recording) (targets : Array N
   let evaluation ← match evaluate Config.lp64InlineClosure recording with
     | .ok evaluation => pure evaluation
     | .error error => throwError "certify_ground: the evaluation fails: {repr error}"
-  -- Whether the lowered definitions define a declaration of the header (the `lean_dec` that the
-  -- lowering adds for `UIntN.ofBitVec`): the program is then assembled against the header without
-  -- those declarations (`Evaluation.DefinedChecks`, `Evaluation.Valid.definedCertificate`).
+  -- Whether the lowered definitions define a declaration of the header: the program is then assembled
+  -- against the header without those declarations (`Evaluation.DefinedChecks`, `Evaluation.Valid.definedCertificate`).
   let defined := match Config.lp64InlineClosure.header with
     | .ok header => header.definitions.any
         (Program.definesDeclaration evaluation.lowered.definitions)

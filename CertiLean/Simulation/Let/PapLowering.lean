@@ -242,7 +242,8 @@ noncomputable def Occurrence.ofInternal
 /--
 Build the exact partial-application occurrence from an emitted external
 function declaration, a prototype, whose Surface-C name and parameter/result
-types match the generated closure expression.
+types match the generated closure expression. The program may define the function
+in another file: it has at the lowered name a function of the declared type (`typed`).
 -/
 noncomputable def Occurrence.ofDeclaration
     {model : ClightSemantics.Model}
@@ -254,11 +255,17 @@ noncomputable def Occurrence.ofDeclaration
     {source :
       PartialApplicationSourceFunction directContext
         clightContext functionName info}
-    {definitions : List (Clight.Ident × Clight.GlobDef)}
+    {program : Clight.ProgramInput}
+    (laws :
+      LeanObjectTagClight.ProgramGlobalEnvironmentLaws model program memory)
+    (definitionNamesNodup : (program.definitions.map Prod.fst).Nodup)
     {declaration : Surface.FunctionDeclaration}
-    (assembled :
-      Program.AssembledFunctionDeclarationResolution model
-        clightContext declaration definitions memory)
+    {identifier : Clight.Ident} {declared function : Clight.Fundef}
+    (lowering :
+      ToClight.lowerFunctionDeclaration clightContext declaration =
+        .ok (identifier, .function declared))
+    (member : (identifier, .function function) ∈ program.definitions)
+    (typed : ClightSemantics.fundefType function = ClightSemantics.fundefType declared)
     (name_eq :
       declaration.name = info.cName)
     (parameterTypes_eq :
@@ -293,8 +300,8 @@ noncomputable def Occurrence.ofDeclaration
         .ok clightResult := by
     simpa [clightResult, resultType_eq] using resultTranslation
   obtain ⟨identifier_eq, functionType⟩ :=
-    assembled.callShape declarationIdentifier declarationArguments
-      declarationResult
+    ToClight.lowerFunctionDeclaration_callShape lowering declarationIdentifier
+      declarationArguments declarationResult
   have convention_eq :
       ToClight.declarationCallingConvention declaration =
         Clight.defaultCallingConvention := by
@@ -302,13 +309,13 @@ noncomputable def Occurrence.ofDeclaration
   rw [convention_eq] at functionType
   have globalResolution :
       LeanObjectTagClight.ProgramFundefResolution model memory
-        source.identifier assembled.function := by
+        source.identifier function := by
     rw [← identifier_eq]
-    exact assembled.resolution
+    exact laws.resolveFunctionMemberWithoutLocals definitionNamesNodup member
   exact {
-    function := assembled.function
+    function := function
     resolution := globalResolution
-    functionType := functionType.trans sourceType_eq.symm
+    functionType := (typed.trans functionType).trans sourceType_eq.symm
   }
 
 end CertiLean.EmitC.PartialApplicationFunctionResolution
@@ -364,7 +371,7 @@ noncomputable def Program.Certificate.partialApplicationFunctionOccurrenceOfCall
   subst info
   cases entry.occurrence with
   | internal definition member name_eq resultEmission
-      argumentEmission =>
+      argumentEmission ordinary =>
       have parameterTypes_eq :
           definition.parameters.map
               (fun parameter => parameter.type) =
@@ -378,7 +385,7 @@ noncomputable def Program.Certificate.partialApplicationFunctionOccurrenceOfCall
           (resultEmission.symm.trans source.resultTypeEmission)
       let assembled :=
         certificate.functionResolutionOfMember laws
-          (certificate.surfaceAssembledFunction_mem member)
+          (certificate.surfaceAssembledFunction_mem member ordinary)
       exact
         PartialApplicationFunctionResolution.Occurrence.ofInternal
           laws certificate.definitionNamesNodup assembled name_eq
@@ -396,13 +403,12 @@ noncomputable def Program.Certificate.partialApplicationFunctionOccurrenceOfCall
           declaration.result = source.surfaceResultType :=
         Except.ok.inj
           (resultEmission.symm.trans source.resultTypeEmission)
-      let assembled :=
-        certificate.functionDeclarationResolutionOfMember laws
-          (certificate.surfaceAssembledFunctionDeclaration_mem
-            member notDefined)
-      exact
-        PartialApplicationFunctionResolution.Occurrence.ofDeclaration
-          assembled name_eq parameterTypes_eq resultType_eq prototyped
+      refine Classical.choice ?_
+      obtain ⟨_, _, _, lowering, defined, typed⟩ :=
+        certificate.declaredFunction_mem member notDefined
+      exact ⟨PartialApplicationFunctionResolution.Occurrence.ofDeclaration laws
+        certificate.definitionNamesNodup lowering defined typed name_eq parameterTypes_eq
+        resultType_eq prototyped⟩
 
 end CertiLean.EmitC.Simulation
 

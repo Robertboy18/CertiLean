@@ -54,7 +54,7 @@ def stated (f : Name) (principal : Name := `refines) : MetaM Unit := do
     premises := claim.premises?.getD #[], classified := claim.premises?.isSome
     domains := claim.domains.map (·.text), argumentDomains := claim.domains
     level1Scope := claim.scope, reachedMemories? := claim.memories?
-    listedPremises := listedPremises env listed, listedRuns := listedRuns env listed
+    listedPremises := listedPremises env claim.takes listed, listedRuns := listedRuns env listed
     listedScopes := listedScopes env (listedRoles others claim.reported) }
   let short (name : Name) := name.replacePrefix certified .anonymous
   let cut (line : String) := if line.length ≤ 100 then line else (line.take 97).toString ++ "..."
@@ -145,6 +145,7 @@ info: first refines, read refines
   premise: CountsReady entry
   scope: runtime CertiLean.EndToEnd.Closing.Input.headerRuntime
   reached claim: CertiLeanTest.Certify.ReportedClaim.Row.first.certified.refines_reached
+    reached premise: CountsReady entry
     reached scope: runtime CertiLean.EndToEnd.Closing.Input.headerRuntime, from every memory reac...
   built claim: CertiLeanTest.Certify.ReportedClaim.Row.first.certified.refines_built
     built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
@@ -225,6 +226,7 @@ info: first refines, read refines
 info: first refines_caller, read refines_caller
   scope: EndToEnd.dispatcher after caller allocations extending the initialized world, with all o...
   general claim: CertiLeanTest.Certify.ReportedClaim.labelled.certified.refines
+    general premise: only from the start of the program (its initial memory, or after its initial...
     general scope: EndToEnd.dispatcher at the initial memory
   built claim: CertiLeanTest.Certify.ReportedClaim.labelled.certified.refines_built
     built domain: builtMemories: HeapHeld need codes strings reserved allocation state memory, wi...
@@ -246,6 +248,8 @@ certilean nanoseconds
 info: first refines_initial_cells, read refines_initial_cells_reached
   domain: reachedNumbers: a Nat that the function takes is below 2^63 and an Int from -2^31 to 2^...
   scope: generated-main data runtime with the assumed big-number contracts and the Int arithmetic...
+  refines claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines_initial_cells
+    refines premise: only from the start of the program (its initial memory, or after its initial...
   general claim: CertiLeanTest.Certify.ReportedClaim.nanoseconds.certified.refines
     general premise: OnceStatics.Warm caller
     general premise: CountsReady entry

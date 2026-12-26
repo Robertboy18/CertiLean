@@ -10,12 +10,12 @@ import CertiLean.Contract.Rows.Nat.Headers
 /-!
 # The contract module route with releases of owned objects of any kind
 
-A body with a non-persistent `dec x` whose `x` holds an object of any kind refines when the heap
-holds only uncounted and stuck objects and single-threaded constructor objects, closures, big
-numbers, strings, scalar arrays, arrays, thunks and references (`ReleasedTie`): no multi-threaded
-count and no counted task, promise or external object. The condition is on the heap, not on the
-arguments: it is kept by every step of a body and holds at the memories that the emitted allocations
-reach, so a claim at those memories has no premise on the arguments.
+A body with a non-persistent `dec x` whose `x` holds an object of any kind refines when every object
+of the heap that a release can free has at its block what the C loop reads there (`ReleasedTie`). The
+condition is on the heap, not on the arguments: it is kept by every step of a body and holds at the
+memories that the emitted allocations reach, so a claim at those memories has no premise on the
+arguments. The source model has no step for the last release of a task, a promise or an event-loop
+handle, so a claim says nothing of a run that makes one.
 
 * `ReleasedTie.natArithKeepsNext`: the tie has the laws of the counted Nat arithmetic of `lean.h`.
 * `CalleeBodyReadyWith.liftTails`: a body certified without self tail calls is certified with them.
@@ -62,14 +62,14 @@ theorem _root_.CertiLean.Tactic.Header.NatArithRun.NatArithKeepsNext.and
       lawsOther.retained step relation both.2 extension preserved effect agrees frontier⟩
 
 /-- The kinds of the heap have the laws of the counted Nat arithmetic, at every value of the other
-flags when the big numbers are among them: a fresh big number is single-threaded, and an increment
+flags when the big numbers are among them: the C loop frees a fresh big number, and an increment
 keeps the kind. -/
 theorem _root_.CertiLean.Runtime.State.ReleasedHeap.natArithKeepsNext
     {closures scalars arrays thunks : Bool} :
     NatArithKeepsNext fun _ state _ => state.ReleasedHeap closures true scalars arrays thunks where
   keeps := fun _ _ _ held => held
   grows := fun _ _ _ _ _ _ _ _ held _ _ _ =>
-    held.insert rfl (.inr (.inr ⟨1, rfl, .inr (.inr (.inl ⟨rfl, _, rfl⟩))⟩))
+    held.insert rfl (.of_cascades (.inr (.inr (.inl ⟨rfl, _, rfl⟩))))
   retained := fun _ _ _ _ _ _ _ _ _ _ _ step _ held _ _ _ _ _ => by
     cases step with
     | heap lookup => exact held.insert rfl ((held _ _ lookup).increment _)
@@ -450,10 +450,9 @@ def releasedPrimitives (arrays : Bool) : CertiLean.Runtime.Primitives :=
     call := bif arrays then Source.Model.prims.withArrayCalls.call else Source.Model.prims.call }
 
 /-- The tie of the claim at the ghost `ghost` and the entry world `entry`: the big numbers of the
-heap are those of the ghost (`MpzTied`), every object of the heap is uncounted, stuck, or a
-single-threaded constructor object, closure, big number, string, scalar array, array, thunk or
-reference (`ReleasedTie`), so no count is multi-threaded and no task, promise or external object is
-counted, and at `arrays = true` the read tie of the array route. -/
+heap are those of the ghost (`MpzTied`), every counted object that a release of the source model can
+free has at its block what the C loop reads there (`ReleasedTie`), and at `arrays = true` the read
+tie of the array route. -/
 def ReleasedRouteTie (arrays : Bool) (program : CheckedProgram) (ghost : MpzGhost)
     (entry allocation : BlockAllocation) (state : CertiLean.Runtime.State)
     (memory : Memory.State) : Prop :=
@@ -468,9 +467,9 @@ of `code`, the body of `declaration` in the module `P`, from typed arguments, in
 `(MpzGhost.withMalloc entry entryHeap).headed`, at the runtime `contractArrayRuntimeOver base` of that
 ghost and the projection identifiers `projectionIds`, from the arguments of the parameters that are
 not void (`nonvoidEntries`), the arguments of the C function. The arguments have no premise but
-their types. `ReleasedRouteTie` excludes every multi-threaded count and every counted task, promise
-and external object, at both values of `arrays`; it allows a counted array, thunk or reference whose
-header and children are at its block (`ReleasedObjects`). -/
+their types. The heap may hold objects of every kind and every count, with what `ReleasedTie` asks of
+their blocks. A run that makes the last release of a task, a promise or an event-loop handle has no
+step in the source model, so the claim says nothing about it. -/
 def ReleasedModuleCallRefinesOver (arrays : Bool) (base : Runtime.Interface)
     (program : CheckedProgram) (projectionIds : ProjectionHeaderClight.Identifiers)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)

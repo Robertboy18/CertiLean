@@ -14,43 +14,6 @@ The depth affects only the length of the bucket scans.
 
 namespace CertiLean.EmitC.ToClight
 
-/-- Base-256 encoding with a leading one to distinguish trailing zero bytes. -/
-noncomputable def byteNumber : List UInt8 → Nat :=
-  List.rec (motive := fun _ => Nat) 1 (fun byte _ n => n * 256 + byte.toNat)
-
-/-- The leading one survives every digit. -/
-private theorem byteNumber_pos (xs : List UInt8) : 0 < byteNumber xs := by
-  induction xs with
-  | nil => exact Nat.zero_lt_one
-  | cons b xs ih =>
-    change 0 < byteNumber xs * 256 + b.toNat
-    omega
-
-/-- The low byte determines the first character byte and the quotient
-determines the remaining bytes. -/
-theorem byteNumber_inj {xs ys : List UInt8} : byteNumber xs = byteNumber ys ↔ xs = ys := by
-  refine ⟨fun h => ?_, congrArg _⟩
-  induction xs generalizing ys with
-  | nil =>
-    cases ys with
-    | nil => rfl
-    | cons b ys =>
-      change 1 = byteNumber ys * 256 + b.toNat at h
-      have := byteNumber_pos ys
-      omega
-  | cons a xs ih =>
-    cases ys with
-    | nil =>
-      change byteNumber xs * 256 + a.toNat = 1 at h
-      have := byteNumber_pos xs
-      omega
-    | cons b ys =>
-      change byteNumber xs * 256 + a.toNat = byteNumber ys * 256 + b.toNat at h
-      have ha : a.toNat < 256 := a.toNat_lt
-      have hb : b.toNat < 256 := b.toNat_lt
-      have eq : a = b := UInt8.toNat_inj.mp (by omega)
-      rw [eq, ih (ys := ys) (by omega)]
-
 /-- Index the values at their full numeric keys. The remainder chooses
 a bucket and collisions are resolved by comparing the full keys. -/
 noncomputable def numberIndex {α : Type} (key : α → Nat) (depth : Nat) :

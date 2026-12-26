@@ -239,7 +239,7 @@ opaque Handle : Type
 /-- Its C type is a pointer to an object, which its type does not show. -/
 def takesPacked (_ : Packed) : Nat := 0
 
-/-- The type of the second argument does not reduce. -/
+/-- The type of the second argument is a field of the first one, so it can be any type, as a type variable. -/
 def takesCarrier (packed : Packed) (_ : packed.Carrier) : Nat := 0
 
 /-- The type of the second argument does not reduce. -/
@@ -273,17 +273,18 @@ def takesScalars (_ : UInt64) (_ : Float) (_ : Char) (_ : Bool) : BaseIO Bool :=
 def takesBorrowed (_ : @& Nat) : Nat := 0
 
 -- What `takes` answers at the arrays and at the numbers. A family is one type at all its indices: a
--- `BVExpr` holds others at other widths, and the search visits the type once. The answer is
--- `something` for a type that shows an array, at any depth, in a quotient and in an index, and where
--- the search cannot tell: at an opaque type, at a type that depends on a value, and after too many
--- types. It is `hidden` at a value of a type variable or a function value.
+-- `BVExpr` holds others at other widths, and the search visits the type once. A type that depends on
+-- a value is searched at every constructor of the value. The answer is `something` for a type that
+-- shows an array, at any depth, in a quotient and in an index, and where the search cannot tell: at an
+-- opaque type and after too many types. It is `hidden` at a value of a type variable, at a function
+-- value and at a value of a type that is a field of another value.
 /--
 info: ctorIdx: nothing, something
 takesDeep: something, something
 takesQuotient: something, something
 takesPerfect: something, something
 takesHandle: something, something
-takesCarrier: something, something
+takesCarrier: hidden, hidden
 takesCell: something, something
 takesWide: something, something
 takesPacked: hidden, hidden

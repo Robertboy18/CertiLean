@@ -15,8 +15,8 @@ Three fields of `Evaluation.Checks` are finite facts about the global names
 of the lowered file unit that the kernel decides: `own`, `disjoint` and
 `resolved`. Decided one by one (one `decide +kernel` each), the kernel
 computes the identifiers of the file unit again for each, and an identifier of
-a source name is expensive to compute: the kernel decodes the name from its
-UTF-8 bytes and computes 21 bits for each character. `globalsCheck` is the
+a source name is expensive to compute: the kernel computes the UTF-8 bytes of
+the name and eight bits for each byte. `globalsCheck` is the
 conjunction of the three as one `Bool`, which the kernel evaluates in one
 declaration and so computes each identifier once; `checks_of_globalsCheck`
 turns `globalsCheck facts reserved e = true`, the rendering equation and the

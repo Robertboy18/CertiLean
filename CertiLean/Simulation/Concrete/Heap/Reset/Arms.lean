@@ -16,15 +16,7 @@ that reuses the token `t` and one that allocates afresh, and arms of byte `cases
 either with a jump to the first or with `del t` and a jump to the second.
 `ResetArmsReady directContext token keepJoin deleteJoin code` says that `code` has this shape.
 
-* `ResetArmsReady.emitJoinPoints_eq`: such arms emit no join point.
 * `checkResetArms_sound`: arms that pass the check `checkResetArms` have this shape.
-* `LocatedEntryRelation.countedResetArmsRecursive`: the counted simulation of such arms from the
-  entry fact of the reset block, given those of the two jumps: the jump that reuses the token at
-  that entry fact, and the jump that allocates afresh at the covered fact of the other owned
-  locals, which `del t` reaches (`LocatedEntryRelation.countedResetTokenDeleteRecursive`); the
-  byte `cases` blocks keep the state (`LocatedRecursiveWith.scalarIfJoins`);
-  `countedResetArmsRecursiveWith`: the same simulation under one further entry premise that
-  survives the source erasure and the free of a block of no live object.
 
 It holds for every program, context, frame, token, flag, pair of join points, arms, headroom,
 lexical root and Clight tail.
@@ -58,15 +50,6 @@ inductive ResetArmsReady (directContext : Direct.Context) (token keepJoin delete
         ResetArmsReady directContext token keepJoin deleteJoin alternative.getCode) :
       ResetArmsReady directContext token keepJoin deleteJoin
         (.cases (.mk typeName resultType discriminant ⟨alternatives⟩))
-
-/-- The arms of a reset block body emit no join point, for every emitter context, token, pair of
-join points and code: a `cases` block and a jump emit none, and `del` emits those of its
-continuation, a jump. -/
-theorem ResetArmsReady.emitJoinPoints_eq {directContext : Direct.Context}
-    {token keepJoin deleteJoin : FVarId} {code : Code .impure}
-    (ready : ResetArmsReady directContext token keepJoin deleteJoin code) :
-    Direct.emitJoinPoints directContext code = .ok [] := by
-  cases ready <;> simp [Direct.emitJoinPoints, Pure.pure, Except.pure]
 
 section ByteComparisons
 
@@ -172,11 +155,22 @@ variable
 
 include includes decrementRefinement checkedProgramInput header functionNames compatibility
 
-/-- `LocatedEntryRelation.countedResetArmsRecursive` under one further entry premise `extra` of
-both jumps and of the arms, for every `extra` that survives the source erasure (`KeepsErase`,
-`extraErase`) and the free of a block of no live object (`KeepsFree`, `extraFree`): `del token`
-is `LocatedEntryRelation.countedResetTokenDeleteRecursiveWith`, and the byte `cases` blocks keep
-every entry premise (`LocatedRecursiveWith.scalarIfJoins`). -/
+/-- **The counted arms of a reset block body.** Arms `code` with `ResetArmsReady directContext token
+keepJoin deleteJoin code` have a counted simulation from the entry fact of a reset block with no
+enclosing open cell (`ResetReuseEntryHeldCells` at no open cell, the kept fact `keep`, and the read
+of the erased token after the slow arm), under every continuation whose call continuation is
+`callContinuation`, at every Clight tail, when the jump to `keepJoin` has one from that entry fact
+(`keepRecursive`) and the jump to `deleteJoin` one from the covered fact `CoveredFact frame held` of
+the other owned locals and `keep` (`deleteRecursive`), both under every such continuation and at
+every Clight tail, for every headroom, result relation, frame, list of owned locals, list of
+indices, size, token, flag, lexical root and kept fact that a deletion of the token's value keeps
+(`keepDelete`), and under one further entry premise `extra` of both jumps and of the arms that
+survives the source erasure (`KeepsErase`, `extraErase`) and the free of a block of no live object
+(`KeepsFree`, `extraFree`). A jump to `keepJoin` is `keepRecursive`, `del token` before the jump to
+`deleteJoin` is `LocatedEntryRelation.countedResetTokenDeleteRecursiveWith` before
+`deleteRecursive`, and a byte `cases` block is `LocatedRecursiveWith.scalarIfJoins`, whose arms run
+under the continuation of the `if` followed by the tail, which has the same call continuation and
+keeps every entry premise. -/
 theorem LocatedEntryRelation.countedResetArmsRecursiveWith
     {extra : BlockAllocation → Runtime.State → Memory.State → Prop}
     (keepDelete :
@@ -242,66 +236,6 @@ theorem LocatedEntryRelation.countedResetArmsRecursiveWith
             ClightSemantics.Continuation.afterSourceSeq clightTail executionContinuation)
           (clightTail := lowering.clightJoins)
           (by rw [ClightSemantics.Continuation.callContinuation_afterSourceSeq]; exact call)
-
-/-- **The counted arms of a reset block body.** Arms `code` with `ResetArmsReady directContext
-token keepJoin deleteJoin code` have a counted simulation from the entry fact of a reset block with
-no enclosing open cell (`ResetReuseEntryHeldCells` at no open cell, the kept fact `keep`, and the
-read of the erased token after the slow arm), under every continuation whose call continuation is
-`callContinuation`, at every Clight tail, when the jump to `keepJoin` has one from that entry fact
-(`keepRecursive`) and the jump to `deleteJoin` one from the covered fact `CoveredFact frame held`
-of the other owned locals and `keep` (`deleteRecursive`), both under every such continuation and
-at every Clight tail, for every headroom, result relation, frame, list of owned locals, list of
-indices, size, token, flag, lexical root and kept fact that a deletion of the token's value keeps
-(`keepDelete`). A jump to `keepJoin` is `keepRecursive`, `del token` before the jump to
-`deleteJoin` is `LocatedEntryRelation.countedResetTokenDeleteRecursive` before `deleteRecursive`,
-and a byte `cases` block is `LocatedRecursiveWith.scalarIfJoins`, whose arms run under the
-continuation of the `if` followed by the tail, which has the same call continuation. -/
-theorem LocatedEntryRelation.countedResetArmsRecursive
-    (keepDelete :
-      ∀ {source later : Runtime.State} {value : Runtime.Value},
-        keep source → source.read token = some value →
-          CertiLean.Runtime.DeleteObject value source later → keep later)
-    (arms : ResetArmsReady directContext token keepJoin deleteJoin code)
-    (keepRecursive :
-      ∀ {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
-        {clightTail : List Clight.Statement},
-        executionContinuation.callContinuation = callContinuation →
-          CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
-            lowered functionContinuation executionContinuation targetLocals rootAllocation
-            reserved rootMemory sourceJoins sourceResult resultRelation headroom
-            (fun state =>
-              ResetReuseEntryHeldCells directContext frame held masked indices size token flag []
-                state ∧ keep state ∧
-              (state.read flag = some (.scalar (.uint8 1)) →
-                state.read token = some CertiLean.Runtime.Value.erased))
-            (.jmp keepJoin #[]) root clightTail)
-    (deleteRecursive :
-      ∀ {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
-        {clightTail : List Clight.Statement},
-        executionContinuation.callContinuation = callContinuation →
-          CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
-            lowered functionContinuation executionContinuation targetLocals rootAllocation
-            reserved rootMemory sourceJoins sourceResult resultRelation headroom
-            (fun later => CoveredFact frame held later ∧ keep later) (.jmp deleteJoin #[]) root
-            clightTail)
-    {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
-    {clightTail : List Clight.Statement}
-    (call : executionContinuation.callContinuation = callContinuation) :
-    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext
-      lowered functionContinuation executionContinuation targetLocals rootAllocation
-      reserved rootMemory sourceJoins sourceResult resultRelation headroom
-      (fun state =>
-        ResetReuseEntryHeldCells directContext frame held masked indices size token flag []
-          state ∧ keep state ∧
-        (state.read flag = some (.scalar (.uint8 1)) →
-          state.read token = some CertiLean.Runtime.Value.erased))
-      code root clightTail :=
-  LocatedRecursiveWith.withTrue_iff.mp
-    (LocatedEntryRelation.countedResetArmsRecursiveWith includes decrementRefinement
-      checkedProgramInput header functionNames compatibility keepDelete
-      (by unfold KeepsErase; intros; trivial) (by unfold KeepsFree; intros; trivial) arms
-      (fun call => LocatedRecursiveWith.withTrue_iff.mpr (keepRecursive call))
-      (fun call => LocatedRecursiveWith.withTrue_iff.mpr (deleteRecursive call)) call)
 
 end ResetArms
 

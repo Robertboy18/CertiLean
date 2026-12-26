@@ -15,22 +15,25 @@ namespace CertiLean.EndToEnd.CellReplay
 
 open Lean CertiLean.Runtime
 open CertiLean.CompCert.V318.Concrete.Runtime (CellUnit InitializersRun)
+open Stored
+
+variable {σ : Type} [Stored σ]
 
 /-- Replay the publication worklist, failing on a missing object or exhausted fuel. -/
-def walk : Nat → List Value → State → Option State
+def walk : Nat → List Value → σ → Option σ
   | _, [], s => some s
   | fuel + 1, .tagged _ :: rest, s => walk fuel rest s
   | fuel + 1, .heap a :: rest, s => do
-    let o ← s.heap a
+    let o ← (view s).heap a
     if uncounted o.header.references then walk fuel rest s
     else
       let children ← o.payload.persistentChildren?
-      walk fuel (children.reverse ++ rest) (s.replaceObject a (o.withReferences .uncounted))
+      force (replaceAt s a (o.withReferences .uncounted)) (walk fuel (children.reverse ++ rest))
   | _, _, _ => none
 
 /-- Every successful walk publishes all reachable children in runtime order. -/
-theorem walk_sound {fuel : Nat} {xs : List Value} {s t : State}
-    (h : walk fuel xs s = some t) : MarkPersistentRun xs s [] t := by
+theorem walk_sound {fuel : Nat} {xs : List Value} {s t : σ}
+    (h : walk fuel xs s = some t) : MarkPersistentRun xs (view s) [] (view t) := by
   induction fuel generalizing xs s with
   | zero =>
     cases xs <;> simp only [walk, reduceCtorEq, Option.some.injEq] at h
@@ -54,50 +57,56 @@ theorem walk_sound {fuel : Nat} {xs : List Value} {s t : State}
           exact .tail (.persistent lookup (uncounted_iff.mp known)) (ih step)
         · rename_i counted
           obtain ⟨children, pushed, more⟩ := Option.bind_eq_some_iff.mp step
-          exact .tail (.mark lookup (mt uncounted_iff.mpr counted) pushed) (ih more)
+          rw [force_eq] at more
+          have later := ih more
+          rw [view_replaceAt] at later
+          exact .tail (.mark lookup (mt uncounted_iff.mpr counted) pushed) later
 
 /-- Scalars go straight into their slots. Objects require a completed walk. -/
-def publish (fuel : Nat) (v : Value) (s : State) : Option State :=
+def publish (fuel : Nat) (v : Value) (s : σ) : Option σ :=
   match v with
   | .scalar _ => some s
   | _ => walk fuel [v] s
 
 /-- Publication produces the source mark required by the initializer claim. -/
-theorem publish_sound {fuel : Nat} {v : Value} {s t : State}
-    (h : publish fuel v s = some t) : MarkCell v s t := by
+theorem publish_sound {fuel : Nat} {v : Value} {s t : σ}
+    (h : publish fuel v s = some t) : MarkCell v (view s) (view t) := by
   cases v with
-  | scalar => exact (Option.some.inj h).symm
+  | scalar => exact congrArg view (Option.some.inj h).symm
   | tagged | heap => exact walk_sound h
 
 /-- Execute a cell in a fresh frame with the values of its dependencies. -/
-abbrev Evaluator := CellUnit → (Name → Option Value) → State → Option (State × Value)
+abbrev Evaluator (σ : Type := State) := CellUnit → (Name → Option Value) → σ → Option (σ × Value)
 
 /-- Replay evidence indexed by the final value table. -/
-inductive Replayed (evaluate : Evaluator) (value : Name → Value) :
-    List CellUnit → State → State → Prop
+inductive Replayed (evaluate : Evaluator σ) (value : Name → Value) : List CellUnit → σ → σ → Prop
   | nil {s} : Replayed evaluate value [] s s
   | cons {u : CellUnit} {rest s last marked t}
-      (ran : evaluate u (Closing.tablesStored u.pointers u.cells value) (Source.Model.enter s) =
+      (ran : evaluate u (Closing.tablesStored u.pointers u.cells value) (enter s) =
         some (last, value u.cell.1))
-      (mark : MarkCell (value u.cell.1) (Source.Model.leave s last) marked)
+      (mark : MarkCell (value u.cell.1) (view (leave s last)) (view marked))
       (later : Replayed evaluate value rest marked t) : Replayed evaluate value (u :: rest) s t
 
+attribute [local instance high] EmitC.Utf8.Name.bytesDecEq EmitC.Utf8.Name.bytesBEq in
 /-- Replay from the current table. Every referenced name must have been published,
-and later initializers cannot replace any value already in the table. -/
-def runWith (evaluate : Evaluator) (fuel : Nat) (known : List Name) (value : Name → Value) (s : State) :
-    List CellUnit → Option ((Name → Value) × State)
+and later initializers cannot replace any value already in the table. Names are compared by
+their bytes, which the kernel evaluates faster. -/
+def runWith (evaluate : Evaluator σ) (fuel : Nat) (known : List Name) (value : Name → Value) (s : σ) :
+    List CellUnit → Option ((Name → Value) × σ)
   | [] => some (value, s)
   | u :: rest => do
     if u.cell.1 ∈ known then none else
     if u.pointers.all (fun p => known.contains p.1) && u.cells.all (fun c => known.contains c.1) then
       let stored := Closing.tablesStored u.pointers u.cells value
-      let (last, v) ← evaluate u stored (Source.Model.enter s)
-      let marked ← publish fuel v (Source.Model.leave s last)
-      runWith evaluate fuel (u.cell.1 :: known) (fun n => if n = u.cell.1 then v else value n) marked rest
+      let (last, v) ← evaluate u stored (enter s)
+      let marked ← publish fuel v (leave s last)
+      force marked fun marked =>
+        runWith evaluate fuel (u.cell.1 :: known) (fun n => if n = u.cell.1 then v else value n) marked rest
     else none
 
+attribute [local instance high] EmitC.Utf8.Name.bytesDecEq EmitC.Utf8.Name.bytesBEq in
 /-- The final table agrees with each prefix when used to interpret that prefix's reads. -/
-theorem runWith_sound {evaluate : Evaluator} {fuel : Nat} {known : List Name} {value final : Name → Value} {s t : State}
+theorem runWith_sound {evaluate : Evaluator σ} {fuel : Nat} {known : List Name} {value final : Name → Value} {s t : σ}
     {units : List CellUnit} (h : runWith evaluate fuel known value s units = some (final, t)) :
     (∀ n ∈ known, final n = value n) ∧ Replayed evaluate final units s t := by
   induction units generalizing known value s with
@@ -114,6 +123,7 @@ theorem runWith_sound {evaluate : Evaluator} {fuel : Nat} {known : List Name} {v
     obtain ⟨pointers, cells⟩ := Bool.and_eq_true_iff.mp ready
     obtain ⟨⟨last, v⟩, executed, more⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨marked, published, later⟩ := Option.bind_eq_some_iff.mp more
+    rw [force_eq] at later
     obtain ⟨agrees, runs⟩ := ih later
     have old : ∀ n ∈ known, final n = value n := by
       intro n mem
@@ -131,25 +141,29 @@ theorem runWith_sound {evaluate : Evaluator} {fuel : Nat} {known : List Name} {v
 
 /-- A helper may call itself once per element. Give it the traversal budget
 too, while retaining enough depth for every acyclic chain of helpers. -/
-def run (fuel : Nat) (known : List Name) (value : Name → Value) (s : State) :
-    List CellUnit → Option ((Name → Value) × State) :=
+def run (fuel : Nat) (known : List Name) (value : Name → Value) (s : σ) :
+    List CellUnit → Option ((Name → Value) × σ) :=
   runWith (fun u stored state => body u stored (invoke u stored (max fuel u.calls.length)) state u.code)
     fuel known value s
 
 /-- The final table agrees with each prefix when used to interpret that prefix's reads. -/
-theorem run_sound {fuel : Nat} {known : List Name} {value final : Name → Value} {s t : State}
+theorem run_sound {fuel : Nat} {known : List Name} {value final : Name → Value} {s t : σ}
     {units : List CellUnit} (h : run fuel known value s units = some (final, t)) :
-    (∀ n ∈ known, final n = value n) ∧ InitializersRun final units s t := by
+    (∀ n ∈ known, final n = value n) ∧ InitializersRun final units (view s) (view t) := by
   obtain ⟨kept, proof⟩ := runWith_sound h
   refine ⟨kept, ?_⟩
   clear h kept
   induction proof with
   | nil => exact .nil
-  | cons ran mark _ ih => exact .cons (body_sound (invoke_sound _) ran) mark ih
+  | cons ran mark _ ih =>
+    have executed := body_sound (invoke_sound _) ran
+    rw [view_enter] at executed
+    rw [view_leave] at mark
+    exact .cons executed mark ih
 
-/-- Check the whole sequence, starting with no cached values. -/
-def check (fuel : Nat) (units : List CellUnit) : Bool :=
-  (run fuel [] (fun _ => .erased) .empty units).isSome
+/-- Check the whole sequence, starting with no cached values. The heap of the replay is a search tree. -/
+noncomputable def check (fuel : Nat) (units : List CellUnit) : Bool :=
+  (run fuel [] (fun _ => .erased) (Cached.ofState .empty) units).isSome
 
 end CertiLean.EndToEnd.CellReplay
 
@@ -177,7 +191,7 @@ theorem GroundValueInitialWorld.replay {program : CheckedProgram}
     contradiction
   obtain ⟨⟨value, final⟩, h⟩ := Option.isSome_iff_exists.mp checked
   rw [zero]
-  exact ⟨value, final, (CellReplay.run_sound h).2⟩
+  exact ⟨value, _, (CellReplay.run_sound h).2⟩
 
 /-- Without ground statics the source frontier is zero. Replay then supplies the
 witness for the same initial world and discharges the entire run hypothesis. -/

@@ -73,7 +73,7 @@ structure KernelBlocker where
 def nativeConstants : List Name := [
   ``Nat.add, ``Nat.sub, ``Nat.mul, ``Nat.div, ``Nat.mod, ``Nat.gcd,
   ``Nat.beq, ``Nat.ble, ``Nat.land, ``Nat.lor, ``Nat.xor,
-  ``Nat.shiftLeft, ``Nat.shiftRight, ``Nat.pow, ``Nat.log2 ]
+  ``Nat.shiftLeft, ``Nat.shiftRight, ``Nat.pow ]
 
 /-- The fixpoint operators whose use makes a definition a soft blocker. -/
 def wellFoundedFixpoints : List Name := [``WellFounded.fix, ``WellFounded.fixF]

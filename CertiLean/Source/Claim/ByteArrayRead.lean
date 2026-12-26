@@ -17,9 +17,10 @@ one-byte elements (`.scalarArray 1 size capacity bytes`), and keep the state; `B
 objects, test them, and keep the state. `ByteArray.get a i h` takes the array, the index and a
 proof `h : i < a.size`; the proof is erased, so the impure arguments are `[.heap a, .tagged i, p]`
 with `p` any value, and the C call drops the third one. `ByteArray.uget` takes the same proof
-but passes the index as an unboxed machine word (`lean_byte_array_uget`).
+but passes the index as an unboxed machine word (`lean_byte_array_uget`), and `ByteArray.usize`
+returns the size as one (`lean_sarray_size`, which reads the size of a float array too).
 
-* `ByteArrayOp`: the six operations, with their Lean constants (`ByteArrayOp.name`, injective by
+* `ByteArrayOp`: the seven operations, with their Lean constants (`ByteArrayOp.name`, injective by
   `ByteArrayOp.name_inj`), C functions (`ByteArrayOp.symbol`) and drop masks
   (`ByteArrayOp.dropped`).
 * `ByteArrayOp.name_outside`: no name of the table is in `Source.primNames`, in the `Array`
@@ -29,22 +30,22 @@ but passes the index as an unboxed machine word (`lean_byte_array_uget`).
   `ByteArrayOp.call_of_withExacts`: so over every primitives `p`, a call of the name of a read with
   the `Array` calls, the `Nat` calls and the exact quotients is a call of `p`.
 * `ByteArrayOp.Step`: the source step. `size`: on a byte array object of size `n < 2 ^ 63`, the
-  tagged `n`; `get`: on a byte array object and a tagged index `i < 2 ^ 63` at which its bytes hold
-  `byte`, the `UInt8` `byte`. `uget` takes a word index. `validate`: on a byte array object, whether its bytes are valid UTF-8
-  (`ByteArray.validateUTF8`) as the `UInt8` of the `Bool`; `decEq` and `decLt`: on two byte array
+  tagged `n`, and `usize` the word `n` when `n < 2 ^ 64`; `get`: on a byte array object and a tagged
+  index `i < 2 ^ 63` at which its bytes hold `byte`, the `UInt8` `byte`. `uget` takes a word index.
+  `validate`: on a byte array object, whether its bytes are valid UTF-8 (`ByteArray.validateUTF8`) as the `UInt8` of the `Bool`; `decEq` and `decLt`: on two byte array
   objects, whether the byte arrays of their bytes are equal (`ByteArray.decEq`), or the first is
   below the second in the lexicographic order (`ByteArray.decidableLT`), as the `UInt8` of the
   `Bool` (`ByteArrayOp.PairStep` at the test). All keep the state. There is no step on any other
   argument.
 * `ByteArrayOp.Step.frame`, `ByteArrayOp.Step.reads`, `ByteArrayOp.Step.unique`: every step keeps
   the invariant, the locals and every object of the state, and it is deterministic.
-* `ByteArrayOp.Step.size_allocate`, `ByteArrayOp.Step.get_allocate`,
-  `ByteArrayOp.Step.validate_allocate`: the steps exist on the object that `ByteArray.mk`
-  allocates (`byteArrayObject`), the first two for every bytes below `2 ^ 63`, the third for
-  every bytes. `ByteArrayOp.PairStep.allocate`: the step of every test of two byte arrays exists on
-  the two objects that two calls of `ByteArray.mk` allocate, for every bytes.
-* `ByteArrayOp.all`, `ByteArrayOp.mem_all`: the list of the six operations, which holds each.
-* `ByteArrayOp.table`: the `CallTable` of the six operations.
+* `ByteArrayOp.Step.size_allocate`, `ByteArrayOp.Step.usize_allocate`,
+  `ByteArrayOp.Step.get_allocate`, `ByteArrayOp.Step.validate_allocate`: the steps exist on the
+  object that `ByteArray.mk` allocates (`byteArrayObject`), for a number of bytes that the result
+  or the index can hold, the last one for every bytes. `ByteArrayOp.PairStep.allocate`: the step of
+  every test of two byte arrays exists on the two objects that two calls of `ByteArray.mk` allocate, for every bytes.
+* `ByteArrayOp.all`, `ByteArrayOp.mem_all`: the list of the seven operations, which holds each.
+* `ByteArrayOp.table`: the `CallTable` of the seven operations.
 -/
 
 open Lean CertiLean.Runtime
@@ -55,6 +56,8 @@ namespace CertiLean.Source.Model
 inductive ByteArrayOp
   /-- `ByteArray.size`, C `lean_byte_array_size`. -/
   | size
+  /-- `ByteArray.usize`, C `lean_sarray_size`, the size as an unboxed word. -/
+  | usize
   /-- `ByteArray.get`, C `lean_byte_array_fget`. -/
   | get
   /-- `ByteArray.validateUTF8`, C `lean_string_validate_utf8`. -/
@@ -72,6 +75,7 @@ namespace ByteArrayOp
 /-- The Lean constant of the operation. -/
 def name : ByteArrayOp → Name
   | .size => ``ByteArray.size
+  | .usize => ``ByteArray.usize
   | .get => ``ByteArray.get
   | .uget => ``ByteArray.uget
   | .validate => ``ByteArray.validateUTF8
@@ -81,6 +85,7 @@ def name : ByteArrayOp → Name
 /-- The C function of the operation. -/
 def symbol : ByteArrayOp → String
   | .size => "lean_byte_array_size"
+  | .usize => "lean_sarray_size"
   | .get => "lean_byte_array_fget"
   | .uget => "lean_byte_array_uget"
   | .validate => "lean_string_validate_utf8"
@@ -90,7 +95,7 @@ def symbol : ByteArrayOp → String
 /-- The parameters that the C call drops: for `get` and `uget` the third one, the erased proof that the
 index is below the size. -/
 def dropped : ByteArrayOp → List Bool
-  | .size => [false]
+  | .size | .usize => [false]
   | .get | .uget => [false, false, true]
   | .validate => [false]
   | .decEq => [false, false]
@@ -184,16 +189,19 @@ theorem PairStep.allocate (test : ByteArray → ByteArray → Bool) (s : State)
       (State.allocate_lookup s _), rfl, State.allocate_lookup _ _, rfl, rfl, rfl⟩
 
 /-- The source step of the operation from `s` to `s'` with the result `r`. `size`: on `[.heap a]`
-where `a` holds a byte array object of size `n < 2 ^ 63`, the tagged `n`. `get`: on
+where `a` holds a byte array object of size `n < 2 ^ 63`, the tagged `n`. `usize`: the same with
+the word `n < 2 ^ 64`. `get`: on
 `[.heap a, .tagged i, p]` where `a` holds a byte array object whose bytes hold `byte` at
-`i < 2 ^ 63` and `p` is any value (the erased proof), the `UInt8` `byte`. `uget` reads the same element using a word index.
+`i < 2 ^ 63` and `p` is any value (the erased proof), the `UInt8` `byte`. `uget` reads the same
+element using a word index.
 `validate`: on
 `[.heap a]` where `a` holds a byte array object, the `UInt8` of `ByteArray.validateUTF8` of its
 bytes. `decEq`, `decLt`: the step of the test of two byte arrays (`PairStep`) whether they are
 equal (`ByteArray.decEq`), or the first is below the second (`ByteArray.decidableLT`). All keep the
 state. -/
 def Step : ByteArrayOp → List Value → State → State → Value → Prop
-  | .size, vs, s, s', r => ScalarKind.Size .byte vs s s' r
+  | .size, vs, s, s', r => ScalarKind.Size .byte .boxed vs s s' r
+  | .usize, vs, s, s', r => ScalarKind.Size .byte .word vs s s' r
   | .get, vs, s, s', r => ScalarKind.Get .byte .boxed vs s s' r
   | .uget, vs, s, s', r => ScalarKind.Get .byte .word vs s s' r
   | .validate, vs, s, s', r =>
@@ -206,6 +214,8 @@ def Step : ByteArrayOp → List Value → State → State → Value → Prop
 theorem Step.same {op : ByteArrayOp} {vs : List Value} {s s' : State} {r : Value}
     (step : op.Step vs s s' r) : s' = s := by
   cases op
+  · obtain ⟨_, _, _, _, _, -, -, -, -, same, -⟩ := step
+    exact same
   · obtain ⟨_, _, _, _, _, -, -, -, -, same, -⟩ := step
     exact same
   · obtain ⟨_, _, _, _, _, _, _, _, -, -, -, -, -, same, -⟩ := step
@@ -237,7 +247,8 @@ theorem Step.reads {op : ByteArrayOp} {vs : List Value} {s s' : State} {r : Valu
 theorem Step.unique {op : ByteArrayOp} {vs : List Value} {s s₁ s₂ : State} {r₁ r₂ : Value}
     (step₁ : op.Step vs s s₁ r₁) (step₂ : op.Step vs s s₂ r₂) : s₁ = s₂ ∧ r₁ = r₂ := by
   cases op
-  · exact ScalarKind.Size.unique (k := .byte) step₁ step₂
+  · exact ScalarKind.Size.unique (k := .byte) (form := .boxed) step₁ step₂
+  · exact ScalarKind.Size.unique (k := .byte) (form := .word) step₁ step₂
   · exact ScalarKind.Get.unique (k := .byte) (idx := .boxed) step₁ step₂
   · obtain ⟨a, o, n, c, bytes, rfl, found, payload, rfl, rfl⟩ := step₁
     obtain ⟨a', o', n', c', bytes', same, found', payload', rfl, rfl⟩ := step₂
@@ -255,6 +266,13 @@ theorem Step.unique {op : ByteArrayOp} {vs : List Value} {s s₁ s₂ : State} {
 theorem Step.size_allocate (s : State) {bytes : List UInt8} (small : bytes.length < bound) :
     ByteArrayOp.size.Step [.heap s.next] (s.allocate (byteArrayObject bytes)).1
       (s.allocate (byteArrayObject bytes)).1 (.tagged bytes.length) :=
+  ⟨_, _, _, _, _, rfl, State.allocate_lookup s _, rfl, small, rfl, rfl⟩
+
+/-- **NON-VACUITY of the `usize` step.** On the object that `ByteArray.mk` allocates for bytes
+`bytes` fewer than `2 ^ 64`, `ByteArray.usize` steps to the word of their number, the state kept. -/
+theorem Step.usize_allocate (s : State) {bytes : List UInt8} (small : bytes.length < UInt64.size) :
+    ByteArrayOp.usize.Step [.heap s.next] (s.allocate (byteArrayObject bytes)).1
+      (s.allocate (byteArrayObject bytes)).1 (.scalar (.usize (UInt64.ofNat bytes.length))) :=
   ⟨_, _, _, _, _, rfl, State.allocate_lookup s _, rfl, small, rfl, rfl⟩
 
 /-- **NON-VACUITY of the `get` step.** On the object that `ByteArray.mk` allocates for bytes
@@ -278,7 +296,7 @@ theorem Step.validate_allocate (s : State) (bytes : List UInt8) :
 end ByteArrayOp
 
 /-- Every read of a byte array, in the order of the constructors. -/
-def ByteArrayOp.all : List ByteArrayOp := [.size, .get, .validate, .uget, .decEq, .decLt]
+def ByteArrayOp.all : List ByteArrayOp := [.size, .usize, .get, .validate, .uget, .decEq, .decLt]
 
 /-- Every read is in `ByteArrayOp.all`. -/
 theorem ByteArrayOp.mem_all (op : ByteArrayOp) : op ∈ ByteArrayOp.all := by

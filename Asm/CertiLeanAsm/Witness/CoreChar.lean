@@ -11,16 +11,16 @@ import CertiLeanAsm.Entry
 # The assembly of a call of a `Char` function or constant of `Init` computes the Lean definition
 
 `Char.isUpper`, `Char.toUpper` and `Char.isAlpha` are functions of `Init` on a `Char`, the
-`uint32_t` scalar `c.val`. `CertiLean.Certify` certifies them with `certilean`, from the
-recordings that `recordImported` checks against their modules: `Char.isUpper` and `Char.toUpper`
-on the line route, `Char.isAlpha` on the call route; each gets `f.certified.returns`, whose result
-is the Lean definition applied. `computes_witness` (`CertiLean.Entry`) adds at it every premise of
+`uint32_t` scalar `c.val`. `CertiLeanAsm.Certify` certifies them with `certilean`, from the
+recordings that `recordImported` checks against their modules: `Char.isUpper` and `Char.toUpper` on
+the line route, `Char.isAlpha` on the call route; each gets `f.certified.returns`, whose result is
+the Lean definition applied. `computes_witness` (`CertiLeanAsm.Entry`) adds at it every premise of
 the theorem of the result row, each checked by the kernel, and `computes`: at every external-call
 model, the only behaviour of the x86-64 assembly `tp` that CompCert4Lean compiles from the entry
 `certilean_entry` calling the function on the argument is to terminate with the empty trace and
 `Translate.int32` of the Lean result as a 32-bit word: a `Bool` result as its byte `b.toUInt8`
-zero-extended (the row `.uint8`, theorem `computes`), a `Char` result as `c.val` (the row
-`.uint32`, theorem `computes_uint32`).
+zero-extended (the row `.uint8`, theorem `computes`), a `Char` result as `c.val` (the row `.uint32`,
+theorem `computes_uint32`).
 - `Core.isUpper.computes`: `Char.isUpper 'A'` (one example);
 - `Core.toUpper.computes`: `Char.toUpper 'a'` (one example);
 - `Core.isAlpha.computes`: `Char.isAlpha 'z'` (one example).

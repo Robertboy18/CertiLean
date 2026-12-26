@@ -7,9 +7,9 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Decide
 
 /-!
-# Tests for `certified_decide` (kernel mode) on the call route
+# Tests for `certified_decide` (the root route) on the call route
 
-With `certified.kernelShare 0`, which skips Lean's kernel decision, `certified_decide` proves `negate false = true`, `negate (negate true) = true` and
+With `certified.kernelShare 0`, which skips the attempts in Lean, `certified_decide` proves `negate false = true`, `negate (negate true) = true` and
 `both true (negate false) = true`, whose roots call the `@[noinline]` functions `negate` and
 `both` on `Bool`, with the axioms `propext`, `Classical.choice` and `Quot.sound` only: `certify`
 certifies those roots with total correctness on the call route, and the observation is built on that route
@@ -17,7 +17,7 @@ certifies those roots with total correctness on the call route, and the observat
 `@[noinline]` function `byte` on `UInt8` and the function `lean_uint8_dec_eq` of `lean.h`, on the
 run route: the `Computes` theorem of that function takes the header node of `certify`
 (`Calls.headerNodes`) and uses the header row `Tactic.Header.UInt8.computes_decEq`. The same goal
-with `UInt8.ofNat` of `Nat` literals has no `UInt8` literal; it is proved on the kernel route,
+with `UInt8.ofNat` of `Nat` literals has no `UInt8` literal; it is proved on the root route,
 and its observation uses the same header row. It rejects the false `negate true = true`. No
 declaration of this file or of the roots it adds is an axiom. The goals whose roots call no other
 function are in `CertiLeanTest.Decide.Kernel`.
@@ -47,9 +47,9 @@ run_meta do
     unless info.value.getUsedConstants.contains used do
       throwError "the proof of negate_fact does not use {used}"
   let .thmInfo total ← getConstInfo (root ++ `certified ++ `total)
-    | throwError "no level-3 claim of the root"
+    | throwError "no total correctness claim of the root"
   unless total.value.getUsedConstants.contains (root ++ `certified ++ `computes) do
-    throwError "the level-3 claim of the root of negate_fact is not on the call route"
+    throwError "the total correctness claim of the root of negate_fact is not on the call route"
 
 set_option certified.kernelShare 0 in
 theorem negate_twice : negate (negate true) = true := by certified_decide
@@ -69,10 +69,10 @@ theorem both_fact : both true (negate false) = true := by certified_decide
 #print axioms both_fact
 
 /--
-error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests._example.certified_decide_1 returns false (the kernel checks its level-3 claim for the constant false)
+error: certified_decide: the proposition is false: the certified program of the root CertiLean.Tactic.DecideTests._example.certified_decide_1 returns false (the kernel checks the total correctness claim for the constant false)
 -/
 #guard_msgs in
-example : negate true = true := by certified_decide
+example : negate true = true := by certified_decide (share := 0)
 
 /-- The identity on `UInt8`, not inlined, so that the root of `byte 3 = 3` calls it and then
 `lean_uint8_dec_eq`. -/
@@ -87,7 +87,7 @@ theorem byte_fact : byte 3 = 3 := by certified_decide
 
 set_option certified.kernelShare 0 in
 /-- The goal of `byte_fact` without a `UInt8` literal (`UInt8.ofNat` of `Nat` literals), so that
-`certified_decide` proves it on the kernel route. -/
+`certified_decide` proves it on the root route. -/
 theorem byte_ofNat_fact : byte (UInt8.ofNat 3) = UInt8.ofNat 3 := by certified_decide
 
 /-- info: 'CertiLean.Tactic.DecideTests.byte_ofNat_fact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -95,7 +95,7 @@ theorem byte_ofNat_fact : byte (UInt8.ofNat 3) = UInt8.ofNat 3 := by certified_d
 #print axioms byte_ofNat_fact
 
 -- The `Computes` theorem of the decision function of `byte_fact` (run route) and the observation
--- of the root of `byte_ofNat_fact` (kernel route) are built on the call route with the header row
+-- of the root of `byte_ofNat_fact` (root route) are built on the call route with the header row
 -- of `lean_uint8_dec_eq` at its call node.
 run_meta do
   for (fact, theoremName) in [(``byte_fact, `certified ++ `computes),

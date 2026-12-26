@@ -73,7 +73,7 @@ def filledClaimHeads : List Name := initializedClaimHeads false
 
 /-- The predicates of these claims with the initializers evaluated, so without that hypothesis. -/
 def evaluatedClaimHeads : List Name :=
-  ``CertiLean.EndToEnd.OrderedBuilderRuns :: ``CertiLean.EndToEnd.BuilderRuns :: initializedClaimHeads true
+  CountedRoute.builderGraphs.map Prod.fst ++ initializedClaimHeads true
 
 /-- The constants and once cells whose initializers run by the hypothesis of the theorem `claim`, in the order of
 these runs, when it is a claim with that hypothesis (`filledClaimHeads`,
@@ -131,6 +131,22 @@ def reportedTheorem (env : Environment) (selected : Name) (generated : Array Nam
       premises? == some #["ParametersSpines entry"] then paths
   else selected
 
+/-- The name of the constant `name` of a local certificate when it is copied beside a linked one,
+whose certificates are in the namespace `certified`: the claims `claims` go directly under
+`certified.unlinked`, and what they use of the local certificate under `certified.unlinked.uses`.
+A constant outside `certified` keeps its name. -/
+def unlinkedName (certified : Name) (claims : List Name) (name : Name) : Name :=
+  if !certified.isPrefixOf name then name else
+    let scope := certified ++ `unlinked
+    name.replacePrefix certified (if claims.contains name then scope else scope ++ `uses)
+
+/-- The local claims kept beside the claims of a linked certificate (`unlinkedName`,
+`adoptLinked`), among the theorems `generated`, in the order of their names. They are about the C
+code of the function without the bodies of the linked functions. -/
+def unlinkedClaims (certified : Name) (generated : Array Name) : List (String × Name) :=
+  let kept := generated.filter (·.getPrefix == certified ++ `unlinked)
+  (kept.qsort (·.toString < ·.toString)).toList.map ("unlinked", ·)
+
 /-- The claims that the report of a certified function lists beside its principal claim `principal`,
 each with its role, when the certification added them (`generated`); `certified` is the namespace of
 the certificates and `refines` the principal claim of the decision.
@@ -143,7 +159,8 @@ the certificates and `refines` the principal claim of the decision.
 * The claim from the filled once cells (`initialCells`) and the one from the static objects of the
   program (`initialStatics`), when it is none of these.
 * The claim at held heaps (`built`), with its own domain and premises. It is never selected
-  as the principal claim by the counted retry. -/
+  as the principal claim by the counted retry.
+* The local claims that stay beside those of a linked certificate (`unlinkedClaims`). -/
 def besideClaims (certified refines principal : Name) (generated : Array Name) :
     List (String × Name) :=
   let general := certified ++ `refines
@@ -169,7 +186,8 @@ def besideClaims (certified refines principal : Name) (generated : Array Name) :
      ("refines_array_steps", certified ++ `refines_array_steps),
      ("refines_array_image", certified ++ `refines_array_image),
      ("built", certified ++ `refines_built)] ++
-    countedNames.map fun suffix => (suffix.toString, certified ++ suffix)
+    countedNames.map (fun suffix => (suffix.toString, certified ++ suffix)) ++
+    unlinkedClaims certified generated
   claims.filter fun (_, claim) => claim != principal && generated.contains claim
 
 /-- The memories and arguments covered by a reported claim. A domain on a claim listed
@@ -179,9 +197,10 @@ inductive ArgumentDomain where
   the claim is for the numbers that `lean.h` keeps in a boxed scalar on a 64-bit target
   (`LEAN_MAX_SMALL_NAT`, `LEAN_MIN_SMALL_INT`, `LEAN_MAX_SMALL_INT`). -/
   | reachedNumbers
-  /-- For a function that takes a value of a type variable or a function value, itself or in a field
-  (`Takes.objects`). It can hold an array that the type of the argument does not show, as a list of
-  arrays does at a type variable, and these memories hold none of a caller. -/
+  /-- For a function that takes a value of a type variable, a function value or a value of a type
+  that is a field of another value or of an index, itself or in a field (`Takes.objects`). It can
+  hold an array that the type of the argument does not show, as a list of arrays does at a type
+  variable, and these memories hold none of a caller. -/
   | reachedValues
   /-- Caller objects, including arrays, under the per-kind conditions of `HeapHeld`. -/
   | builtMemories
@@ -200,22 +219,25 @@ def ArgumentDomain.text (domain : ArgumentDomain) : String :=
   | .builtMemories =>
       "HeapHeld need codes strings reserved allocation state memory, with the claim's premise " ++
       "on closed terms. Every object present in the source heap meets the per-kind relations " ++
-      "and permissions of ObjectHeld. When drops are required, counts are persistent, " ++
-      "drop-stopped, or positive single-threaded counts below 2^31 of a supported release kind. " ++
+      "and permissions of ObjectHeld. The heap may hold objects of every kind, tasks, promises " ++
+      "and external objects among them, and of every count: persistent, drop-stopped, " ++
+      "single-threaded or shared between threads (a negative m_rc, also -1). " ++
+      s!"When drops are required, {DropsInitialClaim.releasedTieText}. " ++
+      "A claim without drops is about one thread too. " ++
       "Enabled array and string reads requiring m_other = 0 exclude linear headers " ++
       "(m_other = 0x80). Even persistent MPZ objects need freeable storage and a size word " ++
       "at offset -8, excluding compact read-only MPZ layouts. String writes with drops require " ++
       "capacity words even for persistent strings and writable areas for counted strings. " ++
       "Byte and binary64 reads require matching elements at their respective widths. " ++
       "This claim excludes byte writes. Payload correspondence can be " ++
-      "partial. There is no general coverage of counts shared by threads, tasks, promises or " ++
-      "external objects. This is a heap condition, not a reachability proof."
+      "partial. This is a heap condition, not a reachability proof."
   | .reachedNumbers =>
       "a Nat that the function takes is below 2^63 and an Int from -2^31 to 2^31 - 1 \
         (the memories of the claim hold no big number of a caller)"
   | .reachedValues =>
       "a value of a type variable and a function value that the function takes hold no array, string, \
-        thunk, task, mutable reference or big number (the memories of the claim hold none of a caller)"
+        thunk, task, mutable reference or big number, and neither does a value whose type is a field \
+        of another value or of an index (the memories of the claim hold none of a caller)"
 
 /-- Whether the reached memories `memories?` of `claim` are the initialized source graphs, which hold
 numbers of every size. The established name of that domain is HeapGraph, so the statement
@@ -227,13 +249,15 @@ def extendedMemories (env : Environment) (claim : Name) (memories? : Option Reac
       let body := info.type.consumeMData.getForallBody.consumeMData
       body.getAppFn.constName?.any (initializedGraph · body.getAppArgs))
 
-/-- What the memories of `claim`, with the runtime scope `scope` and the reached memories
-`memories?`, cannot hold of the arguments of `function`, which takes `takes`. -/
-def domainsAt (function : Name) (takes : Takes) (claim : Name) (scope : String)
-    (memories? : Option ReachedMemories) : MetaM (Array ArgumentDomain) := do
-  let bounded := takes != .arrays && (memories?.isSome || fromStart scope)
+/-- What the memories of `claim` (`claimMemories`) cannot hold of the arguments of `function`, which takes
+`takes`. -/
+def domainsAt (function : Name) (takes : Takes) (claim : Name) : MetaM (Array ArgumentDomain) := do
+  let env ← getEnv
+  let memories := claimMemories env claim
+  let memories? := memories.reached?
+  let bounded := takes != .arrays && memories != .any
   -- HeapGraph.number allocates the big-number object at every integer.
-  let extended := extendedMemories (← getEnv) claim memories?
+  let extended := extendedMemories env claim memories?
   let numbers := bounded && !extended && !memories?.any (·.predicate == "HeapGraph") &&
     (← Assumed.takes Assumed.numberTypes function) == .something
   return (if numbers then #[.reachedNumbers] else #[]) ++
@@ -259,6 +283,15 @@ structure ReportedClaim where
   domains : Array ArgumentDomain
   /-- The claims that the report lists beside the principal one (`besideClaims`). -/
   others : List (String × Name)
+  /-- What the function takes. The report reads every claim that it lists at these arguments. -/
+  takes : Takes
+
+/-- Whether the claim `claim` assumes that the calls of the closures that its module does not build
+are runs, in any form (`closureRuns?`). The claims of the older closure routes state this without a
+premise of that name, so the report has it only in the field `closuresRun`. -/
+def assumesRuns (claim : Name) : MetaM Bool := do
+  let some info := (← getEnv).find? claim | return false
+  return (← closureRuns? info.type).any (·.arguments)
 
 /-- What the report states of the claim of the certified function `function` whose refinement
 theorem is `refines`, among the theorems `generated` that the certification added. One rule holds
@@ -273,15 +306,17 @@ the function takes (`takenBy`, `ClaimForm.covers`).
   the claim at any memory, and the reached claim is listed beside it.
 * An additional counted claim takes precedence if it introduces no premise, covers the arguments
   without a domain restriction, and removes a premise or the domain of the claim before it. The
-  earlier claims remain listed.
+  earlier claims remain listed. The runs of the closures of other functions
+  (`nestedClosuresPremise`) are no new premise beside a claim that assumes such runs in another form
+  (`assumesRuns`).
 * When no claim is left whose memories can hold the arguments, the premise says so
   (`ClaimForm.withTaken`).
 
 A claim at reached memories without big numbers or from the start of the program has the
 domain `reachedNumbers` when the
-function takes a `Nat` or an `Int`, and the domain `reachedValues` when it takes a value of a type
-variable or a function value. It has none when the function takes an array or one of the other objects
-that no reached memory holds: the claim is then the one at any memory. -/
+function takes a `Nat` or an `Int`, and the domain `reachedValues` when the type of an argument does
+not say what every part of it holds. It has none when the function takes an array or one of the other
+objects that no reached memory holds: the claim is then the one at any memory. -/
 def reportedClaim (function refines : Name) (generated : Array Name) : MetaM ReportedClaim := do
   let env ← getEnv
   let certified := function ++ `certified
@@ -290,8 +325,9 @@ def reportedClaim (function refines : Name) (generated : Array Name) : MetaM Rep
   -- even when the memory of the original claim alone cannot hold them.
   let later := refines.appendAfter "_reached"
   let extended := generated.contains later && (env.find? later).any fun info =>
-    (info.type.isAppOf ``CertiLean.EndToEnd.AfterStores ||
-      info.type.isAppOf ``CertiLean.EndToEnd.Closing.ReadStatics) &&
+    let type := Answers.opened info.type
+    (type.isAppOf ``CertiLean.EndToEnd.AfterStores ||
+      type.isAppOf ``CertiLean.EndToEnd.Closing.ReadStatics) &&
       (claimFormOf? env later info.type).any fun form => form.covers takes && form.premises.isEmpty
   let covers := extended ||
     ((env.find? refines).bind (claimFormOf? env refines ·.type)).all (·.covers takes)
@@ -303,7 +339,8 @@ def reportedClaim (function refines : Name) (generated : Array Name) : MetaM Rep
   -- and the narrower reached proof in the report.
   let placed := certified ++ `refines_placed
   let selected := if arrays && principal == general && generated.contains placed &&
-      (env.find? placed).any (fun info => info.type.isAppOfArity ``PlacedRuns 7 ||
+      (env.find? placed).any (fun info =>
+        (Answers.opened info.type).isAppOfArity ``PlacedRuns 7 ||
         info.type.getForallBody.isAppOfArity ``ClosurePlacedRuns 8 ||
         info.type.getForallBody.isAppOfArity ``OwnedPlacedRuns 15) then placed
     else claimTheorem env principal (some generated) arrays
@@ -316,11 +353,10 @@ def reportedClaim (function refines : Name) (generated : Array Name) : MetaM Rep
   -- A reader can return a cached closure while accepting arbitrary caller objects.
   -- Keep that general claim primary if the new proof would restrict those objects.
   if original != selected && (env.find? original).any (fun info =>
-      info.type.isAppOf ``CertiLean.EndToEnd.BuilderRuns ||
-      info.type.isAppOf ``CertiLean.EndToEnd.OrderedBuilderRuns) then
+      CountedRoute.builderGraphs.any ((Answers.opened info.type).isAppOf ·.1)) then
     let prior := claimReportWithReached env selected takes
-    let domains ← domainsAt selected prior.1.2 prior.2
-    unless (← domainsAt original report.1.2 report.2).all domains.contains do
+    let domains ← domainsAt selected
+    unless (← domainsAt original).all domains.contains do
       reported := selected
       report := prior
   for suffix in countedNames do
@@ -332,24 +368,28 @@ def reportedClaim (function refines : Name) (generated : Array Name) : MetaM Rep
     let some before := report.1.1 | continue
     let next := claimReportWithReached env candidate takes
     let some after := next.1.1 | continue
-    unless after.all before.contains && (after.size < before.size ||
-        !(← domainsAt reported report.1.2 report.2).isEmpty) do continue
+    let added := after.filter (!before.contains ·)
+    let closures ← pure (added == #[nestedClosuresPremise]) <&&> assumesRuns reported
+    unless added.isEmpty || closures do continue
+    unless before.any (!after.contains ·) ||
+      !(← domainsAt reported).isEmpty do continue
     if suffix == `refines_graph then
       -- Only the strengthened placement proof supplies opaque objects.
       if extendedMemories env candidate form.reached? then
         unless ← extendedGraphArguments function do continue
       else
         unless takes != .objects true && (← graphArguments function) do continue
-    unless (← domainsAt candidate next.1.2 next.2).isEmpty do continue
+    unless (← domainsAt candidate).isEmpty do continue
     reported := candidate
     report := next
   let ((premises?, scope), memories?) := report
-  let domains ← domainsAt reported scope memories?
+  let domains ← domainsAt reported
   let beside? := if selected != principal then some selected
     else (reachedNames principal).find? generated.contains
   return { principal, reported, beside?, premises?, scope, memories?, domains
            others := (besideClaims certified refines principal generated).filter
-             (some ·.2 != beside?) }
+             (some ·.2 != beside?)
+           takes }
 
 /-- Retry caller premises, placed readers and typed calls with a representation
 assumption. Keep the original claims alongside the independent proofs. -/
@@ -366,18 +406,20 @@ def retryConditional (function : Name) : TryCounted := fun before verdict => do
   -- A ground proof can discharge its own premises while the independently
   -- checked read proof still has callers for the counted route to cover.
   let read := verdict.fragment == "ground" && added.contains (startup.appendAfter "_reached")
-  return read || claim.memories? == some .ownedPlaced ||
+  return some (read || claim.memories? == some .ownedPlaced ||
     claim.memories? == some .placed || claim.memories? == some .closurePlaced ||
     claim.premises?.any (!·.isEmpty) ||
-    (added.contains claim.reported && (reachedSource? env claim.reported).isSome)
+    (added.contains claim.reported && (reachedSource? env claim.reported).isSome))
 
-/-- The premises of each of the claims `claims` (its role in the report and its theorem), each read
-off its own statement (`claimReport`): none for a theorem that certify does not classify, not a
-report of no premises. The report lists them for the claims of a verdict whose premises
-`Entry.premises` does not give. -/
-def listedPremises (env : Environment) (claims : List (String × Name)) :
+/-- The premises of each of the claims `claims` (its role in the report and its theorem) of a function
+that takes `takes`, each read off its own statement (`claimReportWithReached`): none for a theorem
+that certify does not classify, not a report of no premises. The report lists them for the claims of
+a verdict whose premises `Entry.premises` does not give. A claim whose memories cannot hold the
+arguments has the same premise here as in front of the report (`ClaimForm.withTaken`). -/
+def listedPremises (env : Environment) (takes : Takes) (claims : List (String × Name)) :
     Array (String × Name × Option (Array String)) :=
-  claims.eraseDups.toArray.map fun (role, claim) => (role, claim, (claimReport env claim).1)
+  claims.eraseDups.toArray.map fun (role, claim) =>
+    (role, claim, (claimReportWithReached env claim takes).1.1)
 
 /-- The runtime scope of each of the claims `claims` (as for `listedPremises`), read off its own
 statement (`claimReport`), none for a theorem that certify does not classify: the memories from

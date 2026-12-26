@@ -82,7 +82,7 @@ private theorem pendingReady {funded shared : Bool} {code : Code .impure} {s : C
 /-- All the drop sites of a body of reads, budgeted increments and
 branches follow from the code itself. Before a release, reads must preserve the source
 state and write a fresh destination. Read results may be heap pointers.
-Both checked and unchecked drops can release strings and scalar arrays. -/
+Both checked and unchecked drops can release strings, scalar arrays, files and locks. -/
 theorem CountedSites.of_readDropsWith (funded shared : Bool) {ids : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     {primitives : CertiLean.Runtime.Primitives} {code : Code .impure}

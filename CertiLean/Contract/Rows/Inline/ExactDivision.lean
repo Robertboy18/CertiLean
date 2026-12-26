@@ -31,7 +31,7 @@ def all : List ExactOp := [.nat, .int]
 
 /-- The definition of the external function of a contract. -/
 def external (entry : Contract.Entry) : Clight.GlobDef :=
-  .function (RuntimeHeaderClight.externalFundef LP64ClightContext.context entry.spec)
+  .function entry.fundef
 
 /-- `lean_is_scalar` and `lean_unbox`. -/
 def tests : List (Clight.Ident × Clight.GlobDef) :=

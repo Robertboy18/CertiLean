@@ -60,6 +60,13 @@ info: CertiLean.Tactic.KernelBlockersTests.ackermann._unary [well-founded], via 
 #guard_msgs in
 #kernel_blockers (List.range 5).map (· + 1)
 
+-- The kernel has no case of its own for `Nat.log2`, so the scan goes into it.
+/-- info: no kernel blockers -/
+#guard_msgs in
+#kernel_blockers Nat.log2 5
+
+#guard !KernelBlockers.nativeConstants.contains ``Nat.log2
+
 /--
 error: #assert_kernel_reducible: kernel blockers
   CertiLean.Tactic.KernelBlockersTests.spin [opaque], via [CertiLean.Tactic.KernelBlockersTests.afterSpin,

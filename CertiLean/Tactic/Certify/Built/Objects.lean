@@ -13,8 +13,6 @@ import CertiLean.Tactic.Certify.Route.Built
 by the calls and stores of `lean.h`, so the claims at built memories (`BuiltRuns`) speak of calls
 with these arguments.
 
-* `StepsTo.heapHeld`: what a call of the runtime makes of a held heap under the tie of the route is
-  a held heap.
 * From every held heap a later one has one more object, with one reference:
   `HeapHeld.exists_array`: an array of any capacity and any elements
   (`lean_mk_empty_array_with_capacity`, then a push in place for each element);
@@ -28,7 +26,7 @@ with these arguments.
 * `HeapHeld.exists_count`: an object with one reference can get every count, by the store of
   `lean_inc_ref_n`, and it can become persistent (`HeapHeld.recount`).
 
-The theorem for scalar arrays is in `BuiltScalarArrays.lean`. All results hold for every program,
+The theorem for scalar arrays is in `Built/ScalarArrays.lean`. All results hold for every program,
 code map, set of reserved blocks and held heap, at every choice of the parts: the new object is held
 in every part (`HeapHeld.beside`).
 -/
@@ -56,78 +54,34 @@ theorem exists_bytesBlock (memory : Memory.State) (bytes : List UInt8) :
   · simpa [Global.BytesReadback, Memory.injectBytes, Int.ofNat_eq_natCast] using
       Memory.State.loadBytes_storeBytes_same stored
 
-/-- Allocate a fixed-size special object and store its pointer-sized fields. These
-kinds never consult a capacity word to compute the size of the block. -/
+/-- Allocate a fixed-size special object and store its pointer-sized fields, which can be written
+again. Its header asks for what the release of its kind reads of the size or the class of the block
+(`SizedBlock`). -/
 theorem exists_specialBlock (memory : Memory.State) {kind : CertiLean.Runtime.SpecialTag}
-    (cell : kind = .thunk ∨ kind = .ref ∨ kind = .task ∨ kind = .promise ∨ kind = .external) {words : List Value}
+    {words : List Value}
     (kept : ∀ word ∈ words, Memory.decode .int64 (Memory.encode .int64 word) = word) :
     ∃ laterMemory, ObjectAllocationMemory memory laterMemory ∧
       DecRef.CountAt laterMemory memory.nextBlock Offset.zero 1 ∧
       laterMemory.validAccess .int32 memory.nextBlock 0 .writable = true ∧
-      SpecialHeader kind laterMemory memory.nextBlock ∧
+      Memory.dereference ProjectionHeaderClight.signedIntType laterMemory memory.nextBlock
+        Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) (.int (UInt32.ofNat kind.encode)) ∧
+      (RefCountRuntimeLayer.SizedBlock kind laterMemory memory.nextBlock →
+        SpecialHeader kind laterMemory memory.nextBlock) ∧
       ∀ index word, words[index]? = some word →
-        laterMemory.load .int64 memory.nextBlock (Int.ofNat (8 + 8 * index)) = some word := by
-  obtain ⟨allocated, transition⟩ :=
+        laterMemory.validAccess .int64 memory.nextBlock (Int.ofNat (8 + 8 * index)) .writable =
+            true ∧
+          laterMemory.load .int64 memory.nextBlock (Int.ofNat (8 + 8 * index)) = some word := by
+  obtain ⟨_, transition⟩ :=
     ConstructorAllocationMemory.exists_transition memory kind.encode 0 words.length 0
-  have fresh : ¬ memory.validBlock memory.nextBlock := by simp [Memory.State.validBlock]
-  have large := Int.le_trans (eight_le_constructorAllocationBytes 0 words.length 0)
-    (constructorAllocationBytes_le_blockBytes 0 words.length 0)
-  have header : SpecialHeader kind allocated memory.nextBlock :=
-    { tagRead := transition.tagRead (by cases kind <;> decide)
-      sizeWord := ⟨_, transition.sizeWordRead,
-        Memory.State.rangePermission_of_subrange _ _ _ _ _ (-8) _ _
-          transition.rangePermission_nextBlock (by omega) (Int.le_refl _)
-          (by simp only [Offset.ofInt, UInt64.toNat_ofNat', Int.ofNat_eq_natCast]; omega)
-          (by simp only [Offset.ofInt, UInt64.toNat_ofNat', Int.ofNat_eq_natCast]; omega)⟩
-      sized := by rcases cell with rfl | rfl | rfl | rfl | rfl <;> trivial }
-  refine ⟨storeObjectFields memory.nextBlock 0 words allocated, ⟨?_, ?_, ?_⟩, ?_, ?_, ?_,
-    fun index word found => ?_⟩
-  · exact preservesExistingBlocks_storeObjectFields fresh 0 words _
-      transition.preservesExistingBlocks
-  · unfold Memory.State.validBlock
-    rw [nextBlock_storeObjectFields]
-    exact transition.validBlock
-  · rw [nextBlock_storeObjectFields]
-    exact transition.nextBlock
-  · exact (HeapImage.load_count_storeObjectFields 0 words allocated).trans
-      transition.referenceCountRead
-  · refine validAccess_storeObjectFields 0 words allocated ?_
-    rw [transition.validAccess_nextBlock]
-    exact memory.allocate_validAccess (-8) _ .int32 0 .writable (by omega)
-      (by simp only [Memory.chunkSize, Int.ofNat_eq_natCast]; omega) (by decide)
-  · refine storeSlots_induction (SpecialHeader kind · memory.nextBlock) 0 words allocated
-      (fun index word earlier stored _ _ held store => ?_) header
-    have load {chunk : Clight.MemoryChunk} {offset : Int}
-        (below : offset + Int.ofNat (Memory.chunkSize chunk) ≤ 8) :
-        stored.load chunk memory.nextBlock offset = earlier.load chunk memory.nextBlock offset :=
-      Memory.State.load_store_other_same_block store
-        (.inr (by simp only [Int.ofNat_eq_natCast] at below ⊢; omega))
-    have tag : Memory.dereferenceLocation ProjectionHeaderClight.signedIntType stored
-          memory.nextBlock Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) =
-        Memory.dereferenceLocation ProjectionHeaderClight.signedIntType earlier memory.nextBlock
-          Layout.packedHeaderOffset (.bits .i32 .unsigned 24 8) := by
-      simp only [Memory.dereferenceLocation, Memory.State.loadPointer_eq,
-        ProjectionHeaderClight.signedIntType, Memory.bitfieldCarrierChunk]
-      rw [load (by decide)]
-    rcases cell with rfl | rfl | rfl | rfl | rfl <;>
-      exact (SpecialHeader.iff_of_eq tag (load (by decide))
-        fun high => Memory.State.rangePermission_store store ..).mpr held
-  · have inside := (List.getElem?_eq_some_iff.mp found).1
-    have writable := transition.scalarSuffixWritable .int64 (8 * index)
-      (by simp only [Memory.chunkSize, constructorScalarBytes]; omega)
-      (by simp [Memory.aligned, Memory.chunkAlignment] <;> omega)
-    have read := load_storeSlots_self (block := memory.nextBlock) (chunk := .int64)
-      (offset := fun index => 8 + 8 * index) 0 index words allocated word found
-      (by simpa using writable)
-      (fun later above => by simp only [Memory.chunkSize]; omega)
-    rw [Nat.zero_add, kept word (List.mem_of_getElem? found)] at read
-    exact read
+  have ⟨made, count, write, tag, header, reads⟩ := transition.specialBlock
+  exact ⟨_, made, count, write, tag, header, fun index word found =>
+    (reads index word found).imp_right fun read => read (kept word (List.mem_of_getElem? found))⟩
 
 /-- **The block of a thunk or a reference.** From every memory, the block of
 `lean_alloc_small_object` with room for `words`, the header of `lean_set_st_header(o, kind, 0)` and
 a store of each of `words` after the header give a memory that keeps every older block. The new
-block has the count 1, which can be written, the header that a release of the kind reads, and the
-words. -/
+block has the count 1, the header that a release of the kind reads, and the words. The count and the
+words can be written. -/
 theorem exists_cellBlock (memory : Memory.State) {kind : CertiLean.Runtime.SpecialTag}
     (cell : kind = .thunk ∨ kind = .ref) {words : List Value}
     (kept : ∀ word ∈ words, Memory.decode .int64 (Memory.encode .int64 word) = word) :
@@ -136,8 +90,12 @@ theorem exists_cellBlock (memory : Memory.State) {kind : CertiLean.Runtime.Speci
       laterMemory.validAccess .int32 memory.nextBlock 0 .writable = true ∧
       SpecialHeader kind laterMemory memory.nextBlock ∧
       ∀ index word, words[index]? = some word →
-        laterMemory.load .int64 memory.nextBlock (Int.ofNat (8 + 8 * index)) = some word := by
-  exact exists_specialBlock memory (cell.imp_right Or.inl) kept
+        laterMemory.validAccess .int64 memory.nextBlock (Int.ofNat (8 + 8 * index)) .writable =
+            true ∧
+          laterMemory.load .int64 memory.nextBlock (Int.ofNat (8 + 8 * index)) = some word := by
+  obtain ⟨later, made, count, write, -, header, reads⟩ :=
+    exists_specialBlock memory (kind := kind) kept
+  exact ⟨later, made, count, write, header (by rcases cell with rfl | rfl <;> trivial), reads⟩
 
 namespace HeapHeld
 
@@ -152,18 +110,6 @@ open CertiLean.Source.Model (CapacityFits arrayObject intObject)
 variable {need : RouteNeeds} {strings : Prop} {code : Name → Value} {reserved : Block → Prop}
   {allocation later : BlockAllocation} {state laterState : CertiLean.Runtime.State}
   {memory laterMemory : Memory.State}
-
-/-- **What a call of the runtime makes of a held heap is a held heap**, when it leaves the relation,
-the counts and the tie of the route (`StepsTo`), at every choice of the parts. -/
-theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.StepsTo.heapHeld
-    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
-    {entry : BlockAllocation}
-    (steps : StepsTo (WithCounts 0 (RouteTie need code strings ghost.headed entry)) projectionIds
-      reserved allocation memory later laterState laterMemory)
-    (reservedValid : ∀ block, reserved block → memory.validBlock block) :
-    HeapHeld need code strings reserved later laterState laterMemory :=
-  TieHeld.heapHeld ⟨steps.relation, steps.tied.1, steps.tied.2⟩ fun block inside =>
-    steps.frame.validBlock (reservedValid block inside)
 
 /-- In the world that a new object extends, its block is the next one of the memory. -/
 theorem nextBlock (held : HeapHeld need code strings reserved allocation state memory) :
@@ -418,8 +364,10 @@ theorem exists_cell (held : HeapHeld need code strings reserved allocation state
       (kept : ∀ word ∈ words, Memory.decode .int64 (Memory.encode .int64 word) = word)
       (block : ∀ later, SpecialHeader kind later memory.nextBlock →
         (∀ index word, words[index]? = some word →
-          later.load .int64 memory.nextBlock (Int.ofNat (8 + 8 * index)) = some word) →
-        ContainerBlock allocation.extend object.payload later memory.nextBlock) :
+          later.validAccess .int64 memory.nextBlock (Int.ofNat (8 + 8 * index)) .writable = true ∧
+            later.load .int64 memory.nextBlock (Int.ofNat (8 + 8 * index)) = some word) →
+        ContainerBlock allocation.extend object.payload later memory.nextBlock ∧
+          RefWrites object.payload later memory.nextBlock) :
       ∃ laterMemory, memory.PreservesExistingBlocks laterMemory ∧
         HeapHeld need code strings reserved allocation.extend (state.allocate object).1
           laterMemory := by
@@ -429,7 +377,8 @@ theorem exists_cell (held : HeapHeld need code strings reserved allocation state
       (fun _ _ _ constructor => by rw [constructor] at cell; cases cell) allocated
       ⟨⟨1, count, by rw [single]; exact ⟨by decide, by decide⟩⟩,
         by rw [single]; exact (by decide : 1 + 0 < 2 ^ 31), fun _ => writable⟩
-      (.cell valid single cell (block laterMemory header loads))⟩
+      (.cell valid cell (block laterMemory header loads).1
+        (block laterMemory header loads).2)⟩
   obtain ⟨header, payload⟩ := object
   cases payload with
   | thunk value closure =>
@@ -438,24 +387,24 @@ theorem exists_cell (held : HeapHeld need code strings reserved allocation state
       obtain ⟨second, secondKept, secondHeld⟩ := word closure fun _ same => by simp [same]
       exact placed (.inl rfl) (words := [first, second]) (by simp [firstKept, secondKept])
         fun later held loads =>
-          ⟨held, firstHeld 0 later (loads 0 _ rfl), secondHeld 1 later (loads 1 _ rfl)⟩
+          ⟨⟨held, firstHeld 0 later (loads 0 _ rfl).2, secondHeld 1 later (loads 1 _ rfl).2⟩, nofun⟩
   | ref value =>
       cases cell
-      obtain ⟨first, firstKept, firstHeld⟩ := word (some value) fun _ same => by simp_all
+      obtain ⟨first, firstKept, firstHeld⟩ := word value fun _ same => by simp [same]
       exact placed (.inr rfl) (words := [first]) (by simp [firstKept]) fun later held loads =>
-        ⟨held, firstHeld 0 later (loads 0 _ rfl)⟩
+        ⟨⟨held, firstHeld 0 later (loads 0 _ rfl).2⟩, fun _ _ => (loads 0 _ rfl).1⟩
   | _ => cases cell
 
 /-- **An object keeps its contents under every new count.** After the store of the encoding of a
 count at the word `m_rc` of an object the heap is held again, in the state where the object has this
-count. The new count is 0 (the object becomes persistent), or the old and the new one are
-counts of one thread. -/
+count. The new count is 0 (the object becomes persistent), or the old one was a number, of one thread
+or shared (`RefCount.count?`). -/
 theorem recount (held : HeapHeld need code strings reserved allocation state memory)
     {address : SourceAddress} {object : CertiLean.Runtime.HeapObject}
     (found : state.heap address = some object) {references : CertiLean.Runtime.RefCount}
     {rc : Int32}
-    (recounts : references = .uncounted ∨ ∃ before after,
-      object.header.references = .singleThreaded before ∧ references = .singleThreaded after)
+    (recounts : references = .uncounted ∨
+      ∃ before, object.header.references.count? = some before)
     (encodes : references.Encodes rc) (fits : references.IncrementFits 0)
     (store :
       memory.store .int32 (allocation.embedding address) 0 (.int rc.toUInt32) =
@@ -485,7 +434,7 @@ theorem exists_countStore (held : HeapHeld need code strings reserved allocation
     (allocation.embedding address) 0 (.int (Int32.ofNat count).toUInt32)
     ((held.objects address object found).counts.2.2 (by rw [single]; exact nofun))
   exact ⟨laterMemory, store,
-    held.recount found (.inr ⟨before, count, single, rfl⟩)
+    held.recount found (.inr ⟨before, by rw [single]; rfl⟩)
       ⟨positive, Int32.toInt_ofNat_of_lt (by omega)⟩ (show count + 0 < 2 ^ 31 from bound) store⟩
 
 /-- **From every held heap a later one gives an object any count of one thread**, when the object

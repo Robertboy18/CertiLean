@@ -177,19 +177,19 @@ theorem execute {ids : ProjectionHeaderClight.Identifiers} {reserved : Block →
       · rw [next.sourceNext_eq, BlockAllocation.extend_new, ← next.targetNext_eq]
         exact law.wrapper ((unaryImage IPOp.someInfo.cidx).scalarRelation_place _ _ rfl)
 
-/-- Every IP operation defined by the program refines at any tie with the allocation
-laws and read access to its borrowed input. -/
-theorem callsRefineAt {program : CheckedProgram} {ids : ProjectionHeaderClight.Identifiers}
+/-- Every IP operation defined by `unit`, whose definitions pass the check, refines in every program at
+any tie with the allocation laws and read access to its borrowed input. -/
+theorem callsRefineAt {unit program : CheckedProgram} {ids : ProjectionHeaderClight.Identifiers}
     {ghost : MpzGhost} {runtime : Runtime.Interface} {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives}
     {directContext : Direct.Context} {caller : Clight.Function}
     {R : Source.CallRel (CertiLean.Runtime.model primitives)}
     (law : Laws fresh good)
-    (nodup : (program.input.definitions.map Prod.fst).Nodup) (externals : IPCall.Externals program)
+    (nodup : (unit.input.definitions.map Prod.fst).Nodup) (externals : IPCall.Externals unit)
     (available : ContractLayer.IncludesOf entries runtime ghost)
     (held : ∀ (op : IPOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier op.symbol = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions →
+          (identifier, .function fundef) ∈ unit.input.definitions →
             ∀ {w s m}, good w s m → ∀ {a o}, s.heap a = some o →
               ∀ {x : op.Input}, op.Reads x o.payload → Input op x m (.pointer (w.embedding a) Offset.zero))
     (closed :
@@ -198,7 +198,7 @@ theorem callsRefineAt {program : CheckedProgram} {ids : ProjectionHeaderClight.I
           (primitives.withTable IPOp.table).call Source.Model.enter Source.Model.leave name
           arguments state finalState result) :
     TableCallsRefineAt IPOp.table (WithCounts 0 good) program runtime ids P primitives
-      directContext caller R := by
+      directContext caller R (definitions := unit.input.definitions) := by
   refine TableCallsRefineAt.of_runs (q := primitives) IPCall.callee
     (fun op => (entry op).spec.arguments) (fun _ => ⟨_, _, rfl⟩)
     (fun _ _ _ _ _ step => IPOp.Step.reads step) (fun _ _ _ _ _ => id)

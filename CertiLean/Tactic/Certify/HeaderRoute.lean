@@ -50,7 +50,9 @@ theorem has the contracts of the functions that the body calls as premises, thos
 (`lean_inc`, `lean_is_scalar`) included, and the report names them (`HeaderRow.contracts`), as it
 names the other functions that the body calls, which no covered call reaches
 (`HeaderRow.unreached`), and the conditions of the claim on the memory of the caller
-(`Header.Inline.tieText?`).
+(`Header.Inline.tieText?`). With `certified.callerHeaps` a row with such conditions also gets
+`f.certified.refines_graph` (`graphProof?`), the claim on every caller graph of objects, whose
+memory the construction supplies.
 -/
 
 namespace CertiLean.Tactic.Certify
@@ -165,7 +167,8 @@ structure HeaderRow where
   /-- The certificate that it gives: `computes` for a `@[header_row]`, `total` for a
   `@[header_total]` and `refines` for a row of `Tactic.Header.Inline`. -/
   kind : CertificateKind
-  /-- Whether it has the premise `System.Platform.numBits = 64` (`hasPlatformPremise`). -/
+  /-- Whether the theorem has the premise `System.Platform.numBits = 64` (`hasPlatformPremise`). In
+  the report also whether any listed claim of the function has it (`HeaderRow.ofClaims`). -/
   platform : Bool := false
   /-- The external functions that the body reaches, whose contracts the theorem has as premises. -/
   contracts : List String := []
@@ -211,6 +214,16 @@ def tieSentence (env : Environment) (statement : Expr) : String :=
       s!" The call starts in a memory with {", ".intercalate (premises ++ ties).toList}."
   | none => " The conditions on the memory of the caller are those of the statement."
 
+/-- The claim `refines`, whose statement is `statement`, on every caller graph of objects
+(`Header.Inline.Refines.graph`): `none` when no instance of `Header.Inline.OnGraphs` says that the
+construction of a graph proves the tie. -/
+def graphProof? (refines : Name) (statement : Expr) : MetaM (Option Expr) := do
+  let (``Header.Inline.Refines, #[step, tie, code]) := statement.getAppFnArgs | return none
+  let rest ← mkFreshExprMVar (mkConst ``Header.Inline.Tie)
+  let some built ← synthInstance? (mkApp2 (mkConst ``Header.Inline.OnGraphs) tie rest) | return none
+  instantiateMVars <| mkAppN (mkConst ``Header.Inline.Refines.graph)
+    #[step, tie, rest, code, built, mkConst refines]
+
 /-- H for a row of `Tactic.Header.Inline` of `f` (`inlineClaim?`): the certificate
 `f.certified.refines`, the claim that the body of the C function implements the source step of `f`,
 after the audit of its axioms. There is no total correctness: the claim relates the call to the source step
@@ -233,19 +246,18 @@ def inlineRoute (f : Name) (found : Header.Inline.Found) : DecisionM (Option Cer
   let mut names := [refines]
   let mut kernels := #[("refines", kernel.heartbeats)]
   let mut costs := #[cost]
-  if certified.callerHeaps.get (← getOptions) &&
-      found.statement.isAppOfArity ``Header.Inline.Refines 3 &&
-      (found.statement.getArg! 1).isConstOf ``Header.Inline.Objects then
-    let graph := f ++ `certified.refines_graph
+  if certified.callerHeaps.get (← getOptions) then
     let start ← Mark.now
-    let checked ← inPhase "K (kernel)" do
-      let proof ← mkAppM ``Header.Inline.Refines.graph #[mkConst refines]
-      addTheorem graph (← inferType proof) proof
-        s!"The inline call of `{row.symbol}` on each caller graph of objects. The construction \
-          supplies writable arrays, strings, thunk values and counts. Trusted: {row.trusted}."
-    names := graph :: names
-    kernels := kernels.push ("graph", checked.heartbeats)
-    costs := costs.push (← StepCost.since start "graph" [graph] checked)
+    if let some proof ← inPhase "K (kernel)" (graphProof? refines found.statement) then
+      let graph := f ++ `certified.refines_graph
+      let checked ← inPhase "K (kernel)" do
+        addTheorem graph (← inferType proof) proof
+          s!"The inline call of `{row.symbol}` on each caller graph of objects. The construction \
+            supplies the memory with the headers, the contents, the counts and the write \
+            permissions of the objects, none of which has the linear mark. Trusted: {row.trusted}."
+      names := graph :: names
+      kernels := kernels.push ("graph", checked.heartbeats)
+      costs := costs.push (← StepCost.since start "graph" [graph] checked)
   return some {
     fragment := headerFragment, refines, kind := .refines, returns? := none, total? := none,
     totalReason? := some s!"the claim relates the C function to the source step of {f}, \

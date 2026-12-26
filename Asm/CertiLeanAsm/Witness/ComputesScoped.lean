@@ -10,7 +10,7 @@ import CertiLeanExamples.Examples
 /-!
 # A scoped instance of the namespace of `computes_witness`
 
-`computes_witness` (`CertiLean.Entry`) adds its declarations inside its namespace, where the
+`computes_witness` (`CertiLeanAsm.Entry`) adds its declarations inside its namespace, where the
 scoped instances of that namespace are active. One test, one example: the namespace
 `CertiLean.Scoped` exists before the command and has a scoped instance of high priority that reads
 the numeral `7 : UInt32` as `9`; the call is `Examples.identity (7 : UInt32)` written outside

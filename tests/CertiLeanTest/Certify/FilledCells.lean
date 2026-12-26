@@ -54,7 +54,7 @@ example := fun value typed =>
   (insert.certified.refines value typed : HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _)
 example := (insert.certified.refines_initial_cells :
   EvaluatedStaticRuns _ _ _ _ insert.certified.initializer_plan _ _ insert.certified.once_units
-    _ _ _ _ (AfterCells.tables _ _ _ _ _ _ _ _ _ _ false false false))
+    _ _ _ _ (AfterCells.tables _ _ _ _ _ _ _ _ _ _ .none false false))
 
 /-- The same refinement without the evaluation conjunct, to exercise the report of
 the remaining hypothesis separately from the generated, unconditional claim. -/
@@ -143,7 +143,7 @@ run_meta
     verdict := .certified {
       fragment := "contract", refines := ``ofVar.certified.refines, returns? := none, axioms := #[]
       kernelHeartbeats := #[] }
-    listedPremises := CertiLeanCertify.listedPremises env claims
+    listedPremises := CertiLeanCertify.listedPremises env .numbers claims
     listedRuns := CertiLeanCertify.listedRuns env claims }
   let rows ← ofExcept ((entry.json false).getObjValAs? (Array Json) "listedClaims")
   let runs := rows.map fun row =>

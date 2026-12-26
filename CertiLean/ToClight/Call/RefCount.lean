@@ -271,7 +271,7 @@ theorem binderName_ne_operation
     congrArg (fun value : String => value.toList.head?) equality
   by_cases count_eq : count = 1 <;>
     cases check <;>
-      simp [Direct.binderName, Mangle.name, operation,
+      simp [Direct.binderName_eq, Mangle.name, operation,
         singleOperation, countedOperation, count_eq] at firstCharacter
 
 /--

@@ -11,7 +11,7 @@ import CertiLean.Simulation.Concrete.Heap.Int.Builder
 The caller either starts retaining projections immediately or drops one
 numeric temporary first. The result after this optional step is exactly
 the source premise of `LocatedRecursiveWith.withCountsOfFit` applied to
-`BodyModule.retainedFieldsOnDrops`.
+`BodyModule.retainedFieldsOnDropsWithBase`.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.IntBuilder

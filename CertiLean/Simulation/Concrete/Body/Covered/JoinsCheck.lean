@@ -9,10 +9,10 @@ import CertiLean.Simulation.Concrete.Body.Covered.JoinsCheckDefs
 /-!
 # The check of a covered body whose object `cases` arms declare reset blocks
 
-The functions of the check are in `Body.CoveredJoinsCheckDefs`; this module proves them sound.
+The functions of the check are in `Body/Covered/JoinsCheckDefs.lean`; this module proves them sound.
 
 The facts at the nodes of the checked tree (`JoinsFact`, `ScalarJoinsFact`, `FieldShapes`,
-`OwnedJoinsFact`) and the helper tests of the check are in `Body.CoveredJoinsFacts`.
+`OwnedJoinsFact`) and the helper tests of the check are in `Body/Covered/JoinsFacts.lean`.
 
 * `checkCoveredJoinsOn context call resetCalls whole budget shaped layoutsOf fieldLayoutsOf owned
   selected fuel code` (`checkCoveredJoinsWith` at `whole = true` and no field layouts,
@@ -43,7 +43,7 @@ The facts at the nodes of the checked tree (`JoinsFact`, `ScalarJoinsFact`, `Fie
   true`) or `OwnedJoinsFact` (`whole = false`) is `CoveredJoinsReadyWith` from `finalHeadroom +
   budget` to `finalHeadroom` at that fact, for every program, frame, final headroom and fact;
   `CoveredJoinsReady.of_check` is its case `whole = true` with no field layouts.
-  `checkResetPrefixAt_sound` and `checkResetBlock_sound` are its parts after the first read.
+  `checkResetPrefixWithDelete_sound` and `checkResetBlock_sound` are its parts after the first read.
 * `checkResetNested context call budget fuel x owned masked indices pending shapes decl next`: a
   reset block of `x` whose body reads a field of a field local `x'` of `x`, at the layouts that
   `shapes` gives `x'`, before the reset block of `x'`, whose reuse switch holds the reuse switch of
@@ -51,7 +51,6 @@ The facts at the nodes of the checked tree (`JoinsFact`, `ScalarJoinsFact`, `Fie
   `checkResetPrefixAt` accepts it when `resetCalls = true`, with the layouts of the locals read at
   the field layouts of `x` (`readShapes`), and `checkResetNested_sound` gives the constructor
   `resetNested` for it. `ResetFieldsShaped.write_read` passes the layouts to a field read.
-  `checkCoveredJoins_sound` is its case of a fact that gives `JoinsFact`.
 * `checkResetArmsBlock context call budget fuel x owned masked indices pending decl next`: a reset
   block whose body declares a join point whose body `checkResetBlock` accepts and a join point
   whose body passes `checkCoveredBody`, before byte arms that jump to them and delete the reset
@@ -1532,33 +1531,9 @@ theorem checkResetPrefixWithDelete_sound
   | _, _, _, _, .dec _ _ _ _ _ _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
   | _, _, _, _, .del _ _, _, _, _, _, _, checked => by simp [checkResetPrefixWithDelete] at checked
 
-/-- Without deletion the traversal needs no delete-header certificate. -/
-theorem checkResetPrefixAt_sound
-    {boxes resetCalls : Bool} {budget fuel : Nat} {x : FVarId} {owned : List FVarId}
-    {fields : Option (List (Nat × List ConstructorLayout))}
-    (boxFacts : boxes = true → TaggedBoxFacts runtime runtimeHeader primitives) :
-    ∀ {shapes : List (FVarId × List ConstructorLayout)} {masked : List FVarId}
-      {indices pending : List Nat} {code : Code .impure}
-      {fact : CertiLean.Runtime.State → Prop} {released : List (FVarId × Nat)},
-      released.map Prod.snd = pending →
-      (∀ state, fact state → CoveredFact frame (x :: owned) state ∧
-        ResetPositions x released masked indices state ∧
-        ObjectLocalsBoxed directContext (masked ++ owned) state ∧
-        ResetFieldsShaped shapes state ∧
-        ∀ positions, fields = some positions → ∀ ⦃value : CertiLean.Runtime.Value⦄,
-          state.read x = some value → ObjectShape.Holds state.heap (.fields positions) value) →
-      ReturnTypeReadiness.CodeReady directContext returnType code →
-      checkResetPrefixAt boxes directContext call resetCalls budget fuel x owned fields shapes
-          masked indices pending code = true →
-      CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
-        returnType caller signatures frame finalHeadroom resetCalls (finalHeadroom + budget) fact
-        code :=
-  checkResetPrefixWithDelete_sound (deletion := false) includes decrementRefinement incrementHeader
-    decrementHeader lets literals constructors calls finalHeadroom nofun boxFacts
-
 /-- **Soundness of `checkCoveredJoinsWithDelete`, for all programs.** At the premises of
-`checkCoveredBody_sound` and the facts that a tagged box needs (`TaggedBoxFacts`) when
-`boxes = true`, a body that passes `checkCoveredJoinsWithDelete deletion boxes … resetCalls whole` is
+`checkCoveredBody_sound` and the facts that a tagged box needs (`TaggedBoxFacts`) when `boxes =
+true`, a body that passes `checkCoveredJoinsWithDelete deletion boxes … resetCalls whole` is
 `CoveredJoinsReadyWith … resetCalls` from `finalHeadroom + budget` to `finalHeadroom` at every fact
 that gives `ScalarJoinsFact` of `owned`, `layoutsOf` and `selected` and `FieldShapes fieldLayoutsOf`
 when `whole = true`, and `OwnedJoinsFact` when `whole = false`: with `whole = true`, each body that
@@ -1568,19 +1543,18 @@ field read keeps (`ObjectsTagged.write_projection`); with `whole = false`, it is
 type, so it holds a constructor value by `ObjectsTagged`, or, with `whole = false`, as a local of
 `owned`; each arm at `ScalarJoinsFact.select` or `OwnedJoinsFact.select`; a `switch` only when
 `resetCalls = true`), or, when `resetCalls = true`, on a local of type `UInt8` emitted as an `if`,
-the constructor `scalarCases` (each arm at the same fact), and the first field read of a reset
-local is the constructor `projection`, whose premise `factWrite` is `ResetPositions.write_first`
-(its field count by `fieldsSized_sound`, no unboxed scalar in an object local by
-`OwnedJoinsFact.objectLocalsBoxed`), before
-`checkResetPrefixAt_sound`; another field read (with `resetCalls = true` and `whole = true`) is the
-constructor `projection` too, whose `factWrite` is `ScalarJoinsFact.write_field` and
-`FieldShapes.write`. When `resetCalls = true`, a nonpersistent `inc` (with `whole = true`) is the
-constructor `increment`, whose `transport` is `ScalarJoinsFact.increment` and
-`FieldShapes.shapeStep`, and a nonpersistent single `dec x` with no known object count is the
-constructor `decrement`, whose `live` is `DecrementReady.of_cascadeHeap`, and one with a known count
-below `2 ^ 32` the constructor `decrementKnown`, whose `live` is `ReleaseReady.of_cascadeHeap`; the
-`transport` of both is `OwnedJoinsFact.decrement`, before a body checked with `whole = false`; for
-every final headroom, frame and fact. -/
+the constructor `scalarCases` (each arm at the same fact), and the first field read of a reset local
+is the constructor `projection`, whose premise `factWrite` is `ResetPositions.write_first` (its
+field count by `fieldsSized_sound`, no unboxed scalar in an object local by
+`OwnedJoinsFact.objectLocalsBoxed`), before `checkResetPrefixWithDelete_sound`; another field read
+(with `resetCalls = true` and `whole = true`) is the constructor `projection` too, whose `factWrite`
+is `ScalarJoinsFact.write_field` and `FieldShapes.write`. When `resetCalls = true`, a nonpersistent
+`inc` (with `whole = true`) is the constructor `increment`, whose `transport` is
+`ScalarJoinsFact.increment` and `FieldShapes.shapeStep`, and a nonpersistent single `dec x` with no
+known object count is the constructor `decrement`, whose `live` is `DecrementReady.of_cascadeHeap`,
+and one with a known count below `2 ^ 32` the constructor `decrementKnown`, whose `live` is
+`ReleaseReady.of_cascadeHeap`; the `transport` of both is `OwnedJoinsFact.decrement`, before a body
+checked with `whole = false`; for every final headroom, frame and fact. -/
 theorem CoveredJoinsReady.of_checkWithDelete
     {deletion boxes resetCalls whole : Bool} {budget : Nat} {shaped : List FVarId}
     {layoutsOf : FVarId → Option (List ConstructorLayout)}
@@ -1895,32 +1869,9 @@ theorem CoveredJoinsReady.of_check
     decrementHeader lets literals constructors calls finalHeadroom (whole := true)
     fun state held => ⟨implies state held, fun _ _ absent => nomatch absent⟩
 
-/-- **Soundness of `checkCoveredJoins` at `JoinsFact`, for all programs.** At the premises of
-`checkCoveredBody_sound`, a body that passes `checkCoveredJoinsWith … resetCalls` is
-`CoveredJoinsReadyWith … resetCalls` from `finalHeadroom + budget` to `finalHeadroom` at every fact
-that gives `JoinsFact` of `owned`, `layoutsOf` and `selected`: `CoveredJoinsReady.of_check`, as
-`JoinsFact` gives `ScalarJoinsFact` (`JoinsFact.scalarJoinsFact`); for every final headroom, frame
-and fact. -/
-theorem checkCoveredJoins_sound
-    {resetCalls : Bool} {budget : Nat} {shaped : List FVarId}
-    {layoutsOf : FVarId → Option (List ConstructorLayout)} {owned : List FVarId} :
-    ∀ {selected : List (FVarId × CtorInfo)} {fuel : Nat} {code : Code .impure}
-      {fact : CertiLean.Runtime.State → Prop},
-      (∀ state, fact state →
-        JoinsFact directContext primitives frame owned layoutsOf selected state) →
-      ReturnTypeReadiness.CodeReady directContext returnType code →
-      checkCoveredJoinsWith directContext call resetCalls budget shaped layoutsOf owned selected
-          fuel code = true →
-      CoveredJoinsReadyWith certified program runtime projectionIds primitives directContext
-        returnType caller signatures frame finalHeadroom resetCalls (finalHeadroom + budget) fact
-        code :=
-  fun implies => CoveredJoinsReady.of_check includes decrementRefinement incrementHeader
-    decrementHeader lets literals constructors calls finalHeadroom
-    fun state held => (implies state held).scalarJoinsFact
-
 /-- A `return x` of a local `x` of `owned` passes `checkCoveredJoins` (through `checkCoveredCases`
 and `checkCoveredBody`), for every context, call check, budget, layouts, selected arms and fuel:
-an instance of the premise `checked` of `checkCoveredJoins_sound`. -/
+an instance of the premise `checked` of `CoveredJoinsReady.of_check`. -/
 example {context : Direct.Context}
     {call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat)}
     {budget fuel : Nat} {shaped : List FVarId}

@@ -26,7 +26,7 @@
 {{block:stats}}
 <p>For a call like <code>xs.map f</code>, the proof about the loop can rely on <code>f</code> working correctly. <a href="{{blob:CertiLean/EndToEnd/Closing/Closure/World.lean}}"><code>World.closuresRun</code></a> proves this for callbacks from a certified set of functions. The open step is to show that every callback the program can receive belongs to that set.</p>
 <p>There’s a similar issue with cached constants. Imagine multiplying by a constant that Lean computes once and saves. A proof that starts with the value already in memory tells us what happens on the second call. For the first call we also need to know that initialization finishes and stores the right value.</p>
-<p><a href="progress.html">Browse results for Lean {{block:lean}}</a> · <a href="never.html">Check exclusions</a> · <a href="{{blob:docs/COVERAGE.md}}">Reproduce the counts</a></p>
+<p><a href="progress.html">Browse results for Lean {{block:lean}}</a> · <a href="never.html">See what can never be proved</a> · <a href="{{blob:docs/COVERAGE.md}}">Reproduce the counts</a></p>
 <h2>What do we trust?</h2>
 <p>Lean’s kernel checks the proofs. The standard axiom audit permits <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The optional <a href="assembly.html#native"><code>+native</code> mode</a> also trusts one observed exit status.</p>
 <p>To apply these theorems to a build, we rely on the recorded compiler output, the text comparison, the lowering to Clight and our models of impure LCNF, Clight and the Lean runtime. We also rely on the stated contracts for external functions. The <a href="{{blob:docs/TRUST.md}}">trust inventory</a> explains each dependency.</p>

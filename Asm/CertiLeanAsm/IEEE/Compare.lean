@@ -21,8 +21,8 @@ At both widths and for every pair of bit patterns, CompCert4Lean's comparison of
   is Lean's comparison of our floats of them, mapped by `ofOrdering`.
 
 Each of the following theorems says that one of our floating-point operations is CompCert4Lean's, as
-`CertiLean.Cast` uses it. Each holds for every comparison and every pair of patterns (every pattern
-for the truth values), NaNs and signed zeros included, so for all programs:
+`CertiLeanAsm.Cast` uses it. Each holds for every comparison and every pair of patterns (every
+pattern for the truth values), NaNs and signed zeros included, so for all programs:
 * `floatCompare`, `singleCompare`: our six comparisons of doubles (singles) are CompCert4Lean's
   `cmp`;
 * `floatTruth`, `singleTruth`: our truth value of a double (single) is CompCert4Lean's test that it

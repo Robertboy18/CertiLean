@@ -762,7 +762,7 @@
    "line": 9,
    "statement": "Json.parse \"\\\"\\\\u7406\\\\u79d1\\\"\" == .ok \"理科\"",
    "expected": "impossible",
-   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+   "reason": "needs the JSON parser, whose loop `Lean.Json.Parser.anyCore` is a partial definition of which Lean states no equation"
   },
   {
    "id": "1985:10",
@@ -770,7 +770,7 @@
    "line": 10,
    "statement": "Json.parse \"\\\"\\\\u7406\\\\u79D1\\\"\" == .ok \"理科\"",
    "expected": "impossible",
-   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+   "reason": "needs the JSON parser, whose loop `Lean.Json.Parser.anyCore` is a partial definition of which Lean states no equation"
   },
   {
    "id": "1985:12",
@@ -778,7 +778,7 @@
    "line": 12,
    "statement": "Json.pretty \"\\x0b\" == \"\\\"\\\\u000b\\\"\"",
    "expected": "impossible",
-   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+   "reason": "needs the string that `Format.pretty` makes from the `Format` of `Lean.Json.render`, a partial definition of Lean/Data/Json/Printer.lean of which Lean states no equation"
   },
   {
    "id": "1985:13",
@@ -786,7 +786,7 @@
    "line": 13,
    "statement": "Json.pretty \"\\x1b\" == \"\\\"\\\\u001b\\\"\"",
    "expected": "impossible",
-   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+   "reason": "needs the string that `Format.pretty` makes from the `Format` of `Lean.Json.render`, a partial definition of Lean/Data/Json/Printer.lean of which Lean states no equation"
   },
   {
    "id": "1985:14",
@@ -794,7 +794,7 @@
    "line": 14,
    "statement": "Json.parse \"\\\"\\\\u000b\\\"\" == .ok \"\\x0b\"",
    "expected": "impossible",
-   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+   "reason": "needs the JSON parser, whose loop `Lean.Json.Parser.anyCore` is a partial definition of which Lean states no equation"
   },
   {
    "id": "1985:15",
@@ -802,7 +802,7 @@
    "line": 15,
    "statement": "Json.parse \"\\\"\\\\u001b\\\"\" == .ok \"\\x1b\"",
    "expected": "impossible",
-   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+   "reason": "needs the JSON parser, whose loop `Lean.Json.Parser.anyCore` is a partial definition of which Lean states no equation"
   },
   {
    "id": "1985:16",
@@ -810,7 +810,7 @@
    "line": 16,
    "statement": "Json.parse \"\\\"\\\\u000B\\\"\" == .ok \"\\x0b\"",
    "expected": "impossible",
-   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+   "reason": "needs the JSON parser, whose loop `Lean.Json.Parser.anyCore` is a partial definition of which Lean states no equation"
   },
   {
    "id": "1985:17",
@@ -818,7 +818,7 @@
    "line": 17,
    "statement": "Json.parse \"\\\"\\\\u001B\\\"\" == .ok \"\\x1b\"",
    "expected": "impossible",
-   "reason": "IMPOSSIBLE to verify in stock Lean: `Json.parse` runs the partial definition `Lean.Json.Parser.anyCore` and `Json.pretty` the partial definition `Std.Format.be`. A partial definition is an opaque constant without an unfolding equation, so no proof in stock Lean 4.37 determines its result."
+   "reason": "needs the JSON parser, whose loop `Lean.Json.Parser.anyCore` is a partial definition of which Lean states no equation"
   },
   {
    "id": "trivial_uint:18",

@@ -277,7 +277,7 @@ def routeFlagsWithRoots (lp64Compiled? : Option (Except Evaluation.Error Evaluat
   -- applications at the other positions are the counted route's.
   let applies := last? == some .applied
   let afterPaps := if applies then Counted.afterPaps else id
-  -- At the pass `Last.registry`, the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry
+  -- At the pass `Last.registry`, the `ofNat` and `ofInt` conversions of the registry
   -- (`Contract.callsRegistry`) make a module a candidate of the contract module route while that
   -- route is on and the call route at the dispatcher may not take the body: the call route may not
   -- take it (`candidate?`), or no lowered body calls a function with a node at the dispatcher

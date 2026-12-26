@@ -217,7 +217,7 @@ assembled program from the runtime header `header`
 (`ErasedLetProgramEnvironment.stringResolvedTarget`). The string globals come from
 `ErasedLetProgramEnvironment.literalStringGlobalAvailable`, and their addresses from
 `ErasedLetProgramEnvironment.literalStringAddressAvailable` at the initial memory of `FrameReady`,
-since every identifier of the final table is a resolved name `__stringlit_N`
+since every identifier of the final table is the resolved name of its literal
 (`ToClight.lowerTranslationUnit_stringNames`). `literalRefinement` states that every literal step
 of the primitive set is a step of the concrete literal relation. The call preserves every existing
 block, the assignment writes the destination local, whose block is not reserved, and the

@@ -357,10 +357,10 @@ theorem ThunksDefined.strings {program : CheckedProgram} :
   | ⟨identifier, fundef, named, member⟩ => ⟨.thunkGet, rfl, identifier, fundef, named, member⟩
 
 /-- The operations of the table whose calls write the count word of an element and so read the
-counts: `Array.getInternal` and `Array.uget`, which return their element with one more reference,
-and `Array.replicate`, which gives its element `n - 1` more references. -/
+counts: `Array.getInternal`, `Array.uget` and `Array.get!Internal`, which return their element with
+one more reference, and `Array.replicate`, which gives its element `n - 1` more references. -/
 def ownedOp : ArrayOp → Bool
-  | .getInternal | .uget | .replicate | .thunkGet => true
+  | .getInternal | .uget | .getBang | .replicate | .thunkGet => true
   | _ => false
 
 /-- The program defines a C function at the identifier of the C name of an owned operation of the

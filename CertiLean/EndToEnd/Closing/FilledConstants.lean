@@ -150,7 +150,9 @@ theorem of_constantCheck {input : Closing.Input} {members : List Closing.Input}
       obtain ⟨⟨size, readonly⟩, volatile⟩ := h
       obtain ⟨block, symbol, -, access⟩ := Global.initialMemory_validAccess_writable _ memory
         unit.pointer.2 v (OnceStatics.typeChunk unit.cell.2.1) size (by simp [Memory.aligned])
-        readonly volatile input.programCertificate.definitionNamesNodup (input.lowered_mem found)
+        readonly volatile input.programCertificate.definitionNamesNodup
+        (input.lowered_mem found (.inl (Global.isFinal_of_initDataListSize
+          (by rw [size]; cases OnceStatics.typeChunk unit.cell.2.1 <;> decide))))
         initialized
       exact ⟨block, symbol, .inr ⟨unit, listed, symbol⟩, typed.slotChunk_eq.symm ▸ access⟩
     · contradiction

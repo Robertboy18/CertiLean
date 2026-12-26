@@ -194,9 +194,9 @@ certilean_before_passes subNN
 #guard_msgs (drop warning, all) in
 certilean subNN
 example := (subNN.certified.refines :
-  EndToEnd.HeaderRouteModuleCallRefines
+  ∀ gives, EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 /-- `x + 1` when `a = b`, else `x`. -/
 def eqN (a b : Nat) (x : Int) : Int := if a = b then x + 1 else x

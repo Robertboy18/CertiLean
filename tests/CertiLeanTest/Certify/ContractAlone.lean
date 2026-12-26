@@ -317,9 +317,9 @@ certilean_before_passes ofNatAbs
 #guard_msgs (drop warning, all) in
 certilean ofNatAbs
 example := (ofNatAbs.certified.refines :
-  EndToEnd.HeaderRouteModuleCallRefines
+  ∀ gives, EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := false, scalars := false, arrays := false }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 /-- The classification of a number of fractional digits, as `Std.Time.Fraction.classify`: at
 `nat = 9` it releases `nat` and returns the ground static `some .nano`. -/
@@ -509,10 +509,10 @@ certilean_before_passes pairAbs
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean pairAbs
-example := fun value typed => (pairAbs.certified.refines value typed :
+example := fun gives value typed => (pairAbs.certified.refines gives value typed :
   EndToEnd.HeaderRouteTablesModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ true)
+    _ _ _ _ _ _ _ _ _ (.tables gives))
 
 /-- A format in parentheses at precedences at or above `max_prec`, as `Repr.addAppParen`: it reads
 three closed terms through their once cells and builds the group. -/
@@ -696,9 +696,9 @@ certilean_before_passes zoneLength
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean zoneLength
-example := fun value typed => (zoneLength.certified.refines value typed :
+example := fun gives value typed => (zoneLength.certified.refines gives value typed :
   EndToEnd.HeaderRouteTablesModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := true }
-    _ _ _ _ _ _ _ _ _ true)
+    _ _ _ _ _ _ _ _ _ (.tables gives))
 
 end CertiLean.Tactic.ContractAloneTests

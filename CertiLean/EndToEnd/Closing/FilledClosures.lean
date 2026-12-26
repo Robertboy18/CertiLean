@@ -46,7 +46,7 @@ def ReaderAtCodes.plain (base : MpzGhost → Runtime.Interface) (program : Check
     (members : List Closing.Input) (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (globals : GlobalInfo)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
-    (code : Code .impure) (externs smallTags scalars : Bool) : ReaderAtCodes :=
+    (code : Code .impure) (externs : Source.Model.Externs) (smallTags scalars : Bool) : ReaderAtCodes :=
   fun codes value reserved world state memory =>
     RunsAfterAt scalars codes globals base
       ((Source.Model.routePrims externs smallTags).withWarmCells
@@ -61,7 +61,7 @@ def ReaderAtCodes.applications (need : RouteConfig) (base : MpzGhost → Runtime
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (globals : GlobalInfo)
     (built : List Name) (P : List (Decl .impure)) (function : Clight.Function)
-    (declaration : Decl .impure) (code : Code .impure) (externs smallTags scalars : Bool) : ReaderAtCodes :=
+    (declaration : Decl .impure) (code : Code .impure) (externs : Source.Model.Externs) (smallTags scalars : Bool) : ReaderAtCodes :=
   fun codes value reserved world state memory =>
     ∀ warm : (Block → Prop) → BlockAllocation → Memory.State → Prop,
       WarmTransport warm → WarmMono warm →
@@ -94,7 +94,7 @@ def AfterCells.built (base : MpzGhost → Runtime.Interface) (program : CheckedP
     (members : List Closing.Input) (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (globals : GlobalInfo)
     (P : List (Decl .impure)) (function : Clight.Function) (declaration : Decl .impure)
-    (code : Code .impure) (externs smallTags scalars : Bool) : AfterCells :=
+    (code : Code .impure) (externs : Source.Model.Externs) (smallTags scalars : Bool) : AfterCells :=
   fun value reserved world state memory =>
     (scalars = true → ScalarHeapReady world state memory) ∧
       ∀ codes : Name → Value, CodePointers program context codes →
@@ -116,7 +116,7 @@ def AfterCells.closures (need : RouteConfig) (base : MpzGhost → Runtime.Interf
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (globals : GlobalInfo)
     (built : List Name) (P : List (Decl .impure)) (function : Clight.Function)
-    (declaration : Decl .impure) (code : Code .impure) (externs smallTags scalars : Bool) :
+    (declaration : Decl .impure) (code : Code .impure) (externs : Source.Model.Externs) (smallTags scalars : Bool) :
     AfterCells :=
   fun value reserved world state memory =>
     (scalars = true → ScalarHeapReady world state memory) ∧
@@ -129,7 +129,7 @@ variable {need : RouteConfig} {base : MpzGhost → Runtime.Interface} {program :
   {members : List Closing.Input} {pointers : List (Name × Clight.Ident)}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {globals : GlobalInfo}
   {built : List Name} {P : List (Decl .impure)} {function : Clight.Function}
-  {declaration : Decl .impure} {code : Code .impure} {externs smallTags scalars : Bool}
+  {declaration : Decl .impure} {code : Code .impure} {externs : Source.Model.Externs} {smallTags scalars : Bool}
 
 /-- **The claim of a module that builds closures and applies none holds after the initializers**:
 `RouteBuiltModuleCallRefines` at every value of the cells of their types gives `AfterCells.built`

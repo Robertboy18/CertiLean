@@ -42,6 +42,8 @@ theorem RouteTie.restrictTo {more need : RouteConfig} {code : Name → Value} {s
   stringAreas h s := tied.stringAreas (le.drops h) (le.stringWrites s)
   floatArrays h := tied.floatArrays (le.floats h)
   arrayWrites h := tied.arrayWrites (le.writes h)
+  externals h := tied.externals (le.handles h)
+  cellWrites h := tied.cellWrites (le.cells h)
 
 /-- The three optional storage families must also be available after startup. -/
 def RouteConfig.storesFor (more need : RouteConfig) : Bool :=
@@ -89,7 +91,8 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.TieHeld.forReaderAt
   obtain ⟨⟨hs, hf⟩, hb⟩ := (Bool.and_eq_true _ _).mp checked |>.imp (Bool.and_eq_true _ _).mp id
   exact ⟨held.relation, held.counts, held.tied.restrictTo
     ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun h => same.symm.trans h,
-      fun _ => rfl, fun _ => rfl, fun _ => rfl, enabled hs, enabled hf⟩ (enabled hb)⟩
+      fun _ => rfl, fun _ => rfl, fun _ => rfl, enabled hs, enabled hf, fun _ => rfl, fun _ => rfl⟩
+    (enabled hb)⟩
 
 /-- The same projection for the closure-free initial heap. -/
 theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.TieHeld.forReader
@@ -145,7 +148,7 @@ theorem RouteTablesModuleCallRefinesOver.atFilled {need : RouteConfig}
     {pointers : List (Name × Clight.Ident)}
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {P : List (Decl .impure)}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
-    {externs smallTags scalars : Bool}
+    {externs : Source.Model.Externs} {smallTags scalars : Bool}
     (refines : ∀ value : Name → SourceValue,
       (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) →
         RouteTablesModuleCallRefinesOver need base program ids members pointers cells

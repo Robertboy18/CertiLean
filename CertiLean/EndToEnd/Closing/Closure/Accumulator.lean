@@ -11,16 +11,14 @@ import CertiLean.Simulation.Concrete.Closure.ReturnLoop
 /-! # Wrappers around an accumulator loop
 
 `returnLoop_call` proves by induction on closed source calls that every closed call of the
-declaration of a `ReturnLoop` satisfies `ReturnLoop.Call`, given the loop effects, a
-`ReturnLoop.Path` through its body and self tail calls that restart with `HeapCountsFit` at the
-entry room. `CaseWrapperRefines.accumulator` uses it to discharge the return condition of
+declaration of a `ReturnLoop` satisfies `ReturnLoop.Call`, given the loop effects and a
+`ReturnLoop.Path` through its body. `CaseWrapperRefines.accumulator` uses it to discharge the return condition of
 `CaseWrapperRefines` for a wrapper with one scalar constructor before the call, which gives
 `AccumulatorWrapperRefines`: its premises are on the arguments, the forwarded values, the caller's
 state (`ArgumentsReady`, `CountsFit`, `ParametersSpines`) and a source run of the wrapper, and none
 is on the results of the forwarded call.
 `AccumulatorWrapperRefines.roots` moves that claim to reached heaps (`ClosureRootsRun`) when
-`1 + entry < 2 ^ 31`, and `Closing.SelfTailCallsFrom.dropBudget` lowers the restart room of a
-self tail call fact.
+`1 + entry < 2 ^ 31`.
 -/
 
 namespace CertiLean.EndToEnd

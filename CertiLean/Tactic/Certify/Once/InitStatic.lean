@@ -137,7 +137,8 @@ def Once.refinesStaticDoc (ns f c : Name) (names : List Name) : String :=
     that the initializer of the once cell of `{c}` reads are placed (`StaticValues.Placed`), with \
     that cell cold or warm (`EndToEnd.OnceCellsCallRefinesWarm`): at every map of names to source \
     values whose value at `{c}` is an object of its IR type, and every value of the statics that \
-    is a tagged scalar at each of them, the source runs of the initializer being those of the body \
+    is a tagged scalar at each of them, none of them having the name `{c}`, \
+    the source runs of the initializer being those of the body \
     of `{c}` over the stored values of the statics. From the read of `{ns ++ `refines_cold}` and \
     `{ns ++ `init}.*.certified.refines` (`StaticCallRefines`), by \
     `Closing.Input.CalleeEntryReady.onceObjectStaticCallRefines`, with `constructorsCheck` by the \
@@ -207,7 +208,7 @@ def Once.addObjectStaticClaim (configName : Name) (evaluation : Evaluation)
           return { heartbeats := kernel.heartbeats + claimKernel.heartbeats,
                    milliseconds := kernel.milliseconds + claimKernel.milliseconds }
   attemptOr attempt fun e => do
-    trace[CertiLean.kernel] "no {ns ++ `refines_static_closed}: {e.toMessageData}"
+    claimFails (ns ++ `refines_static_closed) e
     return {}
 
 end CertiLean.Tactic.Certify

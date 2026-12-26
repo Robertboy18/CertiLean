@@ -188,7 +188,7 @@ local macro "checkGroundRead " f:ident cells:term : command => do
   `(example := fun value typed => ($proof value typed :
     CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines
       { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-      _ _ _ $cells value _ _ _ _ false true))
+      _ _ _ $cells value _ _ _ _ .none true))
 
 checkGroundRead pickHello []
 checkGroundRead pickBig pickBig.certified.cells

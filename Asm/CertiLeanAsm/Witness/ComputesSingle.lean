@@ -10,7 +10,7 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # The assembly of calls that return `lean_box(0)` at a result type with one value
 
-`computes_witness` (`CertiLean.Entry`) takes the row `single` from a result type with one value
+`computes_witness` (`CertiLeanAsm.Entry`) takes the row `single` from a result type with one value
 (CertiLean's `singleValued?`: an inductive type with one constructor and no indices whose
 values are all equal, such as `Unit` or a structure without fields). It states `computes` only
 when certify states `f.certified.returnsValue` with the result scalar `.uint64 (taggedWord 0)`,

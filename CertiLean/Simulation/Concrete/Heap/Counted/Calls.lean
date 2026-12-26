@@ -428,7 +428,7 @@ include program runtime primitives projectionIds directContext lowered functionC
 /--
 **The counted call `let` of a callee with a signature (compiler IR → C refinement).**
 
-`countedCallLetRecursive` (`Heap/CallLet.lean`) for the `CallLet` `call` of a name that
+`countedCallLetRecursive` (`Heap/Call/Let.lean`) for the `CallLet` `call` of a name that
 `signatures` maps to `signature`, that is not a self tail call (`notTail`), with the generated
 function of the signature (`function_eq`), arguments whose locals have the parameter types
 (`parameterTypes`) and a result type that the `let` accepts (`resultTyped`), when the calls of

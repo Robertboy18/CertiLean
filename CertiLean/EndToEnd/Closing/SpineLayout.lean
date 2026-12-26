@@ -8,7 +8,7 @@ import CertiLean.Simulation.Concrete.Closure.SpineEntry
 
 The positions read by a recursive loop determine the paths to inspect.
 For a list traversal along field 1, field 0 can even contain a closure.
-`ArgumentTree.Spine` and `ArgumentTree.Spine.layout` are in Closing/ClosureRootsReached.lean, where
+`ArgumentTree.Spine` and `ArgumentTree.Spine.layout` are in Closing/Closure/RootsReached.lean, where
 the closure claims at laid-out arguments use them (`ParametersSpineTrees`).
 -/
 

@@ -38,8 +38,8 @@ scrutinees instead, for every program:
   keep `LayoutsHold`) and `LayoutsHold.ofLet` (the value of a `let` keeps it);
   `CasesFit.ofLayoutsWith` is it at the condition `untyped` (`LetsHold.of_forall`).
 * `closedCall_layoutsKept`: every closed call of a program whose bodies `layoutChecked` accepts
-  keeps the layouts. `exec_layoutsKeptWith`, `closedCall_layoutsKeptWith`: a run of a code, and
-  every closed call, at `layoutCheckedWith c`, at every condition `c`.
+  keeps the layouts. `closedCall_layoutsKeptWith`: every closed call, at `layoutCheckedWith c`, at
+  every condition `c`.
 * `OwningCall.closedJoinLayouts`: `OwningCall.closedJoinChecked` with the fit of the `cases` from
   `CasesFit.ofLayouts`, at the jump facts `TypedJump` and `LayoutsHold`, from the caller states
   of a condition `inv` of the function, the arguments and the caller state, when the binding of
@@ -76,9 +76,9 @@ scrutinees instead, for every program:
   of a result type returns a value with the layout of that type, when the bodies pass these
   checks at a condition `l` whose `let`s keep `LayoutsHold` at calls of `CallResultLayouts` (the
   motive `LayoutCall`); `closedCall_resultLayouts` is it at `letResultTyped`.
-  `exec_layoutsKeptLets` and `closedCall_layoutsKeptLets` are `exec_layoutsKeptWith` and
-  `closedCall_layoutsKeptWith` at `layoutCheckedLets`: `exec_keeps` and `closedCall_keeps` (module
-  `StepsKeep`) at `LayoutsKept`.
+  `exec_layoutsKeptLets` and `closedCall_layoutsKeptLets`: a run of a code, and every closed call,
+  at `layoutCheckedLets`: `exec_keeps` and `closedCall_keeps` (module `StepsKeep`) at
+  `LayoutsKept`.
 * `OwningCall.closedJoinCallLayouts`: `OwningCall.closedJoinLayouts` at the condition
   `FieldsObjects` and `CallLayouts`: the closed calls at arguments with the layouts of the types
   of the callee's parameters in the caller state, at every type, with no premise on the binding.
@@ -873,8 +873,11 @@ theorem LayoutsKept.bindParams {primitives : Primitives} {params : List (Param .
     LayoutsKept state bound :=
   LayoutsKept.stepsRel.bindParams hbind
 
-/-- `exec_layoutsKeptWith` at `layoutCheckedLets c l`: `exec_keeps` at `LayoutsKept`
-(`LayoutsKept.stepsRel`), where `osetsChecked` accepts every code at the condition true. -/
+/-- A run of a code that `layoutCheckedLets c l` accepts keeps the layouts, under primitives that
+keep them and calls `R` that keep them, in every join environment whose join points
+`funLayoutCheckedLets c l` accepts, for every condition `c` at the `cases` and `l` at the `let`s:
+`exec_keeps` at `LayoutsKept` (`LayoutsKept.stepsRel`), where `osetsChecked` accepts every code at
+the condition true. -/
 theorem exec_layoutsKeptLets {primitives : Primitives}
     {R : Source.CallRel (ghostRC (model primitives))} {c : FVarId → List (Alt .impure) → Bool}
     {l : LetDecl .impure → Bool} {types : List (FVarId × Name)}
@@ -889,25 +892,6 @@ theorem exec_layoutsKeptLets {primitives : Primitives}
     layoutCheckedLets c l types code = true → LayoutsKept state final :=
   fun hcode => exec_keeps LayoutsKept.stepsRel hprims hcall hexec
     (fun j decl hj => ⟨hjoins j decl hj, osetsChecked_true _⟩) hcode (osetsChecked_true code)
-
-/-- A run of a code that `layoutCheckedWith c` accepts keeps the layouts, under primitives that
-keep them and calls `R` that keep them, in every join environment whose join points
-`funLayoutCheckedWith c` accepts, for every condition `c` at the `cases`: the proof does not look
-at the condition. For every program and every such code. -/
-theorem exec_layoutsKeptWith {primitives : Primitives}
-    {R : Source.CallRel (ghostRC (model primitives))} {c : FVarId → List (Alt .impure) → Bool}
-    {types : List (FVarId × Name)} (hprims : primitives.KeepsLayouts)
-    (hcall : ∀ f vs (s s' : Runtime.State) v, R f vs s s' v → LayoutsKept s s')
-    {joins : JoinEnv} {code : Code .impure}
-    {state final : (Source.withCall (ghostRC (model primitives)) R).State}
-    {value : (Source.withCall (ghostRC (model primitives)) R).Value}
-    (hexec : Exec (Source.withCall (ghostRC (model primitives)) R) joins state code
-      (.returned value final))
-    (hjoins : ∀ j decl, joins j = some decl → funLayoutCheckedWith c types decl = true) :
-    layoutCheckedWith c types code = true → LayoutsKept state final :=
-  fun hcode => exec_layoutsKeptLets (l := fun d => untyped types d.fvarId) hprims hcall hexec
-    (fun j decl hj => funLayoutCheckedWith_lets decl (hjoins j decl hj))
-    (layoutCheckedWith_lets code hcode)
 
 /-- `closedCall_layoutsKept` when `layoutCheckedLets c l` accepts every body of `decls`, for every
 condition `c` at the `cases` and `l` at the `let`s, at every external call relation `prim` whose
@@ -947,7 +931,7 @@ theorem closedCall_layoutsKeptWith {primitives : Primitives} {decls : List (Decl
 /-- Every closed call of `decls` keeps the layouts, under primitives that keep them whose calls
 keep them, when `layoutChecked` accepts every body of `decls`: by the induction of
 `closedCall`, a body is entered and left with the heap of the call, and its run keeps the layouts
-(`exec_layoutsKeptWith`). For every program. -/
+(`exec_layoutsKeptLets`). For every program. -/
 theorem closedCall_layoutsKept {primitives : Primitives} {decls : List (Decl .impure)}
     {layouts : Name → Nat → Option CtorInfo} {types : List (FVarId × Name)}
     (hprims : primitives.KeepsLayouts)

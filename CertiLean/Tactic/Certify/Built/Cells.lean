@@ -1,9 +1,9 @@
 /-
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import CertiLean.EndToEnd.Closing.Route.OrderedBuilder
 import CertiLean.Tactic.Certify.Built.Graph
 import CertiLean.Tactic.Certify.Held.Reader
+import CertiLean.Tactic.Certify.Route.DecimalBuilder
 
 /-! # Caller graphs rooted at the result of initialization -/
 
@@ -100,7 +100,7 @@ def AfterCells.closureGraphs (need : RouteNeeds) (base : MpzGhost → Runtime.In
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) (codes : Name → Value)
     (globals : GlobalInfo) (built : List Name) (P : List (Decl .impure))
     (fn : Clight.Function) (decl : Decl .impure) (body : Code .impure)
-    (externs smallTags : Bool) : AfterCells :=
+    (externs : Source.Model.Externs) (smallTags : Bool) : AfterCells :=
   fun value reserved _ state _ =>
     let prims := (Source.Model.routePrims externs smallTags).withWarmCells
       (Closing.tablesStored pointers cells value)
@@ -125,46 +125,84 @@ variable {more need : RouteNeeds} {program : CheckedProgram} {codes : Name → V
 
 /-- Reuse the checked initialization run, keeping its final state and all the
 code pointers. No second evaluation or assumption on termination is needed. -/
+theorem BuilderEnd.onGraph {items : List Surface.ExternalItem} {plan : StaticPlan}
+    {names : List (Name × String)} {all : List Closing.Input} {units : List CellUnit}
+    {arities : CellUnit → GlobalInfo} {reserved : Block → Prop}
+    {available : List (Name × Clight.Ident)}
+    {filledCells : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    {called : Runtime.Interface → (Name → SourceValue) → Memory.State → Memory.State → Prop}
+    {scalars : Bool} {before after : AfterCells}
+    (within : members ⊆ all ∧ pointers ⊆ available ∧ cells ⊆ filledCells)
+    (step : (AfterCells.atCodes more codes program members pointers cells).Implies after)
+    (run : BuilderEnd base program items ids plan names all units codes arities reserved available
+      filledCells called cells scalars more before) :
+    BuilderEnd base program items ids plan names all units codes arities reserved available
+      filledCells called cells scalars more after := by
+  obtain ⟨memory, start, value, last, world, filled, fuel, initial, same, replay, calls, ready, warm,
+    scalar, typed, held, valid, _⟩ := run
+  exact ⟨memory, start, value, last, world, filled, fuel, initial, same, replay, calls, ready, warm,
+    scalar, typed, held, valid, step ⟨typed, TieHeld.heapHeld held valid,
+      warm.subset within.1 within.2.1 within.2.2⟩⟩
+
+/-- Extend the final heap of once initializers with caller graphs. -/
 theorem BuilderRuns.onGraph {items : List Surface.ExternalItem} {plan : StaticPlan}
     {names : List (Name × String)} {all : List Closing.Input} {units : List CellUnit}
     {inits : List (Name × Clight.Ident)} {arities : CellUnit → GlobalInfo} {scalars : Bool}
     {before : ReaderAtCodes} {after : AfterCells}
     (runs : BuilderRuns base program items ids plan names all units inits context arities
-      members pointers cells scalars more before)
-    (other : Name → Value)
+      members pointers cells scalars more before) (other : Name → Value)
     (step : (AfterCells.atCodes more (codePointerMap program context other) program members
       pointers cells).Implies after) :
     BuilderRun base program items ids plan names all units inits (codePointerMap program context other)
-      arities members pointers cells scalars more after := by
-  obtain ⟨within, memory, start, value, state, world, filled, initial, same, replay,
-    called, ready, warm, scalar, typed, held, valid, _⟩ := runs other
-  exact ⟨within, memory, start, value, state, world, filled, initial, same, replay, called, ready,
-    warm, scalar, typed, held, valid, step ⟨typed, TieHeld.heapHeld held valid,
-      warm.subset within.1 within.2.1 within.2.2⟩⟩
+      arities members pointers cells scalars more after :=
+  let ⟨within, run⟩ := runs other
+  ⟨within, run.onGraph within step⟩
+
+section Startup
+
+variable {items : List Surface.ExternalItem} {plan : StaticPlan}
+  {names : List (Name × String)} {all : List Closing.Input} {units : List CellUnit}
+  {inits : List (Name × Clight.Ident)} {arities : CellUnit → GlobalInfo} {order : InitializerOrder}
+  {scalars : Bool} {before : ReaderAtCodes} {after : AfterCells}
 
 /-- Extend the final heap of a mixed initializer order with caller graphs. Both
 the code pointers and the values placed by direct and once stores are preserved. -/
-theorem OrderedBuilderRuns.onGraph {items : List Surface.ExternalItem} {plan : StaticPlan}
-    {names : List (Name × String)} {all : List Closing.Input} {units : List CellUnit}
-    {inits : List (Name × Clight.Ident)} {order : InitializerOrder} {scalars : Bool}
-    {before : ReaderAtCodes} {after : AfterCells}
-    (runs : OrderedBuilderRuns base program items ids plan names all units inits context order
-      members pointers cells scalars more before)
-    (other : Name → Value)
+theorem StartupBuilderRuns.onGraph {calls : StartupCalls}
+    (runs : StartupBuilderRuns calls base program items ids plan names all units inits context
+      arities order members pointers cells scalars more before) (other : Name → Value)
+    (step : (AfterCells.atCodes more (codePointerMap program context other) program members
+      pointers cells).Implies after) :
+    StartupBuilderRun calls base program items ids plan names all units inits
+      (codePointerMap program context other) arities order members pointers cells scalars more after :=
+  let ⟨sequence, within, run⟩ := runs other
+  ⟨sequence, within, run.onGraph within step⟩
+
+/-- `StartupBuilderRuns.onGraph` where the runtime of the reader serves every call. -/
+theorem OrderedBuilderRuns.onGraph
+    (runs : OrderedBuilderRuns base program items ids plan names all units inits context arities order
+      members pointers cells scalars more before) (other : Name → Value)
     (step : (AfterCells.atCodes more (codePointerMap program context other) program members
       pointers cells).Implies after) :
     OrderedBuilderRun base program items ids plan names all units inits (codePointerMap program context other)
-      order members pointers cells scalars more after := by
-  obtain ⟨sequence, within, memory, start, value, state, world, filled, fuel, initial, same, replay,
-    called, ready, warm, scalar, typed, held, valid, _⟩ := runs other
-  exact ⟨sequence, within, memory, start, value, state, world, filled, fuel, initial, same, replay, called, ready,
-    warm, scalar, typed, held, valid, step ⟨typed, TieHeld.heapHeld held valid,
-      warm.subset within.1 within.2.1 within.2.2⟩⟩
+      arities order members pointers cells scalars more after :=
+  StartupBuilderRuns.onGraph runs other step
+
+/-- `StartupBuilderRuns.onGraph` where the first cell holds a decimal constant. -/
+theorem DecimalBuilderRuns.onGraph
+    (runs : DecimalBuilderRuns base program items ids plan names all units inits context arities order
+      members pointers cells scalars more before) (other : Name → Value)
+    (step : (AfterCells.atCodes more (codePointerMap program context other) program members
+      pointers cells).Implies after) :
+    DecimalBuilderRun base program items ids plan names all units inits (codePointerMap program context other)
+      arities order members pointers cells scalars more after :=
+  StartupBuilderRuns.onGraph runs other step
+
+end Startup
 
 /-- Applying closures keeps the caller obligation for each smaller nesting depth. -/
 theorem AfterCells.atCodes.closureGraphs
     {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)}
-    {externs smallTags : Bool}
+    {externs : Source.Model.Externs} {smallTags : Bool}
     (le : more.Extends need) (pointed : CodePointers program context codes)
     (runs : ∀ value : Name → SourceValue,
       (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) →
@@ -187,7 +225,7 @@ theorem AfterCells.builtMemory.closureGraphs {more : RouteNeeds} {need : RouteNe
     {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
     {globals : GlobalInfo} {built : List Name} {P : List (Decl .impure)}
     {fn : Clight.Function} {decl : Decl .impure} {body : Code .impure}
-    {externs smallTags : Bool} {codes : Name → Value}
+    {externs : Source.Model.Externs} {smallTags : Bool} {codes : Name → Value}
     (le : more.Extends need) (pointed : CodePointers program context codes)
     (runs : ∀ value : Name → SourceValue,
       (∀ cell ∈ cells, GeneratedValueType (value cell.1) cell.2.1) →
@@ -250,12 +288,13 @@ theorem FilledConstantRuns.mapFinal
       inits ownMembers ownPointers cells
         after := by mapFinal runs step
 
-/-- Preserve the initializer execution while changing its final postcondition. -/
-theorem OrderedRuns.mapFinal {order : InitializerOrder}
+/-- Preserve the initializer execution while changing its final postcondition, for every relation of the
+calls at startup. -/
+theorem StartupRuns.mapFinal {calls : StartupCalls} {order : InitializerOrder}
     (step : before.Implies after)
-    (runs : OrderedRuns base program projectionIds items plan names members units order
+    (runs : StartupRuns calls base program projectionIds items plan names members units order
       inits ownMembers ownPointers cells before) :
-    OrderedRuns base program projectionIds items plan names members units order
+    StartupRuns calls base program projectionIds items plan names members units order
       inits ownMembers ownPointers cells
         after := by
   obtain ⟨sequence, within, m, w, start, run⟩ := runs
@@ -264,6 +303,26 @@ theorem OrderedRuns.mapFinal {order : InitializerOrder}
   intro value state statics execution
   obtain ⟨world, last, called, ready, warm, held⟩ := run value state statics execution
   exact ⟨world, last, called, ready, warm, step held⟩
+
+/-- Preserve the initializer execution while changing its final postcondition. -/
+theorem OrderedRuns.mapFinal {order : InitializerOrder}
+    (step : before.Implies after)
+    (runs : OrderedRuns base program projectionIds items plan names members units order
+      inits ownMembers ownPointers cells before) :
+    OrderedRuns base program projectionIds items plan names members units order
+      inits ownMembers ownPointers cells
+        after :=
+  StartupRuns.mapFinal (calls := InitializerOrder.Called) step runs
+
+/-- Preserve the initializer execution while changing its final postcondition. -/
+theorem DecimalStarts.mapFinal {order : InitializerOrder}
+    (step : before.Implies after)
+    (runs : DecimalStarts base program projectionIds items plan names members units order
+      inits ownMembers ownPointers cells before) :
+    DecimalStarts base program projectionIds items plan names members units order
+      inits ownMembers ownPointers cells
+        after :=
+  StartupRuns.mapFinal (calls := DecimalCalls) step runs
 
 /-- Preserve the initializer execution while changing its final postcondition. -/
 theorem StaticConstantRuns.mapFinal

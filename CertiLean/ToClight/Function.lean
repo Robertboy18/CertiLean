@@ -252,27 +252,10 @@ theorem ofBitVecBodies_eq (items : List Surface.ExternalItem) :
   rw [ofBitVecBodies, ofBitVecSymbolBytes_eq]
   exact Utf8.selectByBytes_map (fun kind : EmitC.OfNatClight.Kind => kind.mkSymbol) _ _ _
 
-/-- Whether `lowerTranslationUnit` adds an internal `lean_dec` (`lean.h` line 750, which `lean.h`
-defines `static inline`) to the definitions of `items`: whether `ofBitVecBodies items`, whose
-bodies call it, is not empty, and neither the function definitions of `items` nor
-`headerFunctionNames` name `lean_dec`. -/
-def decBody (items : List Surface.ExternalItem) : Bool :=
-  !(ofBitVecBodies items).isEmpty &&
-    !@List.contains _ (@List.instBEq _ instBEqOfDecidableEq)
-      ((functionDefinitionNames items ++ headerFunctionNames).map Utf8.bytes) decNameBytes
-
-/-- `decBody` is the test of `ofBitVecBodies items` and of the name `lean_dec` by the strings (`decNameBytes_eq`,
-`Utf8.contains_map_bytes`). -/
-theorem decBody_eq (items : List Surface.ExternalItem) :
-    decBody items =
-      (!(ofBitVecBodies items).isEmpty &&
-        !(functionDefinitionNames items ++ headerFunctionNames).contains "lean_dec") := by
-  rw [decBody, decNameBytes_eq, Utf8.contains_map_bytes]
-
 /-- The C symbols of the definitions of `ofBitVecUnitDefinitions`: the symbols of
-`ofBitVecBodies items`, then `lean_dec` when `decBody items`. -/
+`ofBitVecBodies items`. -/
 def ofBitVecSymbols (items : List Surface.ExternalItem) : List String :=
-  (ofBitVecBodies items).map (·.mkSymbol) ++ if decBody items then ["lean_dec"] else []
+  (ofBitVecBodies items).map (·.mkSymbol)
 
 /--
 The kinds of `EmitC.OfNatClight.Kind.all` whose conversion (`lean_uint8_of_nat`,
@@ -728,27 +711,12 @@ def ofNatDefinitions (context : Context) (items : List Surface.ExternalItem) :
 
 /-- The definitions of the `ofBitVec` functions that `lowerTranslationUnit` adds to the
 definitions of `items`: the table body of each kind of `ofBitVecBodies items`
-(`EmitC.OfNatClight.ofBitVecDefinition`, `EmitC.UIntHeaderClight.headerDefinition`), then, when
-`decBody items`, the internal `lean_dec`: the Clight1 body
-`EmitC.GeneratedMain.DataRuntimeHeaderClight.decFunction` that the header of
-`Config.lp64InlineClosure` defines, over the identifiers of
-`EmitC.GeneratedMain.DataRuntimeHeaderClight.identifiers`, as `EmitC.OfNatClight.ofBitVecUnit`
-lists them for all five kinds. The bodies call the conversions of `ofNatBodies items`; the calls
-of `lean_is_scalar` go to the adapted `lean_is_scalar` (`ofNatIsScalarNames items`, or the
-comparison definitions), and `lean_dec` calls the external `lean_dec_ref` of the header. -/
+(`EmitC.OfNatClight.ofBitVecDefinition`, `EmitC.UIntHeaderClight.headerDefinition`). The bodies
+call the conversions of `ofNatBodies items` and the external `lean_dec` of the header. -/
 def ofBitVecUnitDefinitions (context : Context) (items : List Surface.ExternalItem) :
-    Result (List (Clight.Ident × Clight.GlobDef)) := do
-  let bodies ← (ofBitVecBodies items).mapM fun kind =>
+    Result (List (Clight.Ident × Clight.GlobDef)) :=
+  (ofBitVecBodies items).mapM fun kind =>
     EmitC.UIntHeaderClight.headerDefinition context (EmitC.OfNatClight.ofBitVecDefinition kind)
-  if decBody items then do
-    let inlineIds ← EmitC.GeneratedMain.InlineHeaderClight.identifiers context
-    let initializationIds ← EmitC.RuntimeHeaderClight.identifiers context
-    let ids ← EmitC.GeneratedMain.DataRuntimeHeaderClight.identifiers context inlineIds
-      initializationIds
-    pure (bodies ++ [(ids.release.dec, .function (.internal
-      (EmitC.GeneratedMain.DataRuntimeHeaderClight.decFunction ids.release)))])
-  else
-    pure bodies
 
 /-- The definitions of the `Int` functions of `intArithBodies items` that `lowerTranslationUnit`
 adds to the definitions of `items` (`EmitC.IntArithClight.definitionsIn` at the flags
@@ -1003,19 +971,9 @@ theorem exists_of_mem_ofBitVecUnitDefinitions {context : Context}
     {items : List Surface.ExternalItem} {definitions : List (Clight.Ident × Clight.GlobDef)}
     (built : ofBitVecUnitDefinitions context items = .ok definitions)
     {entry : Clight.Ident × Clight.GlobDef} (member : entry ∈ definitions) :
-    ∃ name function, entry = (name, .function function) := by
-  unfold ofBitVecUnitDefinitions at built
-  obtain ⟨bodies, bodiesBuilt, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
-  have body : ∀ entry ∈ bodies, ∃ name function, entry = (name, .function function) :=
-    forall_mem_of_mapM_eq_ok (fun {_ _} built => exists_of_headerDefinition_eq_ok built) bodiesBuilt
-  split at built
-  · obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
-    obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
-    obtain ⟨_, -, built⟩ := CertiLean.Tactic.LoweringCases.bind_ok.mp built
-    cases built
-    exact List.forall_mem_append.2 ⟨body, by simp⟩ _ member
-  · cases built
-    exact body entry member
+    ∃ name function, entry = (name, .function function) :=
+  forall_mem_of_mapM_eq_ok (fun {_ _} built => exists_of_headerDefinition_eq_ok built) built entry
+    member
 
 /-- Every definition of a successful `intArithDefinitions context items` is a function. -/
 theorem exists_of_mem_intArithDefinitions {context : Context} {items : List Surface.ExternalItem}

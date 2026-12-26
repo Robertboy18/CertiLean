@@ -244,8 +244,8 @@ example : ((groundTable emptySpan.certified.record.localDeclarations.toList).loo
 /-- A copy of `UInt16.modn`. -/
 protected def modn16 (a : UInt16) (n : Nat) : UInt16 := ⟨Fin.modn a.toFin n⟩
 
-/-- Its closure, as `instHModUInt16Nat`: the lowering of the function of the closure calls
-`UInt16.ofBitVec` and defines `lean_dec`, a declaration of the header. -/
+/-- Its closure, as `instHModUInt16Nat`: the function of the closure calls `UInt16.ofBitVec`, whose
+C function calls the external `lean_dec` of the header. -/
 @[instance_reducible] def instModn16 : HMod UInt16 Nat UInt16 := ⟨GroundHook.modn16⟩
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/

@@ -26,7 +26,7 @@ module holds definitions and transports only; no simulation of a counted call le
   `Source.closedCall_induction` runs under `Source.withCall (Runtime.model primitives) R`, which is
   `Runtime.model { primitives with call := R }` by definition).
 
-Proved elsewhere: the counted call-let step (`Heap/CallLet.lean`), the source bound behind
+Proved elsewhere: the counted call-let step (`Heap/Call/Let.lean`), the source bound behind
 `releases` for call-free callees (`Heap/CallFloor.lean`), and the counted simulation of
 `CountedCallRunReady` when the calls are `CountedCallRuns`, which the closed calls of call-free
 counted callees are (`Heap/CallRun.lean`). For a `CountedModule`, its `CountedCallRuns`

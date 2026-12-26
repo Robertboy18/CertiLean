@@ -9,7 +9,7 @@ import CertiLean.EndToEnd.Contract.TablesInitial
 /-!
 # The warm module route with ground statics, at the initial memory
 
-`Closing.WarmModuleCallRefinesAt` at the premise `Closing.TablesWarm` (Closing/WarmTables.lean)
+`Closing.WarmModuleCallRefinesAt` at the premise `Closing.TablesWarm` (Closing/Warm/Tables.lean)
 states the run of a member of a module that reads a table of ground statics and a table of once
 cells from every caller world where the statics are placed at the direct context of every member
 and the cells are warm. With no once cells, at the world of the initial memory whose objects are the

@@ -284,8 +284,7 @@ end ObjectBody
 
 /-- A function of the runtime library, at the name of its contract. -/
 def coldFunction (entry : Contract.Entry) : Clight.Ident × Clight.GlobDef :=
-  (cName entry.spec.name, .function
-    (RuntimeHeaderClight.externalFundef LP64ClightContext.context entry.spec))
+  (cName entry.spec.name, .function entry.fundef)
 
 /-- The value of a Boolean result. -/
 theorem related_bool (allocation : BlockAllocation) (b : Bool) :

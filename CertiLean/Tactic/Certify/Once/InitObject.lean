@@ -239,14 +239,14 @@ def Once.addObjectInitClaim (configName : Name) (evaluation : Evaluation)
           (`{scope ++ `certified ++ `init_refines}`): at every map of names to source values \
           whose value at `{c}` is an object of its IR type, `EndToEnd.OnceCellsCallRefines`."
       let initialKernel ← attemptOr (Once.addObjectInitialClaim ns f c) fun e => do
-        trace[CertiLean.kernel] "no {ns ++ `refines_initial_closed}: {e.toMessageData}"
+        claimFails (ns ++ `refines_initial_closed) e
         return {}
       return { heartbeats := kernel.heartbeats + claimKernel.heartbeats +
                  initialKernel.heartbeats,
                milliseconds := kernel.milliseconds + claimKernel.milliseconds +
                  initialKernel.milliseconds }
   attemptOr attempt fun e => do
-    trace[CertiLean.kernel] "no {ns ++ `refines_cold_closed}: {e.toMessageData}"
+    claimFails (ns ++ `refines_cold_closed) e
     return {}
 
 end CertiLean.Tactic.Certify

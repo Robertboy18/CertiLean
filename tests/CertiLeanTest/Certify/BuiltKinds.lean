@@ -3,7 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.Tactic.Certify.Built.ScalarArrays
+import CertiLean.Tactic.Certify.Built.Bytes
 import CertiLean.Tactic.Certify.Certify
 
 /-!
@@ -52,7 +52,7 @@ theorem exists_kinds (held : HeapHeld need code strings reserved allocation stat
       laterState.heap (state.next + 4) =
         some ⟨⟨.singleThreaded 1, 251, 0⟩, .thunk (some (.heap (state.next + 3))) none⟩ ∧
       laterState.heap (state.next + 5) =
-        some ⟨⟨.singleThreaded 1, 253, 0⟩, .ref (.heap (state.next + 4))⟩ ∧
+        some ⟨⟨.singleThreaded 1, 253, 0⟩, .ref (some (.heap (state.next + 4)))⟩ ∧
       laterState.heap (state.next + 6) =
         some ((arrayObject 3 [.heap (state.next + 5), .heap (state.next + 4), .tagged 7])
           |>.withReferences (.singleThreaded 2)) ∧
@@ -85,7 +85,7 @@ theorem exists_kinds (held : HeapHeld need code strings reserved allocation stat
       exact ⟨_, fourth.pointer (object := .initialClosure function 2 [.heap (state.next + 2)]) (by
         simp [State.allocate, State.allocateClosure, CertiLean.Runtime.Heap.insert])⟩)
   obtain ⟨_, -, sixth⟩ := fifth.exists_cell
-    (object := ⟨⟨.singleThreaded 1, 253, 0⟩, .ref (.heap (state.next + 4))⟩)
+    (object := ⟨⟨.singleThreaded 1, 253, 0⟩, .ref (some (.heap (state.next + 4)))⟩)
     ⟨Nat.one_pos, rfl, rfl, trivial⟩ rfl rfl
     (heap _ (by simp [CertiLean.Runtime.Value.IsObject])) (by
       intro child member
@@ -98,7 +98,7 @@ theorem exists_kinds (held : HeapHeld need code strings reserved allocation stat
     (by unfold Source.Model.CapacityFits; decide) (Nat.le_refl 3)
     (heap _ (by simp [CertiLean.Runtime.Value.IsObject]))
     (.cons (sixth.pointer
-        (object := ⟨⟨.singleThreaded 1, 253, 0⟩, .ref (.heap (state.next + 4))⟩) (by
+        (object := ⟨⟨.singleThreaded 1, 253, 0⟩, .ref (some (.heap (state.next + 4)))⟩) (by
           simp [State.allocate, State.allocateClosure, CertiLean.Runtime.Heap.insert]))
       (.cons (sixth.pointer
         (object := ⟨⟨.singleThreaded 1, 251, 0⟩, .thunk (some (.heap (state.next + 3))) none⟩) (by
@@ -117,5 +117,20 @@ theorem exists_kinds (held : HeapHeld need code strings reserved allocation stat
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms exists_kinds
+
+/-- A new object keeps the storage of the byte arrays (`ByteStorage`) when its own byte array, if it
+is one, has it. These are the instances of `ScalarFact.allocate` at `byteSpace_fact` and
+`byteOwner_fact`: nothing is asked of a scalar array of another width. -/
+example (before : ByteStorage allocation state memory)
+    (held : HeapHeld need code strings reserved allocation state memory)
+    {later : BlockAllocation} {laterMemory : Memory.State} {object : HeapObject}
+    (_after : HeapHeld need code strings reserved later (state.allocate object).1 laterMemory)
+    (ext : allocation.Extends later) (keep : memory.PreservesExistingBlocks laterMemory)
+    (fresh : ∀ n cap xs, object.payload = .scalarArray 1 n cap xs →
+      ByteSpace laterMemory (later.embedding state.next) cap ∧
+        ByteOwner laterMemory (later.embedding state.next) cap) :
+    ByteStorage later (state.allocate object).1 laterMemory :=
+  ⟨byteSpace_fact.allocate before.1 held ext keep fun n cap xs eq => (fresh n cap xs eq).1,
+    byteOwner_fact.allocate before.2 held ext keep fun n cap xs eq => (fresh n cap xs eq).2⟩
 
 end CertiLeanTest.Certify.BuiltKinds

@@ -202,6 +202,11 @@ error: certilean: S (selection): no fragment accepts the body of CertiLean.Tacti
   line: join point _jp.2 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes pickBig
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean pickBig
+example := (pickBig.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLean.Tactic.JoinContractTests

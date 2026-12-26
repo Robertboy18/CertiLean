@@ -473,7 +473,7 @@ three exact lowering fragments.
 
 The certificate in this module contains compiler computations only. Semantic
 execution and recursive-entry transport are layered on top in
-`CodeLowering`.
+`Simulation/Relation.lean`.
 -/
 
 namespace CertiLean.EmitC.Simulation

@@ -51,8 +51,8 @@ theorem ownedAddressCount_append
       simp [ownedAddressCount, ih, Nat.add_assoc]
 
 /-- The number of owning occurrences of `target` among the synchronous children of `object`
-(`Payload.synchronousChildren?`); zero for an object without them (promises, tasks, external objects and the
-invalid tags). -/
+(`Payload.synchronousChildren?`); zero for an object without them (promises, tasks, external objects of a class that
+is not plain and the invalid tags). -/
 def HeapObject.synchronousOwnedCount
     (object : HeapObject) (target : Address) : Nat :=
   match object.payload.synchronousChildren? with

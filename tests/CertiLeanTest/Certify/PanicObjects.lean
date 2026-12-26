@@ -91,11 +91,8 @@ theorem exists_message {need : RouteNeeds} {code : Name → Value} {strings : Pr
         live)
       (fun _ _ _ => nofun) (DecRef.CountAt.of_store stored) encodes
       (by rw [Memory.State.validAccess_store stored]; exact writable) fun _ _ =>
-      { released := fun _ => by
-          rcases kind with rfl | ⟨n, rfl⟩
-          · exact .inl rfl
-          · exact .inr (.inr ⟨n + 1, rfl,
-              .inr (.inr (.inr (.inl ⟨rfl, .string, .inl ⟨rfl, _, _, _, _, rfl⟩⟩)))⟩)
+      { released := fun _ =>
+          .of_cascades (.inr (.inr (.inr (.inl ⟨rfl, .string, .inl ⟨rfl, _, _, _, _, rfl⟩⟩))))
         stringCaps := fun _ _ => stringCaps_reads.count
           (fun _ _ _ _ payload => by cases payload; exact (StringArea.initial allocated holds).capacity)
           stored
@@ -103,11 +100,12 @@ theorem exists_message {need : RouteNeeds} {code : Name → Value} {strings : Pr
           (fun _ _ _ _ payload => by cases payload; exact StringArea.initial allocated holds)
           stored
         scalarHeaders := by
-          rintro _ _ (⟨rfl, -⟩ | ⟨-, _, _, _, _, same⟩) -
+          rintro _ _ (⟨rfl, -⟩ | ⟨-, _, _, _, _, same⟩ | ⟨-, _, _, same, _⟩) -
           · exact (SpecialHeader.iff_of_eq (kind := .string) bits
               (Memory.State.load_store_other_same_block stored (.inr (by decide)))
               (fun _ => Memory.State.rangePermission_store stored ..)
               (fun _ => loads _ _ (by decide)) nofun).mpr (.stringAllocation allocated)
+          · cases same
           · cases same
         others := fun _ _ _ => by
           obtain ⟨-, small, read⟩ := HeaderTagRelation.stringAllocation allocated
@@ -158,7 +156,7 @@ theorem exists_call (text : String)
     ∃ (code : Name → Value) (ghost : MpzGhost) (entry allocation laterAllocation : BlockAllocation)
       (state later : CertiLean.Runtime.State) (memory laterMemory : Memory.State) (x y : Value),
       TieReady dispatcherIds
-        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds) code True ghost.headed entry) allocation
         state memory ∧
       state.heap 0 = some (.initialString text) ∧
       state.heap 1 =
@@ -171,7 +169,7 @@ theorem exists_call (text : String)
         (CertiLean.Runtime.HeapObject.initialString text).withReferences ∧
       Contract.PanicReturns [x, y] memory x laterMemory ∧
       TieReady dispatcherIds
-        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry)
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds) code True ghost.headed entry)
         laterAllocation later laterMemory := by
   obtain ⟨start, literal, -⟩ :=
     CertiLean.Source.Claim.exists_literalStringArgumentMemory Memory.empty text
@@ -180,7 +178,7 @@ theorem exists_call (text : String)
   -- the default value and the message
   obtain ⟨_, _, -, kept, first⟩ := RouteTie.exists_string (projectionIds := dispatcherIds)
     framed.headed
-    (RouteTie.ready_empty (need := (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds))
+    (RouteTie.ready_empty (need := (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds))
       (code := fun _ => .pointer .one Offset.zero) (strings := True) start) literal fits
   obtain ⟨block, same, valid, read⟩ := literal
   obtain ⟨allocation, memory, ready⟩ := exists_message framed.headed first

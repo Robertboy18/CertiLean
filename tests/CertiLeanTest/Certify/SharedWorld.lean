@@ -4,12 +4,19 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Route.World
+import CertiLeanCertify.Main
 
-/-! # The counted claim for a second root of a shared world -/
+/-!
+# The counted claim for a second root of a shared world
+
+The last checks are on the report. The claim over the shared world stands when a limit stops the step
+that takes it to the memories of callers, and `notAdded` then names that step and not the shared world.
+The claim from the static objects of the module does not need that step.
+-/
 
 namespace CertiLeanTest.Certify.SharedWorld
 
-open Lean Elab Command CertiLean.Tactic.Certify
+open Lean Elab Command CertiLean.Tactic.Certify CertiLeanCertify
 
 def runFirst (f : Nat → Nat) (n : Nat) := f n
 def runSecond (g : Nat → Nat) (n : Nat) := g (g n)
@@ -60,5 +67,70 @@ run_cmd liftTermElabM do
     throwError "unexpected graph world claim"
 
 #assert_axioms runFirst.localWorld.graph_runs
+
+/-- The report of `f` after `withSharedClaims` on its claim `claim` over the shared world of the certificate
+`ns`, with `heartbeats` thousand heartbeats for each step (0 for no limit): whether its field
+`closureWorld` has the claim, the roles of the claims that it lists, and its steps `notAdded`, where the
+reason `heartbeats` stands for a limit. -/
+def reported (f ns claim : Name) (heartbeats : Nat) :
+    TermElabM (Bool × List String × List (String × String)) := do
+  let entry : Entry := {
+    name := f, externs := #[], others := #[]
+    verdict := .certified {
+      fragment := "contract", refines := claim.getPrefix ++ `refines, returns? := none
+      axioms := #[], kernelHeartbeats := #[], costs := #[] } }
+  let context : CertiLeanCertify.Context := {
+    fileName := "SharedWorld", fileMap := default, options := {}
+    maxHeartbeats := heartbeats * 1000 }
+  let entry ← withSharedClaims context (← getEnv) ns
+    { claim, world := ns ++ `world, functions := [f], adapted := false } entry
+  let world := ((entry.json false).getObjVal? "closureWorld").bind (·.getObjValAs? String "claim")
+  let failed := entry.notAdded.toList.map fun (step, reason) =>
+    (step, if (reason.splitOn "maximum number of heartbeats").length > 1 then "heartbeats" else reason)
+  return (world.toOption == some claim.toString, entry.listedPremises.toList.map (·.1), failed)
+
+/-- `runSecond` over the shared world of `runFirst`. -/
+def reportedSecond (heartbeats : Nat) : TermElabM (Bool × List String × List (String × String)) :=
+  let ns := ``runFirst ++ `certified
+  reported ``runSecond ns (ns ++ `callee ++ ``runSecond ++ `refines_world) heartbeats
+
+/-- info: (true, [], [("shared world over caller graphs or reached memories", "heartbeats")]) -/
+#guard_msgs in
+#eval reportedSecond 1
+
+/-- info: (true, ["closureWorldGraph"], []) -/
+#guard_msgs in
+#eval reportedSecond 0
+
+/-- Applies its closure to a string, which is a static object of the module. -/
+def runLabel (f : String → Nat) := f "label"
+
+run_cmd liftTermElabM do
+  let .ok _ ← (do
+      let (_, recording, _) ← prepareDeclaration ``runLabel none []
+      RouteWorld.certifyWorld ``runLabel recording []).run
+    | throwError "no world"
+
+/-- `runLabel` over the world of its module. -/
+def reportedLabel : TermElabM (Bool × List String × List (String × String)) :=
+  let ns := ``runLabel ++ `certified
+  reported ``runLabel ns (ns ++ `refines_world) 0
+
+/-- info: (true, ["closureWorldReached", "closureWorldStatic"], []) -/
+#guard_msgs in
+#eval reportedLabel
+
+-- With the theorem of the first step in the environment this step fails, and the second one still runs.
+run_cmd liftTermElabM do
+  let ns := ``runLabel ++ `certified
+  discard <| RouteWorld.sharedCaller ns (ns ++ `refines_world)
+
+/--
+info: (true, ["closureWorldStatic"],
+  [("shared world over caller graphs or reached memories",
+      "(kernel) constant has already been declared 'CertiLeanTest.Certify.SharedWorld.runLabel.certified.refines_world_program_runs'")])
+-/
+#guard_msgs in
+#eval reportedLabel
 
 end CertiLeanTest.Certify.SharedWorld

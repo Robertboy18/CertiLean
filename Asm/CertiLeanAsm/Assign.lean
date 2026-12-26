@@ -21,7 +21,7 @@ overlap conditions, which are ours through `zOfInt`), and a bitfield (`store_bit
 inserted word is ours by `bitfield_insert`). The direction is forward only: where our assignment
 fails, nothing is claimed.
 
-Function entry and the freeing of the locals are in `CertiLean.Assign.Entry`.
+Function entry and the freeing of the locals are in `CertiLeanAsm.Assign.Entry`.
 -/
 
 namespace CertiLean.Assign

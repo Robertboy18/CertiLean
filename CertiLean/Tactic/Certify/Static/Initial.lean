@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Closing.Static.Runs
+import CertiLean.Tactic.Certify.Answers
 import CertiLean.Tactic.Certify.Module
 import CertiLean.Tactic.Certify.RunCheck
 
@@ -133,6 +134,25 @@ def argumentNames (name : Name) : MetaM (Array Name) := do
   forallTelescope (← inferType (mkConst name)) fun binders _ =>
     binders.mapM fun binder => binder.fvarId!.getUserName
 
+/-- The arguments of `e`, an application of a constant, with the names of its binders. -/
+def namedArguments (e : Expr) : MetaM (List (Name × Expr)) := do
+  let some rule := e.getAppFn.constName? | throwError "expected the application of a constant"
+  return ((← argumentNames rule).zip e.getAppArgs).toList
+
+/-- `rule` at the arguments `chosen`, given by the names of its binders. -/
+def atNames (rule : Name) (chosen : List (Name × Expr)) : MetaM Expr := do
+  let arguments ← (← argumentNames rule).mapM fun name => do
+    let some argument := chosen.lookup name | throwError "no argument {name} of {rule}"
+    return argument
+  return mkAppN (mkConst rule) arguments
+
+/-- `rule` at the arguments `chosen`, given by the names of its binders, up to the last of these
+binders. The binders between them follow by unification. The ones after them stay, since a claim
+that `rule` proves can itself be a `∀`, for example over the code maps of a program. -/
+def atChosen (rule : Name) (chosen : List (Name × Expr)) : MetaM Expr := do
+  let arguments := (← argumentNames rule).map (List.lookup · chosen)
+  mkAppOptM rule (arguments.popWhile (·.isNone))
+
 /-- The argument named `name` of the claim `claim`, the application of a constant; none when it has
 no argument of this name. -/
 def argument? (claim : Expr) (name : Name) : MetaM (Option Expr) := do
@@ -141,10 +161,16 @@ def argument? (claim : Expr) (name : Name) : MetaM (Option Expr) := do
 /-- The checked plan at the actual values of its closed terms. Both the reached claim and
 the caller graph claim use these arguments. -/
 structure Applied where
+  /-- The statement of the module claim at the values of the plan. -/
   claim : Expr
+  /-- The arguments of the rules for this claim, by their names. -/
   arguments : List (Name × Expr)
+  /-- The values of the closed terms and the proof of their types: the first arguments of each claim of the
+  module after the relation of answers, which `Answers.constE` gives. -/
   binders : Array Expr
+  /-- The table of the C names. -/
   context : Expr
+  /-- The check of the C names of the plan. -/
   named : Expr
 
 /-- Items of the translation unit whose static objects the plan describes. -/
@@ -161,11 +187,12 @@ def applied (ns : Name) (inputE : Expr) (statics : Array (Name × String)) :
   let namesE := toExpr statics.toList
   let valueE := mkApp3 (mkConst ``StaticPlan.value) planE itemsE namesE
   -- The claim at the values of the plan. There is no once cell, so nothing is asked of its values.
-  let refines := mkConst (ns ++ `refines)
+  let refines ← Answers.constE (ns ++ `refines)
   let .forallE _ typedType _ _ ← Meta.instantiateForall (← inferType refines) #[valueE]
     | throwError "the claim has no premise on the values of the once cells"
-  let refinesE := mkApp2 refines valueE
-    (← Module.forallMem typedType.bindingDomain! (← Module.memPredicate typedType) [])
+  let binders := #[valueE,
+    ← Module.forallMem typedType.bindingDomain! (← Module.memPredicate typedType) []]
+  let refinesE := mkAppN refines binders
   let claim ← instantiateMVars (← inferType refinesE)
   let (some pointersE, some membersE) := (← argument? claim `pointers, ← argument? claim `members)
     | throwError "the claim has no closed terms{indentExpr claim}"
@@ -186,7 +213,7 @@ def applied (ns : Name) (inputE : Expr) (statics : Array (Name × String)) :
       (`reads, ← checked (mkApp3 (mkConst ``StaticPlan.readsCheck) planE itemsE namesE)),
       (`objects, ← checked (mkApp2 (mkConst ``Closing.Input.tableObjectsCheck) membersE pointersE)),
       (`refines, refinesE)]
-  return ⟨claim, chosen, refinesE.getAppArgs, contextE, named⟩
+  return ⟨claim, chosen, binders, contextE, named⟩
 
 /-- The claim `ns.refines_initial_statics` of a function whose module reads the closed terms
 `statics`, each with its C name, and no once cell: from the initial memory of the program and every
@@ -209,9 +236,7 @@ def add (hooks : Module.Hooks) (evaluation : Evaluation) (recording : Recording)
       source addresses: {positions.length} of them, by their positions among the items of the file."
   let { claim, arguments := chosen, .. } ← applied ns inputE statics
   -- The theorem of this form of the claim, whose last argument is the claim.
-  let theoremName := claim.getAppFn.constName! ++ `staticRuns
-  let arguments := (← argumentNames theoremName).toList.takeWhile (· != `refines) ++ [`refines]
-  let proof ← mkAppOptM theoremName (arguments.map (List.lookup · chosen)).toArray
+  let proof ← atChosen (claim.getAppFn.constName! ++ `staticRuns) chosen
   discard <| hooks.addTheorem (ns ++ `refines_initial_statics)
     (← instantiateMVars (← inferType proof)) proof
     s!"The claim `{ns ++ `refines}` from the initial memory of the program, where the closed terms \

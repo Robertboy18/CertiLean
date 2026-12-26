@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EndToEnd.Contains
 import CertiLean.EndToEnd.Evaluation.Globals
 import CertiLean.EndToEnd.DefinedHeader.Transport
 import CertiLean.EndToEnd.Fragment
+import CertiLean.EndToEnd.InitialMemory
 import CertiLean.EndToEnd.ParameterEntry
 import CertiLean.Simulation.Concrete.Root.Section
 
@@ -64,6 +66,84 @@ def definableHeaderNames : List String :=
   ["lean_dec"]
 
 /--
+The header of the C file of an evaluation: the header of `Config.lp64WithFacts inlineClosure`
+without the external declarations that the lowered definitions define when `filtered`, the header
+itself otherwise.
+-/
+noncomputable def fileHeader (evaluation : Evaluation) (inlineClosure filtered : Bool) :
+    Program.HeaderBoundary :=
+  bif filtered then
+    (Config.lp64WithFacts inlineClosure).header.withoutDefined evaluation.lowered.definitions
+  else (Config.lp64WithFacts inlineClosure).header
+
+/-- `fileHeader` is the filtered header in both cases, when an unfiltered header is its own
+filtered header (`kept`). -/
+theorem fileHeader_eq {evaluation : Evaluation} {inlineClosure filtered : Bool}
+    (kept : filtered = false →
+      (Config.lp64WithFacts inlineClosure).header.withoutDefined evaluation.lowered.definitions =
+        (Config.lp64WithFacts inlineClosure).header) :
+    (Config.lp64WithFacts inlineClosure).header.withoutDefined evaluation.lowered.definitions =
+      fileHeader evaluation inlineClosure filtered := by
+  unfold fileHeader
+  cases filtered with
+  | false => exact kept rfl
+  | true => rfl
+
+/-- **The C file of an evaluation**, assembled with the CompCert helpers and its header
+(`fileHeader`). -/
+noncomputable def file (evaluation : Evaluation) (inlineClosure filtered : Bool) :
+    Clight.ProgramInput :=
+  Program.assembled (Config.lp64WithFacts inlineClosure).helpers
+    (fileHeader evaluation inlineClosure filtered) evaluation.lowered
+    (Evaluation.Valid.strings evaluation) Config.lp64.main
+
+/-- The C file of an evaluation whose checks hold contains itself: its names are distinct. -/
+theorem file_contains_self {recording : Recording} {evaluation : Evaluation}
+    {inlineClosure filtered : Bool}
+    (valid : evaluation.Valid (Config.lp64With inlineClosure) recording)
+    (checks : evaluation.DefinedChecks (Config.lp64WithFacts inlineClosure) recording)
+    (kept : filtered = false →
+      (Config.lp64WithFacts inlineClosure).header.withoutDefined evaluation.lowered.definitions =
+        (Config.lp64WithFacts inlineClosure).header) :
+    (file evaluation inlineClosure filtered).Contains (file evaluation inlineClosure filtered) :=
+  .refl (valid.definedCertificate (Config.lp64WithFacts inlineClosure) checks
+    (fileHeader_eq kept)).definitionNamesNodup
+
+/-- **The C file of an evaluation whose checks hold has an initial memory**: by
+`Config.lp64WithFacts_initialMemory_exists` when it is not `filtered`, and otherwise (at the
+Clight1 header, `clight1`) as every definition of its header is one of the header of
+`Config.lp64WithFacts`, which is initializer-ready (`Clight1.RuntimeHeader.build_initializersReady`). -/
+theorem file_initialMemory_exists {recording : Recording} {evaluation : Evaluation}
+    {inlineClosure filtered : Bool}
+    (valid : evaluation.Valid (Config.lp64With inlineClosure) recording)
+    (checks : evaluation.DefinedChecks (Config.lp64WithFacts inlineClosure) recording)
+    (kept : filtered = false →
+      (Config.lp64WithFacts inlineClosure).header.withoutDefined evaluation.lowered.definitions =
+        (Config.lp64WithFacts inlineClosure).header)
+    (clight1 : filtered = true → inlineClosure = false) :
+    ∃ memory, Global.initialMemory (file evaluation inlineClosure filtered) = some memory := by
+  cases filtered with
+  | false =>
+      exact Config.lp64WithFacts_initialMemory_exists inlineClosure
+        (valid.definedCertificate (Config.lp64WithFacts inlineClosure) checks (kept rfl))
+  | true =>
+      have built : Clight1.RuntimeHeader.build LP64ClightContext.context [] =
+          .ok (Config.lp64WithFacts inlineClosure).header := by
+        rw [clight1 rfl]
+        exact (Config.lp64WithFacts false).header_eq
+      have certificate := valid.definedCertificate (Config.lp64WithFacts inlineClosure) checks
+        (fileHeader_eq (filtered := true) nofun)
+      exact Global.initialMemory_exists _ <|
+        Global.assemble_initialMemoryReady_of_context LP64ClightContext.context _
+          _ evaluation.lowered (Evaluation.Valid.strings evaluation) Config.lp64.main _
+          valid.stages.lower_eq
+          (fun entry member => Clight1.RuntimeHeader.build_initializersReady _ _ _ _ built entry
+            (List.mem_filter.mp member).1)
+          Global.lp64ClightContext_initializersAligned
+          (valid.definedCertificate (Config.lp64WithFacts inlineClosure) checks
+            (fileHeader_eq (filtered := true) nofun)).assemble_eq
+
+/--
 One emitted function of a checked run of the pipeline: the recording
 `recording`, the evaluation `evaluation` of the pipeline on it under
 `Config.lp64With inlineClosure`, the facts of every stage of that evaluation,
@@ -74,6 +154,12 @@ program (`Input.header`: that filtered header when `filtered`, the header itself
 `kept` says is the filtered header; a `filtered` input is evaluated with the Clight1 header,
 `clight1`), the check `definable` that the lowered definitions define no header declaration outside
 `definableHeaderNames`, and the position `index` of the function in `evaluation.definitions`.
+
+The input also has the program that the function runs in: `whole`, a program that contains the
+assembled C file (`contains`) and has an initial memory (`starts`; CompCert gives no execution to a
+program without one). The constructors take the C file itself. `Input.within` puts an input into
+any other such program, so that a theorem about every input holds in every program that contains
+the C file.
 
 The input of an evaluation whose `Evaluation.Checks` hold (`Input.ofChecks`) is not `filtered`:
 its header is the header of `Config.lp64WithFacts inlineClosure` itself, by definition.
@@ -94,14 +180,17 @@ structure Input where
       evaluation.lowered.definitions definableHeaderNames = true
   index : Nat
   index_lt : index < evaluation.definitions.length
+  whole : Clight.ProgramInput
+  contains : whole.Contains (file evaluation inlineClosure filtered)
+  starts : ∃ memory, Global.initialMemory whole = some memory
 
 /--
 The input of the function at `index` of an evaluation whose `Evaluation.Checks` hold against the
 header of `Config.lp64WithFacts inlineClosure`: it is not `filtered`, so its header is that header,
 its own filtered header (`Evaluation.Checks.withoutDefined_eq`), and its lowered definitions define
-no header declaration (`Evaluation.Checks.definesOnly`).
+no header declaration (`Evaluation.Checks.definesOnly`). Its program is the C file.
 -/
-def Input.ofChecks (recording : Recording) (evaluation : Evaluation) (inlineClosure : Bool)
+noncomputable def Input.ofChecks (recording : Recording) (evaluation : Evaluation) (inlineClosure : Bool)
     (valid : evaluation.Valid (Config.lp64With inlineClosure) recording)
     (checks : evaluation.Checks (Config.lp64WithFacts inlineClosure) recording) (index : Nat)
     (index_lt : index < evaluation.definitions.length) : Input where
@@ -116,6 +205,10 @@ def Input.ofChecks (recording : Recording) (evaluation : Evaluation) (inlineClos
   definable := checks.definesOnly _ _
   index := index
   index_lt := index_lt
+  whole := file evaluation inlineClosure false
+  contains := file_contains_self valid checks.defined fun _ => checks.withoutDefined_eq
+  starts := file_initialMemory_exists valid checks.defined (fun _ => checks.withoutDefined_eq)
+    Bool.noConfusion
 
 /-- Two lists related elementwise have the same length. -/
 theorem forall₂_length {α β : Type _} {R : α → β → Prop} :
@@ -197,26 +290,20 @@ without the external declarations that the lowered definitions define when `inpu
 header itself otherwise.
 -/
 noncomputable def header : Program.HeaderBoundary :=
-  bif input.filtered then
-    (Config.lp64WithFacts input.inlineClosure).header.withoutDefined
-      input.evaluation.lowered.definitions
-  else (Config.lp64WithFacts input.inlineClosure).header
+  fileHeader input.evaluation input.inlineClosure input.filtered
 
 /-- The header of the input is the filtered header of `Config.lp64WithFacts input.inlineClosure`. -/
 theorem header_eq :
     (Config.lp64WithFacts input.inlineClosure).header.withoutDefined
         input.evaluation.lowered.definitions =
-      input.header := by
-  unfold header
-  cases filtered : input.filtered with
-  | false => exact input.kept filtered
-  | true => rfl
+      input.header :=
+  fileHeader_eq input.kept
 
 /-- The header of an input that is not `filtered` is the header of
 `Config.lp64WithFacts input.inlineClosure`. -/
 theorem header_of_unfiltered (unfiltered : input.filtered = false) :
     input.header = (Config.lp64WithFacts input.inlineClosure).header := by
-  unfold header
+  unfold header fileHeader
   rw [unfiltered]
   rfl
 
@@ -248,28 +335,56 @@ theorem mem_of_mem_header {entry : Clight.Ident × Clight.GlobDef}
   rw [← input.header_eq] at member
   exact (List.mem_filter.mp member).1
 
+/-- The assembled C file of the input (`file`), a part of its program. -/
+noncomputable def file : Clight.ProgramInput :=
+  Closing.file input.evaluation input.inlineClosure input.filtered
+
+/-- **The input in another program** `whole` that contains the program of the input and has an
+initial memory. The function, its declaration, its body and the C file are the same. -/
+def within (whole : Clight.ProgramInput) (contains : whole.Contains input.whole)
+    (starts : ∃ memory, Global.initialMemory whole = some memory) : Input :=
+  { input with whole := whole, contains := contains.trans input.contains, starts := starts }
+
 /--
 The complete-program certificate of the C file of the recording against `input.header`
-(`Evaluation.Valid.definedCertificate`): its program is `Program.assembled` of the helpers,
-`input.header` and the lowered definitions.
+(`Evaluation.Valid.definedCertificate`) in the program of the input: its file is
+`Program.assembled` of the helpers, `input.header` and the lowered definitions.
 -/
 noncomputable def programCertificate :
     Program.Certificate input.recording.moduleName input.recording.declarationNames
       (input.evaluation.output input.recording) input.resolved input.runtime
       LP64ClightContext.context input.header Config.lp64.main :=
-  input.valid.definedCertificate (Config.lp64WithFacts input.inlineClosure) input.checks
-    input.header_eq
+  { input.valid.definedCertificate (Config.lp64WithFacts input.inlineClosure) input.checks
+      input.header_eq with
+    program := input.whole
+    own := Program.isModuleInitializer
+    ordinary := Program.isModuleInitializer_eq_false
+    links := input.contains.toLinksInto
+    keepsHeader := fun _ member => input.contains.runtime _
+      (List.mem_append_left _ (List.mem_append_right _ member))
+      (.header input.inlineClosure (input.mem_of_mem_header member)) }
 
-/-- The assembled program with the checked composite environment of the header. -/
-noncomputable def program : CheckedProgram :=
-  input.valid.definedProgram (Config.lp64WithFacts input.inlineClosure) input.checks
-    input.header_eq
+/-- The program of the input with the checked composite environment of the header. -/
+noncomputable def program : CheckedProgram where
+  input := input.whole
+  composites := (Config.lp64WithFacts input.inlineClosure).composites
+  compositeCheck := by
+    show buildCompositeEnvironment input.programCertificate.program.compositeTypes = _
+    rw [input.programCertificate.compositeTypes_eq, ← input.header_eq]
+    exact (Config.lp64WithFacts input.inlineClosure).composites_eq
 
-/-- Every lowered definition of the evaluation is a definition of `input.program`. -/
+/-- The program of an input has an initial memory. -/
+theorem initialMemory_exists :
+    ∃ memory, Global.initialMemory input.program.input = some memory :=
+  input.starts
+
+/-- Every lowered definition of the evaluation that is neither the declaration of a function or
+constant of another file nor the initializer of the module (`Kept`) is a definition of
+`input.program`. -/
 theorem mem_program {definition : Clight.Ident × Clight.GlobDef}
-    (member : definition ∈ input.evaluation.lowered.definitions) :
+    (member : definition ∈ input.evaluation.lowered.definitions) (kept : Kept definition) :
     definition ∈ input.program.input.definitions :=
-  Program.mem_assembled_of_mem_lowered member
+  input.contains.mem (Program.mem_assembled_of_mem_lowered member) kept
 
 /-- The selected declaration is one of the internalized declarations of the resolved section. -/
 theorem declaration_mem :
@@ -288,15 +403,21 @@ theorem lowered_eq :
       .ok input.lowered :=
   (input.valid.stages.definitions_emitted _ (List.getElem_mem input.index_lt)).2.2
 
-/-- An internal function of the lowered file at `identifier` is a definition of the program, for
-example a function of `lean.h` whose body the lowered file takes from
+/-- The function of an input does not initialize a module: no emitted function does
+(`not_initializesModule`). -/
+theorem function_ordinary : Program.isModuleInitializer input.function = false :=
+  Program.isModuleInitializer_eq_false (not_initializesModule input.definition_eq) input.lowered_eq
+
+/-- An internal function of the lowered file at `identifier` that initializes no module is a
+definition of the program, for example a function of `lean.h` whose body the lowered file takes from
 `UIntHeaderClight.definitions` (`ToClight.headerBodies`). -/
 theorem lowered_function_mem {identifier : Clight.Ident} {function : Clight.Function}
     (lookup :
       input.evaluation.lowered.definitions.lookup identifier =
-        some (.function (.internal function))) :
+        some (.function (.internal function)))
+    (ordinary : Program.isModuleInitializer function = false) :
     (identifier, .function (.internal function)) ∈ input.program.input.definitions :=
-  input.mem_program (mem_of_lookup lookup)
+  input.mem_program (mem_of_lookup lookup) (.internal ordinary)
 
 /-- The lowered file defines `input.identifier` as the function when it is found there. -/
 theorem function_mem
@@ -305,7 +426,7 @@ theorem function_mem
         some (.function (.internal input.function))) :
     (input.identifier, .function (.internal input.function)) ∈
       input.program.input.definitions :=
-  input.lowered_function_mem lookup
+  input.lowered_function_mem lookup input.function_ordinary
 
 /-! ## The check -/
 
@@ -540,6 +661,9 @@ def withEvaluation (evaluation : Evaluation) (evaluation_eq : input.evaluation =
   definable := evaluation_eq ▸ input.definable
   index := input.index
   index_lt := evaluation_eq ▸ input.index_lt
+  whole := input.whole
+  contains := evaluation_eq ▸ input.contains
+  starts := input.starts
 
 /-- The input with an evaluation equal to its own is `input`. -/
 theorem withEvaluation_eq (evaluation : Evaluation)

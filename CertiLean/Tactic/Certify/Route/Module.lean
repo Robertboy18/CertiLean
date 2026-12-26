@@ -66,10 +66,11 @@ Let `warm` be a premise on the reserved blocks, the world and the memory of a ca
 later worlds and to more reserved blocks (`transport`, `mono`), places the statics (in `callees`)
 and fills the cells (`cellsWarm`), both with the values `values`, of the types of the cells
 (`valueTyped`). Let `calls` be a table of calls within `primitives` with the calls of all tables of
-standard externs (`within`) that keeps counted objects counted and constructors constructors
+standard externs (`within`), where the foreign calls have the answers `gives`, that keeps counted objects counted and constructors constructors
 (`keepsInPlace`), whose calls of a name with a function are calls of the source primitives (`prims`)
 and of `primitives` (`rows`), which refine under `WithCounts 0 good` (`primitiveRuns`), whose calls
-of the tables refine (`tables`), and whose calls of the name of a static or a cell return its value
+of the tables refine in the functions over the function table of the C file (`tables`), and whose
+calls of the name of a static or a cell return its value
 and keep the state (`staticReads`, `cellReads`); no declaration of `P` has such a name
 (`undeclared`).
 
@@ -79,7 +80,7 @@ of `P` over `calls` with the partial applications at the arities `globals` (`clo
 from the arguments of the parameters that are not void. There is no premise on the arguments but
 their types, and none on `globals`: a body may partially apply functions that `P` does not
 declare. -/
-theorem RouteBodyReady.moduleCallRunOnWith
+theorem RouteBodyReady.moduleCallRunOnWith {gives : Source.Model.ForeignAnswers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop} {codes : Name → Value}
     {drops tags scalars closures : Bool} (keeps : KeepsRouteStep scalars projectionIds codes good)
     (released :
@@ -141,8 +142,8 @@ theorem RouteBodyReady.moduleCallRunOnWith
       CertiLean.Runtime.State → CertiLean.Runtime.Value → Prop}
     (within :
       ∀ name arguments state finalState result, calls name arguments state finalState result →
-        (primitives.withPartialApply globals).withTables.call name arguments state finalState
-          result)
+        ((primitives.withPartialApply globals).withTables gives).call name arguments state
+          finalState result)
     (keepsInPlace :
       CertiLean.Runtime.Primitives.KeepsInPlace
         { primitives.withPartialApply globals with call := calls })
@@ -163,8 +164,9 @@ theorem RouteBodyReady.moduleCallRunOnWith
           Source.closedCall
             (rt := CertiLean.Runtime.model (primitives.withPartialApply globals))
             P calls Source.Model.enter Source.Model.leave name arguments state finalState result) →
-        ∀ directContext caller,
-          TablesRefineAt (WithCounts 0 good) program runtime projectionIds P
+        ∀ (directContext : Direct.Context) caller,
+          directContext.functionInfo = (resolved.context runtimeBoundary).functionInfo →
+          TablesRefineAt gives (WithCounts 0 good) program runtime projectionIds P
             (primitives.withPartialApply globals) directContext caller R excluded)
     (staticReads :
       ∀ entry ∈ pointers, ∀ {arguments state finalState result},
@@ -264,7 +266,7 @@ theorem RouteBodyReady.moduleCallRunOnWith
             (rootAllocation : BlockAllocation),
             warm reserved rootAllocation rootMemory →
             (∀ block, reserved block → rootMemory.validBlock block) →
-            CountedRun certified program runtime projectionIds P
+            CountedRun gives certified program runtime projectionIds P
               (primitives.withPartialApply globals) functions callee R good
               (fun _ _ _ => True)
               (RootFrame.WarmWithin warm reserved rootMemory callee.declaration.type targetLocals
@@ -273,6 +275,8 @@ theorem RouteBodyReady.moduleCallRunOnWith
               rootAllocation values values excluded := by
     intro R closedR runs callee baseContext_eq placed reserved rootMemory targetLocals
       rootAllocation rootWarm valid
+    have tables := tables R closedR callee.directContext callee.lowered.function
+      (by rw [callee.context_eq, baseContext_eq])
     have entries :
         CallsRefineWith
           (fun name function resultTyped arguments state finalState result =>
@@ -317,10 +321,10 @@ theorem RouteBodyReady.moduleCallRunOnWith
         keepsIncrement := keeps.increment
         keepsPreserve := keeps.preserveTarget
         refined := CallsRefineOn.ofEntries length entries
-        arrays := (tables R closedR _ _).arrays
-        nats := (tables R closedR _ _).nats
-        exacts := (tables R closedR _ _).exacts
-        runtimeCalls := (tables R closedR _ _).runtimeCalls
+        arrays := tables.arrays
+        nats := tables.nats
+        exacts := tables.exacts
+        runtimeCalls := tables.runtimeCalls
         rows := fun _ _ _ _ _ _ lookup outside called =>
           Or.inl (rows lookup (Source.prim_of_closedCall_outside outside
             (closedR _ _ _ _ _ called)))

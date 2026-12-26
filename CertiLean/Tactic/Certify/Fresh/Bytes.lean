@@ -189,7 +189,7 @@ open Lean Lean.Compiler.LCNF
 def entries : List Contract.Entry := FreshBytesOp.all.map entry
 
 def callee (op : FreshBytesOp) : Clight.Fundef :=
-  RuntimeHeaderClight.externalFundef LP64ClightContext.context (entry op).spec
+  (entry op).fundef
 
 def Externals (program : CheckedProgram) : Prop :=
   ∀ op : FreshBytesOp,
@@ -197,8 +197,9 @@ def Externals (program : CheckedProgram) : Prop :=
       functionAt program.input.definitions (LP64ClightContext.sourceIdentifier op.symbol) =
         some (callee op)
 
-/-- Only operations declared by this program need their respective laws. -/
-theorem callsRefineAt {program : CheckedProgram} {ghost : MpzGhost}
+/-- Only operations that `definitions` declare need their respective laws. -/
+theorem callsRefineAt {program : CheckedProgram}
+    {definitions : List (Clight.Ident × Clight.GlobDef)} {ghost : MpzGhost}
     {runtime : Runtime.Interface} {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives}
     {directContext : Direct.Context} {caller : Clight.Function}
@@ -206,14 +207,14 @@ theorem callsRefineAt {program : CheckedProgram} {ghost : MpzGhost}
     (available : ContractLayer.IncludesOf entries runtime ghost)
     (defined : ∀ (op : FreshBytesOp) (id : Clight.Ident) (f : Clight.Fundef),
       LP64ClightContext.context.identifier op.symbol = some id →
-        (id, .function f) ∈ program.input.definitions → f = callee op ∧ Laws op good)
+        (id, .function f) ∈ definitions → f = callee op ∧ Laws op good)
     (closed :
       ∀ name arguments state finalState result, R name arguments state finalState result →
         Source.closedCall (rt := CertiLean.Runtime.model primitives) P
           (primitives.withTable FreshBytesOp.table).call Source.Model.enter Source.Model.leave name
           arguments state finalState result) :
     TableCallsRefineAt FreshBytesOp.table good program runtime ids P primitives
-      directContext caller R := by
+      directContext caller R (definitions := definitions) := by
   refine TableCallsRefineAt.of_runs (q := primitives) callee (fun op => (entry op).spec.arguments)
     (fun _ => ⟨_, _, rfl⟩) (fun op _ _ _ _ step => FreshBytesOp.Step.reads (op := op) step)
     (fun _ _ _ _ _ => id) (fun op i f h mem => (defined op i f h mem).1) closed ?_

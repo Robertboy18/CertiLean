@@ -15,10 +15,10 @@ hold together at one example from the standard library: the checked entry of
 passed as `1` and the constructor returned by its tag `0`) at the certificate
 `⟨⟨recording, false, false, 0⟩, .fragment .casesLine⟩`, the entry `certilean_entry`, the
 arguments `[.uint8 1]`, the result `.uint8 0` and the word `0`. The recording is
-`convertUt.certified.record`, which `certilean` adds in `CertiLean.Witness.Corpus.Time`
+`convertUt.certified.record`, which `certilean` adds in `CertiLeanAsm.Witness.Corpus.Time`
 from Lean's compiler and the emitter's preparation on `Std.Time.Zoned.Database.Basic`
 elaborated again from its source.
-`entry_witness` (`CertiLean.Entry`) generates the premises, each checked by the kernel, and
+`entry_witness` (`CertiLeanAsm.Entry`) generates the premises, each checked by the kernel, and
 `behaves`, `headline` at them (one example, not a family).
 -/
 

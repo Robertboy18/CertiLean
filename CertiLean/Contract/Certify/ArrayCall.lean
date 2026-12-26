@@ -107,8 +107,9 @@ them, one per operation of the table.
   (`CountsReady.increment_zero`), `good` and every reserved block.
 * `GatedRouteTie.keepsIncrementZero`, `GatedCountedTie.eq_withCounts`: the gated tie of the array
   route is kept by increments, and `GatedCountedTie True` is `WithCounts 0` of it.
-* `getOwnedExternal_callRunAt`, `ugetOwnedExternal_callRunAt`: the steps at the contracts of
-  `lean_array_fget` and `lean_array_uget`, on the boxed and the `USize` index, under the same
+* `getOwnedExternal_callRunAt`, `ugetOwnedExternal_callRunAt`, `getBangOwnedExternal_callRunAt`:
+  the steps at the contracts of `lean_array_fget`, `lean_array_uget` and `lean_array_get`, on the
+  boxed index, the `USize` index and the boxed index after a default value, under the same
   invariants `good`.
 * `arrayEntries`, `callee`, `calleeParameters`, `callee_callRunAt`: **the table.** The Clight
   definition that the call of each operation runs, the `EF_external` of its contract, and for every
@@ -117,8 +118,8 @@ them, one per operation of the table.
   passes (`presentBy op.dropped`; `Source.Model.ArrayOp.dropped` marks the type argument of an
   `Array` extern and the proof argument of `Array.getInternalBorrowed`, `Array.set` and
   `Array.ugetBorrowed`, `Array.uset`, `Array.getInternal` and `Array.uget`, the two proof
-  arguments of `Array.swap`, the type argument of `Array.get!InternalBorrowed` and of
-  `Array.swapIfInBounds`, and of the string externs only the proof argument of
+  arguments of `Array.swap`, the type argument of `Array.get!InternalBorrowed`,
+  `Array.get!Internal` and `Array.swapIfInBounds`, and of the string externs only the proof argument of
   `String.getUTF8Byte`, `String.decodeChar`, `String.Pos.next`, `String.Pos.Raw.next'` and
   `String.Pos.Raw.get'` and the two proof arguments of the comparisons of string slices; the steps
   of the string externs are `StringCall.measureExternal_callRunAt`,
@@ -146,8 +147,8 @@ array route of `certilean` lowers bodies with calls of `Array.mkEmpty`,
 `String.Pos.Raw.get`, `String.extract`, `String.Pos.Raw.extract`, `Array.getInternalBorrowed`,
 `Array.set`, `Array.usize`, `Array.ugetBorrowed`, `Array.uset` and `String.Pos.Raw.next`
 (`EndToEnd.ArrayCallRefines`),
-and under the counts `Array.getInternal`, `Array.uget` and `Array.replicate` (`ownedOp`): the
-count word of the object of the element is a premise of the counts alone.
+and under the counts `Array.getInternal`, `Array.uget`, `Array.get!Internal` and `Array.replicate`
+(`ownedOp`): the count word of the object of the element is a premise of the counts alone.
 -/
 
 namespace CertiLean.Tactic.Certify.ArrayCall
@@ -450,6 +451,20 @@ theorem arrayReadExternal_callRunAt [ObjectReading]
     (rule memory _ array.1)), BlockAllocation.Extends.refl allocation,
     Memory.State.PreservesReservedBlocks.refl _ _, relation, tie, relatedResult allocation, typed⟩
 
+/-- The C values of the arguments `pre ++ [first, second]` are as many values as `pre` has, followed
+by those of `first` and `second`. -/
+private theorem arguments_split {allocation : BlockAllocation}
+    {first second : CertiLean.Runtime.Value} :
+    ∀ {pre : List CertiLean.Runtime.Value} {values : List Value},
+      allocation.ArgumentsRelation (pre ++ [first, second]) values →
+        ∃ firsts target target', firsts.length = pre.length ∧
+          values = firsts ++ [target, target'] ∧
+            allocation.ValueRelation first target ∧ allocation.ValueRelation second target'
+  | [], _, .cons head (.cons head' .nil) => ⟨[], _, _, rfl, rfl, head, head'⟩
+  | _ :: _, _, .cons _ rest =>
+      let ⟨_, target, target', same, split, pointer, indexed⟩ := arguments_split rest
+      ⟨_ :: _, target, target', congrArg (· + 1) same, congrArg (_ :: ·) split, pointer, indexed⟩
+
 /-- **The external call that reads one slot of an array.** At every runtime that includes the
 contract `entry` (`ContractLayer.IncludesOf`), whose rule admits, on every list of C values as long
 as `pre`, the pointer to every block with the array fields of size `n` and capacity `c` and the C
@@ -485,21 +500,7 @@ theorem arraySlotExternal_callRunAt [ObjectReading]
     ExternalCallRunAt good program runtime projectionIds entry.external
       parameterTypes resultTyped (pre ++ [.heap a, index]) state state result := by
   intro reserved allocation memory argumentValues relation tie _reservedValid related _casted
-  obtain ⟨firsts, target, target', sameLength, rfl, pointer, indexed⟩ : ∃ firsts target target',
-      firsts.length = pre.length ∧ argumentValues = firsts ++ [target, target'] ∧
-        allocation.ValueRelation (.heap a) target ∧ allocation.ValueRelation index target' := by
-    clear relation tie _reservedValid _casted rule
-    induction pre generalizing argumentValues with
-    | nil =>
-        cases related with
-        | cons head rest =>
-            cases rest with
-            | cons head' rest' => cases rest'; exact ⟨[], _, _, rfl, rfl, head, head'⟩
-    | cons _ _ ih =>
-        cases related with
-        | cons _ rest =>
-            obtain ⟨firsts, target, target', same, rfl, pointer, indexed⟩ := ih _ rest
-            exact ⟨_ :: firsts, target, target', by simp [same], rfl, pointer, indexed⟩
+  obtain ⟨firsts, target, target', sameLength, rfl, pointer, indexed⟩ := arguments_split related
   obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
   obtain rfl := indexWord allocation _ indexed
   obtain ⟨slotValues, ⟨fields, length, slots, -, -⟩, elementsRelated⟩ :=
@@ -776,10 +777,11 @@ theorem swapIfInBoundsExternal_callRunAt [ObjectReading] {program : CheckedProgr
 /-- **The external call that reads one slot of an array with one more reference, under the
 counts.** For every invariant `good` that gives the array tie at some count `count` (`arrays`) and
 is kept by an increment with its count write (`keeps`), at every runtime that includes the contract
-`entry` (`ContractLayer.IncludesOf`), whose rule admits, on the pointer to every block with the
-array fields of size `n` and capacity `c` and the C value `word`, the word of the slot of `i` with
-the count write `Contract.IncrementWord` of that word, the source call on `.heap a` of such an
-array object and an index value `index` that is related only to `word`, from `state` to
+`entry` (`ContractLayer.IncludesOf`), whose rule admits, on every list of C values as long as `pre`,
+the pointer to every block with the array fields of size `n` and capacity `c` and the C value
+`word`, the word of the slot of `i` with the count write `Contract.IncrementWord` of that word, the
+source call on the values `pre`, `.heap a` of such an array object and an index value `index` that
+is related only to `word`, from `state` to
 `finalState` by the increment by one of the element `i < n` of the array, with that element as its
 result, satisfying `resultTyped`, has an `ExternalCallRunAt (WithCounts 0 good)` of `entry` at
 every list of parameter types: a tagged element keeps the memory and the state; for a heap element
@@ -801,34 +803,32 @@ theorem countedGetOwnedExternal_callRunAt [ObjectReading]
     (payload : o.payload = .array n c elements) {i : Nat} (below : i < n)
     (got : elements[i]? = some result)
     (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
-    (index : CertiLean.Runtime.Value) (word : Value)
+    (pre : List CertiLean.Runtime.Value) (index : CertiLean.Runtime.Value) (word : Value)
     (indexWord : ∀ (allocation : BlockAllocation) target,
       allocation.ValueRelation index target → target = word)
-    (rule : ∀ memory block slot finalMemory, ArrayFields memory block n c →
+    (rule : ∀ memory block slot finalMemory (firsts : List Value), firsts.length = pre.length →
+      ArrayFields memory block n c →
       memory.load .int64 block ((arrayDataOffset + 8 * i : Nat) : Int) = some slot →
         Contract.IncrementWord memory slot finalMemory →
-          entry.rule ghost [.pointer block Offset.zero, word] memory slot finalMemory)
+          entry.rule ghost (firsts ++ [.pointer block Offset.zero, word]) memory slot finalMemory)
     (typed : resultTyped result) :
     ExternalCallRunAt (WithCounts 0 good) program runtime projectionIds entry.external
-      parameterTypes resultTyped [.heap a, index] state finalState result := by
+      parameterTypes resultTyped (pre ++ [.heap a, index]) state finalState result := by
   refine RuleRefines.externalCallRunAt includes (List.mem_singleton_self _) ?_ typed
   intro reserved allocation memory words relation held _ related
-  cases related with
-  | cons head tail =>
-    cases tail with
-    | cons indexed rest =>
-      cases rest
-      obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp head
-      obtain rfl := indexWord allocation _ indexed
-      obtain ⟨values, ⟨fields, length, slots, -, -⟩, elementsRelated⟩ :=
-        arrays held.2 a o n c elements found payload
-      obtain ⟨inside, element⟩ := List.getElem?_eq_some_iff.mp got
-      have slot : i < values.length := length ▸ below
-      have value : allocation.ValueRelation result values[i] :=
-        element ▸ elementsRelated i inside slot
-      obtain ⟨laterMemory, steps, incremented⟩ :=
-        StepsTo.exists_increment keeps relation held value increment
-      exact ⟨_, _, laterMemory, rule _ _ _ _ fields (slots i slot) incremented.runs, steps, value⟩
+  obtain ⟨firsts, target, target', sameLength, rfl, pointer, indexed⟩ := arguments_split related
+  obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp pointer
+  obtain rfl := indexWord allocation _ indexed
+  obtain ⟨values, ⟨fields, length, slots, -, -⟩, elementsRelated⟩ :=
+    arrays held.2 a o n c elements found payload
+  obtain ⟨inside, element⟩ := List.getElem?_eq_some_iff.mp got
+  have slot : i < values.length := length ▸ below
+  have value : allocation.ValueRelation result values[i] :=
+    element ▸ elementsRelated i inside slot
+  obtain ⟨laterMemory, steps, incremented⟩ :=
+    StepsTo.exists_increment keeps relation held value increment
+  exact ⟨_, _, laterMemory,
+    rule _ _ _ _ firsts sameLength fields (slots i slot) incremented.runs, steps, value⟩
 
 /-- **The external call step of `Array.getInternal` under the counts.** For every invariant `good`
 that gives the array tie at some count (`arrays`) and is kept by an increment with its count write
@@ -856,10 +856,11 @@ theorem getOwnedExternal_callRunAt [ObjectReading]
       Contract.arrayFgetEntry.external parameterTypes resultTyped [.heap a, .tagged i] state
       finalState result :=
   countedGetOwnedExternal_callRunAt arrays keeps includes found payload below got increment
-    (.tagged i) (.long (taggedWord i))
+    [] (.tagged i) (.long (taggedWord i))
     (fun _ _ related => by obtain ⟨representation, -⟩ := related; cases representation; rfl)
-    (fun _ _ _ _ fields loaded incremented =>
-      ⟨_, n, c, i, rfl, fields, below, loaded, incremented⟩) typed
+    (fun _ _ _ _ _ none fields loaded incremented => by
+      obtain rfl := List.eq_nil_of_length_eq_zero none
+      exact ⟨_, n, c, i, rfl, fields, below, loaded, incremented⟩) typed
 
 /-- **The external call step of `Array.uget` under the counts.** The same for `lean_array_uget`
 on the array and the `USize` index `w`, `w.toNat < n` (`countedGetOwnedExternal_callRunAt`). -/
@@ -883,13 +884,43 @@ theorem ugetOwnedExternal_callRunAt [ObjectReading]
       Contract.arrayUgetEntry.external parameterTypes resultTyped [.heap a, .scalar (.usize w)]
       state finalState result :=
   countedGetOwnedExternal_callRunAt arrays keeps includes found payload below got increment
-    (.scalar (.usize w)) (.long (UInt64.ofNat w.toNat))
+    [] (.scalar (.usize w)) (.long (UInt64.ofNat w.toNat))
     (fun _ _ related => by
       obtain ⟨representation, -⟩ := related
       cases representation
       simp)
-    (fun _ _ _ _ fields loaded incremented =>
-      ⟨_, n, c, w.toNat, rfl, fields, below, loaded, incremented⟩) typed
+    (fun _ _ _ _ _ none fields loaded incremented => by
+      obtain rfl := List.eq_nil_of_length_eq_zero none
+      exact ⟨_, n, c, w.toNat, rfl, fields, below, loaded, incremented⟩) typed
+
+/-- **The external call step of `Array.get!Internal` under the counts.** The same for
+`lean_array_get` on a default value `d`, which the call does not read, the array and the boxed
+index `i < n` (`countedGetOwnedExternal_callRunAt` after `d`). -/
+theorem getBangOwnedExternal_callRunAt [ObjectReading]
+    {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
+    {count : CertiLean.Runtime.HeapObject → CertiLean.Runtime.RefCount}
+    (arrays : ∀ {allocation state memory}, good allocation state memory →
+      ArrayTieAt count allocation state memory)
+    (keeps : KeepsIncrementZero good)
+    {program : CheckedProgram} {runtime : Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    (includes : ContractLayer.IncludesOf [Contract.arrayGetBangEntry] runtime ghost)
+    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
+    {state finalState : CertiLean.Runtime.State} {result : CertiLean.Runtime.Value} {a} {o}
+    {n c : Nat} {elements : List CertiLean.Runtime.Value} (found : state.heap a = some o)
+    (payload : o.payload = .array n c elements) {i : Nat} (below : i < n)
+    (got : elements[i]? = some result)
+    (increment : CertiLean.Runtime.Increment result 1 true false state finalState)
+    (d : CertiLean.Runtime.Value) (typed : resultTyped result) :
+    ExternalCallRunAt (WithCounts 0 good) program runtime projectionIds
+      Contract.arrayGetBangEntry.external parameterTypes resultTyped [d, .heap a, .tagged i] state
+      finalState result :=
+  countedGetOwnedExternal_callRunAt arrays keeps includes found payload below got increment
+    [d] (.tagged i) (.long (taggedWord i))
+    (fun _ _ related => by obtain ⟨representation, -⟩ := related; cases representation; rfl)
+    (fun _ _ _ _ _ one fields loaded incremented => by
+      obtain ⟨first, rfl⟩ := List.length_eq_one_iff.mp one
+      exact ⟨first, _, rfl, _, n, c, i, rfl, fields, below, loaded, incremented⟩) typed
 
 
 /-! ## The table -/
@@ -910,7 +941,8 @@ from their contract rows (`contract_rows%`): those of `lean_mk_empty_array_with_
 (`Contract.stringUtf8PrevEntry`), `lean_mk_array` (`Contract.arrayReplicateEntry`),
 `lean_string_get_byte_fast` (`Contract.stringGetByteEntry`), `lean_string_utf8_get_fast`
 (`Contract.stringDecodeCharEntry`), `lean_array_get_borrowed`
-(`Contract.arrayGetBangBorrowedEntry`), `lean_string_utf8_next_fast`
+(`Contract.arrayGetBangBorrowedEntry`), `lean_array_get` (`Contract.arrayGetBangEntry`),
+`lean_string_utf8_next_fast`
 (`Contract.stringNextFastEntry`), `lean_string_utf8_at_end` (`Contract.stringAtEndEntry`),
 `lean_string_length` (`Contract.stringLengthEntry`), `lean_array_pop`
 (`Contract.arrayPopEntry`), `lean_array_fswap` (`Contract.arraySwapEntry`), `lean_thunk_get_own`
@@ -923,7 +955,8 @@ def arrayEntries : List Contract.Entry :=
     String.utf8ByteSize, String.decEq, String.Pos.Raw.get, String.extract, String.Pos.Raw.extract,
     Array.getInternalBorrowed, Array.set, Array.usize, Array.ugetBorrowed, Array.uset,
     Array.getInternal, Array.uget, String.Pos.Raw.next, String.Pos.Raw.prev, Array.replicate,
-    String.getUTF8Byte, String.decodeChar, Array.get!InternalBorrowed, String.Pos.next,
+    String.getUTF8Byte, String.decodeChar, Array.get!InternalBorrowed, Array.get!Internal,
+    String.Pos.next,
     String.Pos.Raw.atEnd, String.length, Array.pop, Array.swap, Thunk.get, Array.swapIfInBounds,
     String.Slice.Pattern.Internal.memcmpStr, String.Slice.Pattern.Internal.memcmpStrLt,
     String.Slice.Pattern.Internal.memcmpStrCompare]
@@ -936,8 +969,8 @@ default
 calling convention (`String.extract`: three `lean_object *` parameters; `String.Pos.Raw.next` and
 `String.Pos.Raw.prev`: the `lean_object *` result of the boxed position; `Array.replicate`: the
 size and the element; `String.getUTF8Byte`: the `uint8_t` result; `String.decodeChar` and
-`String.Pos.Raw.get'`: the `uint32_t` result; `Array.get!InternalBorrowed`: three
-`lean_object *` parameters;
+`String.Pos.Raw.get'`: the `uint32_t` result; `Array.get!InternalBorrowed` and
+`Array.get!Internal`: three `lean_object *` parameters;
 `String.Pos.next` and `String.Pos.Raw.next'`: the `lean_object *` result of the boxed position;
 `String.Pos.Raw.atEnd`: the `uint8_t` result; the comparisons of string slices: five
 `lean_object *` parameters and the `uint8_t` result; an alias `String.Internal.*`: the callee of
@@ -1009,6 +1042,9 @@ def callee : ArrayOp → Clight.Fundef
   | .getBangBorrowed =>
       .external Contract.arrayGetBangBorrowedEntry.external
         [objectPointer, objectPointer, objectPointer] objectPointer Clight.defaultCallingConvention
+  | .getBang =>
+      .external Contract.arrayGetBangEntry.external
+        [objectPointer, objectPointer, objectPointer] objectPointer Clight.defaultCallingConvention
   | .posNext =>
       .external Contract.stringNextFastEntry.external [objectPointer, objectPointer] objectPointer
         Clight.defaultCallingConvention
@@ -1058,7 +1094,7 @@ def calleeParameters : ArrayOp → List Clight.CType
   | .replicate | .utf8Byte | .decodeChar | .posNext | .atEnd | .rawNextFast | .rawGetFast
   | .internalGet | .internalNext | .internalAtEnd | .internalByte =>
       [objectPointer, objectPointer]
-  | .extract | .rawExtract | .set | .getBangBorrowed | .swap | .swapIfInBounds
+  | .extract | .rawExtract | .set | .getBangBorrowed | .getBang | .swap | .swapIfInBounds
   | .internalExtract =>
       [objectPointer, objectPointer, objectPointer]
   | .ugetBorrowed | .uget => [objectPointer, ScalarClight.sizeType LP64ClightContext.context]
@@ -1272,7 +1308,7 @@ theorem keptCallee_callRunAt [ObjectReading]
         memcmpCompare found payload found' payload' encoded encoded' smallLeft smallRight
         smallLength left right typed).fundefCallRunAt _ _
   | mkEmpty | emptyWithCapacity | push | extract | rawExtract | set
-  | uset | getInternal | uget | replicate | pop | swap | thunkGet | swapIfInBounds
+  | uset | getInternal | uget | getBang | replicate | pop | swap | thunkGet | swapIfInBounds
   | internalExtract =>
       exact absurd kept (by decide)
 
@@ -1284,7 +1320,8 @@ at every premise `strings` that holds at the operations on strings (`used`) and 
 `counts` that holds at the owned reads (`owned`): `keptCallee_callRunAt` at the reads (`keptOp`),
 and `empty_callRunAt`, `push_callRunAt`, `extractExternal_callRunAt` (twice),
 `setExternal_callRunAt`, `usetExternal_callRunAt`, `getOwnedExternal_callRunAt`,
-`ugetOwnedExternal_callRunAt`, `replicate_callRunAt`, `popExternal_callRunAt`,
+`ugetOwnedExternal_callRunAt`, `getBangOwnedExternal_callRunAt`, `replicate_callRunAt`,
+`popExternal_callRunAt`,
 `swapExternal_callRunAt`, `ThunkCall.thunkGetExternal_callRunAt` and
 `swapIfInBoundsExternal_callRunAt` at the other operations, one per row. -/
 theorem callee_callRunAt [ObjectReading] {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -1309,6 +1346,7 @@ theorem callee_callRunAt [ObjectReading] {program : CheckedProgram} {runtime : R
   have uset := includes.one Contract.arrayUsetEntry (by simp [arrayEntries])
   have fget := includes.one Contract.arrayFgetEntry (by simp [arrayEntries])
   have uget := includes.one Contract.arrayUgetEntry (by simp [arrayEntries])
+  have getBang := includes.one Contract.arrayGetBangEntry (by simp [arrayEntries])
   have replicate := includes.one Contract.arrayReplicateEntry (by simp [arrayEntries])
   have pop := includes.one Contract.arrayPopEntry (by simp [arrayEntries])
   have swap := includes.one Contract.arraySwapEntry (by simp [arrayEntries])
@@ -1359,6 +1397,13 @@ theorem callee_callRunAt [ObjectReading] {program : CheckedProgram} {runtime : R
       exact (ugetOwnedExternal_callRunAt (fun tied => tied.1)
         (GatedRouteTie.keepsIncrementZero strings thunks) uget found payload below got increment
         typed).fundefCallRunAt _ _
+  | getBang =>
+      obtain ⟨_, _, _, _, _, _, _, _, rfl, found, payload, below, got, -, increment⟩ := step
+      obtain rfl : counts = True := eq_true (owned rfl)
+      rw [GatedCountedTie.eq_withCounts]
+      exact (getBangOwnedExternal_callRunAt (fun tied => tied.1)
+        (GatedRouteTie.keepsIncrementZero strings thunks) getBang found payload below got increment
+        _ typed).fundefCallRunAt _ _
   | replicate =>
       rw [prefixed 1 2 rfl]
       obtain ⟨_, _, _, _, rfl, -⟩ := id step

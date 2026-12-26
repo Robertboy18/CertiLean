@@ -23,11 +23,12 @@ import check  # noqa: E402
 import figures  # noqa: E402
 import graph  # noqa: E402
 from markdown import Renderer  # noqa: E402
-from model import FIELDS, Census, read_rows  # noqa: E402
+from model import FIELDS, WORLDS, Census, read_rows  # noqa: E402
 
 REPO = HERE.parent.parent
 VALIDATOR = "callee: the body validator leaves 1 hole in the body"
-NOCODE = "no impure LCNF declaration in this module (noncomputable, a theorem, or not compiled here)"
+NOCODE = "no code of its own: Lean marks it noncomputable and compiles no code for it."
+GONE = "not in Lean 4.37: Lean 4.37 has no declaration with this name."
 
 
 def row(module, name, dec19, now, level3="", nolevel3="", memory="", assumptions=(), premises=(), blockers=(),
@@ -37,7 +38,7 @@ def row(module, name, dec19, now, level3="", nolevel3="", memory="", assumptions
 
 
 # Every category, assumptions (one stated by a conditional name too), the regressions (to
-# conditional and to green under assumptions), the three reasons why a name can never be proved, and calls between groups in
+# conditional and to green under assumptions), the two classes of names that can never be proved, and calls between groups in
 # both directions.
 ROWS = [
     row("Init.Data.Array.Basic", "Array.allDiff", "red", "red", blockers=["closedRead"], calls=["Init.Core"],
@@ -47,7 +48,7 @@ ROWS = [
                                                                                "NoOverflow"]),
     row("Init.Data.Array.Basic", "Array.push", "green", "assumed", assumptions=["NoOverflow"]),
     row("Init.Data.Array.Basic", "Array.back", "conditional", "assumed", assumptions=["NoOverflow"]),
-    row("Init.Data.Array.Lemmas", "Array.size_push", "noSource", "nocode", reason=NOCODE),
+    row("Init.Data.Array.Lemmas", "Array.size_push", "noSource", "never", reason=NOCODE),
     row("Init.Core", "Nat.add", "green", "conditional", assumptions=["NoOverflow"],
         premises=["OnceStatics.Warm caller", "1 + n < 2 ^ 31"], calls=["Std.Data.HashMap.Basic"]),
     row("Init.Core", "Function.comp", "red", "conditional", calls=["Std.Data.HashMap.Basic"]),
@@ -55,14 +56,14 @@ ROWS = [
     row("Init.Core", "Prod.map", "red", "red", blockers=["rc", "jp"], calls=["Init.Data.Array.Basic"]),
     row("Init.Core", "Task.bind", "red", "red", reason="extern: implemented by the C function lean_task_bind"),
     row("Init.Core", "_private.Init.Core.0.secret", "green", "green", level3="1"),
-    row("Init.Core", "«term_∘_»", "noSource", "nocode", reason=NOCODE),
-    row("Init.Core", "Nat.oldName", "red", "gone"),
+    row("Init.Core", "«term_∘_»", "noSource", "never", reason=NOCODE),
+    row("Init.Core", "Nat.oldName", "red", "never", reason=GONE),
     row("Std.Data.HashMap.Basic", "Std.HashMap.insert", "missing", "missing"),
     row("Std.Data.HashMap.Basic", "Std.HashMap.erase", "unreported", "unreported"),
     row("Std.Data.HashMap.Basic", "Std.HashMap.empty", "green", "green", level3="1", memory="1"),
-    row("Std.Old.Gone", "Std.Old.thing", "green", "gone"),
-    row("Std.Old.Gone", "Std.Old.other", "noSource", "gone"),
-    row("Init.Data.Float", "Float.sin", "red", "libm", reason="extern: implemented by the C function sin"),
+    row("Std.Old.Gone", "Std.Old.thing", "green", "never", reason=GONE),
+    row("Std.Old.Gone", "Std.Old.other", "noSource", "never", reason=GONE),
+    row("Init.Data.Float", "Float.old", "red", "never", reason=GONE),
 ]
 
 
@@ -185,6 +186,35 @@ class Synthetic(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "given"):
             read_rows(tsv)
 
+    def test_claims_over_worlds(self):
+        self.assertEqual(Census(read_rows(self.tsv)).facts["given:worlds"], "unknown")
+        self.assertNotIn("given:worlds", (self.site / "index.html").read_text())
+        rows = ROWS + [row("Init.Core", "Array.any", "red", "green")]
+        tsv = self.tmp / "worlds.tsv"
+        given = ["1" if r[1] in ("Array.map", "Array.any") else "0" for r in rows]
+        worlds = ["1" if r[1] == "Array.map" else "0" for r in rows]
+
+        def write():
+            lines = ["\t".join(FIELDS + ("given",) + WORLDS)]
+            lines.extend("\t".join(r + [g, w, w.replace("0", ""), "", '["g"]' if w == "1" else ""])
+                         for r, g, w in zip(rows, given, worlds))
+            tsv.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        write()
+        site = build_site(tsv, "HEAD", self.tmp / "worlds")
+        self.assertEqual(check.Checker(site, tsv, REPO).run(), [])
+        html = (site / "index.html").read_text()
+        self.assertIn('<data value="2" data-k="given">', html)
+        self.assertIn('<data value="1" data-k="given:worlds">', html)
+        worlds[given.index("1")] = ""
+        write()
+        self.assertEqual(Census(read_rows(tsv)).facts["given:worlds"], "unknown")
+        self.assertTrue(any("given:worlds" in p for p in check.Checker(site, tsv, REPO).run()))
+        worlds[given.index("1")] = "?"
+        write()
+        with self.assertRaisesRegex(ValueError, "worlds"):
+            read_rows(tsv)
+
     def test_assumptions(self):
         self.assertEqual(self.fact("progress.html", "assumption:NoOverflow"), "3")
         self.assertEqual(self.fact("progress.html", "assumption:NoOverflow:other"), "1")
@@ -215,16 +245,22 @@ class Synthetic(unittest.TestCase):
 
     def test_never(self):
         page = self.pages["never.html"]
-        self.assertIn(NOCODE, page)
-        self.assertEqual(page.count(NOCODE), 1, "a reason every name has is said once")
-        for name in ("Array.size_push", "«term_∘_»", "Nat.oldName", "Std.Old.thing", "Std.Old.other", "Float.sin", "id"):
+        for reason, count in ((NOCODE, 2), (GONE, 4)):
+            why, text = reason.split(": ", 1)
+            self.assertEqual(self.fact("never.html", f"never:{why}"), str(count))
+            self.assertEqual(page.count(text), count)
+        tsv = self.tmp / "not-done-yet.tsv"
+        write_tsv(tsv, ROWS + [row("Init.Core", "hard", "red", "never", reason="too hard: nobody has done it yet")])
+        with self.assertRaisesRegex(ValueError, "class of reasons"):
+            read_rows(tsv)
+        for name in ("Array.size_push", "«term_∘_»", "Nat.oldName", "Std.Old.thing", "Std.Old.other", "Float.old", "id"):
             self.assertIn(f"<code>{build.esc(name)}</code>", page)
         for name in ("Std.HashMap.insert", "Std.HashMap.erase", "Task.bind"):
             self.assertNotIn(name, page, "not measured and red can still be proved")
-        self.assertNotIn("Float.sin", self.pages["progress.html"])
+        self.assertNotIn("Float.old", self.pages["progress.html"])
         for name, html in self.pages.items():
             if name.startswith("progress-"):
-                self.assertNotRegex(html, "Nat.oldName|Array.size_push|Float.sin", name)
+                self.assertNotRegex(html, "Nat.oldName|Array.size_push|Float.old", name)
         self.assertNotIn("progress-Std.Old.html", self.pages)
         self.assertIn('href="never.html#Std.Old.thing"', self.pages["names-O.html"])
 

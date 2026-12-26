@@ -1,7 +1,7 @@
 /- Released under Apache 2.0 license as described in the file LICENSE. -/
 import CertiLean.Runtime.RefCount.ReleaseReady
 
-/-! # Owned roots and final release of strings and scalar arrays -/
+/-! # Owned roots and final release of the objects that drop nothing -/
 
 namespace CertiLean.Runtime
 
@@ -22,13 +22,13 @@ theorem ReleaseReady.of_scalarRoots {s : State} {args : List Value}
       obtain ⟨_, _, _, found, scalar, _, _⟩ := roots _ ih
       rw [found] at lookup
       cases Option.some.inj lookup
-      rcases scalar with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, _, h⟩ <;>
+      rcases scalar with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, h, _⟩ <;>
         rw [h] at payload <;> contradiction
     | element _ _ _ held => cases held
   obtain ⟨o, k, n, found, scalar, count, bound⟩ := roots b root
   exact ⟨o, found, .inr (.inr ⟨n, count, .inr (.inr (.inr (.inl ⟨rfl, k, scalar⟩))), bound⟩)⟩
 
-/-- A string or scalar array contains no references to follow. With no
+/-- An object of `Payload.ScalarOf` contains no references to follow. With no
 incoming references counted by `heapRefs`, its final owner can release it. -/
 theorem ReleaseReady.scalarLast {s : State} {a : Address} {o : HeapObject} {k : SpecialTag}
     (found : s.heap a = some o) (single : o.header.references = .singleThreaded 1)
@@ -43,10 +43,8 @@ theorem ReleaseReady.scalarLast {s : State} {a : Address} {o : HeapObject} {k : 
 theorem SynchronousRelease.scalarLast {s : State} {a : Address} {o : HeapObject} {k : SpecialTag}
     (found : s.heap a = some o) (single : o.header.references = .singleThreaded 1)
     (scalar : o.payload.ScalarOf k) :
-    SynchronousRelease [.heap a] s [] (s.eraseObject a) := by
-  have leaf : o.payload.synchronousChildren? = some [] := by
-    rcases scalar with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, _, h⟩ <;> rw [h] <;> rfl
-  exact .tail (.final found (by rw [single]; exact .singleThreaded) leaf) (.refl _ _)
+    SynchronousRelease [.heap a] s [] (s.eraseObject a) :=
+  .tail (.final found (by rw [single]; exact .singleThreaded) scalar.children) (.refl _ _)
 
 /-- Each owned root contributes a reference in addition to those from
 constructor fields and captured arguments. This bound works for every

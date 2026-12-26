@@ -3,16 +3,15 @@
     python3 scripts/site/build.py --tsv census.tsv --census-commit "$CENSUS_COMMIT" --out site/
 
 `--tsv` is the census, a row per name with the columns of `model.FIELDS` (README.md says what they hold); the
-site publishes it as census.tsv. Every count on the pages comes from it, from audit/decide (or docs/COVERAGE.md)
-and from the documents that `sources.json` names. The pages link into the repository at `--commit`, the
-checkout's HEAD by default. The fonts, under the SIL Open Font License, are not in the repository: they come from
-`assets/fonts/` of the published site, the branch `--fonts` (`origin/gh-pages` or `public/gh-pages` by default).
-`check.py` checks the result.
+site publishes it as census.tsv. Every count on the pages comes from it and from the documents that
+`sources.json` names. The pages link into the repository at `--commit`, the checkout's HEAD by default. The
+fonts, under the SIL Open Font License, are not in the repository: they come from `assets/fonts/` of the
+published site, the branch `--fonts` (`origin/gh-pages` or `public/gh-pages` by default). `check.py` checks the
+result.
 """
 
 import argparse
-from collections import Counter, defaultdict
-from html import escape
+from collections import defaultdict
 import json
 from pathlib import Path
 import re
@@ -24,8 +23,8 @@ import figures
 import graph
 from layout import HERE, REPO, Site, esc
 from markdown import Renderer
-from model import (CATEGORIES, COLUMNS, COLUMN_TITLES, DEC19_LABELS, LONG, NEVER, NO_LEVEL3, SHORT, Census, area,
-                   decide_facts, fmt, lean_version, premise_name, read_rows, source_facts)
+from model import (CATEGORIES, COLUMNS, COLUMN_TITLES, DEC19_LABELS, LONG, NEVER, NO_LEVEL3, SHORT, WHY, Census,
+                   area, lean_version, premise_name, read_rows, source_facts)
 
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December")
@@ -74,9 +73,7 @@ class Build:
         self.lean = lean_version(self.repo)
         self.tsv = Path(tsv)
         self.census = Census(read_rows(self.tsv))
-        self.decide = decide_facts(self.repo)
         facts = dict(self.census.facts)
-        facts.update({k: v for k, v in self.decide.items() if k.startswith("decide:")})
         facts.update(source_facts(self.repo, json.loads((HERE / "sources.json").read_text())))
         self.site = Site(self.commit, self.lean, facts)
         self.classes = json.loads((HERE / "classes.json").read_text())
@@ -145,8 +142,11 @@ class Build:
     def green_conditions(self):
         """A callback condition and a memory condition can apply to the same function."""
         n = self.site.num
+        worlds = "" if self.census.facts["given:worlds"] == "unknown" else (
+            f"<p>Of the functions with the callback condition, {n('given:worlds')} have a second claim without it. That claim is about "
+            "callers whose callbacks are closures of certified functions in one program, together with everything these can build.</p>")
         return (f"<p>Of the green functions, {n('given')} require callbacks supplied by the caller to run correctly "
-                f"and {n('memory')} have extra memory conditions. A function can appear in both groups.</p>")
+                f"and {n('memory')} have extra memory conditions. A function can appear in both groups.</p>" + worlds)
 
     def stats(self):
         n = self.site.num
@@ -234,8 +234,7 @@ class Build:
                  '<a href="#graph">See dependencies</a> · <a href="census.tsv">Download the census</a></p>',
                  '<h2 id="categories">Reading the results</h2>', self.categories_table(), self.green_conditions(),
                  f"<p>The census spans {n('modules')} modules. The reports omit {n('unmeasured')} eligible names. "
-                 f"The <a href=\"never.html\">{n('never')} exclusions</a> each have a reason and do not enter "
-                 "the percentages.</p>"]
+                 f"Another <a href=\"never.html\">{n('never')} names can never be proved</a>. They are in no percentage.</p>"]
         parts += self.assumptions_section()
         parts += self.level3_section()
         parts += self.changes_section()
@@ -357,7 +356,8 @@ class Build:
         elif r.now in ("missing", "unreported"):
             said.append(esc(self.label(r.now)))
         if r.now == "green" and r.given == "1":
-            said.append("assumes that closures passed in as arguments run correctly")
+            said.append("assumes that closures passed in as arguments run correctly"
+                        + (", with a second claim for closures of certified functions" if r.worlds == "1" else ""))
         if r.level3:
             said.append("Lean source → C")
         if r.nolevel3:
@@ -399,27 +399,22 @@ class Build:
     def never(self):
         c, n = self.census, self.site.num
         parts = ['<p class="crumb"><a href="progress.html">Progress</a></p>',
-                 '<h1 class="page-title">Census exclusions</h1>',
-                 '<p class="page-sub">Which names fall outside the coverage figures and why.</p>',
-                 f"<p>{n('never')} names fall outside the eligible set for Lean {esc(self.lean)}. "
-                 f"We leave them out of every percentage. Red names still count toward coverage.</p>"]
-        for cat in NEVER:
-            rows = [r for r in c.never if r.now == cat]
-            if not rows:
-                continue
+                 '<h1 class="page-title">Can never be proved</h1>',
+                 '<p class="page-sub">The names that no proof can be about, each with its reason.</p>',
+                 f"<p>{n('never')} names of the census can never be proved on Lean {esc(self.lean)}. They are in no "
+                 f"count and no percentage. A name that only lacks a proof is red, and it counts. "
+                 f'<a href="{self.blob("audit/never/names.tsv")}">The list in the repository</a> has the evidence for '
+                 "each name and a command that checks it.</p>"]
+        for why, text in WHY.items():
             by_module = defaultdict(list)
-            for r in rows:
-                by_module[r.module].append(r)
-            # A reason that every name of the category has is said once.
-            reasons = Counter(r.reason for r in rows)
-            common = next(iter(reasons)) if len(reasons) == 1 else ""
-            said = f' certify reports for each: “{esc(common)}”.' if common else ""
-            parts.append(f'<h2 id="{cat}">{esc(cap(self.label(cat)))} <span class="cnt">{n(cat)}</span></h2>'
-                         f"<p>{esc(cap(self.long(cat)))}.{said}</p>")
+            for r in c.never:
+                if r.why == why:
+                    by_module[r.module].append(r)
+            parts.append(f'<h2 id="{why.replace(" ", "-")}">{esc(cap(why))} '
+                         f'<span class="cnt">{n("never:" + why)}</span></h2><p>{esc(text.format(lean=self.lean))}.</p>')
             for m in sorted(by_module):
-                items = "".join(f'<li class="{cat}" id={quote(r.name)}><code>{esc(r.name)}</code>'
-                                + (f' <span class="why">{esc(r.reason)}</span>'
-                                   if r.reason and r.reason != common else "") + "</li>"
+                items = "".join(f'<li class="never" id={quote(r.name)}><code>{esc(r.name)}</code> '
+                                f'<span class="why">{esc(r.reason.split(": ", 1)[1])}</span></li>'
                                 for r in sorted(by_module[m], key=lambda r: r.name))
                 parts.append(f'<h3><code>{esc(m)}</code></h3><ul class="fns">{items}</ul>')
         rows = [r for r in c.rows if r.nolevel3]
@@ -430,7 +425,7 @@ class Build:
                      f"<p>These names count as green or assumed. CertiLean cannot unfold the opaque and partial "
                      f"definitions here. Lean disallows references to unsafe declarations in a theorem.</p>"
                      f'<ul class="fns">{items}</ul>')
-        self.add("never.html", "Census exclusions", "\n".join(parts), wide=True)
+        self.add("never.html", "Can never be proved", "\n".join(parts), wide=True)
 
     def changes(self):
         c, n = self.census, self.site.num
@@ -505,8 +500,8 @@ class Build:
         shutil.copyfile(self.tsv, out / "census.tsv")
         (out / ".nojekyll").write_text("")
         (out / "census.json").write_text(json.dumps(
-            {"census": self.census_commit, "date": self.census_date, "commit": self.commit, "lean": self.lean,
-             "decide": self.decide["source"]}, indent=1) + "\n")
+            {"census": self.census_commit, "date": self.census_date, "commit": self.commit, "lean": self.lean},
+            indent=1) + "\n")
         return out
 
 

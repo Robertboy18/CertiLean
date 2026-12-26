@@ -50,7 +50,7 @@ theorem everySwitch :
       (state : CertiLean.Runtime.State) (memory : Memory.State),
       ghost.Framed ∧ ghost.headed.Route entry ∧
       TieReady dispatcherIds
-        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds) code True ghost.headed entry) allocation
         state memory ∧
       state.heap 0 = some (.initialString "Lean") ∧
       state.heap 1 = some ⟨⟨.singleThreaded 1, 1, 2⟩, .constructor [.heap 0, .tagged 5] [7] [9]⟩ ∧
@@ -69,18 +69,18 @@ theorem containerRelease :
       (state later : CertiLean.Runtime.State) (memory finalMemory : Memory.State),
       ghost.Framed ∧ ghost.headed.Route entry ∧
       TieReady dispatcherIds
-        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds) code True ghost.headed entry) allocation
         state memory ∧
       state.heap 0 = some (.initialString "Lean") ∧
       state.heap 1 = some ⟨⟨.singleThreaded 1, 1, 1⟩, .constructor [.heap 0] [] []⟩ ∧
       state.heap 2 = some ⟨⟨.singleThreaded 1, 251, 0⟩, .thunk (some (.tagged 5)) none⟩ ∧
-      state.heap 3 = some ⟨⟨.singleThreaded 1, 253, 0⟩, .ref (.tagged 5)⟩ ∧
+      state.heap 3 = some ⟨⟨.singleThreaded 1, 253, 0⟩, .ref (some (.tagged 5))⟩ ∧
       state.heap 4 = some ⟨⟨.singleThreaded 1, 246, 0⟩, .array 3 3 [.heap 1, .heap 2, .heap 3]⟩ ∧
       CertiLean.Runtime.SynchronousRelease [.heap 4] state [] later ∧
       (∀ address, later.heap address = none) ∧
       RefCountRuntimeLayer.ColdRelease memory (allocation.embedding 4) finalMemory ∧
       TieReady dispatcherIds
-        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds) code True ghost.headed entry) allocation
         later finalMemory :=
   RouteTie.exists_containerRelease dispatcherIds
 
@@ -183,11 +183,12 @@ example (framed : ghost.Framed) [ghost.headed.Route entry]
           finalState result) :
     NatCallsRefineAt (WithCounts 0 (RouteTie need code strings ghost.headed entry)) program runtime
       projectionIds P primitives directContext caller R :=
-  NatExternal.natCallsRefineAtWith ((RouteTie.tableKeeps framed).callInvariant projectionIds)
+  NatExternal.natCallsRefineAt ((RouteTie.tableKeeps framed).callInvariant projectionIds)
     includes defines closed
 
-/-- The exact quotients of `Nat` and `Int`. -/
-example (framed : ghost.Framed) [ghost.headed.Route entry] (slices : DivExact.Slices program)
+/-- The exact quotients of `Nat` and `Int`, in every program that contains the C file `unit`. -/
+example {unit : CheckedProgram} (contains : program.input.Contains unit.input)
+    (framed : ghost.Framed) [ghost.headed.Route entry] (slices : DivExact.Slices unit)
     (isScalar : IsScalarRuntimeLayer.Includes runtime)
     (layer : ContractLayer.Includes runtime ghost.headed)
     (natContracts :
@@ -200,9 +201,9 @@ example (framed : ghost.Framed) [ghost.headed.Route entry] (slices : DivExact.Sl
           Source.Model.leave name arguments state finalState result) :
     TableCallsRefineAt Source.Model.ExactOp.table
       (WithCounts 0 (RouteTie need code strings ghost.headed entry)) program runtime projectionIds P
-      primitives directContext caller R :=
-  (RouteTie.tableKeeps framed).exactCallsRefineAt slices isScalar layer natContracts intContracts
-    (fun _ _ _ _ _ => id) closed
+      primitives directContext caller R (definitions := unit.input.definitions) :=
+  (RouteTie.tableKeeps framed).exactCallsRefineAt contains slices isScalar layer natContracts
+    intContracts (fun _ _ _ _ _ => id) closed
 
 /-- Every operation of the `Array` table on arrays with any number of references, with the switches
 `drops`, `arrays` and `writes`. -/

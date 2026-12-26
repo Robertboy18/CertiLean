@@ -33,15 +33,19 @@ the runs of closures, the header and extern checks, the trust policy of the repo
 Lean's compiler of certify's binary.
 -/
 lean_lib CertiLeanCertify where
-  globs := #[.one `CertiLeanCertify.Blockers, .one `CertiLeanCertify.Builtin,
+  globs := #[.one `CertiLeanCertify.Allowance, .one `CertiLeanCertify.Blockers,
+    .one `CertiLeanCertify.Builtin,
     .andSubmodules `CertiLeanCertify.Claim, .one `CertiLeanCertify.ClosureRuns,
     .one `CertiLeanCertify.Context, .one `CertiLeanCertify.Extern,
     .one `CertiLeanCertify.CompilerData, .one `CertiLeanCertify.Controlled,
+    .one `CertiLeanCertify.LinkedPass,
     .one `CertiLeanCertify.Preparation, .one `CertiLeanCertify.Main, .one `CertiLeanCertify.Report,
-    .one `CertiLeanCertify.PublicationRetries, .one `CertiLeanCertify.Residual,
+    .one `CertiLeanCertify.PublicationRetries, .one `CertiLeanCertify.Replay,
+    .one `CertiLeanCertify.Residual,
     .one `CertiLeanCertify.Returns, .one `CertiLeanCertify.Selection,
     .one `CertiLeanCertify.Statement, .one `CertiLeanCertify.TableClaim, .one `CertiLeanCertify.Takes,
-    .one `CertiLeanCertify.Template, .one `CertiLeanCertify.Trees, .one `CertiLeanCertify.TrustPolicy]
+    .one `CertiLeanCertify.Template, .one `CertiLeanCertify.Trees, .one `CertiLeanCertify.TrustPolicy,
+    .one `CertiLeanCertify.TrustedBase, .one `CertiLeanCertify.Work]
 
 /--
 `lake exe certify [--json] [--strict] [--allow-axiom <name>]... <Module>`: elaborate

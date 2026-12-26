@@ -300,8 +300,8 @@ the checks, instead of one each: `layeredTotal` and `ClosureRoute.closureTotal`)
 checked when it is added (`Elab.async` off), under the caller's recursion limit; its kernel check
 counts toward the heartbeats of the step that builds the claim (the elaboration part of
 `StepCost`, as the auxiliary lemmas of `decide +kernel` do) and of the goal (`maxHeartbeats`), not
-toward the `KernelCost` of the theorems that take it. When the kernel rejects the conjunction the
-environment is restored and the error is rethrown, as `addTheorem` does. With fewer than two
+toward the `KernelCost` of the theorems that take it. When the kernel rejects the conjunction,
+`mkAuxLemmaSync` restores the environment and the error is thrown, as `addTheorem` does. With fewer than two
 checks, or a free variable or metavariable in one, the proofs are returned unchanged. -/
 def sharedChecks (checks : Array (Expr × Expr)) : MetaM (Array Expr) := do
   if checks.size < 2 || checks.any (fun (type, proof) =>
@@ -315,12 +315,7 @@ def sharedChecks (checks : Array (Expr × Expr)) : MetaM (Array Expr) := do
   let proof := (List.range (n - 1)).foldr (fun i rest =>
     mkApp4 (mkConst ``And.intro) types[i]! conjunctions[i + 1]! checks[i]!.2 rest) checks[n - 1]!.2
   let levels := (collectLevelParams (collectLevelParams {} conjunctions[0]!) proof).params.toList
-  let env ← getEnv
-  let name ← tryCatchRuntimeEx
-    (mkAuxLemmaSync levels conjunctions[0]! proof)
-    fun error => do
-      setEnv env
-      throw error
+  let name ← mkAuxLemmaSync levels conjunctions[0]! proof
   let mut rest := mkConst name (levels.map Level.param)
   let mut proofs := #[]
   for i in [0:n - 1] do

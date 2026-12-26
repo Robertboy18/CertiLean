@@ -31,8 +31,8 @@ external-call model `xi`:
 
 The steps out of the excluded states (`assign`, `call`, `builtin`, `returnNone`, `returnSome`,
 `skipCall`, `internalFunction`, `externalFunction`) are not simulated here: assignments, calls,
-builtins and external functions are in `CertiLean.Step.Call`, and `CertiLean.Lockstep` assembles all
-the steps.
+builtins and external functions are in `CertiLeanAsm.Step.Call`, and `CertiLeanAsm.Lockstep`
+assembles all the steps.
 -/
 
 namespace CertiLean.Step

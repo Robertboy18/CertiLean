@@ -22,13 +22,6 @@ needs the scalar areas of the constructor objects of the source heap related to 
 * `CoveredScalarJoinsReady`: a `CoveredJoinsReadyWith` body with no call in a reset block
   (`resetCalls = false`) after `sproj`, object `oproj` and scalar `unbox` lets in any order, each
   with a fact transport across the write of its local.
-* `CoveredScalarJoinsReady.countedReturnRecursiveWith`: such a body has the counted simulation of
-  `CoveredJoinsReady.countedReturnRecursive` under the further entry premise `ScalarHeapReady`:
-  each `sproj` let is `LocatedEntryRelation.countedScalarProjectionLetRecursiveWith`, each
-  `oproj` let `LocatedEntryRelation.countedProjectionLetRecursiveWith` and each `unbox` let
-  `LocatedEntryRelation.countedUnboxLetRecursiveWith`, all at
-  `extra := ScalarHeapReady`, and the covered body after them drops the premise
-  (`LocatedRecursiveWith.of_entryPremises_imp`).
 * `CoveredScalarJoinsReadyWith` and its `countedReturnRecursiveWith`: the same at `resetCalls`,
   so that the reset blocks after the reads may hold the steps that `resetHeldSteps` takes, under
   the laws `ResetCallLaws` of the calls when `resetCalls = true`, and that, when
@@ -1005,99 +998,5 @@ theorem CoveredScalarJoinsReadyWith.countedReturnRecursiveWith
       exact LocatedEntryRelation.countedIncRecursiveWith includes checkedProgramInput
         incrementHeader directTarget functionNames small transport
         ScalarHeapReady.keepsIncrementZero next
-
-open CertiLean.EmitC.GeneratedMain in
-open CertiLean.CompCert.V318.Concrete.Laws in
-/--
-**Soundness of `CoveredScalarJoinsReady`, for all programs.** Under the premises of
-`CoveredJoinsReady.countedReturnRecursive` and the scalar getters of the header (`getters`), a
-`CoveredScalarJoinsReady` body has the counted simulation from `headroom` to `finalHeadroom` at the
-fact `fact` under the further entry premise `ScalarHeapReady`, before every Clight tail
-`clightTail` that is empty when the body emits no join point (`tailed`):
-`CoveredScalarJoinsReadyWith.countedReturnRecursiveWith` at `resetCalls = false` (no laws are
-needed) of `CoveredScalarJoinsReady.toWith`.
--/
-theorem CoveredScalarJoinsReady.countedReturnRecursiveWith
-    {ids : DataRuntimeHeaderClight.Identifiers} {functionDeclaration : Decl .impure}
-    {lowered : ToClight.LoweredFunction}
-    {functionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
-    {targetLocals : ClightSemantics.LocalEnvironment (clightModel program runtime)}
-    {rootAllocation : BlockAllocation} {reserved : Block → Prop} {rootMemory : Memory.State}
-    {sourceResult : ExecResult (Runtime.model primitives)}
-    {returnType : Expr} {finalHeadroom headroom : Nat} {frame : List CertiLean.Runtime.Value}
-    {fact : CertiLean.Runtime.State → Prop} {code : Code .impure}
-    (projection_eq :
-      ids.release.projection = Program.GeneratedMainInlineHeader.identifiers.projection)
-    (certificate : GeneratedMain.Clight1Execution.EmittedProgram.Certificate program)
-    (composites_eq : program.composites = GeneratedMain.Clight1Execution.Layout.composites)
-    (getters : GetterMembers program)
-    (includes : RefCountRuntimeLayer.Includes runtime)
-    (decrementRefinement : CertiLean.Runtime.DecrementRefinement primitives)
-    (checkedProgramInput : program.input = certified.program)
-    (directTarget : directContext.target = Surface.TargetModel.lp64)
-    (exclusive :
-      DataRuntimeHeaderClight.ExclusiveBoundaryCertificate LP64ClightContext.context
-        runtimeHeader (DataRuntimeHeaderClight.exclusiveIdentifiers ids))
-    (objectLayout :
-      program.composites ids.release.projection.objectComposite =
-        some ids.release.projection.objectLayout)
-    (namesNodup : (program.input.definitions.map Prod.fst).Nodup)
-    (incrementHeader :
-      OwnershipHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (decrementHeader :
-      OwnershipDecrementHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context
-        runtimeHeader)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        directContext lowered.function)
-    (compatibility :
-      NatLiteralTargetCompatibility directContext LP64ClightContext.context)
-    (argumentsEnvironment :
-      ErasedLetProgramEnvironment certified program
-        runtime functionDeclaration directContext lowered.function)
-    (header :
-      Clight1.BoxHeader.HeaderBoundaryCertificate
-        LP64ClightContext.context runtimeHeader)
-    (constructorIncludes :
-      ConstructorRuntimeLayer.Includes runtime program ids.release.projection)
-    (setterIncludes : ScalarSetRuntimeLayer.Includes runtime program)
-    (objectSetHeader :
-      Clight1.ObjectSet.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (tagHeader :
-      SetTagHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader)
-    (setters : ScalarSetters program runtimeHeader)
-    (littleEndian : primitives.byteOrder = .little)
-    {signatures : Name → Option (CountedSignature certified program runtime)}
-    (runs : CoveredCallRuns program runtime ids.release.projection primitives signatures)
-    (layer : ObjectTagLayer program runtime)
-    (objectTagAbsent : targetLocals layer.ids.objectTag = none)
-    {root : Option LexicalRoot}
-    (structural :
-      JumpStructuralEnvironment program runtime ids.release.projection
-        directContext lowered functionContinuation root)
-    (ready :
-      CoveredScalarJoinsReady certified program runtime ids.release.projection primitives
-        directContext returnType lowered.function signatures frame finalHeadroom headroom fact code)
-    (bounded : 1 + headroom < 2 ^ 31)
-    {executionContinuation : ClightSemantics.Continuation (clightModel program runtime)}
-    {sourceJoins : JoinEnv} {clightTail : List Clight.Statement}
-    (tailed : Direct.emitJoinPoints directContext code = .ok [] → clightTail = []) :
-    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
-      ids.release.projection directContext lowered functionContinuation executionContinuation
-      targetLocals rootAllocation sourceJoins sourceResult
-      (FramedResultRelation reserved rootMemory returnType
-        (CountedResultRelation program runtime primitives ids.release.projection
-          executionContinuation.callContinuation targetLocals rootAllocation finalHeadroom))
-      code clightTail root
-      (entryPremises :=
-        [CountsReady headroom, fun _ sourceState _ => fact sourceState, ScalarHeapReady]) :=
-  CoveredScalarJoinsReadyWith.countedReturnRecursiveWith (resetCalls := false) projection_eq
-    certificate composites_eq getters includes decrementRefinement checkedProgramInput directTarget
-    exclusive objectLayout namesNodup incrementHeader decrementHeader functionNames compatibility
-    argumentsEnvironment header constructorIncludes setterIncludes objectSetHeader tagHeader setters
-    littleEndian runs (fun no => nomatch no) layer objectTagAbsent structural ready.toWith bounded
-    tailed
 
 end CertiLean.CompCert.V318.Concrete.Runtime

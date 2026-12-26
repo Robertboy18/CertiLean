@@ -127,6 +127,7 @@ end Reached
 
 /-! ## The closed terms at the statics of a plan -/
 
+attribute [local instance high] Utf8.Name.bytesDecEq Utf8.Name.bytesBEq in
 /-- The closed terms `names`, each with its C name, as a table of statics: the identifiers of their
 pointer globals, and for each the source address of the static of `plan` to which its pointer global
 points (`pointerPosition?`). -/
@@ -140,6 +141,7 @@ def StaticPlan.value (plan : StaticPlan) (items : List Surface.ExternalItem)
     (names : List (Name × String)) (name : Name) : SourceValue :=
   .heap ((plan.statics items names).address name)
 
+attribute [local instance high] Utf8.Name.bytesDecEq Utf8.Name.bytesBEq in
 /-- The check that each closed term of `names`, which has one C name, has a pointer global that
 points to a static of the plan. -/
 def StaticPlan.readsCheck (plan : StaticPlan) (items : List Surface.ExternalItem)
@@ -149,6 +151,7 @@ def StaticPlan.readsCheck (plan : StaticPlan) (items : List Surface.ExternalItem
     | some position => plan.positions.contains position
     | none => false
 
+attribute [local instance high] Utf8.Name.bytesDecEq Utf8.Name.bytesBEq in
 /-- `readsCheck` is sound: the address of each closed term is that of a static of the plan to which
 its pointer global points. -/
 theorem StaticPlan.of_readsCheck {plan : StaticPlan} {items : List Surface.ExternalItem}
@@ -345,7 +348,7 @@ theorem RouteWarmModuleCallRefinesAt.staticRuns {codes : Name → Value} {global
     have world := world codes coded
     exact ⟨allocation, memory, .start
       ⟨initialized, world, (input.staticWorld_placed initialized world reads).2, rfl⟩
-      ((world.routeTie ⟨true, true, true, true, true, true, true, true, false⟩ True
+      ((world.routeTie ⟨true, true, true, true, true, true, true, true, false, true, true⟩ True
         (MpzGhost.withMalloc allocation plan.state.heap)).scalarHeap rfl)⟩
   · intro arguments state entryState result bodyState typed bound execution allocation memory
       argumentValues built related casted caller callerLocals callerTemps continuation temporary
@@ -372,7 +375,7 @@ theorem RouteWarmModuleCallRefinesAt.staticRuns {codes : Name → Value} {global
 The premises are those of `RouteWarmModuleCallRefinesAt.staticRuns`, for the table `pointers` of the
 closed terms `names` and their addresses `value`, with the function table `context` naming the
 functions of the closures of the plan (`StaticPlan.Named`). The closed terms may be static
-closures. At `externs = true` the source model has the calls of the tables of standard externs, and
+closures. At `externs = .tables gives` the source model has the calls of the tables of standard externs, and
 the runtime their contracts (`externBase`), and at `smallTags = true` a `cases` reads only tags
 below `2 ^ 32`, as in the claims. -/
 
@@ -382,7 +385,7 @@ variable {need : RouteConfig} {input : Closing.Input} {context : Direct.Context}
   {members : List Closing.Input} {plan : StaticPlan} {names : List (Name × String)}
   {pointers : List (Name × Clight.Ident)} {value : Name → SourceValue} {globals : GlobalInfo}
   {P : List (Decl .impure)} {function : Clight.Function} {declaration : Decl .impure}
-  {code : Code .impure} {externs smallTags : Bool}
+  {code : Code .impure} {externs : Source.Model.Externs} {smallTags : Bool}
   (table : pointers = names.map fun entry => (entry.1, LP64ClightContext.sourceIdentifier entry.2))
   (values : value = plan.value input.programCertificate.surfaceUnit.items names)
   (sound : plan.Sound input.programCertificate.surfaceUnit.items) (named : plan.Named context)

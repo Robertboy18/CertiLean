@@ -13,18 +13,22 @@ import re
 
 
 # The categories of census-match.py, in the order the site shows them, with their labels.
-CATEGORIES = ("green", "initializers", "assumed", "conditional", "red", "missing", "unreported", "nocode", "gone", "libm")
-# Excluded names have their own page and do not enter the percentages.
-NEVER = ("nocode", "gone", "libm")
+CATEGORIES = ("green", "initializers", "assumed", "conditional", "red", "missing", "unreported", "never")
+# Names that can never be proved have their own page and are in no other count. The reason of such a row starts with
+# its class, one of these, and a colon.
+NEVER = ("never",)
+WHY = {
+    "no code of its own": "A certificate is about the C that Lean generates for a function, and Lean {lean} generates "
+                          "none for these names",
+    "not in Lean 4.37": "Lean {lean} has no declaration with any of these names. They were renamed or removed",
+}
 SHORT = {
     "green": "green",
     "initializers": "initializers",
     "assumed": "green under stated assumptions",
     "conditional": "conditional",
     "red": "red",
-    "nocode": "no separate emitted function",
-    "gone": "absent from Lean {lean}",
-    "libm": "system math library function",
+    "never": "can never be proved",
     "missing": "not in its module's report",
     "unreported": "not measured",
 }
@@ -34,9 +38,6 @@ LONG = {
     "assumed": "certified under one or more registered assumptions",
     "conditional": "a proof has outstanding premises or the checker could not classify the claim",
     "red": "not certified yet",
-    "nocode": "Lean {lean} emits no separate function for this name. Inlined code is part of its callers’ C",
-    "gone": "the name does not exist in Lean {lean}, so there is nothing to check",
-    "libm": "Lean calls the system math library for these functions. This census checks code emitted by Lean",
     "missing": "certify completed the module's report, and the name is not in it",
     "unreported": "the module's report is missing or went over the time limit",
 }
@@ -55,6 +56,7 @@ DEC19_LABELS = {"green": "green", "conditional": "conditional", "red": "red", "n
 NO_LEVEL3 = {"partial": "a partial definition", "opaque": "an opaque definition", "unsafe": "an unsafe definition"}
 FIELDS = ("module", "name", "dec19", "now", "level3", "nolevel3", "memory", "assumptions", "premises",
           "blockers", "calls", "reason")
+WORLDS = ("worlds", "member", "needs", "stored")
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,12 @@ class Row:
     calls: tuple
     reason: str
     given: str = ""
+    worlds: str = ""
+
+    @property
+    def why(self):
+        """The class of a name that can never be proved."""
+        return self.reason.split(": ", 1)[0]
 
 
 def read_rows(path):
@@ -79,7 +87,7 @@ def read_rows(path):
     with open(path, encoding="utf-8", newline="") as stream:
         reader = csv.reader(stream, delimiter="\t", quoting=csv.QUOTE_NONE)
         header = next(reader)
-        if tuple(header) not in (FIELDS, FIELDS + ("given",)):
+        if tuple(header) not in (FIELDS, FIELDS + ("given",), FIELDS + ("given",) + WORLDS):
             raise ValueError(f"{path}: expected the columns {' '.join(FIELDS)} (census-match.py --tsv)")
         rows = []
         for fields in reader:
@@ -89,12 +97,18 @@ def read_rows(path):
             given = f.get("given", "")
             if given not in ("", "0", "1"):
                 raise ValueError(f"{path}: invalid given flag for {f['name']}")
+            worlds = f.get("worlds", "")
+            if worlds not in ("", "0", "1"):
+                raise ValueError(f"{path}: invalid worlds flag for {f['name']}")
             if f["now"] not in CATEGORIES:
                 raise ValueError(f"{path}: unknown category {f['now']} of {f['name']}")
             lists = {k: tuple(json.loads(f[k])) if f[k] else () for k in ("assumptions", "premises", "blockers",
                                                                            "calls")}
             rows.append(Row(f["module"], f["name"], f["dec19"], f["now"], f["level3"] == "1", f["nolevel3"],
-                            f["memory"] == "1", reason=f["reason"], given=given, **lists))
+                            f["memory"] == "1", reason=f["reason"], given=given,
+                            worlds=worlds, **lists))
+            if rows[-1].now in NEVER and rows[-1].why not in WHY:
+                raise ValueError(f"{path}: unknown class of reasons why {f['name']} can never be proved")
     return rows
 
 
@@ -162,8 +176,8 @@ class Census:
         for c in CATEGORIES:
             if c not in NEVER:
                 self._put(c, counts[c])
-        for c in NEVER:
-            self._put(c, sum(r.now == c for r in self.never))
+        for w in WHY:
+            self._put(f"never:{w}", sum(r.why == w for r in self.never))
         self._put("never", len(self.never))
         for c, n in column_counts(rows).items():
             self._put(c, n)
@@ -172,6 +186,8 @@ class Census:
         self._put("groups", len(self.groups))
         flags = [r.given for r in rows if r.now == "green"]
         self._put("given", flags.count("1") if "" not in flags else "unknown")
+        flags = [r.worlds for r in rows if r.now == "green" and r.given == "1"]
+        self._put("given:worlds", flags.count("1") if self.facts["given"] != "unknown" and "" not in flags else "unknown")
         self._put("greenall", counts["green"] + counts["assumed"])
         self._put("level3", sum(r.level3 for r in rows))
         self._put("nolevel3", sum(bool(r.nolevel3) for r in rows))
@@ -254,51 +270,6 @@ def lean_version(repo):
     if not match:
         raise ValueError(f"lean-toolchain: no version in {text!r}")
     return match[1]
-
-
-def decide_facts(repo):
-    """The certified_decide counts: from audit/decide/results.json and corpus.json when they exist, otherwise
-    from the table of docs/COVERAGE.md whose header has a "Proved" column."""
-    repo = Path(repo)
-    results, corpus = repo / "audit/decide/results.json", repo / "audit/decide/corpus.json"
-    goals = json.loads(corpus.read_text())["goals"] if corpus.exists() else []
-    outcome = {r["id"]: r for r in json.loads(results.read_text())["results"]} if results.exists() else {}
-    # A run with --resume writes its results as it goes: use them only when every goal has one.
-    if goals and all(g["id"] in outcome for g in goals):
-        proved = [g for g in goals if outcome.get(g["id"], {}).get("outcome") == "proved"]
-        # Count excluded goals separately.
-        never = [g for g in goals if g.get("expected") == "impossible"]
-        goals = [g for g in goals if g not in never]
-        proved = [g for g in proved if g in goals]
-        files = Counter(g["file"] for g in goals)
-        open_files = Counter(g["file"] for g in goals if g not in proved)
-        return {"source": "audit/decide/results.json", "decide:goals": len(goals), "decide:proved": len(proved),
-                "decide:open": len(goals) - len(proved), "decide:never": len(never),
-                "decide:files": len(files),
-                "decide:decision": sum(outcome[g["id"]].get("route") == "decide" for g in proved),
-                "decide:run": sum(outcome[g["id"]].get("route") == "run" for g in proved),
-                "decide:kernel": sum(outcome[g["id"]].get("route") == "kernel" for g in proved),
-                "open_files": sorted(open_files), "reasons": sorted({g.get("reason", "") for g in never})}
-    text = (repo / "docs/COVERAGE.md").read_text()
-    for table in re.findall(r"((?:^\|.*\|[ \t]*\n)+)", text, re.M):
-        lines = [[c.strip() for c in line.strip().strip("|").split("|")] for line in table.strip().splitlines()]
-        header = lines[0]
-        if "Proved" not in header or not ({"Total", "Goals"} & set(header)):
-            continue
-        goal_col = header.index("Goals") if "Goals" in header else header.index("Total")
-        body = [l for l in lines[2:] if len(l) == len(header)]
-        total = [l for l in body if "Total" in l[0]]
-        if not total:
-            continue
-        number = lambda cell: int(re.sub(r"[*,]", "", cell))
-        files = [l for l in body if "Total" not in l[0]]
-        proved, goals = number(total[0][header.index("Proved")]), number(total[0][goal_col])
-        open_files = [l[0] for l in files if number(l[header.index("Proved")]) < number(l[goal_col])]
-        return {"source": "docs/COVERAGE.md", "decide:goals": goals, "decide:proved": proved,
-                "decide:open": goals - proved, "decide:files": sum(len(re.findall(r"`[^`]+`", l[0])) or 1
-                                                                for l in files),
-                "open_files": [re.sub(r"`", "", f) for f in open_files], "reasons": []}
-    raise ValueError("docs/COVERAGE.md: no certified_decide table with a Proved column")
 
 
 def source_facts(repo, spec):

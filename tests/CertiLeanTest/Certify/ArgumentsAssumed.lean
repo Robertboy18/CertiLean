@@ -177,8 +177,9 @@ info: #[("typed", `CertiLean.Tactic.ShapedTableTests.andAt.certified.typed,
 -/
 #guard_msgs in
 #eval show CoreM _ from do
-  return listedPremises (← getEnv) [("typed", ``ShapedTableTests.andAt.certified.typed),
-    ("reached", ``ShapedTableTests.andAt.certified.refines_reached), ("other", ``Nat.add_comm)]
+  return listedPremises (← getEnv) (← (takenBy ``ShapedTableTests.andAt).run')
+    [("typed", ``ShapedTableTests.andAt.certified.typed),
+      ("reached", ``ShapedTableTests.andAt.certified.refines_reached), ("other", ``Nat.add_comm)]
 
 /-- info: #assert_axioms: checked 5, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -8,12 +8,14 @@ import CertiLean.Assumption
 import CertiLean.Contract.Rows.Domain
 import CertiLeanCertify.Blockers
 import CertiLeanCertify.Claim
+import CertiLeanCertify.Claim.Worlds
 import CertiLeanCertify.ClosureRuns
 import CertiLeanCertify.Controlled
 import CertiLeanCertify.Extern
 import CertiLeanCertify.Residual
 import CertiLeanCertify.Statement
 import CertiLeanCertify.TrustPolicy
+import CertiLeanCertify.Work
 
 /-!
 # The rows of certify's report
@@ -22,9 +24,10 @@ Which constants of a module the report of `lake exe certify` lists (`isReported`
 names and texts (`printable` escapes the characters of `isUnprintable`, `nameText` quotes the
 components that are not identifiers, `nameLt` orders the rows), and the row of one function:
 `Entry` with its verdict and callees, its text line (`Entry.line`), the lines that state its claim
-(`Entry.claimText`) and its other claims (`Entry.listedLines`), and its JSON object (`Entry.json`,
-with the step costs `StepCost.json` under `--timings`), the ground route's status (`groundStatus`),
-the blockers with the ground fallback and the runtime exception marked
+(`Entry.claimText`), its other claims (`Entry.listedLines`) and the optional claims that failed with
+their reasons (`Entry.notAddedLines`), and its JSON object (`Entry.json`, with the step costs
+`StepCost.json` and all of the work `Work.json` under `--timings`), the ground route's status
+(`groundStatus`), the blockers with the ground fallback and the runtime exception marked
 (`withGroundFallback`, `withRuntimeException`, `Entry.reportBlockers`), the auxiliaries without a
 row of their own (`unreportedAuxiliaries`), the entry of a function with `@[implemented_by]` from
 that of its target (`Entry.replacedBy`, `replaceImplemented`) and the text of an external function
@@ -137,6 +140,66 @@ def ClosureWorldDomain.json (domain : ClosureWorldDomain) : Json :=
     ("scope", toJson ClosureWorldDomain.scope), ("premises", toJson ClosureWorldDomain.premises),
     ("adapted", toJson domain.adapted)]
 
+/-- The lines of the plain report for the claim over every closed world (`WorldsClaim.everyWorld`): the
+theorem with its callers and its scope, or why there is none. -/
+def WorldsClaim.callbackLines (worlds : WorldsClaim) : Array String :=
+  match worlds.everyWorld with
+  | .ok every => #[s!"    worlds callbacks: certified: {nameText every.claim}",
+      s!"    worlds callbacks domain: {every.callers}",
+      s!"    worlds callbacks scope: {worlds.everyScope every}",
+      s!"    worlds closed terms: {every.closedTermsText}"]
+  | .error reason => #[s!"    worlds callbacks: {reason}"]
+
+/-- The fields of `WorldsClaim.json` for the claim over every closed world. -/
+def WorldsClaim.callbackFields (worlds : WorldsClaim) : List (String × Json) :=
+  match worlds.everyWorld with
+  | .ok every => [("callbacks", toJson "certified"),
+      ("callbacksClaim", toJson every.claim.toString),
+      ("callbacksDomain", toJson every.callers),
+      ("callbacksScope", toJson (worlds.everyScope every)),
+      ("closedTerms", toJson every.closedTermsKind),
+      ("closedTermsText", toJson every.closedTermsText)]
+  | .error reason => ("callbacks", toJson reason) ::
+      ["callbacksClaim", "callbacksDomain", "callbacksScope", "closedTerms", "closedTermsText"].map
+        (·, Json.null)
+
+/-- The lines of the plain report for the claim over all worlds, in the form of
+`Entry.listedLines`. -/
+def WorldsClaim.lines (worlds : WorldsClaim) : Array String :=
+  #[s!"  worlds claim: {nameText worlds.claim}"] ++
+    worlds.domains.map (s!"    worlds domain: {·}") ++
+    worlds.premises.map (s!"    worlds premise: {·}") ++
+    #[s!"    worlds scope: {worlds.scope}"] ++
+    names "needs" worlds.needs? ++ names "stored" worlds.stored? ++
+    (worlds.member?.toArray.map fun member => s!"    worlds member: {nameText member}") ++
+    worlds.callbackLines
+where
+  /-- One line for each name of the list `names?`. -/
+  names (label : String) : Option (Array Name) → Array String
+    | none => #[s!"    worlds {label}: names that certify cannot read"]
+    | some names => names.map fun name => s!"    worlds {label}: {nameText name}"
+
+/-- The JSON of the claim over all worlds. The field `member` is the theorem that the function may
+be in a world, or `null`. The fields `needs` and `stored` have the functions that this certificate
+does not certify and that a world for a caller has: `needs` those that the module partially applies,
+and `stored` those from which the closures in its closed terms can come, with the constants of other
+C files among them (`WorldsClaim.stored?`). A field is `null` when certify cannot read it.
+
+The field `callbacks` is `certified` when there is the claim over every closed world, with its theorem in
+`callbacksClaim` and its callers and scope in `callbacksDomain` and `callbacksScope`. Else it is the
+reason why there is none. `closedTerms` is `none` when the module of this certificate reads no closed
+terms, `computed` when the claim has the premise that they have the contents which the program
+computes, and `domain` when it has a condition on their closures (`EveryWorldClaim`).
+`closedTermsText` is this premise or this condition, with the reason why it stays. Both fields say
+nothing about the closed terms of the functions of a world. -/
+def WorldsClaim.json (worlds : WorldsClaim) : Json :=
+  Json.mkObj <| worlds.callbackFields ++
+    [("claim", toJson worlds.claim.toString), ("claimComponents", nameComponents worlds.claim),
+    ("member", toJson (worlds.member?.map toString)),
+    ("needs", toJson (worlds.needs?.map (·.map toString))),
+    ("stored", toJson (worlds.stored?.map (·.map toString))), ("domains", toJson worlds.domains),
+    ("premises", toJson worlds.premises), ("scope", toJson worlds.scope)]
+
 /-- The order of the report: by `Name.toString`, and by `nameText` between names that print the
 same. -/
 def nameLt (left right : Name) : Bool :=
@@ -191,7 +254,9 @@ structure Entry where
   /-- The physical recording root when the compiler implements this safe definition separately. -/
   implementation? : Option Name := none
   verdict : Verdict
-  /-- The external C functions the code calls, as `symbol (declaration)`, except those of
+  /-- The external C functions that the code calls, for a certified function those that the C file
+  of its certificate calls (`recordedCallees`), so the bodies of the functions `linked` too, as
+  `symbol (declaration)`, except those of
   `tableBodies`, `natCompareBodies` and `ofNatBodies`, then the external functions that the
   bodies of `natCompareBodies` call (`natCompareExterns`) and those that the bodies of
   `ofNatBodies` call (`ofNatExterns`), then the functions of `lean.h` the C of its
@@ -231,11 +296,18 @@ structure Entry where
   /-- Why the transparent emitter does not print the C of the function, when it does not: the
   functions of `lean.h` it calls are not listed. -/
   unlisted? : Option String := none
-  /-- The functions of other modules the code calls that are not external. -/
+  /-- The functions of other modules the code calls that are not external, for a certified function
+  those whose bodies the C file of its certificate does not have (`recordedCallees`). A function of
+  `linked` is one of them only when a claim about the C file without its body stays beside the
+  others (`keepsLocal`). -/
   others : Array Name
   /-- The functions of other modules that certify linked into the C file of the function before
   it certified it (`linkedVerdict`): the certificate is about that C file with their bodies. -/
   linked : Array Name := #[]
+  /-- The functions of other modules that the retry with linked functions did not link, each with the
+  reason: the retry that certified the function, or the last one when none did. Empty when the
+  function is certified without linked functions. -/
+  unlinked : Array (Name × String) := #[]
   /-- The `@[csimp]` theorems of the module whose entries certify's compilation applied where it
   compiled the function (`ControlledCompilation.csimp`). -/
   csimp : Array Name := #[]
@@ -243,6 +315,9 @@ structure Entry where
   of the function (`ownAccountHeartbeats`) in every decision of it, those whose verdict is dropped
   or rejected afterwards included. `Certified.cells?` is the cost of the one step of the verdict. -/
   cellsHeartbeats : Nat := 0
+  /-- All of certify's work for the function, by decision and by part of the report (`Work`); the
+  JSON report has it with `--timings`. None for an entry that no decision gave. -/
+  work? : Option Work := none
   /-- What the ground route says of the function, with `--ground` (`groundStatus`). -/
   ground? : Option GroundStatus := none
   /-- The premises of the claim of a certified function (`reportedClaim`), none for a function
@@ -275,6 +350,17 @@ structure Entry where
   closureWorld? : Option ClosureWorldDomain := none
   /-- Calls among callable members of this entry’s own checked program. -/
   localWorld? : Option ClosureWorldDomain := none
+  /-- The claim over all worlds of certified functions (`worldsClaim?`), which has no hypothesis on
+  the runs of closures, for a function whose other claims have one (`closuresRun`). The plain report
+  prints it in the lines `  worlds claim: ...` (`WorldsClaim.lines`), the JSON report in the field
+  `worlds`. -/
+  worlds? : Option WorldsClaim := none
+  /-- The claims that certify tried after the verdict and could not add, each with the name of the
+  step and the error that stopped it: the claim over all worlds and those over the closures of the
+  module, also when the world of the whole module failed (`Entry.withoutSharedWorld`). A claim that the
+  function has no use for is not tried, so it is not here. The reports give them with the optional steps
+  of the decision (`Entry.notAdded`). -/
+  failedClaims : Array (String × String) := #[]
   /-- The stated assumptions (`@[certilean_assumption]`, `Assumption.assumptionsIn`) that occur in
   the statements of the theorems of a certified function (every claim the report lists and every
   theorem that its certification added to the certifying environment, `addedTheorems`: the claims
@@ -297,7 +383,7 @@ structure Entry where
   there are any. -/
   domains : Array String := #[]
   /-- What the memories of the claim cannot hold of the arguments (`reportedClaim`): big numbers, and
-  arrays or strings in a value of a type variable or a function value. The JSON report has the names
+  arrays or strings in a part whose type does not show them. The JSON report has the names
   in the field `argumentDomains` when there are any (`ArgumentDomain.name`). -/
   argumentDomains : Array ArgumentDomain := #[]
   /-- How the C text of a certified function was compared with Lean's emitter
@@ -489,9 +575,9 @@ def Entry.replacedBy (f : Name) (isOpaque : Bool) (replacement : Entry) : Entry 
           returns? := none, returnsAtCalls? := none, returnsValue? := none, returnsReason? := none,
           total? := none, totalScope? := none
           totalReason? := some <| if isOpaque then
-              s!"no level 3: implemented_by: {f} is an opaque constant, whose value no theorem \
+              s!"no total correctness claim: implemented_by: {f} is an opaque constant, whose value no theorem \
                 gives; Lean's compiler runs the code of {g} for it"
-            else s!"no level 3: implemented_by: the claims are about the code of {g}, which \
+            else s!"no total correctness claim: implemented_by: the claims are about the code of {g}, which \
               Lean's compiler runs for {f}; no theorem relates {g} to the definition of {f}" }
         warmTotal? := none
         listedPremises := replacement.listedPremises.filter (!definitionRoles.contains ·.1)
@@ -626,6 +712,7 @@ def Entry.claimText (entry : Entry) : Array String :=
   claimLines entry.premises entry.domains entry.bridge? entry.classified ++
     (entry.filledClaim?.map (initializersLines ·.2)).getD #[] ++
     closureRunLines entry.closuresRun ++
+    ((entry.worlds?.map (·.lines)).getD #[]) ++
     (entry.localWorld?.toArray.map fun d => s!"  domain: {d.text}") ++
     (entry.closureWorld?.toArray.map fun d => s!"  domain: {d.text}") ++
     entry.assumptions.map (s!"  assumption: {·}") ++ scopeLines entry.level1Scope ++
@@ -638,25 +725,61 @@ def _root_.CertiLean.Tactic.Certify.StepCost.json (cost : StepCost) : Json :=
     ("heartbeats", cost.heartbeats), ("kernelMilliseconds", cost.kernel.milliseconds),
     ("kernelHeartbeats", cost.kernel.heartbeats), ("size", cost.size)]
 
+/-- The optional steps of a certification that added no claim, each with the error that stopped it, on one
+line. A step of this kind runs after the audit of the verdict and is named `<step>, not added: <reason>`
+among the costs (`Tactic.Certify.Forward.checkMembers`). -/
+def notAdded (costs : Array StepCost) : Array (String × String) :=
+  costs.filterMap (·.notAdded?)
+
+/-- What certify tried for a certified function beside its verdict and could not add, each with the
+error that stopped it: the optional steps of the decision (`CertiLeanCertify.notAdded`) and the claims
+after it (`failedClaims`). The verdict stands without them, but the report can then state a weaker
+claim. So both reports give them with and without `--timings`: the plain one as lines
+`  not added: <step>: <reason>`, the JSON in the field `notAdded`. -/
+def Entry.notAdded (entry : Entry) : Array (String × String) :=
+  match entry.verdict with
+  | .certified certified => CertiLeanCertify.notAdded certified.costs ++ entry.failedClaims
+  | .rejected _ => #[]
+
+/-- The entry after the shared world of its module failed as a whole, for the reason `reason`. certify
+tries this world for every certified function with a hypothesis on the runs of closures (`closuresRun`),
+so each of them has the reason among its `failedClaims`. The step `shared world` is of this case alone: an
+entry that has the claim over the world (`closureWorld?`) gets other names for what fails after it. -/
+def Entry.withoutSharedWorld (reason : String) (entry : Entry) : Entry :=
+  if (entry.verdict matches .certified _) && !entry.closuresRun.isEmpty then
+    { entry with failedClaims := entry.failedClaims.push ("shared world", reason) }
+  else entry
+
+/-- The lines of the plain report for `Entry.notAdded`. -/
+def Entry.notAddedLines (entry : Entry) : Array String :=
+  entry.notAdded.map fun (step, reason) => s!"  not added: {step}: {printable reason}"
+
 /-- The field `lastPasses` of the JSON of a function that is not certified: the last passes of the
 decision that give a reason why they do not certify it either (`Rejection.passes`), each with its
-name, phase and reason, and with `"linked": true` when the functions of other modules were linked
-for it. No field when there is none. -/
+name, phase and reason, with `"linked": true` when the functions of other modules were linked for
+it, and with `"timedOut": true` when a limit of heartbeats stopped it. A further attempt after such
+a limit has an object of its own (`tryFurther`), with the name `counted (again)` or `counted
+(without the initializers of closed terms)`. No field when there is none.
+-/
 def passesFields (rejection : Rejection) : List (String × Json) :=
   if rejection.passes.isEmpty then [] else
     [("lastPasses", Json.arr <| rejection.passes.map fun pass => Json.mkObj <|
       [("pass", toJson pass.pass), ("phase", toJson pass.phase), ("reason", toJson pass.reason)] ++
-        (if pass.linked then [("linked", toJson true)] else []))]
+        (if pass.linked then [("linked", toJson true)] else []) ++
+        (if pass.timedOut then [("timedOut", toJson true)] else []))]
 
 /-- The JSON of one function, with the costs of its steps when `timings`, and apart from them that
-of the step for the claim from its filled once cells (`Certified.cells?`) and the heartbeats of all
-such steps, whatever the verdict (`Entry.cellsHeartbeats`). -/
+of the step for the claim from its filled once cells (`Certified.cells?`), the heartbeats of all
+such steps, whatever the verdict (`Entry.cellsHeartbeats`), and all of the work for the function
+(`Entry.work?`). -/
 def Entry.json (timings : Bool) (entry : Entry) : Json :=
   let cellsHeartbeats : List (String × Json) :=
     if timings && entry.cellsHeartbeats != 0 then [("cellsHeartbeats", entry.cellsHeartbeats)]
     else []
+  let work : List (String × Json) :=
+    if timings then (entry.work?.map fun work => ("work", work.json)).toList else []
   let calls : List (String × Json) :=
-    cellsHeartbeats ++ (entry.statements?.toList.flatMap fun rows =>
+    work ++ cellsHeartbeats ++ (entry.statements?.toList.flatMap fun rows =>
       [("statements", Json.arr rows)] ++
       (entry.reached?.map fun reached => ("reachedTheorem", Json.mkObj
         [("nameComponents", nameComponents reached), ("name", toJson reached.toString)])).toList) ++
@@ -673,6 +796,9 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
     [("otherModuleCalls", toJson (entry.others.map toString))] ++
     (if entry.linked.isEmpty then []
       else [("linkedCallees", toJson (entry.linked.map toString))]) ++
+    (if entry.unlinked.isEmpty then []
+      else [("unlinkedCallees", Json.arr (entry.unlinked.map fun (callee, reason) =>
+        Json.mkObj [("name", toJson callee.toString), ("reason", toJson reason)]))]) ++
     [
     ("csimp", toJson (entry.csimp.map toString))] ++
     (entry.implementation?.map fun code => ("implementationNameComponents", nameComponents code)).toList ++
@@ -684,6 +810,7 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
           if cells.isEmpty then [] else [("initializersRun", toJson (cells.map toString))]
       | none => []) ++
     closureRunFields entry.closuresRun ++
+    (entry.worlds?.toList.map fun worlds => ("worlds", worlds.json)) ++
     (entry.localWorld?.toList.map fun d => ("localWorld", d.json)) ++
     (entry.closureWorld?.toList.map fun d => ("closureWorld", d.json)) ++
     (if entry.assumptions.isEmpty then []
@@ -750,6 +877,10 @@ def Entry.json (timings : Bool) (entry : Entry) : Json :=
             (if row.kind == .total then [("total", toJson true)] else []) ++
             (if row.contracts.isEmpty then [] else [("contracts", toJson row.contracts)]) ++
             [("trusted", toJson row.trusted)]))).toList ++
+        (match entry.notAdded with
+          | #[] => []
+          | steps => [("notAdded", Json.arr (steps.map fun (step, reason) =>
+              Json.mkObj [("step", toJson step), ("reason", toJson reason)]))]) ++
         costs ++ (if timings then cellsCost else []) ++ calls
   | .rejected rejection =>
       let costs : List (String × Json) := if timings && !rejection.costs.isEmpty then

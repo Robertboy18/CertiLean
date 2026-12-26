@@ -204,7 +204,7 @@ certilean pickEmpty
 example := (pickEmpty.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true)
 
 /-- The head of the first component of a pair of a list of `UInt32`s, or `0`: an arm reads a
 field and unboxes it. -/

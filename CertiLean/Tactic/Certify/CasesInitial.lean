@@ -548,7 +548,7 @@ def Once.addCasesClaim (spent : IO.Ref (Nat × Array StepCost)) (configName : Na
       Once.scalarCasesClaim spent configName evaluation recordE evaluationE validE checksE ns f
         scope route shape leafReads
   attemptOr (withTheReader Core.Context bounded attempt) fun e => do
-    trace[CertiLean.kernel] "no {claimName} at the cases: {e.toMessageData}"
+    claimFails claimName e
     return {}
 
 end CertiLean.Tactic.Certify

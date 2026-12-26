@@ -1,10 +1,12 @@
-"""Assemble independent Comparator inputs from the two decision benchmarks."""
+"""Assemble independent Comparator inputs from the two decision benchmarks, and collect its reports."""
 
 import argparse
 import hashlib
 import json
 from pathlib import Path
 import re
+import subprocess
+import sys
 from urllib.request import urlopen
 
 HERE = Path(__file__).resolve().parent
@@ -89,6 +91,30 @@ def lean_tasks():
             yield f"{name}-{i // 8}", (corpus["preambles"].get(name, ""), [], chunk)
 
 
+def collect():
+    """Write results.json: the verdicts of each checked.json below OUT, and the hash of the code of
+    `certified_decide` in this checkout, which made the proofs."""
+    code = subprocess.run([sys.executable, str(BENCH / "native/run.py"), "code"], capture_output=True, text=True,
+                          check=True).stdout.split()[0]
+    rows = []
+    for path in sorted(OUT.glob("*/*/checked.json")):
+        data = json.loads(path.read_text())
+        steps = data["report"]
+        rows.append({"task": path.parts[-3], "mode": path.parts[-2],
+                     "theorems": steps["config"]["theorem_names"],
+                     "permitted_axioms": steps["config"]["permitted_axioms"],
+                     "judgement": data["judgement"], "sandboxed": data["sandboxed"],
+                     "compare_statements": steps["compare_statements"]["judgement"],
+                     "check_axioms": steps["check_axioms"]["judgement"],
+                     "kernels": {k: v["judgement"] for k, v in sorted(steps["kernel_reports"].items())}})
+    (HERE / "results.json").write_text(json.dumps({"code": code, "results": rows}, indent=1) + "\n")
+    for mode in ("default", "fast"):
+        of = [r for r in rows if r["mode"] == mode]
+        good = [r for r in of if r["judgement"] == "accepted" and set(r["kernels"].values()) == {"success"}]
+        print(f"{mode}: {sum(len(r['theorems']) for r in good)} of {sum(len(r['theorems']) for r in of)} "
+              f"theorems in {len(of)} exports accepted by every kernel")
+
+
 def main():
     lean = dict(lean_tasks())
     names = [*PUBLIC, *lean]
@@ -96,7 +122,10 @@ def main():
     parser.add_argument("task", choices=names, nargs="?")
     parser.add_argument("mode", choices=["+fast"], nargs="?")
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--collect", action="store_true", help="write results.json from the checked exports")
     args = parser.parse_args()
+    if args.collect:
+        return collect()
     if args.list:
         print(*names, sep="\n")
         return

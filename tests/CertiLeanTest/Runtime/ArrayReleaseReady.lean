@@ -118,18 +118,19 @@ default, they hold no counted reference and no release may free them. -/
 /-- A thunk or a reference names an address only when `thunks` holds, at both values of `arrays`. -/
 theorem refsTo_thunks (arrays : Bool) (value : Value) (address : Address) :
     (Payload.thunk (some value) none).refsTo address arrays = 0 ∧
-      (Payload.ref value).refsTo address arrays = 0 ∧
-        (Payload.ref (.heap address)).refsTo address arrays (thunks := true) = 1 := by
+      (Payload.ref (some value)).refsTo address arrays = 0 ∧
+        (Payload.ref (some (.heap address))).refsTo address arrays (thunks := true) = 1 := by
   cases arrays <;> exact ⟨rfl, rfl, by simp [Payload.refsTo]⟩
 
 /-- The cascade frees a thunk and a reference only when `thunks` holds, at every other flag. -/
 theorem cascades_thunks (closures bigs scalars arrays : Bool) (value : Value) :
     ¬ (Payload.thunk (some value) none).Cascades closures bigs scalars arrays ∧
-      ¬ (Payload.ref value).Cascades closures bigs scalars arrays ∧
-        (Payload.ref value).Cascades closures bigs scalars arrays (thunks := true) := by
+      ¬ (Payload.ref (some value)).Cascades closures bigs scalars arrays ∧
+        (Payload.ref (some value)).Cascades closures bigs scalars arrays (thunks := true) := by
   refine ⟨?_, ?_, .inr (.inr (.inr (.inr ⟨[value], by cases arrays <;> rfl, by simp⟩)))⟩ <;>
     rintro (⟨_, _, _, payload⟩ | ⟨_, _, _, _, payload, _⟩ | ⟨_, _, payload⟩ |
-      ⟨_, _, ⟨_, _, _, _, _, payload⟩ | ⟨_, _, _, _, _, payload⟩⟩ | ⟨_, payload, _⟩) <;>
+      ⟨_, _, ⟨_, _, _, _, _, payload⟩ | ⟨_, _, _, _, _, payload⟩ | ⟨_, _, _, payload, _⟩⟩ |
+        ⟨_, payload, _⟩) <;>
     first | cases payload | (cases arrays <;> cases payload)
 
 /-- info: #assert_axioms: checked 6, all within [propext, Classical.choice, Quot.sound] -/

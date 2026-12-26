@@ -573,7 +573,7 @@ def Once.addNestedInitialClaim (spent : IO.Ref (Nat × Array StepCost)) (configN
       (Once.refinesNestedDoc ns f (cells.map (·.1)).reverse)
     return kernel
   attemptOr (withTheReader Core.Context bounded attempt) fun e => do
-    trace[CertiLean.kernel] "no {ns ++ `refines_initial_nested}: {e.toMessageData}"
+    claimFails (ns ++ `refines_initial_nested) e
     return {}
 
 /-- The docstring of the claim `f.certified.refines_initial_nested` of `f` at object once reads of
@@ -803,7 +803,7 @@ def Once.addObjectScalarClaim (spent : IO.Ref (Nat × Array StepCost)) (configNa
       (Once.refinesObjectScalarDoc ns f (cells.map (·.name)) scalarNames (depth + 1))
     return kernel
   attemptOr (withTheReader Core.Context bounded attempt) fun e => do
-    trace[CertiLean.kernel] "no {ns ++ `refines_initial_nested}: {e.toMessageData}"
+    claimFails (ns ++ `refines_initial_nested) e
     return {}
 
 /-- The claim of the once route from the initial memory with no premise left: the claim of the

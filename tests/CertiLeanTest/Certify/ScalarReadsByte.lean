@@ -144,7 +144,7 @@ certilean bumpPos
 example := (bumpPos.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := true, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true)
 
 /-- An optional value that the compiler keeps as a call. -/
 @[noinline] def wrap (n : Nat) : Option Nat := some n
@@ -179,7 +179,7 @@ certilean ownedWrapPos
 example := (ownedWrapPos.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := true, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true)
 
 /-- Whether an `Info` is canonical synthetic: a read of the scalar field `canonical`. -/
 @[noinline] def canonicalOf (info : Info) : Bool :=
@@ -205,7 +205,7 @@ certilean canonicalBump
 example := (canonicalBump.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := true, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true)
 
 /-- The position of an original `Info`, or of a synthetic one that is canonical or when
 `canonicalOnly` is false (the shape of `Lean.SourceInfo.getPos?`). Its synthetic arm reads the
@@ -241,6 +241,6 @@ certilean infoBumpPos
 example := (infoBumpPos.certified.refines :
   CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := true, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true)
 
 end CertiLeanTest.Certify.ScalarReadsByte

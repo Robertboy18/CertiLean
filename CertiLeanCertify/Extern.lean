@@ -23,6 +23,8 @@ module and the functions of `lean.h` its C calls:
   another C function;
 * `implementationOf` and `implementationCallees`: the external C functions and the functions of
   other modules that a function's code calls, through `@[implemented_by]`;
+* `recordedCallees` and `joinCallees`: the same for the C file of a recording, and for two files
+  together;
 * `tableSymbols`: the symbols of the functions of `lean.h` whose table bodies a lowered unit
   defines.
 
@@ -167,6 +169,49 @@ def implementationCallees (f : Name) :
   if isExtern env target then return (#[(target, getExternNameFor env `c target)], #[], .ok {})
   if (env.getModuleIdxFor? target).isSome then return (#[], #[target], .ok {})
   calleesOf target
+
+/--
+What the C file of `recording` calls, a recording of the code of `f`: `implementationCallees f` when
+the compiled bodies of the module are those of the recording alone. The environment is that of the
+module, with the functions of other modules that certify linked. A linked function has its body in
+the recording, so it is not among the functions of other modules. The initializer of a closed term
+that the recording leaves out (`Recording.isCut`) has none, so what only it calls is in no list, and
+neither is the closed term, which is no function of another module.
+-/
+def recordedCallees (f : Name) (recording : Recording) :
+    CoreM (Array (Name × Option String) × Array Name × Except String HeaderCalls) := do
+  let env ← getEnv
+  let recorded := Compiler.LCNF.impureExt.modifyState env fun _ =>
+    recording.localDeclarations.foldl (fun bodies body => bodies.insert body.name body) {}
+  let (externs, others, header) ← withEnv recorded (implementationCallees f)
+  return (externs, others.filter (!isClosedTermName env ·), header)
+
+/-- The elements of the arrays, each once, in their first order. -/
+def union {α : Type} [BEq α] (arrays : Array (Array α)) : Array α :=
+  arrays.foldl (init := #[]) fun acc array =>
+    array.foldl (init := acc) fun acc x => if acc.contains x then acc else acc.push x
+
+/--
+The calls of two C files together, each as `implementationCallees` gives them. A function of
+`lean.h` that the function section of one of them calls is not among those that only a module
+initializer calls.
+-/
+def joinCallees
+    (one two : Array (Name × Option String) × Array Name × Except String HeaderCalls) :
+    Array (Name × Option String) × Array Name × Except String HeaderCalls :=
+  (union #[one.1, two.1], union #[one.2.1, two.2.1], do
+    let first ← one.2.2
+    let second ← two.2.2
+    let both (part : HeaderCalls → Array String) := union #[part first, part second]
+    let functionSection := both (·.functionSection)
+    return {
+      functionSection
+      initializer := (both (·.initializer)).filter (!functionSection.contains ·)
+      tableBodies := both (·.tableBodies)
+      natCompareBodies := both (·.natCompareBodies)
+      ofNatBodies := both (·.ofNatBodies)
+      onceBodies := both (·.onceBodies)
+      onceDependencies := both (·.onceDependencies) })
 
 /--
 The symbols of the functions of `lean.h` whose bodies `ToClight.headerBodies` adds to a lowered

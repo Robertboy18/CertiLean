@@ -11,8 +11,7 @@ Numbers. Each `<data value data-k>` holds the count of its key and shows it. The
 TSV, without model.py; the modules of a group are the ones its page lists, and every module is on one page. The
 segments of each bar, the labels of the dependency graph and its arrows (graph.tsv too) are recounted the same way.
 Every other number in a page's text (outside code, pre and svg) is one of `FIXED`, or a number of the document
-the page shows (`DOCUMENTS`). The counts that come from documents (`decide:`, `src:`) are read as build.py reads
-them.
+the page shows (`DOCUMENTS`). The counts that come from documents (`src:`) are read as build.py reads them.
 
 Exits with 1 and prints the problems if there are any.
 """
@@ -39,8 +38,8 @@ COLUMNS = {"green": ("green",), "initializers": ("initializers",),
            "assumed": ("assumed",), "conditional": ("conditional",), "red": ("red",),
            "unmeasured": ("missing", "unreported")}
 CATEGORIES = ("green", "initializers", "assumed", "conditional", "red", "missing", "unreported")
-# Excluded names count only under their reason and `never`.
-NEVER = ("nocode", "gone", "libm")
+# Names that can never be proved count only under `never` and under `never:<class of the reason>`.
+NEVER = ("never",)
 # The numbers a page may state in its own words: versions, dates, the claim levels and the examples of the text.
 FIXED = {
     "*": {"1", "2", "3", "19", "2026", "2.0"},
@@ -48,6 +47,7 @@ FIXED = {
     "how.html": {"3.18"},
     "assembly.html": {"32", "64", "4.35", "4.36"},
     "start.html": {"3.0"},
+    "never.html": {"4.35", "4.36"},
 }
 # The pages that show a document, and the document (the descriptions of the red classes are classes.json's).
 DOCUMENTS = {"roadmap.html": ["docs/ROADMAP.md"], "compare.html": ["docs/COMPARISON.md"],
@@ -152,7 +152,7 @@ class Recount:
     those of `NEVER` leaves out excluded names."""
 
     def __init__(self, rows, groups, documents):
-        self.never = Counter(r["now"] for r in rows if r["now"] in NEVER)
+        self.never = Counter(r["reason"].split(": ", 1)[0] for r in rows if r["now"] in NEVER)
         self.rows = [r for r in rows if r["now"] not in NEVER]
         self.groups, self.documents = groups, documents
         self.cache = {}
@@ -187,13 +187,13 @@ class Recount:
 
     def _count(self, key):
         rows = self.rows
-        if key in NEVER or key == "never":
-            return self.never[key] if key in NEVER else sum(self.never.values())
+        if key == "never" or key.startswith("never:"):
+            return sum(self.never.values()) if key == "never" else self.never[key[len("never:"):]]
         if "/" in key and not key.startswith(("premise:", "assumption:")):
             part, whole = key.split("/")
             a, b = self(part), self(whole)
             return f"{100 * a / b:.2f}" if b else "0.00"
-        if key.startswith(("decide:", "src:")):
+        if key.startswith("src:"):
             return self.documents[key]
         if key.startswith("premise:"):
             p = key[len("premise:"):]
@@ -232,6 +232,11 @@ class Recount:
             if any(r.get("given") not in ("0", "1") for r in green):
                 return "unknown"
             return sum(r["given"] == "1" for r in green)
+        if key == "given:worlds":
+            relying = [r for r in rows if r["now"] == "green" and r.get("given") == "1"]
+            if self("given") == "unknown" or any(r.get("worlds") not in ("0", "1") for r in relying):
+                return "unknown"
+            return sum(r["worlds"] == "1" for r in relying)
         simple = {
             "nolevel3": lambda: sum(bool(r["nolevel3"]) for r in rows),
             "memory": lambda: sum(r["memory"] == "1" for r in rows),
@@ -353,11 +358,7 @@ class Checker:
         return groups
 
     def documents(self):
-        facts = {f"src:{k}": v for k, v in (
-            (k[len("src:"):], v) for k, v in
-            model.source_facts(self.repo, json.loads((HERE / "sources.json").read_text())).items())}
-        facts.update({k: v for k, v in model.decide_facts(self.repo).items() if k.startswith("decide:")})
-        return facts
+        return model.source_facts(self.repo, json.loads((HERE / "sources.json").read_text()))
 
     def numbers(self):
         count = Recount(self.rows, self.groups(), self.documents())

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Certify
+import CertiLeanTest.Certify.EarlierDecision
 
 /-!
 # Object `cases` whose arms read scalar fields, through the shaped route
@@ -87,7 +88,9 @@ a counted member with self tail calls (`Shaped.countedCandidate?`), certified at
 `counted = true` (`ScalarShapedCallRefinesWith … true`, with the counts at the caller). It is an
 example: the theorem holds for every body with field reads whose calls are tail calls of one
 counted member. `lastWhenOnLarge` passes the literal `2 ^ 32`, which the natural literal let
-(`BodyProfile.checkNaturalLiteralLet`, below `UInt32.size`) does not take: it stays rejected.
+(`BodyProfile.checkNaturalLiteralLet`, below `UInt32.size`) does not take: this route rejects it.
+The counted route certifies it, in the program of the C file and `lean_uint64_to_nat`, which the
+literal calls.
 -/
 
 namespace CertiLeanTest.Certify.ScalarReads
@@ -481,7 +484,8 @@ example := (lastWhenOn.certified.refines : ScalarShapedCallRefinesWith _ _ _ _ _
 example := (lastWhenOn.certified.typed : ScalarTypedCallRefinesWith _ _ _ _ _ _ _ _ _ _ _)
 
 /-- The last value of a switched-on list, else `2 ^ 32`: the literal passed to `lastOr` is not
-below `UInt32.size`, so its let node is outside the counted scalar route. -/
+below `UInt32.size`, so its let node is outside the counted scalar route. The counted route takes
+it. -/
 def lastWhenOnLarge (s : SwitchedValues) : Nat :=
   if s.on then lastOr s.values 4294967296 else 0
 
@@ -489,6 +493,11 @@ def lastWhenOnLarge (s : SwitchedValues) : Nat :=
 error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of CertiLeanTest.Certify.ScalarReads.lastWhenOnLarge (witness hole, without node checks): let on.7 := sproj[1, 0] s.6; the search has no case for this node, and the search with node checks leaves a hole at it or above it, so certify stops before the kernel evaluation
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes lastWhenOnLarge
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean lastWhenOnLarge
+example := (lastWhenOnLarge.certified.refines : CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 end CertiLeanTest.Certify.ScalarReads

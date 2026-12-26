@@ -77,7 +77,8 @@ Natural literals before a closure application:
 * `precReprZero` is the same body at the declaration shape of `repr`: an `abbrev` over a one-field
   class, with an erased type parameter, whose instance is the closure: certified.
 * `applyWide` applies its closure parameter to the literal `2 ^ 32`, past the natural literals of
-  the closure route: it stays rejected.
+  the closure route: `certilean` certifies it on the counted route, which reads the call of
+  `lean_uint64_to_nat` for the literal.
 
 Boxes before a closure application:
 * `applyBoxedByte` applies its closure parameter to the box of a `UInt8` parameter:
@@ -425,18 +426,13 @@ abbrev precReprZero {α : Type} [inst : PrecRepr α] (a : α) : Nat := inst.repr
 #guard_msgs (drop warning, all) in
 certilean precReprZero
 
-/-- The closure parameter `f` applied to the literal `2 ^ 32`, which is not below `UInt32.size`, so
-the closure route does not read it: `certilean` rejects the body with the hole of the body
-validator at the application. -/
+/-- The closure parameter `f` applied to the literal `2 ^ 32`, which is not below `UInt32.size`: Lean
+writes it as a call of `lean_uint64_to_nat`. The closure route does not read it and the counted route
+does, so `certilean` certifies it. -/
 def applyWide (f : Nat → Nat) : Nat := f 4294967296
 
-/--
-error: certilean: G (residual): callee: the body validator leaves 1 hole in the body of
-CertiLeanTest.Header.ApplyCallees.applyWide (witness value (hole), without node checks): let
-_x.3 := f.1 _uniq.2; the search has no case for this node, and the search with node checks leaves
-a hole at it or above it, so certify stops before the kernel evaluation
--/
-#guard_msgs in
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean applyWide
 
 /-! ## Boxes before an application -/

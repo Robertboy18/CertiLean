@@ -353,12 +353,6 @@ def runtimeBoundary : Resolve.RuntimeBoundary where
       Surface.IntegerModel.Valid, Surface.IntegerModel.lp64]
   inlineExpansion := fun _ _ _ => none
 
-abbrev appendIdentifierBits :=
-  LP64ClightContext.appendIdentifierBits
-
-abbrev appendIdentifierCharacter :=
-  LP64ClightContext.appendIdentifierCharacter
-
 abbrev sourceIdentifier :=
   LP64ClightContext.sourceIdentifier
 

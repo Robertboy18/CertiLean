@@ -58,34 +58,6 @@ open CertiLean.EndToEnd
 open CertiLean.CompCert.V318
 open CertiLean.CompCert.V318.Concrete.Runtime
 
-/-- Select contract targets and return the checked `ofBitVec` nodes alongside
-their slices. The conversion needs the internal `lean_dec` and its `ofNat` target. -/
-def selectionWithWords (words : Bool) (evaluation : Evaluation) (inputE programE namesNodupE : Expr)
-    (header : Bool) (natArith : Bool := false) (natToInt? : Option Calls.NatToIntNode := none) :
-    MetaM (List Calls.OfBitVecNode × List Calls.ContractNode × List Calls.OfNatNode ×
-      List Calls.OfIntNode × Expr × Expr × Expr × Expr) := do
-  let (intSelectedE, intSlicedE) ← Calls.natToIntSelection programE natToInt?
-  let nodes ← Calls.contractNodes evaluation inputE header
-  let ofNatNodes ← Calls.ofNatNodes evaluation inputE header
-  let ofIntNodes ← Calls.ofIntNodes evaluation inputE header
-  let (selectedE, idsE, slicesE) ← Calls.contractSelection nodes programE namesNodupE
-    (ofNat := !ofNatNodes.isEmpty || !ofIntNodes.isEmpty || natArith || natToInt?.isSome)
-  let (ofNatSelectedE, ofNatIdsE, ofNatSlicesE) ←
-    Calls.ofNatSelection ofNatNodes programE namesNodupE
-  let (ofIntSelectedE, ofIntIdsE, scalarToInt64E, ofIntSlicesE) ←
-    Calls.ofIntSelection ofIntNodes programE namesNodupE
-  let words ← if words && !ofNatNodes.isEmpty then
-      Calls.ofBitVecNodes evaluation inputE header ofNatNodes
-    else pure []
-  let (ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE, ofBitVecSlicesE) ←
-    Calls.ofBitVecSelection words programE namesNodupE
-  let selectionE := mkAppN (mkConst ``Closing.ContractSelection.mk)
-    #[selectedE, idsE, ofNatSelectedE, ofNatIdsE, ofIntSelectedE, ofIntIdsE, scalarToInt64E,
-      ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE]
-  let slicedE := mkAppN (mkConst ``Closing.ContractSelection.Slices.mk)
-    #[selectionE, programE, slicesE, ofNatSlicesE, ofIntSlicesE, ofBitVecSlicesE]
-  return (words, nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE)
-
 /-- The selection of the contract route over the input `inputE` of the evaluation `evaluation`,
 with the inline-closure header if `header`: the comparison, `ofNat` and `ofInt` nodes of the
 lowered file (`Calls.contractNodes`, `Calls.ofNatNodes`, `Calls.ofIntNodes`), the selection
@@ -99,8 +71,24 @@ def selection (evaluation : Evaluation) (inputE programE namesNodupE : Expr)
     (header : Bool) (natArith : Bool := false) (natToInt? : Option Calls.NatToIntNode := none) :
     MetaM (List Calls.ContractNode × List Calls.OfNatNode ×
       List Calls.OfIntNode × Expr × Expr × Expr × Expr) := do
-  return (← selectionWithWords false evaluation inputE programE namesNodupE header
-    natArith natToInt?).2
+  let (intSelectedE, intSlicedE) ← Calls.natToIntSelection programE natToInt?
+  let nodes ← Calls.contractNodes evaluation inputE header
+  let ofNatNodes ← Calls.ofNatNodes evaluation inputE header
+  let ofIntNodes ← Calls.ofIntNodes evaluation inputE header
+  let (selectedE, idsE, slicesE) ← Calls.contractSelection nodes programE namesNodupE
+    (ofNat := !ofNatNodes.isEmpty || !ofIntNodes.isEmpty || natArith || natToInt?.isSome)
+  let (ofNatSelectedE, ofNatIdsE, ofNatSlicesE) ←
+    Calls.ofNatSelection ofNatNodes programE namesNodupE
+  let (ofIntSelectedE, ofIntIdsE, scalarToInt64E, ofIntSlicesE) ←
+    Calls.ofIntSelection ofIntNodes programE namesNodupE
+  let (ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE, ofBitVecSlicesE) ←
+    Calls.noOfBitVecSelection programE
+  let selectionE := mkAppN (mkConst ``Closing.ContractSelection.mk)
+    #[selectedE, idsE, ofNatSelectedE, ofNatIdsE, ofIntSelectedE, ofIntIdsE, scalarToInt64E,
+      ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE]
+  let slicedE := mkAppN (mkConst ``Closing.ContractSelection.Slices.mk)
+    #[selectionE, programE, slicesE, ofNatSlicesE, ofIntSlicesE, ofBitVecSlicesE]
+  return (nodes, ofNatNodes, ofIntNodes, selectionE, slicedE, intSelectedE, intSlicedE)
 
 /-- The claim of the route and the theorem that states it: at the inline-closure header
 (`header`), `EndToEnd.HeaderContractModuleCallRefines` and

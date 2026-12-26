@@ -20,7 +20,8 @@ The body of `atLeastTwoNat` has the join point of `atLeastTwo`, whose arms bind 
 of type `Nat`: `JoinBodyReady.check` takes a natural literal `let` below `2 ^ 32` of an object
 type (`JoinBodyReady.naturalLet`), so the join route takes it. The arm literal `2 ^ 32` of
 `atLeastTwoLarge` is outside that range: the join route does not take it and the selection
-rejects it.
+rejects it. The counted route certifies the function: it takes a literal `n`, `2 ^ 32 ≤ n < 2 ^ 63`,
+in the program of the C file and `lean_uint64_to_nat`.
 
 The join point of `atLeastTwoAdd` calls `UInt32.add`: the join route with call `let`s
 (`Closing.Input.CalleeEntryReady.joinCallsRefine_profile`) takes it. The body of `atLeastTwoXor`
@@ -80,7 +81,12 @@ error: certilean: S (selection): no fragment accepts the body of CertiLean.Tacti
   line: join point _jp.4 is not a let, a cases block, an inc, a dec, a scalar set, a return or unreachable
 -/
 #guard_msgs (drop warning, all) in
+certilean_before_passes atLeastTwoLarge
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
 certilean atLeastTwoLarge
+example := (atLeastTwoLarge.certified.refines : EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _)
 
 /-- `(x, y)` when at least two of three Booleans hold, else `(y, x)`: its join points box the
 bytes and build the pair. -/

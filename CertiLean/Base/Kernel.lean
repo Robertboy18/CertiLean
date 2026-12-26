@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Base.Attempt
+import CertiLean.Base.AuxLemma
 import CertiLean.Tactic.Certify.Bridge
 import CertiLean.Base.Heartbeats
 import CertiLean.Base.KernelBlockers
@@ -65,12 +66,15 @@ open Lean Meta Elab Tactic Command
 
 /-- `mkAuxLemma` with asynchronous checking off and a heartbeat count of its own
 (`withOwnHeartbeats`): the kernel's allocations do not count toward the elaboration's limit, except
-under certify's limits (`Tactic.Certify.checksCount`). -/
+under certify's limits (`Tactic.Certify.checksCount`). When the kernel rejects the lemma, the state is
+the one before the call (`Tactic.Certify.attemptOr`): Lean keeps a rejected theorem as an axiom, and no
+such constant stays. -/
 def mkAuxLemmaSync (levelParams : List Name) (type value : Expr) : MetaM Name :=
-  Prod.fst <$> withOwnHeartbeats (withOptions (Elab.async.set · false)
-    (mkAuxLemma levelParams type value))
+  Prod.fst <$> withOwnHeartbeats (withOptions (Elab.async.set · false) <|
+    Tactic.Certify.attemptOr (mkAuxLemma levelParams type value) throw)
 
-/-- Close `a = b` by kernel definitional equality. -/
+/-- Close `a = b` by kernel definitional equality. The kernel checks this equation here, also when the file
+has a lemma with the same statement (`withoutFileLemmas`). -/
 elab "kernel_rfl" : tactic => do
   let goal ← getMainGoal
   let type ← instantiateMVars (← goal.getType)
@@ -80,7 +84,7 @@ elab "kernel_rfl" : tactic => do
     | throwError "kernel_rfl: the goal is not an equation{indentExpr type}"
   let proof ← mkEqRefl lhs
   let levels := (collectLevelParams {} type).params
-  let lemmaName ← mkAuxLemmaSync levels.toList type proof
+  let lemmaName ← withoutFileLemmas (mkAuxLemmaSync levels.toList type proof)
   goal.assign (mkConst lemmaName (levels.toList.map .param))
   replaceMainGoal []
 

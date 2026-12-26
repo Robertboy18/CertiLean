@@ -167,7 +167,7 @@ certilean cfgBump
 example := (cfgBump.certified.refines :
   EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := true, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true)
 
 /-- Whether the two numbers are equal, and, when the first optional number is not `none`, whether
 the successor of it is the second: an object `cases` on a parameter with no join point, whose
@@ -189,6 +189,6 @@ certilean optOrBump
 example := (optOrBump.certified.refines :
   EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true)
 
 end CertiLean.Tactic.JoinContractModuleTests

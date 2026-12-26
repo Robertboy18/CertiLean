@@ -90,7 +90,7 @@ def listedText (refines : Name) : CoreM (Array (String × Name × Option (Array 
   let trees := refines.appendAfter "_trees"
   let roles := [("wrapper", refines), ("reached", selected)] ++
     ((claimTrees? refines #[trees]).toList.filter env.contains).map ("trees", ·)
-  return listedPremises env (listedRoles roles selected)
+  return listedPremises env (← (takenBy ``List.all).run') (listedRoles roles selected)
 
 /--
 info: #[("wrapper", `List.all.certified.refines, some #["ClosureEntryPre on forwarded arguments"]),

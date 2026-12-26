@@ -23,7 +23,7 @@ def normalize (s : String) (v6 : Bool) : String :=
 
 certilean normalize
 
-example := (normalize.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (normalize.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 certilean Std.Net.IPAddr.toString
 

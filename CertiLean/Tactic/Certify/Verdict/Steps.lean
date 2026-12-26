@@ -750,14 +750,9 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
   let linksE := if headers.isEmpty then
       mkApp (mkConst ``List.nil [0]) Calls.linkType
     else mkConst linksName
-  -- the `ofBitVec` constructors `lean_uintN_of_nat_mk` that the lowered file defines
-  -- with the internal `lean_dec` (`Calls.ofBitVecNodes`), whose slices
-  -- `Calls.ofBitVecSelection` proves; with none, no kind is selected
-  let ofBitVecNodes ← inPhase "I (instantiation)"
-    (Calls.ofBitVecNodes evaluation inputE inline ofNatNodes)
+  -- No `ofBitVec` conversion: the counted route takes a body that calls one.
   let (ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE, ofBitVecSlicesE) ←
-    inPhase "I (instantiation)"
-      (Calls.ofBitVecSelection ofBitVecNodes programE namesNodupE)
+    inPhase "I (instantiation)" (Calls.noOfBitVecSelection programE)
   let selectionE := mkAppN (mkConst ``Closing.ContractSelection.mk)
     #[selectedE, idsE, ofNatSelectedE, ofNatIdsE, ofIntSelectedE, ofIntIdsE,
       scalarToInt64E, ofBitVecSelectedE, ofBitVecIdsE, ofBitVecMkE, decIdsE]
@@ -841,7 +836,6 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
     ofNatNodes.flatMap (·.targets programE functionsE namesNodupE) ++
     ofIntNodes.flatMap (·.targets programE functionsE namesNodupE) ++
     natToIntNodes.flatMap (·.targets programE functionsE namesNodupE) ++
-    ofBitVecNodes.flatMap (·.targets programE functionsE namesNodupE) ++
     natArithNodes.flatMap (·.targets programE functionsE namesNodupE) ++
     intArithNodes.flatMap (·.targets programE functionsE namesNodupE) ++
     natAbsNode?.toList.flatMap (·.targets programE functionsE namesNodupE)
@@ -851,7 +845,6 @@ def contractAttempt (natToIntNode? : Option Calls.NatToIntNode) (programE : Expr
     (ofNatNodes.flatMap fun node => node.names.map some) ++
     (ofIntNodes.flatMap fun node => node.names.map some) ++
     (natToIntNodes.flatMap fun _ => Calls.natToIntNames.map some) ++
-    (ofBitVecNodes.flatMap fun node => node.names.map some) ++
     (natArithNodes.flatMap fun node =>
       (Calls.natArithNames node.kind).map some) ++
     (intArithNodes.flatMap fun node =>
@@ -1060,7 +1053,7 @@ def warmReasonAt (refinesName : Name) (reason : String) : CoreM String := do
 
 /-- The last passes of the decision (`Declaration.certifyRecordedWithMembers`), in their
 order: the shaped candidate at `fieldMembers` (`Shaped.candidate?`), the contract module route at
-the `ofNat`, `ofInt` and `ofBitVec` conversions of the registry (`registry` of
+the `ofNat` and `ofInt` conversions of the registry (`registry` of
 `routeFlagsWithRoots`), the contract route at the reads of the `Array` table widened at header
 rows, those conversions and a body that the array route leaves to the residual (`arrays` of
 `contractArrayOr`), the counted route (`counted`: `CountedRoute.build`), and the older counted route
@@ -1128,8 +1121,8 @@ count step or covered run, it passes `ContractLine.check`, it is not `late`, and
 the C function of no operation of the table other than the reads (`ArrayCall.keptOp`, decided by
 the kernel's reduction of `ArrayCall.definesOps`). At the pass `Last.arrays` the body may also be
 `late`, have header rows (the functions of `lean.h` with a header row that it calls,
-`Calls.lineHeaders`, call targets of its search as on the contract route) and call an `ofNat`,
-`ofInt` or `ofBitVec` extern of the registry instead (`Contract.callsRegistry`); before it, a body
+`Calls.lineHeaders`, call targets of its search as on the contract route) and call an `ofNat`
+or `ofInt` extern of the registry instead (`Contract.callsRegistry`); before it, a body
 with no residual, statics, once reads, count steps or covered run and with checked holes that the
 route does not take marks that pass in `seen?` with the other tests at that pass. Else
 `contractAttempt` with `array` at `natArithNodes` and the

@@ -9,9 +9,9 @@ import CertiLean.Contract.Closing
 /-!
 # The filtered input of a unit that defines `lean_dec`
 
-A lowered unit that calls `lean_uintN_of_nat_mk` defines the internal `lean_dec`
-(`ToClight.ofBitVecUnitDefinitions`), which the LP64 header declares external, so the unit fails
-`Evaluation.globalsCheck` and has no `Evaluation.Checks`. Against the LP64 header without the
+A unit that defines an internal `lean_dec`, as `OfNatClight.ofBitVecUnit` does, fails
+`Evaluation.globalsCheck`, since the LP64 header declares `lean_dec` external, and has no
+`Evaluation.Checks`. The lowering adds no `lean_dec` to a unit. Against the LP64 header without the
 declarations that the unit defines (`Program.HeaderBoundary.withoutDefined`), it can pass the checks
 of `Evaluation.DefinedChecks`. This file gives the certifier's steps for such a unit:
 
@@ -112,7 +112,7 @@ declarations that the lowered definitions define (`Program.HeaderBoundary.withou
 certifier builds it when the unit defines the internal `lean_dec`
 (`Evaluation.definedChecks_of_definedGlobalsTest_of_eq`).
 -/
-def Input.ofDefinedChecks (recording : Recording) (evaluation : Evaluation)
+noncomputable def Input.ofDefinedChecks (recording : Recording) (evaluation : Evaluation)
     (valid : evaluation.Valid (Config.lp64With false) recording)
     (checks : evaluation.DefinedChecks (Config.lp64WithFacts false) recording)
     (definable :
@@ -130,6 +130,9 @@ def Input.ofDefinedChecks (recording : Recording) (evaluation : Evaluation)
   definable := definable
   index := index
   index_lt := index_lt
+  whole := Closing.file evaluation false true
+  contains := file_contains_self (filtered := true) valid checks nofun
+  starts := file_initialMemory_exists (filtered := true) valid checks nofun fun _ => rfl
 
 /-- The input `Input.ofDefinedChecks` is `filtered`. -/
 theorem Input.ofDefinedChecks_filtered (recording : Recording) (evaluation : Evaluation)
@@ -165,7 +168,7 @@ theorem Input.header_mem_of_kept (input : Input) {identifier : Clight.Ident}
   have member : (identifier, definition) ∈ input.header.definitions := by
     rw [← input.header_eq]
     exact Program.HeaderBoundary.mem_withoutDefined full kept
-  exact List.mem_append_left _ (List.mem_append_right _ member)
+  exact input.programCertificate.headerDefinition_mem member
 
 end Closing
 

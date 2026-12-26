@@ -234,6 +234,8 @@ structure _root_.CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.Externals
     callees.fundef .decodeChar = some (Tactic.Certify.ArrayCall.callee .decodeChar)
   getBangBorrowed : callees.fundef .getBangBorrowed = none ∨
     callees.fundef .getBangBorrowed = some (Tactic.Certify.ArrayCall.callee .getBangBorrowed)
+  getBang : callees.fundef .getBang = none ∨
+    callees.fundef .getBang = some (Tactic.Certify.ArrayCall.callee .getBang)
   posNext : callees.fundef .posNext = none ∨
     callees.fundef .posNext = some (Tactic.Certify.ArrayCall.callee .posNext)
   atEnd : callees.fundef .atEnd = none ∨
@@ -312,6 +314,7 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Runtime.ArrayCallees.Externals.d
     · exact externals.utf8Byte
     · exact externals.decodeChar
     · exact externals.getBangBorrowed
+    · exact externals.getBang
     · exact externals.posNext
     · exact externals.atEnd
     · exact externals.length

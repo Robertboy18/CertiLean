@@ -7,8 +7,8 @@ import CertiLean.Simulation.Contract
 import CertiLean.Source.Claim.ArrayRep
 
 /-!
-# The contracts of `lean_array_fget_borrowed`, `lean_array_uget_borrowed` and
-`lean_array_get_borrowed`
+# The contracts of `lean_array_fget_borrowed`, `lean_array_uget_borrowed`,
+`lean_array_get_borrowed` and the reads that own their result
 
 `Array.getInternalBorrowed` is `lean_array_fget_borrowed` (lean.h:1112-1114), a static inline
 function of `lean.h` whose body the LP64 header does not hold, so a program that calls it through
@@ -38,6 +38,14 @@ memory unchanged and returns the word of the slot of the index.
   bounds it reads the slot as `lean_array_fget_borrowed` does on the other two arguments, for every
   default value; a call out of bounds (which increments the default value and panics) is outside
   the contract.
+* `ArrayGetOwned`, `arrayFgetEntry`, `arrayUgetEntry`, `arrayGetOwnedModel`,
+  `arrayGetOwned_model` and the contract rows for `Array.getInternal` and `Array.uget`: the reads
+  `lean_array_fget` and `lean_array_uget` (lean.h:1099-1110), which add one to the count of the
+  element and give it to the caller.
+* `ArrayGetBang`, `arrayGetBangEntry`, `arrayGetBangModel`, `arrayGetBang_model` and the contract
+  row for `Array.get!Internal`: the same for `lean_array_get` (lean.h:1118-1131), whose first
+  argument is the default value, which a call in bounds does not read; a call out of bounds is
+  outside the contract.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime.Contract
@@ -324,5 +332,65 @@ and `arrayUgetEntry`, met by `arrayGetOwnedModel` (`arrayGetOwned_model`), for
 `Array.getInternal` and `Array.uget`. -/
 attribute [contract_row "lean_array_fget" arrayGetOwned_model Array.getInternal] arrayFgetEntry
 attribute [contract_row "lean_array_uget" arrayGetOwned_model Array.uget] arrayUgetEntry
+
+/-- The calls of
+`lean_object * lean_array_get(b_lean_obj_arg d, b_lean_obj_arg a, b_lean_obj_arg i)`
+(lean.h:1118-1131) that the contract admits: `d` is any value and the calls on `a` and `i` are those
+of `lean_array_fget` (`ArrayGetOwned taggedWord`). In bounds the C body is
+`lean_array_uget(a, lean_unbox(i))`, which does not read `d`; a call out of bounds, which increments
+the default value and panics, is outside the contract. -/
+def ArrayGetBang (arguments : List Value) (memory : Memory.State) (result : Value)
+    (finalMemory : Memory.State) : Prop :=
+  ∃ default rest, arguments = default :: rest ∧
+    ArrayGetOwned taggedWord rest memory result finalMemory
+
+/-- The registry entry of
+`lean_object * lean_array_get(lean_object *, lean_object *, lean_object *)`, with the rule
+`ArrayGetBang` at every ghost. -/
+def arrayGetBangEntry : Entry where
+  spec :=
+    ⟨"lean_array_get",
+      [RuntimeHeaderClight.objectPointerType LP64ClightContext.context,
+        RuntimeHeaderClight.objectPointerType LP64ClightContext.context,
+        RuntimeHeaderClight.objectPointerType LP64ClightContext.context],
+      RuntimeHeaderClight.objectPointerType LP64ClightContext.context⟩
+  rule _ := ArrayGetBang
+
+/-- A model implementation of `lean_array_get`: on a default value and the other arguments it runs
+`arrayGetOwnedModel` on the other arguments, whose index word it unboxes (`lean_unbox`). -/
+def arrayGetBangModel (memory : Memory.State) : List Value → Option (Value × Memory.State)
+  | _ :: rest => arrayGetOwnedModel (·.toNat / 2) memory rest
+  | [] => none
+
+/-- **NON-VACUITY of `ArrayGetBang`.** For every default value, on every array object
+(`ArrayFields`) whose slots hold its `size` elements (`ArraySlots`) and every index below `size`
+whose element is a tagged scalar word or a pointer to offset 0 of a block with a readable and
+writable `m_rc` field, the model implementation `arrayGetBangModel` returns a result and a final
+memory, and the rule admits them: `arrayGetOwned_model` on the other arguments. -/
+theorem arrayGetBang_model {memory : Memory.State} {default : Value} {block : Block}
+    {size capacity index : Nat} {elements : List Value}
+    (fields : ArrayFields memory block size capacity) (slots : ArraySlots memory block elements)
+    (length : elements.length = size) (below : index < size)
+    (object : (∃ w : UInt64, elements[index]? = some (.long w) ∧ w % 2 = 1) ∨
+      ∃ element rc, elements[index]? = some (.pointer element Offset.zero) ∧
+        DecRef.CountAt memory element Offset.zero rc ∧
+        memory.validAccess .int32 element 0 .writable = true) :
+    ∃ result finalMemory,
+      arrayGetBangModel memory [default, .pointer block Offset.zero, .long (taggedWord index)] =
+          some (result, finalMemory) ∧
+        ArrayGetBang [default, .pointer block Offset.zero, .long (taggedWord index)] memory result
+          finalMemory :=
+  let ⟨result, finalMemory, ran, admitted⟩ :=
+    arrayGetOwned_model (word := taggedWord) (unword := (·.toNat / 2))
+      (fun index small => by
+        show (taggedWord index).toNat / 2 = index
+        rw [MpzGhost.taggedWord_toNat small]
+        omega)
+      fields slots length below object
+  ⟨result, finalMemory, ran, default, _, rfl, admitted⟩
+
+/-! The contract row of `lean_array_get`: the entry `arrayGetBangEntry`, met by
+`arrayGetBangModel` (`arrayGetBang_model`), for `Array.get!Internal`. -/
+attribute [contract_row "lean_array_get" arrayGetBang_model Array.get!Internal] arrayGetBangEntry
 
 end CertiLean.CompCert.V318.Concrete.Runtime.Contract

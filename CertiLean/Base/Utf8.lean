@@ -54,16 +54,75 @@ theorem bytes_inj {s t : String} : bytes s = bytes t ↔ s = t := by
   · intro equality
     rw [equality]
 
-/-- Compare the bytes one at a time, stopping at the first differing byte.
-The kernel reduces one list recursor per pair without constructing a decision per tail. -/
+/-- `Nat.beq`, which the kernel computes on literals in one step, is the boolean equality of numbers. -/
+theorem natBeq_eq (a b : Nat) : Nat.beq a b = (a == b) := by
+  apply Bool.eq_iff_iff.mpr
+  rw [Nat.beq_eq, beq_iff_eq]
+
+/-- The number of a list of bytes in base 256: the first byte is the lowest digit, and a one follows the last byte, so that
+lists of different lengths have different numbers (`number_inj`). A kernel evaluation takes one recursor step for each
+byte. -/
+noncomputable def number : List UInt8 → Nat :=
+  List.rec (motive := fun _ => Nat) 1 fun byte _ rest => Nat.add (Nat.mul rest 256) byte.toNat
+
+/-- The number of a nonempty list. -/
+theorem number_cons (byte : UInt8) (rest : List UInt8) : number (byte :: rest) = number rest * 256 + byte.toNat :=
+  rfl
+
+/-- The one after the last byte keeps every number positive. -/
+theorem number_pos (list : List UInt8) : 0 < number list := by
+  induction list with
+  | nil => exact Nat.zero_lt_one
+  | cons byte rest inductionHypothesis =>
+      rw [number_cons]
+      omega
+
+/-- The number of a list determines the list. -/
+theorem number_inj {xs ys : List UInt8} : number xs = number ys ↔ xs = ys := by
+  refine ⟨fun same => ?_, congrArg _⟩
+  induction xs generalizing ys with
+  | nil =>
+      cases ys with
+      | nil => rfl
+      | cons y ys =>
+          have positive := number_pos ys
+          have same : 1 = number ys * 256 + y.toNat := same
+          omega
+  | cons x xs inductionHypothesis =>
+      cases ys with
+      | nil =>
+          have positive := number_pos xs
+          have same : number xs * 256 + x.toNat = 1 := same
+          omega
+      | cons y ys =>
+          rw [number_cons, number_cons] at same
+          have xBound : x.toNat < 256 := x.toNat_lt
+          have yBound : y.toNat < 256 := y.toNat_lt
+          rw [UInt8.toNat_inj.mp (by omega : x.toNat = y.toNat), inductionHypothesis (ys := ys) (by omega)]
+
+/-- Compare the bytes one at a time, stopping at the first differing byte. It is written with recursors and `Nat.beq`, which
+the kernel computes on literals: a kernel evaluation takes three recursor steps for each pair of bytes. -/
 noncomputable def equalBytes : List UInt8 → List UInt8 → Bool :=
   List.rec (motive := fun _ => List UInt8 → Bool)
-    (fun ys => ys.casesOn true (fun _ _ => false))
-    (fun x _ next ys => ys.casesOn false (fun y rest => x.toNat == y.toNat && next rest))
+    (List.rec (motive := fun _ => Bool) true (fun _ _ _ => false))
+    (fun x _ next => List.rec (motive := fun _ => Bool) false fun y rest _ =>
+      Bool.rec (motive := fun _ => Bool) false (next rest) (Nat.beq x.toNat y.toNat))
+
+/-- The comparison of two nonempty lists. -/
+private theorem equalBytes_cons (x y : UInt8) (xs ys : List UInt8) :
+    equalBytes (x :: xs) (y :: ys) = (x.toNat == y.toNat && equalBytes xs ys) := by
+  show Bool.rec (motive := fun _ => Bool) false (equalBytes xs ys) (Nat.beq x.toNat y.toNat) = _
+  rw [natBeq_eq]
+  cases x.toNat == y.toNat <;> rfl
 
 /-- The comparison succeeds exactly for equal lists. -/
 theorem equalBytes_iff (xs ys : List UInt8) : equalBytes xs ys = true ↔ xs = ys := by
-  induction xs generalizing ys <;> cases ys <;> simp_all [equalBytes, UInt8.toNat_inj]
+  induction xs generalizing ys with
+  | nil => cases ys <;> simp [equalBytes]
+  | cons x xs inductionHypothesis =>
+      cases ys with
+      | nil => simp [equalBytes]
+      | cons y ys => simp [equalBytes_cons, inductionHypothesis, UInt8.toNat_inj]
 
 /-- The original decision for compiled code. -/
 def decideBytes (xs ys : List UInt8) : Bool := decide (xs = ys)
@@ -73,11 +132,16 @@ def decideBytes (xs ys : List UInt8) : Bool := decide (xs = ys)
   funext xs ys
   rw [Bool.eq_iff_iff, equalBytes_iff, decideBytes, decide_eq_true_eq]
 
+/-- Two strings are equal exactly when `equalBytes` accepts their bytes. -/
+theorem equalBytes_bytes_iff {s t : String} : equalBytes (bytes s) (bytes t) = true ↔ s = t :=
+  (equalBytes_iff _ _).trans bytes_inj
+
 /-- The decidable equality of strings by their UTF-8 bytes. -/
 @[instance_reducible]
 def decEq : DecidableEq String := fun s t =>
-  decidable_of_iff (equalBytes (bytes s) (bytes t) = true)
-    ((equalBytes_iff _ _).trans bytes_inj)
+  match same : equalBytes (bytes s) (bytes t) with
+  | true => isTrue (equalBytes_bytes_iff.mp same)
+  | false => isFalse fun equal => Bool.false_ne_true (same.symm.trans (equalBytes_bytes_iff.mpr equal))
 
 /-- The byte comparison `decEq` is the decidable equality `instDecidableEqString` of strings. -/
 theorem decEq_eq : decEq = instDecidableEqString := by
@@ -88,6 +152,37 @@ theorem decEq_eq : decEq = instDecidableEqString := by
 The default `BEq String` comes from `String.instLinearOrderPackage`, and unfolds to the latter. -/
 theorem beq_eq : @instBEqOfDecidableEq String decEq = instBEqOfDecidableEq := by
   rw [decEq_eq]
+
+/-- The recursion of `append` along `first` puts its bytes before `rest`. -/
+private theorem prepend_eq (first rest : List UInt8) :
+    List.rec (motive := fun _ => List UInt8) rest (fun byte _ rest => byte :: rest) first = first ++ rest := by
+  induction first with
+  | nil => rfl
+  | cons byte _ same => exact congrArg (byte :: ·) same
+
+/-- `s ++ t` from the lists of the UTF-8 bytes of `s` and `t` (`append_eq`). The kernel compares the result with a string
+literal byte by byte along `s` only: after it both sides are the bytes of `t`, by the same definitions, however long `t`
+is. `String.append` gives the bytes of `t` by other definitions than the literal, and the kernel then compares every
+byte. -/
+noncomputable def append (s t : String) : String where
+  toByteArray := ⟨⟨List.rec (motive := fun _ => List UInt8) (bytes t) (fun byte _ rest => byte :: rest) (bytes s)⟩⟩
+  isValidUTF8 := by
+    have same : (⟨⟨bytes s ++ bytes t⟩⟩ : ByteArray) = (s ++ t).toByteArray :=
+      ByteArray.ext (Array.ext' (by simp [bytes, String.toByteArray_append]))
+    rw [prepend_eq, same]
+    exact (s ++ t).isValidUTF8
+
+/-- `append` is `String.append`, which compiled code runs in its place. -/
+@[csimp]
+theorem append_eq_append : append = String.append := by
+  funext s t
+  apply bytes_inj.mp
+  exact (prepend_eq (bytes s) (bytes t)).trans (by simp [bytes, String.append])
+
+/-- `append` is `++`. -/
+@[simp]
+theorem append_eq (s t : String) : append s t = s ++ t :=
+  congrFun (congrFun append_eq_append s) t
 
 /-- The decoder state after a leading byte: `pending` more continuation bytes of the code point
 whose high bits are `code`, then the next code point. -/
@@ -204,20 +299,29 @@ theorem contains_map_bytes (strings : List String) (s : String) :
   · intro member
     exact ⟨s, member, rfl⟩
 
-/-- Header names often share a long prefix. Compare the lengths once per pair
-before walking the bytes. The kernel shares each length across the table. -/
+/-- Whether `key` is in `names`, each list compared by its `number`: a kernel evaluation computes the number of a list once
+and then compares two lists in one step. -/
 noncomputable def hasBytes (names : List (List UInt8)) (key : List UInt8) : Bool :=
-  names.any fun name => name.length == key.length && equalBytes key name
+  List.rec (motive := fun _ => Bool) false
+    (fun name _ found => Bool.rec (motive := fun _ => Bool) found true (Nat.beq (number name) (number key))) names
 
 /-- List membership with the same byte comparison as `contains_map_bytes`. -/
 @[inline] def containsBytes : List (List UInt8) → List UInt8 → Bool :=
   @List.contains _ (@List.instBEq _ instBEqOfDecidableEq)
 
-/-- The length test preserves membership. Compiled code keeps the usual lookup. -/
+/-- The comparison by numbers decides membership. Compiled code keeps the usual lookup. -/
 @[csimp] theorem hasBytes_eq : hasBytes = containsBytes := by
   funext names key
   apply Bool.eq_iff_iff.mpr
-  simp [hasBytes, containsBytes, equalBytes_iff]
+  induction names with
+  | nil => simp [hasBytes, containsBytes]
+  | cons name names inductionHypothesis =>
+      have step : hasBytes (name :: names) key = (Nat.beq (number name) (number key) || hasBytes names key) := by
+        show Bool.rec (motive := fun _ => Bool) (hasBytes names key) true (Nat.beq (number name) (number key)) = _
+        cases Nat.beq (number name) (number key) <;> rfl
+      rw [step, Bool.or_eq_true, inductionHypothesis, natBeq_eq, beq_iff_eq, number_inj]
+      simp only [containsBytes, List.contains_iff_mem, List.mem_cons]
+      exact or_congr eq_comm Iff.rfl
 
 /-- The entries of `table` whose key, the byte list of `keys` at the same position, `declared` contains and
 `defined` does not (by `hasBytes`): a selection from a table by byte lists, where

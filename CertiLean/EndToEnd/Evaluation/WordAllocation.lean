@@ -15,10 +15,7 @@ wrapper on a word at or above `2 ^ 63` returns, in 8 steps with empty traces, a 
 at or above the old frontier that is the last valid block of the final memory. For locals that
 satisfy `LocalAllocationInvariant` and have no local named `lean_uint64_to_nat`,
 `largeWordStore` runs the call and the store of its result into an object-pointer local in 15
-steps with the effects of `WordProgramBoundary.WordStoreEffect`, and `largeWordAssignment`
-applies this, for a direct context with the LP64 target, to the statement lowered from an
-object-typed let of a natural literal in `[2 ^ 63, UInt64.size)`, which stores the pointer in the
-destination and leaves other valid blocks unchanged.
+steps with the effects of `WordProgramBoundary.WordStoreEffect`.
 -/
 
 namespace CertiLean.EndToEnd.Config.WordLinked

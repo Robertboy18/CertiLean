@@ -36,7 +36,7 @@ the calls keep it through the call contract:
   `.keepsFree`, `.keepsPreserveTarget`, `.keepsReplaceStore`: the laws `KeepsIncrementZero`,
   `KeepsDecrement`, `KeepsRelease`, `KeepsErase`, `KeepsFree`, `KeepsPreserveTarget` and
   `KeepsReplaceStore` (a store at byte 4 or above into the block of an object replaced by a
-  constructor); `Heap/HeaderSteps.lean` adds `OtherHeaders.keepsLetAssign` and `.keepsJump`, the
+  constructor); `Heap/Header/Steps.lean` adds `OtherHeaders.keepsLetAssign` and `.keepsJump`, the
   laws `KeepsLetAssign` and `KeepsJump`;
 * `ObjectTagCalleeRuns.of_others`: the run of the `lean_obj_tag` callee on a discriminant of any
   kind when one entry premise gives `OtherHeaders`.

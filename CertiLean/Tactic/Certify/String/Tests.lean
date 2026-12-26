@@ -64,7 +64,7 @@ theorem refines [ObjectReading] {op : StringTestOp} {args s later r}
 def entries : List Contract.Entry := StringTestOp.all.map entry
 
 def callee (op : StringTestOp) : Clight.Fundef :=
-  RuntimeHeaderClight.externalFundef LP64ClightContext.context (entry op).spec
+  (entry op).fundef
 
 def Externals (program : CheckedProgram) : Prop :=
   ∀ op : StringTestOp,
@@ -72,8 +72,10 @@ def Externals (program : CheckedProgram) : Prop :=
       functionAt program.input.definitions (LP64ClightContext.sourceIdentifier op.symbol) =
         some (callee op)
 
-/-- String reads refine at any tie that represents the strings of the heap. -/
-theorem callsRefineAt [ObjectReading] {program : CheckedProgram} {ghost : MpzGhost}
+/-- String reads whose C function is one of `definitions` refine at any tie that represents the strings
+of the heap. -/
+theorem callsRefineAt [ObjectReading] {program : CheckedProgram}
+    {definitions : List (Clight.Ident × Clight.GlobDef)} {ghost : MpzGhost}
     {runtime : Runtime.Interface} {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives}
     {directContext : Direct.Context} {caller : Clight.Function}
@@ -81,7 +83,7 @@ theorem callsRefineAt [ObjectReading] {program : CheckedProgram} {ghost : MpzGho
     (available : ContractLayer.IncludesOf entries runtime ghost)
     (defined : ∀ (op : StringTestOp) (id : Clight.Ident) (f : Clight.Fundef),
       LP64ClightContext.context.identifier op.symbol = some id →
-        (id, .function f) ∈ program.input.definitions → f = callee op ∧
+        (id, .function f) ∈ definitions → f = callee op ∧
         ∀ {w s m}, good w s m → StringTie w s m)
     (closed :
       ∀ name arguments state finalState result, R name arguments state finalState result →
@@ -89,7 +91,7 @@ theorem callsRefineAt [ObjectReading] {program : CheckedProgram} {ghost : MpzGho
           (primitives.withTable StringTestOp.table).call Source.Model.enter Source.Model.leave name
           arguments state finalState result) :
     TableCallsRefineAt StringTestOp.table good program runtime ids P primitives
-      directContext caller R := by
+      directContext caller R (definitions := definitions) := by
   refine TableCallsRefineAt.of_runs (q := primitives) callee (fun op => (entry op).spec.arguments)
     (fun _ => ⟨_, _, rfl⟩) (fun op _ _ _ _ step => ?_)
     (fun _ _ _ _ _ => id) (fun op i f h mem => (defined op i f h mem).1) closed ?_

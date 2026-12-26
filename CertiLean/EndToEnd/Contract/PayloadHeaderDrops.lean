@@ -11,11 +11,12 @@ import CertiLean.EndToEnd.Closing.ArrayGroundValues
 # The headers of the special kinds on the counted route with checked drops
 
 `PayloadHeaders select counted` (`Data/ReleaseCascade.lean`) is the premise of the release of a
-big number, a string or a scalar array by `lean_del_core`: the header of its kind at the block of
-every heap object that `select` picks (only the counted ones when `counted = true`). With the
-headers of the strings and scalar arrays (`Payload.ScalarOf`) at `counted = true` in the tie of a
-body, the last reference of a non-persistent `dec` releases a string or a scalar array
-(`DecrementReadyAt` at `scalars = true`).
+big number, a string, a scalar array, a file or a lock by `lean_del_core`: the header of its kind
+at the block of every heap object that `select` picks (only those not persistent when
+`counted = true`), for a file and a lock with the word of a plain class at byte 8. With the headers
+of the strings, scalar arrays, files and locks (`Payload.ScalarOf`) at `counted = true` in the tie of
+a body, the last reference of a non-persistent `dec` releases such an object (`DecrementReadyAt` at
+`scalars = true`).
 
 * `PayloadHeaders.dropsKeeps`: the headers have the laws of the drops (`DropsKeeps`) when `select`
   picks no constructor, which holds for `Payload.ScalarOf` (`Payload.ScalarOf.not_constructor`);

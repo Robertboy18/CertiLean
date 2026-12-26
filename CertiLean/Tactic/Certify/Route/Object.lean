@@ -21,8 +21,8 @@ counts agree with the number of owning references.
 `need` and `strings` choose the parts, with the switches of the tie of a counted body (`RouteTie`):
 the scalar fields are asked only when a body reads one, for example. `RouteNeeds.all` and `True` ask
 every part that the route knows. Some contents are in no part: scalar array elements whose width is
-neither one nor eight bytes, the closure of a thunk that no release frees, and the state of tasks, promises and
-external objects.
+neither one nor eight bytes, the closure of a thunk that no release frees, the state of tasks and promises,
+and which C++ object an external object points to.
 
 * `ObjectHeld.transport`: an object is held in every later world and memory that keep its block.
 * `HeapHeld.step`: a heap stays held through any change after which every object is an old one at a
@@ -33,14 +33,19 @@ external objects.
   relation, the counts and the tie `RouteTie`, at the same switches.
 * `TieHeld.heapHeld`: conversely these facts give a held heap. So a held heap is exactly what a
   counted body asks, object by object.
+* `StepsTo.heapHeld`: what a call of the runtime makes of a held heap under the tie of the route is
+  a held heap.
 * `HeapHeld.of_all`: a heap held in every part is held at every choice of the parts.
 
 A release leaves persistent and drop-stopped objects in place. It decrements a single-threaded
 count above one. At one it frees the object and releases its owned references, whose targets may
 survive. For a negative count above the drop-stop threshold, Lean atomically adds one and frees
 the object if the old count was −1 (Lean 4.37, object.cpp:472–487). When `need.drops` is true,
-`HeapObject.Released` excludes exact thread-shared counts and single-threaded tasks, promises
-and external objects. The `.uncounted` and `.stuck` cases do not restrict the payload kind.
+`HeapObject.Released` asks that the C loop frees a counted object if a release of the source model
+can free it: a closure has fewer than `2 ^ 16` fixed arguments and an array fewer than `2 ^ 64`
+elements. It asks nothing of a task, a promise and an external object of a class that is not plain
+(`PlainClass`), whose last release has no step in the source model, and nothing of an object that is
+persistent or stuck.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -73,10 +78,11 @@ structure ObjectHeld (need : RouteNeeds) (code : Name → Value) (strings : Prop
   /-- Even a persistent big number needs the size word at −8 and freeable storage in
   `MpzHeader`. This excludes compact read-only MPZ objects and does not check GMP limbs. -/
   bigNumber : ∀ value, object.payload = .mpz value → MpzHeader memory block
-  /-- No release frees the object, or the C loop of the release frees its kind, and the words that
-  the loop reads are at the block. -/
+  /-- The C loop of the release frees the object if it is counted and a release of the source model
+  can free it, and the words that the loop reads are at the block. -/
   released : need.drops = true → ReleasedObjects.Fresh allocation object memory block true
-  /-- A string or a scalar array that is not persistent has the header that `free` reads. -/
+  /-- A string, a scalar array, a file or a lock that is not persistent has the header that its
+  release reads, a file and a lock with the word of a plain class at byte 8. -/
   headers : need.drops = true → ∀ kind, object.payload.ScalarOf kind →
     object.header.references ≠ .uncounted → SpecialHeader kind memory block
   /-- A closure has its C function, its arity and its fixed arguments. -/
@@ -109,6 +115,11 @@ structure ObjectHeld (need : RouteNeeds) (code : Name → Value) (strings : Prop
   /-- An array that is not persistent can be written. -/
   writes : need.writes = true → object.header.references ≠ .uncounted →
     ArrayWrites object.payload memory block
+  /-- An external object has the word of its class and a pointer to some C++ object. -/
+  externals : need.handles = true → ExternalHeld object.payload memory block
+  /-- A reference that is not persistent can be written. -/
+  cells : need.cells = true → object.header.references ≠ .uncounted →
+    RefWrites object.payload memory block
 
 variable {need : RouteNeeds} {strings : Prop} {projectionIds : ProjectionHeaderClight.Identifiers}
   {code : Name → Value} {reserved : Block → Prop} {allocation later : BlockAllocation}
@@ -166,6 +177,8 @@ theorem ObjectHeld.of_all (held : ObjectHeld .all code True allocation object me
   stringCaps := fun _ _ => held.stringCaps rfl rfl
   stringAreas := fun _ _ => held.stringAreas rfl rfl
   writes := fun _ => held.writes rfl
+  externals := fun _ => held.externals rfl
+  cells := fun _ => held.cells rfl
 
 /-- **An object is held in every later world and memory that keep its block.** -/
 theorem ObjectHeld.transport (held : ObjectHeld need code strings allocation object memory block)
@@ -197,7 +210,9 @@ theorem ObjectHeld.transport (held : ObjectHeld need code strings allocation obj
         Tactic.Certify.ScalarArrayCall.held_agrees .float (held.floatArrays on) agreement
       stringCaps := fun d w => stringCaps_reads.agrees (held.stringCaps d w) agreement
       stringAreas := fun d w c => stringAreas_reads.agrees (held.stringAreas d w c) agreement
-      writes := fun on counted => arrayWrites_reads.agrees (held.writes on counted) agreement }
+      writes := fun on counted => arrayWrites_reads.agrees (held.writes on counted) agreement
+      externals := fun on => externalHeld_reads.agrees (held.externals on) agreement
+      cells := fun on counted => refWrites_reads.agrees (held.cells on counted) agreement }
   · obtain ⟨⟨rc, count, encodes⟩, fits, writable⟩ := held.counts
     refine ⟨⟨rc, ?_, encodes⟩, fits, fun counted => ?_⟩
     · unfold DecRef.CountAt at count ⊢
@@ -414,7 +429,11 @@ theorem tieHeld (held : HeapHeld need code strings reserved allocation state mem
       stringAreas := fun d w address object found counted =>
         (held.objects address object found).stringAreas d w (counted rfl)
       arrayWrites := fun on address object found counted =>
-        (held.objects address object found).writes on (counted rfl) }
+        (held.objects address object found).writes on (counted rfl)
+      externals := fun on address object found _ =>
+        (held.objects address object found).externals on
+      cellWrites := fun on address object found counted =>
+        (held.objects address object found).cells on (counted rfl) }
 
 end HeapHeld
 
@@ -459,6 +478,19 @@ theorem TieHeld.heapHeld {ghost : MpzGhost} {entry : BlockAllocation}
         floatArrays := fun on => tied.floatArrays on address object found
         stringCaps := fun d w => tied.stringCaps d w address object found nofun
         stringAreas := fun d w c => tied.stringAreas d w address object found fun _ => c
-        writes := fun on counted => tied.arrayWrites on address object found fun _ => counted }
+        writes := fun on counted => tied.arrayWrites on address object found fun _ => counted
+        externals := fun on => tied.externals on address object found nofun
+        cells := fun on counted => tied.cellWrites on address object found fun _ => counted }
+
+/-- **What a call of the runtime makes of a held heap is a held heap**, when it leaves the relation,
+the counts and the tie of the route (`StepsTo`), at every choice of the parts. -/
+theorem StepsTo.heapHeld {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
+    {entry : BlockAllocation}
+    (steps : StepsTo (WithCounts 0 (RouteTie need code strings ghost.headed entry)) projectionIds
+      reserved allocation memory later laterState laterMemory)
+    (reservedValid : ∀ block, reserved block → memory.validBlock block) :
+    HeapHeld need code strings reserved later laterState laterMemory :=
+  TieHeld.heapHeld ⟨steps.relation, steps.tied.1, steps.tied.2⟩ fun block inside =>
+    steps.frame.validBlock (reservedValid block inside)
 
 end CertiLean.CompCert.V318.Concrete.Runtime

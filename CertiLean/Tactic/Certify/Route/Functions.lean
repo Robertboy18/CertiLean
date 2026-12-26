@@ -6,6 +6,7 @@ Authors: Robert Joseph George
 import CertiLean.Tactic.Certify.Route.Externs
 import CertiLean.Tactic.Certify.Route.IntArith
 import CertiLean.EndToEnd.Rows.NatAbsCall
+import CertiLean.EndToEnd.Closing.OfBitVec
 
 /-!
 # The function map of a module on the counted route
@@ -24,8 +25,12 @@ with its proof and changes no claim.
   conversions and the Nat and the `Int` arithmetic of `lean.h` is one.
 * `TableKeeps.natAbsCallsRefineAt`: the calls of `Int.natAbs` refine under the counts and every tie
   with the laws of the tables that survives a decrement. `CalleeEntryReady.routeFunctions_natAbs`:
-  the map with `lean_nat_abs` is one (`Closing.Input.natAbsIntFunctions`), at `externs = true`,
+  the map with `lean_nat_abs` is one (`Closing.Input.natAbsIntFunctions`), at `externs = .tables gives`,
   where the runtime has the contract of the slow path of `lean_int_to_nat`.
+* `RouteFunctions.ofBitVec`: the map of the `ofBitVec` conversions is one, at runtimes with the
+  reference counts, since the C functions release their argument by the external `lean_dec`.
+  `RouteFunctions.withConversions`: a map of a module joined with them is one
+  (`Closing.withConversions`).
 
 All results hold for every program, module, ghost of the route and entry memory.
 -/
@@ -187,6 +192,37 @@ theorem natAbs {ids : NatAbsClight.Identifiers} {boxIds : InitializationHeaderCl
             (Contract.mem_layerRegistry_of_mem_registry found)))
       ((contracts _).lift _) ((intContracts _).lift _) undeclared
 
+/-- **The map of the `ofBitVec` conversions is a map of the route**, in every program with the facts of
+the selected kinds at the external `lean_dec` of the header (`Contract.OfBitVec.externalDec`), over
+base runtimes with the adapted `lean_is_scalar` and the reference counts, for a module that declares
+no name whose canonical name is an `ofBitVec` conversion. -/
+theorem ofBitVec {selected : Source.ScalarKind → Bool}
+    {ids : Source.ScalarKind → OfNatClight.Identifiers}
+    {mk : Source.ScalarKind → OfNatClight.MkIdentifiers}
+    (slices : ∀ kind, selected kind = true →
+      Contract.OfBitVec.MkSlice program kind (ids kind) (mk kind) Contract.OfBitVec.externalDec)
+    (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
+    (refCounts : ∀ ghost, RefCountRuntimeLayer.Includes (base ghost))
+    (undeclared : ∀ d ∈ P, ∀ kind : Source.ScalarKind,
+      Source.canonical d.name ≠ kind.ofBitVecName) :
+    RouteFunctions need externs program base projectionIds P
+      (Contract.OfBitVec.ofBitVecFunctions selected ids mk) where
+  outside _ name listed := by
+    have other : ∀ name ∈ CertiLean.Runtime.Primitives.tableNames,
+        (Contract.OfBitVec.ofBitVecSource? name).isNone = true := by decide +kernel
+    simp only [Contract.OfBitVec.ofBitVecFunctions, Option.isNone_iff_eq_none.1 (other name listed),
+      Option.filter_none, Option.map_none]
+  refines codes entry entryHeap :=
+    Contract.OfBitVec.callsRefineAt_external slices ((refCounts _).lift _) ((isScalar _).lift _)
+      ((ContractLayer.includesOf_union
+        (Contract.layerRegistry ++ arrayEntries ++ Contract.NatArith.family.entries) _ _).mono
+          fun _ found => List.mem_append_left _ (List.mem_append_left _
+            (Contract.mem_layerRegistry_of_mem_registry found)))
+      (fun _ _ _ _ _ _ relation held extension preserved =>
+        (RouteTie.tableKeeps (MpzGhost.withMalloc_framed entry entryHeap)).withCounts_keeps
+          relation held extension preserved)
+      undeclared
+
 end RouteFunctions
 
 namespace Closing
@@ -241,9 +277,9 @@ theorem CalleeEntryReady.routeFunctions (ready : input.CalleeEntryReady) {member
     (natSliced : ∀ kind ∈ natSelected, NatArithRun.Slice input.program kind)
     {arithSelected : List IntArithClight.Kind}
     (arithSliced : ∀ kind ∈ arithSelected, IntArithRun.SliceCore input.program kind)
-    {need : RouteConfig} {externs : Bool}
+    {need : RouteConfig} {gives : Source.Model.ForeignAnswers} {externs : Bool}
     {excluded : List Name}
-    (tables : externs = true → ExternsReady need input.program base (input :: members) excluded)
+    (tables : externs = true → ExternsUnit gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) :
@@ -284,8 +320,8 @@ theorem CalleeEntryReady.routeFunctions_natAbs (ready : input.CalleeEntryReady)
     (natSliced : ∀ kind ∈ natSelected, NatArithRun.Slice input.program kind)
     {arithSelected : List IntArithClight.Kind}
     (arithSliced : ∀ kind ∈ arithSelected, IntArithRun.SliceCore input.program kind)
-    {need : RouteConfig} {excluded : List Name}
-    (tables : ExternsReady need input.program base (input :: members) excluded)
+    {need : RouteConfig} {gives : Source.Model.ForeignAnswers} {excluded : List Name}
+    (tables : ExternsUnit gives need base input members excluded)
     (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
     (refCounts : ∀ ghost, RefCountRuntimeLayer.Includes (base ghost))
     {ids : NatAbsClight.Identifiers} {boxIds : InitializationHeaderClight.Identifiers}
@@ -304,5 +340,30 @@ theorem CalleeEntryReady.routeFunctions_natAbs (ready : input.CalleeEntryReady)
 end Input
 
 end Closing
+
+/-- **A function map of a module joined with its `ofBitVec` conversions is a map of the route**, for
+every selection of kinds with their facts in the program (`slices`), over base runtimes with the
+adapted `lean_is_scalar` and the reference counts, for members that declare no extern. -/
+theorem RouteFunctions.withConversions {need : RouteConfig} {externs : Bool}
+    {program : CheckedProgram} {base : MpzGhost → Runtime.Interface}
+    {projectionIds : ProjectionHeaderClight.Identifiers} {members : List Closing.Input}
+    {functions : Name → Option Clight.Function}
+    (map : RouteFunctions need externs program base projectionIds
+      (members.map Closing.Input.declaration) functions)
+    {selected : Source.ScalarKind → Bool}
+    (slices : ∀ kind, selected kind = true → Contract.OfBitVec.MkSlice program kind
+      (Contract.OfBitVec.lp64Identifiers kind) (Contract.OfBitVec.lp64MkIdentifiers kind)
+      Contract.OfBitVec.externalDec)
+    (isScalar : ∀ ghost, IsScalarRuntimeLayer.Includes (base ghost))
+    (refCounts : ∀ ghost, RefCountRuntimeLayer.Includes (base ghost))
+    (notExtern : ∀ member ∈ members, member.declaration.name ∉ Source.primNames)
+    (pointers : List (Name × Clight.Ident))
+    (cells : List (Name × Expr × Clight.Ident × Clight.Ident)) :
+    RouteFunctions need externs program base projectionIds (members.map Closing.Input.declaration)
+      (Closing.withConversions functions selected pointers cells) :=
+  (map.or (.ofBitVec slices isScalar refCounts fun declaration member _ =>
+    Closing.Input.canonical_ne_of_members notExtern
+      (Source.Model.ofBitVecNames_facts _ (Source.ScalarKind.ofBitVecName_mem rfl)).1
+      declaration member)).withoutTables pointers cells
 
 end CertiLean.EndToEnd

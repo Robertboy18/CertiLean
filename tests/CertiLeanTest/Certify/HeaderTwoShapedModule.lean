@@ -87,7 +87,7 @@ certilean CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair
 example := fun value typed => (CertiLeanTest.Certify.HeaderTwoShapedModule.isUnitPair.certified.refines value typed :
   CertiLean.EndToEnd.HeaderRouteTablesModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ _ _ _ _ false true)
+    _ _ _ _ _ _ _ _ _ .none true)
 
 -- The claim of `eqDy` over the module of `eqDy` and `instDecidableEqDy.decEq`, at the
 -- inline-closure header, on the shapes of the signature of the module, at no cells.

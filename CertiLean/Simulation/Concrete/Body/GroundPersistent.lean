@@ -432,9 +432,8 @@ theorem Certificate.groundConstructorObject_headerRelation
     exact loweredMember
   obtain ⟨readBlock, readSymbol, -, readable, readOnly⟩ :=
     initialMemory_readonly_variable (readonly_eq.trans const_eq) volatile_eq
-      (Program.assemble_definitionNamesNodup _ _ _ _ _ _ certificate.assemble_eq)
-      (Program.assemble_loweredDefinition_mem _ _ _ _ _ _ variableMember
-        certificate.assemble_eq)
+      certificate.definitionNamesNodup
+      (certificate.loweredDefinition_mem variableMember (isFinal_of_groundObject initializers_eq))
       initialized
   rw [loweredIdentifier_eq] at identifier_eq
   cases identifier_eq

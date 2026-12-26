@@ -301,7 +301,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
             closure objects of `{staticsName}` in the initial source heap, for every decoding \
             of the stored code symbols (`Closing.WarmModuleCountedInitialRuns`).")
         fun e => do
-          trace[CertiLean.kernel] "no initial closure claim of {context.f}: {e.toMessageData}"
+          claimFails initialName e
           pure none
       if let some heartbeats := initial then
         costs := costs.push (initialName, heartbeats)
@@ -327,7 +327,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
             "The checked static image supplies the closure pointers and counts from the initial \
               memory through caller placements of closures and constructor objects."
         if let some cost ← attemptOr (some <$> attempt) (fun e => do
-            trace[CertiLean.kernel] "no placed closure claim of {context.f}: {e.toMessageData}"
+            claimFails later e
             return none) then
           costs := costs.push (later, cost)
   return costs

@@ -90,6 +90,25 @@ run_elab do
   let name := ``first?.certified.refines_header
   logInfo m!"{claimPremises env name} {claimAssumptions env [name]}"
 
+/-- Whether a number is at most an optional bound: `Nat.decLe` in an arm of the match. -/
+def withinBound : Option Nat → Nat → Bool
+  | none, _ => true
+  | some bound, n => n ≤ bound
+
+/--
+info: typed_reached_assumed, 0 premises
+---
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+check_conditional withinBound
+
+/-- The counted certificate gives the claim on the original runtime also when the module compares
+numbers (`headerReplay`): the contracts of the comparisons are those of the original claim. -/
+example : type_of% @withinBound.certified.typed_reached_assumed :=
+  CertiLean.EndToEnd.CountedReachedRuns.mono withinBound.certified.refines_header
+    (fun _ _ _ => trivial)
+
 /-- The source default arm does not bound the tag of the argument. -/
 def detectsIdent : Lean.Syntax → Bool
   | .ident .. => true
@@ -107,5 +126,35 @@ example : type_of% @detectsIdent.certified.typed_assumed :=
     (ShapedCallRefines.typed detectsIdent.certified.types detectsIdent.certified.types_covers
       (TagRuns.shaped detectsIdent.certified.refines_tag
         (shapes := detectsIdent.certified.shapes) rfl))
+
+/-- A pair of numbers in `BaseIO`. The C file holds it as a static object, and the only parameter is void. -/
+def constantPair : BaseIO (Nat × Nat) := pure (1, 2)
+
+-- The claim from the initial memory passes the C function no argument at the void parameter.
+/--
+info: refines_counted_initial_statics, 0 premises
+---
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+check_conditional constantPair
+
+/-- A match on a number that calls a function of the caller on an array in each arm. -/
+def onArray (n : Nat) (xs : Array Nat) (zero : Array Nat → Nat) (succ : Nat → Array Nat → Nat) : Nat :=
+  match n with
+  | 0 => zero xs
+  | n + 1 => succ n xs
+
+-- The first claim has premises on the memory of the caller. It also assumes that the calls of these functions run,
+-- which the report has only in `closuresRun`. The claim on every graph of the caller has this as its only premise,
+-- and its memories can hold the array. So that claim is reported.
+/--
+info: refines_graph, 1 premises
+---
+info: #assert_axioms: checked 3, all within [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+set_option certified.callerHeaps true in
+check_conditional onArray
 
 end CertiLeanTest.Certify.Conditional

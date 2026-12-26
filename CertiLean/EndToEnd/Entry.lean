@@ -68,7 +68,7 @@ theorem StepRelocation.ofAppend {program program' : CheckedProgram} {runtime : R
     rfl
   refine StepRelocation.ofFunctionEntry1 composites
     (fun identifier block found => ?_) (fun block function found => ?_)
-    (fun external arguments _ trace result memory' _ calling relocates => ?_)
+    (externalCall_relocate_id runtime)
   · have named : identifier ∈ program.input.definitions.map Prod.fst :=
       Global.foldl_findSymbol_some_implies_name_mem _ _ identifier block rfl found
     have different : identifier ≠ definition.1 := fun same => fresh (same ▸ named)
@@ -88,11 +88,6 @@ theorem StepRelocation.ofAppend {program program' : CheckedProgram} {runtime : R
         unfold Global.Environment.findFunctionPointer
         rw [appended, Global.add_findDefinition_of_ne _ _ _ different]
         exact found
-  · obtain rfl := relocates.eq_of_id
-    refine ⟨memory', ?_, Memory.State.Relocates.refl memory'⟩
-    rw [Value.relocate_id]
-    exact (congrArg (fun values => runtime.externalCall external values _ trace result memory')
-      (Value.map_relocate_id arguments)).mpr calling
 
 /-- A run from the call of a function with no arguments and the empty continuation to the return
 of an integer to the empty continuation moves along an identity step relocation to a run from the
@@ -110,16 +105,9 @@ theorem StepRelocation.finalState_of_steps {program program' : CheckedProgram}
       Steps (clightModel program' runtime) functionEntry'
         (.calling function [] .stop memory) traces' final ∧
       FinalState (clightModel program' runtime) final result := by
-  have related :
-      StateRelocation id program program' runtime (.calling function [] .stop memory)
-        (.calling function [] .stop memory) :=
-    .calling function [] .stop (Memory.State.Relocates.refl memory)
-  obtain ⟨target, steps, related⟩ := relocation.steps related run
-  cases related with
-  | returning value rest relocates =>
-      cases rest
-      obtain rfl := relocates.eq_of_id
-      exact ⟨traces, _, steps, .main result _⟩
+  have moved := relocation.returning rfl run
+  rw [function.renameLocals_refl] at moved
+  exact ⟨traces, _, moved, .main result _⟩
 
 end CertiLean.CompCert.V318.Concrete
 

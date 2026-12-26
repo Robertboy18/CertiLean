@@ -18,12 +18,9 @@ program:
 
 * `CountedClightCallReturnAt.callRunAbove`: the counted call to the caller of a callee with a
   `CountedClightCallReturnAt premise` runs from the caller worlds of every `above` that gives
-  `premise` at valid reserved blocks (`CountedClightCallRunAbove`, `Heap/CallLet.lean`), at every
+  `premise` at valid reserved blocks (`CountedClightCallRunAbove`, `Heap/Call/Let.lean`), at every
   caller frame; `CountedClightCallReturnAt.callRunAboveTo`, also from the caller states of every
   `good` that, with `above`, gives `premise`;
-* `CoveredTablesWarm.warmRoot`, `CoveredTablesWarm.of_valid`: the placed statics and warm once
-  cells of `CoveredTablesWarm` have a `WarmRoot` when they hold at the root, and give
-  `CoveredTablesWarm` at valid reserved blocks.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -87,38 +84,5 @@ theorem CountedClightCallReturnAt.callRunAbove
       resultTyped headroom finalHeadroom arguments state finalState result :=
   CountedClightCallReturnAt.callRunAboveTo
     (fun reserved allocation memory holds valid _ => of reserved allocation memory holds valid) run
-
-/-- The placed statics and warm once cells of `CoveredTablesWarm` have a `WarmRoot` when they hold
-at the root (`StaticValues.PlacedAt.warmTransport`, `OnceStatics.Warm.warmTransport` and their
-`warmMono`). -/
-theorem CoveredTablesWarm.warmRoot {context : Direct.Context} {input : Clight.ProgramInput}
-    {pointers : List (Name × Clight.Ident)}
-    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue}
-    {reserved : Block → Prop} {rootAllocation : BlockAllocation} {rootMemory : Memory.State}
-    (placed :
-      (StaticValues.mk pointers value).PlacedAt context input reserved rootAllocation rootMemory)
-    (warm :
-      (OnceStatics.mk (cells.map fun entry => (entry.1, entry.2.2)) value).Warm input reserved
-        rootAllocation rootMemory) :
-    WarmRoot
-      (fun reserved allocation memory =>
-        (StaticValues.mk pointers value).PlacedAt context input reserved allocation memory ∧
-          (OnceStatics.mk (cells.map fun entry => (entry.1, entry.2.2)) value).Warm input reserved
-            allocation memory)
-      reserved rootAllocation rootMemory :=
-  ⟨(StaticValues.PlacedAt.warmTransport _ _ _).and (OnceStatics.Warm.warmTransport _ _),
-    (StaticValues.PlacedAt.warmMono _ _ _).and (OnceStatics.Warm.warmMono _ _), placed, warm⟩
-
-/-- Placed statics and warm once cells at valid reserved blocks are `CoveredTablesWarm`. -/
-theorem CoveredTablesWarm.of_valid {context : Direct.Context} {input : Clight.ProgramInput}
-    {pointers : List (Name × Clight.Ident)}
-    {cells : List (Name × Expr × Clight.Ident × Clight.Ident)} {value : Name → SourceValue} :
-    ∀ reserved allocation memory,
-      ((StaticValues.mk pointers value).PlacedAt context input reserved allocation memory ∧
-          (OnceStatics.mk (cells.map fun entry => (entry.1, entry.2.2)) value).Warm input reserved
-            allocation memory) →
-        (∀ block, reserved block → memory.validBlock block) →
-          CoveredTablesWarm context input pointers cells value reserved allocation memory :=
-  fun _ _ _ holds valid => ⟨holds.1, holds.2, valid⟩
 
 end CertiLean.CompCert.V318.Concrete.Runtime

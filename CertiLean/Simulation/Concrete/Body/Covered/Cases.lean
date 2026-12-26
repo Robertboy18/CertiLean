@@ -13,7 +13,7 @@ import CertiLean.Simulation.Concrete.Heap.Covered.ObjTag
 
 * `ConstructorsTagged state`: every local and every object field of a constructor object of
   `state` holds a constructor value (`ObjectTagDiscriminant`), the fact `extra` of
-  `CoveredCasesReady` (`Heap/CoveredObjTag.lean`) when a caller passes constructor values. It is
+  `CoveredCasesReady` (`Heap/Covered/ObjTag.lean`) when a caller passes constructor values. It is
   kept by writing an object field (`ConstructorsTagged.write_projection`).
 * `checkCoveredCases context call budget owned shaped fuel code`: a tree of object `cases` on
   locals of `shaped` of object type and of `let`s of object fields (`oproj`) of object type, whose

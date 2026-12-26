@@ -18,9 +18,10 @@ def encodeText (s : State) (a : Address) : Option (State × Value) := do
   else none
 
 /-- Allocation precedes the synchronous release, even for persistent inputs. -/
-theorem encodeText_sound {p : Primitives} {s t : State} {a : Address} {v : Value}
+theorem encodeText_sound {gives : ForeignAnswers} {p : Primitives} {s t : State} {a : Address}
+    {v : Value}
     (h : encodeText s a = some (t, v)) :
-    p.withTables.call ``String.toByteArray [.heap a] s t v := by
+    (p.withTables gives).call ``String.toByteArray [.heap a] s t v := by
   obtain ⟨⟨o, text, cap⟩, first, step⟩ := Option.bind_eq_some_iff.mp h
   dsimp only at step
   split at step <;> try contradiction
@@ -38,9 +39,9 @@ def byteSize (s : State) (a : Address) : Option (State × Value) := do
   if n < bound then some (s, .tagged n) else none
 
 /-- The bytes table reads the header size and preserves both heap and count. -/
-theorem byteSize_sound {p : Primitives} {s t : State} {a : Address} {v : Value}
+theorem byteSize_sound {gives : ForeignAnswers} {p : Primitives} {s t : State} {a : Address} {v : Value}
     (h : byteSize s a = some (t, v)) :
-    p.withTables.call ``ByteArray.size [.heap a] s t v := by
+    (p.withTables gives).call ``ByteArray.size [.heap a] s t v := by
   obtain ⟨o, read, step⟩ := Option.bind_eq_some_iff.mp h
   split at step <;> try contradiction
   rename_i n c bytes data
@@ -62,12 +63,14 @@ def unaryCall (f : Lean.Name) (arg : Value) (s : State) : Option (State × Value
     | .scalar c => scalarCall f c s
     | .heap a =>
       if f = ``String.toByteArray then encodeText s a
+      else if f = ``String.hash then hashText s a
       else if f = ``ByteArray.size then byteSize s a else none
     | _ => none
 
 /-- Every checked unary step follows from its external table entry. -/
-theorem unaryCall_sound {p : Primitives} {f : Lean.Name} {s t : State} {arg v : Value}
-    (h : unaryCall f arg s = some (t, v)) : p.withTables.call f [arg] s t v := by
+theorem unaryCall_sound {gives : ForeignAnswers} {p : Primitives} {f : Lean.Name} {s t : State}
+    {arg v : Value}
+    (h : unaryCall f arg s = some (t, v)) : (p.withTables gives).call f [arg] s t v := by
   unfold unaryCall at h
   split at h
   · subst f
@@ -86,6 +89,9 @@ theorem unaryCall_sound {p : Primitives} {f : Lean.Name} {s t : State} {arg v : 
   · split at h
     · subst f
       exact encodeText_sound h
+    split at h
+    · subst f
+      exact hashText_sound h
     split at h <;> try contradiction
     subst f
     exact byteSize_sound h

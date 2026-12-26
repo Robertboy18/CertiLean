@@ -11,11 +11,11 @@ import CertiLean.Simulation.Concrete.Heap.Header.Alloc
 # The headers of the special kinds along the steps of a body
 
 `PayloadHeaders select counted` (`Data/ReleaseCascade.lean`) asks the header of its kind
-(`SpecialHeader`) at the block of every heap object that `select` picks (only the counted ones
-when `counted = true`): the premise of the release of a big number, a string or a scalar array by
-`lean_del_core`. The header is read from the block only (`SpecialHeader.iff_of_agreesAt`), so the
-headers survive every step that keeps the block of every older object, as the string tie does
-(`Tactic.Certify.StringCall.StringTie`):
+(`SpecialHeader`) at the block of every heap object that `select` picks (only those not persistent
+when `counted = true`): the premise of the release of a big number, a string, a scalar
+array, a file or a lock by `lean_del_core`. The header is read from the block only
+(`SpecialHeader.iff_of_agreesAt`), so the headers survive every step that keeps the block of every
+older object, as the string tie does (`Tactic.Certify.StringCall.StringTie`):
 
 * `PayloadHeaders.ofAgreesAt`: every memory that agrees at the block of every heap object;
 * `.preserveTarget`, `.write`, `.heap`, `.freeList`: every memory that preserves the existing
@@ -31,9 +31,10 @@ headers survive every step that keeps the block of every older object, as the st
   (`.keepsDecrement` and `.keepsRelease` are in `Data/ReleaseCascade.lean`).
 
 The fresh block of `stringAllocationMemory`, the model of `lean_mk_string_unchecked`, has the header
-of a string (`SpecialHeader.stringAllocation`), and `Payload.ScalarOf` (the strings and scalar
-arrays) picks no constructor and no big number (`Payload.ScalarOf.not_constructor`,
-`Payload.ScalarOf.not_mpz`), so the headers of the strings and scalar arrays have all these laws.
+of a string (`SpecialHeader.stringAllocation`), and `Payload.ScalarOf` (the strings, the scalar
+arrays and the external objects of a plain class) picks no constructor and no big number
+(`Payload.ScalarOf.not_constructor`, `Payload.ScalarOf.not_mpz`), so the headers of these objects
+have all these laws.
 
 Every result holds for every selection, program, world, memory and heap.
 -/
@@ -95,19 +96,21 @@ theorem SpecialHeader.stringAllocation {memory finalMemory : Memory.State} {sour
   · rw [stringAllocationBytes, ← Int.ofNat_eq_natCast, Offset.ofInt_natCast, UInt64.ofNat_add]
     rfl
 
-/-- A constructor payload is neither a string nor a scalar array. -/
+/-- A constructor is no object of `Payload.ScalarOf`. -/
 theorem _root_.CertiLean.Runtime.Payload.ScalarOf.not_constructor
     {objectFields : List CertiLean.Runtime.Value} {usizeFields : List UInt64}
     {scalarBytes : List UInt8} {kind : CertiLean.Runtime.SpecialTag} :
     ¬ (CertiLean.Runtime.Payload.constructor objectFields usizeFields scalarBytes).ScalarOf
       kind := by
-  rintro (⟨-, _, _, _, _, payload⟩ | ⟨-, _, _, _, _, payload⟩) <;> cases payload
+  rintro (⟨-, _, _, _, _, payload⟩ | ⟨-, _, _, _, _, payload⟩ | ⟨-, _, _, payload, _⟩) <;>
+    cases payload
 
-/-- A big number payload is neither a string nor a scalar array. -/
+/-- A big number is no object of `Payload.ScalarOf`. -/
 theorem _root_.CertiLean.Runtime.Payload.ScalarOf.not_mpz {value : Int}
     {kind : CertiLean.Runtime.SpecialTag} :
     ¬ (CertiLean.Runtime.Payload.mpz value).ScalarOf kind := by
-  rintro (⟨-, _, _, _, _, payload⟩ | ⟨-, _, _, _, _, payload⟩) <;> cases payload
+  rintro (⟨-, _, _, _, _, payload⟩ | ⟨-, _, _, _, _, payload⟩ | ⟨-, _, _, payload, _⟩) <;>
+    cases payload
 
 namespace PayloadHeaders
 
@@ -282,10 +285,11 @@ theorem allocate {allocation laterAllocation : BlockAllocation}
     exact headers.preserveTarget relation extension preservation address candidate kind old
       selected isCounted below
 
-/-- The headers of the strings and scalar arrays survive the allocation of the string object of
-`text` by `stringAllocationMemory` (the model of `lean_mk_string_unchecked`), in every world that
-extends `allocation` and maps the new address to the fresh block: that block has the header of a
-string (`SpecialHeader.stringAllocation`), and every older object keeps its block (`allocate`). -/
+/-- The headers of the strings, scalar arrays, files and locks survive the allocation of the
+string object of `text` by `stringAllocationMemory` (the model of `lean_mk_string_unchecked`), in
+every world that extends `allocation` and maps the new address to the fresh block: that block has
+the header of a string (`SpecialHeader.stringAllocation`), and every older object keeps its block
+(`allocate`). -/
 theorem allocateString {allocation laterAllocation : BlockAllocation}
     {state : CertiLean.Runtime.State} {memory later : Memory.State} {text : String}
     {source : Block} {sourceOffset : Int} {byteCount length : Nat}
@@ -298,9 +302,10 @@ theorem allocateString {allocation laterAllocation : BlockAllocation}
       (state.allocate (CertiLean.Runtime.HeapObject.initialString text)).1 later :=
   headers.allocate relation extension (stringAllocationMemory_preservesExistingBlocks allocated)
     fun kind selected _ => by
-      rcases selected with ⟨rfl, -⟩ | ⟨-, _, _, _, _, payload⟩
+      rcases selected with ⟨rfl, -⟩ | ⟨-, _, _, _, _, payload⟩ | ⟨-, _, _, payload, _⟩
       · rw [mapped]
         exact SpecialHeader.stringAllocation allocated
+      · simp [CertiLean.Runtime.HeapObject.initialString] at payload
       · simp [CertiLean.Runtime.HeapObject.initialString] at payload
 
 /-- The headers have the laws of `TieKeeps` when `select` picks no constructor. -/

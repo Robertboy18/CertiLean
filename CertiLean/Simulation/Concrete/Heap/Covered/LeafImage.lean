@@ -9,7 +9,7 @@ import CertiLean.Simulation.Concrete.Heap.Covered.ReadImage
 /-!
 # Covered calls with big-number leaves on the arguments of a heap image
 
-The analogue of `CoveredModule.returning_of_imageArguments` (`Heap/CoveredImage.lean`) for a module
+The analogue of `CoveredModule.returning_of_imageArguments` (`Heap/Covered/Image.lean`) for a module
 whose bodies may begin with `let`s of modeled externs with big-number results
 (`CoveredLeafModule`), from the caller worlds of a premise `above`, keeping a premise `extra`, for
 all programs:

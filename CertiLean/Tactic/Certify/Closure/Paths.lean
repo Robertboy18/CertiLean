@@ -118,13 +118,13 @@ def countedPaths? (original name : Name) : TermElabM (Option (KernelCost × Arra
       Core.checkMaxHeartbeats "forwarding execution"
       return some (checked, used, nodes))
       (fun error => do
-        trace[CertiLean.kernel] "no execution for {original}: {error.toMessageData}"
+        claimFails next error
         return none) | return some (cost, axioms, size)
     let (checked, used, nodes) := extra
     return some (⟨cost.heartbeats + checked.heartbeats, cost.milliseconds + checked.milliseconds⟩,
       (axioms ++ used).toList.eraseDups.toArray, size + nodes))
     fun error => do
-      trace[CertiLean.kernel] "no forwarding claim for {original}: {error.toMessageData}"
+      claimFails name error
       return none
 
 end CertiLean.Tactic.Certify

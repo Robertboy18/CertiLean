@@ -28,14 +28,14 @@ theorem StringTie.releaseLast {ids : ProjectionHeaderClight.Identifiers}
       StringTie allocation (s.eraseObject a) later ∧
       PayloadHeaders CertiLean.Runtime.Payload.ScalarOf true allocation (s.eraseObject a) later ∧
       ∀ block, LocalBlock locals block → memory.AgreesAt later block := by
+  have final : o.header.references.Final := by rw [single]; exact .singleThreaded
   obtain ⟨later, cold, rel, counts', keeps, frame, _⟩ :=
-    relation.exists_coldRelease counts found single
+    relation.exists_coldRelease counts found final
       (CertiLean.Runtime.ReleaseReady.scalarLast found single scalar alone).kinds
       (.scalarLast found single scalar) nofun nofun (fun _ => headers)
   have laws := StringTie.withScalarHeaders ids
   obtain ⟨strings', headers'⟩ := keeps _ laws.decrement laws.release ⟨strings, headers⟩
   obtain ⟨rc, read, encoded⟩ := (counts a o found).1
-  have final : o.header.references.Final := by rw [single]; exact .singleThreaded
   have drop : DecRefRuntimeLayer.Release memory (allocation.embedding a) later := by
     rcases final.encodes_eq encoded with rfl | rfl <;> exact .cold read (by decide) (by decide) cold
   exact ⟨later, drop, rel, counts', strings', headers', frame⟩

@@ -11,11 +11,11 @@ import CertiLeanAsm.Entry
 # The assembly of a call of `scrambleHash` or `UInt8.toAsciiLower` computes the Lean definition
 
 `Std.DHashMap.Internal.scrambleHash` (on `UInt64`) and `UInt8.toAsciiLower` (on `UInt8`) are
-functions of `Std` and `Init`. `CertiLean.Certify` certifies them with `certilean`, from the
+functions of `Std` and `Init`. `CertiLeanAsm.Certify` certifies them with `certilean`, from the
 recordings that `recordImported` checks against their modules, on the call route; each gets
 `f.certified.returns`, whose result is the Lean definition applied. `computes_witness`
-(`CertiLean.Entry`) adds at it every premise of the theorem of the result row, each checked by the
-kernel, and `computes`: at every external-call model, the only behaviour of the x86-64 assembly
+(`CertiLeanAsm.Entry`) adds at it every premise of the theorem of the result row, each checked by
+the kernel, and `computes`: at every external-call model, the only behaviour of the x86-64 assembly
 `tp` that CompCert4Lean compiles from the entry `certilean_entry` calling the function on the
 argument is to terminate with the empty trace and `Translate.int32` of a 32-bit word of the Lean
 result: the low 32 bits of the `UInt64` result (the row `.uint64`, theorem `computes_uint64`), the

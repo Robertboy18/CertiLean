@@ -118,7 +118,7 @@ def principal (stated : Stated) (attempts : Attempts) (totals : Totals) (progres
         Once.addPublished? ns
       else if groundFallback?.isSome then Once.addGroundPublished? ns
       else pure none) fun error => do
-        trace[CertiLean.kernel] "no published image for {ns}: {error.toMessageData}"
+        claimFails (ns ++ `refines_published) error
         return none
     let published? ← liftM attempt
     if let some (name, kernel) := published? then

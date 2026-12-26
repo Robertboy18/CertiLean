@@ -33,15 +33,16 @@ structure of the parameter:
 `let y := sproj[n, k] x` before a body that passes `checkCoveredJoinsWith` at `resetCalls = false`:
 `setText` passes it with budget 1 (the increment of the slow arm), and not with budget 0. Its reset
 block's slow arm copies the field read into the fresh cell (`sset reuseFailAlloc[2, 0] := done`), a
-scalar store whose slot fits (`scalarSlotFits`). `checkScalarJoins_sound` gives
-`CoveredScalarJoinsReady` for its body. `restart` still fails it.
+scalar store whose slot fits (`scalarSlotFits`). `checkScalarJoinsOn_sound` and
+`CoveredScalarJoinsReady.ofWith` give `CoveredScalarJoinsReady` for its body. `restart` still fails
+it.
 
 When the scalar field follows the object fields, as in `Request` and `Parser` below, the structure
 update reads it after an object field read of the reset local: `setTarget` reads
 `let body := r.1; let done := sproj[2, 0] r` and `setRest` interleaves them
 (`let input := p.0; let failed := sproj[3, 0] p; let message := p.1`) before the reset block.
 `checkCoveredJoins` stops at the scalar read and rejects both (`verdict`, budget 4);
-`checkScalarJoins` takes them through `checkScalarReset`, the reset branch of
+`checkScalarJoins` takes them through `checkScalarResetWith`, the reset branch of
 `checkCoveredJoinsWith` past scalar field reads: `setTarget` with budget 1 and not 0, `setRest`
 with budget 2 (the increments of the slow arm) and not 1.
 

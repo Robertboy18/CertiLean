@@ -10,7 +10,7 @@ import CertiLeanAsm.FrontEnd.Headline
 /-!
 # The headline from CompCert C at the checked entry of a witness
 
-`front_end_witness n` adds, in the namespace `n` of an `entry_witness` (`CertiLean.Entry`), the
+`front_end_witness n` adds, in the namespace `n` of an `entry_witness` (`CertiLeanAsm.Entry`), the
 premises of `FrontEnd.headline` (of `FrontEnd.headlineCalls` with `calls`) at the CompCert C
 program that `FrontEnd.read` (the reader and `Elab.program`) gives from the C text of the
 function section that Lean's emitter prints for the witness's recording, each checked by the

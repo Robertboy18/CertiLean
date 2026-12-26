@@ -9,13 +9,14 @@ import CertiLean.Source.Claim.NatCall
 /-!
 # Tests for the source steps of the exported `Nat` runtime functions
 
-`Nat.shiftLeft`, `Nat.pow`, `Nat.gcd`, `Nat.log2` and `Nat.powMod` are outside `Source.primNames`:
-their source
+`Nat.shiftLeft`, `Nat.pow`, `Nat.gcd`, `Nat.log2`, `Nat.powMod` and `Nat.pred` are outside
+`Source.primNames`: their source
 steps are the steps of the table of the exported `Nat` runtime functions (`NatCallOp`), one
 definition for every operation. `Nat.shiftLeft 3 2` steps to the tagged `12` at every state, as a
 call of the source model with the `Nat` calls and with the `Array` and the `Nat` calls (so the
 guard of the step is satisfiable); `Nat.pow 2 10`, `Nat.gcd 12 18`, `Nat.log2 1024` and
-`Nat.powMod 2 10 1000` step to the tagged `1024`, `6`, `10` and `24`; the guards of
+`Nat.powMod 2 10 1000` step to the tagged `1024`, `6`, `10` and `24`; `Nat.pred` steps from `0` to `0`
+and from the big number `2 ^ 63` to a tagged number; the guards of
 `lean_nat_shiftl` and `lean_nat_powmod` hold and fail at concrete numbers; and a name outside the
 tables (`Nat.lcm`) has no call.
 -/
@@ -72,6 +73,18 @@ example (s : Runtime.State) :
   (call_withNatCalls_prims .powMod).2
     ⟨[2, 10, 1000], .cons (Or.inl ⟨by decide, rfl⟩) (.cons (Or.inl ⟨by decide, rfl⟩)
       (.cons (Or.inl ⟨by decide, rfl⟩) .nil)), ⟨by decide, by decide⟩, .natImmediate (by decide)⟩
+
+/-- `Nat.pred 0` steps to the tagged `0`. -/
+example (s : Runtime.State) :
+    prims.withNatCalls.call ``Nat.pred [.tagged 0] s s (.tagged 0) :=
+  (call_withNatCalls_prims .pred).2
+    ⟨[0], .cons (Or.inl ⟨by decide, rfl⟩) .nil, trivial, .natImmediate (by decide)⟩
+
+/-- `Nat.pred` of the big number `2 ^ 63` steps to the tagged `2 ^ 63 - 1`. -/
+example (s : Runtime.State) (a : Runtime.Address) (big : NatRep s (2 ^ 63) (.heap a)) :
+    prims.withNatCalls.call ``Nat.pred [.heap a] s s (.tagged (2 ^ 63 - 1)) :=
+  (call_withNatCalls_prims .pred).2
+    ⟨[2 ^ 63], .cons big .nil, trivial, .natImmediate (by decide)⟩
 
 /-- The guard of `lean_nat_powmod` fails at the modulus `0`: `Nat.powMod 2 10 0` has no step. -/
 example : ¬ NatCallOp.powMod.Guard [2, 10, 0] := by simp [NatCallOp.Guard]

@@ -233,8 +233,15 @@ theorem ExplicitPayloadRelation.synchronousChildren
   | ref hvalue =>
       simp [Payload.synchronousChildren?] at hchildren
       subst sourceChildren
-      exact ⟨_, rfl, .cons hvalue .nil⟩
-  | external | reserved =>
+      exact ⟨_, rfl, hvalue.toList⟩
+  | external =>
+      rw [Payload.synchronousChildren?] at hchildren
+      split at hchildren
+      · next plain =>
+        cases hchildren
+        exact ⟨[], ite_eq_left plain, .nil⟩
+      · cases hchildren
+  | reserved =>
       simp [Payload.synchronousChildren?] at hchildren
 
 /-- Related tagged worklist heads take the same state-neutral release step. -/

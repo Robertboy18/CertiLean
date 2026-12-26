@@ -12,6 +12,7 @@ import CertiLeanCertify.Claim
 import CertiLeanCertify.Controlled
 import CertiLeanCertify.Extern
 import CertiLeanCertify.PublicationRetries
+import CertiLeanCertify.Replay
 import CertiLeanCertify.Residual
 import CertiLeanCertify.Statement
 import CertiLeanCertify.TrustPolicy
@@ -73,16 +74,33 @@ structure Arguments where
   decision tries after a failed one has the limit without the heartbeats of the failed one
   (`skipHeartbeats`). Without a limit one such decision took 1,074 s (`Std.ExtTreeSet.erase`) and
   was rejected. The steps of the retry of a publication share twice the limit
-  (`retryLimit`, `publicationBudget`).
+  (`retryLimit`, `publicationBudget`). By default the retry of a publication and the last passes get
+  more for a large recording (`allowance`).
   -/
   linkedHeartbeats : Nat := 300000
-  /-- A caller-specified limit also opts out of the extra counted attempt. -/
+  /-- A caller-specified limit also opts out of the limit by size and of the attempts of the counted
+  pass after a limit stopped it. -/
   explicitLinkedLimit : Bool := false
+  /-- The ceiling of one kernel check, in thousands of its steps as the option `maxHeartbeats`
+  (`--kernel-heartbeats <n>`, at most `largestCeiling`; 0 is no ceiling). The other limits are for the
+  work of all checks of a step together, and grow with the recording (`allowance`). A check has this
+  ceiling, or a sixth of what is left of such a limit when that is less (`EndToEnd.kernelStepLimit`).
+  It limits steps, not memory. The kernel keeps its caches until a check ends, so its memory follows
+  its largest check: over seven functions about 3 GB and 24 bytes for each heartbeat. A step takes
+  about two to 6.5 heartbeats on the checks measured. The default is Lean's own. By these numbers a
+  check that reaches it takes about 13 to 34 GB. A check that the ceiling stops counts as stopped by
+  a limit of heartbeats, and the reason names the ceiling (`Context.nameCeiling`). It holds for
+  every declaration that certify adds, for the constants of the module that it checks again
+  (`replayClosure`) and for the trial of a source run (`Certify.checkTrue`). Lean's realizations of
+  constants have no limit, and neither do the small reductions and comparisons that a route asks of
+  the kernel while it builds a proof (`Kernel.whnf`, `Kernel.isDefEq`). -/
+  kernelHeartbeats : Nat := 200000
   /-- The heartbeats, in thousands, that the linked retries of the publications of certified
   functions share in one module (`--publication-budget <n>`; 0 is no limit). A retry runs only while
   the module has spent less, or, for a function that reads fewer declarations of the module than
   every one whose retry failed, from a reserve of a third of the budget (`Retries.allowance?`), and
-  all its steps share one allowance from its start, at most `retryLimit` of `linkedHeartbeats` and at most
+  all its steps share one allowance from its start, `retryLimit` of `linkedHeartbeats` or by default
+  the limit by size when that is more, but at most
   what is left (`Context.start`, `certified.sharedHeartbeats`): the kernel's checks count toward it,
   those of the attempts that fail and are dropped included (and the forms that `kernel_eval` tries
   after a split that does not fit), each check of certify's has a share of what is left of it for
@@ -92,12 +110,14 @@ structure Arguments where
   check that allocates more than `EndToEnd.kernelHeartbeatsPerStep` a step or has its 1,000 steps
   when less is left, and by a check that Lean makes itself. No fixed bound holds for any of them,
   and Lean's realizations of constants are not counted (`linkedHeartbeats`). A retry that is not
-  run or that spends its allowance or more keeps the function's first verdict.
+  run or that the limit stops keeps the function's first verdict. A certificate that a retry finished
+  past its allowance is compared and kept like any other, since its work is done.
   The module counts all the heartbeats of a retry, its checks included (`allHeartbeats`), so by this
   count it passes this budget and its reserve by at most what its last retry spent over its
   allowance. One retry over a push tree of 27 cells took about 350,000 (172 s). At that rate the
   default is about 4,400 s of one core and its reserve about 1,500 s more, which is an estimate, not
-  a bound on time. -/
+  a bound on time. The decisions that give a linked certificate more initializers of closed terms
+  share another budget of the same size. -/
   publicationBudget : Nat := 9000000
   /-- The limit of heartbeats, in thousands, of the step that adds the counted claims
   of a function to its verdict (`--cells-heartbeats <n>`), when given; else the default of the option
@@ -125,6 +145,9 @@ def parseArguments : List String → Arguments → Option Arguments
       size.toNat?.bind fun size => parseArguments rest { parsed with groundBatch := size }
   | "--linked-heartbeats" :: limit :: rest, parsed =>
       limit.toNat?.bind fun limit => parseArguments rest { parsed with linkedHeartbeats := limit, explicitLinkedLimit := true }
+  | "--kernel-heartbeats" :: limit :: rest, parsed =>
+      (limit.toNat?.filter (· ≤ largestCeiling)).bind fun limit =>
+        parseArguments rest { parsed with kernelHeartbeats := limit }
   | "--publication-budget" :: limit :: rest, parsed =>
       limit.toNat?.bind fun limit => parseArguments rest { parsed with publicationBudget := limit }
   | "--cells-heartbeats" :: limit :: rest, parsed =>
@@ -157,7 +180,7 @@ structure CompiledUnder extends RecordedCall where
   /-- How the passes of the compiler of the environment of the call differ from Lean's built-in
   passes, when they do (`passesCustomized?`). -/
   customized? : Option String
-  /-- Whether the call began while another recorded call ran: a call through
+  /-- Whether the call began while another recorded call ran on its thread: a call through
   `Lean.compileDeclsRef` again, nested in that one. -/
   nested : Bool
 
@@ -206,24 +229,59 @@ Lean's compiler `compile`, the function that `Lean.compileDecls` calls through
 `Lean.compileDeclsRef`, which first appends to `record` the call: the declarations `names` it
 receives, the options `options`, the context and the state where it begins, how the passes of the
 compiler of its environment differ from Lean's built-in ones (`passesCustomized?`), and whether it
-begins while another recorded call runs (`depth`, the number of recorded calls running). certify
-reads none of the compiler data that the call produces: it compiles the declarations that the call
-received again (`compileControlled`).
+begins while another recorded call runs on its thread (`running`, the number of recorded calls that
+run on each thread). Calls of different branches of the elaboration can run at the same time, each
+on a thread of its own, while a nested call runs on the thread of the call that it is nested in.
+certify reads none of the compiler data that the call produces: it compiles the declarations that
+the call received again (`compileControlled`).
 -/
-def recordingCompiler (record : IO.Ref (Array CompiledUnder)) (depth : IO.Ref Nat)
+def recordingCompiler (record : IO.Ref (Array CompiledUnder))
+    (running : IO.Ref (Std.HashMap UInt64 Nat))
     (compile : Array Name → Options → CoreM Unit) (names : Array Name) (options : Options) :
     CoreM Unit := do
-  let nested := (← depth.get) > 0
+  let thread ← IO.getTID
+  let nested := (← running.get).getD thread 0 > 0
   record.modify (·.push {
     received := names, options, context := ← read, state := ← get,
     customized? := passesCustomized? (← getEnv), nested })
-  depth.modify (· + 1)
+  running.modify fun counts => counts.insert thread (counts.getD thread 0 + 1)
   try compile names options
-  finally depth.modify (· - 1)
+  finally running.modify fun counts => counts.insert thread (counts.getD thread 0 - 1)
+
+/--
+`env`, the environment after the last command of a module, with the constants and the extension
+states that Lean writes into the file of the module (`Lean.mkModuleData`), as after an elaboration in
+order: every constant that the kernel checked is found by its name, and an asynchronous extension has
+the state that all branches of the elaboration contributed to. The main branch of an asynchronous
+elaboration finds a constant that another branch added by the name of the declaration that the
+branch elaborates, or by a reserved name (`Lean.isReservedName`). The equations and the splitter of
+a private matcher have neither: Lean generates them on demand, in the proof that uses them, under
+the name of the matcher (`Lean.Meta.Match.getEquationsFor`). What the extensions say of such a
+constant, as the inline attribute of a splitter or the mark of a sparse `casesOn`
+(`Lean.isSparseCasesOn`), stays on the branch that added it too, and Lean's compiler reads it. The
+constants of the kernel in `env` stay as they are, and `env` itself when it finds all of them.
+-/
+def withCheckedConstants (env : Environment) : IO Environment := do
+  let hidden := env.constants.map₂.foldl (init := #[]) fun hidden name info =>
+    if env.contains name then hidden else hidden.push info
+  if hidden.isEmpty then return env
+  let mut env := env
+  for extension in ← persistentEnvExtensionsRef.get do
+    let extension := extension.toEnvExtension
+    if extension.asyncMode matches .async _ then
+      let checked := extension.getState (asyncMode := .sync) env
+      env := extension.modifyState (asyncMode := .local) (log := .unlogged) env fun _ => checked
+  for info in hidden do
+    let added ← env.addConstAsync info.name (.ofConstantInfo info) (reportExts := false)
+    added.commitConst added.asyncEnv (some info) (some info)
+    added.commitCheckEnv added.asyncEnv
+    env := added.mainEnv
+  return env
 
 /--
 Elaborate the commands of the module after its header, as `IO.processCommands` does, with the
-messages of all commands, and compile the module again (`compileControlled`): while the commands
+messages of all commands and with every constant that the kernel checked found by its name
+(`withCheckedConstants`), and compile the module again (`compileControlled`): while the commands
 elaborate, `Lean.compileDeclsRef` holds `recordingCompiler`, which records each call of Lean's
 compiler; after the last command, Lean's compiler of certify's binary compiles again the
 declarations that each recorded call not nested in another received, in the order the calls
@@ -237,9 +295,9 @@ in. The passes of the recorded calls are compared with Lean's built-in ones
 def elaborateCommands (inputCtx : Parser.InputContext) (parserState : Parser.ModuleParserState)
     (commandState : Command.State) : IO Elaborated := do
   let record ← IO.mkRef #[]
-  let depth ← IO.mkRef 0
+  let running ← IO.mkRef {}
   let compile ← compileDeclsRef.get
-  compileDeclsRef.set (recordingCompiler record depth compile)
+  compileDeclsRef.set (recordingCompiler record running compile)
   let (snap, messages) ← try
       let initialSnap := (← Language.Lean.processCommands inputCtx parserState commandState none).get
       let mut snap := initialSnap
@@ -253,9 +311,11 @@ def elaborateCommands (inputCtx : Parser.InputContext) (parserState : Parser.Mod
     finally
       compileDeclsRef.set compile
   let calls ← record.get
-  let controlled ← compileControlled commandState.env snap.elabSnap.resultSnap.get.cmdState.env
+  let last := snap.elabSnap.resultSnap.get.cmdState
+  let env ← withCheckedConstants last.env
+  let controlled ← compileControlled commandState.env env
     ((calls.filter (!·.nested)).map (·.toRecordedCall))
-  let state := { snap.elabSnap.resultSnap.get.cmdState with messages }
+  let state := { last with env, messages }
   return { state, customized? := calls.findSome? (·.customized?), controlled }
 
 /--
@@ -328,15 +388,16 @@ def Provenance.rejection? (provenance : Provenance) (name : Name)
 
 /--
 The environment where certify proves the certificates of the functions of the module whose
-header is `header`: its imports, `Tactic.Certify.Certify` and `EndToEnd.Closing.Closure.World`, with the
-main module of `header`, so that a constant the module imports is the same constant there; when
-these do not import together, the two CertiLean imports alone. `run` imports
-it once, after the module's imports and before the first command of the module elaborates, so that
-no code of the module has run when certify reads these .olean files ("Untrusted modules").
+header is `header`: its imports, `Tactic.Certify.Certify` and `Tactic.Certify.Route.Everywhere`,
+which is the generator of the claims over all worlds and over every closed world and imports every
+theorem that it names. Its main module is that of `header`, so that a constant the module imports is
+the same constant there; when these do not import together, the two CertiLean imports alone. `run`
+imports it once, after the module's imports and before the first command of the module elaborates,
+so that no code of the module has run when certify reads these .olean files ("Untrusted modules").
 -/
 def certifyingEnvironment (header : EnvironmentHeader) (options : Options) : IO Environment := do
   let certify : Import := { module := `CertiLean.Tactic.Certify.Certify }
-  let world : Import := { module := `CertiLean.EndToEnd.Closing.Closure.World }
+  let world : Import := { module := `CertiLean.Tactic.Certify.Route.Everywhere }
   let imports := header.imports
   let imports := if imports.any (·.module == world.module) then imports else imports.push world
   let imports := if imports.any (·.module == certify.module) then imports
@@ -484,7 +545,7 @@ Add to the current environment, the environment where certify proves the certifi
 after it has generated `name.certified.residual`, the constants of the module of `moduleEnv` that
 `proof`, the proof of that residual in the module (`moduleResidualProof?`), uses and the
 environment lacks, each checked by the kernel (`addDependencies`), and add their names to
-`copied`. An error when the kernel rejects a copy, when a constant it uses is not the constant of
+`copied`. An error when the kernel does not accept a copy, when a constant it uses is not the constant of
 that name of the environment, the constants under `name.certified` compared with the certificates
 certify has generated (`missingDependencies`), or when a copy would be named like a certificate
 (`certificateOwner?`) or beside a constant of the same name up to a private prefix
@@ -514,8 +575,8 @@ def copyProofDependencies (moduleEnv compiled : Environment) (copied : IO.Ref Na
           cannot copy into the environment where it proves the certificates, which has {other}, \
           of the same name without a private prefix"
       try addDependencies moduleEnv compiled infos catch error =>
-        throwError "the kernel rejects the copy of the constants of the module that the proof \
-          of {residual} in the module uses into the environment where certify proves the \
+        throwError "the kernel does not accept the copy of the constants of the module that the \
+          proof of {residual} in the module uses into the environment where certify proves the \
           certificates: {error.toMessageData}"
       copied.modify fun names => infos.foldl (fun names info => names.insert info.name) names
 
@@ -548,21 +609,21 @@ where
 Check again with the kernel the constants of the module of `moduleEnv` that `roots` depend on
 (`localClosure`), from the declarations the module holds, whatever the options under which the
 module added them (`set_option debug.skipKernelTC true` adds a declaration without the kernel's
-check), as `Kernel.Environment.replay` does: inductive types by their whole mutual block, their
-constructors and recursors compared with those the kernel generates. `replayed` is the
-environment of the module's imports with the constants of the module checked so far, and their
-names. The result is `replayed` with the new constants, or the kernel's error, on one line.
+check), each with at most `ceiling` thousand steps (`replayWithin`, `Context.ceiling`): inductive types
+by their whole mutual block, their constructors and recursors compared with those the kernel
+generates. `replayed` is the environment of the module's imports with the constants of the module
+checked so far, and their names. The result is `replayed` with the new constants, or why a check
+failed, on one line.
 -/
-def replayClosure (moduleEnv : Environment) (replayed : Kernel.Environment × NameSet)
-    (roots : List Name) : IO (Except String (Kernel.Environment × NameSet)) := do
+def replayClosure (ceiling : Nat) (moduleEnv : Environment) (replayed : Kernel.Environment × NameSet)
+    (roots : List Name) : BaseIO (Except ReplayFailure (Kernel.Environment × NameSet)) := do
   let closure := localClosure moduleEnv roots replayed.2
   if closure.isEmpty then return .ok replayed
-  try
-    let env ← Kernel.Environment.replay closure replayed.1
-    return .ok (env, closure.fold (init := replayed.2) fun done name _ => done.insert name)
-  catch error =>
-    return .error (" ".intercalate (((toString error).splitOn "\n").map (·.trimAscii.toString)
-      |>.filter (!·.isEmpty)))
+  match ← replayWithin ceiling closure replayed.1 with
+  | .ok env => return .ok (env, closure.fold (init := replayed.2) fun done name _ => done.insert name)
+  | .error failure =>
+    let lines := (failure.reason.splitOn "\n").map (·.trimAscii.toString)
+    return .error { failure with reason := " ".intercalate (lines.filter (!·.isEmpty)) }
 
 /-- The error when the certifying environment was not imported before the module elaborated. -/
 def notPreloaded : String :=

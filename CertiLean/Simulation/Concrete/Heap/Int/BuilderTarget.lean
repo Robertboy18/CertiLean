@@ -213,7 +213,7 @@ def BodyModule.checkBuilderInputs
 
 /-- Certify borrowed projections, warm reads and an optional computed
 temporary before a member call. The suffix premise matches
-`BodyModule.retainedApplication`. The entry invariant is the one established
+`BodyModule.retainedPresentApplication`. The entry invariant is the one established
 by `IntBuilder.Before.ofBinding` for the same suffix locals. -/
 theorem BodyModule.intBuilderPrefix
     {ds : List (LetDecl .impure)} {reads : List Name} {drops : List FVarId}

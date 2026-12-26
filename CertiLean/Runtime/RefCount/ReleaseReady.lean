@@ -28,11 +28,11 @@ so the source run that matches it takes the items of the worklist in another ord
 * `ReleaseReady state worklist`: every object that the worklist reaches is uncounted, saturated
   (`stuck`, never freed), or a single-threaded object that the release cascade frees
   (`Payload.Cascades`: a constructor, a closure with fewer than `2 ^ 16` fixed arguments, a big
-  number, a string or scalar array (`Payload.ScalarOf`), an array, or a thunk or a reference
-  (`Payload.elements?`), each kind but the constructor behind a flag) whose count is at least the
-  number of times the worklist and the heap name it. The lemmas of `ReleaseReady`
-  and `ReleaseReadyExcept` from `.nil_iff` to `.release` below hold at every value of the flags;
-  the later ones at `scalars = false`, `arrays = false` and `thunks = false`.
+  number, a string, a scalar array or an external object of a plain class (`Payload.ScalarOf`), an
+  array, or a thunk or a reference (`Payload.elements?`), each kind but the constructor behind a
+  flag) whose count is at least the number of times the worklist and the heap name it. The lemmas of
+  `ReleaseReady` and `ReleaseReadyExcept` from `.nil_iff` to `.release` below hold at every value of
+  the flags; the later ones at `scalars = false`, `arrays = false` and `thunks = false`.
 * `State.heapRefsExcept`, `ReleaseReadyExcept cells`: the same without the names that the holders
   `cells` give; `ReleaseReadyExcept.nil_iff`: at no cell it is `ReleaseReady`, and `.sub`,
   `.perm`, `.tail`, `.count_le_one`, `.nonfinal`, `.final`, `.step`, `.release` of
@@ -99,13 +99,13 @@ All results hold for every state and every worklist.
 namespace CertiLean.Runtime
 
 /-- The values that an object outside the constructors and closures holds: at `arrays = true` the
-elements of an array; at `thunks = true` the value and the closure of a thunk, those that it has,
-and the value of a reference. `none` for an object of another kind and at a flag that is `false`. -/
+elements of an array; at `thunks = true` the value and the closure of a thunk and the value of a
+reference, those that it has. `none` for an object of another kind and at a flag that is `false`. -/
 def Payload.elements? (payload : Payload) (arrays thunks : Bool) : Option (List Value) :=
   match arrays, thunks, payload with
   | true, _, .array _ _ elements => some elements
   | _, true, .thunk value closureValue => some (value.toList ++ closureValue.toList)
-  | _, true, .ref value => some [value]
+  | _, true, .ref value => some value.toList
   | _, _, _ => none
 
 /-- The number of times the object fields of a constructor, the fixed arguments of a closure, the
@@ -121,7 +121,7 @@ def Payload.refsTo (address : Address) (payload : Payload) (arrays : Bool := fal
   | .array _ _ elements, true, _ => elements.count (.heap address)
   | .thunk value closureValue, _, true =>
       (value.toList ++ closureValue.toList).count (.heap address)
-  | .ref value, _, true => [value].count (.heap address)
+  | .ref value, _, true => value.toList.count (.heap address)
   | _, _, _ => 0
 
 /-- The values that an array, a thunk or a reference holds are the ones that its release drops, and
@@ -144,22 +144,32 @@ theorem Payload.elements?_flag {arrays thunks : Bool} {payload : Payload} {eleme
   cases arrays <;> cases thunks <;> first | rfl | cases found
 
 /-- `payload.ScalarOf kind`: `payload` is a string and `kind` is `.string`, or `payload` is a
-scalar array and `kind` is `.scalarArray`: the objects whose release by `lean_del_core` frees the
+scalar array and `kind` is `.scalarArray`, or `payload` is an external object of a plain class
+(`PlainClass`) and `kind` is `.external`: the objects whose release by `lean_del_core` frees the
 block at the header tag `kind` and drops nothing. -/
 def Payload.ScalarOf (payload : Payload) (kind : SpecialTag) : Prop :=
   (kind = .string ∧ ∃ size capacity utf8Length bytes,
       payload = .string size capacity utf8Length bytes) ∨
-    kind = .scalarArray ∧ ∃ elementBytes size capacity bytes,
-      payload = .scalarArray elementBytes size capacity bytes
+    (kind = .scalarArray ∧ ∃ elementBytes size capacity bytes,
+      payload = .scalarArray elementBytes size capacity bytes) ∨
+      kind = .external ∧ ∃ cls data, payload = .external cls data ∧ PlainClass cls
+
+/-- An object that drops nothing has no child. -/
+theorem Payload.ScalarOf.children {payload : Payload} {kind : SpecialTag}
+    (scalar : payload.ScalarOf kind) : payload.synchronousChildren? = some [] := by
+  rcases scalar with ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl, plain⟩
+  · rfl
+  · rfl
+  · exact ite_eq_left plain
 
 /-- `payload.Cascades closures bigs scalars arrays thunks`: the release cascade of `lean_del_core`
 frees an object of this payload, dropping the values that `Payload.refsTo` counts at `arrays` and
 `thunks`: a constructor; when `closures` holds, a closure with fewer than `2 ^ 16` fixed arguments
-(`m_num_fixed` is 16 bits); when `bigs` holds, a big number; when `scalars` holds, a string or a
-scalar array (`Payload.ScalarOf`); when `arrays` holds, an array, and when `thunks` holds, a thunk
+(`m_num_fixed` is 16 bits); when `bigs` holds, a big number; when `scalars` holds, a string, a
+scalar array or an external object of a plain class (`Payload.ScalarOf`); when `arrays` holds, an array, and when `thunks` holds, a thunk
 or a reference (`Payload.elements?`), that holds fewer than `2 ^ 64` values (`m_size` of an array is
-64 bits, and a thunk holds at most two), which it drops. A big number, a string and a scalar array
-drop nothing. Every flag but `closures` defaults to `false`. -/
+64 bits, and a thunk holds at most two), which it drops. A big number and an object of
+`Payload.ScalarOf` drop nothing. Every flag but `closures` defaults to `false`. -/
 def Payload.Cascades (closures : Bool) (payload : Payload) (bigs : Bool := false)
     (scalars : Bool := false) (arrays : Bool := false) (thunks : Bool := false) : Prop :=
   (∃ objectFields usizeFields scalarBytes,
@@ -182,8 +192,9 @@ theorem Payload.Cascades.containers_true {closures bigs scalars arrays thunks : 
 theorem Payload.Cascades.exists_children {closures bigs scalars arrays thunks : Bool}
     {payload : Payload} (cascades : payload.Cascades closures bigs scalars arrays thunks) :
     ∃ children, payload.synchronousChildren? = some children := by
-  rcases cascades with ⟨_, _, _, rfl⟩ | ⟨_, _, _, _, rfl, _⟩ | ⟨_, _, rfl⟩ |
-      ⟨_, _, ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩⟩ | ⟨_, found, _⟩
+  rcases cascades with ⟨_, _, _, rfl⟩ | ⟨_, _, _, _, rfl, _⟩ | ⟨_, _, rfl⟩ | ⟨_, _, scalar⟩ |
+      ⟨_, found, _⟩
+  case inr.inr.inr.inl => exact ⟨_, scalar.children⟩
   case inr.inr.inr.inr => exact ⟨_, (Payload.elements?_spec found).1⟩
   all_goals exact ⟨_, rfl⟩
 
@@ -462,9 +473,10 @@ abbrev Reaches (state : State) (worklist : List Value) : Address → Prop :=
 reaches (`ReachesWith arrays thunks`) is allocated and is uncounted, or saturated (`stuck`: the
 release never frees it), or is a single-threaded object that the release cascade frees
 (`Payload.Cascades closures bigs scalars arrays thunks`: a constructor, a closure when `closures`
-holds, a big number when `bigs` holds, a string or a scalar array when `scalars` holds, an array
-when `arrays` holds, a thunk or a reference when `thunks` holds; by default all five are `false`)
-whose count is at least the number of times the worklist and the heap (`State.heapRefs` at `arrays`
+holds, a big number when `bigs` holds, a string, a scalar array or an external object
+of a plain class when `scalars` holds, an array when `arrays` holds, a thunk or a
+reference when `thunks` holds; by default all five are `false`) whose count is at
+least the number of times the worklist and the heap (`State.heapRefs` at `arrays`
 and `thunks`) name it. This is the
 premise under which the release cascade of `lean_del_core` frees the same objects as the source
 release: a child reaching count 1 is named nowhere else. A thunk or a reference that names an object
@@ -808,8 +820,11 @@ theorem Payload.Cascades.refsTo_eq {closures bigs scalars arrays thunks : Bool} 
     (released : payload.synchronousChildren? = some children)
     (address : Address) :
     payload.refsTo address arrays thunks = children.count (.heap address) := by
-  rcases cascades with ⟨_, _, _, rfl⟩ | ⟨_, _, _, _, rfl, _⟩ | ⟨_, _, rfl⟩ |
-      ⟨_, _, ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩⟩ | ⟨_, found, _⟩
+  rcases cascades with ⟨_, _, _, rfl⟩ | ⟨_, _, _, _, rfl, _⟩ | ⟨_, _, rfl⟩ | ⟨_, _, scalar⟩ |
+      ⟨_, found, _⟩
+  case inr.inr.inr.inl =>
+    cases scalar.children.symm.trans released
+    rcases scalar with ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl, _⟩ <;> rfl
   case inr.inr.inr.inr =>
     obtain ⟨children', refs⟩ := Payload.elements?_spec found
     cases children'.symm.trans released
@@ -831,7 +846,10 @@ theorem ReachesWith.child {closures bigs scalars arrays thunks : Bool} {state : 
     (member : Value.heap address ∈ children) :
     ReachesWith arrays thunks state worklist address := by
   rcases cascades with ⟨_, _, _, payload⟩ | ⟨_, _, _, _, payload, _⟩ | ⟨_, _, payload⟩ |
-      ⟨_, _, ⟨_, _, _, _, _, payload⟩ | ⟨_, _, _, _, _, payload⟩⟩ | ⟨_, found, _⟩
+      ⟨_, _, scalar⟩ | ⟨_, found, _⟩
+  case inr.inr.inr.inl =>
+    cases scalar.children.symm.trans released
+    exact absurd member List.not_mem_nil
   case inr.inr.inr.inr =>
     cases (Payload.elements?_spec found).1.symm.trans released
     exact .element reaches lookup (.inr ⟨_, single⟩) found member
@@ -961,9 +979,10 @@ theorem ReleaseReady.final {closures bigs scalars arrays thunks : Bool}
 `ReleaseReady` worklist: every object that they reach is uncounted or saturated, or a
 single-threaded constructor
 (or, when `closures = true`, a closure with fewer than `2 ^ 16` fixed arguments; when `bigs = true`,
-a big number; when `scalars = true`, a string or a scalar array) whose count is at least the number
-of these locals that read it plus the number of times the heap's object fields and fixed arguments
-name it. This is the heap invariant under which the final release of each of these locals is
+a big number; when `scalars = true`, a string, a scalar array or an external object
+of a plain class) whose count is at least the number of these locals that read
+it plus the number of times the heap's object fields and fixed arguments name it.
+This is the heap invariant under which the final release of each of these locals is
 `ReleaseReady` (`LocalsReady.releaseReady`). The three flags default to `false`; every lemma below
 holds for all their values.
 -/

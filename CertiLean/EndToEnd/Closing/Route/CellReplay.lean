@@ -3,15 +3,16 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Route.CellCopy
-import CertiLean.EndToEnd.Closing.Route.CellControl
+import CertiLean.EndToEnd.Closing.Route.CellFrames
 import CertiLean.EndToEnd.Closing.FilledCells
-import CertiLean.EndToEnd.Closing.Route.CellConversion
 
 /-! # Concrete source replay for cached values
 
 Evaluate with the exact primitive switches of each initializer. Reads of earlier
 cells require persistence in the current heap. Fuel limits the search only.
+
+The evaluator runs on any representation of the source state (`Stored`). A primitive call runs on the
+represented state, which takes over its result by the frame of the call (`Local`).
 -/
 
 namespace CertiLean.EndToEnd.CellReplay
@@ -19,6 +20,7 @@ namespace CertiLean.EndToEnd.CellReplay
 open Lean Lean.Compiler.LCNF CertiLean.Runtime
 open CertiLean.CompCert.V318.Concrete.Runtime (CellUnit InitializersRun)
 open CertiLean.Source Readback
+open Stored
 
 /-- Test whether a reference count represents a persistent object. -/
 def uncounted : RefCount → Bool
@@ -60,6 +62,7 @@ def externalCall (f : Name) (vs : List Value) (s : State) : Option (State × Val
   | some answer => some answer
   | none => match vs with
     | [arg] => unaryCall f arg s
+    | [.scalar a, .scalar b] => mixCall f a b s
     | [.heap a, .heap b] =>
       if f = ``String.append ∨ f = ``String.Internal.append then appendText s a b else none
     | [_, .heap a, v] => if f = ``Array.push then copyPush s a v else none
@@ -68,14 +71,15 @@ def externalCall (f : Name) (vs : List Value) (s : State) : Option (State × Val
     | _ => none
 
 /-- Both lookups are steps of the same table layer. -/
-theorem externalCall_sound {p : Primitives} {f : Name} {vs : List Value} {s t : State} {v : Value}
-    (h : externalCall f vs s = some (t, v)) : p.withTables.call f vs s t v := by
+theorem externalCall_sound {gives : Source.Model.ForeignAnswers} {p : Primitives} {f : Name} {vs : List Value} {s t : State} {v : Value}
+    (h : externalCall f vs s = some (t, v)) : (p.withTables gives).call f vs s t v := by
   unfold externalCall at h
   split at h
   · cases h
     exact table_sound (by assumption)
   · split at h
     · exact unaryCall_sound h
+    · exact mixCall_sound h
     · split at h <;> try contradiction
       exact appendText_sound (by assumption) h
     · split at h <;> try contradiction
@@ -89,6 +93,32 @@ theorem externalCall_sound {p : Primitives} {f : Name} {vs : List Value} {s t : 
       exact pushText_sound h
     · contradiction
 
+/-- Both lookups change no object except those among the arguments. -/
+theorem externalCall_local {f : Name} {vs : List Value} {s t : State} {v : Value}
+    (h : externalCall f vs s = some (t, v)) : Local (addresses vs) s t := by
+  unfold externalCall at h
+  split at h
+  · cases h
+    exact table_local (by assumption)
+  · split at h
+    · exact unaryCall_local h
+    · unfold mixCall at h
+      split at h
+      · split at h <;> cases h
+        exact .refl ..
+      · split at h <;> cases h
+        exact .refl ..
+      · contradiction
+    · split at h <;> try contradiction
+      exact appendText_local h
+    · split at h <;> try contradiction
+      exact copyPush_local h
+    · split at h <;> try contradiction
+      exact copyByte_local h
+    · split at h <;> try contradiction
+      exact pushText_local h
+    · contradiction
+
 /-- A nullary read of a persistent value or an existing modeled primitive. -/
 def primitive (externs : Bool) (stored : Name → Option Value) (f : Name) (vs : List Value) (s : State) :
     Option (State × Value) :=
@@ -99,11 +129,35 @@ def primitive (externs : Bool) (stored : Name → Option Value) (f : Name) (vs :
     | some answer => some answer
     | none => if externs then externalCall f vs s else none
 
-variable {u : CellUnit} {stored : Name → Option Value}
+/-- A read of a cell keeps the state, and every other primitive is local. -/
+theorem primitive_local {externs : Bool} {stored : Name → Option Value} {f : Name} {vs : List Value}
+    {s t : State} {v : Value} (h : primitive externs stored f vs s = some (t, v)) :
+    Local (addresses vs) s t := by
+  unfold primitive at h
+  split at h
+  · split at h <;> cases h
+    exact .refl ..
+  · split at h
+    · rename_i answer found
+      cases h
+      exact .prim (Model.prim?_iff.mp found)
+    · split at h <;> try contradiction
+      exact externalCall_local h
+
+variable {u : CellUnit} {stored : Name → Option Value} {σ : Type} [Stored σ]
+
+/-- A call evaluated on a representation of the state. -/
+abbrev Handler (σ : Type) := Name → List Value → σ → Option (σ × Value)
+
+/-- A primitive call on the represented state. -/
+def primitiveAt (externs : Bool) (stored : Name → Option Value) : Handler σ := fun f vs s =>
+  match primitive externs stored f vs (view s) with
+  | none => none
+  | some (t, v) => some (adopt s (addresses vs) t, v)
 
 /-- The cell table takes priority over ordinary primitives. -/
 theorem primitive_soundAt {g : GlobalInfo} {f : Name} {vs : List Value} {s t : State} {v : Value}
-    (h : primitive u.externs stored f vs s = some (t, v)) : (machineAt u g stored).call f vs s t v := by
+    (h : primitive u.externs.on stored f vs s = some (t, v)) : (machineAt u g stored).call f vs s t v := by
   apply closedCall_prim
   unfold primitive at h
   unfold layer
@@ -126,17 +180,30 @@ theorem primitive_soundAt {g : GlobalInfo} {f : Name} {vs : List Value} {s t : S
     · split at h <;> try contradiction
       rename_i on
       unfold Model.routePrims
-      rw [on]
-      exact externalCall_sound (p := Model.primsAt u.smallTags) h
+      cases tables : u.externs with
+      | none =>
+        rw [tables] at on
+        exact absurd on Bool.false_ne_true
+      | tables => exact externalCall_sound (p := Model.primsAt u.smallTags) h
 
-/-- The ordinary initializer gets its arities from local declarations. -/
-theorem primitive_sound {f : Name} {vs : List Value} {s t : State} {v : Value}
-    (h : primitive u.externs stored f vs s = some (t, v)) : (machine u stored).call f vs s t v :=
-  primitive_soundAt (g := GlobalInfo.ofDecls u.calls) h
+/-- A primitive call of the replay is a primitive call of the source. -/
+theorem primitiveAt_sound {g : GlobalInfo} {f : Name} {vs : List Value} {s t : σ} {v : Value}
+    (h : primitiveAt u.externs.on stored f vs s = some (t, v)) :
+    (machineAt u g stored).call f vs (view s) (view t) v := by
+  unfold primitiveAt at h
+  split at h <;> cases h
+  rename_i found
+  rw [view_adopt (primitive_local found)]
+  exact primitive_soundAt found
 
-/-- The calls allowed at a given nesting depth. -/
-def Sound (u : CellUnit) (stored : Name → Option Value) (call : Closing.Pack.Handler) : Prop :=
-  ∀ ⦃f vs s t v⦄, call f vs s = some (t, v) → (machine u stored).call f vs s t v
+/-- A call evaluator may use the target arities recorded outside the local module. -/
+def SoundAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) (call : Handler σ) : Prop :=
+  ∀ ⦃f vs s t v⦄, call f vs s = some (t, v) →
+    (machineAt u g stored).call f vs (view s) (view t) v
+
+/-- The calls allowed at a given nesting depth, at the arities of the local declarations. -/
+abbrev Sound (u : CellUnit) (stored : Name → Option Value) (call : Handler σ) : Prop :=
+  SoundAt u (GlobalInfo.ofDecls u.calls) stored call
 
 /-- Model literals, constructors and calls in a single let binding. -/
 def stepsAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) (call : Closing.Pack.Handler) :
@@ -149,234 +216,325 @@ def stepsAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) (ca
   ctor_sound _ _ _ _ _ h :=
     ConstructorAllocation.iff_constructorAllocation_eq.mpr (Option.some.inj h)
 
-/-- Readback at the local arities. -/
-def steps (u : CellUnit) (stored : Name → Option Value) (call : Closing.Pack.Handler) :
-    Summaries (machine u stored) :=
-  stepsAt u (GlobalInfo.ofDecls u.calls) stored call
+/-- Evaluate an assignment that is not a call. It changes no old object. -/
+def assignOther (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) (s : σ) (ty : Expr)
+    (rhs : LetValue .impure) : Option (σ × Value) :=
+  match evalLet? (stepsAt u g stored fun _ _ _ => none) (view s) rhs with
+  | some (t, v) => some (adopt s [] t, v)
+  | none => (project (view s) ty rhs).map (s, ·)
 
-/-- A call evaluator may use the target arities recorded outside the local module. -/
-def SoundAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value)
-    (call : Closing.Pack.Handler) : Prop :=
-  ∀ ⦃f vs s t v⦄, call f vs s = some (t, v) → (machineAt u g stored).call f vs s t v
-
-/-- Use ordinary readback for allocations and calls, extending it with field reads. -/
-def assignAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) (call : Closing.Pack.Handler)
-    (s : State) (d : LetDecl .impure) : Option (State × Value) :=
-  match evalLet? (stepsAt u g stored call) s d.value with
-  | some answer => some answer
-  | none => (project s d.type d.value).map (s, ·)
+/-- Literals, constructors and boxes allocate at most their result. -/
+theorem evalLet?_local {g : GlobalInfo} {s t : State} {rhs : LetValue .impure} {v : Value}
+    (h : evalLet? (stepsAt u g stored fun _ _ _ => none) s rhs = some (t, v)) : Local [] s t := by
+  unfold evalLet? at h
+  split at h
+  · exact .literal (Model.literal?_iff.mp h)
+  · split at h <;> contradiction
+  · split at h <;> try contradiction
+    have same : (State.constructorAllocation s _ _).1 = t := congrArg Prod.fst (Option.some.inj h)
+    exact same ▸ .constructor
+  · split at h <;> try contradiction
+    exact .box (box_sound h)
+  · cases h
+    exact .refl ..
+  all_goals contradiction
 
 /-- Both ways of evaluating an assignment give a step of the same source machine. -/
-theorem assignAt_sound {g : GlobalInfo} {call : Closing.Pack.Handler}
-    {s t : State} {d : LetDecl .impure} {v : Value}
-    (sound : SoundAt u g stored call) (h : assignAt u g stored call s d = some (t, v)) :
-    EvalLet (machineAt u g stored) s d.type d.value t v := by
-  unfold assignAt at h
+theorem assignOther_sound {g : GlobalInfo} {s t : σ} {ty : Expr} {rhs : LetValue .impure} {v : Value}
+    (h : assignOther u g stored s ty rhs = some (t, v)) :
+    EvalLet (machineAt u g stored) (view s) ty rhs (view t) v := by
+  unfold assignOther at h
   split at h
-  · cases h
+  · rename_i found
+    cases h
+    rw [view_adopt (evalLet?_local found)]
     exact evalLet?_sound (rt := machineAt u g stored) (c := (machineAt u g stored).call)
-      (σ := stepsAt u g stored call) (fun _ _ _ _ a => Model.literal?_iff.mp a)
-      (fun _ _ _ _ _ a => sound a) (by assumption)
+      (σ := stepsAt u g stored fun _ _ _ => none) (fun _ _ _ _ a => Model.literal?_iff.mp a)
+      (fun _ _ _ _ _ a => by contradiction) found
   · obtain ⟨_, field, eq⟩ := Option.map_eq_some_iff.mp h
     cases eq
     exact project_sound rfl field
 
-/-- Ordinary initializer assignment at local arities. -/
-def assign (u : CellUnit) (stored : Name → Option Value) (call : Closing.Pack.Handler)
-    (s : State) (d : LetDecl .impure) : Option (State × Value) :=
-  assignAt u (GlobalInfo.ofDecls u.calls) stored call s d
+/-- Allocate a partial application, after a check of its fixed arguments against the arity of its target. -/
+def partialApply (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) (s : σ) (f : Name)
+    (args : List (Arg .impure)) : Option (σ × Value) := do
+  let vs ← evalArgs? (machineAt u g stored) (view s) args
+  let n ← g.functionArity f
+  if vs.length < n ∧ vs.all objectSlot = true then
+    some (adopt s [] ((view s).allocateClosure f n vs).1, .heap (view s).next)
+  else none
 
-/-- Ordinary readback is the local instance of the arity-aware evaluator. -/
-theorem assign_sound {call : Closing.Pack.Handler} {s t : State} {d : LetDecl .impure} {v : Value}
-    (sound : Sound u stored call) (h : assign u stored call s d = some (t, v)) :
-    EvalLet (machine u stored) s d.type d.value t v :=
-  assignAt_sound (g := GlobalInfo.ofDecls u.calls) sound h
+/-- The recorded arity, the fixed arguments and the allocation give the step of a partial application. -/
+theorem partialApply_sound {g : GlobalInfo} {s t : σ} {ty : Expr} {f : Name} {args : Array (Arg .impure)}
+    {v : Value} (h : partialApply u g stored s f args.toList = some (t, v)) :
+    EvalLet (machineAt u g stored) (view s) ty (.pap f args) (view t) v := by
+  obtain ⟨vs, read, rest⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨n, arity, step⟩ := Option.bind_eq_some_iff.mp rest
+  split at step <;> try contradiction
+  rename_i ok
+  cases step
+  have made : Local [] (view s) ((view s).allocateClosure f n vs).1 := (Local.refl ..).allocate _
+  rw [view_adopt made]
+  refine .partialApply (evalArgs?_sound read)
+    (closurePartialApply_iff.mpr ⟨n, arity, ok.1, ?_, rfl, rfl⟩)
+  intro v mem
+  have slot := List.all_eq_true.mp ok.2 v mem
+  cases v <;> first | trivial | contradiction
+
+set_option backward.match.sparseCases false in
+/-- Evaluate a call on the represented state, and every other assignment as a source step. -/
+def assignAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) (call : Handler σ)
+    (s : σ) (d : LetDecl .impure) : Option (σ × Value) :=
+  match d.value with
+  | .fap f args _ =>
+    match evalArgs? (machineAt u g stored) (view s) args.toList with
+    | none => none
+    | some vs => call f vs s
+  | .pap f args _ => partialApply u g stored s f args.toList
+  | rhs => assignOther u g stored s d.type rhs
+
+/-- Every assignment of the replay is a step of the source machine. -/
+theorem assignAt_sound {g : GlobalInfo} {call : Handler σ} {s t : σ} {d : LetDecl .impure} {v : Value}
+    (sound : SoundAt u g stored call) (h : assignAt u g stored call s d = some (t, v)) :
+    EvalLet (machineAt u g stored) (view s) d.type d.value (view t) v := by
+  unfold assignAt at h
+  split at h
+  · rename_i value
+    split at h <;> try contradiction
+    rename_i read
+    rw [value]
+    exact .fullApply (evalArgs?_sound read) (sound h)
+  · rename_i value
+    rw [value]
+    exact partialApply_sound h
+  · exact assignOther_sound h
+
+/-- Bind the result of an assignment. -/
+def onLet (step : σ → LetDecl .impure → Option (σ × Value)) (more : σ → Option (σ × Value)) (s : σ)
+    (d : LetDecl .impure) : Option (σ × Value) :=
+  match step s d with
+  | none => none
+  | some (t, v) => settle v fun v => force (write t d.fvarId v) more
+
+/-- Continue in the target of a jump. -/
+def onJump (more : σ → Code .impure → Option (σ × Value)) (joins : JoinEnv) (s : σ) (x : FVarId)
+    (args : Array (Arg .impure)) : Option (σ × Value) :=
+  match jump joins s x args with
+  | none => none
+  | some (t, body) => force t fun t => more t body
+
+/-- Take over the state after a write to the object at a local. -/
+def onWrite (more : σ → Option (σ × Value)) (s : σ) (x : FVarId) (wrote : Option State) :
+    Option (σ × Value) :=
+  match (view s).read x, wrote with
+  | some v, some t => force (adopt s (addresses [v]) t) more
+  | _, _ => none
+
+/-- Select a branch by the tag from the actual local. -/
+def onCases (smallTags : Bool) (more : σ → Code .impure → Option (σ × Value)) (s : σ)
+    (c : Cases .impure) : Option (σ × Value) :=
+  ((view s).read c.discr).bind fun discr => (discr.readTag? smallTags (view s)).bind fun tag =>
+    (selectAlt? tag c.alts.toList).bind (more s)
+
+/-- Retain the value of a local, unless it is persistent. -/
+def onInc (more : σ → Option (σ × Value)) (s : σ) (x : FVarId) (n : Nat) (check keep : Bool) :
+    Option (σ × Value) :=
+  ((view s).read x).bind fun v =>
+    match keep with
+    | true => more s
+    | false => (retain (view s) n check v).bind fun t => force (adopt s (addresses [v]) t) more
+
+/-- Drop the value of a local. -/
+def onDec (more : σ → Option (σ × Value)) (s : σ) (x : FVarId) (n : Nat) (check keep : Bool)
+    (known : Option Nat) : Option (σ × Value) :=
+  ((view s).read x).bind fun v => (dropRef s v n check keep known).bind fun t => force t more
+
+set_option backward.match.sparseCases false in
+/-- Evaluate one node of the code and continue with `more`. Each case is a definition of its own, so that
+the kernel copies only the one that it takes. -/
+def node (smallTags : Bool) (step : σ → LetDecl .impure → Option (σ × Value))
+    (more : JoinEnv → σ → Code .impure → Option (σ × Value)) (joins : JoinEnv) (s : σ) :
+    Code .impure → Option (σ × Value)
+  | .jp d k => more (joins.insert d) s k
+  | .jmp x args => onJump (more joins) joins s x args
+  | .oset x i a k => onWrite (fun s => more joins s k) s x (putField (view s) x i a)
+  | .cases c => onCases smallTags (more joins) s c
+  | .let d k => onLet step (fun s => more joins s k) s d
+  | .sset x i offset y ty k => onWrite (fun s => more joins s k) s x (store (view s) x i offset y ty)
+  | .inc x n check keep k => onInc (fun s => more joins s k) s x n check keep
+  | .dec x n check keep known k => onDec (fun s => more joins s k) s x n check keep known
+  | .return x => ((view s).read x).map (s, ·)
+  | _ => none
 
 /-- Run with the in-scope join declarations. Jumps consume fuel even for a backward edge. -/
-def pathIn (smallTags : Bool) (step : State → LetDecl .impure → Option (State × Value)) :
-    Nat → JoinEnv → State → Code .impure → Option (State × Value)
-  | 0, _, _, _ => none
-  | fuel + 1, joins, s, .jp d k =>
-    pathIn smallTags step fuel (joins.insert d) s k
-  | fuel + 1, joins, s, .jmp x args => do
-    let (t, body) ← jump joins s x args
-    pathIn smallTags step fuel joins t body
-  | fuel + 1, joins, s, .oset x i a k => do
-    let t ← putField s x i a
-    pathIn smallTags step fuel joins t k
-  | fuel + 1, joins, s, .cases c => do
-    let discr ← s.read c.discr
-    let tag ← discr.readTag? smallTags s
-    let k ← selectAlt? tag c.alts.toList
-    pathIn smallTags step fuel joins s k
-  | fuel + 1, joins, s, .let d k => do
-    let (t, v) ← step s d
-    pathIn smallTags step fuel joins (t.write d.fvarId v) k
-  | fuel + 1, joins, s, .sset x i offset y ty k => do
-    let t ← store s x i offset y ty
-    pathIn smallTags step fuel joins t k
-  | fuel + 1, joins, s, .inc x _ _ true k =>
-    if (s.read x).isSome then pathIn smallTags step fuel joins s k else none
-  | fuel + 1, joins, s, .inc x n check false k => do
-    let v ← s.read x
-    let t ← retain s n check v
-    pathIn smallTags step fuel joins t k
-  | fuel + 1, joins, s, .dec x n check keep objs k => do
-    let v ← s.read x
-    let t ← dropRef s v n check keep objs
-    pathIn smallTags step fuel joins t k
-  | _ + 1, _, s, .return x => (s.read x).map (s, ·)
-  | _, _, _, _ => none
+def pathIn (smallTags : Bool) (step : σ → LetDecl .impure → Option (σ × Value)) :
+    Nat → JoinEnv → σ → Code .impure → Option (σ × Value)
+  | 0 => fun _ _ _ => none
+  | fuel + 1 => node smallTags step (pathIn smallTags step fuel)
 
 /-- A sound evaluator for assignments suffices for all the control and reference-count steps. -/
-theorem pathIn_sound {joins : JoinEnv} {s t : State} {v : Value} {code : Code .impure} {fuel : Nat}
-    {g : GlobalInfo} {step : State → LetDecl .impure → Option (State × Value)}
+theorem pathIn_sound {joins : JoinEnv} {s t : σ} {v : Value} {code : Code .impure} {fuel : Nat}
+    {g : GlobalInfo} {step : σ → LetDecl .impure → Option (σ × Value)}
     (sound : ∀ ⦃s d t v⦄, step s d = some (t, v) →
-      EvalLet (machineAt u g stored) s d.type d.value t v)
+      EvalLet (machineAt u g stored) (view s) d.type d.value (view t) v)
     (h : pathIn u.smallTags step fuel joins s code = some (t, v)) :
-    Exec (machineAt u g stored) joins s code (.returned v t) := by
+    Exec (machineAt u g stored) joins (view s) code (.returned v (view t)) := by
   induction fuel generalizing joins s code with
   | zero => contradiction
   | succ fuel ih =>
-    cases code <;> try (simp only [pathIn, reduceCtorEq] at h; done)
-    case jp d k =>
-      rw [pathIn] at h
-      exact .joinPoint (ih h)
-    case jmp x args =>
-      rw [pathIn] at h
-      obtain ⟨⟨_, _⟩, jumped, more⟩ := Option.bind_eq_some_iff.mp h
-      exact jump_sound jumped (ih more)
-    case oset x i a k _ =>
-      rw [pathIn] at h
-      obtain ⟨_, wrote, more⟩ := Option.bind_eq_some_iff.mp h
+    rw [pathIn] at h
+    unfold node at h
+    split at h
+    · exact .joinPoint (ih h)
+    · unfold onJump at h
+      split at h <;> try contradiction
+      rename_i jumped
+      rw [force_eq] at h
+      exact jump_sound jumped (ih h)
+    · unfold onWrite at h
+      split at h <;> try contradiction
+      rename_i found wrote
+      rw [force_eq] at h
       obtain ⟨_, _, read, arg, set⟩ := putField_sound
         (p := (layer u stored).closeCallsAt g u.calls) wrote
-      exact .objectSet read arg set (ih more)
-    case cases c =>
-      rw [pathIn] at h
-      obtain ⟨_, read, rest⟩ := Option.bind_eq_some_iff.mp h
+      obtain rfl := Option.some.inj (found.symm.trans read)
+      have more := ih h
+      rw [view_adopt (.objectSet set)] at more
+      exact .objectSet read arg set more
+    · obtain ⟨_, read, rest⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨_, tag, rest⟩ := Option.bind_eq_some_iff.mp rest
       obtain ⟨_, pick, more⟩ := Option.bind_eq_some_iff.mp rest
       exact .cases read tag pick (ih more)
-    case «let» d k =>
-      rw [pathIn] at h
-      obtain ⟨⟨next, x⟩, step, more⟩ := Option.bind_eq_some_iff.mp h
-      exact .letStep (sound step) (ih more)
-    case inc x n check keep k _ =>
+    · unfold onLet at h
+      split at h <;> try contradiction
+      rename_i ran
+      rw [settle_eq, force_eq] at h
+      have more := ih h
+      rw [view_write] at more
+      exact .letStep (sound ran) more
+    · unfold onWrite at h
+      split at h <;> try contradiction
+      rename_i found wrote
+      rw [force_eq] at h
+      obtain ⟨_, _, read, read', set⟩ := store_sound wrote
+      obtain rfl := Option.some.inj (found.symm.trans read)
+      have more := ih h
+      rw [view_adopt (.scalarSet set)] at more
+      exact .scalarSet read read' set more
+    · rename_i x n check keep k
+      obtain ⟨held, read, rest⟩ := Option.bind_eq_some_iff.mp h
       cases keep
-      · rw [pathIn] at h
-        obtain ⟨_, read, rest⟩ := Option.bind_eq_some_iff.mp h
-        obtain ⟨_, step, more⟩ := Option.bind_eq_some_iff.mp rest
-        exact .increment read (retain_sound step) (ih more)
-      · simp only [pathIn] at h
-        split at h <;> try contradiction
-        rename_i found
-        obtain ⟨held, read⟩ := Option.isSome_iff_exists.mp found
-        exact .increment read (Increment.persistent held n check s) (ih h)
-    case sset x i offset y ty k _ =>
-      simp only [pathIn] at h
-      obtain ⟨next, wrote, more⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨v, w, read, read', set⟩ := store_sound wrote
-      exact .scalarSet read read' set (ih more)
-    case dec x n check keep objs k _ =>
-      rw [pathIn] at h
-      obtain ⟨_, read, rest⟩ := Option.bind_eq_some_iff.mp h
+      · obtain ⟨_, step, more⟩ := Option.bind_eq_some_iff.mp rest
+        rw [force_eq] at more
+        have more := ih more
+        rw [view_adopt (.increment (retain_sound step))] at more
+        exact .increment read (retain_sound step) more
+      · exact .increment read (Increment.persistent held n check _) (ih rest)
+    · obtain ⟨_, read, rest⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨_, step, more⟩ := Option.bind_eq_some_iff.mp rest
+      rw [force_eq] at more
       exact .decrement read (dropRef_sound step) (ih more)
-    case «return» x =>
-      rw [pathIn] at h
-      obtain ⟨_, read, eq⟩ := Option.map_eq_some_iff.mp h
+    · obtain ⟨_, read, eq⟩ := Option.map_eq_some_iff.mp h
       cases eq
       exact .return read
+    · contradiction
 
-/-- Start an initializer or one of its helpers with an empty jump table. -/
-def pathWith (smallTags : Bool) (step : State → LetDecl .impure → Option (State × Value))
-    (fuel : Nat) : State → Code .impure → Option (State × Value) :=
-  pathIn smallTags step fuel .empty
+/-- Start an initializer or one of its helpers with an empty jump table. Exhausting the
+step budget gives no certificate. -/
+def pathWith (smallTags : Bool) (step : σ → LetDecl .impure → Option (σ × Value)) :
+    σ → Code .impure → Option (σ × Value) :=
+  pathIn smallTags step 256 .empty
 
 /-- Every successful run gives an execution from the empty join environment. -/
-theorem pathWith_sound {s t : State} {v : Value} {code : Code .impure} {fuel : Nat}
-    {g : GlobalInfo} {step : State → LetDecl .impure → Option (State × Value)}
+theorem pathWith_sound {s t : σ} {v : Value} {code : Code .impure}
+    {g : GlobalInfo} {step : σ → LetDecl .impure → Option (σ × Value)}
     (sound : ∀ ⦃s d t v⦄, step s d = some (t, v) →
-      EvalLet (machineAt u g stored) s d.type d.value t v)
-    (h : pathWith u.smallTags step fuel s code = some (t, v)) :
-    Exec (machineAt u g stored) .empty s code (.returned v t) := by
-  exact pathIn_sound sound h
+      EvalLet (machineAt u g stored) (view s) d.type d.value (view t) v)
+    (h : pathWith u.smallTags step s code = some (t, v)) :
+    Exec (machineAt u g stored) .empty (view s) code (.returned v (view t)) :=
+  pathIn_sound sound h
 
-/-- Replay a finite path, selecting branches by the tag from the actual local. -/
-def path (u : CellUnit) (stored : Name → Option Value) (call : Closing.Pack.Handler) :
-    Nat → State → Code .impure → Option (State × Value) :=
-  pathWith u.smallTags (assign u stored call)
+/-- Replay the body of an initializer with the given calls, at the arities `g` of its partial applications. -/
+def bodyAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) (call : Handler σ) :
+    σ → Code .impure → Option (σ × Value) :=
+  pathWith u.smallTags (assignAt u g stored call)
 
-/-- Every selected alternative and every assignment belongs to the original execution. -/
-theorem path_sound {s t : State} {v : Value} {code : Code .impure} {fuel : Nat}
-    {call : Closing.Pack.Handler} (sound : Sound u stored call)
-    (h : path u stored call fuel s code = some (t, v)) :
-    Exec (machine u stored) .empty s code (.returned v t) :=
-  pathWith_sound (u := u) (g := GlobalInfo.ofDecls u.calls) (stored := stored)
-    (step := assign u stored call) (fun _ _ _ _ => assign_sound sound) h
+/-- A successful evaluation of a body is a returning source execution at the same arities. -/
+theorem bodyAt_sound {g : GlobalInfo} {s t : σ} {v : Value} {code : Code .impure} {call : Handler σ}
+    (sound : SoundAt u g stored call) (h : bodyAt u g stored call s code = some (t, v)) :
+    Exec (machineAt u g stored) .empty (view s) code (.returned v (view t)) :=
+  pathWith_sound (fun _ _ _ _ => assignAt_sound sound) h
 
-/-- Replay a finite initializer path. Exhausting the step budget gives no certificate. -/
-def body (u : CellUnit) (stored : Name → Option Value) (call : Closing.Pack.Handler) (s : State) :
-    Code .impure → Option (State × Value) :=
-  path u stored call 256 s
+/-- Replay the body of an initializer with the given calls, at the arities of its declarations. -/
+def body (u : CellUnit) (stored : Name → Option Value) (call : Handler σ) :
+    σ → Code .impure → Option (σ × Value) :=
+  bodyAt u (GlobalInfo.ofDecls u.calls) stored call
 
 /-- A successful body evaluation is a returning source execution. -/
-theorem body_sound {s t : State} {v : Value} {code : Code .impure}
-    {call : Closing.Pack.Handler} (sound : Sound u stored call)
-    (h : body u stored call s code = some (t, v)) :
-    Exec (machine u stored) .empty s code (.returned v t) :=
-  path_sound sound h
+theorem body_sound {s t : σ} {v : Value} {code : Code .impure} {call : Handler σ}
+    (sound : Sound u stored call) (h : body u stored call s code = some (t, v)) :
+    Exec (machine u stored) .empty (view s) code (.returned v (view t)) :=
+  bodyAt_sound (g := GlobalInfo.ofDecls u.calls) sound h
 
-/-- Run a local helper with its arguments bound in a fresh frame. -/
-def invokeAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) : Nat → Closing.Pack.Handler
-  | 0 => primitive u.externs stored
+/-- Run the body of a local helper with its arguments bound in a fresh frame. -/
+def helper (smallTags : Bool) (step : σ → LetDecl .impure → Option (σ × Value)) (d : Decl .impure)
+    (vs : List Value) (s : σ) : Option (σ × Value) := do
+  let .code code := d.value | none
+  let entry ← bind d.params.toList vs (enter s)
+  let (last, v) ← force entry fun entry => pathWith smallTags step entry code
+  return (leave s last, v)
+
+/-- Run a local helper, or a primitive call when no helper has the name. -/
+def invokeAt (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) : Nat → Handler σ
+  | 0 => primitiveAt u.externs.on stored
   | fuel + 1 => fun f vs s =>
     match u.calls.find? (·.name == f) with
-    | none => primitive u.externs stored f vs s
-    | some d => do
-      let .code code := d.value | none
-      let entry ← bindParams (machineAt u g stored) d.params.toList vs (Model.enter s)
-      let (last, v) ← pathWith u.smallTags (assignAt u g stored (invokeAt u g stored fuel)) 256 entry code
-      return (Model.leave s last, v)
+    | none => primitiveAt u.externs.on stored f vs s
+    | some d => helper u.smallTags (assignAt u g stored (invokeAt u g stored fuel)) d vs s
 
 /-- A bounded call is witnessed by a primitive step or a returning body. -/
-theorem invokeAt_sound {g : GlobalInfo} (fuel : Nat) : SoundAt u g stored (invokeAt u g stored fuel) := by
+theorem invokeAt_sound {g : GlobalInfo} (fuel : Nat) :
+    SoundAt u g stored (invokeAt (σ := σ) u g stored fuel) := by
   induction fuel with
-  | zero => intro f vs s t v h; exact primitive_soundAt h
+  | zero => intro f vs s t v h; exact primitiveAt_sound h
   | succ fuel ih =>
     intro f vs s t v h
     rw [invokeAt] at h
     dsimp only at h
     split at h
-    · exact primitive_soundAt h
+    · exact primitiveAt_sound h
     rename_i d found
     have member := List.mem_of_find?_eq_some found
     have good := List.find?_some found
     have same : d.name = f := beq_iff_eq.mp good
     subst f
+    unfold helper at h
     cases eq : d.value with
     | extern => simp [eq] at h
     | code code =>
       simp only [eq] at h
-      obtain ⟨entry, bind, step⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨entry, bound, step⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨⟨last, result⟩, ran, returned⟩ := Option.bind_eq_some_iff.mp step
       cases returned
+      rw [force_eq] at ran
+      rw [view_leave]
       let rt := model ((layer u stored).withPartialApply g)
+      have entered := bind_sound (p := (layer u stored).closeCallsAt g u.calls) bound
+      rw [view_enter] at entered
       exact closedCall_body (rt := rt) (prim := (layer u stored).call)
-        (enter := Model.enter) (leave := Model.leave) (vs := vs) (s := s) (s₀ := entry)
-        (s₁ := last) (r := result) member eq
+        (enter := Model.enter) (leave := Model.leave) (vs := vs) (s := view s) (s₀ := view entry)
+        (s₁ := view last) (r := result) member eq
         ((bindParams_withCall (rt := rt) (machineAt u g stored).call d.params.toList vs
-          (Model.enter s)).symm.trans bind) (pathWith_sound (u := u) (g := g) (stored := stored)
+          (Model.enter (view s))).symm.trans entered) (pathWith_sound (u := u) (g := g) (stored := stored)
             (step := assignAt u g stored (invokeAt u g stored fuel))
             (fun _ _ _ _ => assignAt_sound ih) ran)
 
 /-- Local helper calls with arities derived from the initializer's declarations. -/
-def invoke (u : CellUnit) (stored : Name → Option Value) : Nat → Closing.Pack.Handler :=
+def invoke (u : CellUnit) (stored : Name → Option Value) : Nat → Handler σ :=
   invokeAt u (GlobalInfo.ofDecls u.calls) stored
 
 /-- Every call of the ordinary replay is an execution at local arities. -/
-theorem invoke_sound (fuel : Nat) : Sound u stored (invoke u stored fuel) :=
+theorem invoke_sound (fuel : Nat) : Sound u stored (invoke (σ := σ) u stored fuel) :=
   invokeAt_sound (g := GlobalInfo.ofDecls u.calls) fuel
 
 end CertiLean.EndToEnd.CellReplay

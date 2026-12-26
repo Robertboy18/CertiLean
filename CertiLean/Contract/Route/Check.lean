@@ -77,6 +77,9 @@ structure RouteProfile (program : CheckedProgram) (runtime : Runtime.Interface)
   /-- The four external unbox helpers are declared and their contracts are available. -/
   objectUnboxes : Option (PLift (UnboxMembers program ∧
     ∃ ghost, ContractLayer.IncludesOf Contract.objectUnboxEntries runtime ghost)) := none
+  /-- The inline function `lean_uint64_to_nat` of the header is a function of the program (used by a
+  natural literal `n`, `2 ^ 32 ≤ n < 2 ^ 63`). -/
+  words : Option (WordProgramBoundary program) := none
   /-- A `cases` of `primitives` reads only tags below `2 ^ 32` (used by a `cases` on objects with a
   default arm). -/
   smallTags : Option (PLift (primitives.smallTags = true)) := none
@@ -125,6 +128,7 @@ def RouteProfile.withSmallTags {program : CheckedProgram} {runtime : Runtime.Int
   deleteHeader := profile.deleteHeader
   getters := profile.getters
   objectUnboxes := profile.objectUnboxes
+  words := profile.words
   smallTags := match small with
     | true => some ⟨primitives.withSmallTags_smallTags true⟩
     | false => none
@@ -269,6 +273,7 @@ every other node:
 * at `scalars`, a read of a scalar field at an aligned offset that fits an `unsigned int`, or of a
   `size_t` field at an index below `2 ^ 31` (`readCheck`);
 * at `closures`, the application of a closure (`checkApply`);
+* a natural literal `n` with `2 ^ 32 ≤ n < 2 ^ 63`;
 * a count step of a persistent object, or a decrement at a known layout (`knownCheck`);
 * a tag update, or a store of a scalar field at an offset that fits an `unsigned int` and is aligned
   for its type;
@@ -298,6 +303,9 @@ def plainCheck (profile : RouteProfile program runtime projectionIds runtimeHead
       | .fvar _ _ =>
           closures && profile.applications.isSome &&
             checkApply profile.boxHeader.isSome callee.directContext declaration
+      | .lit (.nat value) =>
+          profile.words.isSome && profile.literal.isSome && !decide (value < UInt32.size) &&
+            decide (value < 2 ^ 63) && Direct.isObjectType declaration.type
       | _ => false
   | .inc _ _ _ true _ => true
   | .dec _ _ _ true _ _ => profile.decrement.isSome
@@ -352,6 +360,16 @@ def boxedCheck (profile : RouteProfile program runtime projectionIds runtimeHead
           callee.lowered.function index declaration next
   | _ => false
 
+/-- A call of a function of the module with void parameters, also of the function of `callee` itself.
+The body validator takes such a call of another function only. -/
+def memberCheck (module : BodyModule program functions) (P : List (Decl .impure))
+    (callee : JoinedCallee program runtime) (node : BodyWitness) (declaration : LetDecl .impure)
+    (next : Code .impure) : Bool :=
+  match node with
+  | .call index .leaf =>
+      module.checkPresentCallAt P callee.directContext callee.lowered.function index declaration next
+  | _ => false
+
 mutual
 
 /-- `witness.check profile module P callee tails joins drops tags scalars closures excluded checked
@@ -389,7 +407,8 @@ def check (profile : RouteProfile program runtime projectionIds runtimeHeader pr
       match code with
       | .let declaration rest =>
           (nodeCheck profile module P callee drops node (.let declaration stop) ||
-            boxedCheck profile module P callee node declaration rest) &&
+            (boxedCheck profile module P callee node declaration rest ||
+              memberCheck module P callee node declaration rest)) &&
             letCheck callee scalars closures excluded checked declaration rest &&
             check profile module P callee tails joins drops tags scalars closures excluded checked
               next env rest
@@ -534,6 +553,13 @@ theorem plainCheck_sound {env : JoinEnv} {code rest : Code .impure}
           obtain ⟨⟨header⟩, _⟩ := Option.isSome_iff_exists.mp boxed
           exact header) taken
       exact .apply on header valueShape size_eq objectType bounded argumentTypes erasedBox ready
+    · rename_i shape
+      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq]
+        at valid
+      obtain ⟨⟨⟨⟨words, literals⟩, notSmall⟩, small⟩, object⟩ := valid
+      obtain ⟨boundary, _⟩ := Option.isSome_iff_exists.mp words
+      obtain ⟨⟨literals⟩, _⟩ := Option.isSome_iff_exists.mp literals
+      exact .wordLiteral boundary literals shape notSmall small object ready
     · cases valid
   · obtain rfl := Option.some.inj after
     exact .persistentInc ready
@@ -630,8 +656,19 @@ theorem check_sound :
       · rename_i declaration rest
         simp only [Bool.and_eq_true] at valid
         have nextReady := check_sound next env rest valid.2
-        rcases Bool.or_eq_true_iff.mp valid.1.1 with standard | boxed
+        rcases Bool.or_eq_true_iff.mp valid.1.1 with standard | call
         case inr =>
+          rcases Bool.or_eq_true_iff.mp call with boxed | present
+          case inr =>
+            unfold memberCheck at present
+            split at present
+            · refine BodyModule.checkPresentCallAt_elim present fun call _ found internal notTail
+                params variables declared mask result => ?_
+              have taken := valid.1.2
+              simp only [letCheck, call.value_eq, Bool.and_eq_true, Bool.not_eq_true'] at taken
+              exact .memberCall call found internal notTail params variables declared mask result
+                (by rw [call.value_eq]; exact taken.1.2) nextReady
+            · cases present
           unfold boxedCheck at boxed
           split at boxed
           · simp only [Bool.and_eq_true] at boxed

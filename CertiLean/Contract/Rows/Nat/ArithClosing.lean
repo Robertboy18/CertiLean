@@ -319,7 +319,7 @@ theorem mem_of_sliceHeaderDefinitions {input : Closing.Input}
   | false =>
       have full := mem_of_lookup lookup
       rw [← input.header_of_unfiltered filtered] at full
-      exact List.mem_append_left _ (List.mem_append_right _ full)
+      exact input.programCertificate.headerDefinition_mem full
   | true =>
       have lp64 := input.clight1 filtered
       have absent := List.all_eq_true.mp (kept.resolve_left (by simp [filtered])) _ member
@@ -350,13 +350,13 @@ theorem Slice.ofInput {input : Closing.Input} {kind : NatArithClight.Kind}
     Slice input.program kind :=
   have header := mem_of_sliceHeaderDefinitions kept
   { namesNodup
-    isScalarMember := Closing.Input.lowered_mem isScalarLookup
+    isScalarMember := Closing.Input.lowered_mem isScalarLookup (.contract (by decide))
     unboxMember := ⟨_, header _ (.head _)⟩
-    bigMember := Closing.Input.lowered_mem bigLookup
+    bigMember := Closing.Input.lowered_mem bigLookup (.named (by cases kind <;> decide))
     usizeToNatMember := header _ (.tail _ (.head _))
     boxMember := header _ (.tail _ (.tail _ (.head _)))
     bigUSizeToNatMember := header _ (.tail _ (.tail _ (.tail _ (.head _))))
     overflowMember := fun isMul =>
-      Closing.Input.lowered_mem (overflowLookup.resolve_left (· isMul)) }
+      Closing.Input.lowered_mem (overflowLookup.resolve_left (· isMul)) (.named (by decide)) }
 
 end CertiLean.Tactic.Header.NatArithRun

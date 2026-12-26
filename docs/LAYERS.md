@@ -60,9 +60,11 @@ These imports go against the order. Each has its reason, and an import that is n
 | `CertiLean.Contract.Rows.Inline.Objects` | `CertiLean.EndToEnd.Certify.ArrayCounted` | The object rows use the counted array simulation. |
 | `CertiLean.Contract.Rows.Inline.ScalarArrays` | `CertiLean.Tactic.Certify.Scalar.ArrayCall` | The scalar array rows use the call proof for scalar arrays. |
 | `CertiLean.Contract.Rows.Inline.TieText` | `CertiLean.Tactic.Certify.Scalar.ArrayCall` | The layout description follows the scalar array call proof. |
+| `CertiLean.Contract.Rows.Within` | `CertiLean.EndToEnd.Contains` | The header functions of a C file are found in every program that contains it. |
 | `CertiLean.EndToEnd.Certify.ArraySelfTail` | `CertiLean.Tactic.Certify.Array.TieKeeps` | The tail call preserves the array tie. |
 | `CertiLean.EndToEnd.Closing.ApplicationDepth` | `CertiLean.Tactic.Certify.Route.Ready` | The application depth bound uses the readiness condition for calls. |
-| `CertiLean.EndToEnd.Closing.Closure.World` | `CertiLean.Tactic.Certify.Route.Closures` | The closure world uses the counted closure relation. |
+| `CertiLean.EndToEnd.Closing.Closure.Everywhere` | `CertiLean.Tactic.Certify.Route.Raise` | The claim in every program holds at every larger tie. |
+| `CertiLean.EndToEnd.Closing.Closure.SameCalls` | `CertiLean.Tactic.Certify.Route.Closures` | The transfer of closure calls between programs uses the counted closure relation. |
 | `CertiLean.EndToEnd.Closing.FilledCells` | `CertiLean.Tactic.Certify.Route.Claim` | The filled cell theorem specializes the counted claim. |
 | `CertiLean.EndToEnd.Closing.FilledClosures` | `CertiLean.Tactic.Certify.Route.Closures` | Filled cells containing closures use the counted closure relation. |
 | `CertiLean.EndToEnd.Closing.Route.Cells` | `CertiLean.Tactic.Certify.Route.Mark` | Cell initialization tracks array marks. |

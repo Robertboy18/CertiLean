@@ -215,8 +215,8 @@ structure CellInitializer (program : CheckedProgram) (declarations P : List (Dec
 
 /-- **The initializer of a once cell in the source**: the closed term `cell` with its type and its
 identifiers, the body `code` of this closed term, the declarations `calls` of the module that it
-calls, and the closed terms that they read, the statics `pointers` and the once cells `cells`. With
-`externs` the source model of the module has the calls of the tables of standard externs, with
+calls, and the closed terms that they read, the statics `pointers` and the once cells `cells`. At
+`externs = .tables gives` the source model of the module has the calls of the tables of standard externs, with
 `smallTags` a `cases` of it reads only tags below `2 ^ 32`. -/
 structure CellUnit where
   /-- The closed term. -/
@@ -229,8 +229,9 @@ structure CellUnit where
   pointers : List (Name × Clight.Ident)
   /-- The once cells that the module reads. -/
   cells : List (Name × Expr × Clight.Ident × Clight.Ident)
-  /-- Whether the module calls the tables of standard externs (`Primitives.withTables`). -/
-  externs : Bool := false
+  /-- Whether the module calls the tables of standard externs (`Primitives.withTables`), and the
+  answers of its foreign calls. -/
+  externs : Source.Model.Externs := .none
   /-- Whether a `cases` of the module reads only tags below `2 ^ 32` (`Primitives.smallTags`). -/
   smallTags : Bool := false
 
@@ -465,15 +466,17 @@ theorem RouteTie.changeCode (tied : RouteTie need noCode strings ghost entry all
     closureHeap := fun on _ _ _ _ _ lookup payload =>
       absurd payload ((tied.closureHeap on).no_closures lookup) }
 
-/-- **The switches of the tie at which the walk of `lean_mark_persistent` can mark every object**
+/-- **The switches of the tie that give what the walk of `lean_mark_persistent` reads** at every object
 other than a closure (`RouteNeeds.Marks`): the arrays, and with `drops` or both `tags` and `closures`
-the headers of the strings and scalar arrays and the relation of the closures. -/
+the headers of the strings and scalar arrays and the relation of the closures. It does not say that
+the walk ends: an external object that is not persistent has no mark step. -/
 def RouteNeeds.MarksAll (need : RouteNeeds) : Prop :=
   need.arrays = true ∧ (need.drops || need.tags) = true ∧ (need.drops || need.closures) = true
 
-/-- **The walk can mark every object that is new since `start`**, from every worklist, when the
-objects before `start` are persistent and the tie holds at `noCode` with the switches
-`RouteNeeds.MarksAll`: the blocks of the global symbols lie below the frontier of `start`. -/
+/-- **The walk finds what it reads at every object that is new since `start`** (`RouteNeeds.MarkReady`),
+from every worklist, when the objects before `start` are persistent and the tie holds at `noCode` with
+the switches `RouteNeeds.MarksAll`: the blocks of the global symbols lie below the frontier of
+`start`. -/
 theorem RouteTie.markReady {start : BlockAllocation}
     (held : TieHeld projectionIds reserved room (RouteTie need noCode strings ghost entry)
       allocation state memory)

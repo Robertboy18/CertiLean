@@ -6,11 +6,11 @@ import CertiLean.Tactic.Certify.Certify
 /-!
 # The check of `evaluation_eq` made once from an environment
 
-`checkEvaluation` checks `f.certified.evaluation_eq` in the kernel once per environment, recording,
-configuration and options (`checkOnce`): a decision that restores an environment
-(`restoreReusingChecks`) and reaches the check again under the same configuration and options takes
-the environment that the kernel's check gave from that environment and checks nothing, at 0
-heartbeats. `evaluation_checks inc` checks `evaluation_eq` of `inc` under `Config.lp64` from the
+In one call (`reusingChecks`) `checkEvaluation` checks `f.certified.evaluation_eq` in the kernel once
+per environment, recording, configuration and options (`checkOnce`): a decision that restores an
+environment (`restoreReusingChecks`) and reaches the check again under the same configuration and
+options takes the environment that the kernel's check gave from that environment and checks nothing,
+at 0 heartbeats. `evaluation_checks inc` checks `evaluation_eq` of `inc` under `Config.lp64` from the
 environment after its recording, then from that environment restored, then under
 `Config.lp64InlineClosure` from it, then under `Config.lp64` from it with one more declaration,
 then from it under another option (`pp.all`) twice, then twice at `maxHeartbeats 1`, where the
@@ -30,6 +30,10 @@ marks the pass `fieldMembers` (`FieldMembersPass`), then at the passes (`.passes
 environment before `.old` restored, as `certified_decide` does (`checkedTotals`): the passes certify
 it with the check of `.old`. At the passes from that environment with one more declaration they
 check it again.
+
+`calls` makes the same check in one call, in a call on another thread while the first one runs, in a
+later call and outside of any call. The checks of a call are its own: the nine of the other thread do
+not push out the check of the first call, and none of the others reuses it.
 -/
 
 namespace CertiLeanTest.Certify.EvaluationReuse
@@ -67,7 +71,7 @@ def limited (error : Exception) : TermElabM String := do
 /-- The heartbeats of the checks of `evaluation_eq` of `f`: from the environment after its
 recording under `Config.lp64`, from it again, from it under `Config.lp64InlineClosure`, and from it
 with one more declaration under `Config.lp64`. -/
-elab "evaluation_checks " id:ident : command => liftTermElabM do
+elab "evaluation_checks " id:ident : command => liftTermElabM <| reusingChecks do
   let f ← realizeGlobalConstNoOverload id
   let (_, recording, _) ← decided (prepareDeclaration f)
   let f := codeName (← getEnv) f
@@ -104,7 +108,7 @@ elab "evaluation_checks " id:ident : command => liftTermElabM do
 /-- The heartbeats of the check of `evaluation_eq` of `f` at the passes after the decision before
 them (`.old`) rejected it: from the environment of that decision, and from it with one more
 declaration. -/
-elab "evaluation_stages " id:ident : command => liftTermElabM do
+elab "evaluation_stages " id:ident : command => liftTermElabM <| reusingChecks do
   let f ← realizeGlobalConstNoOverload id
   let (_, _, certify) ← decided (prepareDeclaration f)
   let ready ← saveState
@@ -182,7 +186,7 @@ def reuse (ns : Name) (term : Expr) (type : Expr := mkConst ``Nat) :
 namespace; at another type; under another option twice; under `debug.skipKernelTC = true` twice;
 `wrong` twice; `wrong` under `debug.skipKernelTC = true` and then with the kernel on; and whether a
 kept check keeps a `recordingConstGen` raised before it. -/
-elab "reuse_checks" : command => liftTermElabM do
+elab "reuse_checks" : command => liftTermElabM <| reusingChecks do
   let ready ← saveState
   let four := mkApp (mkConst ``big) (mkNatLit 4)
   let skip (x : TermElabM (String × Option Expr)) := withOptions (debug.skipKernelTC.set · true) x
@@ -215,7 +219,7 @@ reuse_checks
 
 /-- From one environment, `big 4` checked as `h.value_eq`, `big 5` under the same names, and each
 again: the outcomes, with the value of `h.value` after each. -/
-elab "reuse_terms" : command => liftTermElabM do
+elab "reuse_terms" : command => liftTermElabM <| reusingChecks do
   let ready ← saveState
   let mut out := #[]
   for n in [4, 5, 4, 5] do
@@ -228,9 +232,37 @@ elab "reuse_terms" : command => liftTermElabM do
 #guard_msgs in
 reuse_terms
 
+/-- The outcomes of the check of `big 4` from one environment: twice in one call, between them in a
+call on another thread that also checks `big 5` to `big 12`, then in a later call, and twice outside
+of a call. -/
+elab "calls" : command => liftTermElabM do
+  let ready ← saveState
+  let check (n : Nat) : TermElabM String := do
+    let (outcome, _) ← reuse `t (mkApp (mkConst ``big) (mkNatLit n))
+    restoreReusingChecks ready
+    return outcome
+  let (one, other) ← reusingChecks do
+    let first ← check 4
+    let checks : CoreM (List String) := (reusingChecks ((List.range' 4 9).mapM check)).run'.run'
+    let task ← IO.asTask (prio := .dedicated) <|
+      checks.toIO (← readThe Core.Context) (← getThe Core.State)
+    let (other, _) ← IO.ofExcept task.get
+    return ([first, ← check 4], other)
+  let later ← reusingChecks (check 4)
+  let outside := [← check 4, ← check 4]
+  let text := ", ".intercalate
+  logInfo m!"one call: {text one}; on another thread: {text other}; a later call: {later}; \
+    outside: {text outside}"
+
+/--
+info: one call: run, kept; on another thread: run, run, run, run, run, run, run, run, run; a later call: run; outside: run, run
+-/
+#guard_msgs in
+calls
+
 /-- A proposed result is checked against the term even when the interpreter would
 have given the right result. A failure cannot supply a later cache hit. -/
-elab "proposed_values" : command => liftTermElabM do
+elab "proposed_values" : command => liftTermElabM <| reusingChecks do
   let ready ← saveState
   let term := mkApp (mkConst ``big) (mkNatLit 4)
   let check (n : Nat) := checkOnceUsing (fun _ => return .ok (mkNatLit n))

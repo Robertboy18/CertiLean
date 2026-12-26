@@ -275,14 +275,13 @@ theorem Certificate.groundObject_initializersCells
     exact loweredMember
   obtain ⟨block, symbol, valid, cells⟩ :=
     initialMemory_initializersCells volatile_eq
-      (Program.assemble_definitionNamesNodup _ _ _ _ _ _ certificate.assemble_eq)
-      (Program.assemble_loweredDefinition_mem _ _ _ _ _ _ variableMember
-        certificate.assemble_eq)
+      certificate.definitionNamesNodup
+      (certificate.loweredDefinition_mem variableMember (isFinal_of_groundObject initializers_eq))
       initialized
   refine ⟨lowered.1, block, identifier_eq, symbol, valid, ?_, ?_⟩
   · intro item itemMember target offset item_eq
     subst item_eq
-    exact assemble_findSymbol_of_mem_lowered certificate.assemble_eq
+    exact certificate.findSymbol_of_mem_lowered
       (ToClight.lowerTranslationUnit_addressesResolved certificate.clight.lower_eq
         variableMember (by rw [initializers_eq]; exact itemMember))
   · rw [initializers_eq] at cells

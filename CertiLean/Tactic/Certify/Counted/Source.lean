@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.Tactic.Certify.Route.ReachedSource
 import CertiLean.EndToEnd.Closing.Arguments
+import CertiLean.Tactic.Certify.Answers
 import CertiLean.Tactic.Certify.Decision
 import CertiLean.Base.Attempt
 
@@ -42,19 +43,23 @@ def hasReachedShape (env : Environment) (original : Name) : Bool :=
 /-- A second certificate may have more callees than the first. Check that
 its unrestricted counted run covers the original entries, Clight function,
 source declaration and body. Use the counted program and header identifiers
-together. A dispatcher certificate can have a different header. -/
-def countedSource? (original counted name : Name) : TermElabM (Option (KernelCost × Array Name)) := do
+together. A dispatcher certificate can have a different header. A counted claim at the tables of standard
+externs gives the source claim for every relation of answers too. -/
+def countedSource? (original counted name : Name) : TermElabM (Option (KernelCost × Array Name)) :=
+    Answers.scope do
   let env ← getEnv
   let some (x, p, nat) := originalSource? env original | return none
   let pre := x[8]!.getLambdaBody
   let shaped := pre.isAppOf ``Simulation.Concrete.Heap.ParametersShaped
   unless shaped || pre.isAppOf ``Simulation.Concrete.Heap.ArgumentsRepresent do return none
-  let some info := env.find? counted | return none
-  unless info.type.isAppOfArity ``CountedReachedRuns 9 do return none
-  let y := info.type.getAppArgs
+  unless env.contains counted do return none
+  let countedE ← Answers.constE counted
+  let countedType ← inferType countedE
+  unless countedType.isAppOfArity ``CountedReachedRuns 9 do return none
+  let y := countedType.getAppArgs
   let (``Runtime.Primitives.closeCalls, #[q, route]) := y[3]!.getAppFnArgs | return none
   let (``Source.Model.routePrims, #[tables, small]) := route.getAppFnArgs | return none
-  unless small.isConstOf ``Bool.false && (!nat || tables.isConstOf ``Bool.true) &&
+  unless small.isConstOf ``Bool.false && (!nat || Answers.tablesOn tables) &&
       y[8]!.getLambdaBody.isConstOf ``True do return none
   attemptOr (keep := Option.isSome) (do
     let sub := mkApp3 (mkConst ``Submodule.subset) p q (← mkEqRefl p)
@@ -63,19 +68,19 @@ def countedSource? (original counted name : Name) : TermElabM (Option (KernelCos
     let target := if shaped then #[x[0]!, y[1]!, x[2]!] else y.extract 0 3
     let body ← if x[4]!.isAppOf ``id then
         pure <| mkAppN (mkConst ``CountedReachedRuns.keepAll)
-          (target ++ #[y[3]!] ++ y.extract 5 8 ++ #[mkConst counted, ← mkEqRefl (mkConst ``Bool.true)])
-      else pure (mkConst counted)
+          (target ++ #[y[3]!] ++ y.extract 5 8 ++ #[countedE, ← mkEqRefl (mkConst ``Bool.true)])
+      else pure countedE
     let value := mkAppN (mkConst ``CountedReachedRuns.submodule)
       (target ++ #[p, q, toExpr nat, tables] ++ x.extract 4 8 ++ #[body, sub,
         ← mkEqRefl (mkConst ``Bool.true), ← mkEqRefl (mkConst ``Bool.false)])
     let type := mkAppN (mkConst ``CountedReachedRuns) (target ++ x.extract 3 8 ++ #[y[8]!])
-    let cost ← addTheorem name type value
+    let cost ← Answers.addTheorem name type value
       "Every terminating typed call in the original source module runs in the counted runtime \
         from reached heaps, without a representation premise on the arguments."
     let .ok axioms ← (auditedAxioms [name]).run | return none
     return some (cost, axioms))
     fun error => do
-      trace[CertiLean.kernel] "no counted source claim for {original}: {error.toMessageData}"
+      claimFails name error
       return none
 
 end CertiLean.Tactic.Certify

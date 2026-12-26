@@ -79,16 +79,16 @@ theorem Certificate.lp64Clight1_initialMemory_exists
           LP64ClightContext.context importedInitializationFunctions =
         .ok header) :
     ∃ memory,
-      initialMemory certificate.program = some memory :=
-  initialMemory_exists certificate.program <|
+      initialMemory certificate.unit = some memory :=
+  initialMemory_exists certificate.unit <|
     assemble_initialMemoryReady_of_context
       LP64ClightContext.context header certificate.surfaceUnit certificate.clight.lowered
-        certificate.strings main certificate.program
+        certificate.strings main certificate.unit
         (by
           simpa [Program.Certificate.surfaceUnit] using
             certificate.clight.lower_eq)
         (Clight1.RuntimeHeader.build_initializersReady
-          (ofProgram certificate.program) LP64ClightContext.context
+          (ofProgram certificate.unit) LP64ClightContext.context
           importedInitializationFunctions header headerBuilt)
         lp64ClightContext_initializersAligned certificate.assemble_eq
 

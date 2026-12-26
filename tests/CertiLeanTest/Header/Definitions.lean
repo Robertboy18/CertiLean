@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.EmitC.NumberTrie
 import CertiLean.Runtime.Header.Inline.UIntDefinitions
+import CertiLean.ToClight.SelectionBytes
 import CertiLean.Contract.Rows.Table
 
 /-!
@@ -66,7 +68,13 @@ example (ident : String → Clight.Ident) :
 example : UIntHeaderClight.function? "lean_isize_dec_lt" =
     UIntHeaderClight.function? "lean_int64_dec_lt" := rfl
 
-example : UIntHeaderClight.symbols.Nodup := by decide +kernel
+/-- A symbol that the table does not list has no body. -/
+example (ident : String → Clight.Ident) : UIntHeaderClight.function? "lean_uint8_ad" ident = none := rfl
+
+example : UIntHeaderClight.symbols.Nodup :=
+  List.Pairwise.of_map (fun symbol => Utf8.number (Utf8.bytes symbol))
+    (fun _ _ differ same => differ (same ▸ rfl))
+    (of_decide_eq_true ((KeyTrie.nodupCheck_eq_decide _).symm.trans (by decide +kernel)))
 
 /-- The statement `∀ ident, function? symbol ident = some f` for the function `f` of the
 `Computes` statement of the theorem `computes`, whose parameters of type `Clight.Ident` are `ident`

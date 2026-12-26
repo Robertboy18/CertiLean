@@ -63,13 +63,13 @@ def countedImages? (original counted name : Name) : TermElabM (Option (KernelCos
   let some info := env.find? counted | return none
   unless info.type.isAppOfArity ``HeaderRouteModuleCallRefines 8 do return none
   let args := info.type.getAppArgs
-  unless args[6]!.isConstOf ``Bool.false do return none
+  unless args[6]!.isConstOf ``Source.Model.Externs.none do return none
   attemptOr (keep := Option.isSome) (do
     let cost ← proveImages old.type (mkConst counted) name
     let .ok axioms ← (auditedAxioms [name]).run | return none
     return some (cost, axioms))
     fun error => do
-      trace[CertiLean.kernel] "no image claim for {original}: {error.toMessageData}"
+      claimFails name error
       return none
 
 end CertiLean.Tactic.Certify

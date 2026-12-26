@@ -34,17 +34,18 @@ def _root_.CertiLean.Tactic.Certify.ByteWrite.Externals (program : CheckedProgra
 def byteWriteRuntime (program : CheckedProgram) (ghost : MpzGhost) : Runtime.Interface :=
   tableRuntime ByteWrite.entries program ghost
 
-/-- Every call of the combined table refines under any invariant with the precise edit rule. -/
-theorem _root_.CertiLean.Tactic.Certify.ByteWrite.callsEdit {program : CheckedProgram}
+/-- Every call of the combined table refines under any invariant with the precise edit rule, when its C
+function is one of the definitions of `unit`, which pass the check. -/
+theorem _root_.CertiLean.Tactic.Certify.ByteWrite.callsEdit {unit program : CheckedProgram}
     {ids : ProjectionHeaderClight.Identifiers} {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives}
-    (nodup : (program.input.definitions.map Prod.fst).Nodup)
-    (externals : ByteWrite.Externals program) {ghost : MpzGhost} {base : BlockAllocation}
+    (nodup : (unit.input.definitions.map Prod.fst).Nodup)
+    (externals : ByteWrite.Externals unit) {ghost : MpzGhost} {base : BlockAllocation}
     {runtime : Runtime.Interface} {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (laws : ByteWrite.EditRule ghost base good)
     (included : ContractLayer.IncludesOf ByteWrite.entries runtime ghost) :
     TableCallsAt .writes good program runtime
-      ids P primitives := by
+      ids P primitives unit.input.definitions := by
   intro R closed context caller
   exact TableCallsRefineAt.of_runs (T := ByteWriteOp.table) (q := primitives)
     ByteWrite.callee (fun op => (ByteWrite.entry op).spec.arguments)

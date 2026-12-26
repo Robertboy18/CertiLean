@@ -143,7 +143,7 @@ theorem entry_mem (op : NameOp) : entry op ∈ entries :=
 
 /-- The C declaration of a function, from the signature of its contract. -/
 def callee (op : NameOp) : Clight.Fundef :=
-  RuntimeHeaderClight.externalFundef LP64ClightContext.context (entry op).spec
+  (entry op).fundef
 
 /-- Every function of the table that the program defines is the external function of its contract. -/
 def Externals (program : CheckedProgram) : Prop :=
@@ -201,20 +201,20 @@ theorem refines [ObjectReading] {op : NameOp} {arguments : List CertiLean.Runtim
       .refl relation tied, ⟨.uint64 _, trivial⟩⟩
 
 /-- **The calls of the table refine at every invariant `good`** that gives what the calls of the
-operations of the program read (`held`), in every runtime with the contracts (`available`), for every
-program with distinct definition names whose definitions of the two functions are the external
-functions of the contracts (`externals`). -/
-theorem callsRefineAt [reading : ObjectReading] {program : CheckedProgram}
+operations of `unit` read (`held`), in every program and every runtime with the contracts
+(`available`), for the calls of the C functions of a `unit` with distinct definition names whose
+definitions of the two functions are the external functions of the contracts (`externals`). -/
+theorem callsRefineAt [reading : ObjectReading] {unit program : CheckedProgram}
     {runtime : Runtime.Interface} {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives}
     {directContext : Direct.Context} {caller : Clight.Function}
     {R : Source.CallRel (CertiLean.Runtime.model primitives)}
-    (nodup : (program.input.definitions.map Prod.fst).Nodup) (externals : Externals program)
+    (nodup : (unit.input.definitions.map Prod.fst).Nodup) (externals : Externals unit)
     (available : ContractLayer.IncludesOf entries runtime ghost)
     (held :
       ∀ (op : NameOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier op.symbol = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions →
+          (identifier, .function fundef) ∈ unit.input.definitions →
             ∀ {allocation state memory}, good allocation state memory →
               Held ghost op allocation state memory)
     (closed :
@@ -222,7 +222,8 @@ theorem callsRefineAt [reading : ObjectReading] {program : CheckedProgram}
         Source.closedCall (rt := CertiLean.Runtime.model primitives) P
           (primitives.withTable NameOp.table).call Source.Model.enter Source.Model.leave name
           arguments state finalState result) :
-    TableCallsRefineAt NameOp.table good program runtime ids P primitives directContext caller R := by
+    TableCallsRefineAt NameOp.table good program runtime ids P primitives directContext caller R
+      (definitions := unit.input.definitions) := by
   refine TableCallsRefineAt.of_runs (q := primitives) callee (fun op => (entry op).spec.arguments)
     (fun _ => ⟨_, _, rfl⟩) (fun _ _ _ _ _ step => NameOp.Step.reads step) (fun _ _ _ _ _ => id)
     (EndToEnd.tableDefines .names callee nodup externals) closed ?_

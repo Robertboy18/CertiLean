@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Base.Utf8
 import Lean.Elab.Command
 
 /-!
@@ -327,6 +328,113 @@ theorem nameAux_eq : ∀ n : Name, nameAux n = Upstream.nameAux n
 theorem name_eq (n : Name) (pre : String) : name n pre = n.mangle pre := by
   show pre ++ nameAux n = pre ++ Upstream.nameAux n
   rw [nameAux_eq]
+
+/-! ## Mangling to a list of characters -/
+
+/-- The characters of a string, decoded from its UTF-8 bytes by the structural `Utf8.codes` (`characters_eq`). -/
+def characters (s : String) : List Char :=
+  (Utf8.codes (Utf8.bytes s)).map Char.ofNat
+
+/-- `characters` is `String.toList`. -/
+theorem characters_eq (s : String) : characters s = s.toList := by
+  rw [characters, Utf8.codes_bytes, List.map_map]
+  exact (List.map_congr_left fun c _ => Char.ofNat_toNat c).trans (List.map_id _)
+
+/-- The characters that `chars` writes for one character. -/
+def escape (c : Char) : List Char :=
+  if c.isAlpha || c.isDigit then [c]
+  else if c = '_' then ['_', '_']
+  else if c.toNat < 0x100 then (Upstream.pushHex 2 c.val "_x").toList
+  else if c.toNat < 0x10000 then (Upstream.pushHex 4 c.val "_u").toList
+  else (Upstream.pushHex 8 c.val "_U").toList
+
+/-- Upstream's `pushHex` only appends to its string. -/
+theorem pushHex_append (count : Nat) (value : UInt32) (r s : String) :
+    Upstream.pushHex count value (r ++ s) = r ++ Upstream.pushHex count value s := by
+  induction count generalizing s with
+  | zero => rfl
+  | succ count inductionHypothesis =>
+      show Upstream.pushHex count value ((r ++ s).push _) = r ++ Upstream.pushHex count value (s.push _)
+      rw [← inductionHypothesis, String.push_eq_append, String.push_eq_append, String.append_assoc]
+
+/-- `chars` writes the escapes of the characters in order. -/
+theorem chars_eq_append : ∀ (cs : List Char) (r : String), chars cs r = r ++ String.ofList (cs.flatMap escape)
+  | [], r => by simp [chars]
+  | c :: rest, r => by
+      rw [chars, List.flatMap_cons, String.ofList_append, ← String.append_assoc]
+      simp only [chars_eq_append rest]
+      unfold escape
+      split
+      · rw [String.push_eq_append]; rfl
+      · split
+        · rfl
+        · split
+          · rw [pushHex_append, String.ofList_toList]
+          · split <;> rw [pushHex_append, String.ofList_toList]
+
+/-- `string s` is the string of the escapes of the characters of `s`. -/
+theorem string_eq_ofList (s : String) : string s = String.ofList ((characters s).flatMap escape) := by
+  rw [string, chars_eq_append, characters_eq, String.empty_append]
+
+/-- `needDisambiguation` on a list of characters. -/
+def separates (prev : Name) (next : List Char) : Bool :=
+  (match prev with
+    | .str _ s => (characters s).getLast? == some '_'
+    | _ => false) ||
+    checkDisambiguation next
+
+/-- `needDisambiguation` at the string of a list of characters is `separates` at the list. -/
+theorem needDisambiguation_ofList (prev : Name) (next : List Char) :
+    needDisambiguation prev (String.ofList next) = separates prev next := by
+  unfold needDisambiguation separates
+  rw [String.toList_ofList]
+  cases prev <;> simp only [characters_eq]
+
+/-- The characters of `nameAux n` (`nameAux_eq_ofList`). The kernel compares a string of a list of characters with a string
+literal character by character, in a few steps for each, and a string built by appends byte by byte, in many. -/
+def nameCharacters : Name → List Char
+  | .anonymous => []
+  | .str p s =>
+      let m := (characters s).flatMap escape
+      match p with
+      | .anonymous => if checkDisambiguation m then '0' :: '0' :: m else m
+      | p => nameCharacters p ++ if separates p m then '_' :: '0' :: '0' :: m else '_' :: m
+  | .num p n =>
+      match p with
+      | .anonymous => Nat.toDigits 10 n ++ ['_']
+      | p => nameCharacters p ++ '_' :: (Nat.toDigits 10 n ++ ['_'])
+
+/-- The string of the digits of a number is its representation. -/
+private theorem ofList_toDigits (n : Nat) : String.ofList (Nat.toDigits 10 n) = n.repr :=
+  rfl
+
+/-- `nameAux n` is the string of `nameCharacters n`, for every name `n`. -/
+theorem nameAux_eq_ofList : ∀ n : Name, nameAux n = String.ofList (nameCharacters n)
+  | .anonymous => rfl
+  | .str p s => by
+      cases p with
+      | anonymous =>
+          simp only [nameAux, nameCharacters, string_eq_ofList, String.toList_ofList]
+          split
+          · rw [show ("00" : String) = String.ofList ['0', '0'] from rfl, ← String.ofList_append]; rfl
+          · rfl
+      | str p' s' | num p' s' =>
+          simp only [nameAux, nameCharacters, string_eq_ofList, needDisambiguation_ofList, nameAux_eq_ofList,
+            String.ofList_append]
+          split
+          · rw [show ("_00" : String) = String.ofList ['_', '0', '0'] from rfl, String.append_assoc,
+              ← String.ofList_append]; rfl
+          · rw [show ("_" : String) = String.ofList ['_'] from rfl, String.append_assoc, ← String.ofList_append]; rfl
+  | .num p n => by
+      cases p with
+      | anonymous =>
+          simp only [nameAux, nameCharacters, String.ofList_append, ofList_toDigits]
+      | str p' s' | num p' s' =>
+          simp only [nameAux, nameCharacters, nameAux_eq_ofList, String.ofList_append, ofList_toDigits,
+            show ∀ rest : List Char, String.ofList ('_' :: rest) = "_" ++ String.ofList rest from fun rest => by
+              rw [show ("_" : String) = String.ofList ['_'] from rfl, ← String.ofList_append]; rfl,
+            String.append_assoc]
+          rfl
 
 /-- `moduleInitializationStem moduleName pkg?` equals Lean's `mkModuleInitializationStem moduleName pkg?`. -/
 theorem moduleInitializationStem_eq (moduleName : Name) (pkg? : Option PkgId) :

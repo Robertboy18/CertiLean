@@ -59,7 +59,7 @@ takes such a `dec` keeps afterwards:
   that is not single-threaded, and of `OwnedPersistentReady.closedRead`.
 
 These are statements of the runtime model, proved for all programs and heaps; the simulation of
-the emitted C call `lean_dec_ref` at the last reference is in `Heap/CountedDecCascade.lean`.
+the emitted C call `lean_dec_ref` at the last reference is in `Heap/Counted/DecCascade.lean`.
 -/
 
 namespace CertiLean.Runtime
@@ -291,10 +291,6 @@ def State.CountedHeap (state : State) : Prop :=
 /-- A heap of single-threaded or saturated objects is a counted heap. -/
 theorem State.SingleOrStuckHeap.countedHeap {state : State} (single : state.SingleOrStuckHeap) :
     state.CountedHeap := fun address object lookup => .inr (single address object lookup)
-
-/-- A single-threaded heap is a counted heap. -/
-theorem State.SingleThreadedHeap.countedHeap {state : State} (single : state.SingleThreadedHeap) :
-    state.CountedHeap := single.singleOrStuck.countedHeap
 
 /-- Replacing an object by one whose count is uncounted, single-threaded or saturated keeps a
 counted heap. -/
@@ -558,39 +554,6 @@ theorem Increment.shapesOf {value : Value} {count : Nat} {check : Bool} {state l
   step.shapesWith (counts := RefCount.SingleOrStuck) fun address object same lookup =>
     RefCount.increment_singleOrStuck (counted address object same lookup)
 
-/-- The shapes of single-threaded counts carry a heap of single-threaded objects over. -/
-theorem State.SingleThreadedHeap.of_shapesWith {state later : State}
-    (single : state.SingleThreadedHeap)
-    (shapes : later.ShapesWith (∃ references, · = .singleThreaded references) state) :
-    later.SingleThreadedHeap := fun address object' lookup' =>
-  have ⟨_, lookup, _, kind⟩ := shapes address object' lookup'
-  kind.mpr (single _ _ lookup)
-
-/-- Every step of `SynchronousReleaseStep` keeps every object single-threaded: a non-final
-decrement lowers a single-threaded count, a final one erases the object. -/
-theorem SynchronousReleaseStep.singleThreadedHeap {worklist worklist' : List Value}
-    {state state' : State} (step : SynchronousReleaseStep worklist state worklist' state')
-    (single : state.SingleThreadedHeap) : state'.SingleThreadedHeap :=
-  single.of_shapesWith (step.shapesWith fun _ _ => RefCount.decrementNonfinal_singleThreaded)
-
-/-- Every `SynchronousRelease` keeps every object single-threaded. -/
-theorem SynchronousRelease.singleThreadedHeap {worklist worklist' : List Value}
-    {state state' : State} (release : SynchronousRelease worklist state worklist' state')
-    (single : state.SingleThreadedHeap) : state'.SingleThreadedHeap :=
-  single.of_shapesWith (release.shapesWith fun _ _ => RefCount.decrementNonfinal_singleThreaded)
-
-/-- A nonpersistent increment with room below the saturation bound keeps every object
-single-threaded. -/
-theorem Increment.singleThreadedHeap {value : Value} {count : Nat} {check : Bool}
-    {state later : State} (step : Increment value count check false state later)
-    (single : state.SingleThreadedHeap)
-    (room : ∀ address object references, value = .heap address →
-      state.heap address = some object →
-        object.header.references = .singleThreaded references → references + count < 2 ^ 31) :
-    later.SingleThreadedHeap :=
-  single.of_shapesWith (step.shapesWith fun address object same lookup =>
-    RefCount.increment_singleThreaded (room address object · same lookup))
-
 /-- A path in a state that keeps the shapes of `state` is a path in `state`. -/
 theorem ReachesWith.of_shapesOf {arrays thunks : Bool} {state later : State} {worklist : List Value}
     {address : Address} (shapes : later.ShapesOf state)
@@ -689,18 +652,6 @@ theorem OwnedSingleOrStuck.of_shapesOf {owned owned' : List Lean.FVarId} {state 
       Reaches state (owned.filterMap state.read) address) :
     OwnedSingleOrStuck owned' later :=
   OwnedCounts.of_shapesOf (fun _ => id) single shapes ready roots
-
-/-- `OwnedSingleThreaded` carries over to a state that keeps the shapes of single-threaded counts,
-for locals `owned'` that are `LocalsReady` there and whose heap values the old owned locals
-reach. -/
-theorem OwnedSingleThreaded.of_shapesOf {owned owned' : List Lean.FVarId} {state later : State}
-    (single : OwnedSingleThreaded owned state)
-    (shapes : later.ShapesWith (∃ references, · = .singleThreaded references) state)
-    (ready : LocalsReady later owned')
-    (roots : ∀ address, Value.heap address ∈ owned'.filterMap later.read →
-      Reaches state (owned.filterMap state.read) address) :
-    OwnedSingleThreaded owned' later :=
-  OwnedCounts.of_shapesOf (fun _ held => .inr held) single shapes ready roots
 
 /-- The release of the owned local heading the owned locals keeps the others reaching only
 objects whose counts meet `counts`, for single-threaded or saturated counts that a non-final
@@ -918,20 +869,6 @@ theorem OwnedSingleOrStuck.allocateConstructor {arguments owned : List Lean.FVar
         (state.allocateConstructor info objectFields).2) :=
   OwnedCounts.allocateConstructor (counts := RefCount.SingleOrStuck) (.inr ⟨1, rfl⟩) single
     bounded values fresh
-
-/-- A constructor allocation keeps `OwnedSingleThreaded`: the new object has count 1 and the
-objects it reaches through its fields, the owned arguments, are kept. -/
-theorem OwnedSingleThreaded.allocateConstructor {arguments owned : List Lean.FVarId}
-    {state : State} {objectFields : List Value} {info : Lean.Compiler.LCNF.CtorInfo}
-    {objectId : Lean.FVarId} (single : OwnedSingleThreaded (arguments ++ owned) state)
-    (bounded : state.HeapBelowNext)
-    (values : arguments.filterMap state.read = objectFields)
-    (fresh : ∀ other ∈ owned, other.name ≠ objectId.name) :
-    OwnedSingleThreaded (objectId :: owned)
-      ((state.allocateConstructor info objectFields).1.write objectId
-        (state.allocateConstructor info objectFields).2) :=
-  OwnedCounts.allocateConstructor (counts := (∃ references, · = .singleThreaded references))
-    ⟨1, rfl⟩ single bounded values fresh
 
 /-! ## Owned locals beside persistent locals -/
 

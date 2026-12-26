@@ -19,7 +19,7 @@ arguments `[.uint32 3]`, the result `.uint32 4` and the word `4`. The recording 
 `addOne.certified.record`, which `certilean_record` (`CertiLean.Tactic.Certify.Imported`) adds from
 Lean's compiler and the emitter's preparation on `CertiLeanExamples.Examples` elaborated again
 from its source.
-`entry_witness` (`CertiLean.Entry`) generates them at the calls form
+`entry_witness` (`CertiLeanAsm.Entry`) generates them at the calls form
 (`type`, `check`, `headline`), each checked by the kernel, and `behaves`, `headlineCalls` at them
 (one example, not a family).
 -/

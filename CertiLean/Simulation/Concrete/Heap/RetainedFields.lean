@@ -11,7 +11,7 @@ import CertiLean.Simulation.Concrete.Body.Validate
 /-!
 # Retaining numeric constructor fields in a checked caller
 
-`BodyModule.retainedFields` composes the checked projections, increments and
+`BodyModule.retainedFieldsWithBase` composes the checked projections, increments and
 final release. The number of projections determines the required headroom.
 An unchanged suffix starts with its numeric locals available for checked drops.
 -/
@@ -211,47 +211,6 @@ theorem BodyModule.retainedProjectionIncWithBase
   cases Option.some.inj readValue
   exact transport (h.step fresh read projection inc)
 
-/-- Specialization to the primitives used for checking the body. -/
-theorem BodyModule.retainedProjectionInc
-    (checkedProgramInput : program.input = certified.program)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        callee.directContext callee.lowered.function)
-    (compatibility : NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
-    (directTarget : callee.directContext.target = Surface.TargetModel.lp64)
-    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
-    {module : BodyModule program functions} {witness : BodyWitness}
-    {declaration : LetDecl .impure} {objectId : FVarId} {index arity : Nat}
-    {next : Code .impure} {drops : List FVarId} {check : Bool}
-    {root : Option LexicalRoot} {clightTail : List Clight.Statement}
-    {headroom : Nat} {post : Runtime.State → Prop}
-    (valueShape : declaration.value = .oproj index objectId)
-    (fresh : objectId.name ≠ declaration.fvarId.name)
-    (checked : module.checkAtWith profile P callee true true (.value (.rc witness))
-      (.let declaration (.inc declaration.fvarId 1 check false next)) = true)
-    (transport : ∀ {s}, Retaining objectId arity (index+1) drops s → post s)
-    (extraKeeps : KeepsIncrementZero extra)
-    (extraLet : KeepsLetAssign extra)
-    (nextRecursive : module.checkAtWith profile P callee true true witness next = true →
-      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
-        primitives projectionIds callee.directContext callee.lowered functionContinuation
-        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next clightTail root
-        (entryPremises :=
-          [CountsReady headroom, fun _ sourceState _ => post sourceState, extra])) :
-    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
-      projectionIds callee.directContext callee.lowered functionContinuation executionContinuation
-      targetLocals rootAllocation sourceJoins sourceResult resultRelation
-      (.let declaration (.inc declaration.fvarId 1 check false next)) clightTail root
-      (entryPremises :=
-        [CountsReady (headroom + 1), fun _ sourceState _ =>
-          Retaining objectId arity index drops sourceState, extra]) :=
-  BodyModule.retainedProjectionIncWithBase (certified := certified)
-    checkedProgramInput functionNames compatibility directTarget
-    valueShape fresh checked transport extraKeeps extraLet nextRecursive
-
 namespace Retaining
 
 /-- The sequence is indexed by the actual declarations and their increment
@@ -398,53 +357,5 @@ theorem BodyModule.retainedFieldsWithBase
       intro rest
       exact ih (index := i+1) (by simp only [List.length_cons] at length; omega) more rest
     · contradiction
-
-/-- Specialization to the primitives used for checking the body. -/
-theorem BodyModule.retainedFields
-    (checkedProgramInput : program.input = certified.program)
-    (functionNames :
-      OwnershipIncrementFunctionNames.EmittedFunctionNameCertificate
-        (model := clightModel program runtime)
-        (clightContext := LP64ClightContext.context)
-        callee.directContext callee.lowered.function)
-    (compatibility : NatLiteralTargetCompatibility callee.directContext LP64ClightContext.context)
-    (directTarget : callee.directContext.target = Surface.TargetModel.lp64)
-    {profile : BodyProfile program runtime projectionIds runtimeHeader primitives}
-    {module : BodyModule program functions} {witness : BodyWitness}
-    {objectId : FVarId} {index arity : Nat} {fields : List (LetDecl .impure × Bool)}
-    {next : Code .impure} {drops : List FVarId} {tails : Bool}
-    {root : Option LexicalRoot} {clightTail : List Clight.Statement}
-    {headroom : Nat}
-    (length : index + fields.length = arity)
-    (ordered : Retaining.check objectId index fields = true)
-    (checked : module.checkAtWith profile P callee true true (Retaining.witness witness fields)
-      (Retaining.code objectId next fields) = true)
-    (holes : ∀ hole ∈ witness.holes next,
-      CalleeBodyReadyWith certified program runtime projectionIds P primitives functions callee
-        true module.statics module.cells tails true hole)
-    (extraKeeps : KeepsIncrementZero extra)
-    (extraLet : KeepsLetAssign extra)
-    (extraDecrement : KeepsDecrement extra)
-    (extraRelease : KeepsRelease extra)
-    (extraPreserve : KeepsPreserveTarget extra)
-    (nextRecursive : CalleeBodyReadyWith certified program runtime projectionIds P primitives
-      functions callee true module.statics module.cells tails true next →
-      LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime
-        primitives projectionIds callee.directContext callee.lowered functionContinuation
-        executionContinuation targetLocals rootAllocation sourceJoins sourceResult resultRelation
-        next clightTail root
-        (entryPremises :=
-          [CountsReady headroom, fun _ sourceState _ => sourceState.DropsBig drops, extra])) :
-    LocatedRecursiveWith (some ⟨reserved, rootMemory, default⟩) none program runtime primitives
-      projectionIds callee.directContext callee.lowered functionContinuation executionContinuation
-      targetLocals rootAllocation sourceJoins sourceResult resultRelation
-      (Retaining.code objectId next fields) clightTail root
-      (entryPremises :=
-        [CountsReady (headroom + fields.length), fun _ sourceState _ =>
-          Retaining objectId arity index drops sourceState, extra]) :=
-  BodyModule.retainedFieldsWithBase (certified := certified)
-    checkedProgramInput functionNames compatibility directTarget
-    length ordered checked holes extraKeeps extraLet extraDecrement extraRelease extraPreserve
-    nextRecursive (fun h => h)
 
 end CertiLean.CompCert.V318.Concrete.Runtime

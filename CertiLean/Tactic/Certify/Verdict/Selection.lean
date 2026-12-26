@@ -176,23 +176,28 @@ def ready (evaluated : Evaluated) (selection : BodySelection) (progress : Progre
   if joinShaped then Verdict.joinShapedShapes f ns flags.joinShaped? flags.joinFields
   let (readyType, readyValue, readyDoc, parts) := Verdict.readyClaim f ns selection object
     joinShapedCalls inputE evaluationBits evaluationBits_eq
-  let readyAttempt : TermElabM (Except String KernelCost) := do
+  let readyAttempt : TermElabM (Except Exception KernelCost) := do
     try
       .ok <$> addTheorem readyName readyType readyValue readyDoc
-    catch error => return .error (← error.toMessageData.toString)
+    catch error => return .error error
   let kernel ← match ← readyAttempt with
     | .ok kernel => pure kernel
-    | .error kernelError =>
+    | .error error =>
+        let kernelError ← error.toMessageData.toString
+        let timedOut := timedOut error
         -- The covered route with reset blocks, in the environment before the input.
         if let some budget := if joinShaped then flags.coveredJoins? else none then
           inputState.restore
           return .inl <| ← CoveredJoinsRoute.certify spent f evaluation budget (flags.joinShaped?.getD [])
             recordE evaluationE (mkConst validName) (mkConst checksName) evaluationBits
             evaluationBits_eq kernelHeartbeats
-            { phase := "S (selection)", reason := s!"joinShaped: {kernelError}" }
-        let parts ← falseReadinessParts parts inputE
+            { phase := "S (selection)", reason := s!"joinShaped: {kernelError}", timedOut }
+        -- The kernel evaluates the parts without a limit, so not after the check stopped at one.
+        let parts ← if timedOut then pure [] else falseReadinessParts parts inputE
         if parts.isEmpty then
-          reject "S (selection)" s!"the kernel rejects the readiness check: {kernelError}"
+          let ends := if timedOut then "does not finish" else "rejects"
+          throwThe Rejection { phase := "S (selection)", timedOut
+                               reason := s!"the kernel {ends} the readiness check: {kernelError}" }
         else
           reject "S (selection)" s!"{fragmentText}: {"; ".intercalate parts}"
   kernelHeartbeats := kernelHeartbeats.push ("ready", kernel.heartbeats)

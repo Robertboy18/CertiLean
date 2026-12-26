@@ -293,8 +293,8 @@ certilean_before_passes logs
 #guard_msgs (drop warning, all) in
 certilean logs
 example := (logs.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 end CertiLeanTest.Certify.ContractTailMembers

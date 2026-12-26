@@ -38,10 +38,10 @@ structure Bodies where
 def certifyBodies (request : Request) (plan : Plan) (table : Table) (shapedOnce : Bool) :
     TermElabM Bodies := do
   let { hooks, context, header, .. } := request
-  let { declarations, declarationsE, ns, costs, inputE, members, globalsE, primitivesE, namesNodupE,
-        arrayNodup?, array, counted, drops, natArith, intArith, natCalls, absExternal, objectTags, fields,
-        tails, tailMembers, selfTails, reads, countedReads, once, tables, readsDropsRoute, .. } := plan
-  let { calleeMembers, noPointers, staticsName, staticsE, cellsE, mixed?, natAbsTables, functionsE,
+  let { declarations, declarationsE, ns, members, globalsE, primitivesE, arrayNodup?, array,
+        counted, drops, natArith, intArith, natCalls, absExternal, objectTags, fields, tails,
+        tailMembers, selfTails, reads, countedReads, once, tables, readsDropsRoute, .. } := plan
+  let { calleeMembers, noPointers, staticsName, staticsE, cellsE, natAbsTables, functionsE,
         otherTargets, targets, targetNames, otherNames, .. } := table
   let mut costs := plan.costs
   let onceNames := (reads.map (·.name)).toArray
@@ -165,7 +165,6 @@ def certifyBodies (request : Request) (plan : Plan) (table : Table) (shapedOnce 
               else if natAbsTables && natArith then "BodyProfile.natArithNatAbsAt"
               else if natAbsTables then "BodyProfile.natAbsAt"
               else if natCalls && intArith then "BodyProfile.natCallIntArithAt"
-              else if mixed?.isSome then "BodyProfile.natCallMixedAt"
               else if natCalls then "BodyProfile.natCallAt"
               else if natArith && intArith then "BodyProfile.natIntArithAt"
               else if natArith then "BodyProfile.natArithAt"
@@ -192,24 +191,20 @@ def certifyBodies (request : Request) (plan : Plan) (table : Table) (shapedOnce 
     -- calls of the table only with them: the search yields their `arrayCall` nodes only then. With
     -- drops the node checks take the decrements of `BodyModule.validateAtWith` (`drops`).
     let mut heartbeats? : Option Nat := none
-    -- With an absolute value or a mixed decrement, first try the whole witness using the
+    -- With an absolute value, first try the whole witness using the
     -- predicted Nat operations. Without prediction an unchecked search stops at the
     -- first table call, before validation can retry with per-node checks.
-    for checkNodes in (if array || (natCalls && !absExternal && mixed?.isNone) || objectTags then [true]
+    for checkNodes in (if array || (natCalls && !absExternal) || objectTags then [true]
         else [false, true]) do
       let (type, value, witness) ←
         withLocalDeclD `entry blockAllocation fun entry =>
         withLocalDeclD `entryHeap heapType fun entryHeap => do
           -- At a filtered input, the profile at the header of its certificate
           -- (`ContractHeader.runtimeProfileOf`, `Module.profileAtInput`).
-          let (runtimeE, profileE) ← match mixed? with
-            | some node =>
-              node.mixedRuntimeProfile inputE member.input programM globalsE
-                entry entryHeap namesNodupE
-            | none =>
-              memberRuntimeProfileWithObjectTags drops header member.input programM
-                globalsE entry entryHeap natArith intArith natCalls
-                (← arrayNodup? member.input) natAbsTables objectTags
+          let (runtimeE, profileE) ←
+            memberRuntimeProfileWithObjectTags drops header member.input programM
+              globalsE entry entryHeap natArith intArith natCalls
+              (← arrayNodup? member.input) natAbsTables objectTags
           let calleeE ← Module.generatedCalleeE (!calleeMembers.contains member.name) member.input
             member.ready programM runtimeE
           let searchContext : Body.SearchContext :=

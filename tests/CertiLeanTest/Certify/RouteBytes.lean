@@ -5,6 +5,7 @@ import CertiLean.EndToEnd.Closing.Static.ByteArea
 import CertiLean.Tactic.Axioms
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Tactic.Certify.Route.Externs
+import CertiLeanCertify.Claim
 
 /-!
 # Counted scalar array operations
@@ -55,6 +56,20 @@ def headFloat (b : FloatArray) (i : Nat) (x : List Float) : List Float :=
   | [] => []
   | y :: ys => if h : i < b.size then b[i] :: ys else y :: ys
 
+/-- A loop over a byte array reads the length once as a word, with `ByteArray.usize`. -/
+def sumBytes (b : ByteArray) : UInt64 := Id.run do
+  let mut total := 0
+  for byte in b do
+    total := total + byte.toUInt64
+  return total
+
+/-- The same loop over a float array, whose length `FloatArray.usize` reads. -/
+def sumFloats (b : FloatArray) : Float := Id.run do
+  let mut total := 0
+  for value in b do
+    total := total + value
+  return total
+
 def reserve (n : Nat) (x : List ByteArray) : List ByteArray :=
   match x with
   | [] => []
@@ -66,25 +81,45 @@ open CertiLean.EndToEnd
 #guard_msgs (drop warning, all) in
 certilean headByte
 
-example := (headByte.certified.refines : HeaderRouteModuleCallRefines
+example := (headByte.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
   { drops := true, closures := false, tags := true, scalars := false, arrays := false, bytes := true }
-  _ _ _ _ _ true)
+  _ _ _ _ _ (.tables gives))
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean headFloat
 
-example := (headFloat.certified.refines : HeaderRouteModuleCallRefines
+example := (headFloat.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
   { drops := true, closures := false, tags := true, scalars := false, arrays := false, floats := true }
-  _ _ _ _ _ true)
+  _ _ _ _ _ (.tables gives))
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean sumBytes
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean sumFloats
+
+-- `lean_sarray_size` reads the length of both array types, but each loop has only the premise of its
+-- own: the bytes of the byte arrays for one, the floats of the float arrays for the other.
+run_meta do
+  let env ← Lean.getEnv
+  let bytes := "PayloadTie ByteArrayHeld caller"
+  let floats := "PayloadTie (ScalarArrayCall.Held .float) caller"
+  for (claim, own, other) in [(``sumBytes.certified.refines, bytes, floats),
+      (``sumFloats.certified.refines, floats, bytes)] do
+    let premises := ((CertiLeanCertify.claimReport env claim).1).getD #[]
+    unless premises.any (·.contains own) do throwError "{claim}: no {own} in {premises}"
+    if premises.any (·.contains other) then throwError "{claim}: {other} in {premises}"
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean reserve
 
-example := (reserve.certified.refines : HeaderRouteModuleCallRefines
+example := (reserve.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
   { drops := true, closures := false, tags := true, scalars := false, arrays := false }
-  _ _ _ _ _ true)
+  _ _ _ _ _ (.tables gives))
 
 /-- The destination can also be the borrowed source. The source step checks
 that the decrement preserves the borrow when the copy is active. -/
@@ -103,10 +138,10 @@ certilean sliceInto
 #guard_msgs in
 #assert_axioms sliceInto.certified.refines_graph
 
-example := (sliceInto.certified.refines : HeaderRouteModuleCallRefines
+example := (sliceInto.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
   { drops := true, closures := false, tags := true, scalars := false, arrays := false,
     bytes := true, byteWrites := true }
-  _ _ _ _ _ true)
+  _ _ _ _ _ (.tables gives))
 
 /-- info: #assert_axioms: checked 15, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

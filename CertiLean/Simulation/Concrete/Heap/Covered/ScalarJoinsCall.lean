@@ -21,7 +21,7 @@ of the arguments at the parameters that are not void (`nonvoidEntries`), the arg
 function, at a jump environment anchored at those parameters. It is
 `CountedClightCallReturnAt.entries_of_joinedRecursiveWith` at the further entry premise
 `ScalarHeapReady`
-and the body simulation `CoveredScalarJoinsReady.countedReturnRecursiveWith`; the caller's
+and the body simulation `CoveredScalarJoinsReadyWith.countedReturnRecursiveWith`; the caller's
 `ScalarHeapReady` reaches the callee's entry (`ScalarHeapReady.of_bindParams`). It holds for every
 program, runtime, callee and such body.
 
@@ -357,7 +357,7 @@ function `callee.lowered.function` has a `CountedClightCallReturnAt` from `headr
 generated type `callee.declaration.type`, from every caller world whose memory has
 `ScalarHeapReady` at `state`: `CountedClightCallReturnAt.entries_of_joinedRecursiveWith` at
 `extras := [ScalarHeapReady]` and
-`CoveredScalarJoinsReady.countedReturnRecursiveWith`, where the entry locals that the function
+`CoveredScalarJoinsReadyWith.countedReturnRecursiveWith`, where the entry locals that the function
 entry allocates have no `lean_obj_tag` local (`objectTagLocalAbsent` of `callee.functionNames`).
 -/
 theorem CoveredScalarJoinsReady.countedClightCallReturnAt

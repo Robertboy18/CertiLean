@@ -71,27 +71,26 @@ inductive OpaqueFields (w : BlockAllocation) : Payload → SpecialTag → List V
   | promise {a word} (related : w.ValueRelation (.heap a) word) :
       OpaqueFields w (.promise a) .promise [word]
   | external (cls data : Nat) :
-      OpaqueFields w (.external cls data) .external
-        [.pointer (FrontendHelpers.positiveAdvance .one cls) Offset.zero,
-          .pointer (FrontendHelpers.positiveAdvance .one data) Offset.zero]
+      OpaqueFields w (.external cls data) .external (Contract.externalWords cls data)
 
 variable {w : BlockAllocation} {p : Payload} {kind : SpecialTag} {words : List Value}
   {need : RouteNeeds} {codes : Name → Value} {strings : Prop} {reserved : Block → Prop}
   {s : CertiLean.Runtime.State} {m : Memory.State} {rc : RefCount}
 
-/-- The two count classes which a release of an opaque object can encounter. -/
+/-- The two count classes that no release changes. -/
 def DropStopped (rc : RefCount) : Prop := rc = .uncounted ∨ rc = .stuck
 
 /-- The represented object, with the tag and zero auxiliary field of its layout. -/
 def opaqueObject (rc : RefCount) (kind : SpecialTag) (p : Payload) : HeapObject :=
   ⟨⟨rc, kind.encode, 0⟩, p⟩
 
-/-- For these kinds the release invariant implies exactly the two counts
-admitted by the placement rule, even with all release options enabled. -/
-theorem OpaqueFields.released_iff (fields : OpaqueFields w p kind words) :
-    (opaqueObject rc kind p).Released true true true true true ↔ DropStopped rc := by
-  cases fields <;> simp [CertiLean.Runtime.HeapObject.Released, opaqueObject,
-    Payload.Cascades, Payload.ScalarOf, Payload.elements?, DropStopped]
+/-- An opaque object meets the release invariant at every count. The loop frees an external object
+of a plain class, and no release of the source model frees another opaque object. -/
+theorem OpaqueFields.released (fields : OpaqueFields w p kind words) :
+    (opaqueObject rc kind p).Released true true true := by
+  cases fields with
+  | external cls data => exact .of_external rfl
+  | _ => exact .of_children_eq_none rfl
 
 /-- Store each pointer and the count. The resulting block carries the tag,
 the count encoding and the indicated words at byte offsets 8 and 16. -/
@@ -126,29 +125,41 @@ theorem HeapHeld.exists_opaque (held : HeapHeld need codes strings reserved w s 
       cases List.mem_singleton.mp mem
       exact OnceStatics.decode_encode_int64_of_object rel.representation trivial
     | pending | external =>
-      simp only [List.mem_cons, List.not_mem_nil, or_false]
+      simp only [Contract.externalWords, List.mem_cons, List.not_mem_nil, or_false]
       rintro word (rfl | rfl) <;>
         exact Memory.decode_encode_of_canonical (type := .pointer .void {}) rfl trivial
-  obtain ⟨placed, alloc, _, writable, header, reads⟩ :=
-    exists_specialBlock m (kind := kind) (by cases fields <;> simp) kept
+  obtain ⟨placed, alloc, _, writable, tagRead, header, reads⟩ := exists_specialBlock m (kind := kind) kept
   obtain ⟨later, store⟩ := placed.store_exists_of_validAccess .int32 m.nextBlock 0
     (.int r.toUInt32) writable
   have count : DecRef.CountAt later m.nextBlock Offset.zero r := .of_store store
   have tag : HeaderTagRelation placed m.nextBlock kind.encode :=
-    ⟨alloc.freshBlockValid, by cases kind <;> decide, header.tagRead⟩
+    ⟨alloc.freshBlockValid, by cases kind <;> decide, tagRead⟩
   have tag' := tag.store_int32_zero store
   have allocated : ObjectAllocationMemory m later :=
     ⟨alloc.preservesExistingBlocks.store (by simp [Memory.State.validBlock]) store,
       tag'.validBlock, (Memory.State.nextBlock_store store).trans alloc.nextBlock⟩
-  refine ⟨later, allocated.preservesExistingBlocks, ?_, tag', ⟨r, count, enc⟩, ?_⟩
+  have loads : ∀ i word, words[i]? = some word →
+      later.load .int64 m.nextBlock (Int.ofNat (8 + 8 * i)) = some word := by
+    intro i word mem
+    rw [Memory.State.load_store_other_same_block store (.inl (by simp [Memory.chunkSize]; omega))]
+    exact (reads i word mem).2
+  refine ⟨later, allocated.preservesExistingBlocks, ?_, tag', ⟨r, count, enc⟩, loads⟩
   · refine (held.place (containers := false) valid ?_ allocated
       ⟨⟨r, count, enc⟩, fits, fun _ => (Memory.State.validAccess_store store ..).trans writable⟩ ?_).2
     · cases fields <;> intro _ _ _ <;> exact nofun
     · have release : ReleasedObjects.Fresh w.extend (opaqueObject rc kind p) later m.nextBlock :=
-        stop.imp_right Or.inl
-      cases fields <;> exact { released := fun _ => release, others := fun _ _ _ => tag' }
-  · intro i word mem
-    rw [Memory.State.load_store_other_same_block store (.inl (by simp [Memory.chunkSize]; omega))]
-    exact reads i word mem
+        fields.released
+      cases fields with
+      | external cls data =>
+        exact { released := fun _ => release, others := fun _ _ _ => tag'
+                scalarHeaders := by
+                  rintro _ _ (⟨_, _, _, _, _, eq⟩ | ⟨_, _, _, _, _, eq⟩ | ⟨rfl, _, _, eq, plain⟩) - <;>
+                    cases eq
+                  exact (SpecialHeader.iff_of_storeCount store).mpr
+                    (header ⟨_, plain, (reads 0 _ rfl).2⟩)
+                externals := fun _ _ _ eq => by
+                  cases eq
+                  exact ⟨loads 0 _ rfl, _, loads 1 _ rfl⟩ }
+      | _ => exact { released := fun _ => release, others := fun _ _ _ => tag' }
 
 end CertiLean.CompCert.V318.Concrete.Runtime

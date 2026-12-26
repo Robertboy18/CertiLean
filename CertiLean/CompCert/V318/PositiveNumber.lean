@@ -37,9 +37,10 @@ theorem rec_eq_recCompiled : @Positive.rec = @Positive.recCompiled := by
   | bit0 rest inductionHypothesis => exact congrArg (bit0 rest) inductionHypothesis
   | bit1 rest inductionHypothesis => exact congrArg (bit1 rest) inductionHypothesis
 
-/-- The natural-number value of a positive identifier, by the recursor: `toNat` (`number_eq_toNat`). -/
+/-- The natural-number value of a positive identifier, by the recursor: `toNat` (`number_eq_toNat`). It names `Nat.mul` and
+`Nat.succ`, which the kernel computes on literals, so an evaluation unfolds no arithmetic instance. -/
 def number (value : Positive) : Nat :=
-  Positive.rec (motive := fun _ => Nat) 1 (fun _ rest => 2 * rest) (fun _ rest => 2 * rest + 1) value
+  Positive.rec (motive := fun _ => Nat) 1 (fun _ rest => Nat.mul 2 rest) (fun _ rest => Nat.succ (Nat.mul 2 rest)) value
 
 /-- `number` is `toNat`. -/
 theorem number_eq_toNat : number = toNat := by

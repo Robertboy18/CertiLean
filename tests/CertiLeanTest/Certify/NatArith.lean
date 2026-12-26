@@ -53,13 +53,13 @@ on two tagged naturals it shifts the unboxed word inline (`0` from a shift of 64
 otherwise it calls `lean_nat_big_shiftr`, whose contract covers the shifts below `2 ^ 32` and
 those to `0` (`Contract.NatArith.Guard`); its claim is the same. They are examples of the route:
 every body whose holes call the kinds of the table takes it. `shlOf` (`x <<< y`), `powOf`
-(`x ^ y`), `gcdOf` (`x.gcd y`), `log2Of` (`x.log2`) and `powModOf` (`x.powMod y m`) call
-`Nat.shiftLeft`, `Nat.pow`, `Nat.gcd`, `Nat.log2` and `Nat.powMod`, which are no kinds of the
-table: their C functions `lean_nat_shiftl`, `lean_nat_pow`, `lean_nat_gcd`, `lean_nat_log2` and
-`lean_nat_powmod` are exported runtime functions, and the bodies are certified on the route of
-the calls of the exported `Nat` runtime functions (`NatCallRefines`, `shlOf_natCallRefines`,
+(`x ^ y`), `gcdOf` (`x.gcd y`), `log2Of` (`x.log2`), `powModOf` (`x.powMod y m`) and `predOf`
+(`x.pred`) call `Nat.shiftLeft`, `Nat.pow`, `Nat.gcd`, `Nat.log2`, `Nat.powMod` and `Nat.pred`, which
+are no kinds of the table: their C functions `lean_nat_shiftl`, `lean_nat_pow`, `lean_nat_gcd`,
+`lean_nat_log2`, `lean_nat_powmod` and `lean_nat_pred` have no header row, and the bodies are
+certified on the route of the calls of these functions (`NatCallRefines`, `shlOf_natCallRefines`,
 `powOf_natCallRefines`, `gcdOf_natCallRefines`, `log2Of_natCallRefines`,
-`powModOf_natCallRefines`). They are examples of that route: one contract family
+`powModOf_natCallRefines`, `predOf_natCallRefines`). They are examples of that route: one contract family
 (`Contract.NatCall.family`) for every operation of the table.
 
 `natAbsOf` (`i.natAbs`) calls `Int.natAbs`, whose `lean_nat_abs` has a Clight1 body
@@ -295,8 +295,8 @@ theorem gcdOf_natCallRefines :
       gcdOf.certified.declaration gcdOf.certified.code :=
   gcdOf.certified.refines
 
-/-- The binary logarithm of a natural: its compiled body is the call of `Nat.log2`, the one
-operation of the table with one argument. -/
+/-- The binary logarithm of a natural: its compiled body is the call of `Nat.log2`, an operation of
+the table with one argument. -/
 def log2Of (x : Nat) : Nat := x.log2
 
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
@@ -322,6 +322,19 @@ theorem powModOf_natCallRefines :
     CertiLean.EndToEnd.NatCallRefines powModOf.certified.program powModOf.certified.function
       powModOf.certified.declaration powModOf.certified.code :=
   powModOf.certified.refines
+
+/-- The predecessor of a natural: its compiled body is the call of `Nat.pred`. -/
+def predOf (x : Nat) : Nat := x.pred
+
+/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (drop warning, all) in
+certilean predOf
+
+/-- The claim of `predOf`, on the route of `shlOf`. -/
+theorem predOf_natCallRefines :
+    CertiLean.EndToEnd.NatCallRefines predOf.certified.program predOf.certified.function
+      predOf.certified.declaration predOf.certified.code :=
+  predOf.certified.refines
 
 /-- The absolute value of an integer as a natural: its compiled body is the call of
 `Int.natAbs`. -/
@@ -384,9 +397,9 @@ certilean_before_passes powToInt
 #guard_msgs (drop warning, all) in
 certilean powToInt
 example := (powToInt.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := false, scalars := false, arrays := false }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 /-- `2 ^ n - 1`, the shape of `BitVec.allOnes`: its compiled body calls `Nat.pow`, an operation of
 the table of the exported `Nat` runtime functions, then `Nat.sub` of the Nat arithmetic of

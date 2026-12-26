@@ -834,7 +834,7 @@ noncomputable def moduleTarget (input : Closing.Input) (functions : Name → Opt
     if lookup : input.evaluation.lowered.definitions.lookup member.identifier =
         some (.function (.internal member.function)) then
       some ⟨member.declaration.name, member.identifier, member.function, functionLookup,
-        input.lowered_function_mem lookup,
+        input.lowered_function_mem lookup member.function_ordinary,
         Program.Certificate.definitionNamesNodup input.programCertificate⟩
     else none
   else none
@@ -843,9 +843,9 @@ noncomputable def moduleTarget (input : Closing.Input) (functions : Name → Opt
 `UIntHeaderClight.definitions`) in the program of `input` at the function map `functions`: the
 identifier `LP64ClightContext.sourceIdentifier` of the C symbol of its row and the function of its
 table body over that naming, when `functions` maps `name` to that function and the lowered
-definitions of `input` define the identifier as it (both decided; its program facts are
-`Closing.Input.lowered_function_mem` and `Program.Certificate.definitionNamesNodup`). `none`
-otherwise. -/
+definitions of `input` define the identifier as it, a function that initializes no module (all
+decided; its program facts are `Closing.Input.lowered_function_mem` and
+`Program.Certificate.definitionNamesNodup`). `none` otherwise. -/
 noncomputable def linkTarget (input : Closing.Input) (functions : Name → Option Clight.Function)
     (name : Name) : Option (CallTarget input.program functions) :=
   match Header.rowBodyOf? name with
@@ -853,12 +853,14 @@ noncomputable def linkTarget (input : Closing.Input) (functions : Name → Optio
   | some body =>
     if functionLookup : functions name = some (body.function LP64ClightContext.sourceIdentifier)
     then
-      if lookup : input.evaluation.lowered.definitions.lookup
+      if found : input.evaluation.lowered.definitions.lookup
           (LP64ClightContext.sourceIdentifier body.row.symbol) =
-          some (.function (.internal (body.function LP64ClightContext.sourceIdentifier))) then
+          some (.function (.internal (body.function LP64ClightContext.sourceIdentifier))) ∧
+            Program.isModuleInitializer (body.function LP64ClightContext.sourceIdentifier) = false
+      then
         some ⟨name, LP64ClightContext.sourceIdentifier body.row.symbol,
           body.function LP64ClightContext.sourceIdentifier, functionLookup,
-          input.lowered_function_mem lookup,
+          input.lowered_function_mem found.1 found.2,
           Program.Certificate.definitionNamesNodup input.programCertificate⟩
       else none
     else none
@@ -979,7 +981,7 @@ end CertiLean.EndToEnd.EntryCheck
 /-! ## The global-name checks by identifiers
 
 `Evaluation.globalsCheck` and `Evaluation.definedGlobalsTest` compare the global names of the
-lowered unit by their numbers `Clight.Positive.toNat`, which have 21 bits for each character of a
+lowered unit by their numbers `Clight.Positive.toNat`, which have eight bits for each byte of a
 source name. `Evaluation.globalsCheckWithoutNumbers` and
 `Evaluation.definedGlobalsTestWithoutNumbers` decide the same facts on the identifiers
 themselves (`Clight.Positive`, binary), with no number computed from a name; they are equal to the

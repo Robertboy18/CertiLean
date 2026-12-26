@@ -225,7 +225,12 @@ example : ∃ input : Closing.Input, input.filtered = true ∧
       clight1 _ := rfl
       definable := identityChecks.definesOnly _ _
       index := 0
-      index_lt := by decide +kernel }
+      index_lt := by decide +kernel
+      whole := Closing.file identityEvaluation false true
+      contains := Closing.file_contains_self (filtered := true) identityValid
+        identityChecks.defined nofun
+      starts := Closing.file_initialMemory_exists (filtered := true) identityValid
+        identityChecks.defined nofun fun _ => rfl }
   ⟨input, rfl, rfl, rfl, input.initialMemory_exists, input.headerCertificates⟩
 
 /-- The filtered header of `identity` is the LP64 header: its lowered definitions define no header

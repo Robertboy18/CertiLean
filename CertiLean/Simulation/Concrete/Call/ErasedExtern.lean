@@ -12,7 +12,7 @@ import CertiLean.Simulation.Concrete.Call.Types
 The emitter of a standard extern drops the void and erased arguments of the call
 (`Direct.filterArguments`, `filterArguments_eq_present`). `ErasedExternCallLet` is the compiler side
 of such a `let`, and `ErasedExternCallLet.lowering_setup` recovers its emitted and lowered statement
-after argument setup, for every standard extern whose `ExternInfo` names a C symbol.
+after argument setup, for every standard extern (`Direct.FunctionInfo.callMode`).
 `ErasedExternCallLet.callLowering` is that statement in the shape of the lowering premise of
 `LocatedRecursiveWith.presentCallLetAt_of_lowering`, the `let` call route whose callee runs on the
 present values, and `ExternCallLet.lowering_setup` (`Call/Let.lean`) is its instance at a callee
@@ -47,14 +47,13 @@ structure ErasedExternCallLet (program : CheckedProgram) (directContext : Direct
   identifierResolution : LP64ClightContext.context.identifier cName = some identifier
   functionTypeTranslation :
     ToClight.ofType LP64ClightContext.context
-        (.function resultSurfaceType
-          ((presentEntries DroppedParameter parameters surfaceArguments).map
-            fun argument => argument.typeOf.decayArgument)) =
+        (Direct.externFunctionType resultSurfaceType
+          (presentEntries DroppedParameter parameters surfaceArguments)) =
       .ok (.function parameterTypes resultType convention)
   parameterCount : info.signature.params.size = arguments.size
 
 /-- The emission of the `let` of an `ErasedExternCallLet` is the single assignment of the call of
-the runtime designator of `cName` (`Direct.runtimeFunction`) on the arguments at the present
+the designator of `cName` (`Direct.externFunction`) on the arguments at the present
 parameters to the `let`'s local, and that assignment lowers to the setup `setup` of those
 arguments, the call of the function definition under `cName`'s identifier (of type `.function
 parameterTypes resultType convention`) into a fresh temporary of the lowering state after the
@@ -75,11 +74,11 @@ theorem ErasedExternCallLet.lowering_setup {program : CheckedProgram}
       call.resultType) :
     Direct.emitLet directContext declaration =
         .ok [projectionSurfaceStatement destination
-          (Direct.runtimeFunction call.cName call.resultSurfaceType surfaceArguments)
+          (Direct.externFunction call.cName call.resultSurfaceType surfaceArguments)
           surfaceArguments call.resultSurfaceType] ∧
       (ToClight.lowerStatement LP64ClightContext.context
           (projectionSurfaceStatement destination
-            (Direct.runtimeFunction call.cName call.resultSurfaceType surfaceArguments)
+            (Direct.externFunction call.cName call.resultSurfaceType surfaceArguments)
             surfaceArguments call.resultSurfaceType)).run loweringState =
         .ok
           (.sequence
@@ -111,11 +110,11 @@ theorem ErasedExternCallLet.lowering_setup {program : CheckedProgram}
     exact filterArguments_eq_present arity
   have assignment :
       Direct.assignment declaration
-          (Direct.runtimeCall call.cName call.resultSurfaceType
+          (Direct.externCall call.cName call.resultSurfaceType
             (presentEntries DroppedParameter call.parameters call.surfaceArguments)) =
         .ok
           (projectionSurfaceStatement destination
-            (Direct.runtimeFunction call.cName call.resultSurfaceType
+            (Direct.externFunction call.cName call.resultSurfaceType
               (presentEntries DroppedParameter call.parameters call.surfaceArguments))
             (presentEntries DroppedParameter call.parameters call.surfaceArguments)
             call.resultSurfaceType) := by
@@ -127,7 +126,7 @@ theorem ErasedExternCallLet.lowering_setup {program : CheckedProgram}
       Direct.emitFullApplication directContext declaration call.name call.arguments =
         .ok
           [projectionSurfaceStatement destination
-            (Direct.runtimeFunction call.cName call.resultSurfaceType
+            (Direct.externFunction call.cName call.resultSurfaceType
               (presentEntries DroppedParameter call.parameters call.surfaceArguments))
             (presentEntries DroppedParameter call.parameters call.surfaceArguments)
             call.resultSurfaceType] := by
@@ -140,7 +139,7 @@ theorem ErasedExternCallLet.lowering_setup {program : CheckedProgram}
       Direct.emitLet directContext declaration =
         .ok
           [projectionSurfaceStatement destination
-            (Direct.runtimeFunction call.cName call.resultSurfaceType
+            (Direct.externFunction call.cName call.resultSurfaceType
               (presentEntries DroppedParameter call.parameters call.surfaceArguments))
             (presentEntries DroppedParameter call.parameters call.surfaceArguments)
             call.resultSurfaceType] := by
@@ -155,9 +154,8 @@ theorem ErasedExternCallLet.lowering_setup {program : CheckedProgram}
       destination.generatedLocal.kind
   have functionLowering :=
     ToClight.lower_global_expression LP64ClightContext.context loweringState call.cName
-      (.function call.resultSurfaceType
-        ((presentEntries DroppedParameter call.parameters call.surfaceArguments).map
-          fun argument => argument.typeOf.decayArgument))
+      (Direct.externFunctionType call.resultSurfaceType
+        (presentEntries DroppedParameter call.parameters call.surfaceArguments))
       call.identifier (.function call.parameterTypes call.resultType call.convention)
       call.identifierResolution call.functionTypeTranslation
   have decay :
@@ -178,7 +176,7 @@ theorem ErasedExternCallLet.lowering_setup {program : CheckedProgram}
     lowerStatement_assign_call_of_argumentSetup nonvoid leftLowering functionLowering
       lowering call.resultTranslation fresh.lower
   exact ⟨emitted, by
-    simpa [projectionSurfaceStatement, ToClight.assignLValue, Direct.runtimeFunction]
+    simpa [projectionSurfaceStatement, ToClight.assignLValue, Direct.externFunction]
       using assignmentLowering⟩
 
 /-- The `callLowering` premise of `presentCallLetAt_of_lowering` for a standard extern

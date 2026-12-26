@@ -46,7 +46,7 @@ theorem HeapBoundary.imageHeld {ids : ProjectionHeaderClight.Identifiers} {input
   avoidsReserved := boundary.relation.avoidsReserved
   reservedValid := by rintro _ ⟨_, _, h⟩; contradiction
   objects := fun a o found => by
-    obtain ⟨rc, fields, words, bytes, payload, _⟩ :=
+    obtain ⟨_, fields, words, bytes, payload, _⟩ :=
       (HeapImage.source_invariant inputs.wellFormed).2 a o found
     have layout := (boundary.relation.constructors a o _ _ _ found payload).layout
     exact
@@ -54,11 +54,12 @@ theorem HeapBoundary.imageHeld {ids : ProjectionHeaderClight.Identifiers} {input
         counts := boundary.counts.mono (Nat.zero_le _) a o found
         constructor := fun ids _ _ _ eq => (boundary.relation.constructors a o _ _ _ found eq).anyIds ids
         bigNumber := fun _ eq => by rw [payload] at eq; cases eq
-        released := fun _ => ⟨.inr (.inr ⟨1, rc, .inl ⟨_, _, _, payload⟩⟩),
+        released := fun _ => ⟨.of_cascades (.inl ⟨_, _, _, payload⟩),
           HeldContainer.of_elements_none (by rw [payload]; rfl)⟩
         headers := fun _ _ selected => by
           rw [payload] at selected
-          rcases selected with ⟨_, _, _, _, _, eq⟩ | ⟨_, _, _, _, _, eq⟩ <;> cases eq
+          rcases selected with ⟨_, _, _, _, _, eq⟩ | ⟨_, _, _, _, _, eq⟩ | ⟨_, _, _, eq, _⟩ <;>
+            cases eq
         closure := fun _ _ _ _ eq => by rw [payload] at eq; cases eq
         tag := fun _ => ⟨layout.validBlock, layout.tagFits, layout.tagRead⟩
         scalars := fun _ _ _ _ eq => scalar a o _ _ _ found eq
@@ -71,7 +72,9 @@ theorem HeapBoundary.imageHeld {ids : ProjectionHeaderClight.Identifiers} {input
         floatArrays := fun _ => by rw [payload]; exact fun _ _ _ eq => by cases eq
         stringCaps := fun _ _ _ _ _ _ eq => by rw [payload] at eq; cases eq
         stringAreas := fun _ _ _ _ _ _ _ eq => by rw [payload] at eq; cases eq
-        writes := fun _ _ _ _ _ eq => by rw [payload] at eq; cases eq }
+        writes := fun _ _ _ _ _ eq => by rw [payload] at eq; cases eq
+        externals := fun _ _ _ eq => by rw [payload] at eq; cases eq
+        cells := fun _ _ _ eq => by rw [payload] at eq; cases eq }
 
 open CertiLean.CompCert.V318.Concrete.Laws
 
@@ -211,7 +214,7 @@ theorem BuiltRuns.images {need : RouteNeeds} {codes : Name → Value}
 theorem HeaderRouteModuleCallRefines.imageCall {small : Bool} (need : RouteNeeds) (program : CheckedProgram)
     (d : Decl .impure) (helpers : List (Decl .impure)) (function : Clight.Function)
     (code : Code .impure)
-    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code false small)
+    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code .none small)
     (notPrim : d.name ∉ Source.primNames)
     (fresh : d.name ∉ helpers.map (·.name))
     (body : d.value = .code code)
@@ -235,14 +238,14 @@ theorem HeaderRouteModuleCallRefines.imageCall {small : Bool} (need : RouteNeeds
   refine ⟨a, boundary, scalar, ?_⟩
   dsimp only
   intro final result ran
-  exact post (Submodule.call (Submodule.subset found) ok false _ _ _ _ _ ran)
+  exact post (Submodule.call (Submodule.subset found) ok .none _ _ _ _ _ ran)
 
 /-- Apply the counted proof at an entry distinct from all its helpers and
 primitive names. The code is checked against the declaration in the source module. -/
 theorem HeaderRouteModuleCallRefines.images (need : RouteNeeds) (program : CheckedProgram)
     (d : Decl .impure) (helpers : List (Decl .impure)) (function : Clight.Function)
     (code : Code .impure)
-    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code false false)
+    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code .none false)
     (notPrim : d.name ∉ Source.primNames)
     (fresh : d.name ∉ helpers.map (·.name))
     (body : d.value = .code code)
@@ -260,7 +263,7 @@ theorem HeaderRouteModuleCallRefines.images (need : RouteNeeds) (program : Check
 theorem HeaderRouteModuleCallRefines.taggedImages (need : RouteNeeds) (program : CheckedProgram)
     (d : Decl .impure) (helpers : List (Decl .impure)) (function : Clight.Function)
     (code : Code .impure)
-    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code false true)
+    (claim : HeaderRouteModuleCallRefines need program (d :: helpers) function d code .none true)
     (notPrim : d.name ∉ Source.primNames)
     (fresh : d.name ∉ helpers.map (·.name))
     (body : d.value = .code code)

@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Join DIR/<Module>.shard-*.json from certify --json --shard I/N into DIR/<Module>.json.
 
-Use one revision and the same options throughout. The reports carry no source hash.
+Use one revision and the same options throughout. The reports carry no source hash. They have the number and a
+digest of the names of all functions of the module, so shards of builds with different functions do not join.
+A shard I/N can stand for itself or for the shards I/KN, (I+N)/KN, ... that divide it.
 Joining restores row order, but cannot undo the separate publication budgets.
 """
 
 import argparse
-from itertools import chain, zip_longest
+from fractions import Fraction
+from itertools import chain, combinations
 import json
+from math import gcd
 from pathlib import Path
 import re
 import tempfile
@@ -51,19 +55,43 @@ def trusted(parts, rows):
     return base
 
 
-def join(module, reports):
-    """Require a complete partition and identical module-wide checks."""
-    shards = {}
-    count = None
+def shard(label):
+    """The numbers I and N of a label `I/N`."""
+    match = re.fullmatch(r"([1-9][0-9]*)/([1-9][0-9]*)", label)
+    if not match or int(match[1]) > int(match[2]):
+        raise ValueError(f"invalid shard {label!r}")
+    return int(match[1]), int(match[2])
+
+
+def partition(labels):
+    """Require that every row belongs to exactly one of the shards `labels`, whatever the number of rows."""
+    shards = [shard(label) for label in labels]
+    for (i, n), (j, m) in combinations(shards, 2):
+        if (i - j) % gcd(n, m) == 0:
+            raise ValueError(f"the shards {i}/{n} and {j}/{m} overlap")
+    if sum(Fraction(1, n) for _, n in shards) != 1:
+        raise ValueError(f"missing shards (found {', '.join(labels) or 'none'})")
+
+
+def digest(names):
+    """The digest of `CertiLeanCertify.Selection.roster` for names given by their components: 64 bits FNV-1a."""
+    def text(name):
+        return "".join(f"n{part};" if isinstance(part, int) else f"{len(part.encode())}:{part}" for part in name)
+    value = 0xcbf29ce484222325
+    for byte in "".join(text(name) + "\n" for name in names).encode():
+        value = (value ^ byte) * 0x100000001b3 % 2 ** 64
+    return str(value)
+
+
+def join(module, reports, missing=()):
+    """Require a complete partition and identical module-wide checks. `missing` has the shards without a
+    report. Their rows are absent, and at least one report is needed."""
+    parts = {}
     for part in reports:
         label = part.get("shard", "")
-        match = re.fullmatch(r"([1-9][0-9]*)/([1-9][0-9]*)", label)
-        if not match or part["module"] != module:
-            raise ValueError(f"wrong module or invalid shard {label!r}")
-        index, size = map(int, match.groups())
-        if index > size or (count is not None and size != count) or index in shards:
-            raise ValueError(f"inconsistent or duplicate shard {label}")
-        count = size
+        if part["module"] != module:
+            raise ValueError(f"shard {label} is of the module {part['module']}")
+        index, _ = shard(label)
         rows = part["functions"]
         if (part["certified"] != sum(r["status"] == "certified" for r in rows)
                 or part["notCertified"] != sum(r["status"] == "not certified" for r in rows)
@@ -73,38 +101,46 @@ def join(module, reports):
             raise ValueError(f"trust summary disagrees with rows in shard {label}")
         if not isinstance(part["trustPolicy"], dict):
             raise ValueError(f"missing trust policy in shard {label}")
-        shards[index] = part
-    if len(shards) != count:
-        raise ValueError(f"missing shards (found {len(shards)} of {count or 'unknown'})")
-    parts = [shards[i] for i in range(1, count + 1)]
-    first = parts[0]
-    varying = {"functions", "shard", "trusted", "certified", "notCertified"}
+        if label in parts:
+            raise ValueError(f"duplicate shard {label}")
+        parts[label] = part
+    partition([*parts, *missing])
+    if not parts:
+        raise ValueError("no report")
+    parts = dict(sorted(parts.items(), key=lambda item: shard(item[0])))
+    first = next(iter(parts.values()))
+    varying = {"functions", "shard", "allFunctions", "trusted", "certified", "notCertified"}
     header = {k: v for k, v in first.items() if k not in varying}
-    total = sum(len(p["functions"]) for p in parts)
-    rounds, last = divmod(total, count)
-    for i, part in enumerate(parts):
-        if len(part["functions"]) != rounds + (i < last):
-            raise ValueError(f"wrong number of functions in shard {part['shard']}")
+    placed = {}
+    for label, part in parts.items():
         if ({k: v for k, v in part.items() if k not in varying} != header
                 or part["trusted"]["csimp"] != first["trusted"]["csimp"]):
-            raise ValueError(f"module checks differ in shard {part['shard']}")
+            raise ValueError(f"module checks differ in shard {label}")
+        if part["allFunctions"] != first["allFunctions"]:
+            raise ValueError(f"the module has other functions in shard {label}")
+        index, count = shard(label)
+        placed.update((index - 1 + count * k, row) for k, row in enumerate(part["functions"]))
+    absent = [shard(label) for label in missing]
+    number = first["allFunctions"]["number"]
+    expected = {place for place in range(number) if not any(place % n == i - 1 for i, n in absent)}
+    if placed.keys() != expected:
+        raise ValueError(f"wrong number of functions: {len(placed)} rows for {len(expected)} of {number} functions")
     rows = []
     seen = set()
-    for group in zip_longest(*(p["functions"] for p in parts)):
-        for row in group:
-            if row is None:
-                continue
-            # Two distinct Lean names can have the same printed spelling.
-            identity = tuple(row["nameComponents"])
-            if identity in seen:
-                raise ValueError(f"duplicate function {row['name']!r}")
-            if rows and row["name"] < rows[-1]["name"]:
-                raise ValueError(f"function out of order: {row['name']!r}")
-            seen.add(identity)
-            rows.append(row)
-    certified = sum(part["certified"] for part in parts)
-    return dict(header, functions=rows, trusted=trusted(parts, rows),
-                certified=certified, notCertified=total - certified)
+    for _, row in sorted(placed.items()):
+        # Two distinct Lean names can have the same printed spelling.
+        identity = tuple(row["nameComponents"])
+        if identity in seen:
+            raise ValueError(f"duplicate function {row['name']!r}")
+        if rows and row["name"] < rows[-1]["name"]:
+            raise ValueError(f"function out of order: {row['name']!r}")
+        seen.add(identity)
+        rows.append(row)
+    if len(rows) == number and digest(row["nameComponents"] for row in rows) != first["allFunctions"]["digest"]:
+        raise ValueError("the rows are not the functions of the module")
+    certified = sum(part["certified"] for part in parts.values())
+    return dict(header, functions=rows, trusted=trusted(list(parts.values()), rows),
+                certified=certified, notCertified=len(rows) - certified)
 
 
 def main():

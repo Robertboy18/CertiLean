@@ -90,76 +90,83 @@ theorem GraphValue.words {vs : List SourceValue} (values : ∀ v ∈ vs, GraphVa
     exact ⟨fun x hx => ((values x hx).word held).1, _, .cons word words⟩
 
 /-- Construct the target heap for a graph, preserving the initial allocation and
-the blocks reserved for globals. Byte writers can also carry their storage
-permissions through every allocation and reference-count store. -/
+the blocks reserved for globals. Every fact that the storage of a scalar array gives
+(`ScalarFact`), such as the permissions that a writer needs, is carried through every
+allocation and reference-count store. -/
 theorem HeapGraph.realize (graph : HeapGraph codes start s)
     (held : HeapHeld layout codes strings reserved w start m) :
     ∃ later memory, w.Extends later ∧ Memory.State.PreservesReservedBlocks reserved m memory ∧
       HeapHeld layout codes strings reserved later s memory ∧
-      (ByteStorage w start m → ByteStorage later s memory) := by
+      ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+        PayloadPart held counted later s memory := by
   induction graph with
-  | empty => exact ⟨_, _, .refl _, .refl _ _, held, id⟩
+  | empty => exact ⟨_, _, .refl _, .refl _ _, held, fun _ => id⟩
   | array _ fits room values ih =>
-    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, _, extends_, kept, h, carried⟩ := ih
     obtain ⟨objects, _, words⟩ := GraphValue.words values h
     obtain ⟨_, keep, after⟩ := h.exists_array fits room objects words
     exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
-        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep (fun _ _ _ => nofun)⟩
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+        fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
+          (fact.allocated fun _ _ _ _ => nofun)⟩
   | ctor _ ready arity values sizes length ih =>
-    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, _, extends_, kept, h, carried⟩ := ih
     obtain ⟨objects, _, words⟩ := GraphValue.words values h
     obtain ⟨_, keep, after⟩ := h.exists_constructor ready arity words objects sizes length
     exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
-        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep (fun _ _ _ => nofun)⟩
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+        fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
+          (fact.allocated fun _ _ _ _ => nofun)⟩
   | closure _ fits partialArgs pointer values ih =>
-    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, _, extends_, kept, h, carried⟩ := ih
     obtain ⟨objects, _, words⟩ := GraphValue.words values h
     obtain ⟨_, keep, after⟩ := h.exists_closure fits partialArgs pointer words objects
     exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
-        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep (fun _ _ _ => nofun)⟩
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+        fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
+          (fact.allocated fun _ _ _ _ => nofun)⟩
   | string _ text fits ih =>
-    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, _, extends_, kept, h, carried⟩ := ih
     obtain ⟨_, _, ext, keep, after⟩ := h.exists_string text fits
     exact ⟨_, _, extends_.trans ext, kept.trans (keep.preservesReservedBlocks h.reservedValid), after,
-      fun b => (bytes b).allocate h after ext keep (fun _ _ _ => nofun)⟩
+      fun fact part => fact.allocate (carried fact part) h ext keep
+        (fact.allocated fun _ _ _ _ => nofun)⟩
   | number _ n ih =>
-    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, _, extends_, kept, h, carried⟩ := ih
     obtain ⟨_, keep, after⟩ := h.exists_bigNumber n
     exact ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
-        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep (fun _ _ _ => nofun)⟩
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+        fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
+          (fact.allocated fun _ _ _ _ => nofun)⟩
   | scalarArray _ small length room fits ih =>
-    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, _, extends_, kept, h, carried⟩ := ih
     obtain ⟨_, storage, keep, after, _⟩ := h.exists_scalarArrayStorage small length room fits
     refine ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
-        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep ?_⟩
-    intro n cap xs eq
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+        fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
+          (fact.allocated ?_)⟩
+    intro width n cap xs eq
     cases eq
     rw [h.sourceNext_eq, BlockAllocation.extend_new, ← h.targetNext_eq]
-    exact storage rfl
+    exact storage
   | cell _ obj valid single payload values ih =>
-    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, _, extends_, kept, h, carried⟩ := ih
     obtain ⟨_, keep, after⟩ := h.exists_cell valid single payload (GraphValue.words values h).1
       fun v hv => ((values v hv).word h).2
     refine ⟨_, _, extends_.trans (BlockAllocation.extend_extends _),
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
-        (bytes b).allocate h after (BlockAllocation.extend_extends _) keep ?_⟩
-    intro n cap xs eq
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+        fact.allocate (carried fact part) h (BlockAllocation.extend_extends _) keep
+          (fact.allocated ?_)⟩
+    intro width n cap xs eq
     rw [eq] at payload
     cases payload
   | share _ found single positive bound ih =>
-    obtain ⟨_, _, extends_, kept, h, bytes⟩ := ih
+    obtain ⟨_, _, extends_, kept, h, carried⟩ := ih
     obtain ⟨_, store, after⟩ := h.exists_countStore found single positive bound
     have rel := h.relation dispatcherIds
-    refine ⟨_, _, extends_, kept.trans ⟨?_, ?_⟩, after, fun b =>
-      ⟨PayloadPart.recount byteSpace_reads (bytes b).1 rel found store
-          (fun _ => by rw [single]; exact nofun),
-        PayloadPart.recount byteOwner_reads (bytes b).2 rel found store
-          (fun _ => by rw [single]; exact nofun)⟩⟩
+    refine ⟨_, _, extends_, kept.trans ⟨?_, ?_⟩, after, fun fact part =>
+      PayloadPart.recount fact.reads (carried fact part) rel found store
+        fun _ => by rw [single]; exact nofun⟩
     · rw [h.targetNext_eq, after.targetNext_eq]
       exact Nat.le_refl _
     · intro b inside
@@ -198,39 +205,42 @@ theorem HeapGraph.extended (graph : HeapGraph codes start s) :
 
 /-- Place the ordinary chunks and opaque blocks in order. A later chunk
 can use all earlier edges. Allocations preserve the reserved globals and
-the byte storage permissions needed by writers. -/
+the facts about the storage of scalar arrays (`ScalarFact`). -/
 theorem HeapGraph.Extended.realize (graph : HeapGraph.Extended codes start s)
     (held : HeapHeld layout codes strings reserved w start m) :
     ∃ later memory, w.Extends later ∧ Memory.State.PreservesReservedBlocks reserved m memory ∧
       HeapHeld layout codes strings reserved later s memory ∧
-      (ByteStorage w start m → ByteStorage later s memory) := by
+      ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+        PayloadPart held counted later s memory := by
   have step {a st mem p kind words rc} (ext : w.Extends a)
       (kept : Memory.State.PreservesReservedBlocks reserved m mem)
       (h : HeapHeld layout codes strings reserved a st mem)
-      (bytes : ByteStorage w start m → ByteStorage a st mem)
+      (carried : ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+        PayloadPart held counted a st mem)
       (fields : OpaqueFields a p kind words) (stop : DropStopped rc) :
       ∃ later memory, w.Extends later ∧ Memory.State.PreservesReservedBlocks reserved m memory ∧
         HeapHeld layout codes strings reserved later
           (st.allocate (opaqueObject rc kind p)).1 memory ∧
-        (ByteStorage w start m →
-          ByteStorage later (st.allocate (opaqueObject rc kind p)).1 memory) := by
+        ∀ {held counted}, ScalarFact held → PayloadPart held counted w start m →
+          PayloadPart held counted later (st.allocate (opaqueObject rc kind p)).1 memory := by
     obtain ⟨_, keep, after, _⟩ := h.exists_opaque fields stop
     refine ⟨_, _, ext.trans a.extend_extends,
-      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun b =>
-        (bytes b).allocate h after a.extend_extends keep ?_⟩
-    cases fields <;> exact fun _ _ _ => nofun
+      kept.trans (keep.preservesReservedBlocks h.reservedValid), after, fun fact part =>
+        fact.allocate (carried fact part) h a.extend_extends keep (fact.allocated ?_)⟩
+    cases fields <;> exact fun _ _ _ _ => nofun
   induction graph with
-  | empty => exact ⟨_, _, .refl _, .refl _ _, held, id⟩
+  | empty => exact ⟨_, _, .refl _, .refl _ _, held, fun _ => id⟩
   | ordinary _ more ih =>
-    obtain ⟨_, _, ext, kept, h, bytes⟩ := ih
-    obtain ⟨_, _, ext', kept', h', bytes'⟩ := more.realize h
-    exact ⟨_, _, ext.trans ext', kept.trans kept', h', bytes' ∘ bytes⟩
+    obtain ⟨_, _, ext, kept, h, carried⟩ := ih
+    obtain ⟨_, _, ext', kept', h', carried'⟩ := more.realize h
+    exact ⟨_, _, ext.trans ext', kept.trans kept', h', fun fact part =>
+      carried' fact (carried fact part)⟩
   | finished _ value stop ih =>
-    obtain ⟨_, _, ext, kept, h, bytes⟩ := ih
+    obtain ⟨_, _, ext, kept, h, carried⟩ := ih
     obtain ⟨obj, _, related⟩ := value.word h
-    exact step ext kept h bytes (.finished obj related) stop
+    exact step ext kept h carried (.finished obj related) stop
   | pending t _ valid unfinished closure _ _ stop ih =>
-    obtain ⟨a, mem, ext, kept, h, bytes⟩ := ih
+    obtain ⟨a, mem, ext, kept, h, carried⟩ := ih
     obtain ⟨word, canonical, _⟩ : ∃ word,
         Memory.decode .int64 (Memory.encode .int64 word) = word ∧
         match taskClosure t with
@@ -250,13 +260,14 @@ theorem HeapGraph.Extended.realize (graph : HeapGraph.Extended codes start s)
     have extension := (a.weakenTarget_extends _ bound).trans (BlockAllocation.extend_extends _)
     have preserve := keep.trans keep'
     exact ⟨_, _, ext.trans extension, kept.trans (preserve.preservesReservedBlocks h.reservedValid),
-      after, fun b => (bytes b).allocate h after extension preserve (fun _ _ _ => nofun)⟩
+      after, fun fact part => fact.allocate (carried fact part) h extension preserve
+        (fact.allocated fun _ _ _ _ => nofun)⟩
   | promise _ found stop ih =>
-    obtain ⟨_, _, ext, kept, h, bytes⟩ := ih
-    exact step ext kept h bytes (.promise (h.pointer found)) stop
+    obtain ⟨_, _, ext, kept, h, carried⟩ := ih
+    exact step ext kept h carried (.promise (h.pointer found)) stop
   | external _ cls data stop ih =>
-    obtain ⟨_, _, ext, kept, h, bytes⟩ := ih
-    exact step ext kept h bytes (.external cls data) stop
+    obtain ⟨_, _, ext, kept, h, carried⟩ := ih
+    exact step ext kept h carried (.external cls data) stop
 
 /-- For each graph over a given source state, construct a target heap and prove
 every typed, terminating call in that heap returns to its caller, keeping the reserved blocks. -/

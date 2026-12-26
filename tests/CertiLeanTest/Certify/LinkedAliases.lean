@@ -29,7 +29,7 @@ def localBody (name : Name) : CoreM (Decl .impure) := do
 #eval show CoreM Bool from do
   let original ← localBody ``pair
   let other ← localBody ``Array.toList.«_forward»
-  let (links, refused) ← linkCalleesWith (fun _ => pure false) ``pair
+  let { linked := links, unlinked := refused, .. } ← linkCalleesWith (fun _ => pure false) ``pair
   let #[one, two] ← calledNames (← localBody ``pair) | return false
   let valid := refused.isEmpty && one == two && one != other.name &&
     (← calledNames (← localBody one)) == #[``Array.toListImpl] &&
@@ -55,7 +55,7 @@ def both (n : Nat) := right (left n)
 #eval show CoreM Bool from do
   let l ← localBody ``left
   let r ← localBody ``right
-  let (links, refused) ← linkCalleesWith (fun _ => pure false) ``both
+  let { linked := links, unlinked := refused, .. } ← linkCalleesWith (fun _ => pure false) ``both
   let valid := refused.isEmpty && (← calledNames (← localBody l.name)) == #[``shared] &&
     (← calledNames (← localBody r.name)) == #[``separate, ``shared]
   unlinkCallees links

@@ -429,6 +429,11 @@ example {memory : Memory.State} {environment : Global.Environment} {word : Value
     ∃ target, memory.validBlock target ∧ word = .pointer target (Offset.ofInt 0) :=
   represents.pointer (fun _ h => nomatch h)
 
+/-- The program of `answer.certified.groundCertificate` is its C file alone, so it has the initial
+memory of that file. A certificate can also speak about a larger program that contains the file. -/
+theorem answer_unit_eq_program :
+    answer.certified.groundCertificate.unit = answer.certified.groundCertificate.program := rfl
+
 /--
 In the initial memory of the program of `answer.certified.groundCertificate`, for some source address
 of each closed term of `answer`, the table `answerPointers` is placed by
@@ -445,6 +450,7 @@ theorem answer_placed_initialMemory :
   obtain ⟨memory, initialized⟩ :=
     EmitC.Program.Certificate.lp64_initialMemory_exists answer.certified.groundCertificate []
       EndToEnd.Config.lp64InlineClosureFacts.header_eq
+  rw [answer_unit_eq_program] at initialized
   exact ⟨memory, initialized, GroundStatics.placed_initialMemory _ initialized (by decide)
     answer_pointerTargets⟩
 
@@ -470,6 +476,7 @@ theorem answer_placed_avoids_initialMemory :
   obtain ⟨memory, initialized⟩ :=
     EmitC.Program.Certificate.lp64_initialMemory_exists answer.certified.groundCertificate []
       EndToEnd.Config.lp64InlineClosureFacts.header_eq
+  rw [answer_unit_eq_program] at initialized
   obtain ⟨address, allocation, placed, valid, avoids, frontier, -⟩ :=
     GroundStatics.placed_avoids_initialMemory _ initialized (by decide) answer_pointerTargets
   exact ⟨memory, initialized, address, allocation, placed, valid, avoids, frontier⟩

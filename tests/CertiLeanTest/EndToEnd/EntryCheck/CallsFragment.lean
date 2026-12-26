@@ -348,7 +348,7 @@ theorem _root_.CertiLeanTest.FragmentBase.CertiLean.EndToEnd.EntryCheck.Calls.eq
     w = scalarValue result :=
   eq_of_computes_of_closedCheck closed
     (callRun_sound (runtime := Runtime.Interface.empty)
-      (fun found => certificate.input.lowered_function_mem (lookup_of_loweredFunction found))
+      loweredFunction_mem
       (Program.Certificate.definitionNamesNodup certificate.input.programCertificate) ran)
     (returns_iff_forall_returnsAt.1 (EntryCheck.of_inputCheckAt checked).1
       Runtime.Interface.empty)

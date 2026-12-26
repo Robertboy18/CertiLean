@@ -12,12 +12,10 @@ import CertiLean.Tactic.Certify.Scalar.ArrayCall
 * `ByteArrayHeld`, `byteArrayHeld_agrees`, `byteArrayTie_keeps`: the byte array objects, which read
   their blocks by loads only; `byteArrayTie_initialSourceOf`, `byteArrayTie_initialSource`: the tie
   at a source state of statics none of which is a byte array, as the ground strings;
-  `byteArrayRep_holds_store_count`, `byteArrayTie_withReferences`, `byteArrayTie_increment`: a count
-  store keeps every byte array, so the tie survives a change of a count, an increment, and the pairs
-  of an increment or a non-final decrement with their count writes
-  (`byteArrayTie_keepsIncrementZero`, `byteArrayTie_keepsDecrement`), and an increment written in a
-  later memory (`byteArrayTie_keepsRetained`); `Global.GroundRepresents.byteArrayRep_holds`: a
-  ground byte array static is a byte array.
+  `byteArrayRep_holds_store_count`, `byteArrayTie_withReferences`: a count store keeps every byte
+  array, so the tie survives a change of a count, and an increment written in a later memory
+  (`byteArrayTie_keepsRetained`); `Global.GroundRepresents.byteArrayRep_holds`: a ground byte array
+  static is a byte array.
 * `byteArrayReadExternal_callRunAt`: **the external call step of a read of a byte array.** At
   every runtime that includes the contract `Contract.byteArrayReadEntry symbol resultType
   indexCount read`, every source call on a tied byte array object and on tagged indices below
@@ -163,37 +161,6 @@ theorem byteArrayTie_withReferences {ids : ProjectionHeaderClight.Identifiers}
       later :=
   scalar_withReferences .byte tie relation found effect
 
-/-- **The byte array tie survives an increment** (`lean_inc_ref_n`) of a heap object `o` at `a`:
-the count write `IncrementMemory` at the block of `a` keeps every byte array
-(`byteArrayRep_holds_store_count`) and every other block, and the increment keeps the payload of
-`o`. -/
-theorem byteArrayTie_increment {ids : ProjectionHeaderClight.Identifiers}
-    {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
-    {memory later : Memory.State} {a : CertiLean.Runtime.Address}
-    {o : CertiLean.Runtime.HeapObject} {n : USize}
-    (tie : PayloadTie ByteArrayHeld allocation state memory)
-    (relation : AllocationStateRelation ids reserved allocation state memory)
-    (found : state.heap a = some o)
-    (effect : RefCountRuntimeLayer.IncrementMemory memory (allocation.embedding a) n later) :
-    PayloadTie ByteArrayHeld allocation
-      (state.replaceObject a (o.withReferences (o.header.references.increment n.toNat)))
-      later := by
-  obtain ⟨_, -, stored | ⟨_, unchanged⟩⟩ := effect
-  · exact byteArrayTie_withReferences tie relation found (.inl ⟨_, stored⟩)
-  · exact byteArrayTie_withReferences tie relation found (.inr unchanged)
-
-/-- The byte array tie is an entry premise kept by the pair of a source increment by
-`n ≤ LEAN_RC_INC_MAX` and its target count write (`KeepsIncrementZero`): a checked increment of a
-tagged value changes nothing, and the increment of a heap object writes its count word or nothing
-(`byteArrayTie_withReferences`). -/
-theorem byteArrayTie_keepsIncrementZero : KeepsIncrementZero (PayloadTie ByteArrayHeld) :=
-  scalar_keepsIncrementZero .byte
-
-/-- The byte array tie is an entry premise kept by the pair of a non-final source decrement of a
-heap object and its target count write (`KeepsDecrement`, `byteArrayTie_withReferences`). -/
-theorem byteArrayTie_keepsDecrement : KeepsDecrement (PayloadTie ByteArrayHeld) :=
-  scalar_keepsDecrement .byte
-
 /-- **The byte array tie survives an increment written in a later memory.** At a source heap
 related to `memory`, the source increment of the object at `address` (`step`) keeps the tie from
 `memory` to every memory `laterMemory` reached by a memory `bodyMemory` that keeps the existing
@@ -270,14 +237,6 @@ theorem _root_.CertiLean.CompCert.V318.Concrete.Global.GroundRepresents.byteArra
     exact congrArg (some ∘ Value.int) (UInt32.toNat_inj.mp (by
       rw [UInt32.toNat_ofNat_of_lt' small, UInt8.toNat_toUInt32]))
 
-/-- The C values of source arguments that are the scalar objects of `indices` are the boxed words
-of `indices`. -/
-theorem argumentsRelation_tagged {allocation : BlockAllocation} :
-    ∀ {indices : List Nat} {targets : List Value},
-      allocation.ArgumentsRelation (indices.map CertiLean.Runtime.Value.tagged) targets →
-        targets = indices.map fun n => Value.long (taggedWord n)
-  := fun related => ScalarArrayCall.arguments .boxed related
-
 /-- **The external call step of a read of a byte array.** At every runtime that includes the
 contract `Contract.byteArrayReadEntry symbol resultType indexCount read` of a read `read` of a
 byte array (`ContractLayer.IncludesOf`; `Contract.byteArraySizeEntry` for `ByteArray.size`,
@@ -331,7 +290,7 @@ theorem byteArraySizeExternal_callRunAt {program : CheckedProgram} {runtime : Ru
     (small : size < Source.Model.bound) (typed : resultTyped (.tagged size)) :
     ExternalCallRunAt good program runtime projectionIds Contract.byteArraySizeEntry.external
       parameterTypes resultTyped [.heap a] state state (.tagged size) :=
-  ScalarArrayCall.size .byte "lean_byte_array_size" tied includes found payload small typed
+  ScalarArrayCall.size .byte .boxed "lean_byte_array_size" tied includes found payload small typed
 
 /-- **The external call step of `ByteArray.get`** (`lean_byte_array_fget`): on a tied byte array
 object and a tagged index below `2 ^ 63` at which the bytes hold `byte`, the call returns `byte`

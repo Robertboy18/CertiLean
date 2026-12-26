@@ -8,7 +8,7 @@ import CertiLean.Tactic.Certify.Table.Closing
 # Refinement for bodies that read binary64 arrays
 
 The check requires the actual declaration of each called symbol to have the
-right ABI. The proof extends the dispatcher by just the three reads. The payload
+right ABI. The proof extends the dispatcher by just the four reads. The payload
 invariant relates each eight-byte scalar array to the double loads at its block.
 -/
 
@@ -25,6 +25,7 @@ namespace CertiLean.Tactic.Certify.FloatCall
 /-- The contract read by a step of each operation. -/
 def entry : FloatOp → Contract.Entry
   | .size => Contract.floatArraySizeEntry
+  | .usize => Contract.scalarArraySizeEntry
   | .get => Contract.floatArrayFgetEntry
   | .uget => Contract.floatArrayUgetEntry
 
@@ -33,7 +34,7 @@ def entries := FloatOp.all.map entry
 
 /-- The C declaration of the selected operation. -/
 def callee (op : FloatOp) : Clight.Fundef :=
-  RuntimeHeaderClight.externalFundef LP64ClightContext.context (entry op).spec
+  (entry op).fundef
 
 /-- No definition may shadow a used external with another signature or body. -/
 def Externals (program : CheckedProgram) : Prop :=
@@ -47,11 +48,12 @@ def _root_.CertiLean.EndToEnd.ScalarTable.Tied (k : ScalarKind) (ghost : MpzGhos
     (s : CertiLean.Runtime.State) (m : Memory.State) : Prop :=
   MpzTied ghost entry alloc s m ∧ ByteArrayCall.PayloadTie (ScalarArrayCall.Held k) alloc s m
 
-/-- Every step of the table runs in the extended dispatcher, at every caller.
+/-- Every step of the table runs in the extended dispatcher, at every caller, when its C function is
+one of the definitions of `unit`, which pass the check. The program can have others.
 The generic scalar-array rule supplies the memory and value arguments. -/
-theorem callsRefineAt {ids : ProjectionHeaderClight.Identifiers} {program : CheckedProgram} {P : List (Decl .impure)}
-    {primitives : CertiLean.Runtime.Primitives}
-    (nodup : (program.input.definitions.map Prod.fst).Nodup) (externals : Externals program)
+theorem callsRefineAt {ids : ProjectionHeaderClight.Identifiers} {unit program : CheckedProgram}
+    {P : List (Decl .impure)} {primitives : CertiLean.Runtime.Primitives}
+    (nodup : (unit.input.definitions.map Prod.fst).Nodup) (externals : Externals unit)
     (ghost : MpzGhost) {runtime : Runtime.Interface}
     (available : ContractLayer.IncludesOf entries runtime ghost) :
     ∀ {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop},
@@ -61,7 +63,8 @@ theorem callsRefineAt {ids : ProjectionHeaderClight.Identifiers} {program : Chec
         Source.closedCall (rt := CertiLean.Runtime.model primitives) P
           (primitives.withTable FloatOp.table).call Source.Model.enter Source.Model.leave
           name args s t v) →
-      TableCallsRefineAt FloatOp.table good program runtime ids P primitives context caller R := by
+      TableCallsRefineAt FloatOp.table good program runtime ids P primitives context caller R
+        (definitions := unit.input.definitions) := by
   intro good tied context caller R closed
   refine TableCallsRefineAt.of_runs (T := FloatOp.table) (q := primitives)
     callee (fun op => (entry op).spec.arguments) (fun _ => ⟨_, _, rfl⟩)
@@ -73,8 +76,12 @@ theorem callsRefineAt {ids : ProjectionHeaderClight.Identifiers} {program : Chec
   cases op with
   | size =>
     obtain ⟨_, _, _, _, _, rfl, found, payload, small, rfl, rfl⟩ := step
-    exact (ScalarArrayCall.size (good := good) .float "lean_float_array_size" tied
+    exact (ScalarArrayCall.size (good := good) .float .boxed "lean_float_array_size" tied
       included found payload small typed).fundefCallRunAt _ _
+  | usize =>
+    obtain ⟨_, _, _, _, _, rfl, found, payload, small, rfl, rfl⟩ := step
+    exact (ScalarArrayCall.size (good := good) .float .word "lean_sarray_size" tied
+      (ScalarArrayCall.includes_size .float included) found payload small typed).fundefCallRunAt _ _
   | get | uget =>
     obtain ⟨_, _, _, _, _, i, _, bits, rfl, found, payload, small, got, rfl, rfl⟩ := step
     exact (ScalarArrayCall.get (good := good) .float _ _ ScalarClight.float64Type (i := i) (x := bits)
@@ -96,7 +103,7 @@ namespace CertiLean.EndToEnd
 
 open CertiLean.Tactic.Certify
 
-/-- The dispatcher with the three binary64 array reads enabled. -/
+/-- The dispatcher with the four binary64 array reads enabled. -/
 abbrev floatCallRuntime (program : CheckedProgram) (ghost : MpzGhost) : Runtime.Interface :=
   tableRuntime FloatCall.entries program ghost
 

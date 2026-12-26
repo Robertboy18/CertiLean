@@ -59,18 +59,26 @@ open CertiLean.Runtime (SourceType)
 open CertiLean.CompCert.V318.Concrete.Runtime (bigArgumentsTyped bigArgumentsTypedAt)
 
 /-- The objects of a heap under `ReleasedObjects`, in the words of the documentation of the claims
-and of the reports. -/
+and of the reports. Counted means here that the count is a number (`RefCount.count?`). The heap may
+hold objects of every kind and count, so the text also says of which runs a claim with this premise
+says nothing. -/
 def releasedKindsText : String :=
-  "every object is uncounted, stuck, or a single-threaded constructor object, closure, big number, \
-    string, scalar array, object array, thunk or reference, the last three with their children at \
-    their blocks and an object array in a block of the size computed from its capacity"
+  "every counted object array, thunk and reference has its header and its children at its block, an \
+    object array of fewer than 2^64 elements in a block of the size computed from its capacity, and \
+    every counted closure has fewer than 2^16 fixed arguments; the source model has no last release of \
+    a task, a promise or an event-loop handle, so the claim says nothing about a run that makes one, \
+    and it is about one thread, so it says nothing about a run in which another thread changes a count \
+    that this one changes"
 
-/-- The strings and scalar arrays of a heap under `PayloadHeaders`, in the same words: at its block
-each has the header that its release reads (`SpecialHeader`), with the capacity word from which the C
-computes the size that it frees. -/
+/-- The strings, scalar arrays, files and locks of a heap under `PayloadHeaders`, in the same words: at
+its block each has the header that its release reads (`SpecialHeader`), with the capacity word from
+which the C computes the size that it frees, or the class whose finalizer the C calls. Counted means
+here that the object is not persistent, so a stuck one is counted too. The class is some plain class,
+not necessarily the one of the source object (`RefCountRuntimeLayer.SizedBlock`). -/
 def scalarHeadersText : String :=
   "every counted string and scalar array has its header at its block, its capacity can be read, and \
-    the block has the size computed from it"
+    the block has the size computed from it; every counted file or lock has its header and its class \
+    at its block"
 
 /-- A heap under `ReleasedTie`, in the same words. -/
 def releasedTieText : String :=
@@ -374,8 +382,7 @@ def addReached (hooks : Module.Hooks) (refinesName reachedName : Name) (type : E
               "`CountsReady 0` and the read tie `ArrayCall.ReadTie` (with the string and thunk \
                 ties when `ArrayCall.StringsDefined program`) at the entry"
             else if reached == ``CountedReachedRuns.of_released then
-              s!"`CountsReady 0`, the tie `ReleasedTie` at the entry ({releasedTieText}, so no \
-                multi-threaded count and no counted task, promise or external object) and, at \
+              s!"`CountsReady 0`, the tie `ReleasedTie` at the entry ({releasedTieText}) and, at \
                 `arrays = true`, the read tie `ArrayCall.ReadTie`"
             else "`CountsReady 0` at the entry"
           let (value, reachedType) :=

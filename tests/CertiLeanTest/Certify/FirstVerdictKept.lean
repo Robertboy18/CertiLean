@@ -13,7 +13,7 @@ import Std.Time.Date.Unit.Month
 `Std.Time.Month.Quarter.ofMonth` has the claim at a reached memory (`refines_reached`) from its first
 decision, at the inline-closure header, and takes the claim from its cells stored
 (`refines_initial_cells`) from the second decision, without that header (NestedCells.lean). At
-10000 heartbeats only the first decision fits. Its claim must refer to its own program,
+5000 heartbeats only the first decision fits. Its claim must refer to its own program,
 with no constants left over from the second decision.
 -/
 
@@ -22,7 +22,7 @@ namespace CertiLean.Tactic.FirstVerdictKeptTests
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 set_option Elab.async false in
-set_option maxHeartbeats 10000 in
+set_option maxHeartbeats 5000 in
 certilean Std.Time.Month.Quarter.ofMonth
 
 open Lean Elab in

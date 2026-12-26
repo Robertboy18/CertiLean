@@ -448,7 +448,7 @@ def add (hooks : Module.Hooks) (context : Module.Context) (recording : Recording
     unless (← whnfD kept[6]!).isAppOf ``List.nil do return none
     let some (cells, scale) ← nestedClosure? recording context.evaluation reads | return none
     return some (kept, cells, scale)
-  let some (some (kept, cells, scale)) ← ContractCells.bounded context.f reading (whole := true)
+  let some (some (kept, cells, scale)) ← ContractCells.bounded cellsName reading (whole := true)
     | return #[]
   let (leaves, nested) := cells.partition (·.reads.isEmpty)
   let attempt : TermElabM Nat := do
@@ -488,7 +488,7 @@ def add (hooks : Module.Hooks) (context : Module.Context) (recording : Recording
     let (type, value) ← claimProof ``CountedNestedCellRuns arguments inputE closureE elements cells
       proofs initialProof
     hooks.addTheorem cellsName type value (doc ns context.f reachedName (ns ++ `cells))
-  let some beats ← ContractCells.bounded context.f attempt scale | return #[]
+  let some beats ← ContractCells.bounded cellsName attempt scale | return #[]
   return #[(cellsName, beats)]
 
 /-- The docstring of the claim `OnceNestedCellRuns` of the declaration `f` under `ns` (`addOnce`), at
@@ -544,7 +544,7 @@ def addOnce (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
     let some (cells, scale) ← nestedClosure? recording context.evaluation reads | return none
     return some ((function, declaration, code), cells, scale)
   let some (some ((function, declaration, code), cells, scale)) ←
-      ContractCells.bounded context.f reading (whole := true)
+      ContractCells.bounded cellsName reading (whole := true)
     | return #[]
   let (leaves, nested) := cells.partition (·.reads.isEmpty)
   let attempt : TermElabM Nat := do
@@ -600,7 +600,7 @@ def addOnce (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
     let (type, value) ← claimProof ``OnceNestedCellRuns arguments inputE closureE elements cells
       proofs initialProof
     hooks.addTheorem cellsName type value (onceDoc ns context.f refinesName (ns ++ `cells))
-  let some beats ← ContractCells.bounded context.f attempt scale | return #[]
+  let some beats ← ContractCells.bounded cellsName attempt scale | return #[]
   return #[(cellsName, beats)]
 
 /-- The claim with no premise of the once route for the declaration of `context.f`: that of

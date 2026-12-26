@@ -25,11 +25,11 @@ store or a pop gives up may be any object. It gives that of the three operations
   are writes in place.
 * `ArrayLaws.callee_callRunAt`: **the call step of the six operations**, at every runtime that
   includes their contracts (`Contract.arrayWriteEntries`). The write in place of each operation is a
-  lemma of `ArrayWriteLaws` (ArrayWriteCall.lean).
+  lemma of `ArrayWriteLaws` (Array/WriteCall.lean).
 * `ArrayLaws.newCallee_callRunAt`: **the call step of the operations that make an array**, from
-  `NewArrayLaws.empty` and `NewArrayLaws.replicate` (ArrayNewCall.lean).
+  `NewArrayLaws.empty` and `NewArrayLaws.replicate` (Array/NewCall.lean).
 * `StringLaws.callee_callRunAt`: **the call step of the operations that make a string**, from
-  `StringLaws.extract` (StringNewCall.lean), at every tie with the laws of strings.
+  `StringLaws.extract` (String/NewCall.lean), at every tie with the laws of strings.
 
 All results hold for every program, world, state, memory and tie with the laws of arrays
 (`ArrayLaws`) at which the runtime releases every object (`ReleasesObjects`).

@@ -50,8 +50,8 @@ in `Simulation/Contract/Counted.lean`.
   ghost tie; with the flag `closures` the release cascade may reach closures, whose blocks `good`
   relates to the source closures, and `CountedDropReady.closures_true` lifts every drop to it;
 * `CountedDropFrees`: the weaker premise that the steps of the route take
-  (`CountedDropReady.frees`): a single-threaded object of count 1 asks only that its release reach
-  objects of kinds that the deletion loop frees (`ReleaseKindsAt`), with no bound on their counts;
+  (`CountedDropReady.frees`): an object of a final count asks only that its release free objects of
+  the kinds of the deletion loop (`ReleaseKindsAt`), with no bound on their counts;
   `CountedDropSites` is `CountedSites` with it at the decrements (`CountedSites.frees`);
 * `CountedRun`: what the steps ask of the program, the tie, the calls and the reads, beside the
   certificate of the node. `CountedRun.letStep`, `CountedRun.incStep` and `CountedRun.decStep` are the
@@ -489,8 +489,8 @@ theorem CountedDropReady.closures_true {projectionIds : ProjectionHeaderClight.I
 weaker than `CountedDropReady` (`CountedDropReady.frees`) and enough for every step of the route:
 `good` is kept by count writes (`KeepsDecrement`) and releases (`KeepsRelease`); at every state of
 `invariant` and `good` the local is `DecrementFreesAt` (at a final count: a constructor whose fields
-stay alive, a single-threaded object of count 1 whose release reaches only objects of kinds that the
-deletion loop frees, `ReleaseKindsAt`, or a big number with its header), with no bound on the counts
+stay alive, an object whose release frees only objects of the kinds of the deletion loop,
+`ReleaseKindsAt`, or a big number with its header), with no bound on the counts
 of the objects that the release reaches; every decrement of the value of `objectId` from a state of
 `invariant` ends in a state of `after` (`invariant` by default). With `closures` (default `false`)
 the release may reach closures, whose blocks `good` relates to the source closures
@@ -755,8 +755,9 @@ code at that node and the fact of its continuation (every `CountedSuffix` of `co
 is a `CountedLetSite`; a nonpersistent increment steps from its fact to the fact of its
 continuation; the facts of a persistent increment and of a `cases` block are facts of their
 continuation and arms; at `drops = true` a nonpersistent decrement is `CountedDropReady` from its
-fact to the fact of its continuation, with the flag `closures` of its release cascade. With `scalars` enabled the cascade
-may also release strings and scalar arrays. The body proof takes their headers from `good`.
+fact to the fact of its continuation, with the flag `closures` of its release cascade. With
+`scalars` enabled the cascade may also release strings, scalar arrays, files and locks. The body
+proof takes their headers from `good`.
 -/
 structure CountedSites (projectionIds : ProjectionHeaderClight.Identifiers)
     (good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop)
@@ -974,7 +975,8 @@ theorem notTail_of_read {context : Direct.Context} {declaration : LetDecl .impur
 /-- `CallResultType.of_checkExtern_withArrayCalls` over the primitives with the calls of all tables:
 a name that `CallResultType.checkExtern` accepts is the name of no operation of a table, so its
 closed calls are those over `primitives`. -/
-theorem CallResultType.of_checkExtern_withTables {P : List (Decl .impure)}
+theorem CallResultType.of_checkExtern_withTables {gives : Source.Model.ForeignAnswers}
+    {P : List (Decl .impure)}
     {primitives : CertiLean.Runtime.Primitives} {name : Name} {type : Expr}
     {arguments : List CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
     {result : CertiLean.Runtime.Value}
@@ -984,8 +986,9 @@ theorem CallResultType.of_checkExtern_withTables {P : List (Decl .impure)}
         primitives.call name arguments state finalState result →
           Source.Model.Prim name arguments state finalState result)
     (call :
-      Source.closedCall (rt := CertiLean.Runtime.model primitives) P primitives.withTables.call
-        Source.Model.enter Source.Model.leave name arguments state finalState result) :
+      Source.closedCall (rt := CertiLean.Runtime.model primitives) P
+        (primitives.withTables gives).call Source.Model.enter Source.Model.leave name arguments
+        state finalState result) :
     GeneratedValueType result type := by
   have other {candidate : Name} (absent : CallResultType.externType? candidate = none) :
       candidate ≠ name := by
@@ -1019,7 +1022,7 @@ theorem CountedLetSite.letCall {primitives : CertiLean.Runtime.Primitives}
 `callee` of a program with the certificate `certified`: the program and context of the callee, the
 tie `good` with the laws of the steps (`TieKeeps`, `KeepsIncrementZero`, `KeepsPreserveTarget`), and
 the runs of the calls of `R`, the closed calls over `primitives` with the calls of all tables
-(`Primitives.withTables`). Every call of
+(`Primitives.withTables`), where the foreign calls have the answers `gives`. Every call of
 `functions` refines under `WithCounts 0 good` and the frame condition `within` (`refined`,
 `entries`), and so do the calls of the tables (`arrays`, `nats`, `exacts`, `runtimeCalls`); `rows` types
 the calls of the names outside `P`; the static values of `pointers` and the once cells `cells` hold
@@ -1028,7 +1031,7 @@ every callee and outlives the memory changes of the caller. None of these mentio
 `CountedRun` serves every node of the body, and its steps (`letStep`, `incStep`, `decStep`) hold
 before every Clight tail, at every lexical root and for every result relation.
 -/
-structure CountedRun
+structure CountedRun (gives : Source.Model.ForeignAnswers)
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1063,8 +1066,9 @@ structure CountedRun
   baseContext_eq : callee.baseContext = resolved.context runtimeBoundary
   closed :
     ∀ name arguments state finalState result, R name arguments state finalState result →
-      Source.closedCall (rt := CertiLean.Runtime.model primitives) P primitives.withTables.call
-        Source.Model.enter Source.Model.leave name arguments state finalState result
+      Source.closedCall (rt := CertiLean.Runtime.model primitives) P
+        (primitives.withTables gives).call Source.Model.enter Source.Model.leave name arguments
+        state finalState result
   keeps : TieSteps projectionIds good
   keepsIncrement : KeepsIncrementZero good
   keepsPreserve : KeepsPreserveTarget good
@@ -1084,8 +1088,8 @@ structure CountedRun
       projectionIds P primitives callee.directContext callee.lowered.function R
   runtimeCalls :
     ∀ kind : Source.Model.CallFamily,
-      TableCallsRefineAt kind.table (WithCounts 0 good) program runtime projectionIds P primitives
-        callee.directContext callee.lowered.function R (checkedParameters excluded kind)
+      TableCallsRefineAt (kind.table gives) (WithCounts 0 good) program runtime projectionIds P
+        primitives callee.directContext callee.lowered.function R (checkedParameters excluded kind)
   rows :
     ∀ ⦃name arguments state finalState result⦄ ⦃function : Clight.Function⦄,
       functions name = some function → (∀ d ∈ P, d.name ≠ name) →
@@ -1144,6 +1148,7 @@ structure CountedRun
 namespace CountedRun
 
 variable
+    {gives : Source.Model.ForeignAnswers}
     {moduleName : Name}
     {declarationNames : Array Name}
     {output : String}
@@ -1175,8 +1180,8 @@ variable
     {rootAllocation : BlockAllocation}
     {staticValue cellValue : Name → SourceValue} {excluded : List Name}
     (run :
-      CountedRun certified program runtime projectionIds P primitives functions callee R good pre
-        within pointers cells checked reserved rootMemory returnType targetLocals rootAllocation
+      CountedRun gives certified program runtime projectionIds P primitives functions callee R good
+        pre within pointers cells checked reserved rootMemory returnType targetLocals rootAllocation
         staticValue cellValue excluded)
 
 include run
@@ -1278,6 +1283,62 @@ theorem callStep {declaration : LetDecl .impure} {next : Code .impure}
         fun _ _ _ _ _ _ tied => tied.1)).change_entryPremise
       fun _ _ _ premises extension preserved tied =>
         ⟨tied, run.withinEntry premises extension preserved⟩) valid avoids below unreserved located
+
+/-- An ordinary call of a function of the module, from the arguments at its parameters that are not
+void. The function may be the caller itself. -/
+theorem memberStep {declaration : LetDecl .impure} {next : Code .impure}
+    (call : OrdinaryCallLet program callee.directContext callee.lowered.function declaration)
+    {function : Clight.Function} (found : functions call.name = some function)
+    (internal : call.fundef = .internal function)
+    (notTail : Direct.isTailCall callee.directContext (.let declaration next) = false)
+    (parameterTypes :
+      CallParameterTypes.checkModule callee.directContext P call.name call.arguments.toList = true)
+    (variables :
+      ∀ argument ∈ nonvoidEntries call.parameters call.arguments.toList, argument ≠ .erased)
+    (declared : ∃ d ∈ P, d.name = call.name)
+    (mask :
+      ∀ d ∈ P, d.name = call.name →
+        d.params.toList.map (fun parameter => parameter.type.isVoid) =
+          call.parameters.map fun parameter => parameter.type.isVoid)
+    (resultType : CallResultType.checkModule P call.name declaration.type = true)
+    (checkedValue : ContractLine.checkValue excluded checked declaration.value = true)
+    (site : CountedLetCall { primitives with call := R } pre here there declaration)
+    (nextRecursive :
+      LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) there program runtime
+        { primitives with call := R } projectionIds callee.directContext callee.lowered
+        functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+        sourceResult resultRelation next clightTail root [WithCounts 0 good]) :
+    LocatedRecursiveWith (some ⟨reserved, rootMemory, returnType⟩) here program runtime
+      { primitives with call := R } projectionIds callee.directContext callee.lowered
+      functionContinuation executionContinuation targetLocals rootAllocation sourceJoins
+      sourceResult resultRelation (.let declaration next) clightTail root [WithCounts 0 good] := by
+  have outside : ∀ c ∈ checked, c.name ≠ call.name := fun c member named => by
+    have value := checkedValue
+    rw [call.value_eq] at value
+    have hit : (checked.any fun d => d.name == call.name) = true :=
+      List.any_eq_true.mpr ⟨c, member, by simp [named]⟩
+    simp [ContractLine.checkValue, hit] at value
+  exact
+    (LocatedRecursiveWith.ordinaryCallLetStepOn
+      (precondition := fun name arguments state =>
+        pre name arguments state ∧ ∀ c ∈ checked, c.name ≠ name)
+      (good := fun allocation state memory =>
+        WithCounts 0 good allocation state memory ∧ within allocation state memory)
+      (primitives := { primitives with call := R })
+      (fun _ _ _ _ _ relation _ _ extension _ preserved tied =>
+        ⟨run.keeps.preserveCounts tied.1 relation.runtime extension preserved,
+          run.withinExisting extension preserved tied.2⟩)
+      (fun _ _ _ _ _ _ _ outcome _ _ tied =>
+        ⟨run.keeps.writeCounts tied.1 outcome.finalRelation outcome.destinationLookup
+            outcome.assignment,
+          run.withinAssign outcome.destinationLookup outcome.assignment tied.2⟩)
+      run.entries call found internal notTail parameterTypes variables declared mask resultType
+      (fun _ _ holds evaluated => ⟨site.2 _ _ call.value_eq holds evaluated, outside⟩)
+      site.1
+      (nextRecursive.change_entryPremise
+        fun _ _ _ _ _ _ tied => tied.1)).change_entryPremise
+      fun _ _ _ premises extension preserved tied =>
+        ⟨tied, run.withinEntry premises extension preserved⟩
 
 /--
 **One `let` of the counted route, before any code.** A certificate of the `let` before some code
@@ -1543,7 +1604,8 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
           (fun _ _ _ _ _ relation _ _ extension _ preserved tied =>
             run.keeps.preserveCounts tied relation.runtime extension preserved)
           call.toPresentLetTarget
-          (fun _ _ _ _ _ => run.arrays call op named symbol outside stuck dropped _ _ _ _)
+          (fun _ _ _ _ _ => run.arrays call op named symbol outside stuck dropped
+            call.member _ _ _ _)
           notTail (fun d member same => absurd same (outside d member))
           (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
             variables)
@@ -1569,34 +1631,9 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
           run.keeps.writeCounts tied relation execution.destinationLookup execution.assignment)
         nextRecursive
   | ordinaryMemberCall call found internal _ parameterTypes variables declared mask
-      resultType caller other _ =>
-      have outside : ∀ c ∈ checked, c.name ≠ call.name := fun c member named => by
-        have value := checkedValue
-        rw [call.value_eq] at value
-        have hit : (checked.any fun d => d.name == call.name) = true :=
-          List.any_eq_true.mpr ⟨c, member, by simp [named]⟩
-        simp [ContractLine.checkValue, hit] at value
-      exact
-        (LocatedRecursiveWith.ordinaryCallLetStepOn
-          (precondition := fun name arguments state =>
-            pre name arguments state ∧ ∀ c ∈ checked, c.name ≠ name)
-          (good := fun allocation state memory =>
-            WithCounts 0 good allocation state memory ∧ within allocation state memory)
-          (primitives := { primitives with call := R })
-          (fun _ _ _ _ _ relation _ _ extension _ preserved tied =>
-            ⟨run.keeps.preserveCounts tied.1 relation.runtime extension preserved,
-              run.withinExisting extension preserved tied.2⟩)
-          (fun _ _ _ _ _ _ _ outcome _ _ tied =>
-            ⟨run.keeps.writeCounts tied.1 outcome.finalRelation outcome.destinationLookup
-                outcome.assignment,
-              run.withinAssign outcome.destinationLookup outcome.assignment tied.2⟩)
-          run.entries call found internal notTail parameterTypes variables declared mask resultType
-          (fun _ _ holds evaluated => ⟨site.2 _ _ call.value_eq holds evaluated, outside⟩)
-          site.1
-          (nextRecursive.change_entryPremise
-            fun _ _ _ _ _ _ tied => tied.1)).change_entryPremise
-          fun _ _ _ premises extension preserved tied =>
-            ⟨tied, run.withinEntry premises extension preserved⟩
+      resultType _ _ _ =>
+      exact run.memberStep call found internal notTail parameterTypes variables declared mask
+        resultType checkedValue site nextRecursive
   | natCall op call named symbol _ outside stuck present variables resultTyped _ =>
       exact
         LocatedRecursiveWith.presentCallLetStep_of_lowering
@@ -1605,7 +1642,8 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
           (fun _ _ _ _ _ relation _ _ extension _ preserved tied =>
             run.keeps.preserveCounts tied relation.runtime extension preserved)
           call.toPresentLetTarget
-          (fun _ _ _ _ _ => run.nats call op named symbol outside stuck present _ _ _ _)
+          (fun _ _ _ _ _ => run.nats call op named symbol outside stuck present
+            call.member _ _ _ _)
           notTail (fun d member same => absurd same (outside d member))
           (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
             variables)
@@ -1651,7 +1689,8 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
           (fun _ _ _ _ _ relation _ _ extension _ preserved tied =>
             run.keeps.preserveCounts tied relation.runtime extension preserved)
           call.toPresentLetTarget
-          (fun _ _ _ _ _ => run.exacts call op named symbol outside stuck dropped _ _ _ _)
+          (fun _ _ _ _ _ => run.exacts call op named symbol outside stuck dropped
+            call.member _ _ _ _)
           notTail (fun d member same => absurd same (outside d member))
           (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
             variables)
@@ -1668,7 +1707,7 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
   | runtimeCall row call named symbol _ outside stuck dropped variables resultTyped _ =>
       -- The validator checked this application, independently of unrelated declarations
       -- in the same C translation unit.
-      have admitted : row.kind.table.name row.op ∉ excluded := by
+      have admitted : row.kind.name row.op ∉ excluded := by
         rw [← named]
         rw [call.value_eq] at checkedValue
         exact fun h => by simp [ContractLine.checkValue, h] at checkedValue
@@ -1681,14 +1720,14 @@ theorem letStep {declaration : LetDecl .impure} {rest next : Code .impure}
           call.toPresentLetTarget
           (fun _ _ _ _ _ =>
             run.runtimeCalls row.kind call row.op named symbol outside stuck ⟨dropped, admitted⟩
-              _ _ _ _)
+              call.member _ _ _ _)
           notTail (fun d member same => absurd same (outside d member))
           (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
             variables)
           (fun destination _ _ _ emission _ lowering fresh =>
             call.callLowering destination emission lowering fresh)
           (fun _ _ _ _ called _ =>
-            resultTyped _ _ _ _
+            resultTyped _ _ _ _ _
               (row.step_of_withTables named stuck
                 (Source.prim_of_closedCall_outside outside (run.closed _ _ _ _ _ called))))
           (fun _ _ _ _ _ _ _ outcome _ _ _ tied =>

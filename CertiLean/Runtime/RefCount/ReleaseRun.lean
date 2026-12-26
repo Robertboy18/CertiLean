@@ -49,7 +49,10 @@ theorem Payload.Cascades.children_objects {closures bigs scalars arrays thunks :
     allObjectValues children := by
   obtain ⟨_, shape⟩ := valid
   rcases cascades with ⟨_, _, _, payload⟩ | ⟨_, _, _, _, payload, _⟩ | ⟨_, _, payload⟩ |
-      ⟨_, _, ⟨_, _, _, _, _, payload⟩ | ⟨_, _, _, _, _, payload⟩⟩ | ⟨elements, found, _⟩
+      ⟨_, _, scalar⟩ | ⟨elements, found, _⟩
+  case inr.inr.inr.inl =>
+    cases scalar.children.symm.trans released
+    exact fun _ member => absurd member List.not_mem_nil
   case inr.inr.inr.inr =>
     cases (Payload.elements?_spec found).1.symm.trans released
     replace found := Payload.elements?_true found
@@ -69,7 +72,9 @@ theorem Payload.Cascades.children_objects {closures bigs scalars arrays thunks :
     | ref =>
         rw [payload] at shape found
         cases found
-        exact fun _ member => List.mem_singleton.mp member ▸ shape.2.2
+        intro child member
+        obtain rfl := Option.mem_toList.mp member
+        exact shape.2.2
     | _ =>
         rw [payload] at found
         cases found

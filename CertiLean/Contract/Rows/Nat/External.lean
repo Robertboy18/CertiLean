@@ -13,13 +13,13 @@ import CertiLean.Contract.Rows.Nat.ArithRun
 # The external calls of the exported `Nat` runtime functions, under their contracts
 
 `lean_nat_pow`, `lean_nat_gcd`, `lean_nat_log2` and `lean_nat_powmod` (lean.h:1879-1883) are
-exported runtime functions, and `lean_nat_shiftl` (lean.h:1891-1908) is a `static inline` wrapper
+exported runtime functions, `lean_nat_shiftl` (lean.h:1891-1908) is a `static inline` wrapper
 of `lean.h` that calls the exported runtime function `lean_nat_big_shiftl` (lean.h:1877) unless the
-result is a tagged number. None of them is a header row: the checked program declares each as an
-`EF_external` declaration, called on every tuple of arguments, so the contract of
-`lean_nat_shiftl` covers the whole wrapper. Their contracts are the entries
-`Contract.NatCall.family.entry op` of one family over
-the table `Source.Model.NatCallOp`.
+result is a tagged number, and `lean_nat_pred` (lean.h:3792-3794) is a `static inline` function of
+`lean.h` that calls `lean_nat_sub` with the tagged `1`. None of them is a header row: the checked
+program declares each as an `EF_external` declaration, called on every tuple of arguments, so the
+contracts of `lean_nat_shiftl` and `lean_nat_pred` cover their whole bodies. Their contracts are the
+entries `Contract.NatCall.family.entry op` of one family over the table `Source.Model.NatCallOp`.
 
 * `natOf_of_natReps`: the tie reads values related to representations of numbers as those numbers,
   pointwise.
@@ -31,8 +31,6 @@ the table `Source.Model.NatCallOp`.
   of a member whose call is one of its domain at the number `n` and builds its result refines the
   literal evaluation of `n` under every invariant of the calls of the table. One proof for both
   families below.
-* `callRunAt`: its instance at the slow paths of `Contract.NatArith.family` other than `mod`, on
-  the pairs that are not two tagged words, under the MPZ tie.
 * `step_callRunAt`: **every source step of the table has the external call of its contract.**
   At every runtime that includes the contracts of the family at a ghost of the route
   (`MpzGhost.Route`), a step of `op` (`Source.Model.NatCallOp.Step`) has the external call of the
@@ -40,11 +38,11 @@ the table `Source.Model.NatCallOp`.
   contract returns the tagged word below `2 ^ 63` and one fresh MPZ object from `2 ^ 63` on
   (`Contract.NatArith.Builds`); `NatArithRun.literalReturn` relates either to the source result
   (`callRunAt_of_domain`). One proof for every operation of the table.
-* `natCallsRefineAtWith`: in every program that defines the C name of each operation of the table
+* `natCallsRefineAt`: in every program that defines the C name of each operation of the table
   as an `EF_external` declaration of its contract, the calls of the table refine under every
   invariant of the calls of the table (`NatCallsRefineAt`) at every call relation within the closed
-  calls over the primitives with the `Nat` calls. `natCallsRefineAt` is its instance at the MPZ
-  tie.
+  calls over the primitives with the `Nat` calls. At `CallInvariant.mpzTied` this is the
+  refinement under the MPZ tie.
 -/
 
 namespace CertiLean.Tactic.Header.NatExternal
@@ -180,41 +178,6 @@ theorem callRunAt_of_domain {S : Type} {family : Contract.Family S Nat}
   exact ⟨_, resultValue, finalMemory, finalAllocation, external, rest⟩
 
 /--
-**The external call of a slow path refines the literal evaluation of its number.** Let `op` be an
-operation of `Contract.NatArith` other than `mod` (whose runtime function may retain its argument),
-let the runtime include the contracts of `Contract.NatArith.family` at a ghost `ghost` of the route
-at `entry`, let `va` and `vb` represent `a` and `b` at `state` (`NatRep`), let the runtime function
-return on `a` and `b` (`op.Guard a b`) and let no pair of values related to `va` and `vb` be two
-tagged words (`called`: `lean.h` calls the slow path on no other pair). Then the literal evaluation
-of `op.apply a b` has an `ExternalCallRunAt (MpzTied ghost entry)` of the external of the contract
-of the slow path of `op`, at every list of parameter types: `callRunAt_of_domain` at the MPZ tie
-(`CallInvariant.mpzTied`).
--/
-theorem callRunAt {op : Contract.NatArith} (built : op ≠ .mod)
-    {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
-    {entry : BlockAllocation} [ghost.Route entry]
-    (includes : ContractLayer.IncludesOf Contract.NatArith.family.entries runtime ghost)
-    {parameterTypes : List Clight.CType} {resultTyped : CertiLean.Runtime.Value → Prop}
-    {va vb result : CertiLean.Runtime.Value} {state finalState : CertiLean.Runtime.State}
-    {a b : Nat} (ha : Source.Model.NatRep state a va) (hb : Source.Model.NatRep state b vb)
-    (called : ∀ ⦃allocation : BlockAllocation⦄ ⦃x y : Value⦄, allocation.ValueRelation va x →
-      allocation.ValueRelation vb y → ¬ (Contract.IsTaggedWord x ∧ Contract.IsTaggedWord y))
-    (guard : op.Guard a b)
-    (evaluation : CertiLean.Runtime.LiteralEvaluation CertiLean.RuntimeLimits.lean64
-      (.nat (op.apply a b)) state finalState result)
-    (typed : resultTyped result) :
-    ExternalCallRunAt (MpzTied ghost entry) program runtime projectionIds
-      (Contract.NatArith.family.entry (.big op)).external parameterTypes resultTyped [va, vb]
-      state finalState result :=
-  callRunAt_of_domain rfl CallInvariant.mpzTied includes (fun _ _ _ ties related => by
-      obtain _ | ⟨relatedX, _ | ⟨relatedY, _ | _⟩⟩ := related
-      refine ⟨⟨_, _, a, b, rfl, called relatedX relatedY, MpzGhost.natOf_of_natRep ties ha relatedX,
-        MpzGhost.natOf_of_natRep ties hb relatedY, guard, rfl⟩, ?_⟩
-      cases op <;> first | rfl | exact absurd rfl built)
-    evaluation typed
-
-/--
 **Every source step of the table of the exported `Nat` functions has the external call of its
 contract.** Let the runtime include the contracts of `Contract.NatCall.family` at a ghost `ghost`
 of the route at `entry`, let `good` be an invariant of the calls of the table there
@@ -245,12 +208,13 @@ theorem step_callRunAt (op : Source.Model.NatCallOp) {program : CheckedProgram}
     evaluation typed
 
 /-- **The calls of the exported `Nat` runtime functions refine under every invariant of the calls
-of the table, over every call relation with the `Nat` calls.** In every program whose definition
+of the table, over every call relation with the `Nat` calls.** When the definition of `definitions`
 at the identifier of the C name `op.symbol` of an operation `op` of the table is an `EF_external`
 declaration of the contract
 `Contract.NatCall.family.entry op` (`defines`, at any parameter types, result type and calling
 convention), at every runtime that includes the contracts of the family at a ghost of the route,
-the calls of the table refine under every invariant `good` of the calls of the table
+the calls of the table whose C function is one of `definitions` refine in every program, under every
+invariant `good` of the calls of the table
 (`CallInvariant`, `NatCallsRefineAt`) at every call relation `R` within the closed calls of `P`
 over `q` with the `Nat` calls, where `q` has no call of the name of an operation that `primitives`
 has no call of (`lift`): a call of `op` at a name that no declaration of `P` has and
@@ -258,7 +222,8 @@ that has no call in `primitives` is a step of `op` (`Source.Model.CallTable.step
 which keeps the locals (`Source.Model.NatCallOp.Step.reads`) and has the external call of the
 contract (`step_callRunAt`), a call run of the declaration (`ExternalCallRunAt.fundefCallRunAt`)
 on every argument, since the callee drops none (`presentEntries_of_present`). -/
-theorem natCallsRefineAtOver {program : CheckedProgram} {runtime : Runtime.Interface}
+theorem natCallsRefineAtOver {program : CheckedProgram}
+    {definitions : List (Clight.Ident × Clight.GlobDef)} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {entry : BlockAllocation} [ghost.Route entry]
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
@@ -270,7 +235,7 @@ theorem natCallsRefineAtOver {program : CheckedProgram} {runtime : Runtime.Inter
     (defines :
       ∀ (op : Source.Model.NatCallOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier op.symbol = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions →
+          (identifier, .function fundef) ∈ definitions →
             ∃ parameterTypes resultType convention,
               fundef = .external (Contract.NatCall.family.entry op).external
                 parameterTypes resultType convention)
@@ -284,8 +249,8 @@ theorem natCallsRefineAtOver {program : CheckedProgram} {runtime : Runtime.Inter
           q.withNatCalls.call Source.Model.enter Source.Model.leave name arguments
           state finalState result) :
     NatCallsRefineAt good program runtime projectionIds P primitives
-      directContext caller R := by
-  intro _ call op named symbol outside stuck present values state finalState result typed
+      directContext caller R definitions := by
+  intro _ call op named symbol outside stuck present member values state finalState result typed
   have symbol : call.cName = op.symbol := symbol
   have named' : call.name = op.name := named
   have step : op.Step values state finalState result :=
@@ -295,21 +260,22 @@ theorem natCallsRefineAtOver {program : CheckedProgram} {runtime : Runtime.Inter
         lift op vs s s' r (fun prim => stuck vs s s' r (named' ▸ prim)) (named' ▸ called))
       (closed _ _ _ _ _ typed.2)
   obtain ⟨parameterTypes, resultType, convention, fundef_eq⟩ :=
-    defines op call.identifier call.fundef (symbol ▸ call.identifierResolution) call.member
+    defines op call.identifier call.fundef (symbol ▸ call.identifierResolution) member
   have types_eq : call.parameterTypes = parameterTypes := by
     have fundefTyped := call.fundefTyped
     rw [fundef_eq] at fundefTyped
     exact (Clight.CType.function.inj fundefTyped).1.symm
   rw [presentEntries_of_present present, fundef_eq, types_eq]
-  exact ⟨step.reads, (step_callRunAt op invariant includes step fun ⟨d, member, same⟩ =>
-    absurd same (outside d member)).fundefCallRunAt resultType convention⟩
+  exact ⟨step.reads, (step_callRunAt op invariant includes step fun ⟨d, declared, same⟩ =>
+    absurd same (outside d declared)).fundefCallRunAt resultType convention⟩
 
 /-- **The calls of the exported `Nat` runtime functions refine under every invariant of the calls
-of the table.** In every program whose definition at the identifier of the C name `op.symbol` of an
-operation `op` of the table is an `EF_external` declaration of the contract
+of the table.** When the definition of `definitions` at the identifier of the C name `op.symbol` of
+an operation `op` of the table is an `EF_external` declaration of the contract
 `Contract.NatCall.family.entry op` (`defines`, at any parameter types, result type and calling
 convention), at every runtime that includes the contracts of the family at a ghost of the route,
-the calls of the table refine under every invariant `good` of the calls of the table
+the calls of the table whose C function is one of `definitions` refine in every program, under every
+invariant `good` of the calls of the table
 (`CallInvariant`, `NatCallsRefineAt`) at every call relation `R` within the closed calls of `P`
 over `primitives` with the `Nat` calls: a call of `op` at a name that no declaration of `P` has and
 that has no call in `primitives` is a step of `op` (`Source.Model.CallTable.step_of_closedCall`),
@@ -317,7 +283,8 @@ which keeps the locals (`Source.Model.NatCallOp.Step.reads`) and has the externa
 contract (`step_callRunAt`), a call run of the declaration (`ExternalCallRunAt.fundefCallRunAt`)
 on every argument, since the callee drops none (`presentEntries_of_present`). It is
 `natCallsRefineAtOver` at `q := primitives`. -/
-theorem natCallsRefineAtWith {program : CheckedProgram} {runtime : Runtime.Interface}
+theorem natCallsRefineAt {program : CheckedProgram}
+    {definitions : List (Clight.Ident × Clight.GlobDef)} {runtime : Runtime.Interface}
     {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
     {entry : BlockAllocation} [ghost.Route entry]
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
@@ -329,7 +296,7 @@ theorem natCallsRefineAtWith {program : CheckedProgram} {runtime : Runtime.Inter
     (defines :
       ∀ (op : Source.Model.NatCallOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
         LP64ClightContext.context.identifier op.symbol = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions →
+          (identifier, .function fundef) ∈ definitions →
             ∃ parameterTypes resultType convention,
               fundef = .external (Contract.NatCall.family.entry op).external
                 parameterTypes resultType convention)
@@ -339,32 +306,7 @@ theorem natCallsRefineAtWith {program : CheckedProgram} {runtime : Runtime.Inter
           primitives.withNatCalls.call Source.Model.enter Source.Model.leave name arguments
           state finalState result) :
     NatCallsRefineAt good program runtime projectionIds P primitives
-      directContext caller R :=
+      directContext caller R definitions :=
   natCallsRefineAtOver invariant includes defines (fun _ _ _ _ _ => id) closed
-
-/-- **The calls of the exported `Nat` runtime functions refine under the MPZ tie**
-(`natCallsRefineAtWith` at `CallInvariant.mpzTied`). -/
-theorem natCallsRefineAt {program : CheckedProgram} {runtime : Runtime.Interface}
-    {projectionIds : ProjectionHeaderClight.Identifiers} {ghost : MpzGhost}
-    {entry : BlockAllocation} [ghost.Route entry] {directContext : Direct.Context}
-    {caller : Clight.Function} {P : List (Lean.Compiler.LCNF.Decl .impure)}
-    {primitives : CertiLean.Runtime.Primitives}
-    {R : Source.CallRel (CertiLean.Runtime.model primitives)}
-    (includes : ContractLayer.IncludesOf Contract.NatCall.family.entries runtime ghost)
-    (defines :
-      ∀ (op : Source.Model.NatCallOp) (identifier : Clight.Ident) (fundef : Clight.Fundef),
-        LP64ClightContext.context.identifier op.symbol = some identifier →
-          (identifier, .function fundef) ∈ program.input.definitions →
-            ∃ parameterTypes resultType convention,
-              fundef = .external (Contract.NatCall.family.entry op).external
-                parameterTypes resultType convention)
-    (closed :
-      ∀ name arguments state finalState result, R name arguments state finalState result →
-        Source.closedCall (rt := CertiLean.Runtime.model primitives) P
-          primitives.withNatCalls.call Source.Model.enter Source.Model.leave name arguments
-          state finalState result) :
-    NatCallsRefineAt (MpzTied ghost entry) program runtime projectionIds P primitives
-      directContext caller R :=
-  natCallsRefineAtWith CallInvariant.mpzTied includes defines closed
 
 end CertiLean.Tactic.Header.NatExternal

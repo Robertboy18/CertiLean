@@ -1162,68 +1162,6 @@ theorem ClosureCasesReadyOn.writeOwned_paths {wide : Bool} {owned borrowed tagge
     · exact .inl live
   · exact .inr live
 
-section
-
-variable {owned borrowed tagged shared kinded : List FVarId} {applies closures : Bool}
-    {spines : List (FVarId × List Nat)} {source : CertiLean.Runtime.State} {fvarId : FVarId}
-    {written : CertiLean.Runtime.Value} (fresh : ∀ other ∈ owned, other.name ≠ fvarId.name)
-    (outside : ∀ other ∈ tagged, other.name ≠ fvarId.name)
-    (kindedOutside : ∀ other ∈ kinded, other.name ≠ fvarId.name)
-    (sharedFresh : ∀ other ∈ shared, other.name ≠ fvarId.name)
-    (spinesOutside : ∀ entry ∈ spines, entry.1.name ≠ fvarId.name)
-    (scalar : ∀ address, written ≠ .heap address)
-    (holds :
-      (CertiLean.Runtime.OwnedLocalsReady owned borrowed source closures ∧
-          CountsFit 0 source) ∧
-        (∀ x ∈ tagged, ∀ value, source.read x = some value →
-          ObjectTagDiscriminant source value) ∧
-        CertiLean.Runtime.SharedValues (shared.filterMap source.read) source ∧
-        (applies = true → TaggedApart owned tagged source) ∧ KindedBounded kinded source ∧
-        LiveSpines spines owned borrowed source)
-
-include owned borrowed tagged shared kinded applies closures spines source fvarId written fresh
-    outside kindedOutside sharedFresh spinesOutside scalar holds
-
-/-- The source fact of `ClosureCasesReadyOn.closureCountedRecursiveAt` survives the write of a local
-`fvarId` that is none of `owned`, `tagged`, `kinded`, `shared` and the locals of `spines` (`fresh`,
-`outside`, `kindedOutside`, `sharedFresh`, `spinesOutside`) with a value that names no heap object
-(`scalar`): the write keeps the heap and the reads of those locals (`OwnedLocalsReady.write`,
-`CountsFit.write`, `ObjectTagDiscriminant.of_heap_eq`, `SharedValues.of_heap_eq`,
-`TaggedApart.write`, `KindedBounded.write`, `LiveSpines.write`). -/
-theorem ClosureCasesReadyOn.write_fact :
-    (CertiLean.Runtime.OwnedLocalsReady owned borrowed (source.write fvarId written)
-          closures ∧
-        CountsFit 0 (source.write fvarId written)) ∧
-      (∀ x ∈ tagged, ∀ value, (source.write fvarId written).read x = some value →
-        ObjectTagDiscriminant (source.write fvarId written) value) ∧
-      CertiLean.Runtime.SharedValues (shared.filterMap (source.write fvarId written).read)
-        (source.write fvarId written) ∧
-      (applies = true → TaggedApart owned tagged (source.write fvarId written)) ∧
-      KindedBounded kinded (source.write fvarId written) ∧
-      LiveSpines spines owned borrowed (source.write fvarId written) :=
-  ClosureCasesReadyOn.write_paths (wide := false) fresh outside kindedOutside sharedFresh
-    spinesOutside scalar holds
-
-/-- The source fact of `ClosureCasesReadyOn.closureCountedRecursiveAt` at `fvarId :: owned` after
-the write of a local `fvarId` as in `ClosureCasesReadyOn.write_fact`: a value that names no heap
-object joins the owned locals (`OwnedLocalsReady.cons_unnamed`, `TaggedApart.writeOwned`), and
-`fvarId` is none of the locals of `spines`. -/
-theorem ClosureCasesReadyOn.writeOwned_fact :
-    (CertiLean.Runtime.OwnedLocalsReady (fvarId :: owned) borrowed
-          (source.write fvarId written) closures ∧
-        CountsFit 0 (source.write fvarId written)) ∧
-      (∀ x ∈ tagged, ∀ value, (source.write fvarId written).read x = some value →
-        ObjectTagDiscriminant (source.write fvarId written) value) ∧
-      CertiLean.Runtime.SharedValues (shared.filterMap (source.write fvarId written).read)
-        (source.write fvarId written) ∧
-      (applies = true → TaggedApart (fvarId :: owned) tagged (source.write fvarId written)) ∧
-      KindedBounded kinded (source.write fvarId written) ∧
-      LiveSpines spines (fvarId :: owned) borrowed (source.write fvarId written) :=
-  ClosureCasesReadyOn.writeOwned_paths (wide := false) fresh outside kindedOutside sharedFresh
-    spinesOutside scalar holds
-
-end
-
 /-- A closed call of `P` of a name that no declaration of `P` has (`undeclared`) is a primitive
 step: the body branch of `Source.closedCall_cases` names a declaration of `P`. -/
 theorem _root_.CertiLean.Source.closedCall_prim_of_undeclared {rt : RuntimeModel}

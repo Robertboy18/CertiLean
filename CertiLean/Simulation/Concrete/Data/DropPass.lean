@@ -14,9 +14,9 @@ import CertiLean.Simulation.Concrete.Data.Release
 
 `lean_del_core` frees an object by running `dec` on the word of each child: the object fields of a
 constructor, the fixed arguments of a closure, the elements of an array, the value and the closure
-of a thunk, the value of a reference. A child above count 1 is decremented, and a child at count 1
-is pushed on the worklist and freed after its parent. This file pairs that pass with the source
-release once, for the words of any object:
+of a thunk, the value of a reference. A child with more references is decremented, and a child whose
+last reference goes is pushed on the worklist and freed after its parent. This file pairs that pass
+with the source release once, for the words of any object:
 
 * `DropPass`: a part of the pass, from a source state and memory to later ones, that takes the
   source worklist `before` to `after`. The parts compose (`DropPass.trans`).
@@ -28,7 +28,7 @@ release once, for the words of any object:
   may be null (`RefCountRuntimeLayer.NullableDrops`), as those of a thunk and of a reference.
 
 The counts need no bound from the heap: the source release of the worklist ends
-(`Runtime.ReleaseRuns`), and then an object of count 1 is on it at most once. The order of the
+(`Runtime.ReleaseRuns`), and then an object of a final count is on it at most once. The order of the
 pushes does not matter, because a release that ends does so in every order with the same final state
 (`Runtime.SynchronousReleaseAny`).
 
@@ -114,8 +114,8 @@ holds the children still to drop and the addresses `pending`, to `after`, which 
   object: the pass writes only the counts of other objects.
 * `kept`, `origin`, `reads`, `live`: the object at `address`, the addresses of the heap, the locals
   and the number of objects are kept.
-* `runs`, `single`: the source release of `after` ends and meets only the kinds of the flags, and
-  every address of `laterPending` holds an object of count 1.
+* `runs`, `last`: the source release of `after` ends and frees only the kinds of the flags, and
+  every address of `laterPending` holds an object of a final count.
 * `release`, `held`: a source release of `after` to the end gives one of `before`, and
   `ReleaseReadyExcept cells` passes from `before` to `after`.
 * `inner`: the C also runs from every memory `start` that preserves the blocks of `memory`, to one
@@ -143,9 +143,9 @@ structure DropPass (ids : ProjectionHeaderClight.Identifiers) (composites : Comp
   reads : ∀ fvarId, later.read fvarId = source.read fvarId
   live : (later.eraseObject address).liveCount = (source.eraseObject address).liveCount
   runs : ReleaseRuns (later.eraseObject address) after closures bigs scalars arrays thunks
-  single : ∀ pendingAddress ∈ laterPending, ∃ pendingObject,
+  last : ∀ pendingAddress ∈ laterPending, ∃ pendingObject,
     (later.eraseObject address).heap pendingAddress = some pendingObject ∧
-      pendingObject.header.references = .singleThreaded 1
+      pendingObject.header.references.Final
   release : ∀ final, SynchronousReleaseAny after (later.eraseObject address) [] final →
     SynchronousReleaseAny before (source.eraseObject address) [] final
   held : ∀ cells,
@@ -176,9 +176,9 @@ theorem still (relation : GeneratedFunctionStateRelation ids composites locals a
     (drops : ∀ start, memory.PreservesExistingBlocks start →
       run start (pending.map allocation.embedding) start (laterPending.map allocation.embedding))
     (runs : ReleaseRuns (source.eraseObject address) after closures bigs scalars arrays thunks)
-    (single : ∀ pendingAddress ∈ laterPending, ∃ pendingObject,
+    (last : ∀ pendingAddress ∈ laterPending, ∃ pendingObject,
       (source.eraseObject address).heap pendingAddress = some pendingObject ∧
-        pendingObject.header.references = .singleThreaded 1)
+        pendingObject.header.references.Final)
     (release : ∀ final, SynchronousReleaseAny after (source.eraseObject address) [] final →
       SynchronousReleaseAny before (source.eraseObject address) [] final)
     (held : ∀ cells,
@@ -198,7 +198,7 @@ theorem still (relation : GeneratedFunctionStateRelation ids composites locals a
   reads := fun _ => rfl
   live := rfl
   runs := runs
-  single := single
+  last := last
   release := release
   held := held
   inner := fun start preservation =>
@@ -232,7 +232,7 @@ theorem trans {second both : Memory.State → List Block → Memory.State → Li
   reads := fun fvarId => (next.reads fvarId).trans (first.reads fvarId)
   live := next.live.trans first.live
   runs := next.runs
-  single := next.single
+  last := next.last
   release := fun final run => first.release final (next.release final run)
   held := fun cells ready => next.held cells (first.held cells ready)
   inner := fun start preservation => by
@@ -305,13 +305,14 @@ variable {ids : ProjectionHeaderClight.Identifiers} {composites : CompositeEnvir
 /--
 **`dec` on one child, for every kind of object and every count of the child.** The word `index`
 after the header of the block of the object at `address` is related to the object value `value`,
-which is on the source worklist with the values `rest` and the addresses `pending`, all of count 1;
-the source release of the worklist ends (`ReleaseRuns`). Then `dec` on the word is a part of the
-pass (`DropPass`) that takes `value` off the worklist:
+which is on the source worklist with the values `rest` and the addresses `pending`, all of a final
+count; the source release of the worklist ends (`ReleaseRuns`). Then `dec` on the word is a part of
+the pass (`DropPass`) that takes `value` off the worklist:
 
 * a tagged value, an uncounted and a stuck object are skipped, by both;
-* an object of count 1 stays on the source worklist, and the C pushes its block;
-* an object above count 1 is decremented by both.
+* an object of a final count, single-threaded or thread-shared, stays on the source worklist, and
+  the C pushes its block;
+* an object with more references is decremented by both.
 -/
 theorem exists_childDrop {source : CertiLean.Runtime.State} {memory : Memory.State}
     {pending : List SourceAddress} {value : SourceValue} {index : Nat}
@@ -322,9 +323,9 @@ theorem exists_childDrop {source : CertiLean.Runtime.State} {memory : Memory.Sta
       memory.load .int64 (allocation.embedding address) (Int.ofNat (8 + 8 * index)) = some word)
     (runs : ReleaseRuns (source.eraseObject address) (value :: (rest ++ pending.map .heap))
       closures bigs scalars arrays thunks)
-    (single : ∀ pendingAddress ∈ pending, ∃ pendingObject,
+    (last : ∀ pendingAddress ∈ pending, ∃ pendingObject,
       (source.eraseObject address).heap pendingAddress = some pendingObject ∧
-        pendingObject.header.references = .singleThreaded 1) :
+        pendingObject.header.references.Final) :
     ∃ later dropped laterPending,
       DropPass ids composites locals allocation closures bigs scalars arrays thunks address
         (RefCountRuntimeLayer.FieldDrops (allocation.embedding address) index 1)
@@ -344,18 +345,18 @@ theorem exists_childDrop {source : CertiLean.Runtime.State} {memory : Memory.Sta
       exact ⟨source, memory, pending, .still relation
         (fun start preservation =>
           .next (loadAt start preservation) rfl (.scalar (taggedWord_mod_two payload)) .done)
-        (runs.step step) single (fun _ run => .tail (.step (.refl _) step) run)
+        (runs.step step) last (fun _ run => .tail (.step (.refl _) step) run)
         fun _ ready => ready.tail⟩
   | .heap child, _ =>
       cases related
-      obtain ⟨childObject, erasedLookup, counted⟩ := runs.root (List.mem_cons_self ..)
+      obtain ⟨childObject, erasedLookup⟩ := runs.allocated (List.mem_cons_self ..)
       obtain ⟨different, childLookup⟩ :=
         CertiLean.Runtime.State.eraseObject_heap_some erasedLookup
       have childBelow := relation.runtime.heapAddressBelow childLookup
       have notPending : child ∉ pending := by
         intro member
-        obtain ⟨pendingObject, pendingLookup, pendingSingle⟩ := single child member
-        have bound := runs.count_le_one pendingLookup pendingSingle
+        obtain ⟨pendingObject, pendingLookup, pendingLast⟩ := last child member
+        have bound := runs.count_le_one pendingLookup pendingLast
         rw [List.count_cons] at bound
         have := List.count_pos_iff.mpr
           (List.mem_append_right rest
@@ -370,136 +371,110 @@ theorem exists_childDrop {source : CertiLean.Runtime.State} {memory : Memory.Sta
           ⟨fun same => different (allocation.embedding.address_unique childBelow
             (relation.runtime.heapAddressBelow lookup) same), fun member => ?_⟩
         obtain ⟨pendingAddress, member, same⟩ := List.mem_map.mp member
-        obtain ⟨pendingObject, pendingLookup, _⟩ := single pendingAddress member
+        obtain ⟨pendingObject, pendingLookup, _⟩ := last pendingAddress member
         have equal := allocation.embedding.address_unique
           (relation.runtime.heapAddressBelow
             (CertiLean.Runtime.State.eraseObject_heap_some pendingLookup).2) childBelow same
         exact notPending (equal ▸ member)
       obtain ⟨⟨rc, count, encodes⟩, _, writable⟩ := counts _ _ childLookup
       have childValid := relation.runtime.heapBlockValid childLookup
-      -- The C skips an object that it never frees, as the source does.
-      have skip : ∀ (step : SynchronousReleaseStep (.heap child :: (rest ++ pending.map .heap))
-            (source.eraseObject address) (rest ++ pending.map .heap)
-            (source.eraseObject address)),
-          ¬ 1 < rc → rc ≠ 1 →
-            rc.toUInt32 ≤ CertiLean.Runtime.RcModel.LEAN_RC_STICKY_DROP.toUInt32 →
-          ∃ later dropped laterPending,
-            DropPass ids composites locals allocation closures bigs scalars arrays thunks address
-              (RefCountRuntimeLayer.FieldDrops (allocation.embedding address) index 1)
-              (.heap child :: (rest ++ pending.map .heap)) source memory pending
-              (rest ++ laterPending.map .heap) later dropped laterPending :=
-        fun step notAbove notOne frozen => ⟨source, memory, pending, .still relation
+      rcases encodes.decRef with ⟨-, childLast⟩ | ⟨references, rc', dropped, decrement, nextEncodes⟩
+      · -- The last reference goes: the C pushes the block.
+        have perm :
+            (CertiLean.Runtime.Value.heap child :: (rest ++ pending.map .heap)).Perm
+              (rest ++ (child :: pending).map .heap) := by
+          simpa using
+            (List.perm_middle (a := CertiLean.Runtime.Value.heap child)
+              (l₁ := rest) (l₂ := pending.map .heap)).symm
+        exact ⟨source, memory, child :: pending, .still relation
           (fun start preservation => .next (loadAt start preservation) fresh
-            (.neverFreed (count.of_preservesExistingBlocks childValid preservation) notAbove notOne
-              frozen) .done)
-          (runs.step step) single (fun _ run => .tail (.step (.refl _) step) run)
+            (.of_last (count.of_preservesExistingBlocks childValid preservation)
+              (childLast.encodes_eq encodes)) .done)
+          (runs.perm perm)
+          (fun pendingAddress member => by
+            rcases List.mem_cons.mp member with rfl | member
+            · exact ⟨childObject, erasedLookup, childLast⟩
+            · exact last pendingAddress member)
+          (fun _ run => run.perm perm) fun _ ready => ready.perm perm⟩
+      have sourceStep := SynchronousReleaseStep.nonfinal (rest := rest ++ pending.map .heap)
+        erasedLookup decrement
+      by_cases same : rc' = rc
+      · -- An object that is never freed: the C writes nothing and the source keeps the state.
+        subst same
+        obtain rfl := encodes.eq_of_decrementNonfinal decrement nextEncodes
+        rw [CertiLean.Runtime.State.replaceObject_withReferences_self erasedLookup] at sourceStep
+        exact ⟨source, memory, pending, .still relation
+          (fun start preservation => .next (loadAt start preservation) fresh
+            (.of_decRef (count.of_preservesExistingBlocks childValid preservation) dropped
+              (.inl ⟨rfl, rfl⟩)) .done)
+          (runs.step sourceStep) last (fun _ run => .tail (.step (.refl _) sourceStep) run)
           fun _ ready => ready.tail⟩
-      rcases counted with uncounted | stuck | ⟨references, childSingle, positive, _⟩
-      · rw [uncounted] at encodes
-        subst encodes
-        exact skip (.uncounted erasedLookup uncounted) (by decide) (by decide) (by decide)
-      · rw [stuck] at encodes
-        obtain ⟨notAbove, notOne, -, frozen⟩ :=
-          CertiLean.Runtime.RcModel.isDropStopped_frozen encodes
-        exact skip (.stuck erasedLookup stuck) notAbove notOne frozen
-      · rw [childSingle] at encodes
-        have encoded := encodes.2
-        by_cases last : references = 1
-        · subst last
-          have one : rc = 1 := by
-            rw [CertiLean.Runtime.RcModel.toInt_eq_iff, Int32.toInt_one]
-            simpa using encoded
-          subst one
-          have perm :
-              (CertiLean.Runtime.Value.heap child :: (rest ++ pending.map .heap)).Perm
-                (rest ++ (child :: pending).map .heap) := by
-            simpa using
-              (List.perm_middle (a := CertiLean.Runtime.Value.heap child)
-                (l₁ := rest) (l₂ := pending.map .heap)).symm
-          exact ⟨source, memory, child :: pending, .still relation
-            (fun start preservation => .next (loadAt start preservation) fresh
-              (.last (count.of_preservesExistingBlocks childValid preservation)) .done)
-            (runs.perm perm)
-            (fun pendingAddress member => by
-              rcases List.mem_cons.mp member with rfl | member
-              · exact ⟨childObject, erasedLookup, childSingle⟩
-              · exact single pendingAddress member)
-            (fun _ run => run.perm perm) fun _ ready => ready.perm perm⟩
-        · have countAbove : (1 : Int32) < rc := by
-            rw [Int32.lt_iff_toInt_lt]
-            simp only [Int32.reduceToInt]
-            omega
-          obtain ⟨smaller, rfl⟩ : ∃ smaller, references = smaller + 2 :=
-            ⟨references - 2, by omega⟩
-          have decrement :
-              childObject.header.references.decrementNonfinal =
-                some (.singleThreaded (smaller + 1)) := by
-            rw [childSingle]
-            rfl
-          obtain ⟨stored, store⟩ := DecRef.store_some (.int (rc - 1).toUInt32)
-            (writable (by rw [childSingle]; nofun))
-          have step :=
-            CertiLean.Runtime.DecrementNonfinal.heap (check := false)
-              (knownObjects := none) childLookup decrement
-          have effect : DecrementMemory memory _ stored :=
-            ⟨rc, rc - 1, count, CertiLean.Runtime.RcModel.decRef_of_one_lt countAbove, store⟩
-          obtain ⟨storedRelation, _⟩ := relation.decrement step effect
-          have comm :=
-            CertiLean.Runtime.State.eraseObject_replaceObject_comm source address
-              child (childObject.withReferences (.singleThreaded (smaller + 1)))
-              (Ne.symm different)
-          have sourceStep := SynchronousReleaseStep.nonfinal (rest := rest ++ pending.map .heap)
-            erasedLookup decrement
-          rw [← comm] at sourceStep
-          refine ⟨_, stored, pending, {
-            drops := .next load fresh (.shared_of_lt count countAbove store) .done
-            relation := storedRelation
-            next := Memory.State.nextBlock_store store
-            keeps := fun _ keepsDecrement holds =>
-              keepsDecrement relation.runtime step effect holds
-            agrees := fun block others =>
-              Memory.State.store_agreesAt_of_ne (others _ _ childLookup different) store
-            kept := by
-              simp [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert,
-                Ne.symm different]
-            origin := fun {other _} found => by
-              by_cases same : other = child
-              · exact ⟨childObject, same ▸ childLookup⟩
-              · exact ⟨_, by simpa [CertiLean.Runtime.State.replaceObject,
-                  CertiLean.Runtime.Heap.insert, same] using found⟩
-            reads := fun _ => by
-              simp [CertiLean.Runtime.State.read, CertiLean.Runtime.State.replaceObject]
-            live := by
-              rw [comm]
-              exact CertiLean.Runtime.State.liveCount_replaceObject erasedLookup
-            runs := runs.step sourceStep
-            single := fun pendingAddress member => ?_
-            release := fun _ run => .tail (.step (.refl _) sourceStep) run
-            held := fun cells ready => by
-              rw [comm]
-              exact ready.nonfinal erasedLookup decrement
-            inner := fun start preservation => ?_ }⟩
-          · obtain ⟨pendingObject, pendingLookup, pendingSingle⟩ := single pendingAddress member
-            have other : pendingAddress ≠ child := fun equal => notPending (equal ▸ member)
-            refine ⟨pendingObject, ?_, pendingSingle⟩
+      · -- The C writes the count that the source object gets.
+        have counted : childObject.header.references ≠ .uncounted := by
+          intro uncounted
+          rw [uncounted] at encodes
+          subst encodes
+          exact same (Option.some.inj
+            (dropped.symm.trans CertiLean.Runtime.RcModel.decRef_zero))
+        obtain ⟨stored, store⟩ := DecRef.store_some (.int rc'.toUInt32) (writable counted)
+        have step :=
+          CertiLean.Runtime.DecrementNonfinal.heap (check := false)
+            (knownObjects := none) childLookup decrement
+        have effect : DecrementMemory memory _ stored := ⟨rc, rc', count, dropped, store⟩
+        obtain ⟨storedRelation, _⟩ := relation.decrement step effect
+        have comm :=
+          CertiLean.Runtime.State.eraseObject_replaceObject_comm source address
+            child (childObject.withReferences references) (Ne.symm different)
+        rw [← comm] at sourceStep
+        refine ⟨_, stored, pending, {
+          drops := .next load fresh (.of_decRef count dropped (.inr ⟨same, store⟩)) .done
+          relation := storedRelation
+          next := Memory.State.nextBlock_store store
+          keeps := fun _ keepsDecrement holds =>
+            keepsDecrement relation.runtime step effect holds
+          agrees := fun block others =>
+            Memory.State.store_agreesAt_of_ne (others _ _ childLookup different) store
+          kept := by
+            simp [CertiLean.Runtime.State.replaceObject, CertiLean.Runtime.Heap.insert,
+              Ne.symm different]
+          origin := fun {other _} found => by
+            by_cases same : other = child
+            · exact ⟨childObject, same ▸ childLookup⟩
+            · exact ⟨_, by simpa [CertiLean.Runtime.State.replaceObject,
+                CertiLean.Runtime.Heap.insert, same] using found⟩
+          reads := fun _ => by
+            simp [CertiLean.Runtime.State.read, CertiLean.Runtime.State.replaceObject]
+          live := by
             rw [comm]
-            simpa [CertiLean.Runtime.State.replaceObject,
-              CertiLean.Runtime.Heap.insert, other] using pendingLookup
-          · obtain ⟨startStored, startStore, storedPreservation⟩ :=
-              preservation.storeExisting childValid store
-            exact ⟨startStored, .next (loadAt start preservation) fresh
-              (.shared_of_lt (count.of_preservesExistingBlocks childValid preservation)
-                countAbove startStore) .done, storedPreservation,
-              Memory.State.nextBlock_store startStore, fun block notValid =>
-                Memory.State.store_agreesAt_of_ne
-                  (fun equal => notValid (by rw [equal]; exact childValid)) startStore⟩
+            exact CertiLean.Runtime.State.liveCount_replaceObject erasedLookup
+          runs := runs.step sourceStep
+          last := fun pendingAddress member => ?_
+          release := fun _ run => .tail (.step (.refl _) sourceStep) run
+          held := fun cells ready => by
+            rw [comm]
+            exact ready.nonfinal erasedLookup decrement
+          inner := fun start preservation => ?_ }⟩
+        · obtain ⟨pendingObject, pendingLookup, pendingLast⟩ := last pendingAddress member
+          have other : pendingAddress ≠ child := fun equal => notPending (equal ▸ member)
+          refine ⟨pendingObject, ?_, pendingLast⟩
+          rw [comm]
+          simpa [CertiLean.Runtime.State.replaceObject,
+            CertiLean.Runtime.Heap.insert, other] using pendingLookup
+        · obtain ⟨startStored, startStore, storedPreservation⟩ :=
+            preservation.storeExisting childValid store
+          exact ⟨startStored, .next (loadAt start preservation) fresh
+            (.of_decRef (count.of_preservesExistingBlocks childValid preservation) dropped
+              (.inr ⟨same, startStore⟩)) .done, storedPreservation,
+            Memory.State.nextBlock_store startStore, fun block notValid =>
+              Memory.State.store_agreesAt_of_ne
+                (fun equal => notValid (by rw [equal]; exact childValid)) startStore⟩
 
 /--
 **The `dec` pass over consecutive words, for every kind of object.** The words `index`,
 `index + 1`, ... after the header of the block of the object at `address` are related to the object
 values `values`, which are on the source worklist with the values `rest` and the addresses
-`pending`, all of count 1, and the source release of the worklist ends. Then `FieldDrops` over these
-words is a part of the pass (`DropPass`) that takes all of `values` off the worklist
+`pending`, all of a final count, and the source release of the worklist ends. Then `FieldDrops` over
+these words is a part of the pass (`DropPass`) that takes all of `values` off the worklist
 (`exists_childDrop` for each word: the pass keeps the block of the object, so the later words are
 still there).
 -/
@@ -518,24 +493,24 @@ theorem exists_childDrops :
         scalars arrays thunks →
       (∀ pendingAddress ∈ pending, ∃ pendingObject,
         (source.eraseObject address).heap pendingAddress = some pendingObject ∧
-          pendingObject.header.references = .singleThreaded 1) →
+          pendingObject.header.references.Final) →
       ∃ later dropped laterPending,
         DropPass ids composites locals allocation closures bigs scalars arrays thunks address
           (RefCountRuntimeLayer.FieldDrops (allocation.embedding address) index values.length)
           (values ++ (rest ++ pending.map .heap)) source memory pending
           (rest ++ laterPending.map .heap) later dropped laterPending
-  | [], source, memory, pending, _, relation, _, _, _, _, runs, single =>
+  | [], source, memory, pending, _, relation, _, _, _, _, runs, last =>
       ⟨source, memory, pending,
-        .still relation (fun _ _ => .done) runs single (fun _ run => run) fun _ ready => ready⟩
+        .still relation (fun _ _ => .done) runs last (fun _ run => run) fun _ ready => ready⟩
   | value :: values, source, memory, pending, index, relation, counts, lookup, objects, words, runs,
-      single => by
+      last => by
       have assoc : ∀ pending : List SourceAddress,
           values ++ rest ++ pending.map .heap = values ++ (rest ++ pending.map .heap) :=
         fun _ => List.append_assoc ..
       obtain ⟨middleState, middleMemory, middlePending, first⟩ :=
         exists_childDrop (rest := values ++ rest) relation counts lookup
           (objects value (List.mem_cons_self ..)) (by simpa using words 0 value rfl)
-          (by simpa only [List.cons_append, assoc] using runs) single
+          (by simpa only [List.cons_append, assoc] using runs) last
       simp only [assoc] at first
       obtain ⟨later, dropped, laterPending, second⟩ :=
         exists_childDrops values (index := index + 1) first.relation (first.countsReady counts)
@@ -546,14 +521,14 @@ theorem exists_childDrops :
             refine ⟨word, related, ?_⟩
             rw [← (first.agreesAtBlock relation lookup).load, Nat.add_right_comm, Nat.add_assoc]
             exact load)
-          first.runs first.single
+          first.runs first.last
       exact ⟨later, dropped, laterPending, first.trans second .cons⟩
 
 /--
 **The `dec` pass over words that may be null, for every kind of object.** Each entry of `cells` is
 the index of a word after the header of the block of the object at `address` and what it holds
 (`NullableHeld`): the C word of an object value, or null. The values are on the source worklist with
-the values `rest` and the addresses `pending`, all of count 1, and the source release of the
+the values `rest` and the addresses `pending`, all of a final count, and the source release of the
 worklist ends. Then `NullableDrops` over these words, in the order of `cells`, is a part of the pass
 (`DropPass`) that takes the values off the worklist: a null word is skipped, and any other word is
 `exists_childDrop`.
@@ -572,22 +547,22 @@ theorem exists_nullableDrops :
         thunks →
       (∀ pendingAddress ∈ pending, ∃ pendingObject,
         (source.eraseObject address).heap pendingAddress = some pendingObject ∧
-          pendingObject.header.references = .singleThreaded 1) →
+          pendingObject.header.references.Final) →
       ∃ later dropped laterPending,
         DropPass ids composites locals allocation closures bigs scalars arrays thunks address
           (RefCountRuntimeLayer.NullableDrops (allocation.embedding address) (cells.map Prod.fst))
           (cells.filterMap Prod.snd ++ (rest ++ pending.map .heap)) source memory pending
           (rest ++ laterPending.map .heap) later dropped laterPending
-  | [], source, memory, pending, relation, _, _, _, _, runs, single =>
+  | [], source, memory, pending, relation, _, _, _, _, runs, last =>
       ⟨source, memory, pending,
-        .still relation (fun _ _ => .done) runs single (fun _ run => run) fun _ ready => ready⟩
+        .still relation (fun _ _ => .done) runs last (fun _ run => run) fun _ ready => ready⟩
   | (index, none) :: cells, source, memory, pending, relation, counts, lookup, objects, held, runs,
-      single => by
+      last => by
       have null : memory.load .int64 (allocation.embedding address)
           (Int.ofNat (8 + 8 * index)) = some (.long 0) := held _ (List.mem_cons_self ..)
       obtain ⟨later, dropped, laterPending, pass⟩ :=
         exists_nullableDrops cells relation counts lookup objects
-          (fun cell member => held cell (List.mem_cons_of_mem _ member)) runs single
+          (fun cell member => held cell (List.mem_cons_of_mem _ member)) runs last
       have skip : DropPass ids composites locals allocation closures bigs scalars arrays thunks
           address (fun start todo later laterTodo => later = start ∧ laterTodo = todo ∧
             start.load .int64 (allocation.embedding address) (Int.ofNat (8 + 8 * index)) =
@@ -597,12 +572,12 @@ theorem exists_nullableDrops :
         .still relation
           (fun _ preservation => ⟨rfl, rfl,
             (preservation.load (relation.runtime.heapBlockValid lookup) _ _).symm.trans null⟩)
-          runs single (fun _ run => run) fun _ ready => ready
+          runs last (fun _ run => run) fun _ ready => ready
       exact ⟨later, dropped, laterPending, skip.trans pass (by
         rintro _ _ _ _ _ _ ⟨rfl, rfl, read⟩ rest
         exact .null read rest)⟩
   | (index, some value) :: cells, source, memory, pending, relation, counts, lookup, objects, held,
-      runs, single => by
+      runs, last => by
       have assoc : ∀ pending : List SourceAddress,
           cells.filterMap Prod.snd ++ rest ++ pending.map .heap =
             cells.filterMap Prod.snd ++ (rest ++ pending.map .heap) :=
@@ -613,7 +588,7 @@ theorem exists_nullableDrops :
       obtain ⟨middleState, middleMemory, middlePending, first⟩ :=
         exists_childDrop (rest := cells.filterMap Prod.snd ++ rest) relation counts lookup
           (objects value (List.mem_cons_self ..)) ⟨word, related.representation, load⟩
-          (by rw [assoc]; exact runs) single
+          (by rw [assoc]; exact runs) last
       simp only [assoc] at first
       obtain ⟨later, dropped, laterPending, second⟩ :=
         exists_nullableDrops cells first.relation (first.countsReady counts)
@@ -622,7 +597,7 @@ theorem exists_nullableDrops :
           (fun cell member => (held cell (List.mem_cons_of_mem _ member)).of_load
             (BlockAllocation.Extends.refl _)
             fun _ => ((first.agreesAtBlock relation lookup).load _ _).symm)
-          first.runs first.single
+          first.runs first.last
       exact ⟨later, dropped, laterPending, first.trans second .drop⟩
 
 end GeneratedFunctionStateRelation

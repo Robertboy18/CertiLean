@@ -219,7 +219,7 @@ theorem natModuleCallRunAt
       · exact named ▸ notNat op)
     (ReadyCallee.bodiesRefineAt_withNatCalls checkedProgramInput callees lines
       (route.framed.keeps projectionIds entry) notNat fun _ closed _ _ =>
-        NatExternal.natCallsRefineAt includes defines closed)
+        NatExternal.natCallsRefineAt NatExternal.CallInvariant.mpzTied includes defines closed)
     (fun d member _ mapped => (callees d member).elim fun ready =>
       (ready.entriesCallee checkedProgramInput).parameters_length mapped)
     member value mapped
@@ -278,7 +278,7 @@ noncomputable def _root_.CertiLean.CompCert.V318.Concrete.Runtime.BodyProfile.na
     BodyProfile program (natCallRuntime program ghost) dispatcherIds Config.lp64Facts.header
       (Source.Model.prims.withPartialApply globals) :=
   { BodyProfile.contractOver program globals ((dataRuntimeIncludes_dispatcher program).lift _) with
-    natCalls := some ⟨definitionNamesNodup⟩ }
+    natCalls := some (.all definitionNamesNodup) }
 
 namespace Closing.Input
 

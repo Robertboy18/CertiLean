@@ -59,7 +59,7 @@ premises (`ClosureCountedRecursive`, `Closure/ApplicationLet.lean`):
   of `lean_unsigned_to_nat` and the assignment; `closureNaturalLetRecursive` is its case at
   `extra := []`;
 * the step of such a `lean_box(index)` is `LocatedEntryRelation.countedBoxedScalarLetRecursiveWith`
-  (`Heap/CountedLetSteps.lean`) at the closure heap relation, carried across the call of `lean_box`
+  (`Heap/Counted/LetSteps.lean`) at the closure heap relation, carried across the call of `lean_box`
   and the assignment by `EmbeddedClosureHeapRelation.transportAssign`;
 * `Runtime.BoxEvaluation.closure_lookup`: a box adds no closure object;
 * `LocatedEntryRelation.closureBoxLetRecursive`: the step of such a box, with the closure blocks
@@ -73,7 +73,7 @@ premises (`ClosureCountedRecursive`, `Closure/ApplicationLet.lean`):
   literal at further entry premises `extra` with the same law, with the closure blocks carried
   across the assignment; `closureScalarLiteralLetRecursive` is its case at `extra := []`;
 * the step of such a store is `ScalarSetters.countedScalarSetRecursiveWith`
-  (`Heap/CountedLetSteps.lean`) at the closure heap relation, which every such store keeps
+  (`Heap/Counted/LetSteps.lean`) at the closure heap relation, which every such store keeps
   (`EmbeddedClosureHeapRelation.keepsReplaceStore`, `.keepsPreserveTarget`);
 * the step of such an increment is `LocatedEntryRelation.countedIncRecursiveWith_zero`
   (`Heap/Run.lean`) at the closure heap relation, which every increment keeps
@@ -87,10 +87,10 @@ premises (`ClosureCountedRecursive`, `Closure/ApplicationLet.lean`):
   (`Cases/If.lean`): the dispatch keeps the world, the memory and the source state, so the counts
   and the closure blocks carry over into the selected arm;
 * the step of such a partial application is `LocatedEntryRelation.countedPapLetRecursiveWith`
-  (`Heap/CountedPap.lean`) at the closure heap relation, which the closure allocation keeps
+  (`Heap/Counted/Pap.lean`) at the closure heap relation, which the closure allocation keeps
   (`PapLetRun.closureRelation`) when `code f` points to the block of the emitted function of `f`;
 * the step of such a call is `LocatedEntryRelation.countedCallLetRecursiveWith_of_lowering`
-  (`Heap/CallLet.lean`) with the closure heap relation before the call and no premise after it,
+  (`Heap/Call/Let.lean`) with the closure heap relation before the call and no premise after it,
   the run of the callee from `ClosureCallsRefine`;
 * `ClosureBodyReady.closureCountedRecursive`: such a body has a `ClosureCountedRecursive`
   simulation at headroom 0 and the fact `True`, to the counted result relation framed by the
@@ -322,7 +322,7 @@ include environment literalHeader literalRefinement declaration next literal val
 
 /--
 **A natural literal in front of closure applications, at further entry premises.**
-`countedNaturalLetRecursiveWith` (`Heap/CountedLetSteps.lean`) at the bundle
+`countedNaturalLetRecursiveWith` (`Heap/Counted/LetSteps.lean`) at the bundle
 `ClosureHeapAnd code extra` (`ClosureCountedRecursiveWith.iff_bundled`): a `let` of a natural
 literal below `UInt32.size` with an object-represented destination, followed by a body with a
 closure simulation at the fact `nextFact` and the further entry premises `extra`
@@ -378,8 +378,8 @@ theorem closureNaturalLetRecursiveWith
 
 /--
 **A natural literal in front of closure applications.** `countedNaturalLetRecursiveWith`
-(`Heap/CountedLetSteps.lean`) at the further entry premise of `ClosureCountedRecursive`: a `let` of a
-natural literal below `UInt32.size` with an object-represented destination, followed by a body
+(`Heap/Counted/LetSteps.lean`) at the further entry premise of `ClosureCountedRecursive`: a `let` of
+a natural literal below `UInt32.size` with an object-represented destination, followed by a body
 with a `ClosureCountedRecursive` simulation at the fact `nextFact`, has one at every fact `fact`
 whose every evaluation of the `let`, followed by the write of `x`, reaches a state with
 `nextFact` (`transport`). The closure blocks carry over: the call of `lean_unsigned_to_nat`

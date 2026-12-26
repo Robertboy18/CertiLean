@@ -130,12 +130,12 @@ end CertiLean.CompCert.V318.Concrete.Runtime.Contract
 
 namespace CertiLean.Source.Model.ScalarIndex
 
-/-- The C type at an index parameter. -/
+/-- The C type of an index parameter, and of the result of a size function. -/
 def type : ScalarIndex → Clight.CType
   | .boxed => RuntimeHeaderClight.objectPointerType LP64ClightContext.context
   | .word => ScalarClight.sizeType LP64ClightContext.context
 
-/-- An index passed as `lean_box(i)` or as an unsigned machine word. -/
+/-- A number passed as `lean_box(i)` or as an unsigned machine word. -/
 def encode : ScalarIndex → Nat → Value
   | .boxed, i => .long (taggedWord i)
   | .word, i => .long (UInt64.ofNat i)
@@ -174,10 +174,14 @@ def entry (k : ScalarKind) (idx : ScalarIndex) (symbol : String) (resultType : C
     List.replicate arity idx.type, resultType⟩
   rule _ := Read k idx read
 
-/-- The size wrapper returns the tagged element count. -/
-def size (k : ScalarKind) (xs : List k.Element) : List Nat → Option Value
-  | [] => if xs.length < Source.Model.bound then some (.long (taggedWord xs.length)) else none
+/-- A size function returns the element count in the form `form`, when it fits. -/
+def size (k : ScalarKind) (form : ScalarIndex) (xs : List k.Element) : List Nat → Option Value
+  | [] => if xs.length < form.limit then some (form.encode xs.length) else none
   | _ :: _ => none
+
+/-- C signature and rule of a size function: no index, and the element count in the form `form`. -/
+def sizeEntry (k : ScalarKind) (form : ScalarIndex) (symbol : String) : Entry :=
+  entry k form symbol form.type 0 (size k form)
 
 /-- Both element accessors require exactly one in-bounds index. -/
 def get (k : ScalarKind) (xs : List k.Element) : List Nat → Option Value

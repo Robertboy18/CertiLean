@@ -24,11 +24,7 @@ binds to a field of a constructor object. This module proves, for every program,
   and the heap fields there keeps `State.BigFieldsAt`;
 * `State.FieldsBig`: the locals of a list read addresses of `State.BigFieldsAt`;
   `State.FieldsBig.of_kept` and `State.FieldsBig.write` keep it;
-* `ObjectProjection.bigAt`: a projection of the object at an address of `State.BigFieldsAt` is a
-  big number at each of its heap addresses;
-* `BigFieldLet`: `BigLet` from the states with `State.FieldsBig`; a projection of a local of the
-  list is one (`BigFieldLet.of_objectProjection`), and so is every `BigLet`
-  (`BigFieldLet.of_bigLet`).
+* `BigFieldLet`: `BigLet` from the states with `State.FieldsBig`.
 -/
 
 namespace CertiLean.Runtime
@@ -283,19 +279,6 @@ theorem State.FieldsBig.write {projected : List FVarId} {state : State}
   · next same => exact written member same (Option.some.inj read)
   · exact big member read
 
-/-- **A projection of an object at a `State.BigFieldsAt` address is a big number.** An object
-field that a projection reads from a constructor object at an address of `State.BigFieldsAt`
-is `State.BigAt` at each of its heap addresses (`State.BigFieldsAt.field`); the projection keeps
-the state. -/
-theorem ObjectProjection.bigAt {index : Nat} {object : Value} {state later : State}
-    {result : Value} (projection : ObjectProjection index object state later result)
-    (big : ∀ ⦃address : Address⦄, object = .heap address → state.BigFieldsAt address)
-    {field : Address} (heap : result = .heap field) : later.BigAt field := by
-  cases projection with
-  | constructor lookup payload read =>
-      subst heap
-      exact (big rfl).field lookup payload read
-
 /-- `BigFieldLet primitives drops projected declaration`: `BigLet primitives drops declaration`
 from the states with `State.FieldsBig projected`: when the destination of the `let` `declaration`
 has the name of a local of `drops`, every value that it evaluates to over `primitives` from a
@@ -310,25 +293,5 @@ def BigFieldLet (primitives : Primitives) (drops projected : List FVarId)
         EvalLet (model primitives) state declaration.type declaration.value evaluatedState value →
           evaluatedState.HeapBelowNext →
             ∀ ⦃address : Address⦄, value = .heap address → evaluatedState.BigAt address
-
-/-- Every `BigLet` is a `BigFieldLet` at every list `projected`. -/
-theorem BigFieldLet.of_bigLet {primitives : Primitives} {drops projected : List FVarId}
-    {declaration : LetDecl .impure} (big : BigLet primitives drops declaration) :
-    BigFieldLet primitives drops projected declaration :=
-  fun _ member same _ _ _ holds evaluation bounded =>
-    big member same ⟨holds.1, holds.2.1⟩ evaluation bounded
-
-/-- **A projection of a local of `projected` is a `BigFieldLet`.** The local reads an address of
-`State.BigFieldsAt` (`State.FieldsBig`), so the field it projects is a big number
-(`ObjectProjection.bigAt`). -/
-theorem BigFieldLet.of_objectProjection {primitives : Primitives}
-    {drops projected : List FVarId} {declaration : LetDecl .impure} {index : Nat}
-    {objectId : FVarId} (value_eq : declaration.value = .oproj index objectId)
-    (member : objectId ∈ projected) : BigFieldLet primitives drops projected declaration := by
-  intro _ _ _ _ _ _ holds evaluation _ _ heap
-  rw [value_eq] at evaluation
-  obtain ⟨_, read, projection⟩ := (EvalLet.objectProjection_iff _ _ _ _ _ _ _).1 evaluation
-  exact ObjectProjection.bigAt projection
-    (fun _ same => holds.2.2 member (by subst same; exact read)) heap
 
 end CertiLean.Runtime

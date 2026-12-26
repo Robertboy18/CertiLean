@@ -382,7 +382,7 @@ def initializerProof (goal firstInput initE functionE proof : Expr) : MetaM Expr
   let found := mkApp2 (mkConst ``Option.some [.zero]) (mkConst ``Clight.GlobDef)
     (mkApp (mkConst ``Clight.GlobDef.function) (mkApp (mkConst ``Clight.Fundef.internal) functionE))
   let mem := mkAppN (mkConst ``Closing.Input.lowered_function_mem)
-    #[firstInput, initE, functionE, ← mkEqRefl found]
+    #[firstInput, initE, functionE, ← mkEqRefl found, ← mkEqRefl (mkConst ``Bool.false)]
   let looked ← mkEqRefl (mkApp2 (mkConst ``Option.some [.zero]) (mkConst ``Clight.Ident) initE)
   let conjunctionProof := mkApp4 (mkConst ``And.intro) lookupType rest looked
     (mkApp4 (mkConst ``And.intro) memType refinesType mem proof)
@@ -709,7 +709,8 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
   -- With once cells: the claim from the initial memory of the program with the value of each
   -- closed term stored in its cell (`closedCellsClaim`), when the call route certifies every
   -- initializer and the kernel passes the checks, with half of the heartbeats left and the
-  -- environment and the messages of before when it fails.
+  -- environment and the messages of before when it fails. Then the claim below takes the name
+  -- `refines`, so a stop is recorded under the name that this claim has beside another `refines`.
   if !reads.isEmpty then
     let bounded := boundedHeartbeats (← IO.getNumHeartbeats) (· / 2)
     let attempt : TermElabM Nat := do
@@ -719,7 +720,7 @@ def certify (hooks : Module.Hooks) (context : Module.Context) (recording : Recor
       hooks.addTheorem refinesName type value (closedCellsDoc ns context.f staticsName cellsName)
     let closed ← attemptOr (some <$> withTheReader Core.Context bounded attempt)
       fun e => do
-        trace[CertiLean.kernel] "no closed cells claim of {context.f}: {e.toMessageData}"
+        claimFails (ns ++ `refines_initial_closed) e
         pure none
     if let some heartbeats := closed then
       costs := costs.push (refinesName, heartbeats)

@@ -27,7 +27,7 @@ def entries := IPOp.all.map Contract.IP.entry
 
 /-- The Clight declaration derived from each contract's signature. -/
 def callee (op : IPOp) : Clight.Fundef :=
-  RuntimeHeaderClight.externalFundef LP64ClightContext.context (Contract.IP.entry op).spec
+  (Contract.IP.entry op).fundef
 
 /-- Every address helper present in the unit must be the matching external. -/
 def Externals (prog : CheckedProgram) : Prop :=

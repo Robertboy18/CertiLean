@@ -43,13 +43,14 @@ reference-count layer (`RefCountRuntimeLayer.Includes`), whose rules are
   kinds that the cascade frees at every entry of the fact and the further premise (`live`,
   `ReleaseKindsAt`), at the flags `closures`, `bigs`, `scalars` and `containers`, with the closure
   blocks (`closureHeap`), the big-number headers (`bigHeaders`, `MpzHeaders`) and the headers of the
-  strings and scalar arrays (`scalarHeaders`, `PayloadHeaders`) that the further premise gives when
-  the flags are set. It asks nothing of the counts of the heap, of what `x` holds or of its fields.
-  The call is `GeneratedFunctionStateRelation.exists_knownCall`: `lean_dec_ref` of the object when
-  its count is not exclusive, and when it is, the drops of the first `n` fields and the free of the
-  block.
+  strings, scalar arrays, files and locks that are not persistent (`scalarHeaders`,
+  `PayloadHeaders`), for a file and a lock with the word of a plain class at byte 8, that the
+  further premise gives when the flags are set. It asks nothing of the counts of the heap, of
+  what `x` holds or of its fields. The call is `GeneratedFunctionStateRelation.exists_knownCall`:
+  `lean_dec_ref` of the object when its count is not exclusive, and when it is, the drops of the
+  first `n` fields and the free of the block.
 * `LocatedEntryRelation.countedDecKnownCallAtRecursiveWith`: its case of a fact that makes the
-  worklist `ReleaseReady` (`ReleaseReady.kinds`), with no string and no scalar array, and
+  worklist `ReleaseReady` (`ReleaseReady.kinds`), with no string, scalar array, file or lock, and
   `countedDecKnownCallRecursiveWith`, the case `bigs := false` of that one. At the premise `True`
   it is a step of `CountedLocatedRecursiveWith` (`countedOfTrueStep`).
 
@@ -387,8 +388,8 @@ frame, at every Clight tail `clightTail` after the decrement and every lexical r
 any runtime that includes the reference-count layer (`includes`).
 
 At every entry with `fact` and `extra` where `x` names a heap object, every object that its release
-may touch is of a kind that the cascade frees (`live`,
-`ReleaseKindsAt ... closures bigs scalars containers`: uncounted, stuck, or single-threaded, and a
+may free is of a kind that the cascade frees (`live`,
+`ReleaseKindsAt ... closures bigs scalars containers`: a
 constructor or of a kind of a flag that is set; at `containers = true` the arrays, thunks and
 references of the heap have their words at their blocks, `ContainersHeld`), and every source
 decrement of the value of `x` from a state with `fact` reaches a state with `nextFact`
@@ -405,8 +406,9 @@ target-only activity that preserves every existing block (`KeepsPreserveTarget`,
 and it gives, for each flag that is set, what the C release reads: at `closures = true` the source
 closures are related to their blocks (`closureHeap`, `EmbeddedClosureHeapRelation`), at
 `bigs = true` the big numbers of the heap have their headers (`bigHeaders`, `MpzHeaders`), and at
-`scalars = true` its strings and counted scalar arrays have theirs (`scalarHeaders`,
-`PayloadHeaders`); at a flag that is `false` the premise is `nofun`.
+`scalars = true` its strings, scalar arrays, files and locks that are not persistent have theirs, a
+file and a lock with the word of a plain class at byte 8 (`scalarHeaders`, `PayloadHeaders`); at a
+flag that is `false` the premise is `nofun`.
 
 The source decrement names a heap object (`ReferenceDecrement.knownShared` or `.knownExclusive`),
 and the target call is `GeneratedFunctionStateRelation.exists_knownCall`:
@@ -601,7 +603,8 @@ theorem countedDecKnownCallFreeingRecursiveWith
 /--
 `countedDecKnownCallFreeingRecursiveWith` at a fact that makes the worklist of the object of `x`
 `ReleaseReady` at the flags `closures` and `bigs` (`live`: the counts cover the references of the
-heap and the worklist, `ReleaseReady.kinds`), with no string and no scalar array in the release.
+heap and the worklist, `ReleaseReady.kinds`), with no string, scalar array, file or lock in the
+release.
 -/
 theorem countedDecKnownCallAtRecursiveWith
     {closures bigs : Bool}

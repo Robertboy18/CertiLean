@@ -90,8 +90,8 @@ example : True := by
 #guard_msgs (drop warning, all) in
 certilean gcdOf
 
-example := (gcdOf.certified.refines : EndToEnd.HeaderRouteModuleCallRefines
+example := (gcdOf.certified.refines : ∀ gives, EndToEnd.HeaderRouteModuleCallRefines
   { drops := false, closures := false, tags := false, scalars := false, arrays := false }
-  _ _ _ _ _ true)
+  _ _ _ _ _ (.tables gives))
 
 end CertiLean.Tactic.ResidualTests

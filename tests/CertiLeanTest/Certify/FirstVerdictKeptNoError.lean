@@ -10,7 +10,7 @@ import Std.Time.Date.Unit.Month
 /-!
 # The first verdict, with no error, when the second decision runs out late
 
-With 11000 heartbeats the second decision on `Std.Time.Month.Quarter.ofMonth`
+With 6000 heartbeats the second decision on `Std.Time.Month.Quarter.ofMonth`
 has more time than in `FirstVerdictKept` but still falls short. Its provisional
 declarations and any errors from that attempt must be discarded together.
 -/
@@ -20,7 +20,7 @@ namespace CertiLean.Tactic.FirstVerdictKeptNoErrorTests
 /-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 set_option Elab.async false in
-set_option maxHeartbeats 11000 in
+set_option maxHeartbeats 6000 in
 certilean Std.Time.Month.Quarter.ofMonth
 
 open Lean Elab in

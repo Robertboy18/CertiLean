@@ -25,13 +25,14 @@ its laws once:
   Then `AtBlocks held` survives the count steps too: `AtBlocks.keepsDecrement`,
   `.keepsIncrementZero`.
 * `ContainersHeld`: the instance for the objects that hold children outside a constructor and a
-  closure. The block of every single-threaded array, thunk and reference has the header that
-  `lean_del_core` reads (`SpecialHeader`) and the words of its children (`ContainerBlock`). An
-  object with another count is left out: no release frees it, and a persistent object need not have
-  the size word that `malloc` stores.
-* `ReleaseKindsAt`: the release of a worklist meets only objects that the loop frees. With its
-  switch `containers` it may also meet counted arrays, thunks and references, and those of the heap
-  are at their blocks; without it this is `Runtime.ReleaseKinds`, and says nothing of the memory.
+  closure. The block of every counted array, thunk and reference (`RefCount.count?`: its count is
+  single-threaded or thread-shared) has the header that `lean_del_core` reads (`SpecialHeader`) and
+  the words of its children (`ContainerBlock`). A persistent or stuck object is left out: no release
+  frees it, and a persistent object need not have the size word that `malloc` stores.
+* `ReleaseKindsAt`: the release of a worklist frees only objects of the kinds of the loop. With its
+  switch `containers` it may also free arrays, thunks and references, and the counted ones of the
+  heap are at their blocks; without it this is `Runtime.ReleaseKinds`, and says nothing of the
+  memory.
 
 All results hold for every heap, world and memory.
 -/
@@ -257,7 +258,7 @@ def NullableHeld (allocation : BlockAllocation) (memory : Memory.State) (block :
   8 (`m_size`) and its elements from byte 24 on (`m_data`).
 * A thunk: its header, its value at byte 8 (`m_value`) and its closure at byte 16 (`m_closure`),
   each null when the thunk has none.
-* A reference: its header and its value at byte 8 (`m_value`).
+* A reference: its header and its value at byte 8 (`m_value`), null when it has none.
 
 It asks nothing of an object of another kind. -/
 def ContainerBlock (allocation : BlockAllocation) (payload : CertiLean.Runtime.Payload)
@@ -271,7 +272,7 @@ def ContainerBlock (allocation : BlockAllocation) (payload : CertiLean.Runtime.P
   | .thunk value closure =>
       SpecialHeader .thunk memory block ∧ NullableHeld allocation memory block 0 value ∧
         NullableHeld allocation memory block 1 closure
-  | .ref value => SpecialHeader .ref memory block ∧ WordHeld allocation memory block 0 value
+  | .ref value => SpecialHeader .ref memory block ∧ NullableHeld allocation memory block 0 value
   | _ => True
 
 section Blocks
@@ -347,51 +348,42 @@ theorem ContainerBlock.array_or_words {payload : CertiLean.Runtime.Payload}
         first | exact .refl _ | exact List.perm_append_comm (l₁ := [_]) (l₂ := [_])
   | ref value =>
       cases found
-      exact .inr ⟨.ref, [(0, some value)], rfl, held.1, by simpa [NullableHeld] using held.2,
-        .refl _⟩
+      exact .inr ⟨.ref, [(0, value)], rfl, held.1, by simpa using held.2,
+        by cases value <;> exact .refl _⟩
   | _ => cases found
 
 end Blocks
 
-/-- `HeldContainer allocation object memory block`: when `object` is single-threaded, `block` holds
-what the release of an array, a thunk or a reference reads (`ContainerBlock`). -/
+/-- `HeldContainer allocation object memory block`: when `object` is counted (`RefCount.count?`),
+`block` holds what the release of an array, a thunk or a reference reads (`ContainerBlock`). -/
 def HeldContainer (allocation : BlockAllocation) (object : CertiLean.Runtime.HeapObject)
     (memory : Memory.State) (block : Block) : Prop :=
-  (∃ count, object.header.references = .singleThreaded count) →
+  (∃ count, object.header.references.count? = some count) →
     ContainerBlock allocation object.payload memory block
 
-/-- The facts about the block of a container are facts about the block: a count that stays
-single-threaded was single-threaded. -/
+/-- The facts about the block of a container are facts about the block: an object that is counted
+after a decrement or an increment was counted before it. -/
 theorem HeldContainer.blockFact : BlockFact HeldContainer where
-  transport := fun _ _ _ _ _ _ extension agreement held single =>
-    (held single).of_load extension
+  transport := fun _ _ _ _ _ _ extension agreement held counted =>
+    (held counted).of_load extension
       (fun _ header => (SpecialHeader.iff_of_agreesAt agreement).mpr header)
       fun _ => (agreement.load _ _).symm
-  storeCount stored held single :=
-    (held single).of_load (BlockAllocation.Extends.refl _)
+  storeCount stored held counted :=
+    (held counted).of_load (BlockAllocation.Extends.refl _)
       (fun _ header => (SpecialHeader.iff_of_storeCount stored).mpr header)
       fun index => Memory.State.load_store_other_same_block stored
         (.inl (by simp only [Memory.chunkSize, Int.ofNat_eq_natCast]; omega))
   references := by
-    intro _ object _ _ references change held ⟨count, single⟩
+    intro _ object _ _ references change held ⟨count, counted⟩
     refine held ?_
-    replace single : references = .singleThreaded count := single
-    subst single
-    cases counted : object.header.references with
-    | singleThreaded current => exact ⟨current, rfl⟩
-    | uncounted | stuck =>
-        rw [counted] at change
-        rcases change with change | ⟨_, change⟩ <;> cases change
-    | multiThreaded current =>
-        rw [counted] at change
-        rcases change with change | ⟨added, change⟩
-        · match current, change with
-          | 0, change | 1, change | _ + 2, change => cases change
-        · simp only [CertiLean.Runtime.RefCount.increment] at change
-          split at change <;> cases change
+    replace counted : references.count? = some count := counted
+    rcases change with decrement | ⟨_, rfl⟩
+    · exact ⟨_, CertiLean.Runtime.RefCount.count?_of_decrementNonfinal _ _ _ decrement counted⟩
+    · exact (CertiLean.Runtime.RefCount.count?_of_increment counted).imp fun _ found => found.1
 
-/-- **The blocks of the counted arrays, thunks and references of a heap**: every single-threaded
-one has at its block what its release reads (`ContainerBlock`). Every other object is free. -/
+/-- **The blocks of the counted arrays, thunks and references of a heap**: every one whose count is
+single-threaded or thread-shared has at its block what its release reads (`ContainerBlock`). Every
+other object is free. -/
 abbrev ContainersHeld : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop :=
   AtBlocks HeldContainer
 
@@ -405,30 +397,29 @@ theorem HeldContainer.of_elements_none {allocation : BlockAllocation}
   unfold ContainerBlock
   split <;> first | trivial | (rename_i same; rw [same] at none; cases none)
 
-/-- An object that is an array, a thunk or a reference only when no release frees it asks nothing
-of its block: the released kinds without the containers have no block to describe. -/
+/-- An object that is an array, a thunk or a reference only when no release changes its count asks
+nothing of its block: the released kinds without the containers have no block to describe. -/
 theorem _root_.CertiLean.Runtime.HeapObject.Released.heldContainer {closures bigs scalars : Bool}
     {allocation : BlockAllocation} {object : CertiLean.Runtime.HeapObject} {memory : Memory.State}
     {block : Block} (released : object.Released closures bigs scalars) :
     HeldContainer allocation object memory block := by
-  rintro ⟨count, single⟩
-  refine HeldContainer.of_elements_none ?_ ⟨count, single⟩
-  rcases released with uncounted | stuck | ⟨_, _, cascades⟩
-  · rw [single] at uncounted
-    cases uncounted
-  · rw [single] at stuck
-    cases stuck
-  · rcases cascades with ⟨_, _, _, payload⟩ | ⟨_, _, _, _, payload, _⟩ | ⟨_, _, payload⟩ |
-      ⟨_, _, ⟨_, _, _, _, _, payload⟩ | ⟨_, _, _, _, _, payload⟩⟩ | ⟨_, ⟨⟩, _⟩ <;>
-    · rw [payload]
-      rfl
+  rintro ⟨count, counted⟩
+  cases found : object.payload.elements? true true with
+  | none => exact HeldContainer.of_elements_none found ⟨count, counted⟩
+  | some elements =>
+      rcases released count elements counted (CertiLean.Runtime.Payload.elements?_spec found).1 with
+        ⟨_, _, _, payload⟩ | ⟨_, _, _, _, payload, _⟩ | ⟨_, _, payload⟩ |
+        ⟨_, _, ⟨_, _, _, _, _, payload⟩ | ⟨_, _, _, _, _, payload⟩ | ⟨_, _, _, payload, _⟩⟩ |
+        ⟨_, ⟨⟩, _⟩ <;>
+      · rw [payload] at found
+        cases found
 
 /-- `ReleaseKindsAt allocation source memory worklist closures bigs scalars containers`: the release
-of `worklist` from `source` meets only objects of the kinds that the loop of `lean_dec_ref_cold`
+of `worklist` from `source` frees only objects of the kinds that the loop of `lean_dec_ref_cold`
 frees, at the world `allocation` and in `memory`. At `containers = false` this is `ReleaseKinds` at
-the other flags, which excludes every counted array, thunk and reference and says nothing of the
-memory. At `containers = true` the release may also meet these, and the counted ones of the heap are
-at their blocks (`ContainersHeld`). -/
+the other flags, which excludes every counted array, thunk and reference that the worklist owns and
+says nothing of the memory. At `containers = true` the release may also free these, and the counted
+ones of the heap are at their blocks (`ContainersHeld`). -/
 def ReleaseKindsAt (allocation : BlockAllocation) (source : CertiLean.Runtime.State)
     (memory : Memory.State) (worklist : List SourceValue)
     (closures bigs scalars containers : Bool := false) : Prop :=

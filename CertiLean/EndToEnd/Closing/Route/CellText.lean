@@ -110,9 +110,10 @@ def appendText (s : State) (a b : Address) : Option (State × Value) := do
   else none
 
 /-- Both Lean names for append share the same runtime step and alias check. -/
-theorem appendText_sound {p : Primitives} {f : Lean.Name} {s t : State} {a b : Address} {v : Value}
+theorem appendText_sound {gives : ForeignAnswers} {p : Primitives} {f : Lean.Name} {s t : State}
+    {a b : Address} {v : Value}
     (named : f = ``String.append ∨ f = ``String.Internal.append)
-    (h : appendText s a b = some (t, v)) : p.withTables.call f [.heap a, .heap b] s t v := by
+    (h : appendText s a b = some (t, v)) : (p.withTables gives).call f [.heap a, .heap b] s t v := by
   obtain ⟨⟨o, left, cap⟩, first, step⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨obj, right, room⟩, second, result⟩ := Option.bind_eq_some_iff.mp step
   dsimp only at result
@@ -144,9 +145,10 @@ def pushText (s : State) (a : Address) (w : UInt32) : Option (State × Value) :=
 
 /-- The character and the old string are exactly the operands of the
 source write. Both copying and reusing the buffer follow `writeText_sound`. -/
-theorem pushText_sound {p : Primitives} {s t : State} {a : Address} {w : UInt32} {v : Value}
+theorem pushText_sound {gives : ForeignAnswers} {p : Primitives} {s t : State} {a : Address}
+    {w : UInt32} {v : Value}
     (h : pushText s a w = some (t, v)) :
-    p.withTables.call ``String.push [.heap a, .scalar (.uint32 w)] s t v := by
+    (p.withTables gives).call ``String.push [.heap a, .scalar (.uint32 w)] s t v := by
   unfold pushText at h
   dsimp only at h
   split at h <;> try contradiction
@@ -156,5 +158,20 @@ theorem pushText_sound {p : Primitives} {s t : State} {a : Address} {w : UInt32}
   refine .inr ⟨.fixed .stringWrites, StringWriteOp.push, rfl, ?_⟩
   exact ⟨a, o, text, cap, _, rfl, read, data, tag, other, Char.ofNat w.toNat,
     congrArg (fun x => [Value.scalar (.uint32 x)]) valid, writeText_sound read wrote⟩
+
+/-- Hash the decoded text of a borrowed string. The heap and the counts stay as they are. -/
+def hashText (s : State) (a : Address) : Option (State × Value) := do
+  let (_, text, _) ← readText s a
+  some (s, .scalar (.uint64 (EmitC.ToClight.stringHash text)))
+
+/-- The replay returns the word that the table gives for `String.hash`. -/
+theorem hashText_sound {gives : ForeignAnswers} {p : Primitives} {s t : State} {a : Address}
+    {v : Value} (h : hashText s a = some (t, v)) :
+    (p.withTables gives).call ``String.hash [.heap a] s t v := by
+  obtain ⟨⟨o, text, cap⟩, seen, result⟩ := Option.bind_eq_some_iff.mp h
+  cases result
+  obtain ⟨read, data, _, _⟩ := readText_sound seen
+  exact .inr ⟨.fixed .names, NameOp.hash, rfl, text, .heap a, rfl,
+    ⟨a, o, _, cap, _, rfl, read, data⟩, rfl, rfl⟩
 
 end CertiLean.EndToEnd.CellReplay

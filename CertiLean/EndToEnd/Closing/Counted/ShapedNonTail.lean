@@ -11,7 +11,7 @@ import CertiLean.Simulation.Concrete.SelfTail.CountedNonTail
 /-!
 # The closing theorem for a counted self tail body with non-tail self calls
 
-A counted body with object `cases` and self tail calls (`Closing/CountedShapedLinked.lean`) may
+A counted body with object `cases` and self tail calls (`Closing/Counted/ShapedLinked.lean`) may
 also call its own declaration outside a tail position, as `Lean.Grind.AC.Expr.toSeq'` does in
 `toSeq' a (toSeq' b s)`. The emitter writes such a call as a C call of the generated function
 itself, so the call table maps the declaration's name to that function, as the module route's

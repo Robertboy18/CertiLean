@@ -48,8 +48,7 @@ theorem RouteWarmModuleCallRefinesAt.onGraphs
           (MpzGhost.withMalloc entry entryHeap).headed)
       (primitives.closeCallsAt globals P) function declaration code := by
   intro state graph
-  obtain ⟨allocation, memory, ext, kept, h, preserve⟩ := graph.realize held
-  have storage := preserve bytes
+  obtain ⟨allocation, memory, ext, kept, h, carried⟩ := graph.realize held
   refine ⟨allocation, memory, h, ?_⟩
   intro args entry result final typed bound exec targets related casts caller locals temps k tmp
   have ready := (h.of_all (need := need.toRouteNeeds) (strings := RouteStrings program)).tieHeld
@@ -58,8 +57,9 @@ theorem RouteWarmModuleCallRefinesAt.onGraphs
     runs allocation state.heap args state entry result final typed bound exec _ _ _ targets
       caller locals temps k tmp ready.relation
       ⟨ready.counts, { ready.tied with
-        byteSpace := fun _ => storage.1
-        byteOwner := fun _ => storage.2 }⟩ h.reservedValid (later _ _ ext kept) related casts
+        byteSpace := fun _ => carried byteSpace_fact bytes.1
+        byteOwner := fun _ => carried byteOwner_fact bytes.2 }⟩
+      h.reservedValid (later _ _ ext kept) related casts
   exact ⟨v, m', w', traces, steps, stepExt, frame, after.withIds _, value, resultType⟩
 
 /-- At each source graph the byte storage proof completes the tie for a writer.

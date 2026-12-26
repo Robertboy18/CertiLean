@@ -34,7 +34,7 @@ change, then the full checks before you hand over.
 
 - No `sorry`, `admit`, `native_decide` or new `axiom`. Every declaration may depend only on `propext`,
   `Classical.choice` and `Quot.sound`; check new theorems with `#assert_axioms`. The library and plain
-  `certified_decide` keep exactly these three; a proof by the opt-in `certified_decide +native` of the `Asm` package
+  `certified_decide` use at most these three; a proof by the opt-in `certified_decide +native` of the `Asm` package
   also depends on the one axiom of its run, `<root>.native.observed` ([docs/TRUST.md](docs/TRUST.md)).
 - Never change, weaken or delete an existing theorem statement or a definition listed in
   [docs/TRUST.md](docs/TRUST.md) (the impure LCNF and runtime semantics, the CompCert 3.18 transcription). If one looks

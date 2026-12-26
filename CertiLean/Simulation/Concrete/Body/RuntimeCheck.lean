@@ -15,8 +15,8 @@ import CertiLean.Simulation.Concrete.Body.Scalar.ExportCheck
 /-!
 # Selecting the checked tables
 
-A profile selects a list of runtime tables and supplies evidence that definition names are distinct.
-The check uses only the list, so agreeing profiles make the same choice.
+A profile selects a list of runtime tables and the listing of the program (`Listing`) in which the
+check looks up their C names, so profiles that agree on both make the same choice.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime
@@ -71,53 +71,60 @@ theorem _root_.CertiLean.Source.Model.RuntimeTable.generatedValueType (kind : Ru
   | freshBytes => exact Source.Model.FreshBytesOp.generatedValueType (op := op) typed step
   | stringTests => exact Source.Model.StringTestOp.generatedValueType (op := op) typed step
 
-/-- Each system call returns an object, including a tagged immediate for an absent key. -/
+/-- The declared result of a foreign call is a scalar or an object. -/
 def _root_.CertiLean.Source.Model.CallFamily.resultScalar : (kind : CallFamily) → kind.Op → Option Name
   | .fixed k => k.resultScalar
-  | .answers => fun _ => none
+  | .foreign row => fun _ => match row.1.result with
+    | .scalar kind _ => some kind.typeName
+    | _ => none
+
+/-- No foreign call returns a scalar at one constructor and an object at another. -/
+private theorem foreign_boxed (row : Source.Model.ForeignOp) :
+    ((row.1.result matches .scalar ..) || row.1.result.boxed) = true :=
+  Source.Model.ForeignOp.check
+    (p := fun c => (c.result matches .scalar ..) || c.result.boxed) (by decide +kernel) row
 
 theorem _root_.CertiLean.Source.Model.CallFamily.generatedValueType (kind : CallFamily)
-    {op : kind.Op} {arguments state finalState result} {type : Expr}
-    (typed : ExternResultType (kind.resultScalar op) type)
-    (step : kind.table.Step op arguments state finalState result) :
+    {gives : Source.Model.ForeignAnswers} {op : kind.Op} {arguments state finalState result}
+    {type : Expr} (typed : ExternResultType (kind.resultScalar op) type)
+    (step : kind.Step gives op arguments state finalState result) :
     GeneratedValueType result type := by
   cases kind with
   | fixed k => exact k.generatedValueType typed step
-  | answers =>
-    change Source.Model.AnswerOp at op
-    obtain ⟨arg, x, _, v, _, _, ok, _, _, _, eq⟩ := step
-    obtain rfl : result = (x.run arg v).2 := (congrArg Prod.snd eq).symm
-    cases op with
-    | getenv =>
-      rcases ok with rfl | ⟨_, _, rfl⟩
-      · exact .tagged _ _ typed
-      · exact .heap _ _ typed
-    | now => obtain ⟨_, rfl⟩ := ok; exact .heap _ _ typed
-    | metadata =>
-      simp only [Source.Model.AnswerOp.Allowed] at ok
-      split at ok
-      · subst x; exact .heap _ _ typed
-      · rcases ok with ⟨_, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ <;> exact .heap _ _ typed
-    | realpath =>
-      simp only [Source.Model.AnswerOp.Allowed] at ok
-      split at ok
-      · subst x; exact .heap _ _ typed
-      · rcases ok with ⟨_, rfl⟩ | rfl <;> exact .heap _ _ typed
+  | foreign row =>
+    have boxed := foreign_boxed row
+    rw [Source.Model.CallFamily.resultScalar] at typed
+    split at typed
+    next kind _ eq =>
+      obtain ⟨n, rfl⟩ := Source.Model.ForeignCall.StepWith.isScalar step eq
+      have typed : type = .const kind.typeName [] := typed
+      subst typed
+      cases kind <;> exact .scalar _
+    next other =>
+      have object := Source.Model.ForeignCall.StepWith.isObject step ((Bool.or_eq_true_iff.mp boxed).resolve_left
+        fun scalar => by split at scalar <;> simp_all)
+      cases result with
+      | heap => exact .heap _ _ typed
+      | tagged => exact .tagged _ _ typed
+      | scalar => exact object.elim
 
 /-- The `let` is a checked call of one of the selected runtime tables. With no selection this check
 accepts no calls. -/
-def checkFamilyCall (selection : Option (List CallFamily)) {program : CheckedProgram}
+def checkFamilyCall {program : CheckedProgram}
+    (selection : Option (List CallFamily × Listing program))
     {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
     (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
-  selection.any fun kinds => kinds.any fun kind =>
-    kind.checkCall kind.resultScalar program callee P declaration next
+  selection.any fun selected => selected.1.any fun kind =>
+    kind.checkCall kind.resultScalar selected.2 callee P declaration next
 
 /-- The `let` is a checked call of one of the selected runtime tables. With no selection this check
 accepts no calls. -/
-def checkRuntimeCall (selection : Option (List RuntimeTable)) {program : CheckedProgram}
+def checkRuntimeCall {program : CheckedProgram}
+    (selection : Option (List RuntimeTable × Listing program))
     {runtime : Runtime.Interface} (callee : JoinedCallee program runtime)
     (P : List (Decl .impure)) (declaration : LetDecl .impure) (next : Code .impure) : Bool :=
-  checkFamilyCall (selection.map (List.map CallFamily.fixed)) callee P declaration next
+  checkFamilyCall (selection.map fun selected => (selected.1.map CallFamily.fixed, selected.2))
+    callee P declaration next
 
 section
 
@@ -135,45 +142,39 @@ variable {moduleName : Name} {declarationNames : Array Name} {output : String}
   {cells : List (Name × Expr × Clight.Ident × Clight.Ident)}
   {tails drops applies : Bool}
 
-/-- The selector carries the non-duplication proof required by the generic rule. -/
-theorem checkFamilyCall_sound
-    {selection : Option (List CallFamily ×
-      PLift ((program.input.definitions.map Prod.fst).Nodup))}
+/-- A checked call of a selected runtime table before a certified body is certified. -/
+theorem checkFamilyCall_sound {selection : Option (List CallFamily × Listing program)}
     {declaration : LetDecl .impure} {next : Code .impure}
     (externCalls :
       ∀ name arguments state finalState result,
         primitives.call name arguments state finalState result →
           Source.Model.Prim name arguments state finalState result)
-    (checked : checkFamilyCall (selection.map Prod.fst) callee P declaration next = true)
+    (checked : checkFamilyCall selection callee P declaration next = true)
     (nextReady :
       BodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells tails drops applies next) :
     BodyReadyWith certified program runtime projectionIds P primitives functions callee
       counted pointers cells tails drops applies (.let declaration next) := by
-  rcases selection with _ | ⟨kinds, ⟨nodup⟩⟩
+  rcases selection with _ | ⟨kinds, listing⟩
   · cases checked
   · obtain ⟨kind, -, checked⟩ := List.any_eq_true.mp checked
-    exact kind.checkCall_sound kind.resultScalar kind.generatedValueType nodup externCalls
+    exact kind.checkCall_sound kind.resultScalar kind.generatedValueType listing externCalls
       checked nextReady
-/-- The selector carries the non-duplication proof required by the generic rule. -/
-theorem checkRuntimeCall_sound
-    {selection : Option (List RuntimeTable ×
-      PLift ((program.input.definitions.map Prod.fst).Nodup))}
+
+/-- A checked call of a selected runtime table before a certified body is certified. -/
+theorem checkRuntimeCall_sound {selection : Option (List RuntimeTable × Listing program)}
     {declaration : LetDecl .impure} {next : Code .impure}
     (externCalls :
       ∀ name arguments state finalState result,
         primitives.call name arguments state finalState result →
           Source.Model.Prim name arguments state finalState result)
-    (checked : checkRuntimeCall (selection.map Prod.fst) callee P declaration next = true)
+    (checked : checkRuntimeCall selection callee P declaration next = true)
     (nextReady :
       BodyReadyWith certified program runtime projectionIds P primitives functions callee
         counted pointers cells tails drops applies next) :
     BodyReadyWith certified program runtime projectionIds P primitives functions callee
-      counted pointers cells tails drops applies (.let declaration next) := by
-  rcases selection with _ | ⟨kinds, nodup⟩
-  · cases checked
-  · exact checkFamilyCall_sound (selection := some (kinds.map CallFamily.fixed, nodup))
-      externCalls checked nextReady
+      counted pointers cells tails drops applies (.let declaration next) :=
+  checkFamilyCall_sound externCalls checked nextReady
 
 end
 

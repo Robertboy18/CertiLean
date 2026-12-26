@@ -74,7 +74,7 @@ theorem onceInitialWorld (input : Input) {memory : Memory.State}
   ⟨AllocationStateRelation.ofInitialSource (fun _ below => absurd below (Nat.not_lt_zero _)) rfl _,
     fun _ fits checked => OnceStatics.coldOrWarm_initialMemory_of_cellsDefinedCheck initialized
       input.programCertificate.definitionNamesNodup (fun identifier _ found => ⟨identifier, found⟩)
-      fits (fun _ _ found => input.lowered_mem found) checked⟩
+      fits (fun _ _ found final => input.lowered_mem found (.inl final)) checked⟩
 
 namespace ScalarColdRead
 

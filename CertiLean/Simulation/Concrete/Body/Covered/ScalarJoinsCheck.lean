@@ -19,18 +19,13 @@ import CertiLean.Simulation.Concrete.Jump.Data
   reads `let y := sproj[n, k] x` whose result type is the expression of a scalar field type
   (`scalarFieldTypeOf?`), with `k` a multiple of the field's width and `8 * n + k < 2 ^ 32`, to a
   local of no object type (`scalarLocal`) that is not in `owned`, has no known layouts and is no
-  discriminant of `selected`, before a body that passes `checkCoveredJoinsWith` at
-  `resetCalls = false` or `checkScalarReset`. The locals are compared by the UTF-8 bytes of their
-  names (`Utf8.FVarId.bytesBEq`). Linear in the reads.
+  discriminant of `selected`, before a body that passes `checkCoveredJoinsWith` at `resetCalls =
+  false` or `checkScalarResetWith`. The locals are compared by the UTF-8 bytes of their names
+  (`Utf8.FVarId.bytesBEq`). Linear in the reads.
 * `scalarJoinsFreshLet`: the other `let`s that `checkScalarJoinsOn` passes over, a field read of
   object type or a scalar unbox (`ScalarUnbox.check`) to a fresh local, as in a body that unboxes a
   field and takes cases on it before the field reads of a reset; `ScalarJoinsFact.write_checked`
   is `ScalarJoinsFact.write` at the Boolean checks of the fresh local.
-* `checkScalarReset`: the reset branch of `checkCoveredJoinsWith` at `resetCalls = false` (the
-  first field read `let y := x.i` of an owned local `x` with known layouts) whose field reads before
-  the reset block may be interleaved with scalar field reads (`checkScalarResetPrefix`), as Lean's
-  structure update `{ r with a := s }` reads them when a scalar field follows the object fields;
-  `scalarResetPending` is its oracle of the positions that the reset releases.
 * `checkScalarResetScalarWith`: the reset branch when the first read of the reset object is a
   scalar field read, before the field reads and the reset block of `checkScalarResetPrefixWith`
   with no masked local (`{ r with a := s }` that keeps only scalar fields of `r`);
@@ -51,19 +46,14 @@ import CertiLean.Simulation.Concrete.Jump.Data
   `checkScalarJoinsWith` is `checkScalarJoinsOn` with no field layouts.
 * `checkScalarResetPrefixWith_sound`, `checkScalarResetWith_sound`: at the premises of
   `checkCoveredBody_sound`, such reads and a reset block are `CoveredScalarJoinsReadyWith` at
-  `resetCalls`; `checkScalarResetPrefix_sound`, `checkScalarReset_sound` are the case
-  `resetCalls = false` at `CoveredScalarJoinsReady`. The theorems at `resetCalls` take the premise
+  `resetCalls`; `checkScalarResetPrefix_sound` is the case `resetCalls = false` at
+  `CoveredScalarJoinsReady`. The theorems at `resetCalls` take the premise
   `deleteHeader`, that the runtime header declares `lean_del_object`, which binds only at
   `arms = true` (the block with two local join points releases the reset object).
 * `checkScalarJoinsOn_sound`: at the premises of `checkCoveredBody_sound`, a body that passes
   `checkScalarJoinsOn … resetCalls … fieldLayoutsOf` from every state of a fact that gives
   `ScalarJoinsFact` and `FieldShapes fieldLayoutsOf` is `CoveredScalarJoinsReadyWith … resetCalls`
   from `finalHeadroom + budget` to `finalHeadroom` at that fact.
-* `checkScalarJoinsWith_sound`, `checkScalarJoins_sound`: at the premises of
-  `checkCoveredBody_sound`, a body that passes `checkScalarJoinsWith … resetCalls` (or
-  `checkScalarJoins`) from every state of a fact that gives `ScalarJoinsFact` is
-  `CoveredScalarJoinsReadyWith … resetCalls` (or `CoveredScalarJoinsReady`) from
-  `finalHeadroom + budget` to `finalHeadroom` at that fact.
 
 They hold for every program, context, frame, owned locals, layouts, selected arms, fact and body.
 -/
@@ -127,7 +117,7 @@ attribute [local instance high] CertiLean.EmitC.Utf8.FVarId.bytesBEq
 /-- `scalarResetPending fuel x code`: `resetPending fuel x code` past the scalar field reads
 `let y := sproj[n, k] z`: the positions `i` of the field reads `let y := x.i` at the head of `code`,
 in order, then the positions that the `isShared` switch after the join declaration that ends the
-prefix releases. An oracle for `checkScalarReset`, whose result is checked. -/
+prefix releases. An oracle for `checkScalarResetWith`, whose result is checked. -/
 def scalarResetPending (fuel : Nat) (x : FVarId) : Code .impure → List Nat
   | .let declaration next =>
       match declaration.value with
@@ -402,16 +392,6 @@ def checkScalarResetPrefix (context : Direct.Context)
   fun masked indices pending code =>
     checkScalarResetPrefixWith context call false budget fuel x owned none [] masked indices pending
       code
-
-/-- `checkScalarResetWith` at `resetCalls = false`: the reset block holds no step of
-`resetHeldSteps`. -/
-def checkScalarReset (context : Direct.Context)
-    (call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat))
-    (budget : Nat) (layoutsOf : FVarId → Option (List ConstructorLayout)) (owned : List FVarId)
-    (selected : List (FVarId × CtorInfo)) (fuel : Nat) (declaration : LetDecl .impure)
-    (next : Code .impure) : Bool :=
-  checkScalarResetWith context call false budget layoutsOf (fun _ => none) owned selected fuel
-    declaration next
 
 /-- `checkScalarJoinsWith` at `resetCalls = false`: the reset blocks of the body hold no step of
 `resetHeldSteps`. -/
@@ -976,35 +956,6 @@ theorem checkScalarJoinsOn_sound
   checkScalarJoinsOnAt_sound (boxes := false) includes decrementRefinement incrementHeader
     decrementHeader lets literals constructors calls finalHeadroom deleteHeader nofun
 
-/-- **Soundness of `checkScalarJoinsWith`, for all programs.** At the premises of
-`checkCoveredBody_sound`, a body that passes `checkScalarJoinsWith … resetCalls` is
-`CoveredScalarJoinsReadyWith … resetCalls` from
-`finalHeadroom + budget` to `finalHeadroom` at every fact that gives `ScalarJoinsFact` of `owned`,
-`layoutsOf` and `selected`: `checkScalarJoinsOn_sound` with no field layouts, whose `FieldShapes`
-holds at every state; for every final headroom, frame and fact. The premise `deleteHeader`, that
-the runtime header declares `lean_del_object`, binds only at `arms = true`. -/
-theorem checkScalarJoinsWith_sound
-    {resetCalls arms : Bool} {budget : Nat} {shaped : List FVarId}
-    {layoutsOf : FVarId → Option (List ConstructorLayout)}
-    {owned : List FVarId} {selected : List (FVarId × CtorInfo)} {fuel : Nat}
-    (deleteHeader :
-      arms = true →
-        Nonempty
-          (DeleteHeaderClight.HeaderBoundaryCertificate LP64ClightContext.context runtimeHeader))
-    {code : Code .impure} {fact : CertiLean.Runtime.State → Prop}
-    (implies : ∀ state, fact state →
-      ScalarJoinsFact directContext primitives frame owned layoutsOf selected state)
-    (ready : ReturnTypeReadiness.CodeReady directContext returnType code)
-    (checked :
-      checkScalarJoinsWith directContext call resetCalls budget shaped layoutsOf owned selected fuel
-        code arms = true) :
-    CoveredScalarJoinsReadyWith certified program runtime projectionIds primitives directContext
-      returnType caller signatures frame finalHeadroom resetCalls (finalHeadroom + budget) fact
-      code :=
-  checkScalarJoinsOn_sound includes decrementRefinement incrementHeader decrementHeader lets
-    literals constructors calls finalHeadroom deleteHeader
-    (fun state held => ⟨implies state held, by intro _ _ claimed; cases claimed⟩) ready checked
-
 /-- Field reads, scalar field reads and a reset block that pass `checkScalarResetPrefix`, at the
 premises of `checkCoveredBody_sound`, are `CoveredScalarJoinsReady` from `finalHeadroom + budget`
 to `finalHeadroom` at every fact that gives the covered fact of `x :: owned`, the positions
@@ -1031,51 +982,6 @@ theorem checkScalarResetPrefix_sound {budget fuel : Nat} {x : FVarId} {owned : L
       names
       (fun state held => ⟨(implies state held).1, (implies state held).2.1,
         (implies state held).2.2, by simp [ResetFieldsShaped], by simp⟩) ready checked)
-
-/-- A first field read before field reads, scalar field reads and a reset block that pass
-`checkScalarReset`, at the premises of `checkCoveredBody_sound`, is `CoveredScalarJoinsReady` from
-`finalHeadroom + budget` to `finalHeadroom` at every fact that gives `ScalarJoinsFact` of `owned`,
-`layoutsOf` and `selected`: `checkScalarResetWith_sound` at `resetCalls = false` and
-`CoveredScalarJoinsReady.ofWith`; for every final headroom, frame and fact. -/
-theorem checkScalarReset_sound
-    {budget : Nat} {layoutsOf : FVarId → Option (List ConstructorLayout)}
-    {owned : List FVarId} {selected : List (FVarId × CtorInfo)} {fuel : Nat}
-    {declaration : LetDecl .impure} {next : Code .impure}
-    {fact : CertiLean.Runtime.State → Prop}
-    (implies : ∀ state, fact state →
-      ScalarJoinsFact directContext primitives frame owned layoutsOf selected state)
-    (ready : ReturnTypeReadiness.CodeReady directContext returnType (.let declaration next))
-    (checked :
-      checkScalarReset directContext call budget layoutsOf owned selected fuel declaration next =
-        true) :
-    CoveredScalarJoinsReady certified program runtime projectionIds primitives directContext
-      returnType caller signatures frame finalHeadroom (finalHeadroom + budget) fact
-      (.let declaration next) :=
-  .ofWith (checkScalarResetWith_sound includes decrementRefinement incrementHeader decrementHeader
-    lets literals constructors calls finalHeadroom (resetCalls := false) (arms := false)
-    nofun
-    (fun state held => ⟨implies state held, by intro _ _ claimed; cases claimed⟩) ready checked)
-
-/-- **Soundness of `checkScalarJoins`, for all programs.** At the premises of
-`checkCoveredBody_sound`, a body that passes `checkScalarJoins` is `CoveredScalarJoinsReady` from
-`finalHeadroom + budget` to `finalHeadroom` at every fact that gives `ScalarJoinsFact` of `owned`,
-`layoutsOf` and `selected`: `checkScalarJoinsWith_sound` at `resetCalls = false` and
-`CoveredScalarJoinsReady.ofWith`; for every final headroom, frame and fact. -/
-theorem checkScalarJoins_sound
-    {budget : Nat} {shaped : List FVarId} {layoutsOf : FVarId → Option (List ConstructorLayout)}
-    {owned : List FVarId} {selected : List (FVarId × CtorInfo)} {fuel : Nat} :
-    ∀ {code : Code .impure} {fact : CertiLean.Runtime.State → Prop},
-      (∀ state, fact state →
-        ScalarJoinsFact directContext primitives frame owned layoutsOf selected state) →
-      ReturnTypeReadiness.CodeReady directContext returnType code →
-      checkScalarJoins directContext call budget shaped layoutsOf owned selected fuel code =
-        true →
-      CoveredScalarJoinsReady certified program runtime projectionIds primitives directContext
-        returnType caller signatures frame finalHeadroom (finalHeadroom + budget) fact code :=
-  fun implies ready checked =>
-    .ofWith (checkScalarJoinsWith_sound includes decrementRefinement incrementHeader
-      decrementHeader lets literals constructors calls finalHeadroom (resetCalls := false)
-      (arms := false) (shaped := shaped) nofun implies ready checked)
 
 end Sound
 

@@ -713,7 +713,7 @@ theorem onceBinder_cold {memory : Memory.State}
     OnceRead.onceBinder.certified.input.programCertificate.definitionNamesNodup
     (fun identifier _ found => ⟨identifier, found⟩)
     (fun _ _ => OnceStatics.chunkSize_slotChunk_le _)
-    (fun _ _ found => OnceRead.onceBinder.certified.input.lowered_mem found)
+    (fun _ _ found final => OnceRead.onceBinder.certified.input.lowered_mem found (.inl final))
     onceBinder_cellsDefined
 
 /-- `OnceRead.onceScalar.certified.refines` at the byte 127 of `Int8.maxValue` in the slot of its
@@ -761,7 +761,7 @@ theorem onceScalar_cold {memory : Memory.State}
   OnceStatics.coldOrWarm_initialMemory_of_cellsDefinedCheck memoryEquation
     OnceRead.onceScalar.certified.input.programCertificate.definitionNamesNodup
     (fun identifier _ found => ⟨identifier, found⟩) (fun _ _ => Nat.le_refl _)
-    (fun _ _ found => OnceRead.onceScalar.certified.input.lowered_mem found)
+    (fun _ _ found final => OnceRead.onceScalar.certified.input.lowered_mem found (.inl final))
     onceScalar_cellsDefined
 
 /-- `OnceCallRefines` is `WarmCallRefines` at the stored values of the once cells and the premise

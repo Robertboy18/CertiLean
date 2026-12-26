@@ -80,9 +80,9 @@ certilean_before_passes badNat
 #guard_msgs (drop warning, all) in
 certilean badNat
 example := (badNat.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := false, scalars := false, arrays := false }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 /-- The counted route can take an absolute value after the integer quotient. -/
 def badInt (a : Int) := Int.natAbs (Int.divExact a a (Int.dvd_refl _))
@@ -100,9 +100,9 @@ certilean_before_passes badInt
 #guard_msgs (drop warning, all) in
 certilean badInt
 example := (badInt.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines
     { drops := true, closures := false, tags := false, scalars := false, arrays := false }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 open CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime

@@ -10,7 +10,8 @@ namespace CertiLean.Source.Model.RefOp
 
 open Lean CertiLean.CompCert.V318.Concrete.Runtime CertiLean.EmitC.Simulation
 
-/-- Allocations return pointers. A successful read returns an object value. -/
+/-- Allocations return pointers. A read, a `swap` and a `take` return an object value, and a `put`
+returns the tagged `()`. -/
 theorem generatedValueType {op : RefOp} {arguments state finalState result} {type : Expr}
     (typed : ExternResultType none type) (step : op.Step arguments state finalState result) :
     GeneratedValueType result type := by
@@ -24,5 +25,14 @@ theorem generatedValueType {op : RefOp} {arguments state finalState result} {typ
     cases inc with
     | taggedChecked => exact .tagged _ _ typed
     | heap => exact .heap _ _ typed
+  | swap =>
+    obtain ⟨_, _, _, _, _, -, -, object, -⟩ := step
+    exact .of_isObject object typed
+  | take =>
+    obtain ⟨_, _, _, _, -, object, -⟩ := step
+    exact .of_isObject object typed
+  | put =>
+    obtain ⟨_, _, _, _, _, -, -, rfl, -⟩ := step
+    exact .tagged _ _ typed
 
 end CertiLean.Source.Model.RefOp

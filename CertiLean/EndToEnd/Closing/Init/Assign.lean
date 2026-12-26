@@ -13,7 +13,7 @@ import CertiLean.CompCert.V318.Semantics.Unrebase
 The module initializer stores the result of the initializer of a static without parameters into
 its global with the statement `name = initializer();` (`InitializationClight.directInitialize`,
 lowered to `InitializationClight.directInitializeClight`). This file composes the run of that
-statement with the sequence of initializer runs of `InitPlaced.lean`, for every program:
+statement with the sequence of initializer runs of `Init/Placed.lean`, for every program:
 
 * `OnceColdRuntimeLayer.InitSilent.callReturn`: a silent function (`InitSilent`) whose call returns
   a value to a caller frame over `stop` returns the same value in the same memory, with the same

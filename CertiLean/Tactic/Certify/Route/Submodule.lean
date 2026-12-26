@@ -50,15 +50,16 @@ def source (nat : Bool) : Runtime.Primitives :=
     if nat then Source.Model.prims.withNatCalls.call else Source.Model.prims.call }
 
 /-- Include the Nat table only when the counted model has the standard externs. -/
-theorem sourceCall {nat tables : Bool} (allows : (nat && !tables) = false) (f vs s t v)
+theorem sourceCall {nat : Bool} {tables : Source.Model.Externs}
+    (allows : (nat && !tables.on) = false) (f vs s t v)
     (h : (source nat).call f vs s t v) :
     (Source.Model.routePrims tables false).call f vs s t v := by
   cases nat with
   | false => exact Runtime.Primitives.withTablesIf_of_call (p := Source.Model.prims) tables h
   | true =>
     cases tables with
-    | false => cases allows
-    | true =>
+    | none => exact absurd allows (by decide)
+    | tables =>
       change Source.Model.prims.withNatCalls.call f vs s t v at h
       rcases h with base | step
       · exact Runtime.Primitives.withTables_of_call (p := Source.Model.prims) base
@@ -67,7 +68,7 @@ theorem sourceCall {nat tables : Bool} (allows : (nat && !tables) = false) (f vs
 /-- Lift calls including recursive calls. The induction is the elimination rule of
 the least closed call relation, so this transports existing runs only. -/
 theorem callFrom (sub : P ⊆ Q) (ok : arities P Q = true)
-    {nat tables : Bool} (allows : (nat && !tables) = false) (f vs s t v)
+    {nat : Bool} {tables : Source.Model.Externs} (allows : (nat && !tables.on) = false) (f vs s t v)
     (h : ((source nat).closeCalls P).call f vs s t v) :
     ((Source.Model.routePrims tables false).closeCalls Q).call f vs s t v := by
   intro R prim body
@@ -87,7 +88,7 @@ theorem callFrom (sub : P ⊆ Q) (ok : arities P Q = true)
         (partialApply := Runtime.closurePartialApply (GlobalInfo.ofDecls Q)) (pap ok) run
 
 /-- The original primitives need no additional table. -/
-theorem call (sub : P ⊆ Q) (ok : arities P Q = true) (tables : Bool) (f vs s t v)
+theorem call (sub : P ⊆ Q) (ok : arities P Q = true) (tables : Source.Model.Externs) (f vs s t v)
     (h : (Source.Model.prims.closeCalls P).call f vs s t v) :
     ((Source.Model.routePrims tables false).closeCalls Q).call f vs s t v :=
   callFrom sub ok (nat := false) (tables := tables) rfl f vs s t v h

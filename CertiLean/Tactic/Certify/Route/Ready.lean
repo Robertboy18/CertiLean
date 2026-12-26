@@ -362,7 +362,7 @@ theorem Fresh.constructor {object : ConstructorImage} {fields : List SourceValue
     (scalarArea : ConstructorScalarRelation fields object.usizeFields object.scalarBytes memory
       block) :
     Fresh need code strings ghost allocation (object.sourceObject fields) memory block where
-  released := fun _ => .inr (.inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩⟩)
+  released := fun _ => .of_cascades (.inl ⟨_, _, _, rfl⟩)
   scalarHeap := fun _ _ _ _ payload => by cases payload; exact scalarArea
 
 /-- The string `text` that `lean_mk_string_unchecked` makes meets the conditions of the tie at its
@@ -374,10 +374,11 @@ theorem Fresh.string {text : String} {source : Block} {sourceOffset : Int} {byte
     Fresh need code strings ghost allocation (CertiLean.Runtime.HeapObject.initialString text)
       laterMemory memory.nextBlock where
   released := fun _ =>
-    .inr (.inr ⟨1, rfl, .inr (.inr (.inr (.inl ⟨rfl, .string, .inl ⟨rfl, _, _, _, _, rfl⟩⟩)))⟩)
+    .of_cascades (.inr (.inr (.inr (.inl ⟨rfl, .string, .inl ⟨rfl, _, _, _, _, rfl⟩⟩))))
   scalarHeaders := by
-    rintro _ _ (⟨rfl, -⟩ | ⟨-, _, _, _, _, same⟩) -
+    rintro _ _ (⟨rfl, -⟩ | ⟨-, _, _, _, _, same⟩ | ⟨-, _, _, same, _⟩) -
     · exact SpecialHeader.stringAllocation allocated
+    · cases same
     · cases same
   stringCaps := fun _ _ _ _ _ _ payload => by
     cases payload
@@ -404,7 +405,7 @@ theorem Fresh.array {header : CertiLean.Runtime.Header}
       memory block) :
     Fresh need code strings ghost allocation
       ⟨header, .array numbers.length numbers.length (numbers.map .tagged)⟩ memory block where
-  released := fun _ => .inl persistent
+  released := fun _ => .of_count?_eq_none (congrArg CertiLean.Runtime.RefCount.count? persistent)
   arrayWrites := fun _ counted => absurd persistent counted
   others := fun _ _ _ => tag ▸ held.headerTag (by decide)
   reads := fun _ => ⟨fun _ _ _ payload => by
@@ -440,7 +441,7 @@ theorem Fresh.thunk {header : CertiLean.Runtime.Header}
       (taggedWord number :: words) bytes memory block) :
     Fresh need code strings ghost allocation ⟨header, .thunk (some (.tagged number)) closure⟩ memory
       block where
-  released := fun _ => .inl persistent
+  released := fun _ => .of_count?_eq_none (congrArg CertiLean.Runtime.RefCount.count? persistent)
   others := fun _ _ _ => tag ▸ held.headerTag (by decide)
   reads := fun _ => ⟨nofun, fun _ => ⟨nofun, fun _ _ payload => by
     cases payload
@@ -460,7 +461,7 @@ theorem Fresh.byteArray {need : RouteNeeds} {code : Name → Value} {strings : P
       [UInt64.ofNat bytes.length, UInt64.ofNat capacity] bytes memory block) :
     Fresh need code strings ghost allocation
       ⟨header, .scalarArray 1 bytes.length capacity bytes⟩ memory block where
-  released := fun _ => .inl persistent
+  released := fun _ => .of_count?_eq_none (congrArg CertiLean.Runtime.RefCount.count? persistent)
   scalarHeaders := fun _ _ _ counted => absurd persistent counted
   others := fun _ _ _ => tag ▸ held.headerTag (by decide)
   byteSpace := fun on => nomatch on
@@ -499,7 +500,9 @@ theorem ready_empty (memory : Memory.State) :
       byteArrays := fun _ _ _ found => (none found).elim
       stringCaps := fun _ _ _ _ found => (none found).elim
       stringAreas := fun _ _ _ _ found => (none found).elim
-      arrayWrites := fun _ _ _ found => (none found).elim }⟩
+      arrayWrites := fun _ _ _ found => (none found).elim
+      externals := fun _ _ _ found => (none found).elim
+      cellWrites := fun _ _ _ found => (none found).elim }⟩
 
 /-- **From every ready state with a string literal in its memory, the memory of
 `lean_mk_string_unchecked` on the literal holds one more string and is ready.** -/
@@ -567,7 +570,7 @@ theorem exists_every_kind (projectionIds : ProjectionHeaderClight.Identifiers) :
       (state : CertiLean.Runtime.State) (memory : Memory.State),
       ghost.Framed ∧ ghost.headed.Route entry ∧
       TieReady projectionIds
-        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry) allocation
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds) code True ghost.headed entry) allocation
         state memory ∧
       state.heap 0 = some (.initialString "Lean") ∧
       state.heap 1 = some (ConstructorImage.sourceObject ⟨1, [.ref 0, .tagged 5], [7], [9]⟩
@@ -582,10 +585,10 @@ theorem exists_every_kind (projectionIds : ProjectionHeaderClight.Identifiers) :
     CertiLean.Source.Claim.exists_literalStringArgumentMemory Memory.empty "Lean"
   have framed := MpzGhost.withMalloc_framed (BlockAllocation.entry start.nextBlock)
     CertiLean.Runtime.Heap.empty
-  have keeps := fun code => keepsAllocation (need := (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds))
+  have keeps := fun code => keepsAllocation (need := (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds))
     (code := code) (strings := True) (entry := BlockAllocation.entry start.nextBlock) framed.headed
   obtain ⟨_, _, -, -, first⟩ := exists_string (projectionIds := projectionIds) framed.headed
-    (ready_empty (need := (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds))
+    (ready_empty (need := (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds))
       (code := fun _ => .pointer .one Offset.zero) (strings := True) start) literal (by decide)
   obtain ⟨world, _, -, -, second⟩ := first.exists_constructor (keeps _)
     ⟨1, [.ref 0, .tagged 5], [7], [9]⟩

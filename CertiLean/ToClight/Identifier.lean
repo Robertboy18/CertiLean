@@ -13,7 +13,7 @@ import CertiLean.Runtime.Lowering.LP64
 `addValueReusing` quotes a computed value as a constructor term and proves the
 equation `term = .ok literal` by `Eq.refl`, checked by the kernel. The Clight
 identifier of a source name `s` is the `Clight.Positive`
-`LP64ClightContext.sourceIdentifier s`, 21 constructors for each character of
+`LP64ClightContext.sourceIdentifier s`, eight constructors for each UTF-8 byte of
 `s`. As a constructor term, the kernel compares it with the computed
 identifier constructor by constructor, after computing all the bits of the
 computed one.
@@ -53,18 +53,17 @@ def positiveBits : Clight.Positive → List Bool
   | .bit1 rest => true :: positiveBits rest
 
 /--
-The characters whose 21-bit codes, most significant bit first, are the bits
-`bits` in blocks of 21, the last character first, followed by `characters`;
-`none` when the number of bits is not a multiple of 21.
+The bytes whose binary digits, the lowest first, are the bits `bits` in blocks of eight, the last byte first, followed
+by `bytes`; `none` when the number of bits is not a multiple of eight.
 -/
-partial def charactersOf (bits : List Bool) (characters : List Char) : Option (List Char) :=
+partial def bytesOf (bits : List Bool) (bytes : List UInt8) : Option (List UInt8) :=
   match bits with
-  | [] => some characters
+  | [] => some bytes
   | _ =>
-      if bits.length < 21 then none
+      if bits.length < 8 then none
       else
-        let code := (bits.take 21).foldl (fun code bit => 2 * code + bit.toNat) 0
-        charactersOf (bits.drop 21) (Char.ofNat code :: characters)
+        let byte := (bits.take 8).foldr (fun bit byte => 2 * byte + bit.toNat) 0
+        bytesOf (bits.drop 8) (byte.toUInt8 :: bytes)
 
 /--
 The source name `s` with `LP64ClightContext.sourceIdentifier s = identifier`,
@@ -73,7 +72,7 @@ when `sourceIdentifier` maps it back to `identifier`.
 -/
 def sourceName? (identifier : Clight.Positive) : Option String := do
   let .bit0 rest := identifier | none
-  let name := String.ofList (← charactersOf (positiveBits rest) [])
+  let name ← String.fromUTF8? ⟨(← bytesOf (positiveBits rest) []).toArray⟩
   if LP64ClightContext.sourceIdentifier name == identifier then some name else none
 
 /--

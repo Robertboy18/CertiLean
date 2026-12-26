@@ -940,7 +940,7 @@ def Payload.rename (rename : Address → Address) : Payload → Payload
   | .thunk value thunkClosure =>
     .thunk (value.map (Value.rename rename)) (thunkClosure.map (Value.rename rename))
   | .task taskState => .task (taskState.rename rename)
-  | .ref value => .ref (value.rename rename)
+  | .ref value => .ref (value.map (Value.rename rename))
   | payload => payload
 
 /-- The object with its payload renamed by `rename`; the header is unchanged. -/

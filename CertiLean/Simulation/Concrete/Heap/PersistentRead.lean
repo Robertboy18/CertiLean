@@ -35,7 +35,7 @@ any position, store it in constructor fields or return it.
   calls of the names of the signatures run from the source states where the fact holds.
 
 The counted call of a generated function whose body is `PersistentReadReady` is
-`PersistentReadReady.countedClightCallReturnAboveWith` (`Heap/CoveredReadKeeping.lean`).
+`PersistentReadReady.countedClightCallReturnAboveWith` (`Heap/Covered/ReadKeeping.lean`).
 
 These hold for every program, function, table of statics and cells and covered body.
 -/

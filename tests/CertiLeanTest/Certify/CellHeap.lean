@@ -1,0 +1,56 @@
+import CertiLean.EndToEnd.Closing.Route.CellFrames
+import CertiLean.EndToEnd.Closing.Route.RunCells
+import CertiLean.Tactic.Axioms
+
+/-! # The representations of the source state in the replay of initializers -/
+
+namespace CertiLeanTest.Certify.CellHeap
+
+open CertiLean.EndToEnd.CellReplay CertiLean.Runtime CertiLean.Source
+
+/-- info: #assert_axioms: checked 21, all within [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#assert_axioms Tree.find_set Tree.find_setAll Cached.view_adopt Cached.view_write Cached.force_eq Local.prim
+  table_local unaryCall_local appendText_local pushText_local copyPush_local copyByte_local externalCall_local
+  primitive_local evalLet?_local release_sound pathIn_sound invokeAt_sound run_sound hashText_sound mixCall_sound
+
+-- The kernel evaluates reads and writes of the tree on every side of the root.
+example : (((Tree.leaf.set 'a' 0).set 'b' 5).set 'c' 6).find 5 = some 'b' := rfl
+example : (((Tree.leaf.set 'a' 0).set 'b' 5).set 'c' 5).find 5 = some 'c' := rfl
+example : (((Tree.leaf.set 'a' 0).set 'b' 5).set 'c' 6).find 2 = none := rfl
+
+private def text : HeapObject := .initialString "a"
+
+/-- One object at address `0`, with two free addresses above it. -/
+private def start : State := { State.empty with heap := fun a => if a = 0 then some text else none, next := 1 }
+
+-- A new object, a freed one and an old one, read through the tree and through the heap below it.
+private noncomputable def later : Cached :=
+  Stored.adopt (Cached.ofState start) [] (start.allocate (.initialString "b")).1
+
+example : later.view.heap 1 = some (.initialString "b") := rfl
+example : later.view.heap 0 = some text := rfl
+example : (eraseAt later 0).view.heap 0 = none := rfl
+example : (eraseAt later 0).view.heap 1 = some (.initialString "b") := rfl
+example : later.next = 2 := rfl
+
+-- The last write of a local wins, and a new frame has no local.
+example (s : Cached) (x : Lean.FVarId) (v w : Value) :
+    ((s.write x v).write x w).view.read x = some w := by
+  rw [Cached.view_write, State.read_write]
+  simp
+example (s : Cached) (x : Lean.FVarId) : (Stored.view (Stored.enter s)).read x = none := rfl
+
+-- A step that changes an old object is not local without its address, so the tree cannot miss the change.
+example : ¬ Local [] start (start.eraseObject 0) := by
+  intro step
+  have same := step.same 0 List.not_mem_nil (.inl Nat.one_pos)
+  simp [start, State.eraseObject, Heap.erase] at same
+
+example : Local [0] start (start.eraseObject 0) := (Local.refl ..).eraseObject List.mem_cons_self
+
+-- Both representations run a release to the same heap.
+example : (release 1 [.heap 0] (Cached.ofState start)).map (fun s => s.view.heap 0) =
+    (release 1 [.heap 0] start).map fun s => s.heap 0 := rfl
+
+end CertiLeanTest.Certify.CellHeap

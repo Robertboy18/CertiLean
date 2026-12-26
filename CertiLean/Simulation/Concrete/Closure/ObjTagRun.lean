@@ -221,10 +221,10 @@ theorem
 **The counted call of a generated function that releases owned parameters, applies closures or
 begins with object `cases` before it applies closures, at further entry premises.**
 
-Under the premises of `ClosureCasesReady.closureCountedRecursive`, when the body `callee.code` is
-certified by `ClosureCasesReadyWith … paps applies` on the owned locals of the parameters that
-`keep` selects, no borrowed local and the locals of the parameters that `tagged`
-and `shared` select, every terminating run of it, in the model of `primitives` with the calls `R`,
+Under the premises of `ClosureCasesReadyWith.closureCountedRecursiveWith`, when the body
+`callee.code` is certified by `ClosureCasesReadyWith … paps applies` on the owned locals of the
+parameters that `keep` selects, no borrowed local and the locals of the parameters that `tagged` and
+`shared` select, every terminating run of it, in the model of `primitives` with the calls `R`,
 entered with arguments of the parameter types bound in the frame `Source.Model.enter state` under
 distinct parameter names, to `result` in `bodyState`, is a `CountedClightCallRunAboveTo` of
 `callee.lowered.function` from headroom 0 to headroom 0, from the caller worlds of every `above`,
@@ -240,8 +240,8 @@ of `ClosureCasesReadyWith.closureCountedRecursiveWith` (`preserves`, `decrements
 `CountedClightCallRunAboveTo.of_closureCountedRecursiveWith` of
 `ClosureCasesReadyWith.closureCountedRecursiveWith`, from the entries of the arguments at the
 parameters that are not void (`nonvoidEntries`), the arguments that the C function takes. It is
-`ClosureCasesReadyOn.closureCountedCallRunToOn` at no parameter of any kind
-(`kinded := fun _ => false`).
+`ClosureCasesReadyOn.closureCountedCallRunToOn` at no parameter of any kind (`kinded := fun _ =>
+false`).
 -/
 theorem
     _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyWith.closureCountedCallRunToWith
@@ -328,10 +328,10 @@ begins with object `cases` before it applies closures (compiler IR → C refinem
 `ClosureCasesReadyWith.closureCountedCallRunToWith` at `extra := []`, with `applications` as both
 application contracts.
 
-Under the premises of `ClosureCasesReady.closureCountedRecursive`, when the body `callee.code` is
-certified by `ClosureCasesReadyWith … paps applies` on the owned locals of the parameters that
-`keep` selects, no borrowed local and the locals of the parameters that `tagged`
-and `shared` select, every terminating run of it, in the model of `primitives` with the calls `R`,
+Under the premises of `ClosureCasesReadyWith.closureCountedRecursiveWith`, when the body
+`callee.code` is certified by `ClosureCasesReadyWith … paps applies` on the owned locals of the
+parameters that `keep` selects, no borrowed local and the locals of the parameters that `tagged` and
+`shared` select, every terminating run of it, in the model of `primitives` with the calls `R`,
 entered with arguments of the parameter types bound in the frame `Source.Model.enter state` under
 distinct parameter names, to `result` in `bodyState`, is a `CountedClightCallRunAboveTo` of
 `callee.lowered.function` from headroom 0 to headroom 0, from the caller worlds of every `above`,
@@ -339,17 +339,17 @@ from `state` to `Source.Model.leave state bodyState` with `result`: from every c
 has the counts of `state` (`CountsReady 0`) and relates its closure objects to their blocks by
 `code`, the call returns with `CountsReady 0` of the final state, when the arguments that `keep`
 selects are `Runtime.ArgumentsReady` at `closures` in `state` (`entry`), its counts are in their
-range (`fits`), the arguments that `tagged` selects are constructor values in `state` (`tags`)
-whose objects, when `applies` is `true`, the arguments that `keep` selects do not reach (`apart`),
-and the arguments that `shared` selects are `SharedValues` in `state` (`sharedArguments`), where
-`closures` is `false` when `shared` selects a parameter (`sharedClosures`). The entry fact is
+range (`fits`), the arguments that `tagged` selects are constructor values in `state` (`tags`) whose
+objects, when `applies` is `true`, the arguments that `keep` selects do not reach (`apart`), and the
+arguments that `shared` selects are `SharedValues` in `state` (`sharedArguments`), where `closures`
+is `false` when `shared` selects a parameter (`sharedClosures`). The entry fact is
 `OwnedLocalsReady.of_bindParamsKept` with `CountsFit` of the bound state, whose heap is that of
 `state` (`State.heap_next_of_bindParams`), the constructor values and the `SharedValues` that
 binding reads from the tagged and the shared locals (`keptArguments_of_bindParams`), and their
 `TaggedApart` (`TaggedApart.of_bindParams`), from the entries of the arguments at the parameters
 that are not void (`nonvoidEntries`), the arguments that the C function takes. It is the run of a
-callee with owned parameters that a caller holding those arguments can use, as the counts after
-the return are part of it.
+callee with owned parameters that a caller holding those arguments can use, as the counts after the
+return are part of it.
 -/
 theorem
     _root_.CertiLean.CompCert.V318.Concrete.Runtime.ClosureCasesReadyWith.closureCountedCallRunTo

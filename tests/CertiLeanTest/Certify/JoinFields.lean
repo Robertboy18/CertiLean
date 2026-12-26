@@ -154,7 +154,7 @@ certilean pickInner
 example := (pickInner.certified.refines :
   EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true)
 
 /-- `pickInner` with an unused parameter: the compiler emits a wrapper that drops it and calls
 `pickInnerAt._redArg`. -/
@@ -177,6 +177,6 @@ certilean pickInnerAt
 example := (pickInnerAt.certified.refines :
   EndToEnd.HeaderRouteModuleCallRefines
     { drops := false, closures := false, tags := true, scalars := false, arrays := false }
-    _ _ _ _ _ false true)
+    _ _ _ _ _ .none true)
 
 end CertiLean.Tactic.JoinFieldsTests

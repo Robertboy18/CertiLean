@@ -1,104 +1,92 @@
 import CertiLean.EndToEnd.Closing.Route.RunCells
 
-/-! # Initializers that build closures from static objects -/
+/-! # Initializers that build closures
+
+Each initializer runs at the arities recorded for its own partial applications (`replay`). Before the result is
+published, the replay checks that the objects of the static heap are persistent and that every closure which the
+publication can reach has a number of fixed arguments that fits in its field in C (`widths`).
+-/
 
 namespace CertiLean.EndToEnd.CellBuilder
 
-open Lean Lean.Compiler.LCNF CertiLean.Runtime CertiLean.Source Readback
-open CertiLean.CompCert.V318.Concrete.Runtime (CellUnit)
+open Lean Lean.Compiler.LCNF CertiLean.Runtime CertiLean.Source
+open CertiLean.CompCert.V318.Concrete.Runtime (CellUnit RouteConfig MarkReach)
+open CellReplay (Stored)
+open CellReplay.Stored
 
-open CellReplay (machineAt stepsAt)
+/-- Inspect the objects reachable from a result before publishing it. The walk
+checks all children, even below uncounted objects, as required by `MarkReach`. -/
+def widths (heap : Heap) : Nat → Value → Bool
+  | 0, _ => false
+  | n + 1, .heap a =>
+    (heap a).all fun o =>
+      (match o.payload with
+       | .closure _ _ fixed => decide (fixed.length < 2 ^ 16)
+       | _ => true) &&
+      (o.payload.persistentChildren?.getD []).all (widths heap n)
+  | _ + 1, _ => true
 
-/-- Run local helpers, primitives and published reads at the builder's actual global arities. -/
-abbrev steps (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) :=
-  stepsAt u g stored (CellReplay.invokeAt u g stored u.calls.length)
+/-- A checked path from the root includes the width check for each object on that path. -/
+private theorem checkedAt {heap : Heap} {v : Value} {fuel a : Nat}
+    (ok : widths heap fuel v = true) (reach : MarkReach heap [v] a) :
+    ∃ n, widths heap (n+1) (.heap a) = true := by
+  induction reach with
+  | root h =>
+    obtain rfl := List.mem_singleton.mp h
+    cases fuel with
+    | zero => contradiction
+    | succ n => exact ⟨n, ok⟩
+  | child _ lookup pushed member ih =>
+    obtain ⟨n, checked⟩ := ih
+    simp only [widths, lookup, Option.all_some, pushed, Option.getD_some] at checked
+    have next := List.all_eq_true.mp (Bool.and_eq_true_iff.mp checked).2 _ member
+    cases n with
+    | zero => contradiction
+    | succ n => exact ⟨n, next⟩
 
-/-- Check fixed arguments against the actual target's arity before allocating a closure. -/
-def assign (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) (s : State)
-    (rhs : LetValue .impure) : Option (State × Value) :=
-  match rhs with
-  | .pap f args => do
-    let vs ← evalArgs? (machineAt u g stored) s args.toList
-    let n ← g.functionArity f
-    if vs.length < n ∧ vs.all CellReplay.objectSlot = true then
-      some (s.allocateClosure f n vs)
-    else none
-  | _ => evalLet? (steps u g stored) s rhs
-
-variable {u : CellUnit} {g : GlobalInfo} {stored : Name → Option Value}
-
-/-- The recorded arity, captures and allocation yield the partial application step. -/
-theorem assign_sound {s t : State} {rhs : LetValue .impure} {v : Value} {ty : Expr}
-    (h : assign u g stored s rhs = some (t, v)) :
-    EvalLet (machineAt u g stored) s ty rhs t v := by
-  unfold assign at h
-  split at h
-  · obtain ⟨vs, args, rest⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨n, arity, step⟩ := Option.bind_eq_some_iff.mp rest
-    split at step <;> try contradiction
-    rename_i ok
-    cases step
-    refine .partialApply (evalArgs?_sound args) (closurePartialApply_iff.mpr
-      ⟨n, arity, ok.1, ?_, rfl, rfl⟩)
-    intro v mem
-    have slot := List.all_eq_true.mp ok.2 v mem
-    cases v <;> first | trivial | contradiction
-  · apply evalLet?_sound (rt := machineAt u g stored) (c := (machineAt u g stored).call)
-      (σ := steps u g stored) (fun _ _ _ _ a => Model.literal?_iff.mp a)
-      (fun _ _ _ _ _ a => CellReplay.invokeAt_sound u.calls.length a)
-    cases rhs <;> first | exact h | rename_i impossible; exact False.elim (impossible _ _ rfl)
-
-/-- Replay with the certified arities, without invoking any closure bodies. -/
-def run (u : CellUnit) (g : GlobalInfo) (stored : Name → Option Value) :
-    State → Code .impure → Option (State × Value) :=
-  CellReplay.pathWith u.smallTags (fun s d => assign u g stored s d.value) 256
-
-/-- The builder returns under the same source model as its counted module. -/
-theorem run_sound {s t : State} {v : Value} {code : Code .impure}
-    (h : run u g stored s code = some (t, v)) :
-    Exec (machineAt u g stored) .empty s code (.returned v t) :=
-  CellReplay.pathWith_sound (u := u) (g := g) (stored := stored)
-    (step := fun s d => assign u g stored s d.value) (fun _ _ _ _ => assign_sound) h
-
-/-- Check that the original objects remain persistent and that the fixed argument
-count of every new closure fits the field used by the persistence walk. -/
-def markable (start : Nat) (s : State) : Bool :=
-  (List.range start).all (fun a => CellReplay.persistent s (.heap a)) &&
-  (List.range s.next).all fun a => (s.heap a).all fun o =>
-    match o.payload with
-    | .closure _ _ vs => decide (vs.length < 2 ^ 16)
-    | _ => true
-
-/-- The old part of the source heap is still persistent. -/
-theorem old {start : Nat} {s : State} (ok : markable start s = true) :
-    ∀ a, a < start → s.Persistent (.heap a) :=
-  fun _ below => CellReplay.persistent_sound (List.all_eq_true.mp
-    (Bool.and_eq_true_iff.mp ok).1 _ (List.mem_range.mpr below))
-
-open CertiLean.CompCert.V318.Concrete.Runtime (RouteConfig)
-
-/-- Every counted object in a checked final state is new and markable. -/
-theorem marks {start : Nat} {s : State} {need : RouteConfig} {vs : List Value}
-    (all : need.MarksAll) (ok : markable start s = true)
-    (below : ∀ ⦃a o⦄, s.heap a = some o → a < s.next) : need.MarksFrom start vs s := by
-  intro a o _ found counted
+/-- Old objects remain persistent, and the publication walk can mark each
+counted object it might visit. It does not inspect unrelated heap objects. -/
+theorem marksOfWidths {need : RouteConfig} {s : State} {start fuel : Nat} {v : Value}
+    (all : need.MarksAll) (ok : widths s.heap fuel v = true)
+    (kept : ∀ a, a < start → s.Persistent (.heap a)) : need.MarksFrom start [v] s := by
+  intro a o reach found counted
   refine ⟨Nat.not_lt.mp fun h => ?_, ?_⟩
-  · obtain ⟨_, lookup, frozen⟩ := old ok a h a rfl
+  · obtain ⟨_, lookup, frozen⟩ := kept a h a rfl
     cases found.symm.trans lookup
     exact counted frozen
   · cases payload : o.payload with
     | closure =>
-      have size := List.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 a
-        (List.mem_range.mpr (below found))
-      exact ⟨all.2.2, by simpa [found, payload] using size⟩
+      obtain ⟨n, checked⟩ := checkedAt ok reach
+      simp only [widths, found, Option.all_some, payload] at checked
+      exact ⟨all.2.2, of_decide_eq_true (Bool.and_eq_true_iff.mp checked).1⟩
     | array => exact all.1
     | scalarArray | string => exact all.2.1
     | _ => trivial
 
-/-- Replay each unit at its own arities, validating the state before publication. -/
-def evaluate (start : Nat) (arities : CellUnit → GlobalInfo) : CellReplay.Evaluator :=
-  fun unit table state => do
-    let (last, v) ← run unit (arities unit) table state unit.code
-    if markable start last then some (last, v) else none
+variable {σ : Type} [Stored σ]
+
+/-- Replay an initializer at its own arities, with a check of its heap before the publication. -/
+def replay (start fuel : Nat) (arities : CellUnit → GlobalInfo) : CellReplay.Evaluator σ :=
+  fun u stored state => do
+    let (last, v) ← CellReplay.bodyAt u (arities u) stored
+      (CellReplay.invokeAt u (arities u) stored (max fuel u.calls.length)) state u.code
+    if (List.range start).all (fun a => CellReplay.persistent (view last) (.heap a)) &&
+        widths (view last).heap fuel v then some (last, v) else none
+
+/-- A successful replay is a source execution at the same arities. The objects of the static heap stay
+persistent, and the fixed arguments of each reachable closure fit in C. -/
+theorem replay_sound {start fuel : Nat} {arities : CellUnit → GlobalInfo} {u : CellUnit}
+    {stored : Name → Option Value} {s t : σ} {v : Value}
+    (ran : replay start fuel arities u stored s = some (t, v)) :
+    Exec (CellReplay.machineAt u (arities u) stored) .empty (view s) u.code (.returned v (view t)) ∧
+      (∀ a, a < start → (view t).Persistent (.heap a)) ∧ widths (view t).heap fuel v = true := by
+  obtain ⟨⟨_, _⟩, executed, check⟩ := Option.bind_eq_some_iff.mp ran
+  dsimp only at check
+  split at check <;> try contradiction
+  rename_i ok
+  cases check
+  obtain ⟨old, bounded⟩ := Bool.and_eq_true_iff.mp ok
+  exact ⟨CellReplay.bodyAt_sound (CellReplay.invokeAt_sound _) executed, fun _ below =>
+    CellReplay.persistent_sound (List.all_eq_true.mp old _ (List.mem_range.mpr below)), bounded⟩
 
 end CertiLean.EndToEnd.CellBuilder

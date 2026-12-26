@@ -29,9 +29,10 @@ terminating behaviour of the program `C` with exit code `code`.
 frame, the primitives and the root ABI are `Model.frame`, `Model.prim` and `Model.abi`, and the
 recorded program and its root are the certificate's. Its program's `main : IO UInt32` returns
 `decideExitCode` of the root's Boolean (a premise about the source semantics of `main`); the
-observation hypothesis is the shape of the per-use axiom: every terminating behaviour of `C` exits
-with a status that is `0` modulo `256` (Linux keeps the low 8 bits of `main`'s result). Neither
-`MainReturns` nor the observation is proved here.
+observation hypothesis says that every terminating behaviour of `C` exits with a status that is `0`
+modulo `256` (Linux keeps the low 8 bits of `main`'s result). No tactic uses it: `certified_decide
++native` states its run about the x86-64 program (`CertiLean.Native.Exits` in the Asm package).
+Neither `MainReturns` nor the observation is proved here.
 -/
 
 open Lean Lean.Compiler.LCNF

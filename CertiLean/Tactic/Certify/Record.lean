@@ -124,6 +124,11 @@ def quoteRecording (r : Recording) : QuoteM Expr := do
 
 /-! ## The command -/
 
+/-- The options under which Lean's command line elaborates a module: asynchronously. Lean numbers the auxiliary
+definitions, matchers and proofs of a declaration by a counter that every asynchronous branch of the elaboration
+advances, so that without the option the name `d._aux_3` of the compiled module can be that of another field. -/
+def commandLineOptions : Options := Elab.async.set {} true
+
 /-- Record the compiler and preparation output for `names` in module `moduleName`; with `cut`, of
 the preparation that leaves the chains of the closed terms `names` read out (`prepare`). -/
 def recordOf (moduleName : Name) (names : Array Name) (cut : Bool := false) :

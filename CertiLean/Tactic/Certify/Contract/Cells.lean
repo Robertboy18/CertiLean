@@ -5,6 +5,7 @@ Authors: Robert Joseph George
 -/
 import CertiLean.EndToEnd.Rows.IntBuilderFresh
 import CertiLean.EndToEnd.Closing.Counted.AfterStores
+import CertiLean.Tactic.Certify.Answers
 import CertiLean.Tactic.Certify.Arithmetic.TotalRoute
 import CertiLean.EndToEnd.Contract.TablesCellInitial
 import CertiLean.Tactic.Certify.DropsInitialClaim
@@ -102,30 +103,30 @@ def doc (ns f refinesName cellsName : Name) (atClaim : Bool) : String :=
     program, has no parameter and {runs}, from `{scope}.<c>.certified.computes` of \
     the call route). A call refinement from that memory, not the startup of the program."
 
-/-- `attempt`, the addition of a claim of the once cells of `f` or a reading of its form, with half
-of the heartbeats left, `scale` times over for an attempt that certifies `scale - 1` initializers of
-its own, and at most three quarters of them, so that the decision that runs it keeps a quarter for
+/-- `attempt`, the addition of a claim of the once cells of a function or a reading of its form, with
+half of the heartbeats left, `scale` times over for an attempt that certifies `scale - 1` initializers
+of its own, and at most three quarters of them, so that the decision that runs it keeps a quarter for
 its own steps; with all of the heartbeats left when `whole`: its result, or `none` with the
 environment and the messages of before (an error that an elaboration within it logged instead of
-throwing does not stay) when it throws anything but an interrupt (a closed term with no meaning, an
-initializer that the call route rejects, a rejection by the kernel, the end of its heartbeats), or
-when fewer than two heartbeats are left. A reading of the form of a claim (`onceArguments?`,
-`reachedArguments?`, `NestedCells.nestedClosure?`) runs as an attempt of its own with `whole`, as it
-ran within the decision before it was bounded, before the attempt of the claim, whose share is then
-computed from the heartbeats left after the reading: a reading that fits in the heartbeats left is
-never cut short, and one that does not adds nothing and throws nothing but an interrupt. -/
-def bounded {α : Type} (f : Name) (attempt : TermElabM α) (scale : Nat := 1)
-    (whole : Bool := false) : TermElabM (Option α) := do
-  let now ← IO.getNumHeartbeats
-  let ctx ← readThe Core.Context
-  let used := now - ctx.initHeartbeats
-  -- Zero disables the limit in Lean. Skip optional work if halving would round to zero.
-  if ctx.maxHeartbeats != 0 && ctx.maxHeartbeats - used < 2 then return none
-  let halved := boundedHeartbeats now fun rest =>
+throwing does not stay), after `dropped` at the error, when it throws anything but an interrupt (a
+closed term with no meaning, an initializer that the call route rejects, a rejection by the kernel, the
+end of its heartbeats). -/
+def boundedOr {α : Type} (attempt : TermElabM α) (dropped : Exception → TermElabM Unit)
+    (scale : Nat := 1) (whole : Bool := false) : TermElabM (Option α) := do
+  let share := boundedHeartbeats (← IO.getNumHeartbeats) fun rest =>
     if whole then rest else min (scale * (rest / 2)) (rest - rest / 4)
-  attemptOr (some <$> withTheReader Core.Context halved attempt) fun e => do
-    trace[CertiLean.kernel] "no closed cells claim of {f}: {e.toMessageData}"
-    pure none
+  attempt? (withTheReader Core.Context share attempt) dropped
+
+/-- `boundedOr` for the theorem `claim`: `attempt` adds it, or reads the form of the claim that it
+follows from. The end of the heartbeats is recorded for `claim` (`claimFails`), so the report says
+nothing of it when another attempt adds the theorem. A reading (`onceArguments?`, `reachedArguments?`,
+`NestedCells.nestedClosure?`) runs as an attempt of its own with `whole`, as it ran within the decision
+before it was bounded, before the attempt of the claim, whose share is then computed from the
+heartbeats left after the reading: a reading that fits in the heartbeats left is never cut short, and
+one that does not adds nothing and throws nothing but an interrupt. -/
+def bounded {α : Type} (claim : Name) (attempt : TermElabM α) (scale : Nat := 1)
+    (whole : Bool := false) : TermElabM (Option α) :=
+  boundedOr attempt (claimFails claim ·) scale whole
 
 /--
 The claim `f.certified.refines_initial_closed` of the contract module route, or of the
@@ -152,7 +153,7 @@ def add (hooks : Module.Hooks) (context : Module.Context) (reads : List Once.Rea
   let closedName := ns ++ `refines_initial_closed
   if reads.isEmpty then return #[]
   let some info := (← getEnv).find? refinesName | return #[]
-  let some (some kept) ← bounded context.f (onceArguments? info.type) (whole := true) | return #[]
+  let some (some kept) ← bounded closedName (onceArguments? info.type) (whole := true) | return #[]
   let (baseE, idsE, declarationsE, functionE, declarationE, codeE) :=
     (kept[0]!, kept[1]!, kept[2]!, kept[3]!, kept[4]!, kept[5]!)
   if (← getEnv).contains closedName then
@@ -201,28 +202,28 @@ def add (hooks : Module.Hooks) (context : Module.Context) (reads : List Once.Rea
   -- The initializers at the dispatcher first; where the call route rejects one there (an
   -- initializer that calls a contract, as `lean_nat_to_int` under the LP64 header), at the
   -- runtime interfaces of the claim.
-  if let some heartbeats ← bounded context.f (attempt none) then
+  if let some heartbeats ← bounded closedName (attempt none) then
     let claims := #[(closedName, heartbeats)]
     -- A failed source equation or unexpected body leaves the checked warm claim intact.
-    let some (some extra) ← bounded context.f (Lean.Elab.Term.withoutErrToSorry do
+    let warm := ns ++ `returns_warm
+    let some (some extra) ← bounded warm (Lean.Elab.Term.withoutErrToSorry do
         let some (type, proof) ← Scale.build? context closedName | return none
-        let name := ns ++ `returns_warm
-        let cost ← hooks.addTheorem name type proof
+        let cost ← hooks.addTheorem warm type proof
           s!"In one warm memory of the program of `{context.f}`, each input in the tagged \
              range for this operation has a Clight execution returning the projected source result. \
              This is an existence claim under the contract runtime."
-        return some (name, cost)) | return claims
+        return some (warm, cost)) | return claims
     let claims := claims.push extra
     -- A warm execution remains available when the dispatcher cannot rule out other outcomes.
-    let some (some strong) ← bounded context.f (do
-        let some proof ← Scale.totalProof? context inputE reads extra.1 | return none
-        let name := ns ++ `total_warm
-        let cost ← hooks.addTheorem name (← inferType proof) proof
+    let total := ns ++ `total_warm
+    let some (some strong) ← bounded total (do
+        let some proof ← Scale.totalProof? context inputE reads warm | return none
+        let cost ← hooks.addTheorem total (← inferType proof) proof
           s!"From the same initialized memory for every input in the tagged domain, all \
              executions of `{context.f}` at the dispatcher terminate and return the Lean result."
-        return some (name, cost)) | return claims
+        return some (total, cost)) | return claims
     return claims.push strong
-  return match ← bounded context.f (attempt (some runtimeE)) with
+  return match ← bounded closedName (attempt (some runtimeE)) with
     | some heartbeats => #[(closedName, heartbeats)]
     | none => #[]
 
@@ -294,7 +295,7 @@ def cellInitialProof (statics : Array (Name × String)) (strings : List (Name ×
   let distinct ← mkDecideProof distinctType
   return mkAppN (mkConst theoremName)
     (leading ++ #[fits, checked, distinct, checked, targetsE, typedE, kept[1]!, kept[2]!,
-      kept[3]!, kept[4]!, kept[8]!, kept[9]!, kept[10]!, kept[11]!, mkConst reachedName])
+      kept[3]!, kept[4]!, kept[8]!, kept[9]!, kept[10]!, kept[11]!, ← Answers.constE reachedName])
 
 /--
 The claim `f.certified.refines_initial_cells` of the contract module route for the declaration of
@@ -318,10 +319,11 @@ def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List O
   let reachedName := ns ++ `refines_reached
   let cellsName := ns ++ `refines_initial_cells
   if reads.isEmpty && statics.isEmpty then return #[]
-  let some info := (← getEnv).find? reachedName
-    | trace[CertiLean.kernel] "no closed cells claim of {context.f}: no {reachedName}"
-      return #[]
-  let some (some kept) ← bounded context.f (reachedArguments? info.type) (whole := true)
+  unless (← getEnv).contains reachedName do
+    trace[CertiLean.kernel] "no closed cells claim of {context.f}: no {reachedName}"
+    return #[]
+  let reachedType ← inferType (← Answers.constE reachedName)
+  let some (some kept) ← bounded cellsName (reachedArguments? reachedType) (whole := true)
     | trace[CertiLean.kernel] "no closed cells claim of {context.f}: {reachedName} has \
         another form"
       return #[]
@@ -346,10 +348,10 @@ def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List O
         cells.initializedE)
       (countedDoc ns context.f reachedName (ns ++ `cells))
     return (beats, cells)
-  let some (beats, cells) ← bounded context.f attempt | return #[]
+  let some (beats, cells) ← bounded cellsName attempt | return #[]
   let later := cellsName.appendAfter "_reached"
-  let cost ← bounded context.f (do
-    let proof ← mkAppM ``CountedClosedCellRuns.afterStores #[mkConst cellsName]
+  let cost ← bounded later (do
+    let proof ← mkAppM ``CountedClosedCellRuns.afterStores #[← Answers.constE cellsName]
     hooks.addTheorem later (← inferType proof) proof
       s!"After the cell stores of `{cellsName}`, the tables remain warm and the call refines \
         from every memory reached by placing closures and constructors and writing scalar fields.")
@@ -359,9 +361,9 @@ def addCounted (hooks : Module.Hooks) (context : Module.Context) (reads : List O
   let name := ns ++ `refines
   unless kept[11]!.isConstOf ``UnsharedImageEntry do return costs
   let fresh := ns ++ `refines_fresh
-  let some cost ← bounded context.f (do
+  let some cost ← bounded fresh (do
       let proof ← mkAppM ``IntBuilderCallRefines.freshCells
-        #[mkConst name, mkConst cellsName, ← mkEqRefl kept[1]!, cells.typedE,
+        #[← Answers.constE name, ← Answers.constE cellsName, ← mkEqRefl kept[1]!, cells.typedE,
           cells.targetsE, ← mkEqRefl (mkConst ``Bool.true)]
       hooks.addTheorem fresh (← inferType proof) proof
         "Every fresh argument forest of the declared arity can be placed after the checked \

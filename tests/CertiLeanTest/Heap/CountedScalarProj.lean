@@ -185,8 +185,8 @@ attribute [local instance high] CertiLean.EmitC.Utf8.FVarId.bytesBEq
 
 /-- A `UInt8` field read `let y := sproj[2, 0] x` to a local of that type, with no owned local,
 no layouts and no selected arm, before a body that is no `let` and passes `checkCoveredJoinsWith`
-at `resetCalls = false`, passes `checkScalarJoins`: an instance of the premise `checked` of
-`checkScalarJoins_sound`. -/
+at `resetCalls = false`, passes `checkScalarJoins`: an instance of the check that
+`checkScalarJoinsOn_sound` assumes, at `resetCalls = false` and no field layouts. -/
 example {context : Direct.Context}
     {call : LetDecl .impure → Code .impure → Option (List Bool × List FVarId × Nat)}
     {budget fuel : Nat} {shaped : List FVarId} {x : FVarId} {declaration : LetDecl .impure}

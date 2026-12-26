@@ -13,7 +13,8 @@ import CertiLeanTest.Certify.EarlierDecision
 
 A module of the counted route may call the operations of the `Array` table, the reads of byte arrays,
 the exported `Nat` functions and the exact quotients beside its reference-count steps, `cases`,
-joins, in-place stores, partial applications and calls. Its claims have the switch `externs = true`: the
+joins, in-place stores, partial applications and calls. Its claims have the switch
+`externs = .tables gives`, for every relation `gives` between the foreign calls and their answers: the
 source model has the calls of the tables (`Primitives.withTables`) and the runtime their contracts
 (`Concrete.Runtime.externBase`).
 
@@ -28,7 +29,7 @@ source model has the calls of the tables (`Primitives.withTables`) and the runti
   array may have any number of references, and the element that a store gives up is any object.
 
 `f.certified.externs_ready` states what such a claim asks of the program (`ExternsReady`), proved for
-each of these programs. A module without a call of a table has its claim at `externs = false`, whose
+each of these programs. A module without a call of a table has its claim at `externs = .none`, whose
 source model has no such calls (`CertiLeanTest.Certify.CountedRoute`).
 
 The read-only switches reject `pushByte`. The writer configuration certifies `pushBelow`.
@@ -37,7 +38,7 @@ The read-only switches reject `pushByte`. The writer configuration certifies `pu
 namespace CertiLeanTest.Certify.CountedTables
 
 open Lean
-open CertiLean.EndToEnd
+open CertiLean CertiLean.EndToEnd
 open CertiLean.CompCert.V318.Concrete.Runtime (ExternsReady)
 
 /-- Puts the entry of `xs` at `i` in place of the head of a list. -/
@@ -50,20 +51,29 @@ def headFrom (xs : Array Nat) (i : Nat) (x : List Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean headFrom
 
-example := (headFrom.certified.refines : HeaderRouteModuleCallRefines
+example := (headFrom.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
   { drops := true, closures := false, tags := true, scalars := false, arrays := true }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 /-- The program of `headFrom` defines the reads as their contracts describe them. -/
-example : ∃ need base inputs, ExternsReady need headFrom.certified.program base inputs :=
-  ⟨_, _, _, headFrom.certified.externs_ready⟩
+example (gives : Source.Model.ForeignAnswers) :
+    ∃ need base inputs, ExternsReady gives need headFrom.certified.program base inputs :=
+  ⟨_, _, _, headFrom.certified.externs_ready gives⟩
+
+/-- A relation between the foreign calls and their answers asks nothing of a caller: there is one. -/
+example : Nonempty Source.Model.ForeignAnswers := ⟨.none⟩
+
+/-- The claim of `headFrom` behind a condition on the answers. The report has to name the condition. -/
+theorem restricted : type_of% (fun (gives : Source.Model.ForeignAnswers)
+    (_ : ∀ c inputs x, ¬ gives.has c inputs x) => headFrom.certified.refines gives) :=
+  fun gives _ => headFrom.certified.refines gives
 
 /-- `headFrom` at every reached memory: no premise on the arguments. -/
-example : ∃ runtime projectionIds model view,
+example (gives : Source.Model.ForeignAnswers) : ∃ runtime projectionIds model view,
     CountedReachedRuns headFrom.certified.program runtime projectionIds model view
       headFrom.certified.function headFrom.certified.declaration headFrom.certified.code
       (fun _ _ => True) :=
-  ⟨_, _, _, _, headFrom.certified.refines_reached⟩
+  ⟨_, _, _, _, headFrom.certified.refines_reached gives⟩
 
 /-- Keeps the strings of more than `n` bytes. -/
 def longer (n : Nat) : List String → List String
@@ -74,7 +84,7 @@ def longer (n : Nat) : List String → List String
 #guard_msgs (drop warning, all) in
 certilean longer
 
-example := (longer.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (longer.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- Every element replaced by its greatest common divisor with `d`. -/
 def gcds (d : Nat) : List Nat → List Nat
@@ -85,7 +95,7 @@ def gcds (d : Nat) : List Nat → List Nat
 #guard_msgs (drop warning, all) in
 certilean gcds
 
-example := (gcds.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (gcds.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- Divides the head by `d` when that is exact. -/
 def quotients (d : Nat) (x : List Nat) : List Nat :=
@@ -97,7 +107,7 @@ def quotients (d : Nat) (x : List Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean quotients
 
-example := (quotients.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (quotients.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- Puts the byte of `b` at `i` in place of the head of a list. -/
 def byteFrom (b : ByteArray) (i : Nat) (x : List UInt8) : List UInt8 :=
@@ -109,7 +119,7 @@ def byteFrom (b : ByteArray) (i : Nat) (x : List UInt8) : List UInt8 :=
 #guard_msgs (drop warning, all) in
 certilean byteFrom
 
-example := (byteFrom.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (byteFrom.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- The entries of `xs` at the numbers of a list, `d` where there is none. -/
 def allFrom (xs : Array Nat) (d : Nat) (x acc : List Nat) : List Nat :=
@@ -121,7 +131,7 @@ def allFrom (xs : Array Nat) (d : Nat) (x acc : List Nat) : List Nat :=
 #guard_msgs (drop warning, all) in
 certilean allFrom
 
-example := (allFrom.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (allFrom.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- A closure that reads the array later, at the head of a list. -/
 def readLater (xs : Array Nat) (x : List Nat) : Nat → Nat :=
@@ -145,16 +155,16 @@ def pushHead (xs : Array Nat) (x : List Nat) : Array Nat :=
 certilean pushHead
 
 /-- A push may release the old array, so the claim has the switches `drops` and `writes` too. -/
-example := (pushHead.certified.refines : HeaderRouteModuleCallRefines
+example := (pushHead.certified.refines : ∀ gives, HeaderRouteModuleCallRefines
   { drops := true, closures := false, tags := true, scalars := false, arrays := true, writes := true }
-    _ _ _ _ _ true)
+    _ _ _ _ _ (.tables gives))
 
 /-- `pushHead` at every reached memory: no premise on the arguments. -/
-example : ∃ runtime projectionIds model view,
+example (gives : Source.Model.ForeignAnswers) : ∃ runtime projectionIds model view,
     CountedReachedRuns pushHead.certified.program runtime projectionIds model view
       pushHead.certified.function pushHead.certified.declaration pushHead.certified.code
       (fun _ _ => True) :=
-  ⟨_, _, _, _, pushHead.certified.refines_reached⟩
+  ⟨_, _, _, _, pushHead.certified.refines_reached gives⟩
 
 /-- Stores the numbers of a list at the places below the size, in an array of lists: the element that
 a store gives up is a list, which the runtime may release. -/
@@ -167,7 +177,7 @@ def fill (xs : Array (List Nat)) (i : Nat) (x : List Nat) : Array (List Nat) :=
 #guard_msgs (drop warning, all) in
 certilean fill
 
-example := (fill.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (fill.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-! ## Byte array writes -/
 
@@ -206,7 +216,7 @@ certilean_before_passes pushByte
 #guard_msgs (drop warning, all) in
 certilean pushByte
 
-example := (pushByte.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (pushByte.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- Use a separate size limit so the push tests only the byte table and comparison. -/
 def pushBelow (b : ByteArray) (x : List UInt8) (limit : Nat) : ByteArray :=
@@ -218,7 +228,7 @@ def pushBelow (b : ByteArray) (x : List UInt8) (limit : Nat) : ByteArray :=
 #guard_msgs (drop warning, all) in
 certilean pushBelow
 
-example := (pushBelow.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+example := (pushBelow.certified.refines : ∀ gives, HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-! ## Reports -/
 
@@ -229,17 +239,30 @@ def tablesScope : String :=
     String and Thunk contracts and those of the exported Nat runtime functions, of the exact \
     quotients of Nat and Int, of the slow path of Int.natAbs, of the writes of arrays with any \
     number of references, of the reads of byte arrays including lean_byte_array_get, of \
-    lean_mk_empty_byte_array, lean_byte_array_push and lean_byte_array_copy_slice, of lean_float_array_size, \
-    lean_float_array_fget and lean_float_array_uget, of the number table (conversions between \
+    lean_mk_empty_byte_array, lean_byte_array_push and lean_byte_array_copy_slice, of lean_sarray_size, \
+    lean_float_array_size, lean_float_array_fget and lean_float_array_uget, of the number table (conversions between \
     numbers and words, trailing-zero counts, hashes), of the exported functions on floats, of the \
     comparison of names, of the hash of strings, of IPv4 and IPv6 parsing and rendering, of panicCore, \
       of mark propagation on unmarked arrays, \
       of string construction, writes, UTF-8 conversion, comparisons and position tests, \
-      of thunk, reference and finished task allocation, of single-threaded \
-      reference reads, of the external helpers for unboxing UInt64, USize, Float and Float32, \
-      of environment lookups, of Linux x86-64 metadata and real paths, and of the clock. \
-      Under these contracts and the memory premises, each terminating source run has a matching \
-      modeled Clight run with the same permitted system answers. Their accuracy is unverified."
+      of thunk, reference and finished task allocation, of the reads and writes of single-threaded \
+      references, of the external helpers for unboxing UInt64, USize, Float and Float32, \
+      and of the foreign calls of files, processes, sockets, locks, the environment and the clock \
+      on Linux x86-64 (Source.Model.foreignCalls, with the POSIX rules for keys and paths and the \
+      error numbers of Linux; an answer is a value of the declared result type: a scalar, an \
+      immediate object or a tree of new objects with one reference each, where a string can be an \
+      argument of the call and a handle has its class and an unnamed C++ object; for each answer in \
+      the relation of the claim the runtime needs some call that returns it, in any order of the \
+      allocations, from every memory where the model has a call with these inputs and this answer \
+      (Contract.includesOf_foreign_iff); which answers the system gives is not modeled; the last \
+      release of a task, a promise or an event-loop handle has no step in the source model, so the claim \
+      says nothing about a run with one)"
+
+/-- What the scope of a claim for every relation of answers says of the runs with a foreign call. -/
+def answersScope : String :=
+  "; the claim holds for every relation between a foreign call and its answers: it covers the runs in \
+    which each foreign call returns a value of its declared result type and changes nothing else that \
+    Lean code reads, with the same answers in the Clight run, and it says nothing about the other runs"
 
 run_meta do
   let env ← getEnv
@@ -255,10 +278,18 @@ run_meta do
     if reads.any (·.startsWith part) then throwError "unexpected {part} in {reads}"
     unless premises.any (·.startsWith part) do throwError "missing {part} in {premises}"
   let scope (claim : Name) := (CertiLeanCertify.claimReport env claim).2
-  unless scope ``headFrom.certified.refines == tablesScope do
+  unless scope ``headFrom.certified.refines == tablesScope ++ answersScope do
     throwError "headFrom.certified.refines: {scope ``headFrom.certified.refines}"
-  unless (scope ``headFrom.certified.refines_reached).startsWith tablesScope do
-    throwError "headFrom.certified.refines_reached: {scope ``headFrom.certified.refines_reached}"
+  let reached := scope ``headFrom.certified.refines_reached
+  unless reached.startsWith tablesScope && reached.endsWith answersScope do
+    throwError "headFrom.certified.refines_reached: {reached}"
+  -- The relation of the answers is a variable of the claim, and a condition on it is a premise.
+  let unlisted (claim : Name) : Array String := match env.find? claim with
+    | some info => CertiLeanCertify.unlistedPremises env claim info.type
+    | none => #[]
+  unless (unlisted ``headFrom.certified.refines).isEmpty do
+    throwError "headFrom.certified.refines: {unlisted ``headFrom.certified.refines}"
+  unless (unlisted ``restricted).size == 1 do throwError "restricted: {unlisted ``restricted}"
   -- The tie of the reads of arrays is a premise at any other memory, and none at the reached ones.
   let (premises?, _) := CertiLeanCertify.claimReport env ``headFrom.certified.refines
   unless (premises?.getD #[]).contains CertiLeanCertify.routeReadPremise do

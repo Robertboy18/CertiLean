@@ -11,13 +11,13 @@ import CertiLeanAsm.Witness.Corpus.ConstUri
 
 The premises of `headline`, with the imported module initializers appended to the entry program,
 hold together at one example from the core library: the checked entry of
-`System.Uri.UriEscape.letterf` (module `Init.System.Uri`; `'f'.toNat.toUInt8 = 102`) at the certificate
-`⟨⟨recording, false, false, 0⟩, .fragment .straightLine⟩`, the entry `certilean_entry`, no
-arguments, the result `.uint8 102` and the word `102`. The recording is `letterf.certified.record`, which
-`certilean` adds in `CertiLean.Witness.Corpus.ConstUri` from Lean's compiler and the
-emitter's preparation on `Init.System.Uri` elaborated again from its source. `entry_witness`
-(`CertiLean.Entry`) generates the premises, each checked by the kernel, and `behaves`, `headline` at
-them (one example, not a family).
+`System.Uri.UriEscape.letterf` (module `Init.System.Uri`; `'f'.toNat.toUInt8 = 102`) at the
+certificate `⟨⟨recording, false, false, 0⟩, .fragment .straightLine⟩`, the entry `certilean_entry`,
+no arguments, the result `.uint8 102` and the word `102`. The recording is
+`letterf.certified.record`, which `certilean` adds in `CertiLeanAsm.Witness.Corpus.ConstUri` from
+Lean's compiler and the emitter's preparation on `Init.System.Uri` elaborated again from its source.
+`entry_witness` (`CertiLeanAsm.Entry`) generates the premises, each checked by the kernel, and
+`behaves`, `headline` at them (one example, not a family).
 -/
 
 open CertiLean.EmitC

@@ -15,8 +15,8 @@ import CertiLean.Contract.Rows.Inline.Row
 # The claims of the functions that read scalar arrays
 
 `ByteArray` and `FloatArray` have one object structure and two element types
-(`Source.Model.ScalarKind`), so each claim is proved once for both, and for an index that is a
-scalar object or a word (`Source.Model.ScalarIndex`). The bodies do what the contracts of the
+(`Source.Model.ScalarKind`), so each claim is proved once for both, and for an index or a size that
+is a scalar object or a word (`Source.Model.ScalarIndex`). The bodies do what the contracts of the
 library say (`Contract.ScalarArray.entry`), which are no longer trusted for them.
 
 * `Scalars kind`: the tie of these calls, the scalar arrays of the state.
@@ -73,16 +73,6 @@ def dataField : Field where
   name := cName "m_data"
   offset := 24
 
-/-- `lean_byte_array_size` and `lean_float_array_size`. -/
-def size (kind : ScalarKind) : Code where
-  symbol := match kind with
-    | .byte => "lean_byte_array_size"
-    | .float => "lean_float_array_size"
-  function := boxed "a" "lean_sarray_size" (Shape.sarray.word "m_size")
-  callees := [sizeWord, cast, box]
-  fields := [sizeField]
-  dropped := [false]
-
 /-- `lean_sarray_size`. -/
 def usize : Code where
   symbol := "lean_sarray_size"
@@ -90,6 +80,19 @@ def usize : Code where
   callees := [cast]
   fields := [sizeField]
   dropped := [false]
+
+/-- `lean_byte_array_size` and `lean_float_array_size`, which return a scalar object, and
+`lean_sarray_size`, which returns a word for either type. -/
+def size (kind : ScalarKind) : ScalarIndex → Code
+  | .boxed =>
+    { symbol := match kind with
+        | .byte => "lean_byte_array_size"
+        | .float => "lean_float_array_size"
+      function := boxed "a" "lean_sarray_size" (Shape.sarray.word "m_size")
+      callees := [sizeWord, cast, box]
+      fields := [sizeField]
+      dropped := [false] }
+  | .word => usize
 
 /-- `lean_byte_array_uget` and `lean_float_array_uget` at a word index, `lean_byte_array_fget` and
 `lean_float_array_fget` at an index that is a scalar object. -/
@@ -149,22 +152,24 @@ theorem valid_of_found {step : Step} {dropped : List Bool}
   cases at_i
   exact relation.heapBlockValid found
 
-/-- **`lean_byte_array_size` and `lean_float_array_size` implement the size of the array.** -/
-theorem size_refines (kind : ScalarKind) : Refines kind.Size (Scalars kind) (size kind) :=
-  refines_of_meets (entries := [Contract.ScalarArray.entry kind .boxed (size kind).symbol
-      (RuntimeHeaderClight.objectPointerType LP64ClightContext.context) 0
-      (Contract.ScalarArray.size kind)])
+/-- **The functions that read the size implement it**, at both types and both forms of the result:
+`lean_byte_array_size` and `lean_float_array_size` box it, `lean_sarray_size` returns the word. -/
+theorem size_refines (kind : ScalarKind) (form : ScalarIndex) :
+    Refines (kind.Size form) (Scalars kind) (size kind form) :=
+  refines_of_meets (entries := [Contract.ScalarArray.sizeEntry kind form (size kind form).symbol])
     (List.pairwise_singleton _ _) (.head _)
     (PayloadTie.keepsPreserveTarget (ScalarArrayCall.held_agrees kind))
-    (resultType := ObjectBody.object) (convention := Clight.defaultCallingConvention)
+    (resultType := form.type) (convention := Clight.defaultCallingConvention)
     (fun includes _ _ _ _ step => by
       obtain ⟨_, _, _, _, _, rfl, found, payload, small, rfl, rfl⟩ := step
-      exact (ScalarArrayCall.size kind _ id includes found payload small trivial).fundefCallRunAt
-        _ _)
+      cases form <;>
+        exact (ScalarArrayCall.size kind _ _ id includes found payload small
+          trivial).fundefCallRunAt _ _)
     (known := fun memory block => memory.validBlock block) [0]
-    (fun step _ _ _ _ relation _ => valid_of_found (dropped := [false]) (fun step => by
-      obtain ⟨a, o, _, _, _, rfl, found, -⟩ := step
-      exact ⟨a, o, [], rfl, found⟩) step relation)
+    (fun step _ _ _ _ relation _ => valid_of_found (dropped := (size kind form).dropped)
+      (fun step => by
+        obtain ⟨a, o, _, _, _, rfl, found, -⟩ := step
+        exact ⟨a, o, [], by cases form <;> rfl, found⟩) step relation)
     (by
       rintro program runtime ids ghost within data - _ memory _ v valid - - ⟨_, xs, is, rfl,
         ⟨block, rfl, fits, load, -⟩, -, read, rfl⟩
@@ -174,22 +179,30 @@ theorem size_refines (kind : ScalarKind) : Refines kind.Size (Scalars kind) (siz
         simp only [Contract.ScalarArray.size] at read
         split at read
         · cases read
-          have reads := ObjectBody.boxed_reads (runtime := runtime) (parameter := "a") within.nodup
-            (within.callee (.head _)) (within.callee (.tail _ (.tail _ (.head _))))
-            (by decide +kernel) (by decide +kernel) rfl
-            (Shape.sarray.word_reads within.nodup (within.callee (.tail _ (.head _)))
-              (within.offsets _ (.head _)) (by decide +kernel) (valid 0 (.head _) block _ rfl)
-              load)
-          rw [UInt64.toNat_ofNat_of_lt' (ScalarKind.size_lt fits)] at reads
-          exact reads.meets
+          have live := valid 0 (.head _) block _ rfl
+          cases form with
+          | word =>
+            exact (Shape.sarray.word_reads within.nodup (within.callee (.head _))
+              (within.offsets _ (.head _)) (by decide +kernel) live load).meets
+          | boxed =>
+            have reads := ObjectBody.boxed_reads (runtime := runtime) (parameter := "a") within.nodup
+              (within.callee (.head _)) (within.callee (.tail _ (.tail _ (.head _))))
+              (by decide +kernel) (by decide +kernel) rfl
+              (Shape.sarray.word_reads within.nodup (within.callee (.tail _ (.head _)))
+                (within.offsets _ (.head _)) (by decide +kernel) live load)
+            rw [UInt64.toNat_ofNat_of_lt' (ScalarKind.size_lt fits)] at reads
+            exact reads.meets
         · cases read)
-    (by simp [size])
-    (Sample.covers (by cases kind <;> decide +kernel) (by cases kind <;> decide +kernel)
-      (Sample.held kind) (by
+    (by cases form <;> simp [size, usize])
+    (Sample.covers (by cases kind <;> cases form <;> decide +kernel)
+      (by cases kind <;> cases form <;> decide +kernel) (Sample.held kind) (by
         cases kind
-        · exact ⟨[.heap 1], _, _, ⟨1, _, _, _, _, rfl, rfl, rfl, by decide, rfl, rfl⟩, by passes⟩
-        · exact ⟨[.heap 2], _, _, ⟨2, _, _, _, _, rfl, rfl, rfl, by decide, rfl, rfl⟩,
-            by passes⟩))
+        · exact ⟨[.heap 1], _, _,
+            ⟨1, _, _, _, _, rfl, rfl, rfl, by cases form <;> decide, rfl, rfl⟩,
+            by cases form <;> passes⟩
+        · exact ⟨[.heap 2], _, _,
+            ⟨2, _, _, _, _, rfl, rfl, rfl, by cases form <;> decide, rfl, rfl⟩,
+            by cases form <;> passes⟩))
 
 /-- The word index of an element reads it. -/
 theorem uget_reads {kind : ScalarKind} {program : CheckedProgram} {runtime : Runtime.Interface}
@@ -280,25 +293,11 @@ theorem usize_refines (numBits : System.Platform.numBits = 64) (kind : ScalarKin
     apply UInt64.toNat_inj.mp
     rw [USize.toNat_toUInt64, UInt64.toNat_ofNat', ← numBits]
     exact USize.toNat_ofNat'
-  refines_of_reads (PayloadTie.keepsPreserveTarget (ScalarArrayCall.held_agrees kind))
-    (fun ⟨_, _, _, _, _, _, _, _, _, same, _⟩ => same)
+  Refines.mono (code := usize) (size_refines kind .word)
     (by
-      rintro program runtime ids ghost within - - _ state _ _ ⟨a, o, n, c, bytes, rfl, found,
-        payload, -, rfl, rfl⟩ reserved allocation memory values relation tied related
-      cases related with
-      | cons head rest =>
-        cases rest
-        obtain ⟨-, rfl⟩ := EmbeddedValueRelation.heap_iff.mp head
-        obtain ⟨_, same, _, load, _⟩ := tied a o found n c bytes payload
-        cases same
-        have valid := relation.sourceWellFormed.validObjects a o found
-        rw [CertiLean.Runtime.HeapObject.Valid, payload] at valid
-        rw [ScalarKind.length valid.2.2.2.2.2] at load
-        rw [word]
-        exact ⟨_, Shape.sarray.word_reads within.nodup (within.callee (.head _))
-          (within.offsets _ (.head _)) (by decide +kernel) (relation.heapBlockValid found) load,
-          .usize _, trivial⟩)
-    (by simp [usize])
+      rintro _ _ _ _ ⟨a, o, n, c, bytes, same, found, payload, small, kept, rfl⟩
+      exact ⟨a, o, n, c, bytes, same, found, payload, Nat.lt_trans small (by decide), kept,
+        congrArg (fun word => CertiLean.Runtime.Value.scalar (.usize word)) (word n)⟩)
     (Sample.covers (by decide +kernel) (by decide +kernel) (Sample.held kind) (by
       cases kind
       · exact ⟨[.heap 1], _, _, ⟨1, _, _, _, _, rfl, rfl, rfl, by decide, rfl, rfl⟩, by passes⟩
@@ -309,8 +308,8 @@ theorem usize_refines (numBits : System.Platform.numBits = 64) (kind : ScalarKin
 /-- **`lean_byte_array_size` implements `ByteArray.size`.** -/
 @[inline_row ByteArray.size]
 theorem byteSize_refines :
-    Refines (ByteArrayOp.table.Step .size) (Scalars .byte) (size .byte) :=
-  size_refines .byte
+    Refines (ByteArrayOp.table.Step .size) (Scalars .byte) (size .byte .boxed) :=
+  size_refines .byte .boxed
 
 /-- **`lean_byte_array_fget` implements `ByteArray.get`.** -/
 @[inline_row ByteArray.get]
@@ -327,8 +326,8 @@ theorem byteUget_refines :
 /-- **`lean_float_array_size` implements `FloatArray.size`.** -/
 @[inline_row FloatArray.size]
 theorem floatSize_refines :
-    Refines (FloatOp.table.Step .size) (Scalars .float) (size .float) :=
-  size_refines .float
+    Refines (FloatOp.table.Step .size) (Scalars .float) (size .float .boxed) :=
+  size_refines .float .boxed
 
 /-- **`lean_float_array_fget` implements `FloatArray.get`.** -/
 @[inline_row FloatArray.get]

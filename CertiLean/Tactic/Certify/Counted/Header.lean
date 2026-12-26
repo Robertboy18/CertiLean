@@ -60,7 +60,8 @@ or a different source model cannot stand in for this check. -/
 def headerReplay (env : Environment) (original proof : Expr) : MetaM Expr := do
   let (``Closing.Input.routeModuleCallRefinesOver, a) := proof.getAppFnArgs
     | throwError "expected a closed counted module"
-  unless a.size == 25 && a[6]!.isConstOf ``Bool.false && a[7]!.isConstOf ``Bool.false do
+  unless a.size == 25 && a[6]!.isConstOf ``Source.Model.Externs.none &&
+      a[7]!.isConstOf ``Bool.false do
     throwError "expected ordinary source primitives and full tags"
   let x := original.getAppArgs
   let (``Runtime.Primitives.closeCalls, #[p, base]) := x[3]!.getAppFnArgs
@@ -77,7 +78,7 @@ def headerReplay (env : Environment) (original proof : Expr) : MetaM Expr := do
   let (prim, calls, transport) ← if contracts then do
       let (``Closing.Input.CalleeEntryReady.routeFunctions, b) := a[16]!.getAppFnArgs
         | throwError "expected a comparison map"
-      unless b.size == 25 do throwError "unexpected comparison map"
+      unless b.size == 26 do throwError "unexpected comparison map"
       let prim := mkAppN (mkConst ``Closing.Input.CalleeEntryReady.comparisons)
         (b.extract 0 5 ++ #[b[9]!, b[10]!, b[12]!, a[5]!, a[10]!])
       pure (prim, ``Closing.Input.headerCallsOn, ``Closing.Input.onComparisons)
@@ -92,7 +93,7 @@ def headerReplay (env : Environment) (original proof : Expr) : MetaM Expr := do
   let runs ← if x[4]!.isAppOf ``id then mkAppM ``CountedReachedRuns.keepAll #[header, yes]
     else pure header
   let value := mkAppN (mkConst ``CountedReachedRuns.submodule)
-    (x.extract 0 3 ++ #[p, q, toExpr false, toExpr false] ++ x.extract 4 8 ++
+    (x.extract 0 3 ++ #[p, q, toExpr false, mkConst ``Source.Model.Externs.none] ++ x.extract 4 8 ++
       #[runs, sub, yes, no])
   mkExpectedTypeHint value (mkAppN original.getAppFn (x.set! 8 y[8]!))
 

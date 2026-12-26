@@ -13,8 +13,9 @@ import CertiLeanCertify.Claim.Report
 The report and the comparison of two certificates of one function read this one list, so a claim
 that the report shows is always compared.
 
-`linkedCellsObstacle?` decides whether a certificate with linked callees takes the place of the
-local one: when it removes a premise and no listed claim is lost or says less (`lostClaims`).
+`adoptLinked` puts a certificate with linked callees in the place of the local one when it removes a
+premise (`compareLinked`). When a listed claim would be lost or say less (`lostClaims`), the local
+claims stay beside the linked ones.
 
 This is code of the report: it states no theorem.
 -/
@@ -106,16 +107,19 @@ structure ClaimReading where
   runs : Array Name := #[]
   /-- What it assumes about the runs of the functions of closures. -/
   closures? : Option ClosureRuns := none
+  /-- Whether it takes a `cases` with a default arm only at tags below `2 ^ 32` (`boundsTags`). -/
+  tagsBounded : Bool := false
   deriving Repr, Inhabited
 
 /-- What the report states of the claim `claim` of `function`, which takes `takes`, in the current
 environment. The cold claim and the claim from the initial memory of the once route have premises of
-their own (`claimCold?`, `claimOnceInitial?`). -/
-def readClaim (function : Name) (takes : Takes) (claim : Name) : MetaM ClaimReading := do
+their own (`claimCold?`, `claimOnceInitial?`), in which a constant has the name that `rename` gives it. -/
+def readClaim (function : Name) (takes : Takes) (claim : Name) (rename : Name → Name := id) :
+    MetaM ClaimReading := do
   let env ← getEnv
-  let ((premises?, scope), memories?) := claimReportWithReached env claim
-  let own? := ((claimCold? env claim).map fun (cold, head, premises) => (cold, premises, head)).or
-    ((claimOnceInitial? env claim).map fun (initial, premises) => (initial, premises, scope))
+  let ((premises?, scope), memories?) := claimReportWithReached env claim takes
+  let own? := ((claimCold? env claim rename).map fun (cold, head, premises) => (cold, premises, head)).or
+    ((claimOnceInitial? env claim rename).map fun (initial, premises) => (initial, premises, scope))
   let (premises?, scope) := match premises?, own?.filter (·.1 == claim) with
     | none, some (_, premises, scope) => (some premises, scope)
     | _, _ => (premises?, scope)
@@ -123,11 +127,13 @@ def readClaim (function : Name) (takes : Takes) (claim : Name) : MetaM ClaimRead
     | some info => closureRuns? info.type
     | none => pure none
   return { premises?, scope, memories?, closures?, runs := initializersRun env claim
-           domains := ← domainsAt function takes claim scope memories? }
+           tagsBounded := (env.find? claim).any (boundsTags env ·.type)
+           domains := ← domainsAt function takes claim }
 
 /-- In what the claim read as `new` says less than the one read as `old`, none when in nothing: it
-has a premise, a domain, or a hypothesis on initializers or on closures that the old one lacks, or
-other memories or another runtime. The last two are texts, so any difference between them counts. -/
+has a premise, a domain, the bound on tags, or a hypothesis on initializers or on closures that the
+old one lacks, or other memories or another runtime. The last two are texts, so any difference between
+them counts. -/
 def ClaimReading.loss? (old new : ClaimReading) : Option String := Id.run do
   let (some before, some after) := (old.premises?, new.premises?)
     | return some "certify does not classify its statement"
@@ -137,6 +143,8 @@ def ClaimReading.loss? (old new : ClaimReading) : Option String := Id.run do
     return some s!"it has the scope {new.scope}"
   let domains := new.domains.filter (!old.domains.contains ·)
   unless domains.isEmpty do return some s!"it has the domains {domains.map ArgumentDomain.name} too"
+  if new.tagsBounded && !old.tagsBounded then
+    return some "it takes a `cases` with a default arm only at tags below 2 ^ 32"
   let runs := new.runs.filter (!old.runs.contains ·)
   unless runs.isEmpty do return some s!"it takes the runs of {runs} as a hypothesis too"
   if let some closures := new.closures? then
@@ -243,52 +251,134 @@ def lostClaims (function : Name) (before original : Environment)
     if let some why := why? then lost := lost.push (role, claim, why)
   return lost
 
-/-- Why the certificate `second` of a linked retry does not take the place of the local one,
-`first`: the first requirement that fails, `none` when it does. `original` is the environment of
+/-- What the report states of the first claim of the certificate `certified` of `function` in the
+current environment, and the claims that another certificate would have to keep, each with its role:
+those that the report lists (`certificateRoles`), the first one as `reported`, and the claim with
+releases of owned objects (`claimReleased?`) as `released`. The certification added the theorems
+`added`. -/
+def listedClaims (function : Name) (certified : Certified) (added : Array Name) :
+    MetaM (ReportedClaim × List (String × Name)) := do
+  let claim ← reportedClaim function certified.refines added
+  let row? ← certifiedRow? function certified
+  return (claim, certificateRoles (← getEnv) function certified claim added (row?.map (·.row)) ++
+    ("reported", claim.reported) :: (claimReleased? function added).toList.map ("released", ·))
+
+/-- How the certificate of a linked retry compares with the local one (`compareLinked`). -/
+structure LinkedComparison where
+  /-- The claims that the report lists for the local certificate, each with its role. -/
+  listed : List (String × Name)
+  /-- Those of them that the linked certificate lacks or that say less there, each with its role
+  and the reason (`lostClaims`). -/
+  lost : Array (String × Name × String)
+
+/-- The certificate `second` of a linked retry against the local one, `first`: the first
+requirement that fails, or the claims that the report would lose. `original` is the environment of
 the local certificate and the current one that of the retry; both extend `before`, with the copied
 constants `firstCopies` and `secondCopies`. Both certificates are read as the report states them
-(`reportedClaim`, `certificateRoles`):
+(`listedClaims`). The requirements are:
 
 * the linked claim proves the runs of all initializers (`initializersRun`) and has no premise and no
-  domain that the local claim lacks. The local claim has another premise, or takes such runs as a
-  hypothesis;
-* each claim that the report lists for the local certificate, and its claim `released`, is listed for the
-  linked one and says no less there (`lostClaims`). Theorems about single steps can differ: they are no
-  claims;
-* it depends on no assumption.
+  domain that the local claim lacks, and no other hypothesis that the report only names
+  (`hypothesesKept`). The local claim has another premise, or takes such runs as a hypothesis;
+* the linked certificate depends on no assumption.
 
-The claims of both are about the C code of the function, in the linked one with the bodies of the
-linked functions, and the report names these. -/
-def linkedCellsObstacle? (function : Name) (first second : Certified)
-    (before original : Environment) (firstCopies secondCopies : NameSet) :
-    MetaM (Option String) := do
+The linked claim may take a `cases` with a default arm only at tags below `2 ^ 32` where the local one
+takes it at every tag (`boundsTags`): a linked function can have such a `cases`. Then the local claim
+counts as lost, so a replacement has to keep it.
+
+With `publication` the linked claim is one about the publication of a once cell, the run that a
+publication retry is for. It is another theorem than the local claim, with a scope of its own, so it
+has none of these requirements. The claims that the report would lose are the same.
+
+Theorems about single steps can differ: they are no claims. The claims of both are about the C code
+of the function, in the linked one with the bodies of the linked functions, and the report names
+these. -/
+def compareLinked (function : Name) (first second : Certified)
+    (before original : Environment) (firstCopies secondCopies : NameSet)
+    (publication : Bool := false) : MetaM (Except String LinkedComparison) := do
   let env ← getEnv
   let added := addedTheorems before env secondCopies
-  unless added.contains second.refines do return some s!"another attempt added {second.refines}"
-  let next ← reportedClaim function second.refines added
+  unless added.contains second.refines do
+    return .error s!"another attempt added {second.refines}"
+  let (next, roles) ← listedClaims function second added
+  let (old, listed) ← withEnv original <|
+    listedClaims function first (addedTheorems before original firstCopies)
+  let lost ← lostClaims function before original listed roles added
+  if publication then return .ok { listed, lost }
   let runs := initializersRun env next.reported
-  unless runs.isEmpty do return some s!"{next.reported} takes the runs of {runs} as a hypothesis"
-  let localAdded := addedTheorems before original firstCopies
-  let (old, row?) ← withEnv original do
-    return (← reportedClaim function first.refines localAdded, ← certifiedRow? function first)
-  let some premises := old.premises? | return some s!"certify does not classify {old.reported}"
-  let some left := next.premises? | return some s!"certify does not classify {next.reported}"
+  unless runs.isEmpty do
+    return .error s!"{next.reported} takes the runs of {runs} as a hypothesis"
+  let some premises := old.premises? | return .error s!"certify does not classify {old.reported}"
+  let some left := next.premises? | return .error s!"certify does not classify {next.reported}"
   unless left.all premises.contains && (left.size < premises.size ||
       !(initializersRun original old.reported).isEmpty) do
-    return some s!"{next.reported} has the premises {left}"
+    return .error s!"{next.reported} has the premises {left}"
   unless hypothesesKept before original env old.reported next.reported do
-    return some s!"{next.reported} has another hypothesis, which the report only names"
+    return .error s!"{next.reported} has another hypothesis, which the report only names"
   unless next.domains.all old.domains.contains do
-    return some s!"it adds the domains {next.domains.map ArgumentDomain.name}"
-  let beside (added : Array Name) (claim : ReportedClaim) : List (String × Name) :=
-    ("reported", claim.reported) :: (claimReleased? function added).toList.map ("released", ·)
-  let listed := certificateRoles original function first old localAdded (row?.map (·.row)) ++
-    beside localAdded old
-  let roles := certificateRoles env function second next added
-    ((← certifiedRow? function second).map (·.row)) ++ beside added next
-  let lost ← lostClaims function before original listed roles added
-  if let some (role, claim, why) := lost[0]? then return some s!"{claim} ({role}): {why}"
+    return .error s!"it adds the domains {next.domains.map ArgumentDomain.name}"
   let assumed := claimAssumptions env added.toList
-  return if assumed.isEmpty then none else some s!"it has the assumptions {assumed}"
+  unless assumed.isEmpty do return .error s!"it has the assumptions {assumed}"
+  return .ok { listed, lost }
+
+/-- The certificate `second` of `function` in the current environment, which takes the place of `first`.
+Its costs also have the steps of `first` that added no claim (`StepCost.notAdded?`), as far as it
+does not have the claim of that step either (`hasStep`). -/
+def inPlaceOf (function : Name) (first second : Certified) : MetaM Certified := do
+  let env ← getEnv
+  let stops := first.costs.filter fun cost => cost.notAdded?.any fun (step, _) =>
+    !hasStep env (function ++ `certified) step
+  return { second with costs := StepCost.withStops second.costs stops }
+
+/-- The step in the costs of a certificate that adds the local claims beside the linked ones
+(`adoptLinked`). -/
+def localClaimsStep : String := "local claims"
+
+/-- Put the certificate `second` of a linked retry in the place of the local one, `first`, in the
+current environment, that of the retry: the certificate, or why the local one stays
+(`compareLinked`, with the same arguments).
+
+The bodies of the linked functions can need more of the caller than the C code without them, so a
+local claim can be lost while the linked certificate removes a premise. Then no claim is dropped:
+every claim of the local certificate about the code is added beside the linked ones under
+`function.certified.unlinked` (`unlinkedName`), with everything that it uses. The kernel checks
+these constants again and the audit reads their axioms (`graftNamed`), and each claim is read
+again under its new name and may not say less than before (`ClaimReading.loss?`), where the premises
+of the local claim name each constant as the graft does. A lost theorem about the
+definition of the function (`definitionRoles`) keeps the local certificate. What a limit stopped in the
+local decision stays among the costs (`inPlaceOf`). On an error the environment is not to be used. -/
+def adoptLinked (function : Name) (first second : Certified)
+    (before original : Environment) (firstCopies secondCopies : NameSet)
+    (publication : Bool := false) : TermElabM (Except String Certified) := do
+  let compared ← match ← compareLinked function first second before original firstCopies
+      secondCopies publication with
+    | .error why => return .error why
+    | .ok compared => pure compared
+  let some (role, claim, why) :=
+      compared.lost.find? (definitionRoles.contains ·.1) <|> compared.lost[0]?
+    | return .ok (← inPlaceOf function first second)
+  let reason := s!"{claim} ({role}): {why}"
+  if definitionRoles.contains role then return .error reason
+  let certified := function ++ `certified
+  let claims := (compared.listed.filter fun (role, claim) =>
+    !definitionRoles.contains role && !before.contains claim).map (·.2) |>.eraseDups
+  let kept := unlinkedName certified claims
+  let linked ← getEnv
+  let mark ← Mark.now
+  let some (axioms, names) ← withOptions (maxRecDepth.set · recordingRecDepth) <|
+      graftNamed original before certified claims kept
+    | return .error s!"{reason}, and the local claims do not check beside the linked ones"
+  let takes ← takenBy function
+  for claim in claims do
+    let old ← withEnv original <| readClaim function takes claim fun name => (names.find? name).getD name
+    let new ← readClaim function takes (kept claim)
+    if old.premises?.isNone && new.premises?.isNone then continue
+    if let some why := old.loss? new then return .error s!"{kept claim}: {why}"
+  let added := (← getEnv).constants.map₂.foldl (init := []) fun names name _ =>
+    if linked.contains name then names else name :: names
+  let second ← inPlaceOf function first second
+  return .ok { second with
+    axioms := second.axioms ++ axioms.filter (!second.axioms.contains ·)
+    costs := second.costs.push (← StepCost.since mark localClaimsStep added) }
 
 end CertiLeanCertify

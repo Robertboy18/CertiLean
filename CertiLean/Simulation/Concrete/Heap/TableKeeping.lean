@@ -58,12 +58,13 @@ theorem State.TableStep.keepsConstructors {state later : State} (step : state.Ta
   | increment step => exact Increment.keeps law.refl law.references step
   | decrement step => exact law.decrement step
   | erase => exact law.erase _ _
-  | payload _ lookup notConstructor =>
+  | payload _ lookup _ notConstructor =>
       exact .replaceObject lookup fun ⟨_, _, _, same⟩ => (notConstructor _ _ _ same).elim
 
 /-- **The calls of all tables keep the facts of `InPlaceAt`.** -/
 theorem Primitives.KeepsInPlace.withTables {primitives : Primitives}
-    (keeps : primitives.KeepsInPlace) : primitives.withTables.KeepsInPlace :=
+    (keeps : primitives.KeepsInPlace) (gives : ForeignAnswers) :
+    (primitives.withTables gives).KeepsInPlace :=
   ⟨{ keeps.counted with
       call := fun call => (Primitives.withTables_call call).elim keeps.counted.call
         (·.keepsCounted) },
@@ -73,10 +74,11 @@ theorem Primitives.KeepsInPlace.withTables {primitives : Primitives}
 
 /-- The calls of all tables, when they are there, keep the facts of `InPlaceAt`. -/
 theorem Primitives.KeepsInPlace.withTablesIf {primitives : Primitives}
-    (keeps : primitives.KeepsInPlace) (on : Bool) : (primitives.withTablesIf on).KeepsInPlace := by
-  cases on
+    (keeps : primitives.KeepsInPlace) (externs : Externs) :
+    (primitives.withTablesIf externs).KeepsInPlace := by
+  cases externs
   · exact keeps
-  · exact keeps.withTables
+  · exact keeps.withTables _
 
 /-- The bound on the tags of a `cases` changes no step of the primitives, so they keep the facts of
 `InPlaceAt` with it. -/
@@ -86,7 +88,7 @@ theorem Primitives.KeepsInPlace.withSmallTags {primitives : Primitives}
   ⟨{ keeps.counted with }, { keeps.constructors with }⟩
 
 /-- The source primitives of the counted route keep the facts of `InPlaceAt`. -/
-theorem _root_.CertiLean.Source.Model.routePrims_keepsInPlace (externs smallTags : Bool) :
+theorem _root_.CertiLean.Source.Model.routePrims_keepsInPlace (externs : Externs) (smallTags : Bool) :
     (routePrims externs smallTags).KeepsInPlace :=
   (prims_keepsInPlace.withSmallTags smallTags).withTablesIf externs
 
@@ -125,17 +127,18 @@ theorem State.TableStep.keepsBelow {state later : State} (step : state.TableStep
 
 /-- **The calls of all tables keep uncounted objects.** -/
 theorem Primitives.KeepsUncounted.withTables {primitives : Primitives}
-    (keeps : primitives.KeepsUncounted) : primitives.withTables.KeepsUncounted :=
+    (keeps : primitives.KeepsUncounted) (gives : ForeignAnswers) :
+    (primitives.withTables gives).KeepsUncounted :=
   { keeps with
     call := fun call => (Primitives.withTables_call call).elim keeps.call (·.keepsBelow) }
 
 /-- The calls of all tables, when they are there, keep uncounted objects. -/
 theorem Primitives.KeepsUncounted.withTablesIf {primitives : Primitives}
-    (keeps : primitives.KeepsUncounted) (on : Bool) :
-    (primitives.withTablesIf on).KeepsUncounted := by
-  cases on
+    (keeps : primitives.KeepsUncounted) (externs : Externs) :
+    (primitives.withTablesIf externs).KeepsUncounted := by
+  cases externs
   · exact keeps
-  · exact keeps.withTables
+  · exact keeps.withTables _
 
 /-- The bound on the tags of a `cases` changes no step of the primitives, so they keep uncounted
 objects with it. -/

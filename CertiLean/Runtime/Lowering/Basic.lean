@@ -421,9 +421,8 @@ def stringGlobal (context : Context) (identifier : Clight.Ident)
   (identifier,
     .variable (stringGlobalDefinition context value))
 
-/-- The table of generated string literals: the next string index and the registered literal-identifier pairs. -/
+/-- The table of generated string literals: the registered literal-identifier pairs. -/
 structure StringTable where
-  nextIndex : Nat := 1
   entries : List (String × Clight.Ident) := []
 
 /-- The state of the checked lowering: the next fresh-temporary index, the local-binding stack, the declared automatic
@@ -520,8 +519,8 @@ theorem findLocal?_sourceName_eq
 local list directly. -/
 noncomputable def indexedLocal? (name : String) (bindings : List LocalBinding) :
     Option LocalBinding :=
-  lookupNumber (fun b => byteNumber (Utf8.bytes b.sourceName)) 4
-    (byteNumber (Utf8.bytes name)) bindings
+  lookupNumber (fun b => Utf8.number (Utf8.bytes b.sourceName)) 4
+    (Utf8.number (Utf8.bytes name)) bindings
 
 /-- The first binding with this name is unchanged, even in the presence of
 shadowing and collisions in the index. -/
@@ -535,7 +534,7 @@ shadowing and collisions in the index. -/
     rw [List.find?_cons, findLocal?]
     by_cases eq : b.sourceName = name
     · simp [eq]
-    have ne := mt (byteNumber_inj.trans Utf8.bytes_inj).mp (Ne.symm eq)
+    have ne := mt (Utf8.number_inj.trans Utf8.bytes_inj).mp (Ne.symm eq)
     simp [eq, beq_eq_false_iff_ne.mpr ne, ih]
 
 /-- The current local binding for `name`, failing with `missingLocal` if there is none. -/
@@ -967,8 +966,16 @@ attribute [-instance] String.instLinearOrderPackage
 /- The string-table lookup compares string values by their UTF-8 bytes (`Utf8.decEq`, which is `instDecidableEqString`
 by `Utf8.decEq_eq`), so that a kernel evaluation of an entry check does not decide `String.decEq`. -/
 
+/-- The C name of the global that holds the string literal `value`: `__stringlit_` followed by the literal. The front
+end of CompCert numbers the literals of a file, and these names are private to the file. Here different literals have
+different names and every file with a literal has the same definition at its name, so files with different literals can
+be linked into one program. The names are not reserved: a function exported as `__stringlit_abc` has the name of the
+literal `abc`. The definition names of a file and of a program are distinct, so the check of the assembled file rejects
+a file with both, and no program contains two files that differ there. -/
+def stringSymbol (value : String) : String := "__stringlit_" ++ value
+
 /-- The identifier of the global backing the string literal `value`: an existing string-table entry, or else the
-resolved identifier of `__stringlit_N` for the next string index `N`, recorded as a new entry and a new string. -/
+resolved identifier of its name (`stringSymbol`), recorded as a new entry and a new string. -/
 def registerString (context : Context)
     (value : String) : LowerM Clight.Ident := do
   if let some (_, identifier) :=
@@ -977,14 +984,10 @@ def registerString (context : Context)
     pure identifier
   else
     let state ← get
-    let identifier ← resolveIdentifier context
-      ("__stringlit_" ++ toString state.stringTable.nextIndex)
+    let identifier ← resolveIdentifier context (stringSymbol value)
     set {
       state with
-      stringTable := {
-        nextIndex := state.stringTable.nextIndex + 1
-        entries := (value, identifier) :: state.stringTable.entries
-      }
+      stringTable := { entries := (value, identifier) :: state.stringTable.entries }
       newStrings := (value, identifier) :: state.newStrings
     }
     pure identifier

@@ -14,18 +14,19 @@ The tie of a counted body (`RouteTie`) lets a release meet every kind of object 
 `lean_dec_ref_cold` frees. This module runs such releases in the ready states of
 `CertiLean.Tactic.Certify.Route.Ready`.
 
-* `RouteTie.exists_coldRelease`: in every ready state, the source release of an object of count 1
-  is a cold release of its block, and the state after it is ready. The object is of any kind of
-  the loop: a constructor, a closure, a big number, a string, a scalar array, an array, a thunk or
-  a reference, and so is every object that its release reaches.
+* `RouteTie.exists_coldRelease`: in every ready state, the source release of an object of a final
+  count, of one thread or shared, is a cold release of its block, and the state after it is ready.
+  The object is of any kind of the loop: a constructor, a closure, a big number, a string, a scalar
+  array, a file, a lock, an array, a thunk or a reference, and so is every object that its release
+  frees.
 * `TieReady.exists_array`: from every ready state, a later memory holds one more counted array, of
   any elements that are related to C values, and is ready: the memory of
   `lean_mk_empty_array_with_capacity` and of one push for each element.
 * `RouteTie.Fresh.singleThreadedArray`: the conditions of the tie hold for every array with a
   single-threaded count whose header, fields and slots are at its block and that can be written there.
   `RouteTie.Fresh.countedArray`: the case of a new array.
-* `RouteTie.Fresh.cell`: the conditions of the tie hold for every counted thunk and reference whose
-  header and words are at its block.
+* `RouteTie.Fresh.cell`: the conditions of the tie hold for every thunk and reference whose header
+  and words are at its block, at every count.
 * `RouteTie.exists_containerRelease`: a closed instance with `floats` and `byteWrites` off.
   The heap holds a counted array of a constructor object, a thunk and a reference. Releasing the array
   frees every object.
@@ -118,10 +119,10 @@ theorem Fresh.singleThreadedArray {object : CertiLean.Runtime.HeapObject} {count
   have each := fun i (he : i < elements.length) (hv : i < targets.length) => related.getElem he hv
   exact {
     released := fun _ =>
-      ⟨.inr (.inr ⟨count, rfl, .inr (.inr (.inr (.inr ⟨_, rfl, by
+      ⟨.of_cascades (.inr (.inr (.inr (.inr ⟨_, rfl, by
           obtain ⟨-, -, -, le, fits⟩ := fields
           simp only [arrayDataOffset, UInt64.size] at fits
-          omega⟩)))⟩), fun _ => .array header fields slots length each⟩
+          omega⟩)))), fun _ => .array header fields slots length each⟩
     others := fun _ _ valid =>
       ⟨valid, (by decide : CertiLean.Runtime.SpecialTag.array.encode < UInt32.size), header.tagRead⟩
     reads := fun _ => ⟨fun _ _ _ payload => by
@@ -143,19 +144,20 @@ theorem Fresh.countedArray {capacity : Nat} {elements : List SourceValue} {targe
   .singleThreadedArray rfl rfl rfl header array.1 array.2.2.1 (array.2.2.2.1 fun _ => nofun)
     (.of_getElem array.2.1.symm related)
 
-/-- **A counted thunk or reference meets the conditions of the tie** at every block with its header
-and the words of its children (`ContainerBlock`). -/
+/-- **A thunk or reference meets the conditions of the tie**, at every count, at every block with its
+header and the words of its children (`ContainerBlock`). A reference must be writable there
+(`RefWrites`). -/
 theorem Fresh.cell {object : CertiLean.Runtime.HeapObject} {children : List SourceValue}
     (valid : object.Valid CertiLean.RuntimeLimits.lean64)
-    (single : object.header.references = .singleThreaded 1)
     (cell : object.payload.elements? false true = some children)
-    (held : ContainerBlock allocation object.payload memory block) :
+    (held : ContainerBlock allocation object.payload memory block)
+    (writes : RefWrites object.payload memory block := by exact nofun) :
     Fresh need code strings ghost allocation object memory block (containers := true) := by
   obtain ⟨header, payload⟩ := object
   have released (fits : ∃ children, payload.elements? true true = some children ∧
       children.length < 2 ^ 64) :
       ReleasedObjects.Fresh allocation ⟨header, payload⟩ memory block true :=
-    ⟨.inr (.inr ⟨1, single, .inr (.inr (.inr (.inr fits)))⟩), fun _ => held⟩
+    ⟨.of_cascades (.inr (.inr (.inr (.inr fits)))), fun _ => held⟩
   have tagged {kind : CertiLean.Runtime.SpecialTag} (tag : header.tag = kind.encode)
       (special : SpecialHeader kind memory block) (inside : memory.validBlock block) :
       HeaderTagRelation memory block header.tag :=
@@ -171,19 +173,21 @@ theorem Fresh.cell {object : CertiLean.Runtime.HeapObject} {children : List Sour
           exact ⟨word, load, related⟩⟩⟩ }
   | ref value =>
       exact {
-        released := fun _ => released ⟨_, rfl, by simp⟩
-        others := fun _ _ => tagged valid.2.1 held.1 }
+        released := fun _ => released ⟨_, rfl, by cases value <;> simp⟩
+        others := fun _ _ => tagged valid.2.1 held.1
+        cellWrites := fun _ _ => writes }
   | _ => cases cell
 
-/-- **In every ready state, the source release of an object of count 1 is a cold release of its
-block, and the state after it is ready.** With `drops` the tie says that the object, and every
-object that its release reaches, is of a kind that the loop of `lean_dec_ref_cold` frees and has at
-its block what the loop reads, so the only premise is that the source release ends (`release`). -/
+/-- **In every ready state, the source release of an object of a final count is a cold release of its
+block, and the state after it is ready.** The count is 1, or −1 in the C when the object is shared by
+threads. With `drops` the tie says that the object, and every object that its release frees, is of a
+kind that the loop of `lean_dec_ref_cold` frees and has at its block what the loop reads, so the only
+premise is that the source release ends (`release`). -/
 theorem exists_coldRelease (framed : ghost.Framed) (drops : need.drops = true)
     (ready : TieReady projectionIds (RouteTie need code strings ghost.headed entry) allocation state
       memory) {address : SourceAddress} {object : CertiLean.Runtime.HeapObject}
     (lookup : state.heap address = some object)
-    (single : object.header.references = .singleThreaded 1)
+    (last : object.header.references.Final)
     (release : CertiLean.Runtime.SynchronousRelease [.heap address] state [] later) :
     ∃ finalMemory,
       RefCountRuntimeLayer.ColdRelease memory (allocation.embedding address) finalMemory ∧
@@ -197,7 +201,7 @@ theorem exists_coldRelease (framed : ghost.Framed) (drops : need.drops = true)
           avoidsReserved := fun _ _ ⟨_, _, lookup⟩ => by simp [HeapImage.noLocals] at lookup }
       callerLocals := by constructor <;> intros <;> simp_all [HeapImage.noLocals] }
   obtain ⟨finalMemory, run, finalRelation, finalCounts, keeps, -⟩ :=
-    generated.exists_coldRelease counts lookup single ((tied.released drops).1.kinds _) release
+    generated.exists_coldRelease counts lookup last ((tied.released drops).1.kinds _) release
       (fun _ => ⟨code, tied.closureHeap (by simp [drops])⟩) (fun _ => tied.mpzHeaders)
       (fun _ => tied.scalarHeaders drops) fun _ => (tied.released drops).2
   have laws := step (projectionIds := projectionIds) (need := need) (code := code)
@@ -216,30 +220,30 @@ theorem exists_containerRelease (projectionIds : ProjectionHeaderClight.Identifi
       (state later : CertiLean.Runtime.State) (memory finalMemory : Memory.State),
       ghost.Framed ∧ ghost.headed.Route entry ∧
       TieReady projectionIds
-        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry)
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds) code True ghost.headed entry)
         allocation state memory ∧
       state.heap 0 = some (.initialString "Lean") ∧
       state.heap 1 = some (ConstructorImage.sourceObject ⟨1, [.ref 0], [], []⟩ [.heap 0]) ∧
       state.heap 2 = some ⟨⟨.singleThreaded 1, 251, 0⟩, .thunk (some (.tagged 5)) none⟩ ∧
-      state.heap 3 = some ⟨⟨.singleThreaded 1, 253, 0⟩, .ref (.tagged 5)⟩ ∧
+      state.heap 3 = some ⟨⟨.singleThreaded 1, 253, 0⟩, .ref (some (.tagged 5))⟩ ∧
       state.heap 4 = some (arrayObject 3 [.heap 1, .heap 2, .heap 3]) ∧
       CertiLean.Runtime.SynchronousRelease [.heap 4] state [] later ∧
       (∀ address, later.heap address = none) ∧
       RefCountRuntimeLayer.ColdRelease memory (allocation.embedding 4) finalMemory ∧
       TieReady projectionIds
-        (RouteTie (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds) code True ghost.headed entry)
+        (RouteTie (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds) code True ghost.headed entry)
         allocation later finalMemory := by
   obtain ⟨start, literal, -⟩ :=
     CertiLean.Source.Claim.exists_literalStringArgumentMemory Memory.empty "Lean"
   have framed := MpzGhost.withMalloc_framed (BlockAllocation.entry start.nextBlock)
     CertiLean.Runtime.Heap.empty
-  have keeps := keepsAllocationWith (need := (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds))
+  have keeps := keepsAllocationWith (need := (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds))
     (code := fun _ => .pointer .one Offset.zero) (strings := True)
     (entry := BlockAllocation.entry start.nextBlock) framed.headed
   have five (world : BlockAllocation) : world.ValueRelation (.tagged 5) (.long (taggedWord 5)) :=
     { representation := .tagged _ (by decide), allocated := trivial }
   obtain ⟨_, _, -, -, first⟩ := exists_string (projectionIds := projectionIds) framed.headed
-    (ready_empty (need := (⟨true, true, true, true, true, true, true, true, false⟩ : RouteNeeds))
+    (ready_empty (need := (⟨true, true, true, true, true, true, true, true, false, true, true⟩ : RouteNeeds))
       (code := fun _ => .pointer .one Offset.zero) (strings := True) start) literal (by decide)
   obtain ⟨_, _, -, -, second⟩ := first.exists_constructor (keeps false) ⟨1, [.ref 0], [], []⟩
     ⟨by decide, by decide, List.forall_mem_singleton.mpr Nat.zero_lt_one, by decide⟩
@@ -249,17 +253,17 @@ theorem exists_containerRelease (projectionIds : ProjectionHeaderClight.Identifi
     ⟨Nat.one_pos, rfl, rfl, trivial, trivial⟩
   obtain ⟨_, _, -, -, third⟩ := second.exists_object (keeps true) thunk (fun _ _ _ => nofun)
     (rc := 1) ⟨by decide, by decide⟩ (words := [taggedWord 5, 0]) (bytes := [])
-    fun _ _ _ held freeable => .cell thunk rfl rfl
+    fun _ _ _ held freeable => .cell thunk rfl
       ⟨held.specialHeader (kind := .thunk) (carrier := 0) (other := 0) freeable trivial,
         ⟨_, five _, held.contents.usizeRead 0 _ rfl⟩, held.contents.usizeRead 1 _ rfl⟩
-  have ref : (⟨⟨.singleThreaded 1, 253, 0⟩, .ref (.tagged 5)⟩ :
+  have ref : (⟨⟨.singleThreaded 1, 253, 0⟩, .ref (some (.tagged 5))⟩ :
       CertiLean.Runtime.HeapObject).Valid CertiLean.RuntimeLimits.lean64 :=
     ⟨Nat.one_pos, rfl, rfl, trivial⟩
   obtain ⟨world, _, -, -, fourth⟩ := third.exists_object (keeps true) ref (fun _ _ _ => nofun)
     (rc := 1) ⟨by decide, by decide⟩ (words := [taggedWord 5]) (bytes := [])
-    fun _ _ _ held freeable => .cell ref rfl rfl
+    fun _ _ _ held freeable => .cell ref rfl
       ⟨held.specialHeader (kind := .ref) (carrier := 0) (other := 0) freeable trivial,
-        _, five _, held.contents.usizeRead 0 _ rfl⟩
+        _, five _, held.contents.usizeRead 0 _ rfl⟩ fun _ _ => held.writable 0 (by decide)
   have next : world.sourceNext = 4 := fourth.1.sourceNext_eq.symm
   have related : ∀ i (_ : i < 3) (_ : i < 3), world.ValueRelation
       ([.heap 1, .heap 2, .heap 3] : List SourceValue)[i]
@@ -275,7 +279,7 @@ theorem exists_containerRelease (projectionIds : ProjectionHeaderClight.Identifi
       (related i he hv).transport extension
   have releases := fun later
       (release : CertiLean.Runtime.SynchronousRelease [.heap 4] _ [] later) =>
-    And.intro release (exists_coldRelease framed rfl fifth rfl rfl release)
+    And.intro release (exists_coldRelease framed rfl fifth rfl .singleThreaded release)
   obtain ⟨release, finalMemory, run, final⟩ := releases _
     (.tail (.final rfl .singleThreaded rfl) (.tail (.final rfl .singleThreaded rfl)
       (.tail (.final rfl .singleThreaded rfl) (.tail (.final rfl .singleThreaded rfl)

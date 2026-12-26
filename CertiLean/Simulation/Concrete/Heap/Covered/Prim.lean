@@ -51,14 +51,14 @@ program and every state:
   `Int.ofNat` returning its consumed argument.
 * `LeafCovered.decrement`: a `dec` with no known object count of the first owned local keeps
   `LeafCovered` for the others (the covered `dec` step at big-number leaves is in
-  `Heap/CoveredLeaf.lean`).
+  `Heap/Covered/Leaf.lean`).
 * `ReleaseReady.of_leafCascade` and `DecrementReadyAt.of_leafCascade`: in a heap of
   `State.LeafCascade` with present children, the worklist of an owned local of
   `OwnedLocalsCovered` is `ReleaseReady` with big numbers (`Payload.Leaf.cascades`), and at a
   world and memory that a headed ghost ties to the heap the local is `DecrementReadyAt` with big
   numbers: the instances at `Payload.Leaf` of `DecrementReadyAt.of_kindHeap`, the last reference
   of an owned local in a heap of any payload kind that the cascade frees at the flags `closures`,
-  `bigs` and `scalars` (strings and scalar arrays at `scalars = true`).
+  `bigs` and `scalars` (strings, scalar arrays, files and locks at `scalars = true`).
 
 Not proved here: the target side of the steps of `Prim`.
 -/
@@ -334,9 +334,9 @@ target memory `memory`, in a heap whose objects have present synchronous childre
 `State.KindHeap kind`, at every payload kind `kind` whose payloads the release cascade frees at
 these flags (`cascades`), when the big numbers have their headers at `bigs = true` (`headers`):
 `DecrementReady.of_kindHeap` at these flags, at the world and memory (`DecrementReady.readyAt`).
-At `scalars = true` the kind may hold strings and scalar arrays
-(`Payload.ScalarOf`), so the last reference of a string or a scalar array is ready. It holds for
-every frame, list of owned locals, state, world and memory. -/
+At `scalars = true` the kind may hold strings, scalar arrays, files and locks (`Payload.ScalarOf`),
+so the last reference of such an object is ready. It holds for every frame, list of owned locals,
+state, world and memory. -/
 theorem DecrementReadyAt.of_kindHeap {frame : List CertiLean.Runtime.Value}
     {owned : List FVarId} {objectId : FVarId} {source : CertiLean.Runtime.State}
     {kind : CertiLean.Runtime.Payload → Prop} {closures bigs scalars : Bool}

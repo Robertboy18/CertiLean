@@ -3,9 +3,10 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
-import CertiLean.EndToEnd.Closing.Closure.World
+import CertiLean.EndToEnd.Closing.Closure.Everywhere
 import CertiLean.EndToEnd.Closing.FilledClosures
 import CertiLean.EndToEnd.Body.Search
+import CertiLean.Tactic.Certify.Built.Cells
 import CertiLean.Tactic.Certify.Route.SuffixClaim
 import CertiLeanCertify.Template
 
@@ -60,7 +61,8 @@ def closureRunClaims : List Name := [
   ``CertiLean.EndToEnd.HeaderSuffixClosuresRefines,
   ``CertiLean.EndToEnd.HeaderRouteClosuresModuleCallRefines,
   ``CertiLean.EndToEnd.RouteClosuresModuleCallRefines,
-  ``CertiLean.EndToEnd.RouteFunction.Refines]
+  ``CertiLean.EndToEnd.RouteFunction.Refines,
+  ``CertiLean.EndToEnd.RouteFunction.RefinesIn]
 
 /-- The form of the hypothesis that `e` is an application of. -/
 def closureRunForm? (e : Expr) : Option (Name × RunsCovered) :=
@@ -298,16 +300,23 @@ partial def unfoldedClaim (type : Expr) : MetaM Expr :=
       | throwError "the predicate of the claim does not unfold:{indentExpr conclusion}"
     mkForallFVars binders (← unfoldedClaim unfolded)
 
+/-- The statements about a module that applies closures in the last argument of a claim after
+initializers: from every reached memory, at one code map, and over the graphs of a caller. -/
+def closureReaders : List Name := [
+  ``CertiLean.EndToEnd.AfterCells.closures,
+  ``CertiLean.EndToEnd.ReaderAtCodes.applications,
+  ``CertiLean.EndToEnd.AfterCells.closureGraphs]
+
 /-- **The runs of closures that the claim of statement `type` assumes**, none when it has no such
 hypothesis. The names that the bodies of the module partially apply come from the declarations that
-the statement names (`modulePartialApplications`). A claim from filled once cells says what it assumes
-in its last argument, a statement about the module of its function (`EndToEnd.AfterCells`), whose
+the statement names (`modulePartialApplications`). A claim after initializers says what it assumes
+in its last argument, a statement about the module of its function (`closureReaders`), whose
 definition is unfolded; its other arguments are about the whole program. -/
 def closureRuns? (type : Expr) : MetaM (Option ClosureRuns) := do
   let type := withoutLets type
   forallTelescope (← unfoldedClaim type) fun binders conclusion => do
     -- Every assignment and static-plan variant keeps the same continuation last.
-    let after := conclusion.isApp && conclusion.appArg!.isAppOf ``CertiLean.EndToEnd.AfterCells.closures ||
+    let after := conclusion.isApp && closureReaders.any conclusion.appArg!.isAppOf ||
       conclusion.isAppOf ``CertiLean.EndToEnd.FilledCellRuns ||
       conclusion.isAppOf ``CertiLean.EndToEnd.EvaluatedCellRuns
     let conclusion := if after then conclusion.appArg! else conclusion

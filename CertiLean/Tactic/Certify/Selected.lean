@@ -81,7 +81,7 @@ private def checkedEntry? (name : Name) (doc : String) (make : TermElabM Expr) :
     let .ok axioms ← (auditedAxioms [name]).run | return none
     return some (cost, axioms, ← declarationSize [name]))
     fun error => do
-      trace[CertiLean.kernel] "no entry claim {name}: {error.toMessageData}"
+      claimFails name error
       return none
 
 /-- Use the root proof before the argument table conversion. -/

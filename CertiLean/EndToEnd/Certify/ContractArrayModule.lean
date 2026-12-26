@@ -348,7 +348,7 @@ contracts and list `natSelected` of kinds of the Nat arithmetic (`Nat.mod` inclu
 are in `input.program` (`sliced`, `natSliced`), links that name no operation of the table
 (`unlinked`), a program whose definitions at the operations are the externals of the table
 (`externals`) and that defines no operation of the table other than the reads and the owned
-reads `getInternal`, `uget` and `thunkGet` (`changes`, `ArrayCall.readOp`), and
+reads `getInternal`, `uget`, `getBang` and `thunkGet` (`changes`, `ArrayCall.readOp`), and
 every module `members` that declares no modeled extern and no operation of the table
 (`notExtern`, `notArray`, `membersNotArray`): if at the headed ghost of
 `MpzGhost.withMalloc entry entryHeap` of every entry world and entry heap every declaration of the

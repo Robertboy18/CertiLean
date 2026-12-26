@@ -19,7 +19,7 @@ the passes up to RTL generation (`generated`) and then `transf_rtl_program`
 `q` compiles as `q` does (at `q' = q` the second premise is `rfl`); so its compilation follows from
 one of `q`. `compiles_of`, the direction that the front-end forms of the headline use
 (`FrontEnd.Headline`): a successful compilation of such a program is one of `q`. The float
-certificates of the compilers are the instances of `CertiLean.Hypotheses`, as in the headline.
+certificates of the compilers are the instances of `CertiLeanAsm.Hypotheses`, as in the headline.
 -/
 
 namespace CertiLean.FrontEnd

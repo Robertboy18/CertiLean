@@ -2,7 +2,7 @@ import CertiLean.EndToEnd.Closing.Route.OrderedStages
 import CertiLean.EndToEnd.Closing.Route.BuilderRuns
 import CertiLean.EndToEnd.Closing.Route.OrderedRuns
 
-/-! # A checked reader after direct stores and once calls with static closures -/
+/-! # A checked reader after direct stores and once calls that read or build closures -/
 
 namespace CertiLean.EndToEnd
 
@@ -11,64 +11,52 @@ open CertiLean.CompCert.V318 CertiLean.CompCert.V318.Concrete
 open CertiLean.CompCert.V318.Concrete.Runtime
 open CertiLean.EmitC CertiLean.EmitC.Simulation
 
-/-- A source and Clight initializer sequence with a fixed map of function pointers.
-Keep the final heap relation and value types for callers that allocate their own objects. -/
-def OrderedBuilderRun (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
+/-- A source and Clight sequence of direct stores and once initializers with a fixed map of function pointers
+(`BuilderEnd`). The relation `calls` says how the initializers are called in C. -/
+def StartupBuilderRun (calls : StartupCalls) (base : MpzGhost → Runtime.Interface)
+    (program : CheckedProgram)
     (items : List Surface.ExternalItem) (ids : ProjectionHeaderClight.Identifiers)
     (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
     (units : List CellUnit) (inits : List (Name × Clight.Ident)) (codes : Name → Value)
-    (order : InitializerOrder) (own : List Closing.Input)
+    (arities : CellUnit → GlobalInfo) (order : InitializerOrder) (own : List Closing.Input)
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
     (scalars : Bool) (need : RouteConfig) (after : AfterCells) : Prop :=
   let statics := plan.statics items names
   let available := statics.pointers ++ order.assignments.map CellUnit.pointer
   let filledCells := order.cells.map (·.cell)
-  let reserved := constantReserved program.input statics.pointers statics.address
-    order.assignments order.cells
   units = order.units ∧
   (own ⊆ members ∧ pointers ⊆ available ∧ cells ⊆ filledCells) ∧
-  ∃ memory start value state world filled fuel,
-    let ghost := (MpzGhost.withMalloc start plan.state.heap).headed
-    plan.Start program.input items codes reserved start plan.state memory ∧
-    (∀ p ∈ statics.pointers, value p.1 = .heap (statics.address p.1)) ∧
-    CellReplay.Replayed (CellBuilder.orderedReplay start.sourceNext fuel) value units plan.state state ∧
-    order.Called program (contractArrayRuntimeOver (base ghost) ghost) inits value
-      memory filled ∧
-    ClosureCallerReady ids codes world state filled reserved ∧
-    Closing.TablesWarm members program.input available filledCells value
-      reserved world filled ∧
-    (scalars = true → ScalarHeapReady world state filled) ∧
-    (∀ c ∈ cells, GeneratedValueType (value c.1) c.2.1) ∧
-    TieHeld ids reserved 0 (RouteTie need codes (RouteStrings program) ghost start)
-      world state filled ∧
-    (∀ block, reserved block → filled.validBlock block) ∧
-    after value reserved world state filled
+  BuilderEnd base program items ids plan names members units codes arities
+    (constantReserved program.input statics.pointers statics.address order.assignments order.cells)
+    available filledCells (fun runtime value => calls program runtime inits value order)
+    cells scalars need after
 
 /-- Initialization and the reader use the same program pointers. Pointers for names
 outside the program are arbitrary, so callers may supply their own closures. -/
-def OrderedBuilderRuns (base : MpzGhost → Runtime.Interface) (program : CheckedProgram)
+def StartupBuilderRuns (calls : StartupCalls) (base : MpzGhost → Runtime.Interface)
+    (program : CheckedProgram)
     (items : List Surface.ExternalItem) (ids : ProjectionHeaderClight.Identifiers)
     (plan : StaticPlan) (names : List (Name × String)) (members : List Closing.Input)
     (units : List CellUnit) (inits : List (Name × Clight.Ident)) (context : Direct.Context)
-    (order : InitializerOrder) (own : List Closing.Input)
+    (arities : CellUnit → GlobalInfo) (order : InitializerOrder) (own : List Closing.Input)
     (pointers : List (Name × Clight.Ident))
     (cells : List (Name × Expr × Clight.Ident × Clight.Ident))
     (scalars : Bool) (need : RouteConfig) (after : ReaderAtCodes) : Prop :=
   ∀ other : Name → Value,
     let codes := codePointerMap program context other
-    OrderedBuilderRun base program items ids plan names members units inits codes order own
-      pointers cells scalars need (after codes)
+    StartupBuilderRun calls base program items ids plan names members units inits codes arities
+      order own pointers cells scalars need (after codes)
 
-/-- Run all initializers in dependency order from the checked static plan. -/
-def CellBuilder.checkOrdered (plan : StaticPlan) (items : List Surface.ExternalItem)
-    (names : List (Name × String)) (fuel : Nat) (units : List CellUnit) : Bool :=
-  (CellReplay.runWith (orderedReplay plan.positions.length fuel) fuel (names.map Prod.fst)
-    (plan.value items names) plan.state units).isSome
+/-- `StartupBuilderRun` where the runtime of the reader serves every call (`InitializerOrder.Called`). -/
+def OrderedBuilderRun := StartupBuilderRun InitializerOrder.Called
 
-/-- Every initializer is certified at the same code map as the reader. The direct
-stores and once calls execute in the source dependency order. -/
-theorem OrderedBuilderRuns.checked {need : RouteConfig}
+/-- `StartupBuilderRuns` where the runtime of the reader serves every call (`InitializerOrder.Called`). -/
+def OrderedBuilderRuns := StartupBuilderRuns InitializerOrder.Called
+
+section
+
+variable {need : RouteConfig}
     {base : MpzGhost → Runtime.Interface} {input : Closing.Input}
     {projectionIds : ProjectionHeaderClight.Identifiers} {plan : StaticPlan}
     {names : List (Name × String)}
@@ -80,7 +68,7 @@ theorem OrderedBuilderRuns.checked {need : RouteConfig}
     {members : List Closing.Input}
     (objectsChecked : Closing.Input.tableObjectsCheck members pointers = true)
     {units : List CellUnit} {order : InitializerOrder} (sequence : units = order.units)
-    (checked : constantCheck input members order.assignments = true)
+    (slotsChecked : constantCheck input members order.assignments = true)
     (disjoint : plan.apartCheck input.programCertificate.surfaceUnit.items names
       ((order.assignments ++ order.cells).map (·.cell)) = true)
     (defined : OnceStatics.cellsDefinedCheck input.evaluation.lowered.definitions
@@ -90,10 +78,31 @@ theorem OrderedBuilderRuns.checked {need : RouteConfig}
     (apart : (((pointers ++ order.assignments.map CellUnit.pointer).map Prod.snd) ++
       ((order.cells.map (·.cell)).flatMap fun cell => [cell.2.2.1, cell.2.2.2])).Nodup)
     (all : need.MarksAll) {inits : List (Name × Clight.Ident)}
-    {decls : List (Decl .impure)}
-    (ready : ∀ other, CellBuilder.Ordered need (codePointerMap input.program context other)
-      base input.program projectionIds decls inits members pointers [] order)
+
+include sound named reads table objectsChecked sequence slotsChecked disjoint defined distinctNames
+  apart all
+
+/-- The direct stores and once calls execute in the source dependency order. The premise `launch`
+gives the C calls for a successful replay from the initial memory, where the first call may use
+the globals as the program initializes them (`InitializerOrder.Launch`). -/
+theorem StartupBuilderRuns.of_launch {calls : StartupCalls}
+    {boot : Runtime.Interface → Runtime.Interface} {arities : CellUnit → GlobalInfo}
     {fuel : Nat}
+    (put : ∀ runtime value memory last,
+      order.Started input.program (boot runtime) runtime inits value memory last →
+        calls input.program runtime inits value order memory last)
+    (launch : ∀ (other : Name → Value) (entry : BlockAllocation) (reserved : Block → Prop)
+        (memory : Memory.State) (value : Name → SourceValue) (final : CellReplay.Cached),
+      Global.initialMemory input.program.input = some memory →
+      (∀ id b, (Global.ofProgram input.program.input).findSymbol id = some b →
+        b.toNat < entry.targetNext.toNat) →
+      CellReplay.Replayed (CellBuilder.replay entry.sourceNext fuel arities) value order.units
+        (CellReplay.Cached.ofState plan.state) final →
+      let ghost := MpzGhost.withMalloc entry plan.state.heap
+      let runtime := contractArrayRuntimeOver (base ghost.headed) ghost.headed
+      order.Launch need (codePointerMap input.program context other) (RouteStrings input.program)
+        ghost entry entry input.program (boot runtime) runtime projectionIds inits members value
+        pointers [] plan.state (CellReplay.Stored.view final) reserved entry memory)
     {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
     {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
     (within : ownMembers ⊆ members ∧ ownPointers ⊆ pointers ++ order.assignments.map CellUnit.pointer ∧
@@ -101,10 +110,11 @@ theorem OrderedBuilderRuns.checked {need : RouteConfig}
     {scalars : Bool} (layout : need.scalars = scalars)
     {after : ReaderAtCodes}
     (reader : after.Ready need input.program context projectionIds own)
-    (replay : CellBuilder.checkOrdered plan input.programCertificate.surfaceUnit.items
-      names fuel units = true) :
-    OrderedBuilderRuns base input.program input.programCertificate.surfaceUnit.items projectionIds
-      plan names members units inits context order ownMembers ownPointers own scalars need after := by
+    (replay : CellBuilder.check plan input.programCertificate.surfaceUnit.items names fuel units
+      arities = true) :
+    StartupBuilderRuns calls base input.program input.programCertificate.surfaceUnit.items
+      projectionIds plan names members units inits context arities order ownMembers ownPointers own
+      scalars need after := by
   subst pointers units
   intro other
   have atCodes := codePointers_codePointerMap input.program context other
@@ -114,14 +124,14 @@ theorem OrderedBuilderRuns.checked {need : RouteConfig}
   obtain ⟨memory, first, start, old, held, valid, placed⟩ :=
     input.constantStartAt need projectionIds (constants := order.assignments) (cells := order.cells)
       sound (named.codesAt atCodes) reads disjoint
-  obtain ⟨⟨value, state⟩, ran⟩ := Option.isSome_iff_exists.mp replay
+  obtain ⟨⟨value, final⟩, ran⟩ := Option.isSome_iff_exists.mp replay
   obtain ⟨kept, runs⟩ := CellReplay.runWith_sound ran
   rw [← start.2.1.sourceNext_eq] at runs
   have same : ∀ p ∈ statics.pointers, value p.1 = .heap (statics.address p.1) := by
     intro p mem
     obtain ⟨_, inside, rfl⟩ := List.mem_map.mp mem
     exact kept _ (List.mem_map_of_mem inside)
-  obtain ⟨types, slots⟩ := of_constantCheck start.1 checked
+  obtain ⟨types, slots⟩ := of_constantCheck start.1 slotsChecked
   obtain ⟨unique, distinct, separate⟩ := List.nodup_append.mp apart
   have values := GroundStatics.placedValues placed same
   have globals : ∀ id b, (Global.ofProgram input.program.input).findSymbol id = some b →
@@ -131,9 +141,9 @@ theorem OrderedBuilderRuns.checked {need : RouteConfig}
       input.programCertificate.definitionNamesNodup start.1 symbol
   rw [List.map_append, List.map_append, List.nodup_append] at distinctNames
   have framed := MpzGhost.withMalloc_framed first plan.state.heap
-  have steps := CellBuilder.orderedStages (heap := plan.state.heap) all globals runs (ready other)
   obtain ⟨world, last, called, tied, good, tables, typed⟩ :=
-    InitializerOrder.runStages framed steps.launch unique types distinct
+    InitializerOrder.runStages framed (launch other first reserved memory value final start.1 globals
+      runs) unique types distinct
       (fun static listed cell member =>
         let h := separate _ (List.mem_map_of_mem listed)
         ⟨h _ (List.mem_flatMap.mpr ⟨cell, member, List.mem_cons_self⟩),
@@ -144,11 +154,37 @@ theorem OrderedBuilderRuns.checked {need : RouteConfig}
       (fun u h t => (Closing.Input.coldUnit start.1 defined distinctNames.2.1 first _ _ value
         u h t).mono fun _ => .inl)
   have caller : ClosureCallerReady projectionIds (codePointerMap input.program context other)
-      world state last reserved :=
+      world (CellReplay.Stored.view final) last reserved :=
     ⟨tied.relation, tied.counts, tied.tied.closureHeap all.2.2⟩
-  exact ⟨rfl, within, memory, first, value, state, world, last, fuel, start, same, runs, called.uniform,
-    caller, tables, (fun on => tied.tied.scalarHeap (layout.trans on)),
+  exact ⟨rfl, within, memory, first, value, final, world, last, fuel, start, same, runs,
+    put _ _ _ _ called, caller, tables, (fun on => tied.tied.scalarHeap (layout.trans on)),
     (fun c h => typed c (within.2.2 h)), tied, good,
     reader _ atCodes (fun c h => typed c (within.2.2 h)) caller framed tied good⟩
+
+/-- Every initializer is certified at the same code map as the reader. The direct
+stores and once calls execute in the source dependency order. -/
+theorem OrderedBuilderRuns.checked
+    {decls : List (Decl .impure)} {arities : CellUnit → GlobalInfo}
+    (ready : ∀ other, CellBuilder.Ordered need (codePointerMap input.program context other)
+      arities base input.program projectionIds decls inits members pointers [] order)
+    {fuel : Nat}
+    {ownMembers : List Closing.Input} {ownPointers : List (Name × Clight.Ident)}
+    {own : List (Name × Expr × Clight.Ident × Clight.Ident)}
+    (within : ownMembers ⊆ members ∧ ownPointers ⊆ pointers ++ order.assignments.map CellUnit.pointer ∧
+      own ⊆ order.cells.map (·.cell))
+    {scalars : Bool} (layout : need.scalars = scalars)
+    {after : ReaderAtCodes}
+    (reader : after.Ready need input.program context projectionIds own)
+    (replay : CellBuilder.check plan input.programCertificate.surfaceUnit.items names fuel units
+      arities = true) :
+    OrderedBuilderRuns base input.program input.programCertificate.surfaceUnit.items projectionIds
+      plan names members units inits context arities order ownMembers ownPointers own scalars need after :=
+  StartupBuilderRuns.of_launch (boot := id) sound named reads table objectsChecked sequence
+    slotsChecked disjoint defined distinctNames apart all (fun _ _ _ _ called => called.uniform)
+    (fun other _ _ _ _ _ _ globals runs =>
+      (CellBuilder.orderedStages all globals runs (ready other)).launch)
+    within layout reader replay
+
+end
 
 end CertiLean.EndToEnd

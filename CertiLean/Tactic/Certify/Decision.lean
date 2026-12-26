@@ -5,7 +5,6 @@ Authors: Robert Joseph George
 -/
 
 import CertiLean.Tactic.Axioms
-import CertiLean.Tactic.Certify.AuditBatch
 import CertiLean.Tactic.Certify.CheckedDecl
 import CertiLean.Tactic.Certify.Diagnostics
 import CertiLean.Contract.Rows.Table
@@ -82,6 +81,30 @@ def StepCost.total (costs : Array StepCost) : StepCost :=
       milliseconds := total.kernel.milliseconds + cost.kernel.milliseconds }
     size := total.size + cost.size }
 
+/-- What the costs say of an optional step that added no claim, between the step and the reason. -/
+def StepCost.notAddedMark : String := ", not added: "
+
+/-- What follows the name of an optional step in the costs when it added its claims. -/
+def StepCost.addedMark : String := ", elaboration and audit"
+
+/-- The optional step `step` that added no claim for the reason `reason`, without a cost of its own. -/
+def StepCost.notAdded (step reason : String) : StepCost :=
+  { step := step ++ notAddedMark ++ reason, milliseconds := 0, heartbeats := 0, kernel := {}, size := 0 }
+
+/-- The step and the reason of a cost that says why an optional step added no claim. -/
+def StepCost.notAdded? (cost : StepCost) : Option (String × String) :=
+  match cost.step.splitOn notAddedMark with
+  | step :: first :: rest => some (step, notAddedMark.intercalate (first :: rest))
+  | _ => none
+
+/-- `costs` and those of `stops`, costs of steps that added no claim, whose step has no such cost in
+`costs` and did not add its claims there either (`StepCost.addedMark`). -/
+def StepCost.withStops (costs stops : Array StepCost) : Array StepCost :=
+  stops.foldl (init := costs) fun costs stop =>
+    let known := stop.notAdded?.any fun (step, _) => costs.any fun cost =>
+      cost.step == step ++ addedMark || cost.notAdded?.any (·.1 == step)
+    if known then costs else costs.push stop
+
 /-- The costs as the reports print them: the LCNF nodes, the total and each step. -/
 def StepCost.report (nodes : Nat) (costs : Array StepCost) : String :=
   s!"{nodes} LCNF nodes; {", ".intercalate
@@ -112,6 +135,8 @@ structure PassRejection where
   reason : String
   /-- Whether the functions of other modules were linked for the pass. -/
   linked : Bool := false
+  /-- Whether a limit of heartbeats stopped the pass (`Rejection.timedOut`). -/
+  timedOut : Bool := false
 
 /--
 Why a declaration is not certified: the phase that decided it and the reason,
@@ -128,6 +153,9 @@ structure Rejection where
   /-- The last passes after this rejection that did not certify the declaration either, as far as
   they give a reason. -/
   passes : Array PassRejection := #[]
+  /-- Whether a limit of heartbeats stopped the phase (`Certify.timedOut`), so that a larger one can
+  change the verdict. -/
+  timedOut : Bool := false
 
 /-- The kind of the principal certificate of a route (`Certified.refines`, `Certified.kind`). -/
 inductive CertificateKind where
@@ -346,13 +374,30 @@ def StepCost.since (mark : Mark) (step : String) (names : List Name)
 /-- The decision so far: a rejection or a value. -/
 abbrev DecisionM := ExceptT Rejection TermElabM
 
+/-- The decision `decide`, with the optional claims under `ns` that a limit stopped in it and that it does
+not have in the end among its costs (`noteStopped`, `StepCost.notAdded`), each once. A decision inside
+another one keeps its own. -/
+def withStopped (ns : Name) (decide : DecisionM Certified) : DecisionM Certified := do
+  let thread ← IO.getTID
+  let outer ← stoppedClaims.modifyGet fun all => (all.getD thread #[], all.erase thread)
+  try
+    let certified ← decide
+    let stopped := (← stoppedClaims.get).getD thread #[]
+    let env ← getEnv
+    let stops := stopped.filterMap fun (name, reason) =>
+      if env.contains name then none
+      else some (StepCost.notAdded ((name.replacePrefix ns .anonymous).toString (escape := false)) reason)
+    return { certified with costs := StepCost.withStops certified.costs stops }
+  finally
+    stoppedClaims.modify fun all => if outer.isEmpty then all.erase thread else all.insert thread outer
+
+/-- The rejection in the phase `phase` for the error `error`. -/
+def Rejection.ofError (phase : String) (error : Exception) : TermElabM Rejection :=
+  return { phase, reason := ← error.toMessageData.toString, timedOut := Certify.timedOut error }
+
 /-- Run `action` in the phase `phase`, turning its errors into rejections. -/
-def inPhase {α : Type} (phase : String) (action : TermElabM α) : DecisionM α := do
-  let attempt : TermElabM (Except String α) := do
-    try .ok <$> action catch error => return .error (← error.toMessageData.toString)
-  match ← attempt with
-  | .ok value => pure value
-  | .error reason => throwThe Rejection { phase, reason }
+def inPhase {α : Type} (phase : String) (action : TermElabM α) : DecisionM α :=
+  ExceptT.mk do try .ok <$> action catch error => .error <$> Rejection.ofError phase error
 
 /-- Run `action` in the phase `phase`, turning its errors, those of the resource limits
 included, into rejections whose reasons start with `step`, the step of the phase that fails. -/
@@ -367,36 +412,33 @@ def reject {α : Type} (phase reason : String) : DecisionM α :=
 /-- The axioms of the certificates `names`, each once, after rejecting in A any outside the
 standard three. -/
 def auditedAxioms (names : List Name) : DecisionM (Array Name) := do
-  -- The verdict needs the union of all dependencies. Each initializer
-  -- refers back to the same recording, so walk the DAG once. On an error
-  -- use the independent per-name audit for the exact diagnostic.
-  if names.length > 1 then
-    let env ← getEnv
-    let kernel := env.checked.get
-    if names.all fun n => (kernel.find? n).isSome then
-      let used := Axioms.together env names
-      if used.all Axioms.defaultAllowed.contains then return used
   let (found, used) ← inPhase "A (audit)" (Axioms.audit names.toArray Axioms.defaultAllowed)
   unless found.isEmpty do
     reject "A (audit)" s!"axioms outside {Axioms.defaultAllowed}: \
       {found.toList.map fun (name, axioms) => s!"{name}: {axioms.toList}"}"
   return used
 
-/-- `graftAudited source base ns claims`: the claims `claims` of the environment `source` added to
+/-- `graftNamed source base ns claims`: the claims `claims` of the environment `source` added to
 the current environment under `preferred`, with every constant they use (`graftConstant`, against
 their common ancestor `base`). A dependency with a different statement there goes under
-`ns.again`. The audit checks the claims at their new names (`auditedAxioms`). A failure of either
+`ns.again`. The audit checks the claims at their new names (`auditedAxioms`). The result is the axioms
+and the name that each constant of `source` has here. A failure of either
 other than an interrupt, or a rejection of the audit, gives `none`, with the environment and the
 messages before it (`attemptOr`). -/
-def graftAudited (source base : Environment) (ns : Name) (claims : List Name)
-    (preferred : Name → Name := id) : TermElabM (Option (Array Name)) := do
+def graftNamed (source base : Environment) (ns : Name) (claims : List Name)
+    (preferred : Name → Name := id) : TermElabM (Option (Array Name × NameMap Name)) := do
   attemptOr (keep := Option.isSome) (do
       let again := fun name : Name => ns ++ `again ++ name.replacePrefix ns .anonymous
-      let added ← (claims.mapM fun claim =>
-        graftConstant source base again claim preferred).run' {}
+      let (added, names) ← (claims.mapM fun claim =>
+        graftConstant source base again claim preferred).run {}
       unless added == claims.map preferred do return none
-      return (← (auditedAxioms added).run).toOption)
+      return (← (auditedAxioms added).run).toOption.map (·, names))
     fun _ => pure none
+
+/-- The axioms of `graftNamed`. -/
+def graftAudited (source base : Environment) (ns : Name) (claims : List Name)
+    (preferred : Name → Name := id) : TermElabM (Option (Array Name)) :=
+  return (← graftNamed source base ns claims preferred).map (·.1)
 
 /-! ## The phases -/
 
@@ -453,15 +495,15 @@ def noTotalReason? (f : Name) : CoreM (Option String) := do
   let env ← getEnv
   if let some info := env.find? f then
     if info.isUnsafe then
-      return some s!"no level 3: unsafe: {f} is an unsafe definition, which no theorem can \
+      return some s!"no total correctness claim: unsafe: {f} is an unsafe definition, which no theorem can \
         name; its C code matches its impure LCNF only"
   if (Elab.PartialFixpoint.eqnInfoExt.find? env f).isSome then
-    return some s!"no level 3: partial_fixpoint: {f} is the least fixed point of its equation \
+    return some s!"no total correctness claim: partial_fixpoint: {f} is the least fixed point of its equation \
       in the order of its result type, whose value where the C code does not end is the least \
       element of that order"
   if let some (.opaqueInfo _) := env.find? f then
     if (env.find? (Compiler.mkUnsafeRecName f)).isSome then
-      return some s!"no level 3: partial: {f} is an opaque constant, whose value no theorem \
+      return some s!"no total correctness claim: partial: {f} is an opaque constant, whose value no theorem \
         gives; Lean compiles it from {Compiler.mkUnsafeRecName f}"
   return none
 
@@ -481,9 +523,12 @@ is larger is recorded without the chains of the closed terms it reads
 (`recordDeclaration`), and a recording still larger keeps the rejection before K. -/
 def Once.maxDeclarations : Nat := 96
 
-/-- The bound of `Once.maxDeclarations` for a recording that keeps the chains of its closed terms
-and links compiled functions of other modules, whose declarations it also counts: twice as many. -/
-def Once.maxLinkedDeclarations : Nat := 2 * Once.maxDeclarations
+/-- The bound of `Once.maxDeclarations` for a recording that links compiled functions of other
+modules, whose declarations it also counts, and the most declarations of a recording whose once reads
+the routes take (`Once.onceReadsWithin`). The limit of heartbeats of such a decision stops it before
+it needs much more memory: about 3.2 GB and 3.4 MB for each node of the recorded bodies, 10.7 GB for
+219 declarations with 2,220 nodes. -/
+def Once.maxLinkedDeclarations : Nat := 512
 
 /-- R: the recording of the declaration `f` of the current module, after `kindRejection`; a
 recording with a body over certify's size limit is rejected before any `addDecl`
@@ -491,9 +536,10 @@ recording with a body over certify's size limit is rejected before any `addDecl`
 `Once.maxDeclarations`, the recording leaves the chains of the closed terms they read out
 (`EmitC.Resolve.collectUsedDeclsCut`): it declares those closed terms with their once cells and
 initializers, whose definitions the warm claims of the once route do not read. A larger `limit`
-keeps the chains of a larger recording (`Once.maxLinkedDeclarations`). -/
+keeps the chains of a larger recording (`Once.maxLinkedDeclarations`). With `withoutChains` the recording
+leaves the chains out whatever its size: the linker has not linked what they call (`Decide.Links.cut`). -/
 def recordDeclarationWithRoots (f : Name) (memberRoots : List Name := [])
-    (limit : Nat := Once.maxDeclarations) : DecisionM Recording := do
+    (limit : Nat := Once.maxDeclarations) (withoutChains : Bool := false) : DecisionM Recording := do
   let requested := ((f :: memberRoots).eraseDups).toArray
   for name in requested do
     unless memberRoots.isEmpty do
@@ -505,7 +551,7 @@ def recordDeclarationWithRoots (f : Name) (memberRoots : List Name := [])
   -- `recordingFor`, step by step, retaining every explicitly requested root.
   let (used, _) ← inStep "R (record)" "collectUsedDecls" (collectUsedDecls requested)
   let full := requested ++ (used.map (·.name)).filter (!requested.contains ·)
-  let cut := full.size > limit
+  let cut := withoutChains || full.size > limit
   let names ← if cut then do
       let (used, _) ← inStep "R (record)" "collectUsedDeclsCut"
         (EmitC.Resolve.collectUsedDeclsCut requested)
@@ -520,8 +566,9 @@ def recordDeclarationWithRoots (f : Name) (memberRoots : List Name := [])
   return recording
 
 /-- The original entry point, with no explicitly requested members. -/
-def recordDeclaration (f : Name) (limit : Nat := Once.maxDeclarations) : DecisionM Recording :=
-  recordDeclarationWithRoots f [] limit
+def recordDeclaration (f : Name) (limit : Nat := Once.maxDeclarations) (withoutChains : Bool := false) :
+    DecisionM Recording :=
+  recordDeclarationWithRoots f [] limit withoutChains
 
 /--
 The recursion limit (`maxRecDepth`) under which `addRecorded` compiles `f.certified.record` for

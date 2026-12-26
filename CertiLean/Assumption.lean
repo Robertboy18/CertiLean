@@ -25,8 +25,8 @@ that:
   hypothesis or a data binder, is rejected, since it proves the assumption only where its binders
   are inhabited (`∀ h : A 0, A 0` holds of every `A`).
 
-`assumptionsIn env type` lists the registered assumptions that occur in a statement, directly or
-inside the definitions that it names (a claim predicate that states an assumption in its
+`assumptionsIn env statements` lists the registered assumptions that occur in the statements, directly
+or inside the definitions that they name (a claim predicate that states an assumption in its
 definition), transitively. certify
 reports them for every certified function (the JSON field `assumptions`, the report line
 `assumption:`), and the census counts a function whose claim has no other premise but uses
@@ -137,25 +137,30 @@ def named (env : Environment) (name : Name) : Array Name :=
     for name in info.getUsedConstantsAsSet do names := names.push name
     return names
 
-/-- The registered assumptions that occur in the statement `type`, or in a declaration that it
-names, transitively (`named`), in the order of registration: an assumption that a claim predicate
-states inside its definition is an assumption of the claim. Only the declarations that can name
-an assumption are followed, those of the current module and of the modules that import the module
-of one (`importing`); each is followed once. -/
-def assumptionsIn (env : Environment) (type : Expr) : Array Name := Id.run do
+/-- The registered assumptions that occur in the statements `types`, or in a declaration that one of
+them names, transitively (`named`): an assumption that a claim predicate states inside its definition
+is an assumption of the claim. They are in the order of the statements, and those that one statement
+adds in the order of registration. Only the declarations that can name an assumption are followed,
+those of the current module and of the modules that import the module of one (`importing`). Each is
+followed once for all the statements: the theorems of one certificate name the same definitions, the
+recorded program among them. -/
+def assumptionsIn (env : Environment) (types : List Expr) : Array Name := Id.run do
   let registered := entries env
   if registered.isEmpty then return #[]
   let follow := importing env (registered.map (·.name))
   let mut seen : NameHashSet := {}
-  let mut pending := type.getUsedConstants
-  while !pending.isEmpty do
-    let name := pending.back!
-    pending := pending.pop
-    if seen.contains name then continue
-    seen := seen.insert name
-    if (env.getModuleIdxFor? name).all (follow[·.toNat]!) then
-      pending := pending ++ named env name
-  return registered.filterMap fun entry =>
-    if seen.contains entry.name then some entry.name else none
+  let mut found := #[]
+  for type in types do
+    let mut pending := type.getUsedConstants
+    while !pending.isEmpty do
+      let name := pending.back!
+      pending := pending.pop
+      if seen.contains name then continue
+      seen := seen.insert name
+      if (env.getModuleIdxFor? name).all (follow[·.toNat]!) then
+        pending := pending ++ named env name
+    for { name, .. } in registered do
+      if seen.contains name && !found.contains name then found := found.push name
+  return found
 
 end CertiLean.Assumption

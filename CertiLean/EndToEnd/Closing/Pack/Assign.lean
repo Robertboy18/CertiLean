@@ -43,7 +43,7 @@ theorem writable_of_globalDefinedCheck {input : Input} {id : Clight.Ident} {init
     obtain ⟨⟨size, readonly⟩, volatile⟩ := checked
     obtain ⟨b, symbol, -, access⟩ := Global.initialMemory_validAccess_writable _ initial id v .int64
       size rfl readonly volatile input.programCertificate.definitionNamesNodup
-      (input.lowered_mem found) initialized
+      (input.lowered_mem found (.inl (Global.isFinal_of_initDataListSize (by omega)))) initialized
     exact ⟨b, symbol, access⟩
   · contradiction
 

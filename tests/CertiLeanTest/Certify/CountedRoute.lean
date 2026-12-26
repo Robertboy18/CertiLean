@@ -200,12 +200,15 @@ objects, at a memory that is not reached: the counts and the parts of its tie. -
 def dropsAndTags : Array String :=
   #["CountsReady entry",
     "MpzTied caller (every big number has its value and its header at its block)",
-    "ReleasedObjects caller (every object is uncounted, stuck, or a single-threaded constructor \
-      object, closure, big number, string, scalar array, object array, thunk or reference, the last \
-      three with their children at their blocks and an object array in a block of the size computed \
-      from its capacity)",
+    "ReleasedObjects caller (every counted object array, thunk and reference has its header and its \
+      children at its block, an object array of fewer than 2^64 elements in a block of the size \
+      computed from its capacity, and every counted closure has fewer than 2^16 fixed arguments; the \
+      source model has no last release of a task, a promise or an event-loop handle, so the claim says \
+      nothing about a run that makes one, and it is about one thread, so it says nothing about a run in \
+      which another thread changes a count that this one changes)",
     "PayloadHeaders caller (every counted string and scalar array has its header at its block, its \
-      capacity can be read, and the block has the size computed from it)",
+      capacity can be read, and the block has the size computed from it; every counted file or lock \
+      has its header and its class at its block)",
     "EmbeddedClosureHeapRelation caller (every closure is at its block, at the code map of the \
       claim)",
     "OtherHeaders caller (every object that is no constructor object has its tag at its block)"]
@@ -218,7 +221,8 @@ run_meta do
     throwError "raise.certified.refines: {general.1.1}"
   -- No premise at the reached memories, and the parts of the tie at any other memory.
   let reached := report ``raise.certified.refines_reached
-  unless reached.1.1 == some #[] && reached.2 == some ⟨"ClosureEntryReached", dropsAndTags⟩ do
+  unless reached.1.1 == some #[] &&
+      reached.2 == some { predicate := "ClosureEntryReached", others := dropsAndTags } do
     throwError "raise.certified.refines_reached: {reached.1.1}"
   unless (report ``orDefault.certified.refines_initial_cells).1.1 == some #[] do
     throwError "orDefault.certified.refines_initial_cells has premises"

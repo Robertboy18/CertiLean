@@ -19,7 +19,7 @@ at the certificate `⟨⟨recording, false, false, 0⟩, .fragment .casesLine⟩
 recording is `tone.certified.record`, which `certilean_record`
 (`CertiLean.Tactic.Certify.Imported`) adds from Lean's compiler and the emitter's preparation on
 `CertiLeanExamples.ToneOf.Source` elaborated again from its source. `entry_witness`
-(`CertiLean.Entry`) generates the premises, each checked by the kernel, and `behaves`, `headline`
+(`CertiLeanAsm.Entry`) generates the premises, each checked by the kernel, and `behaves`, `headline`
 at them (one example, not a family).
 -/
 

@@ -9,7 +9,7 @@ import CertiLean.Simulation.Concrete.Body.Covered.CallAt
 /-!
 # The call check of a covered body at a call table, and covered modules of checked bodies
 
-The covered body check `checkCoveredBody` (`Body/CoveredCheck.lean`) takes a call check, which
+The covered body check `checkCoveredBody` (`Body/Covered/Check.lean`) takes a call check, which
 accepts a call `let` with the borrow flags of the callee and the locals of the arguments. This
 module gives the call check of a call table:
 

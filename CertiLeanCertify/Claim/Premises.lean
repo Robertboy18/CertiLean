@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Tactic.Certify.Answers
 import CertiLean.Tactic.Certify.Certify
 import CertiLean.Contract.Rows.Domain
 import CertiLean.Source.Claim.ArrayCall
@@ -64,45 +65,45 @@ numeral, a bound variable as its binder name (without macro scopes), `Eq` as `a 
 as `a ∈ s`, the components of a pair as `p.1` and `p.2`, a quantifier as `∀ x ∈ s, b` (over the
 members of `s`), `∀ x, b` or `a → b` (when `b` does not depend on it), the application of a
 constant as the last component of its name with its explicit arguments (the last component alone
-when it has none), a constant alone as its name, and `_` past the depth or for any other term;
+when it has none), a constant alone as the name that `rename` gives it, and `_` past the depth or for any other term;
 parenthesized when `argument` and an application with arguments shown, or a quantifier. -/
-partial def premiseTermText (env : Environment) (names : List Name) (depth : Nat)
+partial def premiseTermText (env : Environment) (rename : Name → Name) (names : List Name) (depth : Nat)
     (argument : Bool) (e : Expr) : String :=
   let e := e.consumeMData
   let paren (text : String) := if argument then s!"({text})" else text
   if let some name := e.name? then name.toString else
   match e with
   | .forallE name domain body _ =>
-      let inner := premiseTermText env (name :: names) depth false body
+      let inner := premiseTermText env rename (name :: names) depth false body
       let binder := name.eraseMacroScopes
       if !body.hasLooseBVar 0 then
-        paren s!"{premiseTermText env names depth false domain} → {inner}"
+        paren s!"{premiseTermText env rename names depth false domain} → {inner}"
       else match domain.consumeMData, body.consumeMData with
         | _, .forallE _ member rest _ =>
             if member.consumeMData.isAppOfArity ``Membership.mem 5 &&
                 member.consumeMData.appArg!.consumeMData == .bvar 0 && !rest.hasLooseBVar 0 then
-              paren s!"∀ {binder} ∈ {premiseTermText env (name :: names) depth false
+              paren s!"∀ {binder} ∈ {premiseTermText env rename (name :: names) depth false
                 member.consumeMData.appFn!.appArg!}, \
-                {premiseTermText env (name :: name :: names) depth false rest}"
+                {premiseTermText env rename (name :: name :: names) depth false rest}"
             else paren s!"∀ {binder}, {inner}"
         | _, _ => paren s!"∀ {binder}, {inner}"
   | _ =>
   match e.getAppFn.consumeMData, e.getAppArgs with
   | .const ``Membership.mem _, #[_, _, _, collection, element] =>
-      paren s!"{premiseTermText env names depth false element} ∈ \
-        {premiseTermText env names depth false collection}"
-  | .const ``Prod.fst _, #[_, _, pair] => s!"{premiseTermText env names depth true pair}.1"
-  | .const ``Prod.snd _, #[_, _, pair] => s!"{premiseTermText env names depth true pair}.2"
+      paren s!"{premiseTermText env rename names depth false element} ∈ \
+        {premiseTermText env rename names depth false collection}"
+  | .const ``Prod.fst _, #[_, _, pair] => s!"{premiseTermText env rename names depth true pair}.1"
+  | .const ``Prod.snd _, #[_, _, pair] => s!"{premiseTermText env rename names depth true pair}.2"
   | .bvar index, args =>
       let head := (names[index]?.map (·.eraseMacroScopes.toString)).getD "_"
       if args.isEmpty then head
       else paren (" ".intercalate
-        (head :: (args.map (premiseTermText env names depth true)).toList))
+        (head :: (args.map (premiseTermText env rename names depth true)).toList))
   | .const ``Eq _, #[_, lhs, rhs] =>
-      paren s!"{premiseTermText env names depth false lhs} = \
-        {premiseTermText env names depth false rhs}"
+      paren s!"{premiseTermText env rename names depth false lhs} = \
+        {premiseTermText env rename names depth false rhs}"
   | .const head _, args =>
-      if args.isEmpty then head.toString
+      if args.isEmpty then (rename head).toString
       else if depth == 0 then "_"
       else
         let mask := explicitBinders env head
@@ -112,7 +113,7 @@ partial def premiseTermText (env : Environment) (names : List Name) (depth : Nat
           | _ => head.toString
         if shown.isEmpty then last
         else
-          paren (" ".intercalate (last :: shown.map (premiseTermText env names (depth - 1) true)))
+          paren (" ".intercalate (last :: shown.map (premiseTermText env rename names (depth - 1) true)))
   | .lit (.strVal text), #[] => text.quote
   | .lit (.natVal n), #[] => toString n
   | _, _ => "_"
@@ -129,9 +130,10 @@ lowered program defines the initializer of `c` as `initFunction`) and `initRefin
 OnceInitRefines program initFunction (value c)`; the value map `value` and the
 functions `initFunction` are the variables of the claim. Without `caller`, the first premise is
 left out: at the claim from the initial memory of the program (`claimOnceInitial?`), where the
-cells are cold or warm with no premise on the caller world. -/
-def coldClaimPremises (env : Environment) (type : Expr) (caller : Bool := true) :
-    Array String := Id.run do
+cells are cold or warm with no premise on the caller world. A constant has the name that `rename`
+gives it. -/
+def coldClaimPremises (env : Environment) (type : Expr) (caller : Bool := true)
+    (rename : Name → Name := id) : Array String := Id.run do
   let mut premises := if caller then #["OnceStatics.ColdOrWarm caller"] else #[]
   let mut names : List Name := []
   let mut type := type.consumeMData
@@ -139,20 +141,27 @@ def coldClaimPremises (env : Environment) (type : Expr) (caller : Bool := true) 
     match type with
     | .forallE name domain body _ =>
         if !body.hasLooseBVar 0 then
-          premises := premises.push s!"{name}: {premiseTermText env names 4 false domain}"
+          premises := premises.push s!"{name}: {premiseTermText env rename names 4 false domain}"
         names := name :: names
         type := body.consumeMData
     | _ => break
   return premises
 
 /-- `expr` without its metadata and, while it is a constant that names a definition of `env`, the
-value of that definition, without its metadata. -/
+value of that definition, without its metadata. A definition for every relation of answers
+(`Answers.quantified`) is unfolded at its argument. -/
 partial def unfoldNamed (env : Environment) (expr : Expr) : Expr :=
   match expr.consumeMData with
   | .const name _ =>
       match env.find? name with
       | some (.defnInfo info) => unfoldNamed env info.value
       | _ => expr.consumeMData
+  | .app (.const name levels) gives =>
+      match env.find? name with
+      | some (.defnInfo info) =>
+          if Answers.quantified info.type then unfoldNamed env (info.value.beta #[gives])
+          else .app (.const name levels) gives
+      | _ => .app (.const name levels) gives
   | expr => expr
 
 /-- Whether `list` is `[]`, directly or through the definitions of `env` that it names

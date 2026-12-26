@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
 
+import CertiLean.Tactic.Certify.AuditBatch
 import Lean.Elab.Command
 
 /-!
@@ -14,7 +15,7 @@ axiom outside `propext`, `Classical.choice` and `Quot.sound`: it is a check
 that fails on every other axiom. A clause `only [a₁, …, aₖ]` narrows the check
 to some of these three and cannot widen it: naming any other constant is an
 elaboration error. `#assert_axioms prefix P` checks every constant whose name
-(with the private prefix removed) lies under `P`. `#assert_axioms named c₁ … cₙ`
+(with the private prefix removed) lies under `P`, internal ones too. `#assert_axioms named c₁ … cₙ`
 checks as `#assert_axioms c₁ … cₙ` does and its report also gives the full name
 that name resolution gave each `cᵢ`, so that a reader of the build log credits
 the check to those declarations and not to the names as written (a namespace or
@@ -37,20 +38,22 @@ sublist of these.
 -/
 def defaultAllowed : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
-/-- Check each target in the kernel environment and collect both the offending rows and the
-axioms used, in first-seen order. The two reports use the same transitive dependencies. -/
+/-- Each of `consts` that depends on an axiom not in `within`, with those axioms, and the axioms used
+by all of them, in first-seen order. A constant that the kernel has not checked is an error. One walk
+over the dependencies of all constants (`together`) collects the axioms. Only when one of them is not
+in `within`, a walk for each constant finds out which constants depend on it. -/
 def audit (consts : Array Name) (within : List Name) :
     CoreM (Array (Name × Array Name) × Array Name) := do
-  let kernel := (← getEnv).checked.get
-  let mut found := #[]
-  let mut used := #[]
+  let env ← getEnv
+  let kernel := env.checked.get
   for name in consts do
     unless (kernel.find? name).isSome do throwError "axiom audit: no checked declaration {name}"
-    let axioms ← collectAxioms name
-    let extra := axioms.filter (!within.contains ·)
+  let used := together env consts.toList
+  if used.all within.contains then return (#[], used)
+  let mut found := #[]
+  for name in consts do
+    let extra := (← collectAxioms name).filter (!within.contains ·)
     unless extra.isEmpty do found := found.push (name, extra)
-    for axiomName in axioms do
-      unless used.contains axiomName do used := used.push axiomName
   return (found, used)
 
 /-- Each of `consts` that depends on an axiom not in `within`, with those axioms. -/
@@ -58,11 +61,12 @@ def offenders (consts : Array Name) (within : List Name) :
     CoreM (Array (Name × Array Name)) := do
   return (← audit consts within).1
 
-/-- The constants whose name, without its private prefix, lies under `pre`. -/
+/-- The constants whose name, without its private prefix, lies under `pre`: the private ones too, those that
+Lean generated, and those with a name that Lean takes for an internal one, such as `f._aux`. A declaration
+written by hand can have such a name. -/
 def constantsUnder (env : Environment) (pre : Name) : Array Name :=
   env.constants.fold (init := #[]) fun acc name _ =>
-    let user := (privateToUserName? name).getD name
-    if pre.isPrefixOf user && !name.isInternal then acc.push name else acc
+    if pre.isPrefixOf (privateToUserName name) then acc.push name else acc
 
 /--
 Fail with every offender of `consts` against `within`, one per line with its
@@ -122,8 +126,8 @@ syntax (name := assertAxiomsCmd) "#assert_axioms " ident+ (axiomsOnly)? : comman
 
 /--
 `#assert_axioms prefix P` checks, as `#assert_axioms` does, every constant
-except internal ones whose name, with the private prefix removed, lies under
-the namespace `P`. It fails when there is no such constant.
+whose name, with the private prefix removed, lies under the namespace `P`, with
+the private and internal ones. It fails when there is no such constant.
 -/
 syntax (name := assertAxiomsPrefix)
   "#assert_axioms " &"prefix " ident (axiomsOnly)? : command

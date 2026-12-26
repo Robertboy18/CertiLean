@@ -12,8 +12,9 @@ import CertiLean.Source.Decide
 
 Replay lifts certified steps to a whole call, with either single-step or batched fuel.
 A successful result covers all caller continuations in the same entry memory.
-`of_checkRounds` combines one successful replay with a total correctness claim for every input
-to prove the proposition that the replayed decision function decides.
+`decide_eq_of_checkRounds` combines one successful replay with a total correctness claim for every
+input to prove the value of the decision that the replayed function computes, and `of_checkRounds`
+proves the proposition when the replay returns the value of `true`.
 -/
 
 namespace CertiLean.EndToEnd.Replay
@@ -332,9 +333,24 @@ theorem total {B : Type} (p : CheckedProgram) (handler : Handler r) (id : Clight
       (fun _ => spec) :=
   totalFrom (Global.initialMemory p.input) p handler id f args fuel out inj spec h
 
-/-- **A decision from a checked run.** Total correctness for a Boolean function `g` over the calls of
-`f` in `p` and `r`, `g a = decide prop`, and a replay of the call on the arguments of `a` that
-returns the value of `true` prove `prop`. The kernel evaluates the C code, not `decide prop`. -/
+/-- **The value of a decision from a checked run.** Total correctness for a Boolean function `g` over the
+calls of `f` in `p` and `r`, `g a = decide prop`, and a replay of the call on the arguments of `a`
+that returns the value of `b` prove `decide prop = b`. The kernel evaluates the C code, not
+`decide prop`. -/
+theorem decide_eq_of_checkRounds {A : Type} {f : Clight.Function} {enc : A → List Value}
+    {out : Bool → Value} {inj : ∀ b b', out b = out b' → b = b'} {g : A → Bool} {prop : Prop}
+    [Decidable prop]
+    (h : TotalCorrect (clightSystem p r f) (clightCallInputs p r enc) (clightOutputs p r out inj) g)
+    {a : A} (hr : g a = decide prop) {b : Bool} (start : Option Memory.State) (handler : Handler r)
+    (id : Clight.Ident) (fuel : Nat)
+    (run : checkRounds start p handler id (enc a) fuel = some (f, out b)) : decide prop = b :=
+  h.decide_eq_at hr (c := ())
+    (totalFrom start p handler id f (enc a) (stepBound fuel) out inj b
+      (checkFrom_of_rounds start p handler id (enc a) fuel _ run))
+    (x := ⟨enc a, start.getD Memory.empty, .stop⟩) ⟨rfl, trivial⟩ ⟨rfl, rfl, trivial⟩
+
+/-- **A decision from a checked run.** `decide_eq_of_checkRounds` for the value of `true` proves
+`prop`. -/
 theorem of_checkRounds {A : Type} {f : Clight.Function} {enc : A → List Value}
     {out : Bool → Value} {inj : ∀ b b', out b = out b' → b = b'} {g : A → Bool} {prop : Prop}
     [Decidable prop]
@@ -342,9 +358,6 @@ theorem of_checkRounds {A : Type} {f : Clight.Function} {enc : A → List Value}
     {a : A} (hr : g a = decide prop) (start : Option Memory.State) (handler : Handler r)
     (id : Clight.Ident) (fuel : Nat)
     (run : checkRounds start p handler id (enc a) fuel = some (f, out true)) : prop :=
-  h.of_totalCorrect_at hr (c := ())
-    (totalFrom start p handler id f (enc a) (stepBound fuel) out inj true
-      (checkFrom_of_rounds start p handler id (enc a) fuel _ run))
-    (x := ⟨enc a, start.getD Memory.empty, .stop⟩) ⟨rfl, trivial⟩ ⟨rfl, rfl, trivial⟩
+  of_decide_eq_true (decide_eq_of_checkRounds h hr start handler id fuel run)
 
 end CertiLean.EndToEnd.Replay

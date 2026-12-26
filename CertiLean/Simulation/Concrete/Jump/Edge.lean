@@ -657,8 +657,8 @@ world-indexed jump:
 * exact resolution of the generated `goto` to the selected join body.
 
 The resulting `JumpEdgeResources` value is the generic resource consumed by
-recursive execution induction. Reconstruction of the selected body's lexical
-entry remains in `JumpChildEntry`.
+recursive execution induction. `Jump/Recursive.lean` moves the located entry to
+the selected body.
 -/
 
 namespace CertiLean.CompCert.V318.Concrete.Runtime

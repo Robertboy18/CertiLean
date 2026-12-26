@@ -15,6 +15,20 @@ For some functions we can prove that the compiled call in our C model terminates
 and returns the Lean result on every represented input. For selected calls the
 proof extends to [x86-64 assembly](#lean-source--assembly).
 
+**`certified_decide` replaces most uses of `native_decide` in our benchmark.** Change the name of
+the tactic, and Lean’s kernel checks the proof. We tried it on 350 goals that `native_decide` proves
+in the tests of Lean and Mathlib and in 31 other public projects. Two of them are false for their
+Lean definitions, and 36 compute with partial or opaque operations, for which Lean states no
+equation, so we know of no proof. `certified_decide` proves **290 of the other 312 (93%)**. 108 of
+the 312 come from the tests of Lean and Mathlib. It also proves 116 of the 116 goals that count in
+Lean’s own tests of `native_decide`, on which we developed it. No proof uses an axiom beyond Lean’s
+standard three.
+
+**None of these 372 proofs needed the C code.** 34 goals are in both groups and count once here. The
+kernel evaluated 223 of the decisions directly, 133 took symbolic evaluation and 16 took rewriting.
+The route through the C is for goals where evaluation in Lean finds nothing, and alone it proves 125
+of the 312 public goals. [How this works](#what-does-certified_decide-prove).
+
 [Website](https://robertboy18.github.io/CertiLean/) · [Try it](#a-small-example) · [Look up a function](https://robertboy18.github.io/CertiLean/names-A.html) · [Coverage](#how-far-does-it-get-on-init-and-std) · [Open problems](docs/ROADMAP.md)
 
 ## A small example
@@ -123,10 +137,14 @@ steps toward that goal. [Compare the compilation pipelines](docs/COMPARISON.md).
   runtime operations the proof uses.
 - **Use computation inside proofs.** For a closed decision, prove that the
   compiled computation agrees with Lean and returns `true`. The
-  [decision tactic](#what-does-certified_decide-prove) already does this for some goals.
+  [decision tactic](#what-does-certified_decide-prove) already replaces most of the uses of
+  `native_decide` that we [measured](#how-often-can-certified_decide-replace-native_decide). None of
+  those proofs needed the C, because the tactic found each one in Lean first.
 
-The first three are applications we’re working toward. General heap objects,
-external calls and the steps from assembly to a running binary still need work.
+The first three are applications we’re working toward. Tasks, promises, objects that threads
+share, external calls beyond the [109 runtime functions with a
+contract](docs/TRUST.md#what-is-trusted), and the steps from assembly to a running binary still
+need work.
 
 ## How it works
 
@@ -177,8 +195,10 @@ the source model alone says nothing about the generated C or termination.
 
 ## How far does it get on Init and Std?
 
-On Lean 4.37.0 the [census](docs/COVERAGE.md) counts **11,470 eligible names**.
+On Lean 4.37.0 the [census](docs/COVERAGE.md) counts **11,470 names**.
 [Look up a function](https://robertboy18.github.io/CertiLean/progress.html) to see its verdict.
+Another [247 names can never be proved](docs/COVERAGE.md#can-never-be-proved), because Lean 4.37
+generates no code for them.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
@@ -196,9 +216,13 @@ original definition. [5,006 green functions](docs/COVERAGE.md) also have memory
 conditions, which can overlap with the callback conditions.
 
 For a call like `xs.map f`, the proof about the loop can rely on `f` working correctly.
-[`World.closuresRun`](CertiLean/EndToEnd/Closing/Closure/World.lean) proves this for
-callbacks from a certified set. Showing that every callback a caller can supply belongs
-to that set is still open. A proof about assembly needs the separate checks below.
+[`RefinesOverWorlds`](CertiLean/EndToEnd/Closing/Closure/Everywhere.lean) replaces that
+by a condition on closures. Every closure that can be reached from the arguments, or from
+the closed terms of the functions involved, belongs to a function of one set of certified
+functions. That set is closed under the closures its functions build, all of it is in one
+program, and each call stays inside what the certificate of its function covers.
+[TRUST.md](docs/TRUST.md#premises) lists the premises that remain. A proof about assembly
+needs the separate checks below.
 
 ## What does `certified_decide` prove?
 
@@ -212,10 +236,10 @@ example : (4294967295 : UInt32) + 1 = 0 := by
   certified_decide
 ```
 
-This goal is small enough for kernel evaluation. Its proof alone says nothing about
-the C. For harder decisions, the default tactic can also certify the compiled
-decision and prove that it returns `true`. The `+fast` mode stays entirely in Lean,
-using evaluation and rewriting.
+Lean’s kernel can evaluate this goal, so its proof says nothing about the C.
+`certified_decide` first looks for a proof in Lean, by kernel evaluation, symbolic
+evaluation or rewriting. If it finds none, it certifies the compiled decision and
+proves that it returns `true`. The `+fast` mode leaves out that second step.
 
 Lean checks the proof when building the theorem. Checking every step of a loop
 can take longer than running it. The compiler erases proof arguments, so calling
@@ -229,41 +253,52 @@ Both modes above stay within `propext`, `Classical.choice` and `Quot.sound`.
 A sound replacement cannot accept every possible native result. For example,
 [`implemented_by`](https://lean-lang.org/doc/reference/latest/Definitions/Recursive-Definitions/)
 can give a definition returning `false` a compiled implementation that returns
-`true`. The kernel can prove the negation of the proposition the native run accepts.
+`true`. Two goals of the benchmark below are false for such a reason. `native_decide` proves
+them, and `certified_decide` [proves the negation](audit/decide/native/results.md#goals-that-do-not-count).
 Even for true goals, the checker can run out of time or need equations Lean
 does not expose, as with `Lean.Json.Parser.anyCore`.
 
 [Inspect the compiler proof and tune the search](docs/COVERAGE.md#how-the-decision-proof-works)
 or [follow a supported entry to assembly](#lean-source--assembly).
 
-[Try the replacements in Comparator](audit/comparator/README.md). On Lean 4.37.0,
-all six checkers accepted **122 proofs in each mode** against independently proved
-statements. These cover 116 Lean test goals and six goals from five public projects.
-The default mode produced 84 compiler certificates. Try `tree` for balanced trees,
-`ack` for nested recursion or `11773-0` for array folds.
+[Try the replacements in Comparator](audit/comparator/README.md). On Lean 4.37.0, all six checkers
+accepted [all 122 proofs](audit/comparator/results.json) of the default mode, and all 122 of
+`+fast`, for 116 Lean test goals and six goals from five public projects, against statements proved
+independently. Try `tree` for balanced trees, `ack` for nested recursion or `11773-0` for array
+folds.
 
 ### How often can `certified_decide` replace `native_decide`?
 
-Of the [92 public goals in the default run](audit/decide/native/results-symbolic.json), 88 are eligible.
-The default tactic proves 76 of those 88 and `+fast` proves 78. Both prove 116 of
-[124 Lean controls](audit/decide/results.md). Both use the original limits and a 10% decision share.
+In our benchmark, most of the time. These are the goals that each tactic proves, without the ones that
+are [false or have no known proof](audit/decide/native/results.md#goals-that-do-not-count).
 
-| Goals | Mode | Proved / eligible | Direct | Symbolic | Rewriting | C kernel | C run |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Public | Default | 76 / 88 | 61 | 5 | 0 | 10 | 0 |
-| Public | `+fast` | 78 / 88 | 57 | 15 | 6 | 0 | 0 |
-| Lean | Default | 116 / 116 | 33 | 0 | 0 | 83 | 0 |
-| Lean | `+fast` | 116 / 116 | 30 | 56 | 30 | 0 | 0 |
+| Goals | `decide +kernel` | `certified_decide` | `certified_decide +fast` | `certified_decide (share := 0)` |
+| --- | ---: | ---: | ---: | ---: |
+| Public goals | 216 / 312 | 290 / 312 | 290 / 312 | 125 / 312 |
+| First 92 public goals | 61 / 88 | 82 / 88 | 82 / 88 | 41 / 88 |
+| of these, outside Lean and Mathlib | 42 / 55 | 49 / 55 | 49 / 55 | 17 / 55 |
+| The other 258 public goals | 155 / 224 | 208 / 224 | 208 / 224 | 84 / 224 |
+| of these, 157 never used to develop the tactic | 96 / 136 | 124 / 136 | 124 / 136 | 33 / 136 |
+| Lean’s own tests | 33 / 116 | 116 / 116 | 116 / 116 | 116 / 116 |
 
-`+fast` proves every goal the default run proves and two more in `grind_spoly.lean`.
-It proves the proposition entirely in Lean. Only the last two columns count proofs
-about compiled C. Every proof uses at most `propext`, `Classical.choice` and `Quot.sound`.
+The 350 goals come from 344 uses of `native_decide`, and `certified_decide` proves every measured
+goal of 284 of them. It proves every goal that `decide +kernel` proves, and 141 more: 74 public goals
+and 67 others from Lean’s own tests. It looks for a proof in Lean first and then certifies the compiled C.
+`+fast` leaves out the C. With `(share := 0)` every proof goes through the C, so the last column shows
+what certified C proves alone.
 
-The eligible public count excludes one false goal and three that need equations Lean 4.37.0
-does not provide. The eight excluded Lean controls depend on partial JSON parsing
-or formatting functions.
+`certified_decide` and `+fast` ran on the code of this version. `(share := 0)`, `+native` and the
+Comparator runs above are from before the last change of [four files](audit/decide/native/results.md)
+that the tactic imports.
 
-The Init and Std census below counts individual functions. The [decision procedure results](docs/COVERAGE.md#decision-procedures)
+The [public goals](audit/decide/README.md#the-goals) stay in their files and keep the options there.
+We developed the tactic on the first 92, on some of the next 60 and on Lean’s own tests. The goals in the
+fifth row played no part in that. We listed them before the tactic ran on them, and we tuned nothing on them.
+
+Half of the 290 proofs of public goals take at most 0.050 s of CPU time, nine in ten at most 3.9 s,
+and all at most 431 s. [The result of every goal](audit/decide/native/results.md).
+
+The Init and Std census above counts individual functions. The [decision procedure results](docs/COVERAGE.md#decision-procedures)
 count whole goals separately.
 
 <a id="down-to-assembly"></a>
@@ -287,7 +322,7 @@ a matching step in CompCert4Lean.
 The proof ends at the behavior of the x86-64 assembly program. Printing, assembling and linking
 that program are outside the proof. `certified_decide +native` trusts them for one run.
 
-- [`CertiLean.computes`](Asm/CertiLeanAsm/Computes.lean) takes a proof of the function's return value,
+- [`CertiLean.computes`](Asm/CertiLeanAsm/Computes.lean) takes a proof of the function’s return value,
   checks on the entry and initial state, and successful translation and compilation. For a supported
   integer result up to 32 bits, the only assembly behavior is termination with the encoded value of
   `f a` and an empty trace. A [witness](Asm/CertiLeanAsm/Witness/Computes.lean) discharges these
@@ -319,20 +354,16 @@ The ordinary build skips both packages. They answer different questions.
   `certified_decide +native` checks the CompCert4Lean compilation, then runs
   the executable once. It adds one axiom for the observed exit status,
   `<root>.native.observed`. This also trusts the printer, assembler, linker,
-  loader and processor. [The timing data](audit/decide/native) include the cost
-  of checking compilation.
-- **Can we use Meta’s Lean CompCert?** Yes, given a matching C entry and checked
-  compilation. In [`MetaAsm/`](MetaAsm/README.md), import `CertiLeanMeta.Decision`.
-  The extension `certified_decide +complete` requires the scalar return proof
-  and a `MetaAsm.Entry` instance for that exact input. It proves the proposition
-  and the assembly exit status. Generating that evidence is open. The repository
-  has no such instance yet.
+  loader and processor. [The timing data](audit/decide/native/results.md#certified_decide-native)
+  include the cost of checking compilation.
+- **Can we use Meta’s Lean CompCert?** [`MetaAsm/`](MetaAsm/README.md) connects to it, given a matching
+  C entry and a checked compilation. Generating that evidence is open.
 
 ### WebAssembly
 
 [LeanExe](https://github.com/exaspec/leanexe) already proves a Wasm result for a subset of Lean.
 For a shared definition, a first bridge could prove both targets return the same encoded result
-on the same input. That would still leave compilation from CertiLean's Clight to Wasm open.
+on the same input. That would still leave compilation from CertiLean’s Clight to Wasm open.
 
 ## What is trusted
 
@@ -411,23 +442,32 @@ lake exe certify <Module>        # a verdict and the theorems for each function 
 <summary>JSON reports, function selection and parallel runs</summary>
 
 - `lake exe certify --json <Module>` prints the report as JSON. The checker looks for source files in
-  the working directory, `tests/`, then the pinned toolchain's `src/lean/`. For example, run
+  the working directory, `tests/`, then the pinned toolchain’s `src/lean/`. For example, run
   `lake exe certify --json --blockers Init.Data.Option.Basic` from the repository root.
 - `--functions FILE` selects one name per line. Use the names from the plain report.
-  You can also list a compiler-generated helper by its name from the defining module's
+  You can also list a compiler-generated helper by its name from the defining module’s
   `--json --blockers` auxiliary list. It gets a function row with the usual checks and linked
   retries. An empty list, unknown name or ambiguous name is an error.
+- `python3 scripts/run_census.py DIR` certifies all modules of Init and Std side by side and writes
+  `DIR/<Module>.json` for each. `--modules FILE` gives another list, one name per line. The longest modules
+  start first, by the times in `scripts/census-times.tsv`, and run in shards. A part that needs too much time
+  or memory is divided further, so a large function doesn’t cost the rest of its module. You can stop the run
+  and start it again with the same build. The script refuses to go on, and a run stops, when certify, the
+  source of a listed module or a compiled file of any module that they import has changed. `DIR/progress.log`
+  has a line for every part, and `DIR/missing.tsv` names what has no report and why. `--help` explains the
+  limits, which changes the script doesn’t see, and how a report can differ from that of a plain run.
 - `--shard I/N` selects rows I, I+N, … in report order, starting at 1. Save the JSON reports
   as `DIR/<Module>.shard-1.json` through `DIR/<Module>.shard-N.json` and run
   `python3 scripts/join_shards.py DIR <Module>` to write `DIR/<Module>.json`.
-  Use the same source, toolchain and options for every part. Each shard gets its own
+  Use the same source, toolchain and options for every part. Every shard has the number and a digest
+  of all functions of the module, and shards that differ in them do not join. Each shard gets its own
   `--publication-budget` (default 9,000,000), so a retry that a whole run skips can succeed.
   Compare runs with the same partition.
-- Each selection keeps the module's trust checks and, with `--blockers`, all remaining auxiliaries.
-  With `--strict`, the exit code is 1 when a listed function isn't certified or the trust policy
+- Each selection keeps the module’s trust checks and, with `--blockers`, all remaining auxiliaries.
+  With `--strict`, the exit code is 1 when a listed function isn’t certified or the trust policy
   names anything beyond the three axioms without a matching `--allow-axiom`.
-- `lake build` builds only the library, and the repository requires no other package. The assembly package builds on
-  its own, against this library and a copy of CompCert4Lean ([Asm/README.md](Asm/README.md)).
+- `lake build` builds the library and `CertiLeanExamples`, and the repository requires no other package. The assembly
+  package builds on its own, against this library and a copy of CompCert4Lean ([Asm/README.md](Asm/README.md)).
 
 </details>
 
@@ -459,19 +499,19 @@ and the extra axiom in the optional `+native` mode.
 ## License
 
 - **The library and the assembly package:** Apache-2.0 (`LICENSE`, `Asm/LICENSE`), copyright Robert Joseph George.
-- **`CertiLean/CompCert/V318`:** the twelve files that transcribe CompCert's dual-licensed definitions are
+- **`CertiLean/CompCert/V318`:** the thirteen files that transcribe CompCert’s dual-licensed definitions are
   LGPL-3.0-or-later.
-- **Two files of the assembly package** adapt CompCert4Lean code that is under CompCert's INRIA Non-Commercial License
+- **Two files of the assembly package** adapt CompCert4Lean code that is under CompCert’s INRIA Non-Commercial License
   Agreement, so they are under that agreement too (`LICENSES/LicenseRef-INRIA-NC-CompCert.txt`, educational, research
   or evaluation use only):
   - `Asm/CertiLeanAsm/ClightAsm.lean`, a proof of `Driver/Compiler.lean`;
   - `Asm/CertiLeanAsm/Entry/Switch.lean`, the switch compilation of `Prototype/RuntimeHelpers.lean`.
-- **CompCert4Lean** isn't part of this repository. Its LICENSE puts its authors' own work under MIT and keeps
-  CompCert's non-commercial terms for its compiler passes (`Backend`, `Cfrontend`, `Driver`, `X86`, apart from the
+- **CompCert4Lean** isn’t part of this repository. Its LICENSE puts its authors’ own work under MIT and keeps
+  CompCert’s non-commercial terms for its compiler passes (`Backend`, `Cfrontend`, `Driver`, `X86`, apart from the
   modules CompCert dual-licenses), `Allocator/` and the CompCert-derived parts of `Prototype/`. So building the
   assembly package is for educational, research or evaluation use only.
 - **`NOTICE`** lists the files under each license and credits CompCert, CompCert4Lean and Lean, and `LICENSES/` has
   the texts.
 
-This repository comes with no warranty, and I take no responsibility for how it's used. I'm just trying to verify the
+This repository comes with no warranty, and I take no responsibility for how it’s used. I’m just trying to verify the
 compiler :)

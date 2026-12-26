@@ -117,17 +117,19 @@ theorem CallResultType.externType?_runtimeOp (kind : Source.Model.RuntimeTable) 
     change Source.Model.RefOp at op
     cases op with
     | make k => cases k <;> decide +kernel
-    | get => decide +kernel
+    | get | swap | take | put => decide +kernel
   | stringWrites => change Source.Model.StringWriteOp at op; cases op <;> decide +kernel
   | freshBytes => change Source.Model.FreshBytesOp at op; cases op <;> decide +kernel
   | stringTests => change Source.Model.StringTestOp at op; cases op <;> decide +kernel
 
-/-- System answers also lie outside the primitive return checker. -/
+/-- The foreign calls also lie outside the primitive return checker. -/
 theorem CallResultType.externType?_familyOp (kind : Source.Model.CallFamily) (op : kind.Op) :
-    CallResultType.externType? (kind.table.name op) = none := by
+    CallResultType.externType? (kind.name op) = none := by
   cases kind with
   | fixed k => exact externType?_runtimeOp k op
-  | answers => change Source.Model.AnswerOp at op; cases op <;> decide +kernel
+  | foreign row =>
+    exact Option.isNone_iff_eq_none.mp (Source.Model.ForeignOp.check
+      (p := fun c => (CallResultType.externType? c.name).isNone) (by decide +kernel) row)
 
 /-- `CallResultType.of_checkExtern` over the primitives with the `Array` calls: a name that
 `CallResultType.checkExtern` accepts is not the name of an operation of the table
@@ -652,7 +654,7 @@ theorem framedLocatedRecursive_withinTable (kind : Source.Model.RuntimeTable)
           (fun _ _ _ _ _ _ _ outcome _ _ tied =>
             keeps.write tied outcome.finalRelation outcome.destinationLookup outcome.assignment)
           call.toPresentLetTarget
-          (fun _ _ _ _ _ => arrays call op named symbol outside stuck dropped _ _ _ _)
+          (fun _ _ _ _ _ => arrays call op named symbol outside stuck dropped call.member _ _ _ _)
           notTail (fun d member same => absurd same (outside d member))
           (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
             variables)
@@ -759,7 +761,7 @@ theorem framedLocatedRecursive_withinTable (kind : Source.Model.RuntimeTable)
           (fun _ _ _ _ _ _ _ outcome _ _ tied =>
             keeps.write tied outcome.finalRelation outcome.destinationLookup outcome.assignment)
           call.toPresentLetTarget
-          (fun _ _ _ _ _ => nats call op named symbol outside stuck present _ _ _ _)
+          (fun _ _ _ _ _ => nats call op named symbol outside stuck present call.member _ _ _ _)
           notTail (fun d member same => absurd same (outside d member))
           (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
             variables)
@@ -792,7 +794,7 @@ theorem framedLocatedRecursive_withinTable (kind : Source.Model.RuntimeTable)
           (fun _ _ _ _ _ _ _ outcome _ _ tied =>
             keeps.write tied outcome.finalRelation outcome.destinationLookup outcome.assignment)
           call.toPresentLetTarget
-          (fun _ _ _ _ _ => exacts call op named symbol outside stuck dropped _ _ _ _)
+          (fun _ _ _ _ _ => exacts call op named symbol outside stuck dropped call.member _ _ _ _)
           notTail (fun d member same => absurd same (outside d member))
           (AllocationRemainingFVarReads.callArgumentsSetups_of_variables call.argumentTypes
             variables)
@@ -814,8 +816,8 @@ theorem framedLocatedRecursive_withinTable (kind : Source.Model.RuntimeTable)
   | runtimeCall row call named symbol notTail outside stuck dropped variables resultTyped _
       nextRecursive =>
       simp only [ScalarLine.line, Bool.and_eq_true] at line
-      obtain ⟨runs, step⟩ := TableCallsRefineAt.familyOp kind tableRuns closed row call named
-        symbol outside stuck dropped
+      obtain ⟨runs, step⟩ := TableCallsRefineAt.familyOp kind .none tableRuns closed row
+        call named symbol outside stuck dropped
       exact
         LocatedRecursiveWith.presentCallLetAt_of_lowering (invariant := none) (pre := good)
           (post := good)
@@ -831,7 +833,7 @@ theorem framedLocatedRecursive_withinTable (kind : Source.Model.RuntimeTable)
           (fun destination _ _ _ emission _ lowering fresh =>
             call.callLowering destination emission lowering fresh)
           (fun _ _ _ _ called _ =>
-            resultTyped _ _ _ _ (step _ _ _ _ called))
+            resultTyped _ _ _ _ _ (step _ _ _ _ called))
           trivial (nextRecursive line.2 returnsReady.letDecl_next)
 
 /--
@@ -2066,7 +2068,7 @@ theorem ReadyCallee.bodiesRefineAt_withNatCalls
         Source.closedCall_of_le
           (fun _ _ _ _ _ withNats => Or.elim withNats (fun prim => Or.inl (Or.inl prim)) Or.inr)
           (closedAt _ _ _ _ _ called))
-      (fun _ _ _ _ op named _ outside stuck _ _ _ _ _ typed =>
+      (fun _ _ _ _ op named _ outside stuck _ _ _ _ _ _ typed =>
         absurd
           (Source.Model.CallTable.call_of_withTable (T := Source.Model.NatCallOp.table)
             (fun op' same => op'.name_ne_arrayOp op (same.trans named))

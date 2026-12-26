@@ -10,7 +10,7 @@ import CertiLeanExamples.Examples
 /-!
 # Arguments of the call named like the binders of `every`
 
-`computes_witness` (`CertiLean.Entry`) states `every` with the binders `x` (one argument) or
+`computes_witness` (`CertiLeanAsm.Entry`) states `every` with the binders `x` (one argument) or
 `x₁ … xₖ` (several). The arguments of the call are elaborated as where the command is written, so
 a global named like a binder is the argument of the call and not the quantified one. Two tests,
 each one example at a global argument:

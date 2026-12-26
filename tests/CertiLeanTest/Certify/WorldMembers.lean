@@ -100,7 +100,7 @@ certilean alone
 #guard_msgs in
 certilean_world alone
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world counted with_members [skip]
 
@@ -112,7 +112,7 @@ certilean_world counted with_members [apply]
 #guard_msgs (drop warning, all) in
 certilean beside with_members [apply, skip]
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world beside
 
@@ -170,7 +170,7 @@ theorem beside_world (codes : Name → Concrete.Value)
 
 /-! ## Functions that take or return a scalar -/
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world guarded
 
@@ -180,7 +180,7 @@ theorem guarded_mem :
   rintro _ ⟨_, _, named, _, _, _, _, rfl⟩
   exact List.mem_singleton.mp named
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world pick with_members [isShort]
 
@@ -195,9 +195,10 @@ theorem pick_mem :
 #guard_msgs (drop warning, drop info, all) in
 certilean_world pickAt with_members [isShort]
 
-/-- The world contains exactly the two boxed members, including the one that unboxes a word. -/
-theorem pickAt_mem (name : Name) :
-    (∃ f, pickAt.certified.world.functions f ∧ f.declaration.name = name) ↔
+/-- The world contains exactly the two boxed members, including the one that unboxes a word, for any
+answers of foreign calls. -/
+theorem pickAt_mem (gives : CertiLean.Source.Model.ForeignAnswers) (name : Name) :
+    (∃ f, (pickAt.certified.world gives).functions f ∧ f.declaration.name = name) ↔
       name ∈ [mkBoxedName ``pickAt, mkBoxedName ``isShort] := by
   constructor
   · rintro ⟨_, ⟨_, _, named, _, _, _, _, rfl⟩, rfl⟩
@@ -213,7 +214,7 @@ theorem pickAt_mem (name : Name) :
         pickAt.certified.callee.CertiLeanTest.Certify.WorldMembers.isShort._boxed.ready.toCalleeEntryReady.value,
         _, rfl, rfl⟩, rfl⟩
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world choose with_members [skip]
 
@@ -246,12 +247,12 @@ def onMain (f : List Nat → List Nat) : Role → List Nat
   | .main xs => f xs
   | _ => []
 
-/-- info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (drop warning, all) in
 certilean_world onMain with_members [skip]
 
 example := (onMain.certified.refines :
-  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ false true)
+  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ .none true)
 
 /-- Every function of the world of `onMain` has the switch of its claim. -/
 theorem onMain_world : ∀ f, onMain.certified.world.functions f → f.smallTags = true := by

@@ -1,0 +1,114 @@
+Lean (version 4.37.0, x86_64-unknown-linux-gnu, commit 8ace68f13a4e75a6379035dc8cb6366221ca8c1d, Release)
+calls, answers, errors and mismatches of each row of the table of foreign calls:
+IO.FS.Handle.flush	6	6	0	0
+IO.FS.Handle.getLine	15	9	6	0
+IO.FS.Handle.isTty	3	3	0	0
+IO.FS.Handle.lock	6	6	0	0
+IO.FS.Handle.mk	30	15	15	0
+IO.FS.Handle.putStr	9	6	3	0
+IO.FS.Handle.read	18	12	6	0
+IO.FS.Handle.rewind	3	3	0	0
+IO.FS.Handle.truncate	6	3	3	0
+IO.FS.Handle.tryLock	6	6	0	0
+IO.FS.Handle.unlock	3	3	0	0
+IO.FS.Handle.write	9	6	3	0
+IO.FS.createDir	15	3	12	0
+IO.FS.createTempDir	3	3	0	0
+IO.FS.createTempFile	3	3	0	0
+IO.FS.hardLink	21	3	18	0
+IO.FS.realPath	12	6	6	0
+IO.FS.removeDir	15	3	12	0
+IO.FS.removeFile	12	3	9	0
+IO.FS.rename	21	6	15	0
+IO.FS.renameIfNew	21	3	18	0
+IO.Prim.setAccessRights	9	3	6	0
+IO.Process.getCurrentDir	3	3	0	0
+IO.Process.getPID	3	3	0	0
+IO.Process.setCurrentDir	12	6	6	0
+IO.appPath	3	3	0	0
+IO.checkCanceled	3	3	0	0
+IO.currentDir	3	3	0	0
+IO.getEnv	18	18	0	0
+IO.getNumHeartbeats	3	3	0	0
+IO.getRandomBytes	9	6	3	0
+IO.getTID	3	3	0	0
+IO.initializing	3	3	0	0
+IO.monoMsNow	3	3	0	0
+IO.monoNanosNow	3	3	0	0
+IO.setNumHeartbeats	6	6	0	0
+Std.BaseMutex.lock	3	3	0	0
+Std.BaseMutex.new	3	3	0	0
+Std.BaseMutex.tryLock	6	6	0	0
+Std.BaseMutex.unlock	3	3	0	0
+Std.BaseRecursiveMutex.lock	6	6	0	0
+Std.BaseRecursiveMutex.new	3	3	0	0
+Std.BaseRecursiveMutex.tryLock	6	6	0	0
+Std.BaseRecursiveMutex.unlock	3	3	0	0
+Std.BaseSharedMutex.new	3	3	0	0
+Std.BaseSharedMutex.read	3	3	0	0
+Std.BaseSharedMutex.tryRead	6	6	0	0
+Std.BaseSharedMutex.tryWrite	6	6	0	0
+Std.BaseSharedMutex.unlockRead	3	3	0	0
+Std.BaseSharedMutex.unlockWrite	3	3	0	0
+Std.BaseSharedMutex.write	3	3	0	0
+Std.Condvar.new	3	3	0	0
+Std.Condvar.notifyAll	3	3	0	0
+Std.Condvar.notifyOne	3	3	0	0
+Std.Internal.UV.Loop.alive	3	3	0	0
+Std.Internal.UV.Loop.configure	3	3	0	0
+Std.Internal.UV.System.availableMemory	3	3	0	0
+Std.Internal.UV.System.chdir	9	3	6	0
+Std.Internal.UV.System.constrainedMemory	3	3	0	0
+Std.Internal.UV.System.cpuInfo	3	3	0	0
+Std.Internal.UV.System.cwd	3	3	0	0
+Std.Internal.UV.System.exePath	3	3	0	0
+Std.Internal.UV.System.freeMemory	3	3	0	0
+Std.Internal.UV.System.getProcessTitle	3	3	0	0
+Std.Internal.UV.System.getrusage	3	3	0	0
+Std.Internal.UV.System.hrtime	3	3	0	0
+Std.Internal.UV.System.osEnviron	3	3	0	0
+Std.Internal.UV.System.osGetGroup	9	6	3	0
+Std.Internal.UV.System.osGetHostname	3	3	0	0
+Std.Internal.UV.System.osGetPasswd	3	3	0	0
+Std.Internal.UV.System.osGetPid	3	3	0	0
+Std.Internal.UV.System.osGetPpid	3	3	0	0
+Std.Internal.UV.System.osGetPriority	9	3	6	0
+Std.Internal.UV.System.osGetenv	12	12	0	0
+Std.Internal.UV.System.osHomedir	3	3	0	0
+Std.Internal.UV.System.osSetPriority	12	3	9	0
+Std.Internal.UV.System.osSetenv	9	3	6	0
+Std.Internal.UV.System.osTmpdir	3	3	0	0
+Std.Internal.UV.System.osUname	3	3	0	0
+Std.Internal.UV.System.osUnsetenv	9	3	6	0
+Std.Internal.UV.System.setProcessTitle	6	3	3	0
+Std.Internal.UV.System.totalMemory	3	3	0	0
+Std.Internal.UV.System.uptime	3	3	0	0
+Std.Internal.UV.TCP.Socket.getPeerName	3	0	3	0
+Std.Internal.UV.TCP.Socket.getSockName	3	0	3	0
+Std.Internal.UV.TCP.Socket.keepAlive	9	9	0	0
+Std.Internal.UV.TCP.Socket.new	3	3	0	0
+Std.Internal.UV.TCP.Socket.noDelay	3	3	0	0
+Std.Internal.UV.TCP.Socket.tryAccept	3	0	3	0
+Std.Internal.UV.UDP.Socket.getPeerName	3	0	3	0
+Std.Internal.UV.UDP.Socket.getSockName	3	0	3	0
+Std.Internal.UV.UDP.Socket.new	3	3	0	0
+Std.Internal.UV.UDP.Socket.setBroadcast	3	0	3	0
+Std.Internal.UV.UDP.Socket.setMulticastInterface	3	0	3	0
+Std.Internal.UV.UDP.Socket.setMulticastLoop	3	0	3	0
+Std.Internal.UV.UDP.Socket.setMulticastTTL	6	0	6	0
+Std.Internal.UV.UDP.Socket.setTTL	6	0	6	0
+Std.Net.interfaceAddresses	3	3	0	0
+Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt	3	0	3	0
+Std.Time.Database.Windows.getNextTransition	3	0	3	0
+Std.Time.Timestamp.now	3	3	0	0
+System.FilePath.metadata	30	12	18	0
+System.FilePath.symlinkMetadata	30	15	15	0
+rows without a call:
+Std.Condvar.wait
+Std.Internal.UV.TCP.Socket.bind
+Std.Internal.UV.TCP.Socket.listen
+Std.Internal.UV.UDP.Socket.bind
+Std.Internal.UV.UDP.Socket.connect
+Std.Internal.UV.UDP.Socket.setMembership
+mismatches:
+none

@@ -60,7 +60,7 @@ certilean darker
 
 /-- The claim of `darker` calls no table of standard externs (`false`) and reads only tags below
 `2 ^ 32` (`true`). -/
-example := (darker.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ false true)
+example := (darker.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ .none true)
 
 /-- `darker` at every reached memory: no premise on the arguments. -/
 example : ∃ runtime projectionIds model view,
@@ -78,7 +78,7 @@ def place : Shade → Nat
 #guard_msgs (drop warning, all) in
 certilean place
 
-example := (place.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ false true)
+example := (place.certified.refines : HeaderRouteModuleCallRefines _ _ _ _ _ _ .none true)
 
 /-! ## The arm that C takes at a tag of `2 ^ 32` or more -/
 
@@ -182,10 +182,10 @@ def levels : Shade → List Nat
 certilean levels
 
 example := fun value typed => (levels.certified.refines value typed :
-  HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ false true)
+  HeaderRouteTablesModuleCallRefines _ _ _ _ _ value _ _ _ _ .none true)
 example := (levels.certified.refines_initial_cells :
   EvaluatedStaticRuns _ _ _ _ levels.certified.initializer_plan _ _ levels.certified.once_units
-    _ _ _ _ (AfterCells.tables _ _ _ _ _ _ _ _ _ _ false true false))
+    _ _ _ _ (AfterCells.tables _ _ _ _ _ _ _ _ _ _ .none true false))
 
 /-- Adds the level of a dark shade. -/
 def adder : Shade → Option (Nat → Nat)
@@ -197,7 +197,7 @@ def adder : Shade → Option (Nat → Nat)
 certilean adder
 
 example := (adder.certified.refines :
-  HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ false true)
+  HeaderRouteBuiltModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ .none true)
 
 /-- Applies `f` to the level of each dark shade. -/
 def applyDark (f : Nat → Nat) : List Shade → List Nat
@@ -210,7 +210,7 @@ def applyDark (f : Nat → Nat) : List Shade → List Nat
 certilean applyDark
 
 example := (applyDark.certified.refines :
-  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ false true)
+  HeaderRouteClosuresModuleCallRefines _ _ _ _ _ _ _ _ _ _ _ _ _ .none true)
 
 /-! ## Reports -/
 

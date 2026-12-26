@@ -21,12 +21,13 @@ callees when their definitions and partial application arities agree.
 The original primitives include the full range of scalar tags. -/
 theorem CountedReachedRuns.submodule {program : CheckedProgram}
     {runtime : BlockAllocation → CertiLean.Runtime.Heap → Concrete.Runtime.Interface}
-    {ids : ProjectionHeaderClight.Identifiers} {P Q : List (Decl .impure)} {nat tables : Bool}
+    {ids : ProjectionHeaderClight.Identifiers} {P Q : List (Decl .impure)} {nat : Bool}
+    {tables : Source.Model.Externs}
     {entries : List CertiLean.Runtime.Value → List CertiLean.Runtime.Value}
     {function : Clight.Function} {declaration : Decl .impure} {code : Code .impure}
     (runs : CountedReachedRuns program runtime ids
       ((Source.Model.routePrims tables false).closeCalls Q) entries function declaration code)
-    (sub : P ⊆ Q) (ok : Submodule.arities P Q = true) (allows : (nat && !tables) = false) :
+    (sub : P ⊆ Q) (ok : Submodule.arities P Q = true) (allows : (nat && !tables.on) = false) :
     CountedReachedRuns program runtime ids ((Submodule.source nat).closeCalls P)
       entries function declaration code := by
   intro args state entry result final typed pre bind run

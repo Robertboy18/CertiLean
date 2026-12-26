@@ -94,7 +94,8 @@ structure `lean_object` of its result type (`toNatNames`); `lean_uint64_to_nat` 
 (`uint64ToNatNames`); a function on floats has the names `FloatRow.names`. The header
 theorems take the identifiers of the names in this order.
 
-`UIntHeaderClight.function? symbol ident` is the body of `symbol` over the naming `ident`. The
+`UIntHeaderClight.function? symbol ident` (`CertiLean/ToClight/SelectionBytes.lean`) is the body of
+`symbol` over the naming `ident`. The
 test `CertiLeanTest.Header.Definitions` checks, in the kernel, that the symbols are those of the
 rows and that each body is the function of the theorem of its row. A
 header build that defines these functions as internal functions (a prototype of a `static inline`
@@ -359,12 +360,6 @@ def strictDefinitions : List Definition := [
 /-- The C symbols of `definitions`. -/
 def symbols : List String :=
   definitions.map (·.symbol)
-
-/-- The Clight1 body of the function `symbol` of `definitions` over the naming `ident`, or `none`
-when `definitions` does not list `symbol`. -/
-def function? (symbol : String) (ident : String → Clight.Ident) : Option Clight.Function :=
-  let _ : BEq String := @instBEqOfDecidableEq String instDecidableEqString
-  (definitions.find? (·.symbol == symbol)).map fun definition => definition.function ident
 
 /-- Every definition of a successful `entries.mapM (headerDefinition context)` is the identifier
 `function` of a function `definition` of `entries` with the internal function

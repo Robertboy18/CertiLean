@@ -33,8 +33,9 @@ def decimalCall (c : Scalar) (s : State) : Option (State × Value) := do
   else none
 
 /-- The string size and the value returned by allocation establish the runtime table entry. -/
-theorem decimalCall_sound {p : Primitives} {c : Scalar} {s t : State} {v : Value}
-    (h : decimalCall c s = some (t, v)) : p.withTables.call ``USize.repr [.scalar c] s t v := by
+theorem decimalCall_sound {gives : Model.ForeignAnswers} {p : Primitives} {c : Scalar}
+    {s t : State} {v : Value}
+    (h : decimalCall c s = some (t, v)) : (p.withTables gives).call ``USize.repr [.scalar c] s t v := by
   cases c <;> try contradiction
   rename_i w
   simp only [decimalCall] at h
@@ -52,8 +53,9 @@ def scalarCall (f : Name) (c : Scalar) (s : State) : Option (State × Value) := 
   return (s, ← op.row.call [.scalar c])
 
 /-- A successful row lookup witnesses a step of the exported scalar table. -/
-theorem scalarCall_sound {p : Primitives} {f : Name} {c : Scalar} {s t : State} {v : Value}
-    (h : scalarCall f c s = some (t, v)) : p.withTables.call f [.scalar c] s t v := by
+theorem scalarCall_sound {gives : Model.ForeignAnswers} {p : Primitives} {f : Name} {c : Scalar}
+    {s t : State} {v : Value}
+    (h : scalarCall f c s = some (t, v)) : (p.withTables gives).call f [.scalar c] s t v := by
   simp only [scalarCall] at h
   split at h
   · subst f
@@ -63,6 +65,31 @@ theorem scalarCall_sound {p : Primitives} {f : Name} {c : Scalar} {s t : State} 
   cases answer
   have named := List.find?_some found
   exact .inr ⟨.fixed .scalars, op, beq_iff_eq.mp named, rfl, row⟩
+
+/-- Mix two hashes of one width, as the inline function of `lean.h` for this width does. -/
+def mixCall (f : Name) (a b : Scalar) (s : State) : Option (State × Value) :=
+  match a, b with
+  | .uint64 a, .uint64 b =>
+    if f = ``mixHash then some (s, .scalar (.uint64 (ToClight.mixHash64 a b))) else none
+  | .uint32 a, .uint32 b =>
+    if f = ``mixHash32 then some (s, .scalar (.uint32 (ToClight.mixHash32 a b))) else none
+  | _, _ => none
+
+/-- Both widths are entries of the table of number calls. -/
+theorem mixCall_sound {gives : Model.ForeignAnswers} {p : Primitives} {f : Name} {a b : Scalar}
+    {s t : State} {v : Value} (h : mixCall f a b s = some (t, v)) :
+    (p.withTables gives).call f [.scalar a, .scalar b] s t v := by
+  unfold mixCall at h
+  split at h
+  · split at h <;> try contradiction
+    subst f
+    cases h
+    exact .inr ⟨.fixed .numbers, Model.NumberOp.mixHash .w64, rfl, _, _, rfl, rfl, rfl⟩
+  · split at h <;> try contradiction
+    subst f
+    cases h
+    exact .inr ⟨.fixed .numbers, Model.NumberOp.mixHash .w32, rfl, _, _, rfl, rfl, rfl⟩
+  · contradiction
 
 /-- Allocate a scalar box when the type and the value agree. Small scalars use tags. -/
 def box (ty : Expr) (v : Value) (s : State) : Option (State × Value) :=

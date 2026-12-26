@@ -69,10 +69,10 @@ any `drops` that pass `ContractLine.checkCountedWith drops`: their count steps a
 increments and, at `drops = true`, decrements of one reference that may be the last one: at every
 dropped local, `CountedDropFrees` (`sites.decs`): a checked decrement `lean_dec(x)` is
 `LocatedEntryRelation.countedCheckedDecFreeingRecursiveWith` (a final count frees a constructor
-whose fields stay alive or a big number with its header, or a single-threaded object of count 1
+whose fields stay alive or a big number with its header, or any object of the kinds of the loop
 together with its release cascade of `ReleaseKinds`) and a call `lean_dec_ref(x)` or
 `lean_dec(x)` of the runtime header is `LocatedEntryRelation.countedDecCallAtRecursiveWith` (a
-final count of 1 runs the release cascade of `ReleaseKinds`, `DecrementFreesAt`),
+final count runs the release cascade of `ReleaseKinds`, `DecrementFreesAt`),
 and every call refines under `WithCounts 0 good`, also, at a name that no declaration of `checked`
 has, from the arguments that the C functions take (`entries`). For an invariant `good` with the
 laws of the tie (`TieKeeps`), of an increment (`KeepsIncrementZero`), of a scalar store
@@ -277,18 +277,18 @@ theorem countedFramedLocatedRecursiveOnSites
         (ResultRelationAt (WithCounts 0 good) program runtime { primitives with call := R }
           projectionIds executionContinuation.callContinuation targetLocals rootAllocation))
       code [] none [WithCounts 0 good] := by
-  have run : CountedRun certified program runtime projectionIds P primitives functions callee R
-      good pre within pointers cells checked reserved rootMemory returnType targetLocals
-      rootAllocation staticValue value excluded :=
+  have run : CountedRun .none certified program runtime projectionIds P primitives
+      functions callee R good pre within pointers cells checked reserved rootMemory returnType
+      targetLocals rootAllocation staticValue value excluded :=
     { programInput := checkedProgramInput, baseContext_eq
       closed := fun _ _ _ _ _ called =>
         Source.closedCall_of_le (fun _ _ _ _ _ =>
             CertiLean.Runtime.Primitives.withTables_of_withTable (kind := .bytes))
           (closed _ _ _ _ _ called)
       keeps := keeps.toTieSteps, keepsIncrement, keepsPreserve, refined, arrays, nats, exacts
-      runtimeCalls := fun kind _ call op named symbol outside stuck dropped =>
-        (TableCallsRefineAt.familyOp .bytes bytes closed ⟨kind, op⟩ call named symbol outside stuck
-          dropped.1).1
+      runtimeCalls := fun kind _ call op named symbol outside stuck dropped _ =>
+        (TableCallsRefineAt.familyOp .bytes .none bytes closed ⟨kind, op⟩ call named
+          symbol outside stuck dropped.1).1
       rows, entries, placed, reads, valueTyped, filled, onceReads, withinExisting, withinAssign,
       withinEntry }
   induction ready generalizing executionContinuation with

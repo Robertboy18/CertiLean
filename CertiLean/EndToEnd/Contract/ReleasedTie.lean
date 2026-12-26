@@ -15,16 +15,15 @@ import CertiLean.Simulation.Concrete.Jump.Frontier
 
 The last reference of a non-persistent `dec x` frees the object of `x` with every object of its
 release whose count reaches zero. The C loop of `lean_dec_ref_cold` does so when every object that
-the release reaches is of a kind that it frees (`ReleaseKinds`), and it reads the header of each
-freed object and the words of its children. This file gives a tie of the world, the source state and
-the memory that says so for the whole heap:
+the release frees is of a kind of the loop (`ReleaseKinds`), and it reads the header of each freed
+object and the words of its children. This file gives a tie of the world, the source state and the
+memory that says so for the whole heap:
 
-* `ReleasedObjects`: every allocated object is one that a release never frees, or a single-threaded
-  constructor, closure, big number, string, scalar array, array, thunk or reference
-  (`State.ReleasedHeap`), and every single-threaded array, thunk and reference has at its block the
-  header and the words of its children (`ContainersHeld`). `ReleasedObjects.of_releasedHeap` gives
-  it at every memory for a heap without the last three kinds.
-* `ReleasedTie`: `ReleasedObjects` with the headers of the strings and scalar arrays
+* `ReleasedObjects`: the loop frees every counted object that a release of the source model can free
+  (`State.ReleasedHeap`), and every counted array, thunk and reference has at its block the header
+  and the words of its children (`ContainersHeld`). `ReleasedObjects.of_releasedHeap` gives it at
+  every memory for a heap without the last three kinds.
+* `ReleasedTie`: `ReleasedObjects` with the headers of the strings, scalar arrays, files and locks
   (`PayloadHeaders`) and the blocks of the closures at some code map
   (`EmbeddedClosureHeapRelation`). The headers of the big numbers are left to the tie of a headed
   ghost (`MpzGhost.Ties.mpzHeaders`).
@@ -35,19 +34,25 @@ the memory that says so for the whole heap:
   has `ReleasedTie` (`ReleasedTie.dropsKeeps`). So it joins every tie of the counted route with
   checked drops (`DropsKeeps.and`). `ReleasedTie.keepsJumpUp` is the law of a self tail call.
 * `ReleasedObjects.recount`: the objects of the heap stay released ones when one of them gets a new
-  count, 0 or single-threaded.
+  count: 0, or any count when the old one was a number.
 * `CountedDropFrees.of_released`: under a tie that gives `ReleasedTie` and the headers of the big
   numbers every local is ready for its drop, at every invariant that the decrements keep: there is
   no premise on what the local holds.
 * `ReleasesObjects.of_released`: under such a tie the runtime can release every object of the heap,
   as a part of a call (`ReleasesObjects`, `StepsTo.lean`).
 
-A thread-shared object, a task, a promise and an external object are outside `ReleasedTie`: a heap
-that holds one is not covered. The decrement of a thread-shared count is atomic, and another thread
-may change the count between any two steps of this one, so no statement about the memory of one
-thread says whether the decrement frees the object. The release of a task, a promise or an external
-object runs code of the task manager or of the owner of the object. All results hold for every
-program, world, state and memory.
+The heap may hold objects of every kind and every count, tasks, promises, event-loop handles and
+thread-shared objects among them. Two facts bound what a claim under `ReleasedTie` says of these:
+
+* The last release of a task, of a promise or of an external object of a class that is not plain
+  (`PlainClass`) runs code of the task manager or of the event loop, which may release other Lean
+  objects. The source model has no step for it (`Payload.synchronousChildren?` is `none`), so a claim
+  says nothing of a run that makes such a release.
+* A claim describes the steps of one thread. The C changes a thread-shared count in one atomic step,
+  here in one store, so a claim describes a run in which no other thread changes the counts that this
+  one changes.
+
+All results hold for every program, world, state and memory.
 -/
 
 namespace CertiLean.Runtime
@@ -83,22 +88,16 @@ theorem State.ReleasedHeap.eraseObject
 theorem HeapObject.Released.increment {object : HeapObject}
     (released : object.Released closures bigs scalars arrays thunks) (count : Nat) :
     (object.withReferences (object.header.references.increment count)).Released closures bigs
-      scalars arrays thunks := by
-  rcases released with uncounted | stuck | ⟨references, single, cascades⟩
-  · exact .inl (by simp [HeapObject.withReferences, uncounted, RefCount.increment])
-  · exact .inr (.inl (by simp [HeapObject.withReferences, stuck, RefCount.increment]))
-  · by_cases small : references + count < 2147483648
-    · exact .inr (.inr ⟨references + count,
-        by simp [HeapObject.withReferences, single, RefCount.increment, small], cascades⟩)
-    · exact .inr (.inl (by simp [HeapObject.withReferences, single, RefCount.increment, small]))
+      scalars arrays thunks :=
+  released.withReferences fun _ counted =>
+    (RefCount.count?_of_increment counted).imp fun _ found => found.1
 
 /-- An object that is released at any values of `arrays` and `thunks` is released with the arrays,
 thunks and references. -/
 theorem HeapObject.Released.containers_true {object : HeapObject}
     (released : object.Released closures bigs scalars arrays thunks) :
     object.Released closures bigs scalars true true :=
-  released.imp_right (Or.imp_right fun ⟨count, single, cascades⟩ =>
-    ⟨count, single, cascades.containers_true⟩)
+  fun count children counted held => (released count children counted held).containers_true
 
 end CertiLean.Runtime
 
@@ -109,12 +108,14 @@ open CertiLean.CompCert.V318.Concrete
 open CertiLean.EmitC
 open CertiLean.EmitC.Simulation
 
-/-- **The objects of the heap are ones that the C loop frees or that no release frees.** Every
-allocated object is uncounted, stuck, or single-threaded of a kind that the loop of
-`lean_dec_ref_cold` frees: a constructor, a closure, a big number, a string, a scalar array, an
-array, a thunk or a reference (`State.ReleasedHeap`); and every single-threaded array, thunk and
-reference has at its block what `lean_del_core` reads there: its header and the words of its
-children (`ContainersHeld`). It is the first part of `ReleasedTie`. -/
+/-- **The C loop frees every object of the heap that a release of the source model can free.** The
+loop of `lean_dec_ref_cold` frees constructors, closures, big numbers, strings, scalar arrays, files,
+locks, arrays, thunks and references, so this only bounds two sizes (`State.ReleasedHeap`,
+`Payload.Cascades`): a counted closure has fewer than `2 ^ 16` fixed arguments and a counted array
+fewer than `2 ^ 64` elements. And every counted array, thunk and reference has at its block what
+`lean_del_core` reads there: its header and the words of its children (`ContainersHeld`). An object is
+counted here when its count is a number (`RefCount.count?`), so nothing is asked of a stuck one. It is
+the first part of `ReleasedTie`. -/
 def ReleasedObjects (allocation : BlockAllocation) (state : CertiLean.Runtime.State)
     (memory : Memory.State) : Prop :=
   state.ReleasedHeap true true true true true ∧ ContainersHeld allocation state memory
@@ -127,8 +128,8 @@ theorem ReleasedObjects.of_releasedHeap {state : CertiLean.Runtime.State}
   ⟨fun address object lookup => (heap address object lookup).containers_true,
     fun address object lookup => (heap address object lookup).heldContainer⟩
 
-/-- Under `ReleasedObjects` the release of every worklist meets only objects that the C loop frees,
-with the blocks that it reads. -/
+/-- Under `ReleasedObjects` the release of every worklist frees only objects of the kinds of the C
+loop, with the blocks that it reads. -/
 theorem ReleasedObjects.kinds {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory : Memory.State} (objects : ReleasedObjects allocation state memory)
     (worklist : List CertiLean.Runtime.Value) :
@@ -140,11 +141,13 @@ abbrev ClosuresHeld (allocation : BlockAllocation) (state : CertiLean.Runtime.St
     (memory : Memory.State) : Prop :=
   ∃ code, EmbeddedClosureHeapRelation allocation.embedding code state.heap memory
 
-/-- **The tie of the release of an owned object of any kind.** Every allocated object of the source
-heap is uncounted, stuck, or single-threaded of a kind that the C loop frees, and the counted
-arrays, thunks and references have their words at their blocks (`ReleasedObjects`); every counted
-string and scalar array has the header of its kind at its block (`PayloadHeaders`); and the closures
-are related to their blocks (`ClosuresHeld`). -/
+/-- **The tie of the release of an owned object of any kind.** The C loop frees every object of the
+source heap that a release of the source model can free, and the arrays, thunks and references whose
+count is a number have their words at their blocks (`ReleasedObjects`); every string, scalar array,
+file and lock below the frontier `allocation.sourceNext` that is not persistent, a stuck one too, has
+the header of its kind at its block (`PayloadHeaders`), and at byte 8 of a file or a lock is the word of some plain class, which need not
+be the class of the source object (`RefCountRuntimeLayer.SizedBlock`); and the closures are related to
+their blocks (`ClosuresHeld`). -/
 def ReleasedTie (allocation : BlockAllocation) (state : CertiLean.Runtime.State)
     (memory : Memory.State) : Prop :=
   ReleasedObjects allocation state memory ∧
@@ -166,28 +169,22 @@ theorem _root_.CertiLean.Runtime.State.ReleasedHeap.dropsKeeps
         intro address object lookup
         exact held address object (same ▸ lookup)
       allocateConstructor := fun _ _ _ _ _ _ _ _ _ _ held _ _ _ =>
-        held.insert rfl (.inr (.inr ⟨1, rfl, .inl ⟨_, _, _, rfl⟩⟩)) }
+        held.insert rfl (.of_cascades (.inl ⟨_, _, _, rfl⟩)) }
   increment := by
     intro _ _ _ _ _ _ _ _ _ _ _ _ step _ held
     cases step with
     | taggedChecked => exact held
     | heap lookup => exact held.insert rfl ((held _ _ lookup).increment _)
   replaceStore := by
-    intro _ _ _ _ _ _ _ object replacement _ _ _ _ lookup references constructor _ _ held
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ constructor _ _ held
     obtain ⟨_, _, _, payload⟩ := constructor
-    refine held.insert rfl ?_
-    rcases held _ _ lookup with uncounted | stuck | ⟨count, single, _⟩
-    · exact .inl (references.trans uncounted)
-    · exact .inr (.inl (references.trans stuck))
-    · exact .inr (.inr ⟨count, references.trans single, .inl ⟨_, _, _, payload⟩⟩)
+    exact held.insert rfl (.of_cascades (.inl ⟨_, _, _, payload⟩))
   decrement := by
     intro _ _ _ _ _ _ _ _ _ _ _ step _ held
     cases step with
     | heap lookup decremented =>
-        refine held.insert rfl ?_
-        rcases (held _ _ lookup).decrementNonfinal decremented with ⟨released, _⟩ | ⟨_, rfl⟩
-        · exact released
-        · exact .inl rfl
+        exact held.insert rfl ((held _ _ lookup).withReferences fun _ counted =>
+          ⟨_, CertiLean.Runtime.RefCount.count?_of_decrementNonfinal _ _ _ decremented counted⟩)
   release := fun _ _ _ held => held.eraseObject _
   preserveTarget := fun _ _ _ held => held
 
@@ -219,9 +216,10 @@ theorem ReleasedObjects.dropsKeeps (projectionIds : ProjectionHeaderClight.Ident
       .of_elements_none (by rw [payload]; rfl))
 
 /-- **`ReleasedObjects` survives a new count of an object**, with the store of a word at its count
-word: the new count is 0 (the object becomes persistent), or the old and the new one are
-single-threaded. A persistent array, thunk or reference needs nothing at its block, and a count
-write keeps the header and the words of the children. -/
+word, when the object was counted before if it is counted after (`RefCount.count?`): it becomes
+persistent or stuck, or its old count was a number, of one thread or shared. A persistent array,
+thunk or reference needs nothing at its block, and a count write keeps the header and the words of
+the children. -/
 theorem ReleasedObjects.recount {projectionIds : ProjectionHeaderClight.Identifiers}
     {reserved : Block → Prop} {allocation : BlockAllocation} {state : CertiLean.Runtime.State}
     {memory stored : Memory.State} {address : SourceAddress}
@@ -229,25 +227,18 @@ theorem ReleasedObjects.recount {projectionIds : ProjectionHeaderClight.Identifi
     {word : Value} (objects : ReleasedObjects allocation state memory)
     (relation : AllocationStateRelation projectionIds reserved allocation state memory)
     (lookup : state.heap address = some object)
-    (recounts : references = .uncounted ∨ ∃ before after,
-      object.header.references = .singleThreaded before ∧ references = .singleThreaded after)
+    (recounts : ∀ count, references.count? = some count →
+      ∃ before, object.header.references.count? = some before)
     (store : memory.store .int32 (allocation.embedding address) 0 word = some stored) :
     ReleasedObjects allocation
       (state.replaceObject address (object.withReferences references)) stored := by
-  refine ⟨objects.1.insert rfl ?_,
+  refine ⟨objects.1.insert rfl ((objects.1 _ _ lookup).withReferences recounts),
     objects.2.replace HeldContainer.blockFact.transport relation lookup
       (fun _ different => Memory.State.store_agreesAt_of_ne different store)
       (HeldContainer.blockFact.storeCount store ?_)⟩
-  · rcases recounts with rfl | ⟨_, after, single, rfl⟩
-    · exact .inl rfl
-    · rcases objects.1 _ _ lookup with zero | stuck | ⟨_, _, cascades⟩
-      · exact nomatch single.symm.trans zero
-      · exact nomatch single.symm.trans stuck
-      · exact .inr (.inr ⟨after, rfl, cascades⟩)
-  · rcases recounts with rfl | ⟨before, _, single, rfl⟩
-    · exact fun ⟨_, counted⟩ => nomatch counted
-    · have held := objects.2 _ _ lookup ⟨before, single⟩
-      exact fun _ => held
+  rintro ⟨count, counted⟩
+  have held := objects.2 _ _ lookup (recounts count counted)
+  exact held
 
 /-- The closures of the heap have the laws of the drops, at every code map
 (`EmbeddedClosureHeapRelation.tieKeeps`, `.keepsIncrementZero`, `.keepsReplaceStore`,
@@ -282,7 +273,8 @@ theorem ClosuresHeld.dropsKeeps (projectionIds : ProjectionHeaderClight.Identifi
     ⟨code, EmbeddedClosureHeapRelation.keepsPreserveTarget code relation extension preserved held⟩
 
 /-- **`ReleasedTie` has the laws of the drops**: `ReleasedObjects.dropsKeeps`,
-`PayloadHeaders.dropsKeeps` at the strings and scalar arrays, and `ClosuresHeld.dropsKeeps`. -/
+`PayloadHeaders.dropsKeeps` at the strings, scalar arrays, files and locks (`Payload.ScalarOf`), and
+`ClosuresHeld.dropsKeeps`. -/
 theorem ReleasedTie.dropsKeeps (projectionIds : ProjectionHeaderClight.Identifiers) :
     DropsKeeps projectionIds ReleasedTie :=
   (ReleasedObjects.dropsKeeps projectionIds).and
@@ -329,10 +321,10 @@ theorem ReleasedTie.keepsJumpUp : KeepsJumpUp ReleasedTie :=
 decrement that is not final (`decrement`) and the release of an object (`release`) and gives
 `ReleasedTie` (`released`) and the headers of the big numbers (`bigHeaders`),
 every local is `CountedDropFrees` from every invariant to every one that the decrements lead to
-(`decKeeps`, the same one by default), with closures, big numbers, strings and scalar arrays in the
-release, and arrays, thunks and references with their blocks: an object of a final count is
-uncounted or has count 1, and its release reaches only objects of kinds that the C loop frees
-(`ReleasedObjects.kinds`). There is no premise on what the local holds. -/
+(`decKeeps`, the same one by default), with closures, big numbers, strings, scalar arrays, files and
+locks in the release, and arrays, thunks and references with their blocks: the release of an object
+frees only objects of the kinds of the C loop (`ReleasedObjects.kinds`), whether its final count is
+the one of one thread or the one of a shared object. There is no premise on what the local holds. -/
 theorem CountedDropFrees.of_released {projectionIds : ProjectionHeaderClight.Identifiers}
     {good : BlockAllocation → CertiLean.Runtime.State → Memory.State → Prop}
     (decrement : KeepsDecrement good) (release : KeepsRelease good)
@@ -349,17 +341,8 @@ theorem CountedDropFrees.of_released {projectionIds : ProjectionHeaderClight.Ide
       (scalars := true) (containers := true) := by
   refine ⟨decrement, release, ?_, fun holds _ step => decKeeps holds step,
     fun _ => fun holds => (released holds).2.2⟩
-  intro allocation source memory _ held address object _ lookup final
-  have heap := (released held).1
-  refine .inr (.inl ⟨?_, heap.kinds _, fun _ => bigHeaders held⟩)
-  rcases heap.1 _ _ lookup with uncounted | stuck | ⟨count, single, _⟩
-  · rw [uncounted] at final
-    exact nomatch final
-  · rw [stuck] at final
-    exact nomatch final
-  · rw [single] at final ⊢
-    cases final
-    rfl
+  intro _ _ _ _ held _ _ _ _ _
+  exact .inr (.inl ⟨(released held).1.kinds _, fun _ => bigHeaders held⟩)
 
 /-! ## The release of an object -/
 

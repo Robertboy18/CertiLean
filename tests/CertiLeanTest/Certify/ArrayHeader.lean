@@ -80,7 +80,7 @@ info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sou
 certilean Table.pushZero
 
 example := (Table.pushZero.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- A string and two byte positions in it (the shape of `Substring.Raw`). -/
 structure Span where
@@ -150,7 +150,7 @@ info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sou
 certilean Words.add
 
 example := (Words.add.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /-- An array of entries and a tag, over a type of entries. -/
 structure Index (α : Type) where
@@ -184,7 +184,7 @@ info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sou
 certilean Index.push
 
 example := (Index.push.certified.refines :
-  CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ true)
+  ∀ gives, CertiLean.EndToEnd.HeaderRouteModuleCallRefines _ _ _ _ _ _ (.tables gives))
 
 /--
 info: #assert_axioms: checked 1, all within [propext, Classical.choice, Quot.sound]

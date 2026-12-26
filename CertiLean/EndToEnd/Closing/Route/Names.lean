@@ -24,14 +24,14 @@ private theorem numbered (p : Name) (n : Nat) :
   cases p with
   | anonymous =>
     refine ⟨"v", ?_⟩
-    simp [Direct.binderName, Mangle.name, Mangle.nameAux, String.append_assoc,
+    simp [Direct.binderName_eq, Mangle.name, Mangle.nameAux, String.append_assoc,
       show "v_" = "v" ++ "_" by decide +kernel]
   | str p s =>
     exact ⟨"v_" ++ Mangle.nameAux (.str p s), by
-      simp [Direct.binderName, Mangle.name, Mangle.nameAux, String.append_assoc]⟩
+      simp [Direct.binderName_eq, Mangle.name, Mangle.nameAux, String.append_assoc]⟩
   | num p k =>
     exact ⟨"v_" ++ Mangle.nameAux (.num p k), by
-      simp [Direct.binderName, Mangle.name, Mangle.nameAux, String.append_assoc]⟩
+      simp [Direct.binderName_eq, Mangle.name, Mangle.nameAux, String.append_assoc]⟩
 
 /-- Read backwards from the final underscore up to the previous underscore. -/
 private def finalDigits (name : String) : List Char :=

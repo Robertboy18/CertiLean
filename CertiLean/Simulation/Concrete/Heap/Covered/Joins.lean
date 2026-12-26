@@ -38,7 +38,7 @@ reset blocks whose constructor and literal `let`s are followed by call `let`s
   constructor and literal `let`s are followed by call `let`s, given, when `resetCalls = true`, the
   image and frame laws of the calls over `CoveredCallRuns` calls (`ResetCallLaws`), and
   `JumpStructuralEnvironment.countedCoveredResetNestedJoinRecursive` at each reset block on a field
-  local of an enclosing reset block, and `LocatedEntryRelation.countedResetArmsRecursive` at the
+  local of an enclosing reset block, and `LocatedEntryRelation.countedResetArmsRecursiveWith` at the
   byte arms of a reset block body that declares two join points (`resetArms`).
 * `ResetPositions.of_shape`: the field positions of a reset object of constructor shape before
   its field reads, from the layout of the constructor of its tag (`ResetPositions.of_layout`, in

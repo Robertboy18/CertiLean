@@ -209,7 +209,12 @@ theorem LocatedEntryRelation.coveredProjectionLetRecursive
     nextRecursive
 
 /-- **The covered call `let` of a callee that runs from the caller worlds of `above`.**
-`coveredCallLetRecursive` with the callee's run a `CountedClightCallRunAbove above`: the call
+A call `let y := f args` of a module function at the covered fact: under
+`CertiLean.Runtime.CallContract` at the borrow flags `flags` and the cost `cost ≤ headroom` of `f`,
+when the owned arguments are the values of the owned locals `consumed` and every argument is
+allocated (`arguments`), the owned locals after the call are `y` and the others, `kept`. The room of
+the contract is the `CountsFit headroom` that the counted call `let` supplies, below the largest
+count (`bounded`). The callee's run is a `CountedClightCallRunAbove above`: the call
 runs in a world and memory reached from the root, with the caller's locals added to the reserved
 blocks, where `above` holds (`aboveAt`). It is `coveredKindCallLetRecursiveWith` at constructor
 payloads (`State.KindHeap.cascadeHeap`, `State.CascadeHeap.kindHeap`) and the further premise that
@@ -285,70 +290,6 @@ theorem LocatedEntryRelation.coveredCallLetRecursiveAbove
         ⟨holds.1, holds.2.1, holds.2.2.cascadeHeap⟩ sourceTyped)
     reservedValid rootAvoids rootBelow localsUnreserved located counts
     ⟨holds.1, holds.2.1, holds.2.2.kindHeap⟩ trivial sourceTyped
-
-/-- A call `let y := f args` of a module function at the covered fact: under
-`CertiLean.Runtime.CallContract` at the borrow flags `flags` and the cost `cost ≤ headroom` of
-`f`, when the owned arguments are the values of the owned locals `consumed` and every argument is
-allocated (`arguments`), the owned locals after the call are `y` and the others, `kept`. The room
-of the contract is the `CountsFit headroom` that `countedCallLetRecursive` supplies, below the
-largest count (`bounded`), and the
-counted Clight run of the callee is its `calls` premise. It is `coveredCallLetRecursiveAbove` at
-the premise that always holds. -/
-theorem LocatedEntryRelation.coveredCallLetRecursive
-    {functions : Name → Option Clight.Function}
-    {declaration : LetDecl .impure} {next : Code .impure} {headroom nextHeadroom : Nat}
-    {frame : List CertiLean.Runtime.Value} {owned consumed kept : List FVarId}
-    {signature : Name → Option (List Bool × Nat)} {objects : Name → List Bool × Bool}
-    {flags : List Bool} {cost : Nat}
-    (call : CallLet program directContext lowered.function functions declaration)
-    (notTail : Direct.isTailCall directContext (.let declaration next) = false)
-    (argumentsSetup :
-      CallArgumentsSetups primitives program runtime projectionIds directContext targetLocals
-        call.arguments.toList (call.function.parameters.map Prod.snd))
-    (calls :
-      ∀ {sourceState evaluatedState : CertiLean.Runtime.State}
-        {values : List CertiLean.Runtime.Value} {result : CertiLean.Runtime.Value},
-        CoveredFact frame owned sourceState →
-        SourceStateTyped directContext sourceState →
-        EvalArgs (Runtime.model primitives) sourceState call.arguments.toList values →
-        primitives.call call.name values sourceState evaluatedState result →
-        (∀ fvarId, evaluatedState.read fvarId = sourceState.read fvarId) ∧
-          CountedClightCallRun program runtime projectionIds call.function
-            (fun value => GeneratedValueType value declaration.type) headroom nextHeadroom values
-            sourceState evaluatedState result)
-    (contract : CertiLean.Runtime.CallContract signature objects primitives.call)
-    (flags_eq : signature call.name = some (flags, cost)) (cost_le : cost ≤ headroom)
-    (reorder : owned.Perm (consumed ++ kept))
-    (arguments :
-      ∀ {sourceState : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value},
-        CoveredFact frame owned sourceState →
-        EvalArgs (Runtime.model primitives) sourceState call.arguments.toList values →
-        CertiLean.Runtime.ownedArguments flags values = consumed.filterMap sourceState.read ∧
-          ∀ address, CertiLean.Runtime.Value.heap address ∈ values →
-            (sourceState.heap address).isSome)
-    (boxedArguments :
-      ∀ {sourceState : CertiLean.Runtime.State} {values : List CertiLean.Runtime.Value},
-        CoveredFact frame owned sourceState → SourceStateTyped directContext sourceState →
-        EvalArgs (Runtime.model primitives) sourceState call.arguments.toList values →
-        CertiLean.Runtime.ObjectArgumentsBoxed (objects call.name).1 values)
-    (fresh : ∀ other ∈ kept, other.name ≠ declaration.fvarId.name)
-    (bounded : 1 + headroom < 2 ^ 31)
-    {root : Option LexicalRoot}
-    (nextRecursive :
-      CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-        functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-        sourceJoins sourceResult resultRelation nextHeadroom
-        (CoveredFact frame (declaration.fvarId :: kept)) next root) :
-    CountedLocatedRecursiveWith program runtime primitives projectionIds directContext lowered
-      functionContinuation executionContinuation targetLocals rootAllocation reserved rootMemory
-      sourceJoins sourceResult resultRelation headroom (CoveredFact frame owned)
-      (.let declaration next) root :=
-  LocatedEntryRelation.coveredCallLetRecursiveAbove (above := fun _ _ _ => True) call notTail
-    argumentsSetup (fun _ _ => trivial)
-    (fun holds sourceTyped evaluation called =>
-      let ⟨reads, run⟩ := calls holds sourceTyped evaluation called
-      ⟨reads, run.above⟩)
-    contract flags_eq cost_le reorder arguments boxedArguments fresh bounded nextRecursive
 
 /-- The borrow flags of the parameters and the increment cost of the counted callees
 `signatures`. -/

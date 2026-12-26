@@ -3,6 +3,7 @@ Copyright (c) 2026 Robert Joseph George. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Robert Joseph George
 -/
+import CertiLean.EndToEnd.Body.Search
 import CertiLean.EndToEnd.Closing.Route.RunCells
 import CertiLean.Tactic.Axioms
 
@@ -185,17 +186,19 @@ def arrayUnits (capacity : Nat) (a b c d e f g h : CompCert.V318.Clight.Ident) :
   let array := (`pair, ImpureType.object, e, f)
   earlier ++ [
     { cell := array, code := pairArray capacity, calls := [], pointers := [],
-      cells := earlier.map CellUnit.cell, externs := true },
+      cells := earlier.map CellUnit.cell, externs := .tables .none },
     { cell := (`copy, ImpureType.object, g, h), calls := [], pointers := [], cells := [array],
       code := .let ⟨⟨`x⟩, `x, ImpureType.object, .fap `pair #[]⟩ (.return ⟨`x⟩) }]
 
-example (a b c d e f g h) : CellReplay.check 3 (arrayUnits 2 a b c d e f g h) = true := rfl
+example (a b c d e f g h) : CellReplay.check 3 (arrayUnits 2 a b c d e f g h) = true := by
+  validate_rfl
 
 -- The second push would need reallocation.
-example (a b c d e f g h) : CellReplay.check 3 (arrayUnits 1 a b c d e f g h) = false := rfl
+example (a b c d e f g h) : CellReplay.check 3 (arrayUnits 1 a b c d e f g h) = false := by
+  validate_rfl
 
 -- Concrete replay checks the publication of each value and the read order.
-example : CellReplay.check 2 (units [] slot cell otherSlot otherCell) = true := rfl
+example : CellReplay.check 2 (units [] slot cell otherSlot otherCell) = true := by validate_rfl
 
 example : CellReplay.check 1 (units [] slot cell otherSlot otherCell) = false := rfl
 

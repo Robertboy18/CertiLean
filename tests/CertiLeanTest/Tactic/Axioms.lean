@@ -12,8 +12,8 @@ import CertiLean.Tactic.Axioms
 A declaration that uses `propext` passes the default check and fails a check
 narrowed by `only` to exclude `propext`; an `only` clause that names any other
 axiom (`sorryAx`) is rejected, so a clause cannot widen the check. The prefix
-form checks every declaration of this test namespace. No test introduces an
-axiom.
+form checks every declaration of this test namespace, the private one and the one with an internal name too. No test
+introduces an axiom.
 -/
 
 set_option maxHeartbeats 400000
@@ -25,6 +25,12 @@ theorem eq_of_iff' (p q : Prop) (h : p ↔ q) : p = q := propext h
 
 /-- Uses no axiom. -/
 theorem two_eq : 1 + 1 = 2 := rfl
+
+/-- A private declaration that uses `propext`: the prefix form has to check it too. -/
+private theorem hidden_eq (p q : Prop) (h : p ↔ q) : p = q := propext h
+
+/-- Uses `propext` and has a name that Lean takes for an internal one: the prefix form has to check it too. -/
+theorem internal_eq._aux (p q : Prop) (h : p ↔ q) : p = q := propext h
 
 /-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -49,9 +55,17 @@ error: #assert_axioms: axioms outside [Quot.sound]
 #guard_msgs in
 #assert_axioms prefix CertiLean.Tactic.AxiomsTests only [propext, sorryAx]
 
-/-- info: #assert_axioms: checked 2, all within [propext, Classical.choice, Quot.sound] -/
+/-- info: #assert_axioms: checked 4, all within [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #assert_axioms prefix CertiLean.Tactic.AxiomsTests
+
+-- The prefix form reports an axiom of a private declaration and of one with an internal name.
+run_cmd Lean.Elab.Command.liftCoreM do
+  for (pre, name) in [(`hidden_eq, ``hidden_eq), (`internal_eq, ``internal_eq._aux)] do
+    let consts := Axioms.constantsUnder (← Lean.getEnv) (`CertiLean.Tactic.AxiomsTests ++ pre)
+    let found ← Axioms.offenders consts []
+    unless found == #[(name, #[``propext])] do
+      throwError "incorrect report under {pre}: {found}"
 
 /-- error: Unknown constant `missingDeclaration` -/
 #guard_msgs in

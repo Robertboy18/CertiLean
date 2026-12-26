@@ -1,57 +1,41 @@
 #!/usr/bin/env python3
 """Measure `certified_decide` and `decide +kernel` against `native_decide` on real uses.
 
-The corpus is every `native_decide` of the source files listed in sources.json (cloned read-only
-into CORPUS_DIR at the recorded commits). Each use is replaced in place by `audit_decide N`
-(CertiLeanAudit.lean), so that every method meets the goal that `native_decide` met in its file.
+The public goals are the uses of `native_decide` in the source files listed in sources.json (cloned
+into CORPUS_DIR at the recorded commits, and only read there). Each use is replaced in place by `audit_decide N`
+(CertiLeanAudit.lean), so that every method meets the goal that `native_decide` met in its file. The
+controls are the goals of ../corpus.json, each in a file of its own.
 
     python3 run.py build               # compile CertiLeanAudit and the local modules of each project
     python3 run.py scan [--only P ...] # one Lean process per file: the goals native_decide proves
-    python3 run.py measure [--methods M ...] [--unlimited] [--resume]
-    python3 run.py report              # results.md: summary table, ratios, failure classes
+    python3 run.py measure METHOD ...  # one Lean process per goal; writes the results file of each method
+    python3 run.py report              # results.md, from the results files
+    python3 run.py check               # every goal is measured, the controls end as expected, README.md has the numbers
+    python3 run.py lost DIR            # the goals proved in the results files of DIR and not in the ones here
+    python3 run.py code                # the hash of the code that the rows of `certified_decide` name
+
+The results files and results.md are in this directory, or in the one that `--out` names.
 
 `scan` runs each file with every use measured by `native_decide`; a goal enters corpus.json when
-`native_decide` proves it there on Lean 4.37.0. `measure` runs one Lean process per goal and
-method (`native`, `kernel` for `decide +kernel`, `certified` for `certified_decide`), at most two
-at once, each in a systemd scope with a memory cap. A run is stopped when the goal has used 600 s
-of CPU time (or 2400 s of wall clock) since it started. `--unlimited` reruns the goals whose method
-stopped at a heartbeat or recursion limit, with `maxHeartbeats 0` and `maxRecDepth 100000`, under
-the same caps.
+`native_decide` proves it there on Lean 4.37.0. The others are under `dropped` with the message of their run; one of
+them has a universe parameter, which the wrapper does not take. goals.json lists the public goals that `measure` runs
+and the memory cap of the large ones. METHOD is one of METHODS. A run that a results file has already is
+kept, unless `--force`. A run is stopped when the goal has used CAP s of CPU time, or WALL_CAP s of wall
+clock, since it started, and repeated with LARGE_MEMORY when it reached MEMORY. The options are those of the
+goal's source file, and Lean's defaults for a control.
 
-The measured code is that of the checkout at AUDIT_ROOT (default: the checkout of this file), so
-that a second checkout can be measured on the same corpus into another results file:
+The measured code is that of the checkout at AUDIT_ROOT (default: the checkout of this file), which
+must be built. The runner reads it only, when AUDIT_BUILD names another place for the compiled wrapper:
 
-    AUDIT_ROOT=CHECKOUT python3 run.py build --only none   # CertiLeanAudit only
-    AUDIT_ROOT=CHECKOUT python3 run.py measure --methods certified --results results-after.json \
-        --same-goals results.json --follow
+    AUDIT_ROOT=CHECKOUT AUDIT_BUILD=DIR python3 run.py build --only none   # CertiLeanAudit only
+    AUDIT_ROOT=CHECKOUT AUDIT_BUILD=DIR python3 run.py measure fast --goals new
 
-`--same-goals FILE` measures only the runs that FILE has; with `--follow` it keeps measuring those
-that appear there later, so that the second checkout follows the first on the same goals. With
-`--unlimited` it reruns those of FILE that hit a limit, so that the reruns can go to a file of their
-own while FILE is being written (`report` adds results-unlimited.json to results.json and
-results-after-unlimited.json to results-after.json); `--max-runs N` stops at N runs:
+Two more methods have a section of their own in the report. `async` is `certified_decide` with `Elab.async` on, as
+Lean's command line has it. `observed` is `certified_decide +native`: it needs the package Asm, built in
+AUDIT_ROOT, and is measured on the first goals of the order only:
 
-    AUDIT_ROOT=CHECKOUT python3 run.py measure --methods certified --unlimited \
-        --results results-after-unlimited.json --same-goals results-after.json --follow --max-runs 20
-
-A run that something outside the runner killed (a signal that is not the runner's cap) is repeated
-into results-rerun.json, which `report` adds to results.json in place of the killed run:
-
-    python3 run.py measure --only GOAL --methods kernel --force --results results-rerun.json
-
-A run that the kernel's OOM killer stopped at the memory cap is recorded as such (outcome `memory`);
-`python3 run.py recheck [--results FILE]` finds those recorded as crashed before the runner told
-them apart, from the journal, and writes them to the -rerun file.
-
-`report` adds results-kfirst.json, `certified_decide` with Lean's kernel decision first:
-
-    AUDIT_ROOT=CHECKOUT python3 run.py measure --methods certified --results results-kfirst.json \
-        --same-goals results.json --jobs 1
-
-Use the same command with results-symbolic.json for the symbolic fallback.
-The report also adds results-native.json, `certified_decide +native` (method `certified-native`) on some of
-the same goals: a read-only copy of the file that another checkout writes with its copy of this runner, which adds
-that method.
+    python3 run.py measure async --goals old new rest
+    python3 run.py measure observed --goals old --first 43
 
 With --plain the scheduler limits memory (one goal per 36 GB job). The runner samples CPU and
 RSS from /proc and skips systemd, launch waits and shared slots. Otherwise:
@@ -66,6 +50,7 @@ import collections
 import concurrent.futures
 import contextlib
 import fcntl
+import functools
 import hashlib
 import json
 import os
@@ -83,44 +68,49 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(os.environ.get("AUDIT_ROOT") or HERE.parent.parent.parent).resolve()
 sys.path.insert(0, str(HERE))
-from lex import occurrences  # noqa: E402
-sys.path.insert(1, str(HERE.parent))
+from lex import occurrences, without_comments  # noqa: E402
 from proc_usage import cpu_model, sample  # noqa: E402
 
 CORPUS_DIR = pathlib.Path(os.environ.get("CORPUS_DIR", pathlib.Path.home() / ".cache/certilean-decide-corpus"))
 BUILD = CORPUS_DIR / "build"
 SOURCES = HERE / "sources.json"
 CORPUS = HERE / "corpus.json"
-RESULTS = HERE / "results.json"
-TABLE = HERE / "results.md"
+CONTROLS = HERE.parent / "corpus.json"
+TABLE = "results.md"
+README = HERE.parent.parent.parent / "README.md"
 SCANS = CORPUS_DIR / "scans"
 LOGS = CORPUS_DIR / "logs"
 ELAN = pathlib.Path(os.environ.get("ELAN_HOME", pathlib.Path.home() / ".elan"))
 TOOLCHAIN = ELAN / "toolchains/leanprover--lean4---v4.37.0"
 LEAN = TOOLCHAIN / "bin/lean"
 MATHLIB = CORPUS_DIR / "mathlib4/.lake"
-WRAPPER = ROOT / "audit/decide/native/CertiLeanAudit.lean"
-AUDIT_BUILD = ROOT / ".lake/build/audit"  # CertiLeanAudit.olean, compiled against ROOT's CertiLean
+GOALS = HERE / "goals.json"
+WRAPPER = HERE / "CertiLeanAudit.lean"
+# CertiLeanAudit.olean, compiled against ROOT's CertiLean; elsewhere when ROOT is read only.
+AUDIT_BUILD = pathlib.Path(os.environ.get("AUDIT_BUILD") or ROOT / ".lake/build/audit").resolve()
 PLAIN = False
-MEASURE_SLOTS = 2  # goals measured at once, over every runner
+MEASURE_SLOTS = 4  # goals measured at once, over every runner
 CAP = 600  # CPU seconds for the goal
 WALL_CAP = 2400  # wall-clock seconds for the goal
 BUILD_JOBS = 3  # the CPU quota is shared with the measurements
 BUILD_SLOTS = threading.Semaphore(BUILD_JOBS)  # compiles at once, over all projects
-MEMORY = "36G"  # memory cap of a measurement's scope
+MEMORY = "16G"  # memory cap of a measurement's scope, unless goals.json gives the goal its own
+LARGE_MEMORY = "36G"  # the cap of the second run of a goal that the first cap stopped
 BACKGROUND_WEIGHT = 25  # CPU weight of the scope of a scan or a build; a measurement's has the default
 NICE = 19  # of every Lean process
 MIN_AVAILABLE_GB = 400  # a Lean process is launched only with this much memory available (`free -g`)
+SLICE = [f"--slice={os.environ['AUDIT_SLICE']}"] if os.environ.get("AUDIT_SLICE") else []  # a systemd slice for all runs
 MAX_BUSY = 0.85  # and the box at most this busy (`mpstat 5 1`)
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
+GROUPS = ("old", "new", "rest")  # the groups of public goals in goals.json, in the measurement order
 SYSTEMD = {"XDG_RUNTIME_DIR": "/run/user/1000",
            "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus"}  # the user's systemd
-LIBRARIES = ("Init", "Std", "Lean", "Lake", "Mathlib", "Batteries", "Aesop", "Qq", "Plausible",
-             "ProofWidgets", "ImportGraph", "LeanSearchClient", "Archive", "Counterexamples")
+LARGE = threading.Semaphore(1)  # one goal at a time with a memory cap of its own
 
 
 def lean_path(project=None):
-    roots = [ROOT / ".lake/build/lib/lean", MATHLIB / "build/lib/lean"]
+    roots = [ROOT / d / ".lake/build/lib/lean" for d in (".", "Asm", "Asm/deps/compcert4lean")]
+    roots.append(MATHLIB / "build/lib/lean")
     roots += sorted(p / ".lake/build/lib/lean" for p in (MATHLIB / "packages").iterdir())
     roots.append(AUDIT_BUILD)
     if project:
@@ -178,7 +168,7 @@ def adapt_imports(imports, project, local):
 
 
 def transform(src, imports):
-    """The source with each use replaced by `audit_decide N`, importing CertiLeanAudit first."""
+    """The source with each use replaced by `audit_decide N`, after `imports`."""
     _, body, _ = split_header(src)
     occs = occurrences(src)
     out, last = [], body
@@ -187,8 +177,12 @@ def transform(src, imports):
         out.append(f"audit_decide {n}")
         last = e
     out.append(src[last:])
-    head = "import CertiLeanAudit\n" + "".join(f"import {m}\n" for m in imports)
-    return head + "".join(out)
+    return "".join(f"import {m}\n" for m in imports) + "".join(out)
+
+
+def wrapper_modules(method=None):
+    """What a measured file imports first: the wrapper, and the module that `certified_decide +native` needs."""
+    return ["CertiLeanAudit", *(["CertiLeanAsm.Native"] if method == "observed" else [])]
 
 
 INCLUDE = re.compile(r'include_str\s*"([^"]+)"')
@@ -243,7 +237,6 @@ def busy():
     return 1 - float(row[-1]) / 100
 
 
-ROOM = threading.Lock()
 LIVE = set()  # the running Lean process groups, stopped with the driver
 
 
@@ -261,10 +254,8 @@ def wait_for_room():
     box at most MAX_BUSY busy; checked before each launch of a Lean process."""
     if PLAIN:
         return
-    with ROOM:
-        while available_gb() < MIN_AVAILABLE_GB or busy() > MAX_BUSY:
-            print("waiting for room", flush=True)
-            time.sleep(30)
+    while available_gb() < MIN_AVAILABLE_GB or busy() > MAX_BUSY:
+        time.sleep(1)
 
 
 def scope_file(pid, name):
@@ -310,30 +301,32 @@ def scope_result(unit):
 
 
 def lean_run(lean_file, env_extra, project, memory, events, cap=CAP, before_start=1800, log=None,
-             background=False):
+             background=False, elab_async=False):
     """Run Lean on `lean_file` in a systemd scope, at nice NICE; stop it when it has used `cap` s of
     CPU time after the target starts (an `event: start` line in `events`), or WALL_CAP s of wall
     clock after the start, or `before_start` s after launch without a start. The cap is on CPU time
     since the box's CPU quota is shared: a run gets a share of a core that depends on the other jobs.
     A measurement's scope has the default CPU weight (100); a `background` run's (a scan) has
     BACKGROUND_WEIGHT, so that it takes little CPU from measurements running at the same time.
+    `elab_async` is the option `Elab.async`.
     Returns (rc, output, seconds, peak RSS in MB, stopped: None, "cpu", "wall" or "memory", CPU
     seconds of the scope after the start). "memory": the kernel killed Lean at the memory cap; the
     peak is then that of the scope (polled each second), since /usr/bin/time is stopped with it."""
     wait_for_room()
     stats = pathlib.Path(str(events) + ".time")
     stats.unlink(missing_ok=True)
+    option = f"-DElab.async={str(elab_async).lower()}"
     inner = (f"prlimit --pid $$ --core=1:1; export LEAN_NUM_THREADS=6; exec nice -n {NICE} "
-             f"/usr/bin/time -o {stats} -f '%M %e' {LEAN} -DElab.async=false {lean_file}")
+             f"/usr/bin/time -o {stats} -f '%M %e' {LEAN} {option} {lean_file}")
     env = dict(os.environ, LEAN_PATH=lean_path(project), AUDIT_OUT=str(events), **env_extra,
                **SYSTEMD)
     unit = f"nb-{os.getpid()}-{threading.get_ident()}-{time.time_ns()}.scope"
     weight = ["-p", f"CPUWeight={BACKGROUND_WEIGHT}"] if background else []
-    cmd = ["systemd-run", "--user", "--scope", "-q", f"--unit={unit}", "--slice=leancodegen.slice",
+    cmd = ["systemd-run", "--user", "--scope", "-q", f"--unit={unit}", *SLICE,
            *weight, "-p", f"MemoryMax={memory}", "-p", "MemorySwapMax=0", "bash", "-c", inner]
     if PLAIN:
         cmd = ["bash", "-c", 'exec nice "$@"', "lean", "-n", str(NICE), str(LEAN),
-               "-DElab.async=false", str(lean_file)]
+               option, str(lean_file)]
     out = open(log or os.devnull, "w")
     proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, env=env,
                             start_new_session=True, cwd=lean_file.parent)
@@ -456,7 +449,7 @@ def build_project(project):
                         wait_for_room()
                         env = dict(os.environ, LEAN_PATH=lean_path(project["name"]), **SYSTEMD)
                         r = build_command(["systemd-run", "--user", "--scope", "-q",
-                                            "--slice=leancodegen.slice", "-p",
+                                            *SLICE, "-p",
                                             f"CPUWeight={BACKGROUND_WEIGHT}",
                                             "-p", "MemoryMax=16G", "-p",
                                             "MemorySwapMax=0", "bash", "-c",
@@ -493,15 +486,15 @@ def build_project(project):
 
 def cmd_build(args):
     AUDIT_BUILD.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, **SYSTEMD)
+    env = dict(os.environ, LEAN_PATH=lean_path(), **SYSTEMD)
     olean = AUDIT_BUILD / "CertiLeanAudit.olean"
     # A running measurement loads the olean: it is only rewritten when the wrapper changed.
     if not olean.exists() or olean.stat().st_mtime < WRAPPER.stat().st_mtime:
         wait_for_room()
-        r = build_command(["systemd-run", "--user", "--scope", "-q", "--slice=leancodegen.slice",
+        r = build_command(["systemd-run", "--user", "--scope", "-q", *SLICE,
                             "-p", "MemoryMax=16G", "-p", "MemorySwapMax=0", "bash", "-c",
                             f"prlimit --pid $$ --core=1:1; export LEAN_NUM_THREADS=6; exec nice -n {NICE} "
-                            f"lake env lean -o {olean} {WRAPPER}"], cwd=ROOT, env=env)
+                            f"{LEAN} -o {olean} {WRAPPER}"], cwd=HERE, env=env)
         if r.returncode:
             sys.exit("CertiLeanAudit does not compile")
     projects = [p for p in load(SOURCES, {})["projects"]
@@ -514,9 +507,25 @@ def goal_id(project, file, occ, k):
     return f"{project}/{file}#{occ}.{k}"
 
 
+def goals_met(p, file, src, lines):
+    """The goals of a file of the project `p` that `native_decide` proved in a scan, and the others with its
+    message, from the wrapper's lines."""
+    pos, goals, dropped = positions(src), [], []
+    for l in lines:
+        line, col = pos[l["occ"]] if l["occ"] < len(pos) else (None, None)
+        goal = {"id": goal_id(p["name"], file, l["occ"], l["k"]), "project": p["name"],
+                "repo": p["repo"], "commit": p["commit"], "file": file, "line": line,
+                "column": col, "occ": l["occ"], "k": l["k"], "statement": l["statement"]}
+        if l["outcome"] == "proved":
+            goals.append(dict(goal, native_scan_ms=l["ms"]))
+        else:
+            dropped.append(dict(goal, message=re.sub(r"\s+", " ", l.get("message") or "")[-300:]))
+    return goals, dropped
+
+
 def cmd_scan(args):
     sources = load(SOURCES, {})
-    corpus = load(CORPUS, {"goals": [], "files": []})
+    corpus = load(CORPUS, {"goals": [], "dropped": [], "files": []})
     done_files = {(f["project"], f["file"]) for f in corpus["files"]}
     for p in sources["projects"]:
         if args.only and p["name"] not in args.only:
@@ -546,7 +555,7 @@ def cmd_scan(args):
                 events.unlink(missing_ok=True)
                 with tempfile.TemporaryDirectory(prefix="nb-") as tmp:
                     f = pathlib.Path(tmp) / "Goal.lean"
-                    f.write_text(transform(src, adapted))
+                    f.write_text(transform(src, wrapper_modules() + adapted))
                     stage_includes(src, CORPUS_DIR / p["dir"] / file, f.parent)
                     rc, output, seconds, rss, stopped, _ = lean_run(
                         f, {"AUDIT_TARGET": "all", "AUDIT_METHOD": "native"}, p["name"], "24G",
@@ -559,24 +568,66 @@ def cmd_scan(args):
                 first_error = re.search(r"error: (.*)", output)
                 record["first_error"] = (failed[0][:300] if failed else
                                          first_error.group(1)[:300] if first_error else None)
-                for l in lines:
-                    if l["outcome"] != "proved":
-                        continue
-                    line, col = pos[l["occ"]] if l["occ"] < len(pos) else (None, None)
-                    corpus["goals"].append({
-                        "id": goal_id(p["name"], file, l["occ"], l["k"]), "project": p["name"],
-                        "repo": p["repo"], "commit": p["commit"], "file": file, "line": line,
-                        "column": col, "occ": l["occ"], "k": l["k"], "statement": l["statement"],
-                        "native_scan_ms": l["ms"]})
+                goals, dropped = goals_met(p, file, src, lines)
+                corpus["goals"] += goals
+                corpus["dropped"] += dropped
             corpus["files"].append(record)
             print(f"scan {p['name']}/{file}: {record['outcome']} "
                   f"{record.get('proved', '')}/{record['uses']} {record.get('reason') or ''}", flush=True)
             save(CORPUS, corpus)
 
 
-METHODS = ("native", "kernel", "certified")
-LIMIT = re.compile(r"maximum number of heartbeats|deterministic\) timeout|maximum recursion depth|"
-                   r"proof checking limit|heartbeat limit")
+# The methods: what the wrapper calls each, its results file and the tactic.
+METHODS = {
+    "native": ("results-native-decide.json", "native_decide"),
+    "kernel": ("results-kernel.json", "decide +kernel"),
+    "certified": ("results-default.json", "certified_decide"),
+    "fast": ("results-fast.json", "certified_decide +fast"),
+    "c": ("results-c.json", "certified_decide (share := 0)"),
+}
+# Runs with a section of their own in the report: `certified_decide` with `Elab.async` on, which the other runs turn
+# off, and `certified_decide +native`, which runs an executable.
+OTHERS = {
+    "async": ("results-async.json", "certified_decide"),
+    "observed": ("results-native.json", "certified_decide +native"),
+}
+# Tactics of Lean itself. Their results do not depend on this repository, so their rows name no code of it.
+LEANS = ("native", "kernel")
+
+
+@functools.lru_cache(None)
+def module_code(path):
+    """A module without comments, and the modules of this repository that it imports, with their files."""
+    src = path.read_text()
+    files = ((m, root / module_path(m, ".lean")) for m in split_header(src)[0] for root in (ROOT, ROOT / "Asm"))
+    return "\n".join(without_comments(src)), [(m, f) for m, f in files if f.exists()]
+
+
+def code_of(method):
+    """The code of `certified_decide`, or with `observed` of `certified_decide +native`, by module: the module of the
+    tactic and what it imports from this repository, without comments."""
+    module, folder = ("CertiLeanAsm.Native", "Asm") if method == "observed" else ("CertiLean.Tactic.Decide", ".")
+    todo, out = [(module, ROOT / folder / module_path(module, ".lean"))], {}
+    while todo:
+        module, path = todo.pop()
+        if module not in out:
+            out[module], imports = module_code(path)
+            todo += imports
+    return out
+
+
+def code_hash(method):
+    """A hash of `code_of`. Unlike the name of a commit, it is the same in every checkout with this code."""
+    text = "".join(f"{module}\n{code}\n" for module, code in sorted(code_of(method).items()))
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def foreign_axioms(row):
+    """The axioms that the proof of a row may not use. All may use the three of Lean, `native_decide` any other, and
+    `certified_decide +native` the one that this run declared for its executable."""
+    extra = sorted(set(row["axioms"]) - ALLOWED)
+    own = len(extra) == 1 and extra[0].endswith(".native.observed") and extra == row.get("declared")
+    return [] if row["method"] == "native" or row["method"] == "observed" and own else extra
 
 
 @contextlib.contextmanager
@@ -613,37 +664,60 @@ def measure_slot():
         slot.close()
 
 
-def events_file(goal_id, method, unlimited):
-    """The file of the wrapper's JSON lines for a run (with the log and /usr/bin/time's output next
-    to it, with .log and .time added)."""
-    stem = re.sub(r"[^\w.-]", "_", f"{goal_id}__{method}{'__u' if unlimited else ''}")
-    return LOGS / f"{stem}.jsonl"
+def control_goals():
+    """The goals of CONTROLS, with what the file of each needs besides the wrapper."""
+    corpus = load(CONTROLS, {})
+    goals = []
+    for g in corpus["goals"]:
+        goals.append(dict(g, id=f"controls/{g['id']}", project="controls", occ=0, k=0,
+                          imports=corpus["imports"].get(g["file"], []),
+                          text=f"\n{corpus['preambles'].get(g['file'], '')}\n"
+                               f"theorem auditGoal : {g['statement']} := by audit_decide 0\n"))
+    return goals
 
 
-def run_goal(goal, method, unlimited, sources):
-    p = next(p for p in sources["projects"] if p["name"] == goal["project"])
-    src = (CORPUS_DIR / p["dir"] / goal["file"]).read_text(errors="replace")
-    imports = next(f["imports"] for f in load(CORPUS, {})["files"]
-                   if f["project"] == goal["project"] and f["file"] == goal["file"])
+def project_of(goal):
+    """The project whose modules the file of a goal can import, or None for a control."""
+    return None if "text" in goal else goal["project"]
+
+
+def goal_file(goal, directory, method):
+    """Write the file of a goal for `method` to `directory`, with the files it reads, and return its path. A
+    control is the only theorem of its file."""
+    f, first = directory / "Goal.lean", wrapper_modules(method)
+    if "text" in goal:
+        f.write_text("".join(f"import {m}\n" for m in first + goal["imports"]) + goal["text"])
+        return f
+    p = next(p for p in load(SOURCES, {})["projects"] if p["name"] == goal["project"])
+    origin = CORPUS_DIR / p["dir"] / goal["file"]
+    src = origin.read_text(errors="replace")
+    imports = next(x["imports"] for x in load(CORPUS, {})["files"]
+                   if x["project"] == goal["project"] and x["file"] == goal["file"])
+    f.write_text(transform(src, first + imports))
+    stage_includes(src, origin, directory)
+    return f
+
+
+def run_goal(goal, method, cap=None):
+    """Measure one goal; `cap` is its memory cap when that is not MEMORY."""
     LOGS.mkdir(parents=True, exist_ok=True)
-    events = events_file(goal["id"], method, unlimited)
+    # The wrapper's JSON lines; the log and the output of /usr/bin/time go next to them.
+    events = LOGS / (re.sub(r"[^\w.-]", "_", f"{goal['id']}__{method}") + ".jsonl")
     events.unlink(missing_ok=True)
-    with measure_slot(), tempfile.TemporaryDirectory(prefix="nb-") as tmp:
-        f = pathlib.Path(tmp) / "Goal.lean"
-        f.write_text(transform(src, imports))
-        stage_includes(src, CORPUS_DIR / p["dir"] / goal["file"], f.parent)
-        env = {"AUDIT_TARGET": f"{goal['occ']}:{goal['k']}", "AUDIT_METHOD": method}
-        if unlimited:
-            env["AUDIT_UNLIMITED"] = "1"
+    with (LARGE if cap else contextlib.nullcontext()), measure_slot(), \
+            tempfile.TemporaryDirectory(prefix="nb-") as tmp:
+        f = goal_file(goal, pathlib.Path(tmp), method)
+        env = {"AUDIT_TARGET": f"{goal['occ']}:{goal['k']}",
+               "AUDIT_METHOD": "certified" if method == "async" else method}
         load_at_start = round(os.getloadavg()[0], 1)
-        rc, output, seconds, rss, stopped, cpu = lean_run(f, env, goal["project"], MEMORY, events,
-                                                          log=str(events) + ".log")
+        rc, output, seconds, rss, stopped, cpu = lean_run(f, env, project_of(goal), cap or MEMORY, events,
+                                                          log=str(events) + ".log", elab_async=method == "async")
     lines = jsonl(events)
     done = next((l for l in lines if l.get("event") == "done"), None)
     start = next((l for l in lines if l.get("event") == "start"), None)
     started = start is not None
-    r = {"id": goal["id"], "method": method, "unlimited": unlimited, "process_seconds": seconds,
-         "peak_rss_mb": rss, "load": load_at_start,
+    r = {"id": goal["id"], "method": method, "process_seconds": seconds,
+         "peak_rss_mb": rss, "memory_cap": cap or MEMORY, "load": load_at_start,
          "goal_cpu_seconds": round(cpu, 2) if cpu is not None else None,
          "heartbeats_before": start.get("heartbeats_before") if start else None}
     if done:
@@ -651,10 +725,12 @@ def run_goal(goal, method, unlimited, sources):
                  axioms=done.get("axioms"), message=done.get("message"),
                  tactic_ms=done.get("tactic_ms"), kernel_ms=done.get("kernel_ms"),
                  cpu_ms=done.get("cpu_ms"), thread_cpu_us=done.get("thread_cpu_us"))
-        if r["outcome"] == "proved" and method != "native" and not set(r["axioms"]) <= ALLOWED:
+        if done.get("declared"):
+            r["declared"] = done["declared"]
+        if r["outcome"] == "proved" and foreign_axioms(r):
             r.update(outcome="failed", message=f"axioms {r['axioms']}")
     elif stopped == "memory":
-        r.update(outcome="memory", stopped=stopped, message=memory_message(rss, started))
+        r.update(outcome="memory", stopped=stopped, message=memory_message(rss, started, cap or MEMORY))
     elif stopped and started:
         r.update(outcome="timeout", stopped=stopped,
                  message=f"no result within {CAP} s of CPU time" if stopped == "cpu" else
@@ -665,13 +741,13 @@ def run_goal(goal, method, unlimited, sources):
         if not started:
             why = "the goal was not reached: " + why
         r.update(outcome="crashed", message=why[:500])
-    print(f"{goal['id']} {method}{' unlimited' if unlimited else ''}: {r['outcome']} "
+    print(f"{goal['id']} {method}: {r['outcome']} "
           f"{r.get('ms')} ms {r.get('route') or ''} {(r.get('message') or '')[:120]}", flush=True)
     return r
 
 
-def memory_message(peak_mb, started):
-    return (f"killed by the kernel's OOM killer at the {MEMORY} memory cap of its scope "
+def memory_message(peak_mb, started, cap):
+    return (f"killed by the kernel's OOM killer at the {cap} memory cap of its scope "
             f"(peak {peak_mb or 0:,} MB)" + ("" if started else ", before the goal was reached"))
 
 
@@ -701,191 +777,132 @@ def measured_goals(goals, seed=20261221):
 
 def measure_order(goal, seed=20261221):
     """The place of a goal in the measurement order: a hash of its name under a seed, which does not
-    depend on the other goals, so that the goals measured by any time are the first goals of one order
-    among the goals chosen. The order is fixed in advance; the corpus it orders is not, when it grows
-    while the measurement runs."""
+    depend on the other goals."""
     return hashlib.sha256(f"{seed}/{goal['id']}".encode()).hexdigest()
 
 
-def key(r):
-    return (r["id"], r["method"], r["unlimited"])
-
-
 def cmd_measure(args):
-    sources = load(SOURCES, {})
-    corpus = load(CORPUS, {})
-    path = pathlib.Path(args.results) if args.results else RESULTS
-    results = load(path, {"commit": None, "results": []})
+    listed = load(GOALS, {})
+    by_id = {g["id"]: g for g in load(CORPUS, {})["goals"]}
+    goals = [by_id[i] for name in GROUPS if name in args.goals for i in listed[name][:args.first]]
+    goals += control_goals()[:args.first] if "controls" in args.goals else []
+    goals = [g for g in goals if not args.only or any(o in g["id"] for o in args.only)]
 
-    def git(*a):
-        return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True,
-                              text=True).stdout.strip()
-
-    # The measured code: the tree of CertiLean/ and of the wrapper (a commit of other files keeps it).
-    tree = " ".join(git("rev-parse", f"HEAD:{p}")
-                    for p in ("CertiLean", "audit/decide/native/CertiLeanAudit.lean"))
-    if git("status", "--porcelain", "CertiLean", "audit/decide/native/CertiLeanAudit.lean"):
-        sys.exit("CertiLean/ or the wrapper has uncommitted changes")
-    if results.get("tree") not in (None, tree) and not args.any_commit:
-        sys.exit(f"{path.name} is of tree {results['tree']}, the checkout is {tree}")
-    cpu = cpu_model()
-    results.update(commit=git("rev-parse", "HEAD"), tree=tree)
-    if not results["results"]:
-        results.update(cpu=cpu, cores=os.cpu_count())
-    elif results.get("cpu") != cpu:
-        # Preserve the processor of older rows before dropping the file-wide label.
-        for row in results["results"]:
-            row.setdefault("cpu", results.get("cpu"))
-        results.pop("cpu", None)
-        results.pop("cores", None)
-    known = {key(r): r for r in results["results"]}
-    goals = [g for g in measured_goals(corpus["goals"])
-             if not args.only or any(o in g["id"] for o in args.only)]
-    rng = random.Random(args.seed)
-    if args.limit:
-        goals = rng.sample(goals, min(args.limit, len(goals)))
-    goals.sort(key=lambda g: measure_order(g, args.seed))
-
-    def runs():
-        """The runs to do: with --same-goals, only those of which that results file has a run (with
-        --unlimited, a run under the file's options that hit a limit, else this file's own); with
-        --max-runs, at most that many in this results file in all."""
-        same = {key(r): r for r in load(pathlib.Path(args.same_goals), {}).get("results", [])} \
-            if args.same_goals else None
-        todo = []
-        for g in goals:
-            for m in args.methods:
-                if args.unlimited:
-                    prev = (same if same is not None else known).get((g["id"], m, False))
-                    if not prev or prev["outcome"] == "proved" or not LIMIT.search(prev.get("message") or ""):
-                        continue
-                elif same is not None and (g["id"], m, False) not in same:
-                    continue
-                if (g["id"], m, args.unlimited) in known and not args.force:
-                    continue
-                todo.append((g, m))
-        if args.max_runs is not None:
-            todo = todo[:max(0, args.max_runs - done())]
-        return todo
-
-    def done():
-        return sum(r["unlimited"] == args.unlimited and r["method"] in args.methods
-                   for r in known.values())
-
+    measured, date = {m: code_hash(m) for m in args.methods if m not in LEANS}, time.strftime("%Y-%m-%d", time.gmtime())
+    files = {}
+    for m in args.methods:
+        file, tactic = {**METHODS, **OTHERS}[m]
+        path = args.out / file
+        files[m] = path, load(path, {
+            "tactic": tactic, **({"code": {}} if m in measured else {}),
+            "limits": {"cpu_seconds": CAP, "wall_seconds": WALL_CAP, "memory": MEMORY}, "results": []})
     lock = threading.Lock()
 
-    def one(gm):
-        r = run_goal(gm[0], gm[1], args.unlimited, sources)
-        r["cpu"] = cpu
+    def one(goal, method):
+        cap = listed["memory"].get(goal["id"])
+        r = run_goal(goal, method, cap)
+        if r["outcome"] == "memory" and not cap:
+            r = run_goal(goal, method, LARGE_MEMORY)
+        r.update(cpu=cpu_model(), **({"code": measured[method]} if method in measured else {}))
+        path, data = files[method]
         with lock:
-            known[key(r)] = r
-            results["results"] = sorted(known.values(), key=key)
-            save(path, results)
+            rows = {**{x["id"]: x for x in data["results"]}, r["id"]: r}
+            data["results"] = [rows[i] for i in sorted(rows)]
+            if method in measured:
+                used = {x["code"] for x in data["results"]}
+                data["code"] = {c: d for c, d in {measured[method]: date, **data["code"]}.items() if c in used}
+                if len(used) == 1:
+                    data.pop("note", None)
+            save(path, data)
 
-    while True:
-        todo = runs()
-        print(f"{len(todo)} runs", flush=True)
-        if todo:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=min(2, args.jobs)) as pool:
-                list(pool.map(one, todo))
-        if not args.follow or args.max_runs is not None and done() >= args.max_runs:
-            break
-        if not todo:
-            time.sleep(60)  # --follow: wait for new runs in the --same-goals file
-
-
-def with_unlimited(name):
-    """The results file `name`.json with the runs of `name`-unlimited.json (the reruns without
-    limits, written by another runner) and of `name`-rerun.json (runs repeated because something
-    outside the runner killed them) added; a run of those files replaces the same run of `name`.json."""
-    results = load(HERE / f"{name}.json", {})
-    extra = [r for f in ("unlimited", "rerun")
-             for r in load(HERE / f"{name}-{f}.json", {}).get("results", [])]
-    if extra:
-        results["results"] = sorted({key(r): r for r in results.get("results", []) + extra}.values(),
-                                    key=key)
-    return results
+    known = {(m, r["id"]) for m in args.methods for r in files[m][1]["results"]}
+    todo = [(g, m) for m in args.methods for g in goals if args.force or (m, g["id"]) not in known]
+    print(f"{len(todo)} runs", flush=True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(MEASURE_SLOTS, args.jobs)) as pool:
+        for done in [pool.submit(one, *gm) for gm in todo]:
+            done.result()
 
 
-def journal(*args, grep):
-    """The messages of the journal (`--user` or `-k` in `args`) that match the regular expression
-    `grep`."""
-    return subprocess.run(["journalctl", *args, "-o", "cat", "-g", grep], capture_output=True,
-                          text=True, env=dict(os.environ, **SYSTEMD)).stdout
+def report_text(directory):
+    import report
+    return report.text(results(directory), others(directory), load(GOALS, {}), load(CORPUS, {}), control_goals(),
+                       load(SOURCES, {}), load(HERE / "sample.json", {}))
 
 
-def cmd_recheck(args):
-    """The runs of the results file that ended on a signal with no result and that the kernel's OOM
-    killer stopped at their scope's memory cap: recorded as crashed before lean_run told such runs
-    apart, they are written to the file's -rerun file as stopped at the memory cap, with the
-    anonymous RSS that the kernel log gives for the killed process. The scope of a run is found in
-    the user journal by the run's /usr/bin/time output file (its last scope, if there are
-    several)."""
-    path = pathlib.Path(args.results) if args.results else RESULTS
-    rerun = path.with_name(f"{path.stem}-rerun.json")
-    out = load(rerun, {"results": []})
-    known = {key(r): r for r in out["results"]}
-    for r in load(path, {}).get("results", []):
-        reached = not (r.get("message") or "").startswith("the goal was not reached")
-        if r["outcome"] != "crashed" or not re.search(r"exit status -\d+$", r.get("message") or ""):
-            continue
-        stats = f"{events_file(r['id'], r['method'], r['unlimited'])}.time"
-        units = re.findall(r"Started (\S+\.scope)",
-                           journal("--user", grep=re.escape(f"-o {stats} ")))
-        unit = units[-1] if units else None
-        if not unit or not journal("--user",
-                                   grep=re.escape(f"{unit}: Failed with result 'oom-kill'")):
-            continue
-        pid = re.search(r"task_memcg=\S*/" + re.escape(unit) + r",task=\w+,pid=(\d+)",
-                        journal("-k", grep=re.escape(unit)))
-        killed = pid and re.search(r"anon-rss:(\d+)kB",
-                                   journal("-k", grep=f"Killed process {pid.group(1)} "))
-        peak = int(killed.group(1)) // 1024 if killed else None
-        known[key(r)] = dict(r, outcome="memory", stopped="memory", peak_rss_mb=peak,
-                             message=memory_message(peak, reached),
-                             recheck=f"{unit}: oom-kill in the user journal, "
-                                     "anon-rss in the kernel log")
-        print(f"{r['id']} {r['method']}: {known[key(r)]['message']}")
-    out["results"] = sorted(known.values(), key=key)
-    if out["results"]:
-        save(rerun, out)
+def results(directory):
+    """The results files of METHODS in a directory, which has to have all of them."""
+    missing = [file for file, _ in METHODS.values() if not (directory / file).exists()]
+    if missing:
+        sys.exit(f"{directory} has no {', '.join(missing)}")
+    return {m: load(directory / file, {}) for m, (file, _) in METHODS.items()}
+
+
+def others(directory):
+    """The results files of OTHERS in a directory, empty for one that is not there."""
+    return {m: load(directory / file, {}) for m, (file, _) in OTHERS.items()}
 
 
 def cmd_report(args):
+    (args.out / TABLE).write_text(report_text(args.out))
+
+
+def cmd_check(args):
+    """The goal lists follow the measurement order, the results files have a sound row for every goal, the
+    controls end as CONTROLS expects under `certified_decide`, results.md is the report of the results files,
+    and README has their numbers."""
     import report
-    report.main(load(SOURCES, {}), load(CORPUS, {}), with_unlimited("results"), TABLE,
-                load(HERE / "sample.json", {}), args, with_unlimited("results-after"),
-                load(HERE / "results-native.json", {}), load(HERE / "results-final.json", {}),
-                load(HERE / "results-kfirst.json", {}), load(HERE / "results-symbolic.json", {}))
+    listed, controls, files = load(GOALS, {}), control_goals(), results(args.out)
+    order = [g["id"] for g in sorted(measured_goals(load(CORPUS, {})["goals"]), key=measure_order)]
+    problems = [] if sum((listed[k] for k in GROUPS), []) == order else ["goals.json does not follow the measurement order"]
+    problems += report.problems(files, others(args.out), order, controls, listed["no_proof"])
+    if not (args.out / TABLE).exists() or (args.out / TABLE).read_text() != report_text(args.out):
+        problems.append("results.md is not the report of the results files")
+    readme = " ".join(README.read_text().replace("’", "'").split())
+    for fact in report.facts(files, listed, load(CORPUS, {}), controls):
+        if " ".join(fact.split()) not in readme:
+            problems.append(f"README.md does not say:\n{fact}")
+    print("\n".join(problems) or "the results agree with goals.json, the controls, results.md and README.md")
+    sys.exit(1 if problems else 0)
+
+
+def cmd_lost(args):
+    """Fail when a goal that the results files of DIR prove is not proved here: by name and for each method,
+    since equal totals can hide one goal lost for one won."""
+    import report
+    lost = report.lost(results(pathlib.Path(args.methods[0])), results(args.out))
+    print("\n".join(lost) or "no goal is lost")
+    sys.exit(1 if lost else 0)
+
+
+def cmd_code(args):
+    for method in ("certified", "observed"):
+        print(f"{code_hash(method)}  {({**METHODS, **OTHERS})[method][1]} ({len(code_of(method)):,} modules)")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("command", choices=["build", "scan", "measure", "recheck", "report"])
-    parser.add_argument("--only", nargs="*")
-    parser.add_argument("--methods", nargs="*", default=list(METHODS))
-    parser.add_argument("--unlimited", action="store_true")
+    parser.add_argument("command", choices=["build", "scan", "measure", "report", "check", "lost", "code"])
+    parser.add_argument("methods", nargs="*", help=f"for `measure`: {', '.join([*METHODS, *OTHERS])}; for `lost`: a directory")
+    parser.add_argument("--only", nargs="*", help="projects to build or scan, or parts of goal names")
+    parser.add_argument("--goals", nargs="*", choices=[*GROUPS, "controls"], default=[*GROUPS, "controls"],
+                        help="goals to measure (default: all)")
+    parser.add_argument("--first", type=int, help="of each of these groups, only the first goals")
+    parser.add_argument("--force", action="store_true", help="repeat the runs that a results file has")
+    parser.add_argument("--jobs", type=int, default=2, help=f"goals at once, at most {MEASURE_SLOTS}")
+    parser.add_argument("--out", type=pathlib.Path, default=HERE, help="directory of the results files and of results.md")
     parser.add_argument("--plain", action="store_true", help="use the job memory limit and /proc")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--resume", action="store_true", help="keep completed measurements (default)")
-    mode.add_argument("--force", action="store_true")
-    parser.add_argument("--any-commit", action="store_true")
-    parser.add_argument("--jobs", type=int, default=2)
-    parser.add_argument("--limit", type=int)
-    parser.add_argument("--seed", type=int, default=20261221)
-    parser.add_argument("--results", help="results file (default results.json)")
-    parser.add_argument("--same-goals", help="measure only the runs that this results file has")
-    parser.add_argument("--follow", action="store_true",
-                        help="keep measuring the runs that appear in the --same-goals file")
-    parser.add_argument("--max-runs", type=int,
-                        help="measure until the results file has this many runs of these methods")
     global PLAIN
     args = parser.parse_args()
     PLAIN = args.plain
+    if args.command == "lost":
+        if len(args.methods) != 1 or not pathlib.Path(args.methods[0]).is_dir():
+            parser.error("`lost` takes the directory of the earlier results files")
+    elif set(args.methods) - {*METHODS, *OTHERS} or (args.command == "measure") != bool(args.methods):
+        parser.error(f"`measure` takes methods among {', '.join([*METHODS, *OTHERS])}")
     signal.signal(signal.SIGTERM, stop_live)
     signal.signal(signal.SIGINT, stop_live)
-    {"build": cmd_build, "scan": cmd_scan, "measure": cmd_measure, "recheck": cmd_recheck,
-     "report": cmd_report}[args.command](args)
+    {"build": cmd_build, "scan": cmd_scan, "measure": cmd_measure, "report": cmd_report,
+     "check": cmd_check, "lost": cmd_lost, "code": cmd_code}[args.command](args)
 
 
 if __name__ == "__main__":

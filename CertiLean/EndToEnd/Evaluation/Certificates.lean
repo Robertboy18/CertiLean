@@ -228,23 +228,22 @@ def Certificate.ofChecks
       (Program.assemble context header certified.lowered
         ⟨certified.lowered.stringGlobals, List.Perm.refl _⟩ main).isOk = true) :
     Certificate moduleName declarationNames output resolved runtime context
-      header main where
-  clight := certified
-  strings := ⟨certified.lowered.stringGlobals, List.Perm.refl _⟩
-  program := okValue _ assembles
-  assemble_eq := eq_okValue _ _
+      header main :=
+  .ofUnit certified ⟨certified.lowered.stringGlobals, List.Perm.refl _⟩ (okValue _ assembles)
+    (eq_okValue _ _)
 
-/-- Successful assembly preserves each definition found by lookup in the lowered unit. -/
+/-- The certified program has each definition found by lookup in the lowered unit that is neither a
+declaration nor an initializer of the module (`final`). -/
 theorem Certificate.lookup_lowered
     {moduleName : Lean.Name} {declarationNames : Array Lean.Name} {output : String}
     {resolved : Resolve.FunctionSection} {runtime : Resolve.RuntimeBoundary}
     {context : ToClight.Context} {header : Program.HeaderBoundary} {main : Clight.Ident}
     (certificate : Certificate moduleName declarationNames output resolved runtime context header main)
     {identifier : Clight.Ident} {definition : Clight.GlobDef}
-    (found : certificate.clight.lowered.definitions.lookup identifier = some definition) :
+    (found : certificate.clight.lowered.definitions.lookup identifier = some definition)
+    (final : definition.isFinal certificate.own = true) :
     certificate.program.definitions.lookup identifier = some definition := by
-  have member := assemble_loweredDefinition_mem _ _ _ _ _ _ (mem_of_lookup found)
-    certificate.assemble_eq
+  have member := certificate.loweredDefinition_mem (mem_of_lookup found) final
   obtain ⟨before, after, splitDefs⟩ := List.append_of_mem member
   have distinct := certificate.definitionNamesNodup
   rw [splitDefs, List.map_append, List.map_cons] at distinct

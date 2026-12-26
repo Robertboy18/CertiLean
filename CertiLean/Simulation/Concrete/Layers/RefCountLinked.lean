@@ -37,7 +37,9 @@ links (`LinkedColdRelease`), for any injective assignment of nonzero addresses t
   (`LinkedCellRelease`);
 * a string (`m_tag` 249) or a scalar array (`m_tag` 248) goes to `lean_del_core_other`, which
   frees the block by `mi_free_size`, with the size that it computes from the capacity word
-  (`SizedBlock`), and keeps the worklist (`LinkedSpecialRelease`).
+  (`SizedBlock`), and keeps the worklist (`LinkedSpecialRelease`);
+* a file or a lock (`m_tag` 254) goes to `lean_del_core_other`, which calls the finalizer of its
+  class, frees the block by `mi_free` and keeps the worklist (`LinkedSpecialRelease`).
 
 Every field drop carries the worklist condition `fieldFresh`.
 
@@ -240,13 +242,15 @@ inductive LinkedConstructorRelease (encoding : LinkEncoding) (initial memory : M
 
 /--
 `lean_del_core` in the loop on a block of the special kind `kind` that names no object: a big number
-(`m_tag` 250, `LeanMPZ`, `SpecialTag.encode .mpz`), a string (249, `LeanString`) or a scalar array
-(248, `LeanScalarArray`). `lean_dec_ref_cold.s:5a0-5ab` reads the header word at byte 4 and sends
+(`m_tag` 250, `LeanMPZ`, `SpecialTag.encode .mpz`), a string (249, `LeanString`), a scalar array
+(248, `LeanScalarArray`) or an external object of a plain class (254, `LeanExternal`). `lean_dec_ref_cold.s:5a0-5ab` reads the header word at byte 4 and sends
 `m_tag` to `lean_del_core_other` (`628-62e`, with the worklist head in `rdx`). Its jump table entry
 for 250 (`lean_del_core_other.s:a7a9-a7c0`) runs `mpz::~mpz` on the value at byte 8, which releases
 the limbs outside the Clight memory, and calls `mi_free`; its entries for a string (`a73c-a744`) and
 a scalar array (`a856-a866`) compute the size of the block from its capacity word (`sized`) and call
-`mi_free_size` (`a8d3`). Both release the block as CompCert's `free` does
+`mi_free_size` (`a8d3`). For an external object it calls `m_class->m_finalize` on `m_data`
+(object.cpp:426-427), which closes the file or destroys the lock outside the Clight memory
+(`PlainClass`), and frees the block. Each releases the block as CompCert's `free` does
 (`Memory.State.mallocFree`): they read the size word `size` at byte -8 that `malloc` stored, at
 least the 8 header bytes, and free the bytes from -8 to `size`. The entry returns the worklist head
 unchanged (`a909`), so the loop pops the rest of the worklist (`633-639`). Bytes 4 and 5 of the
@@ -382,8 +386,8 @@ inductive LinkedCellRelease (encoding : LinkEncoding) (initial memory : Memory.S
 
 /--
 The loop of `lean_dec_ref_cold.s:5a0-639`: `lean_del_core` on the worklist head (a constructor,
-`next`, a big number, `mpz`, a closure, `closure`, a string or scalar array, `scalar`, an array,
-`array`, or a thunk or a reference, `cell`) until the worklist is empty. The list argument is the
+`next`, a big number, `mpz`, a closure, `closure`, a string, scalar array, file or lock, `scalar`, an
+array, `array`, or a thunk or a reference, `cell`) until the worklist is empty. The list argument is the
 worklist: its head is the block in `rdi`, and each block after it is the one whose address the link
 of the block before it holds. After each `lean_del_core` the pop (`LinkPop`) loads the link of the
 new head from its header and masks it, and the block it gives is the next element of the list, so
@@ -410,7 +414,7 @@ inductive LinkedCascade (encoding : LinkEncoding) (initial : Memory.State) :
       (rest : LinkedCascade encoding initial middle laterTodo finalMemory) :
       LinkedCascade encoding initial memory (block :: todo) finalMemory
   | scalar {memory middle finalMemory : Memory.State} {block : Block} {todo : List Block}
-      {kind : SpecialTag} (scalarKind : kind = .string ∨ kind = .scalarArray)
+      {kind : SpecialTag} (scalarKind : kind = .string ∨ kind = .scalarArray ∨ kind = .external)
       (release : LinkedSpecialRelease kind initial memory block middle)
       (pop : LinkPop encoding middle todo)
       (rest : LinkedCascade encoding initial middle todo finalMemory) :
@@ -669,6 +673,77 @@ theorem storeCount {linked : List Block} {model real real' : Memory.State}
   · cases stored
 
 end LinkAgree
+
+/-- A link that is stored after a count in the same header is the link stored alone: it writes the
+bytes of the count again, and keeps the header bytes 6 and 7, which the count does not reach. -/
+theorem LinkStore.after_count {encoding : LinkEncoding} {memory stored later : Memory.State}
+    {block : Block} {next : Option Block} {value : Value}
+    (count : memory.store .int32 block 0 value = some stored) :
+    LinkStore encoding stored block next later ↔ LinkStore encoding memory block next later := by
+  unfold Memory.State.store at count
+  split at count
+  · cases count
+    have kept : ∀ offset : Int, 4 ≤ offset →
+        Memory.setCells (Memory.encode .int32 value) 0 (memory.contents block) offset =
+          memory.contents block offset := fun offset high =>
+      Memory.setCells_of_ge _ _ (by
+        rw [Memory.encode_length]
+        simp only [Memory.chunkSize, Int.ofNat_eq_natCast]
+        omega)
+    have over : ∀ cells : List Memory.MemValue, cells.length = 8 →
+        Memory.setCells cells 0
+            (Memory.setCells (Memory.encode .int32 value) 0 (memory.contents block)) =
+          Memory.setCells cells 0 (memory.contents block) := by
+      intro cells length
+      funext offset
+      by_cases low : offset < 0
+      · rw [Memory.setCells_of_lt _ _ low, Memory.setCells_of_lt _ _ low,
+          Memory.setCells_of_lt _ _ low]
+      · by_cases high : 8 ≤ offset
+        · have after : (0 : Int) + Int.ofNat cells.length ≤ offset := by
+            simp only [length, Int.ofNat_eq_natCast]
+            omega
+          rw [Memory.setCells_of_ge _ _ after, Memory.setCells_of_ge _ _ after,
+            kept offset (by omega)]
+        · obtain ⟨index, rfl⟩ : ∃ index : Nat, offset = (index : Int) := ⟨offset.toNat, by omega⟩
+          have inside : index < cells.length := by omega
+          have written := fun contents => Memory.setCells_inside cells contents 0 index inside
+          simp only [Int.zero_add] at written
+          rw [written, written]
+    have write : ∀ cells : List Memory.MemValue, cells.length = 8 →
+        Memory.State.storeBytes
+            { memory with
+              contents := Memory.updateBlock memory.contents block
+                (Memory.setCells (Memory.encode .int32 value) 0 (memory.contents block)) }
+            block 0 cells =
+          memory.storeBytes block 0 cells := by
+      intro cells length
+      unfold Memory.State.storeBytes
+      have contents : Memory.updateBlock
+            (Memory.updateBlock memory.contents block
+              (Memory.setCells (Memory.encode .int32 value) 0 (memory.contents block))) block
+            (Memory.setCells cells 0
+              (Memory.updateBlock memory.contents block
+                (Memory.setCells (Memory.encode .int32 value) 0 (memory.contents block)) block)) =
+          Memory.updateBlock memory.contents block
+            (Memory.setCells cells 0 (memory.contents block)) := by
+        funext query
+        by_cases same : query = block
+        · subst same
+          simp only [Memory.updateBlock, ↓reduceIte]
+          exact over cells length
+        · simp only [Memory.updateBlock, same, ↓reduceIte]
+      rw [contents]
+      rfl
+    have cells : ∀ address : Nat, ∀ sixth seventh : Memory.MemValue,
+        (Memory.injectBytes (Memory.bytesOfNat 6 address) ++ [sixth, seventh]).length = 8 :=
+      fun address sixth seventh => by
+        simp only [Memory.injectBytes, List.length_append, List.length_map,
+          Memory.bytesOfNat_length, List.length_cons, List.length_nil]
+    unfold LinkStore
+    rw [write _ (cells _ _ _)]
+    simp only [Memory.updateBlock, ↓reduceIte, kept 6 (by decide), kept 7 (by decide)]
+  · cases count
 
 /-- A store preserves `HeaderFreed` of every block. -/
 theorem HeaderFreed.store {memory memory' : Memory.State} {block : Block}
@@ -961,6 +1036,7 @@ theorem LinkAgree.sizedBlock {linked : List Block} {first second : Memory.State}
       (agree.contents block 7 (fun ⟨_, _, below⟩ => by omega)).symm
       (bytes scalar).1 (bytes scalar).2 (.inl rfl) read)
     (fun _ => (agree.load fun _ _ ⟨_, _, below⟩ => by omega).symm)
+    (fun _ => (agree.load fun _ _ ⟨_, _, below⟩ => by omega).symm)
     (agree.load fun i below ⟨_, low, _⟩ => by
       simp only [Memory.chunkSize] at below; omega).symm
 
@@ -1043,6 +1119,19 @@ theorem LinkedFieldDrop.simulate {encoding : LinkEncoding} {initial model real r
     rcases List.mem_cons.mp member with same | queued
     · exact different same
     · exact notQueued queued
+  /- A push of `target` writes only link bytes. -/
+  have push : ∀ {target : Block} {later : Memory.State},
+      LinkStore encoding real target todo.head? later →
+        LinkInvariant initial (target :: linked) (block :: target :: todo) model later := by
+    intro target later stored
+    refine ⟨invariant.agree.link stored, fun b member => ?_, invariant.kept⟩
+    rcases List.mem_cons.mp member with rfl | member
+    · exact .inl (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+    · rcases invariant.queued b member with active | freed
+      · rcases List.mem_cons.mp active with rfl | queued
+        · exact .inl (List.mem_cons_self ..)
+        · exact .inl (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ queued))
+      · exact .inr (freed.link stored)
   cases drop with
   | scalar odd => exact ⟨model, linked, .scalar odd, invariant⟩
   | shared count above stored =>
@@ -1053,44 +1142,20 @@ theorem LinkedFieldDrop.simulate {encoding : LinkEncoding} {initial model real r
           kept_store invariant.kept stored'⟩⟩
   | last count stored =>
       obtain ⟨_, count'⟩ := invariant.countAt (inactive rfl) count
-      refine ⟨model, _ :: linked, .last count', ⟨invariant.agree.link stored, ?_, invariant.kept⟩⟩
-      intro b member
-      rcases List.mem_cons.mp member with rfl | member
-      · exact .inl (List.mem_cons_of_mem _ (List.mem_cons_self ..))
-      · rcases invariant.queued b member with active | freed
-        · rcases List.mem_cons.mp active with rfl | queued
-          · exact .inl (List.mem_cons_self ..)
-          · exact .inl (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ queued))
-        · exact .inr (freed.link stored)
+      exact ⟨model, _ :: linked, .last count', push stored⟩
   | neverFreed count notAbove notOne frozen =>
       obtain ⟨_, count'⟩ := invariant.countAt (inactive rfl) count
       exact ⟨model, linked, .neverFreed count' notAbove notOne frozen, invariant⟩
   | threaded count notAbove notOne live notLast stored =>
       obtain ⟨_, count'⟩ := invariant.countAt (inactive rfl) count
       obtain ⟨model', stored', agree'⟩ := invariant.agree.store stored
-      have drop := FieldDrop.threaded (todo := todo) count' notAbove notOne live stored'
-      rw [ite_eq_right notLast] at drop
-      exact ⟨model', linked, drop,
+      exact ⟨model', linked, .threaded count' notAbove notOne live notLast stored',
         ⟨agree', fun b member => (invariant.queued b member).imp id (·.store stored),
           kept_store invariant.kept stored'⟩⟩
   | threadedLast count stored linkStored =>
       obtain ⟨_, count'⟩ := invariant.countAt (inactive rfl) count
-      have zero : ((-1 : Int32) + 1).toUInt32 = 0 := by decide
-      rw [← zero] at stored
-      obtain ⟨model', stored', agree'⟩ := invariant.agree.store stored
-      have drop := FieldDrop.threaded (todo := todo) count' (by decide) (by decide) (by decide)
-        stored'
-      rw [ite_eq_left rfl] at drop
-      refine ⟨model', _ :: linked, drop,
-        ⟨agree'.link linkStored, ?_, kept_store invariant.kept stored'⟩⟩
-      intro b member
-      rcases List.mem_cons.mp member with rfl | member
-      · exact .inl (List.mem_cons_of_mem _ (List.mem_cons_self ..))
-      · rcases invariant.queued b member with active | freed
-        · rcases List.mem_cons.mp active with rfl | queued
-          · exact .inl (List.mem_cons_self ..)
-          · exact .inl (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ queued))
-        · exact .inr ((freed.store stored).link linkStored)
+      exact ⟨model, _ :: linked, .threadedLast count',
+        push ((LinkStore.after_count stored).mp linkStored)⟩
 
 /-- Memories that differ only in link bytes have the same 8-byte words after a header. -/
 theorem LinkAgree.loadWord {linked : List Block} {model real : Memory.State}

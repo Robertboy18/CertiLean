@@ -42,7 +42,7 @@ theorem entry_mem (op : ByteWriteOp) : entry op ∈ entries :=
 
 /-- The Clight prototype corresponding to a source operation. -/
 def callee (op : ByteWriteOp) : Clight.Fundef :=
-  RuntimeHeaderClight.externalFundef LP64ClightContext.context (entry op).spec
+  (entry op).fundef
 
 /-- Every argument has a unique representation in its block allocation. -/
 private theorem arguments {alloc : BlockAllocation} {vs : List CertiLean.Runtime.Value}

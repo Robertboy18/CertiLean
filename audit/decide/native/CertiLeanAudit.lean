@@ -15,7 +15,9 @@ occurrence in the file. The environment variables select what `audit_decide` doe
 * `AUDIT_OUT`: the file to which each invocation appends one JSON line;
 * `AUDIT_TARGET`: `all`, or `N:K` for the `K`-th invocation (from 0) of occurrence `N`;
 * `AUDIT_METHOD`: `native` (`native_decide`), `kernel` (`decide +kernel`), `certified`
-  (`certified_decide`) or `verbose` (`certified_decide +verbose`);
+  (`certified_decide`), `fast` (`certified_decide +fast`), `c` (`certified_decide (share := 0)`),
+  `observed` (`certified_decide +native`, for a file that imports `CertiLeanAsm.Native`) or `verbose`
+  (`certified_decide +verbose`);
 * `AUDIT_UNLIMITED`: when `1`, the target runs with `maxHeartbeats 0` and `maxRecDepth 100000`.
 
 An invocation that is not the target runs `native_decide`, as the source file did. The target runs
@@ -23,8 +25,8 @@ the selected tactic with its limits measured from its start (the elaboration's f
 count of the thread at the start, the kernel's on its step count, which `addDecl` restarts for each
 check), then adds its proof as a theorem, so that the kernel checks it there, and records the outcome, the times of the tactic and of the kernel check
 (wall clock, and the CPU time of both together, of the process and of the thread),
-the axioms of the theorem and, for `certified_decide`, the route that it
-recorded (`CertiLean.Tactic.Decide.routeOf`). After the target the
+the axioms of the theorem, those of them that the tactic declared itself, and, for `certified_decide`, the
+route that it recorded (`CertiLean.Tactic.Decide.routeOf`). After the target the
 process exits. With `AUDIT_TARGET=all` every invocation runs `AUDIT_METHOD` and is recorded.
 -/
 
@@ -68,6 +70,9 @@ def methodSyntax : String → TacticM (TSyntax `tactic)
   | "native" => `(tactic| native_decide)
   | "kernel" => `(tactic| decide +kernel)
   | "certified" => `(tactic| certified_decide)
+  | "fast" => `(tactic| certified_decide +fast)
+  | "c" => `(tactic| certified_decide (share := 0))
+  | "observed" => `(tactic| certified_decide +native)
   | "verbose" => `(tactic| certified_decide +verbose)
   | m => throwError "audit_decide: unknown method {m}"
 
@@ -81,9 +86,10 @@ def measure (tac : TSyntax `tactic) (unlimited : Bool) (k : Nat) (n : Nat) :
   let goal ← getMainGoal
   let type ← instantiateMVars (← goal.getType)
   let statement := truncate (toString (← ppExpr type)) 2000
-  let closed := !type.hasFVar && !type.hasMVar
+  let closed := !type.hasFVar && !type.hasMVar && !type.hasLevelParam
   let saved ← saveState
   let errorsBefore := (← Core.getMessageLog).toList.filter (·.severity == .error) |>.length
+  let before ← getEnv
   let t0 ← IO.monoNanosNow
   let c0 ← cpuTicks
   let n0 ← threadNanos
@@ -104,6 +110,8 @@ def measure (tac : TSyntax `tactic) (unlimited : Bool) (k : Nat) (n : Nat) :
       if proof.hasFVar then throwError "the proof uses the local context"
       let name := Name.mkSimple s!"auditGoal_{n}_{k}"
       addDecl (.thmDecl { name, levelParams := [], type, value := proof })
+      -- With `Elab.async` on, the kernel checks the theorem in a task of its own.
+      unless ((← getEnv).checked.get.find? name).isSome do throwError "the kernel rejects the proof"
       let t2 ← IO.monoNanosNow
       let c1 ← cpuTicks
       let n1 ← threadNanos
@@ -126,7 +134,8 @@ def measure (tac : TSyntax `tactic) (unlimited : Bool) (k : Nat) (n : Nat) :
       ("tactic_us", toJson (tactic / 1000)), ("kernel_us", toJson (kernel / 1000)),
       ("us", toJson ((tactic + kernel) / 1000)), ("cpu_ms", toJson (cpu * 10)),
       ("thread_cpu_us", toJson (thread / 1000)),
-      ("axioms", toJson (axioms.map toString)), ("route", toJson route)])
+      ("axioms", toJson (axioms.map toString)),
+      ("declared", toJson ((axioms.filter (!before.contains ·)).map toString)), ("route", toJson route)])
   | .error (msg, ns, cpu, thread, heartbeats, runtime) =>
     saved.restore
     return (false, base ++ [("outcome", toJson "failed"), ("ms", toJson (ns / 1000000)),

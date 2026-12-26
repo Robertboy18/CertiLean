@@ -235,8 +235,8 @@ def letValueRows : List Row := [
       `FrameReady` (the initialized program globals beneath the locals); the call target comes \
       from the header's `lean_cstr_to_nat` certificate. The string globals of the function and \
       their addresses follow from the function's string table lying in the final one \
-      (`LocatedRecursiveWith.decimalNaturalLetOfFinal`): every identifier of the final table is a \
-      `__stringlit_N` name (`ToClight.lowerTranslationUnit_stringNames`) and the initial memory \
+      (`LocatedRecursiveWith.decimalNaturalLetOfFinal`): every identifier of the final table is the \
+      name of its literal (`ToClight.lowerTranslationUnit_stringNames`) and the initial memory \
       comes from `FrameReady`; the containment is a premise. Every natural literal has one step \
       at `FrameReady` with that boundary (`LocatedRecursiveWith.natLiteralLetOfWordBoundary`); below \
       `UInt32.size` it is `naturalLetFramed`, below `UInt64.size` it is `wordNaturalLet`, and \
