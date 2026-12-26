@@ -17,7 +17,7 @@
 <h1 class="page-title">Get started</h1>
 <p class="page-sub">Let’s check the C for a small Lean function.</p>
 <h2>Build the library</h2>
-<p>With Git and <a href="https://github.com/leanprover/elan">elan</a> installed, run the commands below. The <a href="https://github.com/Robertboy18/CertiLean/blob/50dd543de2cf340fd535b349b015c86b933276e5/lean-toolchain">toolchain file</a> selects Lean 4.37.0. Tests and assembly packages are separate builds.</p>
+<p>With Git and <a href="https://github.com/leanprover/elan">elan</a> installed, run the commands below. The <a href="https://github.com/Robertboy18/CertiLean/blob/a88ce2a036b1680f89454fcdae0f3f6c755d7bb6/lean-toolchain">toolchain file</a> selects Lean 4.37.0. Tests and assembly packages are separate builds.</p>
 <div class="code"><pre><code>git clone https://github.com/Robertboy18/CertiLean.git
 cd CertiLean
 lake build</code></pre></div>
@@ -40,21 +40,21 @@ certilean addOne
 <h2>Run the tests and axiom audit</h2>
 <div class="code"><pre><code>lake test
 lake env lean audit/Axioms.lean</code></pre></div>
-<p>For assembly, follow the separate instructions for <a href="https://github.com/Robertboy18/CertiLean/blob/50dd543de2cf340fd535b349b015c86b933276e5/Asm/README.md">CompCert4Lean</a> or <a href="https://github.com/Robertboy18/CertiLean/blob/50dd543de2cf340fd535b349b015c86b933276e5/MetaAsm/README.md">Meta’s Lean CompCert</a>. The <a href="assembly.html">assembly guide</a> explains which evidence each route takes.</p>
+<p>For assembly, follow the separate instructions for <a href="https://github.com/Robertboy18/CertiLean/blob/a88ce2a036b1680f89454fcdae0f3f6c755d7bb6/Asm/README.md">CompCert4Lean</a> or <a href="https://github.com/Robertboy18/CertiLean/blob/a88ce2a036b1680f89454fcdae0f3f6c755d7bb6/MetaAsm/README.md">Meta’s Lean CompCert</a>. The <a href="assembly.html">assembly guide</a> explains which evidence each route takes.</p>
 <h2>Contribute a proof</h2>
-<p>If you find a function we can’t handle, I’d love to see a small example in a GitHub issue. If you’d like to work on a proof, pick an open problem on the <a href="roadmap.html">roadmap</a> or find a blocker shared by several functions in the <a href="progress.html">census</a>. <a href="https://github.com/Robertboy18/CertiLean/blob/50dd543de2cf340fd535b349b015c86b933276e5/CONTRIBUTING.md">CONTRIBUTING.md</a> and <a href="https://github.com/Robertboy18/CertiLean/blob/50dd543de2cf340fd535b349b015c86b933276e5/AGENTS.md">AGENTS.md</a> describe how to check a change.</p>
+<p>If you find a function we can’t handle, I’d love to see a small example in a GitHub issue. If you’d like to work on a proof, pick an open problem on the <a href="roadmap.html">roadmap</a> or find a blocker shared by several functions in the <a href="progress.html">census</a>. <a href="https://github.com/Robertboy18/CertiLean/blob/a88ce2a036b1680f89454fcdae0f3f6c755d7bb6/CONTRIBUTING.md">CONTRIBUTING.md</a> and <a href="https://github.com/Robertboy18/CertiLean/blob/a88ce2a036b1680f89454fcdae0f3f6c755d7bb6/AGENTS.md">AGENTS.md</a> describe how to check a change.</p>
 <h2>How coding agents helped</h2>
-<p>I used coding agents extensively. Lean checks the generated proofs. Our audit permits <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The <a href="https://github.com/Robertboy18/CertiLean/blob/50dd543de2cf340fd535b349b015c86b933276e5/docs/TRUST.md">trust inventory</a> lists the modeling assumptions and the extra trust required for native execution.</p>
+<p>I used coding agents extensively. Lean checks the generated proofs. Our audit permits <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. The <a href="https://github.com/Robertboy18/CertiLean/blob/a88ce2a036b1680f89454fcdae0f3f6c755d7bb6/docs/TRUST.md">trust inventory</a> lists the modeling assumptions and the extra trust required for native execution.</p>
 <h2>License</h2>
 <p>The library and the assembly package are Apache-2.0, copyright Robert Joseph George. The twelve files under <code>CertiLean/CompCert/V318</code> that transcribe CompCert's dual-licensed definitions are LGPL-3.0-or-later. Two files of the package adapt CompCert4Lean code under CompCert's INRIA Non-Commercial License Agreement, so they are under that agreement too: <code>Asm/CertiLeanAsm/ClightAsm.lean</code> (a proof of <code>Driver/Compiler.lean</code>) and <code>Asm/CertiLeanAsm/Entry/Switch.lean</code> (the switch compilation of <code>Prototype/RuntimeHelpers.lean</code>), for educational, research or evaluation use only.</p>
-<p>Building the assembly package needs CompCert4Lean, whose LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for its compiler passes, so that build is also for educational, research or evaluation use only. <a href="https://github.com/Robertboy18/CertiLean/blob/50dd543de2cf340fd535b349b015c86b933276e5/NOTICE">NOTICE</a> lists the files under each license and credits CompCert, CompCert4Lean and Lean.</p>
+<p>Building the assembly package needs CompCert4Lean, whose LICENSE puts its authors' own work under MIT and keeps CompCert's non-commercial terms for its compiler passes, so that build is also for educational, research or evaluation use only. <a href="https://github.com/Robertboy18/CertiLean/blob/a88ce2a036b1680f89454fcdae0f3f6c755d7bb6/NOTICE">NOTICE</a> lists the files under each license and credits CompCert, CompCert4Lean and Lean.</p>
 <p>The site's fonts are Noto Sans and Source Code Pro, both under the SIL Open Font License (<a href="assets/fonts/LICENSE-OFL-NotoSans.txt">assets/fonts</a>).</p>
 
 
 </main>
 <footer class="site"><div class="bar"><span>CertiLean · Robert Joseph George · Caltech<br>
-Commit <a href="https://github.com/Robertboy18/CertiLean/commit/50dd543de2cf340fd535b349b015c86b933276e5"><code>50dd543de2cf</code></a> ·
-<a href="https://github.com/Robertboy18/CertiLean/blob/50dd543de2cf340fd535b349b015c86b933276e5/lean-toolchain">Lean 4.37.0</a></span>
-<span><a href="https://github.com/Robertboy18/CertiLean/blob/50dd543de2cf340fd535b349b015c86b933276e5/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/50dd543de2cf340fd535b349b015c86b933276e5/NOTICE">NOTICE</a></span></div></footer>
+Commit <a href="https://github.com/Robertboy18/CertiLean/commit/a88ce2a036b1680f89454fcdae0f3f6c755d7bb6"><code>a88ce2a036b1</code></a> ·
+<a href="https://github.com/Robertboy18/CertiLean/blob/a88ce2a036b1680f89454fcdae0f3f6c755d7bb6/lean-toolchain">Lean 4.37.0</a></span>
+<span><a href="https://github.com/Robertboy18/CertiLean/blob/a88ce2a036b1680f89454fcdae0f3f6c755d7bb6/LICENSE">Apache-2.0</a>, with the exceptions in <a href="https://github.com/Robertboy18/CertiLean/blob/a88ce2a036b1680f89454fcdae0f3f6c755d7bb6/NOTICE">NOTICE</a></span></div></footer>
 </body>
 </html>

@@ -10,6 +10,7 @@ Init.Data	Init.Data.Float	12
 Init.Data.Array	Init.Prelude	6
 Init.Data.Array	Init.Util	2
 Init.Data.ByteArray	Init.Util	2
+Init.Data.ByteArray	Init.Prelude	1
 Init.Data.Float	Init.Data.Int	5
 Init.Data.Float	Init.Data.UInt	5
 Init.Data.Format	Init.Data.Int	3
@@ -54,6 +55,7 @@ Init.TacticsExtra	Init.Meta	5
 Init.WFTactics	Init.Prelude	4
 Std.Async	Init.System	24
 Std.Async	Std.Sync	14
+Std.Data	Init.Data.ByteArray	1
 Std.Data.DHashMap	Init.Prelude	6
 Std.Data.DHashMap	Init.Meta	2
 Std.Data.DTreeMap	Init.Util	20
@@ -68,8 +70,8 @@ Std.Http	Std.Async	7
 Std.Http	Init.System	4
 Std.Http.Data	Init.Data.String	72
 Std.Http.Data	Init.Data	37
-Std.Http.Protocol	Std.Http.Data	240
-Std.Http.Protocol	Init.Data.ByteArray	25
+Std.Http.Protocol	Std.Http.Data	247
+Std.Http.Protocol	Std.Data	32
 Std.Http.Server	Std.Http.Data	23
 Std.Http.Server	Std.Async	22
 Std.Http.Test	Std.Http.Data	32
@@ -80,8 +82,9 @@ Std.Internal.Parsec	Init.Data	2
 Std.Internal.Parsec	Init.Data.Format	2
 Std.Internal.UV	Init.Data	4
 Std.Internal.UV	Init.Data.Format	1
+Std.Sat.AIG	Init.Prelude	6
 Std.Sat.AIG	Init.Data	2
-Std.Sat.AIG	Init.Prelude	2
+Std.Sat.CNF	Init.Prelude	1
 Std.Sync	Init.System	5
 Std.Sync	Std.Async	2
 Std.Tactic.BVDecide	Init.Data	29
