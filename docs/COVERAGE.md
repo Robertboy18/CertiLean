@@ -6,10 +6,10 @@ The other **11,470 names** are what we count.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 9,859 (85.95%) | 3,124 of these rely on correct runs of closures passed as arguments |
+| Green | 9,811 (85.54%) | 3,108 of these rely on correct runs of closures passed as arguments |
 | Initializers | 45 | The proof requires the initializers of the function’s once cells to terminate |
 | Assumed | 115 | One or more registered assumptions |
-| Conditional | 478 | Other premises remain or the claim is unclassified |
+| Conditional | 526 | Other premises remain or the claim is unclassified |
 | Red | 973 | No certificate |
 | Missing | 0 | The name is missing from its module’s report |
 
@@ -21,6 +21,33 @@ The **Lean source → C** count overlaps the table. In this snapshot, all 842 su
 are in the green group. Green alone does not identify the proof’s starting point. For
 example, a **compiler IR → C** proof starts after optimization. **Lean source → assembly**
 requires separate entry and compilation checks and is outside this count.
+
+### A correction
+
+The table is the census of the version before this one (commit 50dd543de2), except for 48 rows. This
+version has not had a full census yet.
+
+That census had 9,859 green and 478 conditional functions. 48 of its green functions are conditional.
+Each of them takes an array or a string, itself or in a field, and its code, or the code of a constant
+that it reads, calls an operation that writes bytes in place. The theorem without premises starts from
+the memory right after the initializers, where the caller has made no such object yet. The theorem for
+every caller has premises. The report of that version did not tell the two apart, and the report of this
+version does. The theorems and their proofs are unchanged.
+
+We asked for each green function what it takes, and got an answer for 9,800 of the 9,859. 2,973 of them
+take an array, a string, a thunk, a reference or a task, and for 408 of these the census shows no
+theorem from every memory. We ran an earlier build of this version’s certify, from before its last
+changes to reports and to some claims, on 143 of the 408. These 48 are conditional and the other 95 are
+green. We did not run the other 265. We expect them to stay green, because the call graph of their
+compiled code never reaches such a write, and for such functions certify adds a theorem that covers
+every array and string of the caller. That is an argument and not a measurement. It held for each of the
+27 such functions that we picked at random and ran: they are among the 95.
+
+Another 878 green functions take other objects, such as lists, and the reports that we read show no
+theorem from every memory for them either. We picked 40 of them at random and ran the certify of this
+version on them. All 40 are green. The others are unchecked. For some of them the claim leaves out
+values that hold an array or a string of the caller, and the report names this domain
+([`reachedValues`](TRUST.md)). The 59 functions without an answer are unchecked too, and count as green.
 
 ## Can never be proved
 

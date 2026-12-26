@@ -202,14 +202,20 @@ generates no code for them.
 
 | Result | Functions | What it means |
 | --- | ---: | --- |
-| Green | 9,859 (85.95%) | 3,124 of these rely on correct runs of closures passed as arguments |
+| Green | 9,811 (85.54%) | 3,108 of these rely on correct runs of closures passed as arguments |
 | Initializers | 45 | The proof requires the initializers of the function’s once cells to terminate |
 | Assumed | 115 | One or more registered assumptions |
-| Conditional | 478 | Other premises remain or the claim is unclassified |
+| Conditional | 526 | Other premises remain or the claim is unclassified |
 | Red | 973 | No certificate |
 | Missing | 0 | The name is missing from its module’s report |
 
-Of the 9,859 green functions, **842 have a Lean source → C proof** in this snapshot.
+The table is the census of the version before this one (commit 50dd543de2), a full census with 259
+functions measured again, with 48 rows corrected. These functions counted as green there and are
+conditional. Their theorem without premises starts from the memory right after the initializers, and
+doesn’t cover an array or a string that the caller made. The theorems are unchanged. [How we found
+them](docs/COVERAGE.md#a-correction)
+
+Of the 9,811 green functions, **842 have a Lean source → C proof** in this snapshot.
 That distinction matters. A green result can tell us the C follows the compiler’s
 last intermediate program while leaving open whether that program computes the
 original definition. [5,006 green functions](docs/COVERAGE.md) also have memory
